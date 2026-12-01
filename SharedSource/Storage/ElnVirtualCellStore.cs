@@ -1,0 +1,676 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Barotrauma;
+using ELN.Core;
+
+namespace ELN.Storage
+{
+    public readonly struct ElnVaultRecord
+    {
+        public ElnItemKey Key { get; }
+        public float ConditionPercentage { get; }
+        public int SubItemCount { get; }
+        public string PayloadBase64 { get; }
+
+        public ElnVaultRecord(ElnItemKey key, float conditionPercentage, int subItemCount, string payloadBase64)
+        {
+            Key = key;
+            ConditionPercentage = Math.Clamp(conditionPercentage, 0f, 100f);
+            SubItemCount = Math.Max(0, subItemCount);
+            PayloadBase64 = payloadBase64 ?? string.Empty;
+        }
+    }
+
+    /// <summary>
+    /// Hybrid AE2-style digital storage cell engine:
+    /// - L1: ultra-compact quantized count buckets for stackable/stateless items
+    /// - L2: Stateful Vault for lossless XML capture of items with internal inventories/NBT state
+    /// Supports both Standard Cells (1k..64k) and specialized Armory Cells (high-density L2 storage).
+    /// </summary>
+    public sealed class ElnVirtualCellStore
+    {
+        private const string PayloadV1Prefix = "v1;";
+        private const string PayloadV2Prefix = "v2;";
+
+        private readonly Dictionary<ElnItemKey, SortedDictionary<int, int>> _entries = new();
+        private readonly Dictionary<ElnItemKey, List<ElnVaultRecord>> _vaultEntries = new();
+        private int _l1ItemCount;
+
+        public int MaxBytes { get; private set; } = 1024;
+        public int MaxTypes { get; private set; } = 63;
+        public int BytesPerType { get; private set; } = 8;
+        public bool IsArmoryCell { get; private set; }
+
+        public int VaultItemCount { get; private set; }
+        public int VaultBytes { get; private set; }
+
+        public int UsedTypes => IsArmoryCell
+            ? _vaultEntries.Count
+            : _entries.Count + VaultItemCount;
+
+        public int StoredItemCount => _l1ItemCount + VaultItemCount;
+
+        public int UsedBytes => (_entries.Count * BytesPerType + _l1ItemCount) + VaultBytes;
+
+        public int RemainingBytes => Math.Max(0, MaxBytes - UsedBytes);
+        public bool IsEmpty => StoredItemCount == 0;
+
+        public ElnVirtualCellStore(int maxBytes = 1024, int maxTypes = 63, int bytesPerType = 8, bool isArmoryCell = false)
+        {
+            Configure(maxBytes, maxTypes, bytesPerType, isArmoryCell);
+        }
+
+        public void Configure(int maxBytes, int maxTypes, int bytesPerType, bool isArmoryCell = false)
+        {
+            MaxBytes = Math.Max(1, maxBytes);
+            MaxTypes = Math.Max(1, maxTypes);
+            BytesPerType = Math.Max(1, bytesPerType);
+            IsArmoryCell = isArmoryCell;
+            RecomputeVaultBytes();
+        }
+
+        public static int ComputeVaultRecordBytes(int subItemCount, bool isArmoryCell)
+        {
+            int subs = Math.Max(0, subItemCount);
+            return isArmoryCell ? (4 + subs * 2) : (16 + subs * 8);
+        }
+
+        public bool HasKey(ElnItemKey key) =>
+            _entries.ContainsKey(key) || (_vaultEntries.TryGetValue(key, out var list) && list.Count > 0);
+
+        public void CollectAllKeys(List<ElnItemKey> outKeys)
+        {
+            outKeys.Clear();
+            var seen = new HashSet<ElnItemKey>();
+            foreach (var key in _entries.Keys)
+            {
+                if (seen.Add(key))
+                {
+                    outKeys.Add(key);
+                }
+            }
+            foreach (var kvp in _vaultEntries)
+            {
+                if (kvp.Value.Count > 0 && seen.Add(kvp.Key))
+                {
+                    outKeys.Add(kvp.Key);
+                }
+            }
+        }
+
+        public void CollectMatchingKeys(
+            IReadOnlyList<Identifier> acceptedIdentifiers,
+            int? exactQuality,
+            List<ElnItemKey> outKeys)
+        {
+            outKeys.Clear();
+            if (acceptedIdentifiers == null || acceptedIdentifiers.Count == 0 || (_entries.Count == 0 && _vaultEntries.Count == 0))
+            {
+                return;
+            }
+
+            var seen = new HashSet<ElnItemKey>();
+            CollectMatchingFromKeys(_entries.Keys, acceptedIdentifiers, exactQuality, seen, outKeys);
+            CollectMatchingFromKeys(_vaultEntries.Keys, acceptedIdentifiers, exactQuality, seen, outKeys);
+        }
+
+        private static void CollectMatchingFromKeys(
+            IEnumerable<ElnItemKey> keys,
+            IReadOnlyList<Identifier> acceptedIdentifiers,
+            int? exactQuality,
+            HashSet<ElnItemKey> seen,
+            List<ElnItemKey> outKeys)
+        {
+            foreach (var key in keys)
+            {
+                if (exactQuality.HasValue && key.Quality != exactQuality.Value)
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < acceptedIdentifiers.Count; i++)
+                {
+                    if (key.Identifier == acceptedIdentifiers[i])
+                    {
+                        if (seen.Add(key))
+                        {
+                            outKeys.Add(key);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+
+        public bool TryExtractBucket(ElnItemKey key, float conditionPercentage)
+        {
+            if (!_entries.TryGetValue(key, out var buckets))
+            {
+                return false;
+            }
+
+            int cond10 = QuantizeCondition(conditionPercentage);
+            if (!buckets.TryGetValue(cond10, out int avail) || avail <= 0)
+            {
+                return false;
+            }
+
+            if (avail == 1)
+            {
+                buckets.Remove(cond10);
+            }
+            else
+            {
+                buckets[cond10] = avail - 1;
+            }
+
+            if (buckets.Count == 0)
+            {
+                _entries.Remove(key);
+            }
+
+            _l1ItemCount = Math.Max(0, _l1ItemCount - 1);
+            return true;
+        }
+
+        public static int QuantizeCondition(float conditionPercentage)
+        {
+            return Math.Clamp((int)MathF.Round(conditionPercentage * 10f), 0, 1000);
+        }
+
+        public bool CanInsert(ElnItemKey key, int count = 1)
+        {
+            if (IsArmoryCell || count <= 0 || key.Identifier.IsEmpty)
+            {
+                return false;
+            }
+
+            bool isNewType = !_entries.ContainsKey(key);
+            if (isNewType && UsedTypes >= MaxTypes)
+            {
+                return false;
+            }
+
+            int neededBytes = (isNewType ? BytesPerType : 0) + count;
+            return UsedBytes + neededBytes <= MaxBytes;
+        }
+
+        public bool TryInsert(ElnItemKey key, float conditionPercentage, int count = 1)
+        {
+            if (!CanInsert(key, count))
+            {
+                return false;
+            }
+
+            int cond10 = QuantizeCondition(conditionPercentage);
+            if (!_entries.TryGetValue(key, out var buckets))
+            {
+                buckets = new SortedDictionary<int, int>();
+                _entries[key] = buckets;
+            }
+
+            buckets.TryGetValue(cond10, out int existing);
+            buckets[cond10] = existing + count;
+            _l1ItemCount += count;
+            return true;
+        }
+
+        public bool CanInsertVault(ElnItemKey key, int subItemCount)
+        {
+            if (key.Identifier.IsEmpty || subItemCount < 0)
+            {
+                return false;
+            }
+
+            if (IsArmoryCell)
+            {
+                bool isNewType = !_vaultEntries.TryGetValue(key, out var existing) || existing.Count == 0;
+                if (isNewType && _vaultEntries.Count >= MaxTypes)
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                if (UsedTypes >= MaxTypes)
+                {
+                    return false;
+                }
+            }
+
+            int neededBytes = ComputeVaultRecordBytes(subItemCount, IsArmoryCell);
+            return UsedBytes + neededBytes <= MaxBytes;
+        }
+
+        public bool TryInsertVault(ElnVaultRecord record)
+        {
+            if (string.IsNullOrEmpty(record.PayloadBase64) || !CanInsertVault(record.Key, record.SubItemCount))
+            {
+                return false;
+            }
+
+            if (!_vaultEntries.TryGetValue(record.Key, out var list))
+            {
+                list = new List<ElnVaultRecord>();
+                _vaultEntries[record.Key] = list;
+            }
+
+            list.Add(record);
+            VaultItemCount++;
+            VaultBytes += ComputeVaultRecordBytes(record.SubItemCount, IsArmoryCell);
+            return true;
+        }
+
+        public List<(float ConditionPercentage, int SubItemCount)> PeekVaultExtractOrder(ElnItemKey key)
+        {
+            var result = new List<(float ConditionPercentage, int SubItemCount)>();
+            if (!_vaultEntries.TryGetValue(key, out var list) || list.Count == 0)
+            {
+                return result;
+            }
+
+            var indices = BuildSortedVaultIndices(list);
+            for (int i = 0; i < indices.Count; i++)
+            {
+                var rec = list[indices[i]];
+                result.Add((rec.ConditionPercentage, rec.SubItemCount));
+            }
+            return result;
+        }
+
+        public bool TryExtractVault(ElnItemKey key, out ElnVaultRecord record)
+        {
+            record = default;
+            if (!_vaultEntries.TryGetValue(key, out var list) || list.Count == 0)
+            {
+                return false;
+            }
+
+            int bestIdx = 0;
+            for (int i = 1; i < list.Count; i++)
+            {
+                if (CompareVaultPreference(list[i], list[bestIdx]) < 0)
+                {
+                    bestIdx = i;
+                }
+            }
+
+            record = list[bestIdx];
+            list.RemoveAt(bestIdx);
+            if (list.Count == 0)
+            {
+                _vaultEntries.Remove(key);
+            }
+
+            VaultItemCount = Math.Max(0, VaultItemCount - 1);
+            VaultBytes = Math.Max(0, VaultBytes - ComputeVaultRecordBytes(record.SubItemCount, IsArmoryCell));
+            return true;
+        }
+
+        private static List<int> BuildSortedVaultIndices(List<ElnVaultRecord> list)
+        {
+            var indices = new List<int>(list.Count);
+            for (int i = 0; i < list.Count; i++)
+            {
+                indices.Add(i);
+            }
+
+            indices.Sort((a, b) => CompareVaultPreference(list[a], list[b]));
+            return indices;
+        }
+
+        private static int CompareVaultPreference(ElnVaultRecord a, ElnVaultRecord b)
+        {
+            bool aUsable = a.ConditionPercentage >= ContainerAccounting.DegradedConditionThreshold;
+            bool bUsable = b.ConditionPercentage >= ContainerAccounting.DegradedConditionThreshold;
+            int usableCmp = bUsable.CompareTo(aUsable);
+            if (usableCmp != 0) { return usableCmp; }
+
+            int condCmp = b.ConditionPercentage.CompareTo(a.ConditionPercentage);
+            if (condCmp != 0) { return condCmp; }
+
+            return b.SubItemCount.CompareTo(a.SubItemCount);
+        }
+
+        public int PeekL1AvailableCount(ElnItemKey key)
+        {
+            if (!_entries.TryGetValue(key, out var buckets))
+            {
+                return 0;
+            }
+
+            int sum = 0;
+            foreach (int c in buckets.Values)
+            {
+                sum += c;
+            }
+            return sum;
+        }
+
+        public int PeekAvailableCount(ElnItemKey key)
+        {
+            int sum = PeekL1AvailableCount(key);
+            if (_vaultEntries.TryGetValue(key, out var vaultList))
+            {
+                sum += vaultList.Count;
+            }
+            return sum;
+        }
+
+        public List<(float ConditionPercentage, int Count)> PeekExtractOrder(ElnItemKey key)
+        {
+            var result = new List<(float ConditionPercentage, int Count)>();
+            if (!_entries.TryGetValue(key, out var buckets) || buckets.Count == 0)
+            {
+                return result;
+            }
+
+            // Collect ordered keys descending: usable (>= 20% => cond10 >= 200) first, then degraded (< 200)
+            var condKeys = new List<int>(buckets.Count);
+            foreach (int k in buckets.Keys)
+            {
+                condKeys.Add(k);
+            }
+
+            for (int i = condKeys.Count - 1; i >= 0; i--)
+            {
+                int cond10 = condKeys[i];
+                if (cond10 >= 200 && buckets[cond10] > 0)
+                {
+                    result.Add((cond10 / 10f, buckets[cond10]));
+                }
+            }
+            for (int i = condKeys.Count - 1; i >= 0; i--)
+            {
+                int cond10 = condKeys[i];
+                if (cond10 < 200 && buckets[cond10] > 0)
+                {
+                    result.Add((cond10 / 10f, buckets[cond10]));
+                }
+            }
+
+            return result;
+        }
+
+        public int Extract(ElnItemKey key, int requestedCount, List<(float ConditionPercentage, int Count)> outExtracted)
+        {
+            outExtracted.Clear();
+            if (requestedCount <= 0 || !_entries.TryGetValue(key, out var buckets) || buckets.Count == 0)
+            {
+                return 0;
+            }
+
+            var condKeys = new List<int>(buckets.Count);
+            foreach (int k in buckets.Keys)
+            {
+                condKeys.Add(k);
+            }
+
+            int remaining = requestedCount;
+            int totalExtracted = 0;
+
+            // Pass 1: usable items (>= 20.0%), highest condition first
+            for (int i = condKeys.Count - 1; i >= 0 && remaining > 0; i--)
+            {
+                int cond10 = condKeys[i];
+                if (cond10 < 200) { continue; }
+                totalExtracted += TakeFromBucket(buckets, cond10, ref remaining, outExtracted);
+            }
+
+            // Pass 2: degraded items (< 20.0%), highest condition first
+            for (int i = condKeys.Count - 1; i >= 0 && remaining > 0; i--)
+            {
+                int cond10 = condKeys[i];
+                if (cond10 >= 200) { continue; }
+                totalExtracted += TakeFromBucket(buckets, cond10, ref remaining, outExtracted);
+            }
+
+            if (buckets.Count == 0)
+            {
+                _entries.Remove(key);
+            }
+
+            _l1ItemCount = Math.Max(0, _l1ItemCount - totalExtracted);
+            return totalExtracted;
+        }
+
+        private static int TakeFromBucket(
+            SortedDictionary<int, int> buckets,
+            int cond10,
+            ref int remaining,
+            List<(float ConditionPercentage, int Count)> outExtracted)
+        {
+            if (!buckets.TryGetValue(cond10, out int avail) || avail <= 0)
+            {
+                return 0;
+            }
+
+            int take = Math.Min(remaining, avail);
+            if (take <= 0) { return 0; }
+
+            if (take == avail)
+            {
+                buckets.Remove(cond10);
+            }
+            else
+            {
+                buckets[cond10] = avail - take;
+            }
+
+            remaining -= take;
+            outExtracted.Add((cond10 / 10f, take));
+            return take;
+        }
+
+        public IReadOnlyList<ItemSnapshot> BuildItemSnapshots(Func<Identifier, int> getMaxStackSize)
+        {
+            if (_entries.Count == 0 && VaultItemCount == 0)
+            {
+                return Array.Empty<ItemSnapshot>();
+            }
+
+            var list = new List<ItemSnapshot>(_entries.Count + VaultItemCount);
+            foreach (var kvp in _entries)
+            {
+                var key = kvp.Key;
+                int maxStack = Math.Max(1, getMaxStackSize(key.Identifier));
+                foreach (var bucket in kvp.Value)
+                {
+                    if (bucket.Value <= 0) { continue; }
+                    list.Add(new ItemSnapshot(key, bucket.Key / 10f, maxStack, bucket.Value));
+                }
+            }
+
+            foreach (var kvp in _vaultEntries)
+            {
+                var records = kvp.Value;
+                if (records.Count == 0) { continue; }
+                int maxStack = Math.Max(1, getMaxStackSize(kvp.Key.Identifier));
+                for (int i = 0; i < records.Count; i++)
+                {
+                    var rec = records[i];
+                    list.Add(new ItemSnapshot(rec.Key, rec.ConditionPercentage, maxStack, 1));
+                }
+            }
+
+            return list;
+        }
+
+        public string Serialize()
+        {
+            if (_entries.Count == 0 && VaultItemCount == 0)
+            {
+                return string.Empty;
+            }
+
+            var sb = new StringBuilder(256);
+            bool useV2 = VaultItemCount > 0;
+            sb.Append(useV2 ? PayloadV2Prefix : PayloadV1Prefix);
+
+            var l1Keys = new List<ElnItemKey>(_entries.Keys);
+            l1Keys.Sort(static (a, b) =>
+            {
+                int cmp = string.Compare(a.Identifier.Value, b.Identifier.Value, StringComparison.Ordinal);
+                return cmp != 0 ? cmp : a.Quality.CompareTo(b.Quality);
+            });
+
+            for (int i = 0; i < l1Keys.Count; i++)
+            {
+                var key = l1Keys[i];
+                var buckets = _entries[key];
+                foreach (var bucket in buckets)
+                {
+                    if (bucket.Value <= 0) { continue; }
+                    if (useV2)
+                    {
+                        sb.Append("L|");
+                    }
+                    sb.Append(key.Identifier.Value)
+                      .Append('|')
+                      .Append(key.Quality.ToString(CultureInfo.InvariantCulture))
+                      .Append('|')
+                      .Append(bucket.Key.ToString(CultureInfo.InvariantCulture))
+                      .Append('|')
+                      .Append(bucket.Value.ToString(CultureInfo.InvariantCulture))
+                      .Append(';');
+                }
+            }
+
+            if (useV2)
+            {
+                var vaultKeys = new List<ElnItemKey>(_vaultEntries.Keys);
+                vaultKeys.Sort(static (a, b) =>
+                {
+                    int cmp = string.Compare(a.Identifier.Value, b.Identifier.Value, StringComparison.Ordinal);
+                    return cmp != 0 ? cmp : a.Quality.CompareTo(b.Quality);
+                });
+
+                for (int i = 0; i < vaultKeys.Count; i++)
+                {
+                    var key = vaultKeys[i];
+                    var records = _vaultEntries[key];
+                    for (int r = 0; r < records.Count; r++)
+                    {
+                        var rec = records[r];
+                        if (string.IsNullOrEmpty(rec.PayloadBase64)) { continue; }
+                        int cond10 = QuantizeCondition(rec.ConditionPercentage);
+                        sb.Append("V|")
+                          .Append(key.Identifier.Value)
+                          .Append('|')
+                          .Append(key.Quality.ToString(CultureInfo.InvariantCulture))
+                          .Append('|')
+                          .Append(cond10.ToString(CultureInfo.InvariantCulture))
+                          .Append('|')
+                          .Append(rec.SubItemCount.ToString(CultureInfo.InvariantCulture))
+                          .Append('|')
+                          .Append(rec.PayloadBase64)
+                          .Append(';');
+                    }
+                }
+            }
+
+            int prefixLen = useV2 ? PayloadV2Prefix.Length : PayloadV1Prefix.Length;
+            return sb.Length <= prefixLen ? string.Empty : sb.ToString();
+        }
+
+        public void Deserialize(string? payload)
+        {
+            Clear();
+            if (string.IsNullOrWhiteSpace(payload)) { return; }
+
+            string raw = payload.Trim();
+            bool isV1 = raw.StartsWith(PayloadV1Prefix, StringComparison.Ordinal);
+            bool isV2 = !isV1 && raw.StartsWith(PayloadV2Prefix, StringComparison.Ordinal);
+            if (!isV1 && !isV2)
+            {
+                return;
+            }
+
+            var segments = raw.Split(';', StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 1; i < segments.Length; i++)
+            {
+                var parts = segments[i].Split('|');
+                if (isV1)
+                {
+                    if (parts.Length != 4) { continue; }
+                    DeserializeL1Segment(parts[0], parts[1], parts[2], parts[3]);
+                }
+                else
+                {
+                    if (parts.Length == 5 && parts[0] == "L")
+                    {
+                        DeserializeL1Segment(parts[1], parts[2], parts[3], parts[4]);
+                    }
+                    else if (parts.Length == 6 && parts[0] == "V")
+                    {
+                        string idStr = parts[1].Trim();
+                        if (string.IsNullOrEmpty(idStr)) { continue; }
+                        if (!int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int quality)) { continue; }
+                        if (!int.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int cond10)) { continue; }
+                        if (!int.TryParse(parts[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out int subCount) || subCount < 0) { continue; }
+                        string b64 = parts[5].Trim();
+                        if (string.IsNullOrEmpty(b64)) { continue; }
+
+                        cond10 = Math.Clamp(cond10, 0, 1000);
+                        var key = new ElnItemKey(idStr.ToIdentifier(), quality);
+                        if (!_vaultEntries.TryGetValue(key, out var list))
+                        {
+                            list = new List<ElnVaultRecord>();
+                            _vaultEntries[key] = list;
+                        }
+
+                        list.Add(new ElnVaultRecord(key, cond10 / 10f, subCount, b64));
+                        VaultItemCount++;
+                        VaultBytes += ComputeVaultRecordBytes(subCount, IsArmoryCell);
+                    }
+                }
+            }
+        }
+
+        private void DeserializeL1Segment(string idToken, string qualityToken, string condToken, string countToken)
+        {
+            string idStr = idToken.Trim();
+            if (string.IsNullOrEmpty(idStr)) { return; }
+
+            if (!int.TryParse(qualityToken, NumberStyles.Integer, CultureInfo.InvariantCulture, out int quality)) { return; }
+            if (!int.TryParse(condToken, NumberStyles.Integer, CultureInfo.InvariantCulture, out int cond10)) { return; }
+            if (!int.TryParse(countToken, NumberStyles.Integer, CultureInfo.InvariantCulture, out int count) || count <= 0) { return; }
+
+            cond10 = Math.Clamp(cond10, 0, 1000);
+            var key = new ElnItemKey(idStr.ToIdentifier(), quality);
+            if (!_entries.TryGetValue(key, out var buckets))
+            {
+                buckets = new SortedDictionary<int, int>();
+                _entries[key] = buckets;
+            }
+
+            buckets.TryGetValue(cond10, out int existing);
+            buckets[cond10] = existing + count;
+            _l1ItemCount += count;
+        }
+
+        private void RecomputeVaultBytes()
+        {
+            int sum = 0;
+            foreach (var list in _vaultEntries.Values)
+            {
+                for (int i = 0; i < list.Count; i++)
+                {
+                    sum += ComputeVaultRecordBytes(list[i].SubItemCount, IsArmoryCell);
+                }
+            }
+            VaultBytes = sum;
+        }
+
+        public void Clear()
+        {
+            _entries.Clear();
+            _vaultEntries.Clear();
+            _l1ItemCount = 0;
+            VaultItemCount = 0;
+            VaultBytes = 0;
+        }
+    }
+}

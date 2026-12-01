@@ -1,0 +1,227 @@
+using System;
+using Barotrauma;
+using ELN;
+using ELN.Core;
+using ELN.Display;
+using ELN.Network;
+using Microsoft.Xna.Framework;
+
+namespace Barotrauma.Items.Components
+{
+    /// <summary>
+    /// Modular wall-mounted ELN display panel.
+    /// Adjacent panels on the same submarine & merge group combine automatically into seamless rectangular screens.
+    /// </summary>
+    public partial class ElnDisplayPanelComponent : ItemComponent
+    {
+        private const float SignalRefreshIntervalSeconds = 1.0f;
+
+        private ElnDisplayConfig _cachedConfig = new();
+        private string _lastParsedJson = string.Empty;
+        private float _signalRefreshAccum;
+
+        [Serialize("", IsPropertySaveable.Yes, description: "Serialized layout & widget configuration for this ELN display panel.")]
+        public string DisplayConfigJson { get; set; } = string.Empty;
+
+        [Serialize(false, IsPropertySaveable.Yes, description: "Keep this display panel standalone without merging into adjacent screens."), Editable]
+        public bool Standalone { get; set; }
+
+        [Serialize(0, IsPropertySaveable.Yes, description: "Merge group ID (0-3); panels only merge with matching group IDs."), Editable(0, 3)]
+        public int MergeGroup { get; set; }
+
+        [Serialize("", IsPropertySaveable.Yes, description: "Custom screen title."), Editable]
+        public string DisplayName { get; set; } = string.Empty;
+
+        public ElnDisplayConfig CachedConfig
+        {
+            get
+            {
+                EnsureConfigParsed();
+                return _cachedConfig;
+            }
+        }
+
+        public bool Switch1State { get; private set; }
+        public bool Switch2State { get; private set; }
+
+        public ElnDisplayPanelComponent(Item item, ContentXElement element)
+            : base(item, element)
+        {
+            IsActive = true;
+            EnsureConfigParsed();
+            OnClientInit();
+        }
+
+        partial void OnClientInit();
+        partial void OnClientRemoved();
+
+        public override void OnItemLoaded()
+        {
+            base.OnItemLoaded();
+            ElnNodeRegistry.Register(item);
+            EnsureConfigParsed();
+            SyncSwitchStatesFromConfig();
+            IsActive = true;
+            ElnDisplayClusterManager.MarkDirty();
+            if (Authority.IsServerAuthority && item != null && !item.Removed)
+            {
+                ElnServices.Network?.MarkTopologyDirty(item.ID);
+            }
+        }
+
+        public override void OnMapLoaded()
+        {
+            base.OnMapLoaded();
+            ElnNodeRegistry.Register(item);
+            EnsureConfigParsed();
+            SyncSwitchStatesFromConfig();
+            ElnDisplayClusterManager.MarkDirty();
+            if (Authority.IsServerAuthority && item != null && !item.Removed)
+            {
+                ElnServices.Network?.MarkTopologyDirty(item.ID);
+            }
+        }
+
+        protected override void RemoveComponentSpecific()
+        {
+            if (item != null)
+            {
+                ElnNodeRegistry.Unregister(item.ID);
+            }
+            OnClientRemoved();
+            ElnDisplayClusterManager.MarkDirty();
+            if (Authority.IsServerAuthority && item != null)
+            {
+                ElnServices.Network?.MarkTopologyDirty(item.ID);
+            }
+            base.RemoveComponentSpecific();
+        }
+
+        public ElnDisplayConfig GetConfigSnapshot()
+        {
+            EnsureConfigParsed();
+            var copy = _cachedConfig.Clone();
+            copy.Standalone = Standalone;
+            copy.MergeGroup = Math.Clamp(MergeGroup, 0, 3);
+            if (!string.IsNullOrWhiteSpace(DisplayName))
+            {
+                copy.DisplayName = DisplayName.Trim();
+            }
+            return copy;
+        }
+
+        public void ApplyConfig(ElnDisplayConfig config)
+        {
+            if (config == null) { throw new ArgumentNullException(nameof(config)); }
+
+            var normalized = ElnDisplayConfigCodec.Normalize(config);
+            bool clusterChanged = Standalone != normalized.Standalone || MergeGroup != normalized.MergeGroup;
+
+            Standalone = normalized.Standalone;
+            MergeGroup = normalized.MergeGroup;
+            DisplayName = normalized.DisplayName;
+            _cachedConfig = normalized;
+            _lastParsedJson = ElnDisplayConfigCodec.Serialize(normalized);
+            DisplayConfigJson = _lastParsedJson;
+
+            SyncSwitchStatesFromConfig();
+            EmitSwitchSignals();
+
+            if (clusterChanged)
+            {
+                ElnDisplayClusterManager.MarkDirty();
+            }
+        }
+
+        public bool ToggleSwitch(int channel, bool? explicitState = null)
+        {
+            EnsureConfigParsed();
+            int safeCh = channel == 2 ? 2 : 1;
+            bool next = explicitState ?? (safeCh == 2 ? !Switch2State : !Switch1State);
+
+            if (safeCh == 2) { Switch2State = next; }
+            else { Switch1State = next; }
+
+            bool touched = false;
+            for (int i = 0; i < _cachedConfig.Widgets.Count; i++)
+            {
+                var w = _cachedConfig.Widgets[i];
+                if (w.Type == ElnDisplayWidgetType.RemoteSwitch && (w.SwitchChannel == 2 ? 2 : 1) == safeCh)
+                {
+                    w.SwitchState = next;
+                    touched = true;
+                }
+            }
+
+            if (touched)
+            {
+                _lastParsedJson = ElnDisplayConfigCodec.Serialize(_cachedConfig);
+                DisplayConfigJson = _lastParsedJson;
+            }
+
+            EmitSwitchSignals();
+            return next;
+        }
+
+        public override void Update(float deltaTime, Camera cam)
+        {
+            base.Update(deltaTime, cam);
+            if (!Authority.IsServerAuthority || item == null || item.Removed || item.ParentInventory != null)
+            {
+                return;
+            }
+
+            _signalRefreshAccum += Math.Max(0f, deltaTime);
+            if (_signalRefreshAccum < SignalRefreshIntervalSeconds)
+            {
+                return;
+            }
+            _signalRefreshAccum = 0f;
+
+            if (ElnDisplayClusterManager.IsMasterPanel(item.ID))
+            {
+                EmitSwitchSignals();
+            }
+        }
+
+        private void EnsureConfigParsed()
+        {
+            string raw = DisplayConfigJson ?? string.Empty;
+            if (string.Equals(raw, _lastParsedJson, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _cachedConfig = ElnDisplayConfigCodec.Deserialize(raw);
+            _lastParsedJson = raw;
+            if (!string.IsNullOrWhiteSpace(DisplayName) && string.IsNullOrWhiteSpace(_cachedConfig.DisplayName))
+            {
+                _cachedConfig.DisplayName = DisplayName;
+            }
+            _cachedConfig.Standalone = Standalone;
+            _cachedConfig.MergeGroup = Math.Clamp(MergeGroup, 0, 3);
+        }
+
+        private void SyncSwitchStatesFromConfig()
+        {
+            bool s1 = false;
+            bool s2 = false;
+            for (int i = 0; i < _cachedConfig.Widgets.Count; i++)
+            {
+                var w = _cachedConfig.Widgets[i];
+                if (w.Type != ElnDisplayWidgetType.RemoteSwitch) { continue; }
+                if (w.SwitchChannel == 2) { s2 = w.SwitchState; }
+                else { s1 = w.SwitchState; }
+            }
+            Switch1State = s1;
+            Switch2State = s2;
+        }
+
+        private void EmitSwitchSignals()
+        {
+            if (!Authority.IsServerAuthority || item == null || item.Removed) { return; }
+            item.SendSignal(Switch1State ? "1" : "0", "signal_out_1");
+            item.SendSignal(Switch2State ? "1" : "0", "signal_out_2");
+        }
+    }
+}

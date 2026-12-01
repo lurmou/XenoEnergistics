@@ -1,0 +1,21 @@
+# Build outputs (all binaries are built reproducibly from source via ./build.ps1)
+bin/
+obj/
+**/bin/
+**/obj/
+
+# IDE & editor files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Debug & cache artifacts
+*.pdb
+*.cache
+*.log
+Thumbs.db
+.DS_Store

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<contentpackage name="Europa Logistics Network" modversion="0.1.0" corepackage="False" gameversion="1.15.33.2">
+  <PluginInfo file="%ModDir%/PluginInfo.xml" />
+  <Item file="%ModDir%/Content/Items/ElnItems.xml" />
+  <Text file="%ModDir%/Content/Texts/ChineseSimplified.xml" />
+  <Text file="%ModDir%/Content/Texts/English.xml" />
+</contentpackage>

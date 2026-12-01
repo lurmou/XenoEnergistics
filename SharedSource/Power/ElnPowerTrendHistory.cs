@@ -1,0 +1,202 @@
+using System;
+using System.Collections.Generic;
+using Barotrauma;
+using Barotrauma.Items.Components;
+using ELN.Core;
+using ELN.Network;
+
+namespace ELN.Power
+{
+    public readonly struct ElnPowerTrendSample
+    {
+        public float EnergyRatio { get; init; }
+        public float StoredWMin { get; init; }
+        public float CapacityWMin { get; init; }
+        public float NetFlowWatts { get; init; }
+        public float WirelessLoadWatts { get; init; }
+        public float ReactorOutputWatts { get; init; }
+        public float ReserveRatio { get; init; }
+        public bool IsShedding { get; init; }
+    }
+
+    /// <summary>
+    /// 90-second 1Hz circular telemetry buffer tracking Energy Pool %, Reactor output kW,
+    /// Wireless ship power demand kW, net charge/discharge flow, and load-shedding windows.
+    /// </summary>
+    public static class ElnPowerTrendHistory
+    {
+        public const int MaxSamples = 90;
+        public const float SampleIntervalSeconds = 1.0f;
+
+        private sealed class SubTrendBuffer
+        {
+            public readonly ElnPowerTrendSample[] Samples = new ElnPowerTrendSample[MaxSamples];
+            public int Head;
+            public int Count;
+            public float LastStoredWMin;
+            public bool HasLastStored;
+        }
+
+        private static readonly Dictionary<int, SubTrendBuffer> BuffersBySub = new();
+        private static float _sampleAccum;
+
+        public static float ComputeReactorOutputWatts(Submarine? sub)
+        {
+            if (sub == null || Item.ItemList == null)
+            {
+                return 0f;
+            }
+
+            float sumWatts = 0f;
+            for (int i = 0; i < Item.ItemList.Count; i++)
+            {
+                var item = Item.ItemList[i];
+                if (item == null || item.Removed || item.ParentInventory != null || item.Submarine != sub)
+                {
+                    continue;
+                }
+
+                var reactor = item.GetComponent<Reactor>();
+                if (reactor == null)
+                {
+                    continue;
+                }
+
+                float outW = Math.Max(0f, -reactor.CurrPowerConsumption);
+                if (outW <= 0.1f && reactor.PowerOn && reactor.TurbineOutput > 0.5f && reactor.MaxPowerOutput > 0.1f)
+                {
+                    outW = reactor.MaxPowerOutput * Math.Clamp(reactor.TurbineOutput / 100f, 0f, 1f);
+                }
+                sumWatts += outW;
+            }
+
+            return sumWatts;
+        }
+
+        public static void RecordSample(int submarineId, in ElnPowerTrendSample sample)
+        {
+            if (submarineId == 0) { return; }
+
+            if (!BuffersBySub.TryGetValue(submarineId, out var buf))
+            {
+                buf = new SubTrendBuffer();
+                BuffersBySub[submarineId] = buf;
+            }
+
+            buf.Samples[buf.Head] = sample;
+            buf.Head = (buf.Head + 1) % MaxSamples;
+            if (buf.Count < MaxSamples)
+            {
+                buf.Count++;
+            }
+            buf.LastStoredWMin = sample.StoredWMin;
+            buf.HasLastStored = true;
+        }
+
+        public static int CopySamples(int submarineId, List<ElnPowerTrendSample> destination)
+        {
+            if (destination == null) { throw new ArgumentNullException(nameof(destination)); }
+            destination.Clear();
+
+            if (submarineId == 0 || !BuffersBySub.TryGetValue(submarineId, out var buf) || buf.Count == 0)
+            {
+                return 0;
+            }
+
+            int start = buf.Count < MaxSamples ? 0 : buf.Head;
+            for (int i = 0; i < buf.Count; i++)
+            {
+                destination.Add(buf.Samples[(start + i) % MaxSamples]);
+            }
+            return buf.Count;
+        }
+
+        public static bool TryGetLatest(int submarineId, out ElnPowerTrendSample latest)
+        {
+            if (submarineId != 0 && BuffersBySub.TryGetValue(submarineId, out var buf) && buf.Count > 0)
+            {
+                int idx = (buf.Head - 1 + MaxSamples) % MaxSamples;
+                latest = buf.Samples[idx];
+                return true;
+            }
+            latest = default;
+            return false;
+        }
+
+        public static void Tick(float deltaTime)
+        {
+            _sampleAccum += Math.Max(0f, deltaTime);
+            if (_sampleAccum < SampleIntervalSeconds)
+            {
+                return;
+            }
+
+            float elapsed = _sampleAccum;
+            _sampleAccum = 0f;
+
+            if (Submarine.Loaded == null)
+            {
+                return;
+            }
+
+            foreach (var sub in Submarine.Loaded)
+            {
+                if (sub == null) { continue; }
+                int subId = sub.ID;
+                var pool = ElnEnergyPoolService.GetSnapshot(subId);
+                var wp = ElnWirelessPowerGridService.GetSnapshot(subId);
+                bool hasHub = HasSubmarinePowerHub(subId);
+
+                if (!hasHub && pool.CapacityWMin <= 0.01f && wp.EnrolledCount == 0)
+                {
+                    continue;
+                }
+
+                float flowW = Math.Abs(pool.EmaNetFlowWatts) > 0.5f ? pool.EmaNetFlowWatts : pool.NetFlowWatts;
+                if (Authority.IsClientOnly &&
+                    Math.Abs(flowW) < 0.5f &&
+                    BuffersBySub.TryGetValue(subId, out var prevBuf) &&
+                    prevBuf.HasLastStored &&
+                    elapsed > 0.1f)
+                {
+                    flowW = (pool.StoredWMin - prevBuf.LastStoredWMin) * 60f / elapsed;
+                }
+
+                float reactorW = ComputeReactorOutputWatts(sub);
+                var sample = new ElnPowerTrendSample
+                {
+                    EnergyRatio = pool.ChargeRatio,
+                    StoredWMin = pool.StoredWMin,
+                    CapacityWMin = pool.CapacityWMin,
+                    NetFlowWatts = flowW,
+                    WirelessLoadWatts = wp.TotalDemandWatts,
+                    ReactorOutputWatts = reactorW,
+                    ReserveRatio = pool.ReserveRatio,
+                    IsShedding = wp.IsShedding
+                };
+
+                RecordSample(subId, in sample);
+            }
+        }
+
+        private static bool HasSubmarinePowerHub(int submarineId)
+        {
+            var hubs = ElnNodeRegistry.GetPowerHubs();
+            for (int i = 0; i < hubs.Count; i++)
+            {
+                var h = hubs[i];
+                if (h != null && !h.Removed && h.ParentInventory == null && h.Submarine?.ID == submarineId)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public static void Reset()
+        {
+            BuffersBySub.Clear();
+            _sampleAccum = 0f;
+        }
+    }
+}

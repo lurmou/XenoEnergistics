@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PluginInfo>
+  <MainAssemblyInfo AssemblyPath="%ModDir%/bin/Client/ELN.Client.dll" Platforms="Any" Targets="Client" />
+  <MainAssemblyInfo AssemblyPath="%ModDir%/bin/Server/ELN.Server.dll" Platforms="Any" Targets="Server" />
+</PluginInfo>

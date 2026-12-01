@@ -1,0 +1,227 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Barotrauma;
+using ELN.Core;
+using ELN.Storage;
+using Xunit;
+
+namespace ELN.Tests.Storage
+{
+    public sealed class VirtualCellTests
+    {
+        [Fact]
+        public void VirtualCellStore_EnforcesAe2BytesAnd63TypeLimits()
+        {
+            var cell1k = new ElnVirtualCellStore(maxBytes: 1024, maxTypes: 63, bytesPerType: 8);
+            var steel = new ElnItemKey(new Identifier("steel"), 0);
+
+            // 1 type overhead = 8 bytes => remaining 1016 items fit
+            Assert.True(cell1k.TryInsert(steel, 100f, 1016));
+            Assert.Equal(1024, cell1k.UsedBytes);
+            Assert.Equal(1, cell1k.UsedTypes);
+            Assert.False(cell1k.CanInsert(steel, 1));
+
+            // Multi-type cap: 63 types * 8 = 504 overhead + 63 items = 567 bytes; 64th type rejected
+            var cellTypes = new ElnVirtualCellStore(maxBytes: 4096, maxTypes: 63, bytesPerType: 8);
+            for (int i = 0; i < 63; i++)
+            {
+                Assert.True(cellTypes.TryInsert(new ElnItemKey(new Identifier($"item_{i}"), 0), 100f, 1));
+            }
+            Assert.Equal(63, cellTypes.UsedTypes);
+            Assert.Equal(63 * 8 + 63, cellTypes.UsedBytes);
+            Assert.False(cellTypes.CanInsert(new ElnItemKey(new Identifier("item_64"), 0), 1));
+        }
+
+        [Fact]
+        public void VirtualCellStore_ExtractsUsableHighestConditionFirst_AndReclaimsTypeBytes()
+        {
+            var cell = new ElnVirtualCellStore(maxBytes: 1024, maxTypes: 63, bytesPerType: 8);
+            var tank = new ElnItemKey(new Identifier("oxygentank"), 0);
+
+            Assert.True(cell.TryInsert(tank, 10f, 1));  // degraded
+            Assert.True(cell.TryInsert(tank, 65f, 1));  // usable lower
+            Assert.True(cell.TryInsert(tank, 100f, 2)); // usable highest
+
+            Assert.Equal(8 + 4, cell.UsedBytes);
+
+            var extracted = new List<(float ConditionPercentage, int Count)>();
+            int took = cell.Extract(tank, 3, extracted);
+            Assert.Equal(3, took);
+            Assert.Equal(2, extracted.Count);
+            Assert.Equal((100f, 2), extracted[0]);
+            Assert.Equal((65f, 1), extracted[1]);
+            Assert.Equal(1, cell.PeekAvailableCount(tank));
+
+            // Extracting final degraded item reclaims type + bytes down to 0
+            Assert.Equal(1, cell.Extract(tank, 1, extracted));
+            Assert.Equal((10f, 1), extracted[0]);
+            Assert.Equal(0, cell.UsedTypes);
+            Assert.Equal(0, cell.StoredItemCount);
+            Assert.Equal(0, cell.UsedBytes);
+        }
+
+        [Fact]
+        public void VirtualCellStore_SerializeDeserialize_RoundtripsLosslessly()
+        {
+            var cell = new ElnVirtualCellStore(maxBytes: 4096, maxTypes: 63, bytesPerType: 32);
+            var steelQ0 = new ElnItemKey(new Identifier("steel"), 0);
+            var steelQ2 = new ElnItemKey(new Identifier("steel"), 2);
+            var bandage = new ElnItemKey(new Identifier("bandage"), 1);
+
+            Assert.True(cell.TryInsert(steelQ0, 100f, 12));
+            Assert.True(cell.TryInsert(steelQ2, 47.5f, 3));
+            Assert.True(cell.TryInsert(bandage, 0f, 2));
+
+            string payload = cell.Serialize();
+            Assert.StartsWith("v1;", payload);
+
+            var restored = new ElnVirtualCellStore(maxBytes: 4096, maxTypes: 63, bytesPerType: 32);
+            restored.Deserialize(payload);
+
+            Assert.Equal(cell.UsedTypes, restored.UsedTypes);
+            Assert.Equal(cell.StoredItemCount, restored.StoredItemCount);
+            Assert.Equal(cell.UsedBytes, restored.UsedBytes);
+            Assert.Equal(12, restored.PeekAvailableCount(steelQ0));
+            Assert.Equal(3, restored.PeekAvailableCount(steelQ2));
+            Assert.Equal(2, restored.PeekAvailableCount(bandage));
+
+            var buckets = restored.PeekExtractOrder(steelQ2);
+            Assert.Single(buckets);
+            Assert.Equal(47.5f, buckets[0].ConditionPercentage);
+            Assert.Equal(3, buckets[0].Count);
+        }
+
+        [Fact]
+        public void ContainerAccounting_CombinesPhysicalCabinetsAndVirtualCellsWithoutMixingSlotsAndBytes()
+        {
+            var accounting = new ContainerAccounting();
+            var steel = new ElnItemKey(new Identifier("steel"), 0);
+
+            // Physical cabinet: 2/12 slots, 10 usable steel
+            accounting.UpdateContainer(new ContainerSnapshot(
+                containerId: 100,
+                gridId: 1,
+                usedSlots: 2,
+                totalSlots: 12,
+                items: Enumerable.Range(0, 10).Select(_ => new ItemSnapshot(steel, 100f, 8)).ToArray()));
+
+            // Virtual cell: 0 slots, 108/1024 bytes, 100 usable steel via Count
+            var store = new ElnVirtualCellStore(1024, 63, 8);
+            Assert.True(store.TryInsert(steel, 100f, 100));
+            accounting.UpdateContainer(new ContainerSnapshot(
+                containerId: 200,
+                gridId: 1,
+                usedSlots: 0,
+                totalSlots: 0,
+                items: store.BuildItemSnapshots(_ => 8),
+                isVirtualCell: true,
+                usedBytes: store.UsedBytes,
+                totalBytes: store.MaxBytes));
+
+            var cap = accounting.GetGridCapacity(1);
+            Assert.Equal(2, cap.UsedSlots);
+            Assert.Equal(12, cap.TotalSlots);
+            Assert.Equal(1, cap.LinkedCabinetCount);
+            Assert.Equal(108, cap.UsedBytes);
+            Assert.Equal(1024, cap.TotalBytes);
+            Assert.Equal(1, cap.MountedCellCount);
+
+            var entry = Assert.Single(accounting.GetAggregatedEntries(1));
+            Assert.Equal(110, entry.UsableCount);
+            Assert.Equal(0, entry.DegradedCount);
+
+            accounting.UnmountContainer(200);
+            var afterUnmount = accounting.GetGridCapacity(1);
+            Assert.Equal(0, afterUnmount.TotalBytes);
+            Assert.Equal(0, afterUnmount.MountedCellCount);
+            Assert.Equal(10, Assert.Single(accounting.GetAggregatedEntries(1)).UsableCount);
+        }
+
+        [Fact]
+        public void VirtualCellStore_CollectAllKeys_ReturnsAllStoredKeys()
+        {
+            var store = new ElnVirtualCellStore(1024, 63, 8);
+            var steel = new ElnItemKey(new Identifier("steel"), 0);
+            var copper = new ElnItemKey(new Identifier("copper"), 1);
+
+            Assert.True(store.TryInsert(steel, 100f, 3));
+            Assert.True(store.TryInsert(copper, 50f, 2));
+
+            var keys = new List<ElnItemKey>();
+            store.CollectAllKeys(keys);
+
+            Assert.Equal(2, keys.Count);
+            Assert.Contains(steel, keys);
+            Assert.Contains(copper, keys);
+        }
+
+        [Fact]
+        public void VirtualCellStore_MixedL1AndL2Vault_EnforcesRegularCostAndRoundtripsV2()
+        {
+            var store = new ElnVirtualCellStore(maxBytes: 1024, maxTypes: 63, bytesPerType: 8, isArmoryCell: false);
+            var steel = new ElnItemKey(new Identifier("steel"), 0);
+            var suit = new ElnItemKey(new Identifier("divingsuit"), 1);
+
+            Assert.True(store.TryInsert(steel, 100f, 10)); // 8 + 10 = 18B, 1 type
+
+            // Regular cell vault cost: 16 + subItemCount * 8 = 16 + 16 = 32B, +1 type
+            var rec = new ElnVaultRecord(suit, 85f, subItemCount: 2, payloadBase64: "AQIDBAUG");
+            Assert.True(store.TryInsertVault(rec));
+
+            Assert.Equal(2, store.UsedTypes);
+            Assert.Equal(11, store.StoredItemCount);
+            Assert.Equal(18 + 32, store.UsedBytes);
+            Assert.Equal(10, store.PeekL1AvailableCount(steel));
+            Assert.Equal(1, store.PeekAvailableCount(suit));
+
+            string serialized = store.Serialize();
+            Assert.StartsWith("v2;", serialized);
+
+            var restored = new ElnVirtualCellStore(maxBytes: 1024, maxTypes: 63, bytesPerType: 8, isArmoryCell: false);
+            restored.Deserialize(serialized);
+
+            Assert.Equal(2, restored.UsedTypes);
+            Assert.Equal(11, restored.StoredItemCount);
+            Assert.Equal(50, restored.UsedBytes);
+            Assert.Equal(10, restored.PeekL1AvailableCount(steel));
+            Assert.Equal(1, restored.PeekAvailableCount(suit));
+            Assert.True(restored.TryExtractVault(suit, out var extracted));
+            Assert.Equal("AQIDBAUG", extracted.PayloadBase64);
+            Assert.Equal(2, extracted.SubItemCount);
+            Assert.Equal(18, restored.UsedBytes);
+        }
+
+        [Fact]
+        public void VirtualCellStore_ArmoryCell_SupportsHighDensityL2AndRejectsL1Bulk()
+        {
+            var armory = new ElnVirtualCellStore(maxBytes: 4096, maxTypes: 512, bytesPerType: 1, isArmoryCell: true);
+
+            // L1 bulk items are rejected so Armory Cells stay clean for L2 stateful gear
+            Assert.False(armory.CanInsert(new ElnItemKey(new Identifier("steel"), 0), 1));
+
+            // Supports well over 63 distinct L2 types (e.g. 80 distinct items at 4 + 1*2 = 6 bytes each)
+            for (int i = 0; i < 80; i++)
+            {
+                var key = new ElnItemKey(new Identifier($"gear_{i}"), 0);
+                Assert.True(armory.TryInsertVault(new ElnVaultRecord(key, 100f, subItemCount: 1, payloadBase64: "AAAA")));
+            }
+
+            Assert.Equal(80, armory.UsedTypes);
+            Assert.Equal(80, armory.VaultItemCount);
+            Assert.Equal(80 * 6, armory.UsedBytes);
+
+            // Multiple instances of the same key prioritize usable highest condition first
+            var suit = new ElnItemKey(new Identifier("divingsuit"), 0);
+            Assert.True(armory.TryInsertVault(new ElnVaultRecord(suit, 10f, subItemCount: 1, payloadBase64: "BAD")));
+            Assert.True(armory.TryInsertVault(new ElnVaultRecord(suit, 95f, subItemCount: 1, payloadBase64: "GOOD")));
+
+            var peeked = armory.PeekVaultExtractOrder(suit);
+            Assert.Equal(2, peeked.Count);
+            Assert.Equal(95f, peeked[0].ConditionPercentage);
+
+            Assert.True(armory.TryExtractVault(suit, out var best));
+            Assert.Equal("GOOD", best.PayloadBase64);
+        }
+    }
+}
