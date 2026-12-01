@@ -150,7 +150,9 @@ XenoEnergistics/
 ├── SharedSource/          # Core runtime, Harmony patches, storage, crafting, power, display, AI bridge
 ├── Tests/                 # Standalone xUnit test suite (XenoEnergistics.Tests.csproj)
 ├── Content/               # Additive XML item definitions (XeItems.xml) & EN/CN localizations
-├── XenoEnergistics.sln                # Visual Studio / .NET solution
+├── docs/ROADMAP.md        # Public roadmap, completed milestones & engineering decisions
+├── AGENTS.md              # Contributor & AI session engineering checklist
+├── XenoEnergistics.sln    # Visual Studio / .NET solution
 ├── PluginInfo.xml         # Barotrauma IBarotraumaPlugin assembly manifest
 ├── filelist.xml           # Barotrauma content package manifest
 ├── build.ps1              # Cross-machine Release build & test script

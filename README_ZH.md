@@ -150,7 +150,9 @@ XenoEnergistics/
 ├── SharedSource/          # 核心运行时、Harmony 补丁、存储、合成、能源/配电、大屏、AI 桥接
 ├── Tests/                 # 独立 xUnit 单元测试工程（XenoEnergistics.Tests.csproj）
 ├── Content/               # 纯增量物品 XML（XeItems.xml）与中英双语文本
-├── XenoEnergistics.sln                # .NET 解决方案文件
+├── docs/ROADMAP.md        # 公开开发路线图、已完成里程碑与设计决策记录
+├── AGENTS.md              # 贡献者与 AI 协作工程规范清单
+├── XenoEnergistics.sln    # .NET 解决方案文件
 ├── PluginInfo.xml         # Barotrauma IBarotraumaPlugin 程序集声明
 ├── filelist.xml           # Barotrauma 内容包清单
 ├── build.ps1              # 通用 Release 构建与测试脚本
