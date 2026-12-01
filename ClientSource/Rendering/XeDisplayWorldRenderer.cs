@@ -177,13 +177,15 @@ namespace XenoEnergistics.Rendering
             Color dotColor = online ? new Color(70, 230, 140, 255) : new Color(235, 80, 80, 255);
             GUI.DrawRectangle(spriteBatch, topLeft + new Vector2(pad + 2f, pad + headerH * 0.25f), new Vector2(4f, Math.Max(3f, headerH * 0.5f)), dotColor, isFilled: true, depth: fgDepth);
 
-            string title = !string.IsNullOrWhiteSpace(cfg.DisplayName) ? cfg.DisplayName : "XE MONITOR";
+            string title = !string.IsNullOrWhiteSpace(cfg.DisplayName)
+                ? cfg.DisplayName
+                : TextManager.Get("xe.display.world.title").Fallback("XE MONITOR").Value;
             string sizeBadge = cluster != null ? $"{cluster.TilesWide}x{cluster.TilesHigh}" : "1x1";
-            DrawFittedText(spriteBatch, title, topLeft + new Vector2(pad + 8f, pad + 1f), new Vector2(Math.Max(16f, innerSize.X - 32f), headerH - 1f), accentClr, fgDepth, maxScale: 0.42f);
-            DrawFittedText(spriteBatch, sizeBadge, topLeft + new Vector2(topLeft.X + totalSize.X - pad - 24f - topLeft.X, pad + 1f), new Vector2(24f, headerH - 1f), borderClr, fgDepth, maxScale: 0.36f, Alignment.CenterRight);
+            DrawFittedText(spriteBatch, title, topLeft + new Vector2(pad + 8f, pad + 1f), new Vector2(Math.Max(16f, innerSize.X - 32f), headerH - 1f), accentClr, fgDepth, maxScale: 0.56f);
+            DrawFittedText(spriteBatch, sizeBadge, topLeft + new Vector2(topLeft.X + totalSize.X - pad - 24f - topLeft.X, pad + 1f), new Vector2(24f, headerH - 1f), borderClr, fgDepth, maxScale: 0.48f, Alignment.CenterRight);
 
             int cols = cluster?.LogicalCols ?? 2;
-            int rows = cluster?.LogicalRows ?? 2;
+            int rows = cluster?.LogicalRows ?? 1;
             float cellW = innerSize.X / Math.Max(1, cols);
             float cellH = innerSize.Y / Math.Max(1, rows);
 
@@ -237,10 +239,10 @@ namespace XenoEnergistics.Rendering
                         ? new Color(220, 80, 80, 255)
                         : (count <= 0 ? new Color(255, 90, 90, 255) : (count <= w.Threshold ? new Color(255, 195, 75, 255) : new Color(95, 240, 170, 255)));
 
-                    float topH = innerSize.Y * 0.42f;
-                    DrawFittedText(sb, itemName, innerPos, new Vector2(innerSize.X, topH), Color.WhiteSmoke * 0.9f, depth, maxScale: 0.38f);
+                    float topH = innerSize.Y * 0.40f;
+                    DrawFittedText(sb, itemName, innerPos, new Vector2(innerSize.X, topH), Color.WhiteSmoke * 0.92f, depth, maxScale: 0.55f);
                     string valText = online ? count.ToString() : "OFF";
-                    DrawFittedText(sb, valText, innerPos + new Vector2(0f, topH), new Vector2(innerSize.X, innerSize.Y - topH), valClr, depth, maxScale: 0.65f, Alignment.CenterRight);
+                    DrawFittedText(sb, valText, innerPos + new Vector2(0f, topH), new Vector2(innerSize.X, innerSize.Y - topH), valClr, depth, maxScale: 0.92f, Alignment.CenterRight);
                     break;
                 }
                 case XeDisplayWidgetType.ProgressBar:
@@ -249,8 +251,8 @@ namespace XenoEnergistics.Rendering
                     float ratio = max > 0 ? Math.Clamp((float)cur / max, 0f, 1f) : 0f;
                     Color fillClr = ratio < 0.25f ? new Color(245, 95, 85, 255) : (ratio < 0.6f ? new Color(245, 195, 75, 255) : accentClr);
 
-                    float lblH = innerSize.Y * 0.45f;
-                    DrawFittedText(sb, $"{label} {cur}/{max}", innerPos, new Vector2(innerSize.X, lblH), Color.WhiteSmoke, depth, maxScale: 0.36f);
+                    float lblH = innerSize.Y * 0.48f;
+                    DrawFittedText(sb, $"{label} {cur}/{max}", innerPos, new Vector2(innerSize.X, lblH), Color.WhiteSmoke, depth, maxScale: 0.52f);
                     Vector2 barPos = innerPos + new Vector2(0f, lblH + 1f);
                     Vector2 barSize = new Vector2(innerSize.X, Math.Max(3f, innerSize.Y - lblH - 2f));
                     GUI.DrawRectangle(sb, barPos, barSize, new Color(8, 12, 18, 255), isFilled: true, depth: depth + 0.0005f);
@@ -270,9 +272,9 @@ namespace XenoEnergistics.Rendering
                             ? $"{itemTel.ThroughputPerMin:+0.#;-0.#;0}/m"
                             : ResolveItemCount(snap, w.TargetItemId, w.OnlyCountUsable).ToString());
 
-                    float hdrH = Math.Min(10f, innerSize.Y * 0.34f);
-                    DrawFittedText(sb, itemName, innerPos, new Vector2(innerSize.X * 0.62f, hdrH), Color.WhiteSmoke * 0.9f, depth, maxScale: 0.34f);
-                    DrawFittedText(sb, stat, innerPos + new Vector2(innerSize.X * 0.62f, 0f), new Vector2(innerSize.X * 0.38f, hdrH), accentClr, depth, maxScale: 0.36f, Alignment.CenterRight);
+                    float hdrH = Math.Min(12f, innerSize.Y * 0.36f);
+                    DrawFittedText(sb, itemName, innerPos, new Vector2(innerSize.X * 0.62f, hdrH), Color.WhiteSmoke * 0.9f, depth, maxScale: 0.48f);
+                    DrawFittedText(sb, stat, innerPos + new Vector2(innerSize.X * 0.62f, 0f), new Vector2(innerSize.X * 0.38f, hdrH), accentClr, depth, maxScale: 0.50f, Alignment.CenterRight);
 
                     Vector2 plotPos = innerPos + new Vector2(0f, hdrH + 1f);
                     Vector2 plotSize = new Vector2(innerSize.X, Math.Max(4f, innerSize.Y - hdrH - 2f));
@@ -303,10 +305,10 @@ namespace XenoEnergistics.Rendering
                 {
                     var m = FindMachineSummary(snap, w.TargetMachineId);
                     Color stClr = m == null ? Color.Gray : (m.IsHealthy ? new Color(90, 235, 160, 255) : new Color(255, 175, 70, 255));
-                    string title = m?.Name ?? "REACTOR";
-                    string detail = m?.Detail ?? (online ? "..." : "OFFLINE");
-                    DrawFittedText(sb, title, innerPos, new Vector2(innerSize.X, innerSize.Y * 0.45f), stClr, depth, maxScale: 0.36f);
-                    DrawFittedText(sb, detail, innerPos + new Vector2(0f, innerSize.Y * 0.48f), new Vector2(innerSize.X, innerSize.Y * 0.50f), Color.WhiteSmoke, depth, maxScale: 0.34f);
+                    string title = m?.Name ?? TextManager.Get("xe.display.machine.autoreactor").Fallback("Reactor").Value;
+                    string detail = m?.Detail ?? (online ? "..." : "OFF");
+                    DrawFittedText(sb, title, innerPos, new Vector2(innerSize.X, innerSize.Y * 0.46f), stClr, depth, maxScale: 0.52f);
+                    DrawFittedText(sb, detail, innerPos + new Vector2(0f, innerSize.Y * 0.48f), new Vector2(innerSize.X, innerSize.Y * 0.50f), Color.WhiteSmoke, depth, maxScale: 0.50f);
                     break;
                 }
                 case XeDisplayWidgetType.FaultList:
@@ -314,7 +316,7 @@ namespace XenoEnergistics.Rendering
                     var faults = snap?.Faults;
                     if (faults == null || faults.Count == 0)
                     {
-                        DrawFittedText(sb, "OK - NO FAULTS", innerPos, innerSize, new Color(90, 235, 160, 255), depth, maxScale: 0.40f, Alignment.Center);
+                        DrawFittedText(sb, "OK", innerPos, innerSize, new Color(90, 235, 160, 255), depth, maxScale: 0.56f, Alignment.Center);
                     }
                     else
                     {
@@ -325,7 +327,7 @@ namespace XenoEnergistics.Rendering
                             var f = faults[i];
                             Color fClr = f.IsCritical ? new Color(255, 95, 95, 255) : new Color(255, 195, 75, 255);
                             string line = $"! {f.Name} {f.ConditionPct:0}%";
-                            DrawFittedText(sb, line, innerPos + new Vector2(0f, i * rowH), new Vector2(innerSize.X, rowH), fClr, depth, maxScale: 0.34f);
+                            DrawFittedText(sb, line, innerPos + new Vector2(0f, i * rowH), new Vector2(innerSize.X, rowH), fClr, depth, maxScale: 0.50f);
                         }
                     }
                     break;
@@ -337,15 +339,15 @@ namespace XenoEnergistics.Rendering
                     string lbl = string.IsNullOrWhiteSpace(w.Text) ? $"SIG {ch}" : w.Text;
                     Color pillClr = on ? new Color(55, 190, 120, 255) : new Color(65, 78, 92, 255);
                     GUI.DrawRectangle(sb, pos + new Vector2(1f, 1f), size - new Vector2(2f, 2f), pillClr * 0.45f, isFilled: true, depth: depth + 0.001f);
-                    DrawFittedText(sb, lbl, innerPos, new Vector2(innerSize.X, innerSize.Y * 0.48f), Color.WhiteSmoke, depth, maxScale: 0.38f, Alignment.Center);
-                    DrawFittedText(sb, on ? "[ ON ]" : "[ OFF ]", innerPos + new Vector2(0f, innerSize.Y * 0.48f), new Vector2(innerSize.X, innerSize.Y * 0.50f), on ? new Color(130, 255, 185, 255) : Color.LightGray, depth, maxScale: 0.42f, Alignment.Center);
+                    DrawFittedText(sb, lbl, innerPos, new Vector2(innerSize.X, innerSize.Y * 0.48f), Color.WhiteSmoke, depth, maxScale: 0.54f, Alignment.Center);
+                    DrawFittedText(sb, on ? "[ ON ]" : "[ OFF ]", innerPos + new Vector2(0f, innerSize.Y * 0.48f), new Vector2(innerSize.X, innerSize.Y * 0.50f), on ? new Color(130, 255, 185, 255) : Color.LightGray, depth, maxScale: 0.60f, Alignment.Center);
                     ActiveSwitchHits.Add(new SwitchHitBox(masterId, ch, pos, size));
                     break;
                 }
                 case XeDisplayWidgetType.TextLabel:
                 {
                     Color txtClr = GetPresetColor(w.ColorPreset, accentClr);
-                    float maxScale = w.TextSize switch { 0 => 0.34f, 2 => 0.65f, _ => 0.46f };
+                    float maxScale = w.TextSize switch { 0 => 0.50f, 2 => 1.05f, _ => 0.72f };
                     string txt = string.IsNullOrWhiteSpace(w.Text) ? "TEXT" : w.Text;
                     DrawFittedText(sb, txt, innerPos, innerSize, txtClr, depth, maxScale: maxScale, Alignment.Center);
                     break;
@@ -356,8 +358,8 @@ namespace XenoEnergistics.Rendering
                     int bwUsed = snap?.BandwidthUsed ?? 0;
                     int bwMax = snap?.BandwidthMax ?? 0;
                     int jobs = snap?.ActiveCraftJobs ?? 0;
-                    DrawFittedText(sb, $"BW {bwUsed}/{bwMax} | J:{jobs}", innerPos, new Vector2(innerSize.X, innerSize.Y * 0.48f), Color.WhiteSmoke, depth, maxScale: 0.34f);
-                    DrawFittedText(sb, $"CPU {us:0.0} us", innerPos + new Vector2(0f, innerSize.Y * 0.50f), new Vector2(innerSize.X, innerSize.Y * 0.48f), accentClr, depth, maxScale: 0.36f);
+                    DrawFittedText(sb, $"BW {bwUsed}/{bwMax} J:{jobs}", innerPos, new Vector2(innerSize.X, innerSize.Y * 0.48f), Color.WhiteSmoke, depth, maxScale: 0.54f);
+                    DrawFittedText(sb, $"CPU {us:0.0} us", innerPos + new Vector2(0f, innerSize.Y * 0.50f), new Vector2(innerSize.X, innerSize.Y * 0.48f), accentClr, depth, maxScale: 0.56f);
                     break;
                 }
                 case XeDisplayWidgetType.EnergyPool:
@@ -377,22 +379,23 @@ namespace XenoEnergistics.Rendering
 
                     string modeTag = modeIdx switch
                     {
-                        0 => "XE",
-                        2 => "FULL",
-                        _ => "PEAK"
+                        0 => TextManager.Get("xe.powerhub.mode.xeonly").Fallback("XE").Value,
+                        2 => TextManager.Get("xe.powerhub.mode.fullemergency").Fallback("FULL").Value,
+                        _ => TextManager.Get("xe.display.energy.peak").Fallback("PEAK").Value
                     };
                     string profileBadge = wpShed
-                        ? " !SHED"
+                        ? $" [{TextManager.Get("xe.wpower.shedding").Fallback("SHED").Value}]"
                         : wpProfile switch
                         {
-                            1 => " [SIL]",
-                            2 => " [CMB]",
-                            3 => " [ECO]",
+                            1 => $" [{TextManager.Get("xe.wpower.profile.silent").Fallback("SIL").Value}]",
+                            2 => $" [{TextManager.Get("xe.wpower.profile.combat").Fallback("CMB").Value}]",
+                            3 => $" [{TextManager.Get("xe.wpower.profile.eco").Fallback("ECO").Value}]",
                             _ => string.Empty
                         };
+                    string ePrefix = TextManager.Get("xe.display.energy.label").Fallback("Matrix").Value;
                     string pctText = cells > 0
-                        ? $"E:{ratio * 100f:0}% [{modeTag}]{profileBadge}"
-                        : $"NO CELLS [{modeTag}]{profileBadge}";
+                        ? $"{ePrefix} {ratio * 100f:0}% [{modeTag}]{profileBadge}"
+                        : TextManager.Get("xe.header.energyempty").Fallback("No Cells").Value;
                     Color hdrClr = wpShed ? new Color(255, 110, 90, 255) : Color.WhiteSmoke;
                     string flowKw = Math.Abs(flowW) < 1f
                         ? "0.0kW"
@@ -403,7 +406,7 @@ namespace XenoEnergistics.Rendering
                         : (flowW > 5f ? new Color(90, 235, 160, 255) : (flowW < -5f ? new Color(255, 195, 75, 255) : accentClr));
 
                     float hdrH = innerSize.Y * 0.42f;
-                    DrawFittedText(sb, pctText, innerPos, new Vector2(innerSize.X, hdrH), hdrClr, depth, maxScale: 0.34f);
+                    DrawFittedText(sb, pctText, innerPos, new Vector2(innerSize.X, hdrH), hdrClr, depth, maxScale: 0.48f);
 
                     Vector2 barPos = innerPos + new Vector2(0f, hdrH + 1f);
                     float barH = Math.Max(3f, innerSize.Y * 0.22f);
@@ -420,11 +423,11 @@ namespace XenoEnergistics.Rendering
                     }
 
                     float botY = hdrH + barH + 2f;
-                    float botH = Math.Max(6f, innerSize.Y - botY);
+                    float botH = Math.Max(4f, innerSize.Y - botY);
                     string botText = wpDevices > 0
-                        ? $"{flowKw} {etaTxt} | G:{wpEma5 / 1000f:0.0}kW"
+                        ? $"{flowKw} {etaTxt} · {wpEma5 / 1000f:0.0}kW"
                         : $"{flowKw} {etaTxt}";
-                    DrawFittedText(sb, botText, innerPos + new Vector2(0f, botY), new Vector2(innerSize.X, botH), flowClr, depth, maxScale: 0.34f);
+                    DrawFittedText(sb, botText, innerPos + new Vector2(0f, botY), new Vector2(innerSize.X, botH), flowClr, depth, maxScale: 0.48f);
                     break;
                 }
             }
@@ -464,12 +467,12 @@ namespace XenoEnergistics.Rendering
             switch (w.ProgressMode)
             {
                 case XeProgressMode.GridSlotUsage:
-                    label = "SLOTS";
+                    label = TextManager.Get("xe.ui.slots").Fallback("SLOTS").Value;
                     cur = snap?.UsedSlots ?? 0;
                     max = Math.Max(1, snap?.TotalSlots ?? 1);
                     break;
                 case XeProgressMode.VirtualDriveUsage:
-                    label = "CELLS";
+                    label = TextManager.Get("xe.ui.cells").Fallback("CELLS").Value;
                     cur = snap?.VirtualUsedBytes ?? 0;
                     max = Math.Max(1, snap?.VirtualMaxBytes ?? 1);
                     break;
@@ -512,15 +515,15 @@ namespace XenoEnergistics.Rendering
             float maxScale = 0.45f,
             Alignment align = Alignment.CenterLeft)
         {
-            if (string.IsNullOrEmpty(text) || box.X < 4f || box.Y < 4f) { return; }
-            var font = GUIStyle.SmallFont;
+            if (string.IsNullOrEmpty(text) || box.X < 1f || box.Y < 1f) { return; }
+            var font = GUIStyle.Font ?? GUIStyle.SmallFont;
             if (font == null) { return; }
 
             Vector2 measured = font.MeasureString(text, removeExtraSpacing: true);
             if (measured.X < 1f || measured.Y < 1f) { return; }
 
             float scale = MathF.Min(maxScale, MathF.Min(box.X / measured.X, box.Y / measured.Y));
-            if (scale < 0.14f) { scale = 0.14f; }
+            if (scale < 0.12f) { scale = 0.12f; }
 
             Vector2 drawnSize = measured * scale;
             float drawX = align switch

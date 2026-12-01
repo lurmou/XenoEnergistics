@@ -632,7 +632,7 @@ namespace XenoEnergistics.Net
         {
             if (Entity.FindEntityByID(packet.HubId) is Item item &&
                 !item.Removed &&
-                item.GetComponent<Barotrauma.Items.Components.XePowerHubComponent>() is { } hub &&
+                item.GetComponent<Barotrauma.Items.Components.XeControllerComponent>() is { } hub &&
                 Enum.IsDefined(typeof(XenoEnergistics.Power.XePowerHubMode), packet.Mode))
             {
                 hub.HubMode = (XenoEnergistics.Power.XePowerHubMode)packet.Mode;
@@ -647,12 +647,12 @@ namespace XenoEnergistics.Net
 
                 if (item.Submarine != null)
                 {
-                    var allHubs = XenoEnergistics.Network.XeNodeRegistry.GetPowerHubs();
+                    var allHubs = XenoEnergistics.Network.XeNodeRegistry.GetControllers();
                     for (int i = 0; i < allHubs.Count; i++)
                     {
                         var other = allHubs[i];
                         if (other != null && !other.Removed && other.ID != item.ID && other.Submarine == item.Submarine &&
-                            other.GetComponent<Barotrauma.Items.Components.XePowerHubComponent>() is { } otherHub)
+                            other.GetComponent<Barotrauma.Items.Components.XeControllerComponent>() is { } otherHub)
                         {
                             otherHub.HubMode = hub.HubMode;
                             otherHub.ReserveRatio = hub.ReserveRatio;
@@ -681,7 +681,8 @@ namespace XenoEnergistics.Net
                 packet.Tier2DemandWatts,
                 profile,
                 packet.Ema5sDemandWatts,
-                packet.Ema30sDemandWatts);
+                packet.Ema30sDemandWatts,
+                packet.WirelessCapacityWatts);
         }
     }
 }

@@ -50,9 +50,7 @@
 
     </Price>
 
-    <Powered powerconsumption="120" minvoltage="0.5" IsOn="true" canbeselected="false" />
-
-    <XeControllerComponent canbeselected="false" MaxBandwidth="16" />
+    <XeControllerComponent powerconsumption="120" minvoltage="0.5" IsOn="true" canbeselected="false" MaxBandwidth="16" MaxWirelessWatts="3000" AutoCoupleRadius="140" ReserveRatio="0.15" ChargeRateLimitRatio="1.0" />
 
     <ItemContainer capacity="1" maxstacksize="1" slotsperrow="1" canbeselected="true" hideitems="true" msg="ItemMsgInteractSelect">
 
@@ -75,6 +73,8 @@
       <RequiredItem identifier="screwdriver" type="Equipped" />
 
       <input name="power_in" displayname="connection.powerin" />
+
+      <output name="power_out" displayname="connection.powerout" />
 
       <output name="xe_data_1" displayname="connection.xedata" maxwires="8" />
 
@@ -148,9 +148,9 @@
 
     </XeTerminalComponent>
 
-    <ItemContainer capacity="4" slotsperrow="4" canbeselected="false" hideitems="true">
+    <ItemContainer capacity="4" slotsperrow="4" canbeselected="false" hideitems="true" drawinventory="false">
 
-      <Containable items="smallitem,mediumitem" excludedidentifiers="mobilecontainer" />
+      <Containable items="smallitem,mediumitem,ammobox,crate,deepdiving,lightdiving,diving,railgunammo,coilgunammo,chaingunammo,flakcannonammo,pulselaserammo" excludedidentifiers="mobilecontainer" />
 
     </ItemContainer>
 
@@ -270,7 +270,7 @@
 
   <!-- XE Linker Tool -->
 
-  <Item name="" identifier="xe_linker" tags="smallitem,tool,xe_linker" category="Equipment,Electrical" maxstacksize="1" maxstacksizecharacterinventory="1" cargocontaineridentifier="metalcrate" Scale="0.5" impactsoundtag="impact_metal_light" RequireAimToUse="True" spritecolor="120,220,255,255" InventoryIconColor="120,220,255,255">
+  <Item name="" identifier="xe_linker" tags="smallitem,tool,xe_linker" category="Equipment,Electrical" maxstacksize="1" maxstacksizecharacterinventory="1" cargocontaineridentifier="metalcrate" Scale="0.5" impactsoundtag="impact_metal_light" isshootable="true" RequireAimToUse="False" spritecolor="120,220,255,255" InventoryIconColor="120,220,255,255">
 
     <PreferredContainer primary="engcab" />
 
@@ -764,7 +764,7 @@
 
     </XeAutoAssemblerComponent>
 
-    <ItemContainer capacity="6" slotsperrow="6" canbeselected="false" hideitems="true" />
+    <ItemContainer capacity="6" slotsperrow="6" canbeselected="false" hideitems="true" drawinventory="false" />
 
     <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand,LeftHand" msg="ItemMsgDetachWrench" MsgWhenDropped="ItemMsgPickupSelect" PickingTime="5.0" aimpos="65,-10" handle1="0,0" attachable="true" AllowInGameSpriteDepthEditing="true" aimable="true">
 
@@ -846,9 +846,7 @@
 
     </Price>
 
-    <Powered powerconsumption="200" minvoltage="0.5" IsOn="true" canbeselected="false" />
-
-    <XeControllerComponent canbeselected="false" MaxBandwidth="32" />
+    <XeControllerComponent powerconsumption="180" minvoltage="0.5" IsOn="true" canbeselected="false" MaxBandwidth="32" MaxWirelessWatts="8000" AutoCoupleRadius="140" ReserveRatio="0.15" ChargeRateLimitRatio="1.0" />
 
     <ItemContainer capacity="1" maxstacksize="1" slotsperrow="1" canbeselected="true" hideitems="true" msg="ItemMsgInteractSelect">
 
@@ -871,6 +869,8 @@
       <RequiredItem identifier="screwdriver" type="Equipped" />
 
       <input name="power_in" displayname="connection.powerin" />
+
+      <output name="power_out" displayname="connection.powerout" />
 
       <output name="xe_data_1" displayname="connection.xedata" maxwires="8" />
 
@@ -936,9 +936,7 @@
 
     </Price>
 
-    <Powered powerconsumption="300" minvoltage="0.5" IsOn="true" canbeselected="false" />
-
-    <XeControllerComponent canbeselected="false" MaxBandwidth="64" />
+    <XeControllerComponent powerconsumption="250" minvoltage="0.5" IsOn="true" canbeselected="false" MaxBandwidth="64" MaxWirelessWatts="20000" AutoCoupleRadius="140" ReserveRatio="0.15" ChargeRateLimitRatio="1.0" />
 
     <ItemContainer capacity="1" maxstacksize="1" slotsperrow="1" canbeselected="true" hideitems="true" msg="ItemMsgInteractSelect">
 
@@ -961,6 +959,8 @@
       <RequiredItem identifier="screwdriver" type="Equipped" />
 
       <input name="power_in" displayname="connection.powerin" />
+
+      <output name="power_out" displayname="connection.powerout" />
 
       <output name="xe_data_1" displayname="connection.xedata" maxwires="8" />
 
@@ -1280,87 +1280,9 @@
 
 
 
-  <!-- XE Wireless Power Hub & Supercapacitor Coupler -->
-
-  <Item name="" identifier="xe_power_hub" tags="smallitem,xe_power_hub,xe_node" category="Electrical,Machine" description="" scale="0.45" damagedbyexplosions="true" explosiondamagemultiplier="0.2" GrabWhenSelected="true" spritecolor="255,220,105,255">
-
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,388,63,57" origin="0.5,0.5" />
-
-    <Sprite texture="Content/Items/Electricity/signalcomp.png" sourcerect="224,128,64,64" depth="0.8" canflipx="false" origin="0.5,0.5" />
-
-    <Body width="56" height="56" density="18" />
-
-    <Deconstruct time="12">
-
-      <Item identifier="copper" />
-
-      <Item identifier="fpgacircuit" />
-
-    </Deconstruct>
-
-    <Fabricate suitablefabricators="fabricator" requiredtime="18">
-
-      <RequiredSkill identifier="electrical" level="35" />
-
-      <RequiredItem identifier="steel" />
-
-      <RequiredItem identifier="copper" amount="2" />
-
-      <RequiredItem identifier="fpgacircuit" amount="2" />
-
-    </Fabricate>
-
-    <Price baseprice="320" minleveldifficulty="5">
-
-      <Price storeidentifier="merchantoutpost" />
-
-      <Price storeidentifier="merchantcity" multiplier="0.9" />
-
-      <Price storeidentifier="merchantresearch" multiplier="1.15" />
-
-      <Price storeidentifier="merchantengineering" multiplier="0.9" />
-
-    </Price>
-
-    <XePowerHubComponent powerconsumption="20" minvoltage="0.5" IsOn="true" AutoCoupleRadius="140" ReserveRatio="0.15" canbeselected="false" />
-
-    <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand,LeftHand" msg="ItemMsgDetachWrench" MsgWhenDropped="ItemMsgPickupSelect" PickingTime="5.0" aimpos="65,-10" handle1="0,0" attachable="true" AllowInGameSpriteDepthEditing="true" aimable="true">
-
-      <RequiredItem items="wrench,deattachtool" excludeditems="multitool" type="Equipped" />
-
-    </Holdable>
-
-    <ConnectionPanel selectkey="Action" canbeselected="true" msg="ItemMsgRewireScrewdriver" hudpriority="10">
-
-      <GuiFrame relativesize="0.2,0.32" minsize="400,350" maxsize="480,420" anchor="Center" style="ConnectionPanel" />
-
-      <RequiredItem identifier="screwdriver" type="Equipped" />
-
-      <input name="power_in" displayname="connection.powerin" />
-
-      <input name="xe_data_in" displayname="connection.xedatain" maxwires="4" />
-
-      <output name="xe_data_out" displayname="connection.xedataout" maxwires="4" />
-
-    </ConnectionPanel>
-
-    <Repairable selectkey="Action" header="electricalrepairsheader" deteriorationspeed="0.05" mindeteriorationdelay="180" maxdeteriorationdelay="720" mindeteriorationcondition="0" RepairThreshold="80" fixDurationHighSkill="5" fixDurationLowSkill="20" msg="ItemMsgRepairScrewdriver" hudpriority="10">
-
-      <GuiFrame relativesize="0.2,0.16" minsize="400,180" maxsize="480,280" anchor="Center" relativeoffset="0.0,0.27" style="ItemUI" />
-
-      <RequiredSkill identifier="electrical" level="35" />
-
-      <RequiredItem items="screwdriver" type="Equipped" />
-
-    </Repairable>
-
-  </Item>
-
-
-
   <!-- XE Modular Wall Display Panel -->
 
-  <Item name="" identifier="xe_display_panel" tags="smallitem,xe_display_panel,xe_node" category="Electrical" description="" scale="0.75" impactsoundtag="impact_metal_light" isshootable="true" GrabWhenSelected="true" AllowRotatingInEditor="false" spritecolor="110,205,235,255">
+  <Item name="" identifier="xe_display_panel" tags="smallitem,xe_display_panel,xe_node" category="Electrical" description="" scale="1.10" impactsoundtag="impact_metal_light" isshootable="true" GrabWhenSelected="true" AllowRotatingInEditor="false" spritecolor="110,205,235,255">
 
     <InventoryIcon texture="Content/Items/Labels/labels.png" sourcerect="0,0,126,48" origin="0.5,0.5" />
 
@@ -1445,7 +1367,7 @@
   </Item>
 
   <!-- XE Structural Relocator Tool (Stage D2: Pack empty/unwired vanilla cabinets & junction boxes) -->
-  <Item name="" identifier="xe_relocator" tags="smallitem,xe_relocator" category="Equipment,Electrical" description="" scale="0.45" damagedbyexplosions="false" spritecolor="90,230,255,255">
+  <Item name="" identifier="xe_relocator" tags="smallitem,xe_relocator" category="Equipment,Electrical" description="" scale="0.45" damagedbyexplosions="false" isshootable="true" RequireAimToUse="False" spritecolor="90,230,255,255">
     <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="896,256,64,64" origin="0.5,0.5" />
     <Sprite texture="Content/Items/Tools/tools.png" sourcerect="201,46,66,18" depth="0.55" origin="0.5,0.5" />
     <Body width="62" height="16" density="18" />
@@ -1468,7 +1390,7 @@
   </Item>
 
   <!-- XE Packed Fixture Crate (Stage D2: Carries serialized vanilla cabinet / junction box metadata) -->
-  <Item name="" identifier="xe_packed_fixture" tags="crate,xe_packed_fixture" category="Equipment,Misc" description="" scale="0.45" damagedbyexplosions="false" spritecolor="110,225,255,255" impactsoundtag="impact_metal_heavy">
+  <Item name="" identifier="xe_packed_fixture" tags="crate,xe_packed_fixture" category="Equipment,Misc" description="" scale="0.45" damagedbyexplosions="false" isshootable="true" RequireAimToUse="True" spritecolor="110,225,255,255" impactsoundtag="impact_metal_heavy">
     <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="64,640,128,128" origin="0.5,0.5" />
     <Sprite texture="Content/Items/Containers/crates.png" sourcerect="0,0,115,62" depth="0.54" origin="0.5,0.5" />
     <Body width="110" height="58" density="22" />

@@ -11,6 +11,32 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace XenoEnergistics.UI
 {
+    internal static class XeUiChromeHelper
+    {
+        public static void ClearContentPreservingDragHandle(GUIFrame rootFrame)
+        {
+            if (rootFrame?.RectTransform == null) { return; }
+
+            var toDetach = new List<RectTransform>();
+            foreach (var child in rootFrame.RectTransform.Children)
+            {
+                if (child?.GUIComponent is GUIDragHandle)
+                {
+                    continue;
+                }
+                if (child != null)
+                {
+                    toDetach.Add(child);
+                }
+            }
+
+            for (int i = 0; i < toDetach.Count; i++)
+            {
+                toDetach[i].Parent = null;
+            }
+        }
+    }
+
     /// <summary>
     /// Multi-tab AE2-inspired Barotrauma GUI builder for XeTerminalComponent:
     /// - Persistent Header (Status, Debug indicator, Cabinets, Bandwidth, Slots bar)
@@ -93,7 +119,7 @@ namespace XenoEnergistics.UI
 
         public void Build(GUIFrame rootFrame, ItemContainer? depositContainer)
         {
-            rootFrame.ClearChildren();
+            XeUiChromeHelper.ClearContentPreservingDragHandle(rootFrame);
             categoryButtons.Clear();
             filteredGridItems.Clear();
             lastHeaderVersion = -1;
@@ -105,7 +131,7 @@ namespace XenoEnergistics.UI
             wasShiftFrozen = false;
             filterDirty = true;
 
-            var outer = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.94f), rootFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopCenter)
+            var outer = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.915f), rootFrame.RectTransform, Anchor.BottomCenter) { RelativeOffset = new Vector2(0f, 0.025f) }, isHorizontal: false, Anchor.TopCenter)
             {
                 Stretch = true,
                 RelativeSpacing = 0.01f
@@ -329,6 +355,7 @@ namespace XenoEnergistics.UI
 
             contentFilterButton = new GUIButton(new RectTransform(new Vector2(0.19f, 1f), searchRow.RectTransform), GetContentFilterText(), Alignment.Center, "GUIButtonSmall")
             {
+                ToolTip = TextManager.Get("xe.tip.contentfilter"),
                 OnClicked = (_, _) =>
                 {
                     viewModel.ContentFilter = viewModel.ContentFilter switch
@@ -350,6 +377,7 @@ namespace XenoEnergistics.UI
 
             statusFilterButton = new GUIButton(new RectTransform(new Vector2(0.15f, 1f), searchRow.RectTransform), GetStatusFilterText(), Alignment.Center, "GUIButtonSmall")
             {
+                ToolTip = TextManager.Get("xe.tip.statusfilter"),
                 OnClicked = (_, _) =>
                 {
                     viewModel.StatusFilter = viewModel.StatusFilter switch
@@ -371,6 +399,7 @@ namespace XenoEnergistics.UI
 
             sortButton = new GUIButton(new RectTransform(new Vector2(0.18f, 1f), searchRow.RectTransform), GetSortButtonText(), Alignment.Center, "GUIButtonSmall")
             {
+                ToolTip = TextManager.Get("xe.tip.sortmode"),
                 OnClicked = (_, _) =>
                 {
                     viewModel.SortMode = viewModel.SortMode == TerminalSortMode.CountDesc
@@ -389,6 +418,7 @@ namespace XenoEnergistics.UI
 
             viewModeButton = new GUIButton(new RectTransform(new Vector2(0.14f, 1f), searchRow.RectTransform), GetViewModeText(), Alignment.Center, "GUIButtonSmall")
             {
+                ToolTip = TextManager.Get("xe.tip.viewmode"),
                 OnClicked = (_, _) =>
                 {
                     viewModel.ViewMode = viewModel.ViewMode == TerminalViewMode.Grid
@@ -495,6 +525,7 @@ namespace XenoEnergistics.UI
 
             footerDepositHeldBtn = new GUIButton(new RectTransform(new Vector2(0.19f, 1f), row.RectTransform), TextManager.Get("xe.ui.depositheld").Fallback("Deposit Held"), Alignment.Center, "GUIButtonSmall")
             {
+                ToolTip = TextManager.Get("xe.tip.depositheld"),
                 OnClicked = (_, _) =>
                 {
                     XeCommandBus.RequestDepositHeldItem(terminalId, Character.Controlled);
@@ -505,6 +536,7 @@ namespace XenoEnergistics.UI
 
             footerQuickDepositBtn = new GUIButton(new RectTransform(new Vector2(0.19f, 1f), row.RectTransform), TextManager.Get("xe.ui.quickdeposit").Fallback("Quick Deposit"), Alignment.Center, "GUIButtonSmall")
             {
+                ToolTip = TextManager.Get("xe.tip.quickdeposit"),
                 OnClicked = (_, _) =>
                 {
                     XeCommandBus.RequestQuickDeposit(terminalId, Character.Controlled);
@@ -604,6 +636,8 @@ namespace XenoEnergistics.UI
                     XeCommandBus.RequestAutomationState(terminalId);
                 }
             }
+
+            XeDragDropBridge.SetTerminalOpen(terminalId);
 
             if (force || lastHudVersion != viewModel.AutomationHudVersion)
             {
@@ -712,7 +746,7 @@ namespace XenoEnergistics.UI
                 if (h.MountedCellCount > 0)
                 {
                     string cellFmt = TextManager.Get("xe.ui.cells").Fallback("Cells").Value;
-                    cabinetLabel.Text = $"{cabFmt}:{h.LinkedCabinetCount} | {cellFmt}:{h.MountedCellCount}";
+                    cabinetLabel.Text = $"{cabFmt}:{h.LinkedCabinetCount}  {cellFmt}:{h.MountedCellCount}";
                 }
                 else
                 {

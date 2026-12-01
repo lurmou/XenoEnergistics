@@ -922,6 +922,13 @@ namespace XenoEnergistics.Automation
             }
         }
 
+        public static bool ShouldConsumePartialCondition(bool useCondition, float minCondition, float itemConditionPercentage)
+        {
+            return useCondition &&
+                   minCondition > 0f &&
+                   (itemConditionPercentage - minCondition * 100f) > 0.01f;
+        }
+
         private void CompleteAssemblerCycle(XeAutomationJob job, XeMachineWorker worker, XeAutoAssemblerComponent assembler, Inventory chamberInv)
         {
             if (XeRecipeCatalog.TryGetVanillaRecipe(job.RecipeHash, out var vanillaRecipe) &&
@@ -937,18 +944,34 @@ namespace XenoEnergistics.Automation
                             if (candidate == null || candidate.Removed || used.Contains(candidate.ID)) { continue; }
                             if (!req.MatchesItem(candidate)) { continue; }
 
-                            if (req.UseCondition && req.MinCondition > 0f)
+                            if (ShouldConsumePartialCondition(req.UseCondition, req.MinCondition, candidate.ConditionPercentage))
                             {
                                 float maxCond = candidate.MaxCondition > 0f ? candidate.MaxCondition : candidate.Prefab.Health;
                                 if (maxCond > 0f)
                                 {
-                                    candidate.Condition = Math.Max(0f, candidate.Condition - maxCond * req.MinCondition);
+                                    candidate.Condition = Math.Max(0.01f, candidate.Condition - maxCond * req.MinCondition);
                                 }
                                 used.Add(candidate.ID);
                                 break;
                             }
 
                             used.Add(candidate.ID);
+                            if (candidate.OwnInventory != null)
+                            {
+                                bool removeContained = candidate.GetComponent<ItemContainer>()?.RemoveContainedItemsOnDeconstruct == true;
+                                foreach (var subItem in candidate.OwnInventory.AllItemsMod)
+                                {
+                                    if (subItem == null || subItem.Removed) { continue; }
+                                    if (removeContained)
+                                    {
+                                        Entity.Spawner?.AddItemToRemoveQueue(subItem);
+                                    }
+                                    else
+                                    {
+                                        subItem.Drop(dropper: null);
+                                    }
+                                }
+                            }
                             chamberInv.RemoveItem(candidate);
                             Entity.Spawner?.AddItemToRemoveQueue(candidate);
                             break;

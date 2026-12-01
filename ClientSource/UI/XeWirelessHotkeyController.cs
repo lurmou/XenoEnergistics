@@ -102,6 +102,10 @@ namespace XenoEnergistics.UI
 
         public static void HandleAddToGUIUpdateList(Character? character)
         {
+            if (XenoEnergistics.Rendering.XeCabinetLocatorOverlay.IsHoldPanActive)
+            {
+                return;
+            }
             if (ActiveTerminalId == 0 ||
                 GUI.DisableHUD ||
                 character == null ||
@@ -124,7 +128,8 @@ namespace XenoEnergistics.UI
 
         public static void HandleDraw(SpriteBatch spriteBatch, Character? character, Camera? cam)
         {
-            if (ActiveTerminalId != 0 &&
+            if (!XenoEnergistics.Rendering.XeCabinetLocatorOverlay.IsHoldPanActive &&
+                ActiveTerminalId != 0 &&
                 !GUI.DisableHUD &&
                 cam != null &&
                 character != null &&

@@ -31,7 +31,6 @@ namespace XenoEnergistics.Core
         private static readonly (string PrefabId, int Count)[] TestKitSpecs =
         {
             ("xe_controller_1", 1),
-            ("xe_power_hub", 1),
             ("xe_terminal", 1),
             ("xe_wireless_ap", 1),
             ("xe_wireless_terminal", 1),
@@ -39,9 +38,14 @@ namespace XenoEnergistics.Core
             ("xe_auto_assembler", 1),
             ("xe_cell_4k", 2),
             ("xe_armory_cell", 1),
+            ("xe_energy_cell_1", 1),
+            ("xe_energy_cell_2", 1),
             ("xe_storage_bus", 2),
             ("xe_level_emitter", 1),
+            ("xe_display_panel", 2),
             ("xe_linker", 1),
+            ("xe_relocator", 1),
+            ("batterycell", 1),
             ("redwire", 4),
             ("screwdriver", 1),
             ("wrench", 1),
@@ -703,23 +707,25 @@ namespace XenoEnergistics.Core
                     sb.AppendLine($"    ID Card Rules: Admin=[{grid.AdminIdTags}] Craft=[{grid.CraftIdTags}]");
                 }
 
-                for (int ph = 0; ph < grid.OnlinePowerHubIds.Count; ph++)
+                for (int ph = 0; ph < grid.OnlineControllerIds.Count; ph++)
                 {
-                    ushort hubId = grid.OnlinePowerHubIds[ph];
-                    if (Entity.FindEntityByID(hubId) is Item hubItem &&
-                        !hubItem.Removed &&
-                        hubItem.GetComponent<XePowerHubComponent>() is { } hubComp)
+                    ushort ctrlId = grid.OnlineControllerIds[ph];
+                    if (Entity.FindEntityByID(ctrlId) is Item ctrlItem &&
+                        !ctrlItem.Removed &&
+                        ctrlItem.GetComponent<XeControllerComponent>() is { } ctrlComp)
                     {
-                        string srcText = hubComp.ActiveSource switch
+                        string srcText = ctrlComp.ActiveSource switch
                         {
-                            XePowerHubSource.GridWire => $"GridWire ({hubComp.EffectiveWirelessVoltage:0.00}V)",
-                            XePowerHubSource.PowerContainer => $"PowerContainer #{hubComp.CoupledContainerId} ({hubComp.CoupledChargeRatio * 100f:0}%)",
+                            XePowerHubSource.GridWire => $"GridWire ({ctrlComp.EffectiveWirelessVoltage:0.00}V)",
+                            XePowerHubSource.EnergyPool => "EnergyPool (1.00V)",
+                            XePowerHubSource.PowerContainer => $"PowerContainer #{ctrlComp.CoupledContainerId} ({ctrlComp.CoupledChargeRatio * 100f:0}%)",
                             _ => "Offline"
                         };
-                        string coupledInfo = hubComp.ActiveSource == XePowerHubSource.GridWire && hubComp.CoupledContainerId != 0
-                            ? $" | UPS=#{hubComp.CoupledContainerId} ({hubComp.CoupledChargeRatio * 100f:0}%)"
+                        string coupledInfo = ctrlComp.ActiveSource == XePowerHubSource.GridWire && ctrlComp.CoupledContainerId != 0
+                            ? $" | Coupled=#{ctrlComp.CoupledContainerId} ({ctrlComp.CoupledChargeRatio * 100f:0}%)"
                             : string.Empty;
-                        sb.AppendLine($"    PowerHub #{hubId}: Source={srcText}{coupledInfo} | WirelessLoad={hubComp.WirelessLoadWatts:0}W | SuppliedNodes={hubComp.SuppliedNodeCount}");
+                        string upsInfo = ctrlComp.IsOnEmergencyUps ? " | UPS=ACTIVE" : string.Empty;
+                        sb.AppendLine($"    Controller #{ctrlId}: Source={srcText}{coupledInfo}{upsInfo} | Mode={ctrlComp.HubMode} Res={ctrlComp.ReserveRatio * 100f:0}% | WirelessLoad={ctrlComp.WirelessLoadWatts:0}/{ctrlComp.MaxWirelessWatts:0}W | SuppliedNodes={ctrlComp.SuppliedNodeCount}");
                     }
                 }
 

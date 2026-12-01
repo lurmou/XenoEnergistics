@@ -99,10 +99,45 @@ namespace XenoEnergistics.Tests.Power
             Assert.True(XeSearchMatcher.Matches("yxdc", "XE 异星电池", "xe_energy_cell_1"));
             Assert.False(XePinyinHelper.MatchesInitials("急救绷带", "rlb"));
 
+            // PinIn / JEI full pinyin, partial syllable prefix, mixed Hanzi+pinyin, Level-2 & polyphones
+            Assert.True(XePinyinHelper.Matches("烟斗", "yandou"));
+            Assert.True(XePinyinHelper.Matches("烟斗", "yd"));
+            Assert.True(XePinyinHelper.Matches("烟斗", "yand"));
+            Assert.True(XePinyinHelper.Matches("烟斗", "ydou"));
+            Assert.True(XePinyinHelper.Matches("烟斗", "烟d"));
+            Assert.True(XeSearchMatcher.Matches("yandou", "烟斗", "pipe"));
+            Assert.True(XeSearchMatcher.Matches("diancidanyaoxiang", "电磁弹药箱", "coilgunammobox"));
+            Assert.True(XeSearchMatcher.Matches("diancidyx", "电磁弹药箱", "coilgunammobox"));
+            Assert.True(XeSearchMatcher.Matches("电磁dyx", "电磁弹药箱", "coilgunammobox"));
+            Assert.True(XeSearchMatcher.Matches("dan", "电磁弹药箱", "coilgunammobox"));
+            Assert.True(XeSearchMatcher.Matches("tan", "弹簧", "spring"));
+            Assert.True(XeSearchMatcher.Matches("you", "铀燃料棒", "uraniumrod"));
+            Assert.True(XeSearchMatcher.Matches("li", "锂矿石", "lithium"));
+            Assert.True(XeSearchMatcher.Matches("ouheqi", "XE 无线供能耦合器", "xe_coupler"));
+            Assert.False(XePinyinHelper.Matches("烟斗", "nd"));
+            Assert.False(XeSearchMatcher.Matches("nd", "烟斗", "pipe"));
+
             Assert.Equal(16, XeGridLayoutMath.ComputeStepMultiply(8, multiply: true, 1, 999));
             Assert.Equal(999, XeGridLayoutMath.ComputeStepMultiply(600, multiply: true, 1, 999));
             Assert.Equal(4, XeGridLayoutMath.ComputeStepMultiply(8, multiply: false, 1, 999));
             Assert.Equal(1, XeGridLayoutMath.ComputeStepMultiply(1, multiply: false, 1, 999));
+        }
+
+        [Fact]
+        public void DecomposeEta_FormatsAndSplitsDurationCorrectly()
+        {
+            Assert.False(XeEnergyPoolService.DecomposeEta(0f, out _, out _, out _));
+            Assert.False(XeEnergyPoolService.DecomposeEta(0.3f, out _, out _, out _));
+
+            Assert.True(XeEnergyPoolService.DecomposeEta(125f, out bool chg1, out int m1, out int s1));
+            Assert.True(chg1);
+            Assert.Equal(2, m1);
+            Assert.Equal(5, s1);
+
+            Assert.True(XeEnergyPoolService.DecomposeEta(-1894f, out bool chg2, out int m2, out int s2));
+            Assert.False(chg2);
+            Assert.Equal(31, m2);
+            Assert.Equal(34, s2);
         }
     }
 }

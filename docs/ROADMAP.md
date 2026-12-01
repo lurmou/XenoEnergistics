@@ -18,18 +18,18 @@
 
 ## 2. Completed Baseline (`v0.1.0`)
 
-- **Core ME Storage & Automation (`Stage A`)**: `xe_controller_1/2/3`, `xe_terminal`, `xe_wireless_terminal`, `xe_wireless_ap`, `xe_wireless_bridge`, `xe_drive`, `xe_cell_1k/4k/16k/64k`, `xe_armory_cell`, `xe_storage_bus` (`Storage` / `BufferIn` / `PickupOut`, quotas, auto-zone), `xe_auto_assembler`, vanilla Fabricator/Deconstructor bridge, AI crew requisition, Pinyin & `& | !` boolean tag search, ghost tag picker, item pinning (`*`).
-- **Modular Wall Displays & Vanilla Display Binding (`Stage B`)**: Multi-tile auto-merging `xe_display_panel` (8 widget types) and wireless binding for vanilla `textdisplay` / `numberdisplay`.
-- **GTO Energy Matrix & Anti-Deadlock Backup (`Stage C`)**: `xe_energy_cell_1/2` pooled energy matrix (`XeEnergyPoolService`), bidirectional `xe_power_hub` (`power_out` grid tie with `1.05 / 0.98` hysteresis deadband), Controller 1-slot generic `mobilebattery` UPS, `RestartDelaySeconds` (0–30s) staggered recovery, and terminal **Emergency Cold-Start** survival extraction.
+- **Core ME Storage & Automation (`Stage A`)**: `xe_controller_1/2/3`, `xe_terminal`, `xe_wireless_terminal`, `xe_wireless_ap`, `xe_wireless_bridge`, `xe_drive`, `xe_cell_1k/4k/16k/64k`, `xe_armory_cell`, `xe_storage_bus` (`Storage` / `BufferIn` / `PickupOut`, quotas, auto-zone), `xe_auto_assembler`, vanilla Fabricator/Deconstructor bridge, AI crew requisition, PinIn full/initials/polyphone Pinyin & `& | !` boolean tag search, ghost tag picker, item pinning (`*`), double-click & both-hands deposit.
+- **Modular Wall Displays & Vanilla Display Binding (`Stage B`)**: Multi-tile auto-merging `xe_display_panel` (9 widget types, interactive WYSIWYG drag/resize canvas) and wireless binding for vanilla `textdisplay` / `numberdisplay`.
+- **GTO Energy Matrix & Anti-Deadlock Backup (`Stage C`)**: `xe_energy_cell_1/2` pooled energy matrix (`XeEnergyPoolService`), unified controller (`xe_controller_1/2/3`) bidirectional `power_out` grid tie (`1.05 / 0.98` hysteresis deadband) & tiered wireless capacity (`3 kW / 8 kW / 20 kW`), 1-slot generic `mobilebattery` UPS, `RestartDelaySeconds` (0–30s) staggered recovery, and terminal **Emergency Cold-Start** survival extraction.
 - **Wireless Ship Power & Zero-Override Structural Refit (`Stage D`)**:
-  - `D1`: Enroll vanilla `Powered` ship consumers via `xe_linker` (`LMB` / `Shift+LMB` room / `RMB` tier) or `Enroll Whole Sub`, with `Critical > Standard > Low` priority shedding once physical wires are disconnected.
+  - `D1`: Enroll vanilla `Powered` ship consumers via `xe_linker` (`LMB` / `Shift+LMB` room / `RMB` tier) or `Enroll Whole Sub`, with `Critical > Standard > Low` priority shedding once physical wires are disconnected and `Wired (Unplug)` clarity badges.
   - `D2`: `xe_relocator` + `xe_packed_fixture` to dismantle/relocate empty, unwired vanilla cabinets, racks, diving lockers, junction boxes, and relays (`4px` grid-snapped wall preview + `RMB` flip + recycle to `2x steel`).
 - **GTO + AE2 Deep Refinement & Cockpit UI (`Stage D+` / `D++`)**:
   - Zero-GC cached hot path + `5s / 30s` rolling EMA demand telemetry + 4 Power Profiles (`Normal`, `SilentRunning`, `Combat`, `EmergencyBattery`).
-  - Configurable Power Hub `ReserveRatio` (`0%–80%`) and `ChargeRateLimitRatio` (`10%–100%`), plus `Grid Shedding` fault alerts on `xe_display_panel`.
+  - Unified Controller `ReserveRatio` (`0%–80%`), `ChargeRateLimitRatio` (`10%–100%`), Visual Crew & Job Permissions picker (`char:<Name>` + vanilla jobs), Submarine Spatial Radar minimap, Hold-to-Pan camera locate, and `Grid Shedding` fault alerts on `xe_display_panel`.
   - `Shift + LMB` on `xe_relocator` safely vacuums cabinet contents into the online ME network before packing (aborting cleanly with zero item loss if any item cannot fit).
-  - Terminal upgraded to 4 tabs (**Storage**, **Crafting**, **Drives & Buses**, **Power & Core**), persistent header Energy Pool bar, and a native **90s 3-curve oscilloscope trend graph** (Charge %, Reactor Output kW, Wireless Load kW, Reserve floor, Shedding bands, hover crosshair).
-- **Full Open-Source Rebrand**: Unified repository, assemblies, namespaces, XML identifiers, console commands (`xe_kit`, `xe_status`, etc.), and localization under `XenoEnergistics` (`XE / xe_*`) on GitHub (`v0.1.0` codebase, `97/97` xUnit tests).
+  - Terminal upgraded to 4 tabs (**Storage**, **Crafting**, **Drives & Buses**, **Power & Core**), persistent header Energy Pool bar, and a native **90s 3-curve oscilloscope trend graph** (Charge %, Supply/Shore kW, Wireless Load kW, Reserve floor, Shedding bands, hover crosshair).
+- **Full Open-Source Rebrand**: Unified repository, assemblies, namespaces, XML identifiers, console commands (`xe_kit`, `xe_status`, etc.), and localization under `XenoEnergistics` (`XE / xe_*`) on GitHub (`v0.1.0` codebase, `99/99` xUnit tests).
 
 ---
 
@@ -53,8 +53,8 @@
   - Capture showcase screenshots/GIFs, verify mod description/tags, publish GitHub `v0.1.0` Release (or Workshop build instructions).
 
 ### Stage E — Circuit & Wall-Screen Tactical Automation (Next Feature Milestone)
-- [ ] **Signal-Driven Tactical Mode Switching (`xe_power_hub`)**:
-  - Add optional signal input pins (`set_profile` / `silent_in` / `combat_in` / `eco_in`) and status output pins (`shedding_out`, `energy_pct_out`) on `xe_power_hub` so bridge levers, navigation terminal custom buttons, or reactor alarms can switch power profiles or trigger sirens without opening a terminal.
+- [ ] **Signal-Driven Tactical Mode Switching (`xe_controller_1/2/3`)**:
+  - Add optional signal input pins (`set_profile` / `silent_in` / `combat_in` / `eco_in`) and status output pins (`shedding_out`, `energy_pct_out`) on `xe_controller_1/2/3` so bridge levers, navigation terminal custom buttons, or reactor alarms can switch power profiles or trigger sirens without opening a terminal.
 - [ ] **Interactive Wall-Screen Profile Widget (`xe_display_panel`)**:
   - Add a clickable widget mode allowing crew to toggle `Normal / Silent / Combat / Eco` directly from bridge wall screens alongside `RemoteSwitch`.
 - [ ] **Energy-Aware `xe_level_emitter`**:

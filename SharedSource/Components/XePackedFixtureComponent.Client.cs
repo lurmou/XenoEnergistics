@@ -4,6 +4,7 @@ using Barotrauma;
 using XenoEnergistics.Core;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 
 namespace Barotrauma.Items.Components
 {
@@ -51,18 +52,27 @@ namespace Barotrauma.Items.Components
                 return;
             }
 
-            Vector2 cursorWorld = character.CursorWorldPosition;
-            Submarine? sub = character.Submarine;
-            Vector2 snappedWorld = cursorWorld;
-            bool validPlacement = false;
-
-            if (sub != null && (XeDebugMode.Enabled || sub.Info?.Type == SubmarineType.Player))
+            if (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.R))
             {
-                Vector2 localSnapped = XeFixtureRelocatorService.SnapLocalPositionToGrid(cursorWorld - sub.Position, 4f);
-                snappedWorld = sub.Position + localSnapped;
-                bool inReach = Vector2.Distance(character.WorldPosition, snappedWorld) <= XeFixtureRelocatorService.MaxDeployDistance;
-                var hull = Hull.FindHull(snappedWorld, character.CurrentHull);
-                validPlacement = inReach && hull != null && hull.Submarine == sub;
+                TogglePreviewFlip();
+            }
+
+            Vector2 cursorWorld = character.CursorWorldPosition;
+            var eval = XeFixtureRelocatorService.EvaluateDeployPlacement(character, prefab, SavedScale, cursorWorld, item?.ID ?? 0);
+            Vector2 snappedWorld = eval.SnappedWorldPosition;
+            bool validPlacement = eval.IsValid;
+
+            if (!validPlacement && eval.BlockerWorldRect is { } blk)
+            {
+                Vector2 tl = cam.WorldToScreen(new Vector2(blk.X, blk.Y));
+                Vector2 br = cam.WorldToScreen(new Vector2(blk.Right, blk.Y - blk.Height));
+                int sx = (int)MathF.Round(Math.Min(tl.X, br.X));
+                int sy = (int)MathF.Round(Math.Min(tl.Y, br.Y));
+                int sw = Math.Max(4, (int)MathF.Round(Math.Abs(br.X - tl.X)));
+                int sh = Math.Max(4, (int)MathF.Round(Math.Abs(br.Y - tl.Y)));
+                var blkScreenRect = new Rectangle(sx, sy, sw, sh);
+                GUI.DrawRectangle(spriteBatch, blkScreenRect, new Color(255, 65, 65, 55), isFilled: true);
+                GUI.DrawRectangle(spriteBatch, blkScreenRect, new Color(255, 85, 85, 220), isFilled: false, thickness: 2);
             }
 
             Color ghostClr = validPlacement ? new Color(85, 240, 175, 165) : new Color(255, 95, 95, 165);
@@ -78,12 +88,27 @@ namespace Barotrauma.Items.Components
             string title = !string.IsNullOrWhiteSpace(TargetDisplayName)
                 ? TargetDisplayName
                 : (prefab.Name?.Value ?? TargetPrefabId);
-            string hintKey = validPlacement ? "xe.relocator.deploy.hint" : "xe.relocator.deploy.invalid";
-            string hint = TextManager.GetWithVariable(hintKey, "%1", title)
-                .Fallback(validPlacement
-                    ? $"{title} | Aim+LMB: Place | RMB: Flip"
-                    : $"{title} (Move inside player sub & closer)")
-                .Value;
+            string hint;
+            if (validPlacement)
+            {
+                hint = TextManager.GetWithVariable("xe.relocator.deploy.hint", "%1", title)
+                    .Fallback($"{title} | Aim+LMB: Place | R: Flip").Value;
+            }
+            else if (!string.IsNullOrEmpty(eval.BlockerName))
+            {
+                hint = TextManager.GetWithVariables("xe.relocator.blockeditem.hint", ("%1", title), ("%2", eval.BlockerName))
+                    .Fallback($"{title} (Overlaps: {eval.BlockerName})").Value;
+            }
+            else if (!string.IsNullOrEmpty(eval.FailReasonKey))
+            {
+                string reason = TextManager.Get(eval.FailReasonKey).Fallback(eval.FailReasonKey).Value;
+                hint = $"{title} ({reason})";
+            }
+            else
+            {
+                hint = TextManager.GetWithVariable("xe.relocator.deploy.invalid", "%1", title)
+                    .Fallback($"{title} (Move inside player sub & closer)").Value;
+            }
             GUI.DrawString(spriteBatch, PlayerInput.MousePosition + new Vector2(18f, 18f), hint, validPlacement ? GUIStyle.Green : GUIStyle.Red, Color.Black * 0.8f, 3, GUIStyle.SmallFont);
         }
     }

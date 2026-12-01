@@ -787,35 +787,69 @@ namespace XenoEnergistics.Storage
                 return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
             }
 
-            Item? right = actor.Inventory.GetItemInLimbSlot(InvSlotType.RightHand);
-            Item? left = actor.Inventory.GetItemInLimbSlot(InvSlotType.LeftHand);
-            Item? held = (right != null && !right.Removed && right.GetComponent<XeTerminalComponent>() == null)
-                ? right
-                : ((left != null && !left.Removed && left.GetComponent<XeTerminalComponent>() == null) ? left : null);
-            if (held == null || held.Removed)
+            var heldItems = new List<Item>(2);
+            void CollectHeld(Item? candidate)
+            {
+                if (candidate == null || candidate.Removed || candidate.GetComponent<XeTerminalComponent>() != null)
+                {
+                    return;
+                }
+                for (int i = 0; i < heldItems.Count; i++)
+                {
+                    if (ReferenceEquals(heldItems[i], candidate) || heldItems[i].ID == candidate.ID)
+                    {
+                        return;
+                    }
+                }
+                heldItems.Add(candidate);
+            }
+
+            CollectHeld(actor.Inventory.GetItemInLimbSlot(InvSlotType.RightHand));
+            CollectHeld(actor.Inventory.GetItemInLimbSlot(InvSlotType.LeftHand));
+            if (actor.HeldItems != null)
+            {
+                foreach (Item extraHeld in actor.HeldItems)
+                {
+                    CollectHeld(extraHeld);
+                }
+            }
+
+            if (heldItems.Count == 0)
             {
                 return XeCommandResult.Fail(XeResultCode.ItemNotFound, "xe.result.itemnotfound");
             }
 
-            XeResultCode failCode;
-            bool ok;
+            int moved = 0;
+            XeResultCode lastFailCode = XeResultCode.ContainerFull;
             EnterMountsScope();
             try
             {
-                ok = TryInsertItemIntoGrid(grid!.GridId, held, actor, excludeContainerId: 0, out failCode);
+                for (int i = 0; i < heldItems.Count; i++)
+                {
+                    Item h = heldItems[i];
+                    if (h.Removed) { continue; }
+                    if (TryInsertItemIntoGrid(grid!.GridId, h, actor, excludeContainerId: 0, out var code))
+                    {
+                        moved++;
+                    }
+                    else
+                    {
+                        lastFailCode = code;
+                    }
+                }
             }
             finally
             {
                 ExitMountsScope();
             }
 
-            if (ok)
+            if (moved > 0)
             {
                 FlushDirtyContainers();
-                return XeCommandResult.Ok(1, "xe.msg.deposited");
+                return XeCommandResult.Ok(moved, "xe.msg.deposited");
             }
 
-            return FailFromCode(failCode);
+            return FailFromCode(lastFailCode);
         }
 
         public XeCommandResult ExecuteQuickDeposit(Character? actor, ushort terminalId)
@@ -3570,7 +3604,6 @@ namespace XenoEnergistics.Storage
                 item.GetComponent<XeWirelessAccessPointComponent>() != null ||
                 item.GetComponent<XeAutoAssemblerComponent>() != null ||
                 item.GetComponent<XeTerminalComponent>() != null ||
-                item.GetComponent<XePowerHubComponent>() != null ||
                 item.GetComponent<XeLevelEmitterComponent>() != null ||
                 item.GetComponent<XeDisplayPanelComponent>() != null)
             {

@@ -31,7 +31,7 @@
   <xe.ui.sort.count>按数量</xe.ui.sort.count>
   <xe.ui.sort.name>按名称</xe.ui.sort.name>
   <xe.ui.deposittray>寄存托盘</xe.ui.deposittray>
-  <xe.ui.depositheld>存入当前手持</xe.ui.depositheld>
+  <xe.ui.depositheld>存入双手物品</xe.ui.depositheld>
   <xe.ui.quickdeposit>一键存入</xe.ui.quickdeposit>
   <xe.ui.usable>可用</xe.ui.usable>
   <xe.ui.degraded>受损</xe.ui.degraded>
@@ -54,7 +54,7 @@
   <xe.bus.linkedcabinets>已绑定容器</xe.bus.linkedcabinets>
 
   <xe.linker.selectbus>左键点击存储总线以选中，随后点击容器进行绑定/解绑。</xe.linker.selectbus>
-  <xe.linker.selected>已选中总线 #%1</xe.linker.selected>
+  <xe.linker.selected>已选中总线</xe.linker.selected>
 
   <xe.msg.extracted>已提取 %1 件物品</xe.msg.extracted>
   <xe.msg.deposited>已存入 %1 件物品</xe.msg.deposited>
@@ -100,7 +100,7 @@
   <xe.ui.view.grid>网格</xe.ui.view.grid>
   <xe.ui.view.list>列表</xe.ui.view.list>
   <xe.ui.dropdeposit>松开存入物流网络 (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>左键: 取1/造 | 右键/Shift: 取1组 | 中键/Alt: 制造/置顶 | Ctrl+右键: 置顶 | Shift+滚轮: 逐个取 | Ctrl+左键: 定位</xe.ui.gridhint>
+  <xe.ui.gridhint>左键: 取1/制造  右键或Shift+左键: 取1组  Alt+左键: 制造  Alt+右键: 定位  Shift+右键 / P: 置顶  Shift+滚轮: 逐个取</xe.ui.gridhint>
   <xe.ui.locate>定位</xe.ui.locate>
   <xe.ui.refresh>刷新</xe.ui.refresh>
   <xe.ui.virtualcabs>全船自动挂载储物柜</xe.ui.virtualcabs>
@@ -277,10 +277,8 @@
   <xe.ui.searchtip>支持空格与(|)或检索：空格=同时满足 | 竖线|=任一满足 | #标签 | $描述 | *物品ID | 右键清空</xe.ui.searchtip>
   <xe.craft.qtytip>支持算式与目标库存：如 4*6、=20（补齐至20个），按回车直接下单</xe.craft.qtytip>
 
-  <entityname.xe_power_hub>XE 无线供能耦合器</entityname.xe_power_hub>
-  <entitydescription.xe_power_hub>壁挂式无线供能核心。只需接一根电源线，或贴近/用链路器绑定超级电容器与蓄电池，即可为同潜艇所有未接线的 XE 设备真实供能；接线时耦合的超容/蓄电池自动充当断电 UPS（最低保留 15% 电量）。</entitydescription.xe_power_hub>
-  <xe.linker.selectpowerhub>点击无线供能耦合器，随后点击超级电容器/蓄电池进行绑定或解绑</xe.linker.selectpowerhub>
-  <xe.msg.powerhubselected>已选中无线供能耦合器，请点击超级电容器或蓄电池</xe.msg.powerhubselected>
+  <xe.linker.selectpowerhub>点击物流核心控制器，随后点击超级电容器/蓄电池或用电器进行无线绑定</xe.linker.selectpowerhub>
+  <xe.msg.powerhubselected>已选中核心控制器，请点击超容/蓄电池绑定储电或点击设备加入无线电网</xe.msg.powerhubselected>
   <xe.ui.linker.cancouple>点击绑定电源容器</xe.ui.linker.cancouple>
   <xe.ui.linker.alreadycoupled>已绑定（点击解绑）</xe.ui.linker.alreadycoupled>
 
@@ -369,7 +367,7 @@
   <xe.display.cm.history>存量曲线</xe.display.cm.history>
   <xe.display.cm.throughput>吞吐/分</xe.display.cm.throughput>
 
-  <xe.display.machine.autoreactor>自动锁定主反应堆 (#0)</xe.display.machine.autoreactor>
+  <xe.display.machine.autoreactor>自动锁定主反应堆</xe.display.machine.autoreactor>
   <xe.display.machine.missing>未找到</xe.display.machine.missing>
   <xe.display.machine.overheat>过热警报</xe.display.machine.overheat>
   <xe.display.machine.stopped>已停机</xe.display.machine.stopped>
@@ -427,7 +425,7 @@
   <entityname.xe_relocator>XE 结构搬迁钳</entityname.xe_relocator>
   <entitydescription.xe_relocator>专用于潜艇内部舱室改造的零入侵拆装工具。可将清空且拔除电线的原版墙柜、弹药架、潜水面具架、接线盒与继电器整体打包为便携箱，方便随时换位部署或回收拆解（不改动任何原版配置，无冲突）。</entitydescription.xe_relocator>
   <entityname.xe_packed_fixture>XE 打包舰载设施箱</entityname.xe_packed_fixture>
-  <entitydescription.xe_packed_fixture>内部封存了一件已打包的原版墙体储物柜或电气设施（保留完整成色、品质与外观方向）。按住右键瞄准船内墙面点击左键即可重新安装；按右键切换水平翻转；放入拆解机可直接回收钢材。</entitydescription.xe_packed_fixture>
+  <entitydescription.xe_packed_fixture>内部封存了一件已打包的原版墙体储物柜或电气设施（保留完整成色、品质与外观方向）。按住右键瞄准船内墙面点击左键即可重新安装；按 R 键切换水平翻转；放入拆解机可直接回收钢材。</entitydescription.xe_packed_fixture>
 
   <xe.wpower.tier.critical>关键</xe.wpower.tier.critical>
   <xe.wpower.tier.standard>标准</xe.wpower.tier.standard>
@@ -439,10 +437,10 @@
   <xe.wpower.msg.unenrolled>已将该设备移出 XE 无线集中供电</xe.wpower.msg.unenrolled>
   <xe.wpower.msg.tierupdated>已切换该设备的供电优先级</xe.wpower.msg.tierupdated>
   <xe.wpower.msg.roomenrolled>已将当前舱室 %1 台设备纳入 XE 无线供电</xe.wpower.msg.roomenrolled>
-  <xe.wpower.msg.subenrolled>已将全船 %1 台设备纳入 XE 无线供电（拔线后自动接管）</xe.wpower.msg.subenrolled>
+  <xe.wpower.msg.subenrolled>已将全船 %1 台设备纳入 XE 无线供电</xe.wpower.msg.subenrolled>
   <xe.wpower.msg.cleared>已清空 %1 台设备的 XE 无线供电接入</xe.wpower.msg.cleared>
   <xe.wpower.shedding>减载中</xe.wpower.shedding>
-  <xe.wpower.summary>无线电网: %1 台 | 总负载 %2 kW | 电压(关键/标准/低): %3</xe.wpower.summary>
+  <xe.wpower.summary>无线供电: %1 台 · %2 kW · %3</xe.wpower.summary>
   <xe.wpower.enrollsub>一键接入全船设备</xe.wpower.enrollsub>
   <xe.wpower.unenrollall>全部退网</xe.wpower.unenrollall>
 
@@ -450,7 +448,10 @@
   <xe.relocator.notempty>请先清空容器内所有物品后再打包</xe.relocator.notempty>
   <xe.relocator.haswires>请先拔除该设备面板上的所有电线/信号线</xe.relocator.haswires>
   <xe.relocator.outsidehull>必须在所属玩家潜艇的舱室墙面范围内安装</xe.relocator.outsidehull>
-  <xe.relocator.deploy.hint>%1 | 瞄准+左键: 安装上墙 | 右键: 翻转朝向</xe.relocator.deploy.hint>
+  <xe.relocator.blockedwall>不可嵌入船体承重墙/甲板</xe.relocator.blockedwall>
+  <xe.relocator.blockeditem>与现有功能设备或储物柜重叠</xe.relocator.blockeditem>
+  <xe.relocator.blockeditem.hint>%1（位置重叠：%2）</xe.relocator.blockeditem.hint>
+  <xe.relocator.deploy.hint>%1 | 瞄准+左键: 安装上墙 | R键: 翻转朝向</xe.relocator.deploy.hint>
   <xe.relocator.deploy.invalid>%1（请走近并瞄准己方潜艇舱室内）</xe.relocator.deploy.invalid>
   <xe.relocator.msg.packed>已打包 1 件舰载设施为便携箱</xe.relocator.msg.packed>
   <xe.relocator.msg.deployed>已在墙面重新安装该舰载设施</xe.relocator.msg.deployed>
@@ -469,16 +470,100 @@
   <xe.relocator.vacuumpartial>ME 网络空间或总线过滤已满，柜内仍有残留物品</xe.relocator.vacuumpartial>
   <xe.relocator.msg.vacuumpacked>已将 %1 件物品吸入 ME 网络并打包设施</xe.relocator.msg.vacuumpacked>
 
-  <xe.header.energy>能源:%1%% %2kW</xe.header.energy>
+  <xe.header.energy>能源:%1% %2kW</xe.header.energy>
   <xe.header.energyempty>能源:未插能量盘</xe.header.energyempty>
   <xe.power.matrix>XE 能源矩阵</xe.power.matrix>
+  <xe.power.matrix.discharging>放电 %1 kW · 约 %2 后耗尽</xe.power.matrix.discharging>
+  <xe.power.matrix.charging>充电 %1 kW · 约 %2 后充满</xe.power.matrix.charging>
+  <xe.power.matrix.full>已充满</xe.power.matrix.full>
+  <xe.power.matrix.balanced>供需平衡</xe.power.matrix.balanced>
+  <xe.power.dur.ms>%1分%2秒</xe.power.dur.ms>
+  <xe.power.dur.s>%1秒</xe.power.dur.s>
+  <xe.power.health.empty>未接入设备</xe.power.health.empty>
+  <xe.power.health.healthy>供电正常</xe.power.health.healthy>
+  <xe.power.health.shedding>过载限电</xe.power.health.shedding>
+  <xe.power.health.offline>供电离线</xe.power.health.offline>
+  <xe.power.health.silent>静默节电</xe.power.health.silent>
+  <xe.power.health.criticalonly>仅关键设备</xe.power.health.criticalonly>
+  <xe.power.health.tip>各优先级当前实际供电率:\n关键设备: %1% · 标准设备: %2% · 低优设备: %3%</xe.power.health.tip>
   <xe.power.trend.title>90秒 能源与发电趋势</xe.power.trend.title>
-  <xe.power.trend.legend>绿:电量%%  金:反应堆kW  青:无线负载kW  橙线:保留底线</xe.power.trend.legend>
+  <xe.power.trend.legend>绿:电量%  金:发电kW  青:无线负载kW  粉虚线:保留底线</xe.power.trend.legend>
+  <xe.power.trend.reserveline>底线 %1%</xe.power.trend.reserveline>
   <xe.power.trend.empty>正在采集电力趋势数据...</xe.power.trend.empty>
-  <xe.power.nohub>当前潜艇未安装 XE 无线供能枢纽</xe.power.nohub>
+  <xe.power.nohub>当前潜艇未安装在线 XE 核心控制器</xe.power.nohub>
   <xe.power.nocontroller>当前潜艇未检测到在线 XE 物流核心控制器</xe.power.nocontroller>
-  <xe.power.ups.active>UPS 运行中 (%1%%)</xe.power.ups.active>
-  <xe.power.ups.ready>UPS 就绪 (%1%%)</xe.power.ups.ready>
+  <xe.power.ups.active>UPS 运行中 (%1%)</xe.power.ups.active>
+  <xe.power.ups.ready>UPS 就绪 (%1%)</xe.power.ups.ready>
   <xe.power.ups.none>UPS 未装电池</xe.power.ups.none>
   <xe.power.filter.all>全部</xe.power.filter.all>
+
+  <xe.power.cellcount>%1 块能量盘</xe.power.cellcount>
+  <xe.power.reactorline>反应堆供能: %1 kW</xe.power.reactorline>
+  <xe.power.dockedline>电网/岸电: %1 kW</xe.power.dockedline>
+  <xe.power.wirelesscap>无线容量: %1 / %2 kW</xe.power.wirelesscap>
+  <xe.power.dev.wiredpending>有线 · 待拔线</xe.power.dev.wiredpending>
+  <xe.power.dev.wiredpending.tip>该设备仍接入原版电线，仅当拔除其 power_in 电线后才会由 XE 无线电网供电。</xe.power.dev.wiredpending.tip>
+  <xe.power.dev.standby>待机</xe.power.dev.standby>
+  <xe.power.status.surplus>供电充裕</xe.power.status.surplus>
+  <xe.power.status.discharging>矩阵补电中</xe.power.status.discharging>
+  <xe.power.status.shedding>无线超载减载</xe.power.status.shedding>
+  <xe.power.status.shore>停泊岸电供电</xe.power.status.shore>
+  <xe.power.matrix.nocells>当前网络中没有装入 XE 能量核心的驱动器</xe.power.matrix.nocells>
+  <xe.perm.btn>配置权限</xe.perm.btn>
+  <xe.perm.all>全部船员 (无限制)</xe.perm.all>
+  <xe.perm.apply>应用权限</xe.perm.apply>
+  <xe.perm.close>收起</xe.perm.close>
+  <xe.perm.jobs>按职业授权:</xe.perm.jobs>
+  <xe.perm.crew>按在舰船员授权:</xe.perm.crew>
+  <xe.perm.custom>附加 ID 卡标签 (逗号分隔):</xe.perm.custom>
+  <xe.perm.summary.all>全部船员</xe.perm.summary.all>
+  <xe.bus.quicktags>分类快捷:</xe.bus.quicktags>
+  <xe.cat.medical>医疗</xe.cat.medical>
+  <xe.cat.ammobox>弹药</xe.cat.ammobox>
+  <xe.cat.fuel>燃料</xe.cat.fuel>
+  <xe.cat.material>材料</xe.cat.material>
+  <xe.cat.diving>潜水</xe.cat.diving>
+  <xe.cat.weapon>武器</xe.cat.weapon>
+  <xe.cat.tool>工具</xe.cat.tool>
+  <xe.cat.electrical>电路</xe.cat.electrical>
+  <xe.minimap.title>全船空间雷达（点击高亮 · 按住定位平移镜头）</xe.minimap.title>
+  <xe.minimap.empty>未检测到潜艇舱室结构</xe.minimap.empty>
+  <xe.locate.holdpan>正在定位观察: %1（松开左键返回）</xe.locate.holdpan>
+
+  <xe.tip.depositheld>将左、右手持握的物品直接存入 ME 网络</xe.tip.depositheld>
+  <xe.tip.quickdeposit>一键将背包及手持容器内的可用物品存入 ME 网络</xe.tip.quickdeposit>
+  <xe.tip.viewmode>在网格视图与列表视图之间切换</xe.tip.viewmode>
+  <xe.tip.contentfilter>切换显示内容：全部(库存+可造) / 仅库存 / 仅可造</xe.tip.contentfilter>
+  <xe.tip.statusfilter>按物品耐久状态过滤：全部 / 可用 / 低耐久</xe.tip.statusfilter>
+  <xe.tip.sortmode>切换排序方式：按数量 / 按名称</xe.tip.sortmode>
+  <xe.tip.freezelayout>锁定当前格位顺序不跳动（提取时按住 Shift 也会临时冻结）</xe.tip.freezelayout>
+  <xe.tip.locate>单击标记位置并查看视野；按住左键不放可临时平移镜头</xe.tip.locate>
+  <xe.tip.matrix>能源矩阵总储能与充放电趋势（W*min = 瓦·分钟）。余电时自动充电，欠电时根据下方供能模式向电网或无线设备放电。</xe.tip.matrix>
+  <xe.tip.powermode.onlyxe>仅 XE：只利用电网余电充电并供 XE 自身耗电，绝不反向回馈主电网</xe.tip.powermode.onlyxe>
+  <xe.tip.powermode.peakshave>削峰填谷：余电时自动储能，高峰过载时自动从矩阵电池向主网补电（守住保留底线）</xe.tip.powermode.peakshave>
+  <xe.tip.powermode.emergency>全力备电：无视保留底线全力向全船吐电应急，主堆熄火时优先保命</xe.tip.powermode.emergency>
+  <xe.tip.reserve>削峰填谷模式下能量矩阵至少保留的电量百分比，低于此线停止向外放电</xe.tip.reserve>
+  <xe.tip.chargecap>控制器从耦合的超容/蓄电池汲取或充电的功率上限百分比</xe.tip.chargecap>
+  <xe.tip.restartdelay>潜艇断电恢复后，无线设备顺序重启延迟秒数</xe.tip.restartdelay>
+  <xe.tip.perms>点选允许管理核心设置与下单制造的职业或特定船员</xe.tip.perms>
+  <xe.tip.profile.normal>常规配电：关键 / 标准 / 低优设备全部按需供电</xe.tip.profile.normal>
+  <xe.tip.profile.silent>静默巡航：主动切断低优先级负载，省电降噪</xe.tip.profile.silent>
+  <xe.tip.profile.combat>战备突击：自动提升炮塔等战斗关键用电器为最高优先级</xe.tip.profile.combat>
+  <xe.tip.profile.eco>应急保命：仅维持关键生命保障设备，切断标准和低优先级负载</xe.tip.profile.eco>
+  <xe.tip.enrollall>一键将当前潜艇所有可托管用电器纳入无线配电列表</xe.tip.enrollall>
+  <xe.tip.removeall>将当前潜艇全部设备移出无线配电列表</xe.tip.removeall>
+  <xe.tip.busrole>切换总线角色：常规存储 / 自动归类缓冲 / 补给输出</xe.tip.busrole>
+  <xe.tip.busaccess>切换访问权限：读写(RW) / 只读(RO) / 只写(WO)</xe.tip.busaccess>
+  <xe.tip.busautozone>扫描已绑定储物柜中的现有物品，自动提炼生成过滤标签</xe.tip.busautozone>
+
+  <xe.display.world.title>XE 监控矩阵</xe.display.world.title>
+  <xe.display.energy.label>矩阵电量</xe.display.energy.label>
+  <xe.display.energy.peak>峰值辅助</xe.display.energy.peak>
+  <xe.display.energy.chg>充</xe.display.energy.chg>
+  <xe.display.energy.dis>放</xe.display.energy.dis>
+  <xe.display.mode.bar>进度条</xe.display.mode.bar>
+  <xe.display.mode.del>删除</xe.display.mode.del>
+  <xe.display.mode.warn>预警</xe.display.mode.warn>
+  <xe.display.canvas.blocked>空间不足或与其他模块重叠，无法放置或调整到此尺寸</xe.display.canvas.blocked>
+  <xe.display.canvas.hint>拖拽模块调整位置 · 拖动选中模块右下角调大小 · 拖至下方暂存</xe.display.canvas.hint>
 </infotexts>

@@ -1059,6 +1059,9 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public float Ema30sDemandWatts;
+
+        [NetworkSerialize]
+        public float WirelessCapacityWatts;
     }
 
     [NetworkSerialize]

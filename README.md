@@ -20,16 +20,16 @@
 ### 1. Unified Logistics Terminal (`xe_terminal` & `xe_wireless_terminal`)
 - **Persistent Header Telemetry**: Live network status (`Online / No Power / No Bandwidth / No Signal / Emergency Cold-Start`), slot & byte capacity bar, and an always-visible **Energy Pool gauge** (charge %, net flow kW, and amber reserve threshold marker).
 - **4 Dedicated Tabs**:
-  1. **Storage**: Virtualized zero-flicker Grid/List view (`XeStorageGridView`), English & Pinyin initials/full-spelling search, AE2-style boolean tag expressions (`&`, `|`, `!`, parentheses) + Ghost Tag Picker, manual item pinning (`*`), direct drag-and-drop deposit, and `Shift`-freeze layout during extraction.
+  1. **Storage**: Virtualized zero-flicker Grid/List view (`XeStorageGridView`), English & PinIn full/initials/polyphone Chinese Pinyin search, AE2-style boolean tag expressions (`&`, `|`, `!`, parentheses) + Ghost Tag Picker, manual item pinning (`*`), direct drag-and-drop, double-click & both-hands deposit, and `Shift`-freeze layout during extraction.
   2. **Crafting**: Recipe search & queue management for `xe_auto_assembler` and vanilla `Fabricator` / `Deconstructor` bridges, plus automated rules (`MaintainStock`, `AutoRefill`, `AutoDeconstruct`).
-  3. **Drives & Buses**: Priority (`P0+`), Access Mode (`RW / RO / WO`), Role (`Storage / BufferIn / PickupOut`), supply quotas (`From Cab` + `Auto-Craft Missing` + `Evict 0% Empty`), Auto-Zone, full-sub `Import -> Drives`, and Wireless AP/Bridge channel management.
+  3. **Drives & Buses**: Priority (`P0+`), Access Mode (`RW / RO / WO`), Role (`Storage / BufferIn / PickupOut`), category quick-tag chips, supply quotas (`From Cab` + `Auto-Craft Missing` + `Evict 0% Empty`), Auto-Zone, full-sub `Import -> Drives`, interactive **Submarine Spatial Radar** minimap with **Hold-to-Pan** camera locate, and Wireless AP/Bridge channel management.
   4. **Power & Core**: Dedicated energy & ship power cockpit (detailed below).
 - **AI Crew Integration**: Submarine bots automatically query and requisition needed items from mounted virtual ME drives and wireless terminals via `XeAiRequisitionBridge`.
 
 ### 2. GTO Energy Matrix, UPS & Anti-Deadlock Protection
 - **Alien Energy Cells (`xe_energy_cell_1`, `xe_energy_cell_2`)**: Insert into any `xe_drive` slot to form an O(1)-aggregated submarine energy pool (`XeEnergyPoolService`).
-- **Bidirectional Grid Tie (`xe_power_hub` `power_out`)**: Single-wire connection absorbs reactor surplus above `1.05x` load and discharges back to the submarine grid below `0.98x` load with zero oscillation deadband, 5-second EMA flow/ETA smoothing, and `1.0s` batched condition writeback.
-- **Hub Tuning Controls**: Switch between `XE Only`, `Peak Shave` (configurable `ReserveRatio` 0%–80%), and `Full Backup`, plus configurable `ChargeRateLimitRatio` (10%–100%) to prevent freshly restarted reactors from overloading.
+- **Unified Logistics & Wireless Power Controller (`xe_controller_1/2/3` `power_in` + `power_out`)**: Single controller unifies ME bandwidth (`16 / 32 / 64`), tiered wireless ship power capacity (`3 kW / 8 kW / 20 kW`), supercapacitor coupling, and single-wire bidirectional grid tie—absorbing surplus above `1.05x` load and discharging back below `0.98x` load with zero oscillation deadband, 5-second EMA flow/ETA smoothing, and `1.0s` batched condition writeback.
+- **Core Tuning & Visual Crew Permissions**: Switch between `XE Only`, `Peak Shave` (configurable `ReserveRatio` 0%–80%), and `Full Backup`, adjust `ChargeRateLimitRatio` (10%–100%), and configure Manage/Craft permissions visually by vanilla job or living crew member (`char:<Name>`).
 - **Controller UPS & Staggered Recovery (`xe_controller_1/2/3`)**:
   - 1-slot generic `mobilebattery` emergency UPS keeps core terminals/drives online during ship blackouts (slowly recharges when main power returns).
   - Configurable `RestartDelaySeconds` (0–30s) delays heavy nodes (such as auto-assemblers) after power restoration while bringing terminals/drives online immediately at 0s.
@@ -122,7 +122,7 @@ cd XenoEnergistics
 # Option B: Cloned elsewhere, pass your Barotrauma install folder
 ./build.ps1 -BarotraumaDir "D:\SteamLibrary\steamapps\common\Barotrauma"
 ```
-This compiles `bin/Client/XenoEnergistics.Client.dll`, `bin/Server/XenoEnergistics.Server.dll`, and runs the full `XenoEnergistics.Tests` xUnit suite (`97` tests). Enable **XenoEnergistics** in Barotrauma's Mods menu after building.
+This compiles `bin/Client/XenoEnergistics.Client.dll`, `bin/Server/XenoEnergistics.Server.dll`, and runs the full `XenoEnergistics.Tests` xUnit suite (`99` tests). Enable **XenoEnergistics** in Barotrauma's Mods menu after building.
 
 ---
 
@@ -131,7 +131,7 @@ This compiles `bin/Client/XenoEnergistics.Client.dll`, `bin/Server/XenoEnergisti
 | Command | Description |
 |---|---|
 | `xe_debug [on\|off\|toggle]` | Toggle unconditional debug mode (bypasses power, bandwidth & permission checks for sandbox testing) |
-| `xe_kit` | Spawn a full XE starter kit (controller, power hub, terminal, drive, assembler, cells, buses, linker, wires, tools) |
+| `xe_kit` | Spawn a full XE starter kit (controller, terminal, drive, assembler, cells, energy cells, display panels, buses, linker, relocator, wires, tools) |
 | `xe_quick` | Enable debug mode and spawn a wall-mounted terminal at player position |
 | `xe_drive` | Spawn a preloaded ME Drive with `1k / 4k / 16k / 64k / Armory` cells |
 | `xe_assembler` | Spawn a wall-mounted Auto-Assembler |

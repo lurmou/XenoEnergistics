@@ -16,6 +16,14 @@ namespace XenoEnergistics.Core
     /// </summary>
     public static class XePermissionGuard
     {
+        public const string CharacterTokenPrefix = "char:";
+
+        public static string FormatCharacterToken(string? name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) { return string.Empty; }
+            return CharacterTokenPrefix + name.Trim();
+        }
+
         public static string[] ParseTagCsv(string? csv)
         {
             if (string.IsNullOrWhiteSpace(csv))
@@ -106,6 +114,19 @@ namespace XenoEnergistics.Core
             }
 
             var collectedTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(actor.Name))
+            {
+                collectedTags.Add(FormatCharacterToken(actor.Name));
+            }
+            if (!string.IsNullOrWhiteSpace(actor.Info?.Name))
+            {
+                collectedTags.Add(FormatCharacterToken(actor.Info.Name));
+            }
+            if (actor.Info?.Job?.Prefab != null && !actor.Info.Job.Prefab.Identifier.IsEmpty)
+            {
+                collectedTags.Add(actor.Info.Job.Prefab.Identifier.Value);
+            }
+
             foreach (var item in actor.Inventory.AllItems)
             {
                 if (item == null || item.Removed || item.Condition <= 0f) { continue; }

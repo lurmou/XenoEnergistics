@@ -34,7 +34,9 @@ namespace XenoEnergistics.UI
         private readonly ushort terminalId;
 
         private GUIListBox? sourceListBox;
+        private GUIFrame? topPanelHolder;
         private GUIFrame? busEditorFrame;
+        private XeSubmarineMinimapWidget? minimapWidget;
         private GUILayoutGroup? prioRow;
         private GUILayoutGroup? roleRow;
         private GUILayoutGroup? modeRow;
@@ -50,6 +52,10 @@ namespace XenoEnergistics.UI
         private GUIButton? modeWoBtn;
         private GUILayoutGroup? allowRow;
         private GUILayoutGroup? denyRow;
+        private GUILayoutGroup? quickTagsRow;
+        private GUIButton? quickTagTargetBtn;
+        private bool quickTagAddsToDeny;
+        private readonly System.Collections.Generic.List<(string Tag, GUIButton Btn)> quickCategoryButtons = new();
         private GUIButton? applyActionBtn;
         private readonly System.Collections.Generic.List<(GUIButton Button, ushort EntityId)> locateButtons = new();
         private GUITextBlock? allowTagsLabel;
@@ -229,6 +235,7 @@ namespace XenoEnergistics.UI
 
             var locateSourceBtn = new GUIButton(new RectTransform(new Vector2(0.25f, 1f), titleRow.RectTransform), TextManager.Get("xe.ui.locate").Fallback("Locate"), Alignment.Center, "GUIButtonSmall")
             {
+                ToolTip = TextManager.Get("xe.tip.locate"),
                 OnClicked = (_, _) =>
                 {
                     LocateSelectedSource();
@@ -236,9 +243,34 @@ namespace XenoEnergistics.UI
                 }
             };
             locateSourceBtn.TextBlock.AutoScaleHorizontal = true;
+            XeCabinetLocatorOverlay.AttachHoldPan(
+                locateSourceBtn,
+                () =>
+                {
+                    if (selectedKind == SourceKind.VirtualDebug && currentDirectory.HasValue && (currentDirectory.Value.VirtualContainerIds?.Length ?? 0) > 0)
+                    {
+                        return currentDirectory.Value.VirtualContainerIds![0];
+                    }
+                    return selectedEntityId;
+                },
+                () => editorHeaderLabel?.Text?.SanitizedValue ?? string.Empty);
 
-            busEditorFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.52f), rightLayout.RectTransform), null);
+            topPanelHolder = new GUIFrame(new RectTransform(new Vector2(1f, 0.52f), rightLayout.RectTransform), null);
+            busEditorFrame = new GUIFrame(new RectTransform(Vector2.One, topPanelHolder.RectTransform), null);
             BuildConfigEditorControls(busEditorFrame);
+
+            minimapWidget = new XeSubmarineMinimapWidget(terminalId)
+            {
+                OnBeaconClicked = targetId =>
+                {
+                    if (targetId != 0)
+                    {
+                        selectedEntityId = selectedKind == SourceKind.Bus || selectedKind == SourceKind.Drive ? selectedEntityId : selectedEntityId;
+                    }
+                }
+            };
+            minimapWidget.Build(topPanelHolder, 1f);
+            minimapWidget.Visible = false;
 
             detailListHeaderLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.06f), rightLayout.RectTransform), TextManager.Get("xe.bus.linkedcabinets").Fallback("Linked Cabinets"), GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
@@ -268,7 +300,7 @@ namespace XenoEnergistics.UI
             };
 
             // Priority row
-            prioRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.135f), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            prioRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.115f), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.02f
@@ -306,37 +338,37 @@ namespace XenoEnergistics.UI
             };
 
             // Role row (Bus only)
-            roleRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.135f), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            roleRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.115f), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.015f
             };
             new GUITextBlock(new RectTransform(new Vector2(0.25f, 1f), roleRow.RectTransform), TextManager.Get("xe.bus.role").Fallback("Role"), GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
+                ToolTip = TextManager.Get("xe.tip.busrole"),
+                AutoScaleHorizontal = true
             };
             roleStorageBtn = MakeRoleButton(roleRow, XeBusRole.Storage, "xe.bus.role.storage", "STORAGE");
             roleBufferInBtn = MakeRoleButton(roleRow, XeBusRole.BufferIn, "xe.bus.role.bufferin", "BUFFER_IN");
             rolePickupOutBtn = MakeRoleButton(roleRow, XeBusRole.PickupOut, "xe.bus.role.pickupout", "PICKUP_OUT");
 
             // Access mode row
-            modeRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.135f), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            modeRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.115f), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.015f
             };
             new GUITextBlock(new RectTransform(new Vector2(0.25f, 1f), modeRow.RectTransform), TextManager.Get("xe.bus.access").Fallback("Access"), GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
+                ToolTip = TextManager.Get("xe.tip.busaccess"),
+                AutoScaleHorizontal = true
             };
             modeRwBtn = MakeModeButton(modeRow, XeAccessMode.ReadWrite, "xe.bus.access.rw", "RW");
             modeRoBtn = MakeModeButton(modeRow, XeAccessMode.ReadOnly, "xe.bus.access.ro", "RO");
             modeWoBtn = MakeModeButton(modeRow, XeAccessMode.WriteOnly, "xe.bus.access.wo", "WO");
 
             // Allow Tags / Admin ID Tags
-            allowRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.135f), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            allowRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.115f), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.02f
@@ -354,6 +386,7 @@ namespace XenoEnergistics.UI
             {
                 isEditingTags = true;
                 workingConfig.AllowTags = text ?? string.Empty;
+                RefreshQuickTagChips();
                 return true;
             };
             allowTagsBox.OnEnterPressed += (_, text) =>
@@ -361,11 +394,12 @@ namespace XenoEnergistics.UI
                 isEditingTags = false;
                 workingConfig.AllowTags = text ?? string.Empty;
                 SendConfigUpdate();
+                RefreshQuickTagChips();
                 return true;
             };
 
             // Deny Tags
-            denyRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.135f), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            denyRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.115f), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.02f
@@ -383,6 +417,7 @@ namespace XenoEnergistics.UI
             {
                 isEditingTags = true;
                 workingConfig.DenyTags = text ?? string.Empty;
+                RefreshQuickTagChips();
                 return true;
             };
             denyTagsBox.OnEnterPressed += (_, text) =>
@@ -390,11 +425,58 @@ namespace XenoEnergistics.UI
                 isEditingTags = false;
                 workingConfig.DenyTags = text ?? string.Empty;
                 SendConfigUpdate();
+                RefreshQuickTagChips();
                 return true;
             };
 
+            // Chinese Category Quick-Tag Chips row
+            quickCategoryButtons.Clear();
+            quickTagsRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.11f), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.008f
+            };
+            quickTagTargetBtn = new GUIButton(new RectTransform(new Vector2(0.16f, 1f), quickTagsRow.RectTransform), TextManager.Get("xe.bus.allowtags").Fallback("Allow"), Alignment.Center, "GUIButtonSmall")
+            {
+                OnClicked = (_, _) =>
+                {
+                    quickTagAddsToDeny = !quickTagAddsToDeny;
+                    RefreshQuickTagChips();
+                    return true;
+                }
+            };
+            quickTagTargetBtn.TextBlock.AutoScaleHorizontal = true;
+
+            (string Tag, string Key, string Fallback)[] quickCats =
+            {
+                ("medical", "xe.cat.medical", "Medical"),
+                ("ammobox", "xe.cat.ammobox", "Ammo"),
+                ("fuel", "xe.cat.fuel", "Fuel"),
+                ("material", "xe.cat.material", "Material"),
+                ("diving", "xe.cat.diving", "Diving"),
+                ("weapon", "xe.cat.weapon", "Weapon"),
+                ("tool", "xe.cat.tool", "Tool"),
+                ("electrical", "xe.cat.electrical", "Electrical")
+            };
+            float chipW = 0.84f / quickCats.Length;
+            for (int c = 0; c < quickCats.Length; c++)
+            {
+                var cat = quickCats[c];
+                var chipBtn = new GUIButton(new RectTransform(new Vector2(chipW, 1f), quickTagsRow.RectTransform), TextManager.Get(cat.Key).Fallback(cat.Fallback), Alignment.Center, "GUIButtonSmall")
+                {
+                    ToolTip = cat.Tag,
+                    OnClicked = (_, _) =>
+                    {
+                        ToggleQuickCategoryTag(cat.Tag);
+                        return true;
+                    }
+                };
+                chipBtn.TextBlock.AutoScaleHorizontal = true;
+                quickCategoryButtons.Add((cat.Tag, chipBtn));
+            }
+
             // PickupOut Supply Quota + Copy From Cabinet + Evict Empty + Auto-Craft row (Bus only)
-            supplyRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.135f), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            supplyRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.115f), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.01f
@@ -469,7 +551,7 @@ namespace XenoEnergistics.UI
             autoCraftMissingBtn.TextBlock.AutoScaleHorizontal = true;
 
             // Apply + Auto-Zone
-            var actionRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.145f), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var actionRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.125f), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.03f
@@ -491,6 +573,7 @@ namespace XenoEnergistics.UI
 
             autoZoneBtn = new GUIButton(new RectTransform(new Vector2(0.5f, 1f), actionRow.RectTransform), TextManager.Get("xe.bus.autozone").Fallback("Auto-Zone"), Alignment.Center, "GUIButtonSmall")
             {
+                ToolTip = TextManager.Get("xe.tip.busautozone"),
                 OnClicked = (_, _) =>
                 {
                     if (selectedKind != SourceKind.Bus || selectedEntityId == 0) { return false; }
@@ -507,6 +590,7 @@ namespace XenoEnergistics.UI
         {
             var btn = new GUIButton(new RectTransform(new Vector2(0.25f, 1f), row.RectTransform), TextManager.Get(textKey).Fallback(fallback), Alignment.Center, "GUIButtonSmall")
             {
+                ToolTip = TextManager.Get("xe.tip.busrole"),
                 OnClicked = (_, _) =>
                 {
                     if (selectedKind != SourceKind.Bus || selectedEntityId == 0) { return false; }
@@ -524,6 +608,7 @@ namespace XenoEnergistics.UI
         {
             var btn = new GUIButton(new RectTransform(new Vector2(0.25f, 1f), row.RectTransform), TextManager.Get(textKey).Fallback(fallback), Alignment.Center, "GUIButtonSmall")
             {
+                ToolTip = TextManager.Get("xe.tip.busaccess"),
                 OnClicked = (_, _) =>
                 {
                     if (selectedEntityId == 0) { return false; }
@@ -634,7 +719,7 @@ namespace XenoEnergistics.UI
 
                     string room = GetRoomName(d.DriveId);
                     int cellCount = d.Cells?.Length ?? 0;
-                    string label = $"{driveShort} #{d.DriveId} [{room}] P{d.Priority} ({cellCount}/10)";
+                    string label = $"{driveShort} [{room}] P{d.Priority} ({cellCount}/10)";
                     new GUITextBlock(new RectTransform(new Vector2(0.94f, 0.9f), rowFrame.RectTransform, Anchor.Center), label, Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterLeft)
                     {
                         AutoScaleHorizontal = true,
@@ -656,7 +741,13 @@ namespace XenoEnergistics.UI
 
                     string room = GetRoomName(b.BusId);
                     int cabCount = b.LinkedContainerIds?.Length ?? 0;
-                    string label = $"#{b.BusId} [{room}]  P{b.Priority} {b.Role} ({cabCount})";
+                    string roleShort = b.Role switch
+                    {
+                        XeBusRole.BufferIn => TextManager.Get("xe.bus.role.bufferin").Fallback("Buffer").Value,
+                        XeBusRole.PickupOut => TextManager.Get("xe.bus.role.pickupout").Fallback("Restock").Value,
+                        _ => TextManager.Get("xe.bus.role.storage").Fallback("Storage").Value
+                    };
+                    string label = $"[{room}]  P{b.Priority} {roleShort} ({cabCount})";
                     new GUITextBlock(new RectTransform(new Vector2(0.94f, 0.9f), rowFrame.RectTransform, Anchor.Center), label, GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
                     {
                         AutoScaleHorizontal = true,
@@ -715,6 +806,7 @@ namespace XenoEnergistics.UI
             if (!currentDirectory.HasValue)
             {
                 if (busEditorFrame != null) busEditorFrame.Visible = false;
+                if (minimapWidget != null) minimapWidget.Visible = false;
                 return;
             }
 
@@ -722,6 +814,11 @@ namespace XenoEnergistics.UI
             if (selectedKind == SourceKind.VirtualDebug)
             {
                 if (busEditorFrame != null) busEditorFrame.Visible = false;
+                if (minimapWidget != null)
+                {
+                    minimapWidget.Visible = true;
+                    UpdateMinimapForIds(dir.VirtualContainerIds, Color.Cyan);
+                }
                 if (editorHeaderLabel != null)
                 {
                     editorHeaderLabel.Text = $"{TextManager.Get("xe.ui.virtualcabs").Fallback("Auto-Mounted Ship Cabinets").Value} ({dir.VirtualContainerIds?.Length ?? 0})";
@@ -741,6 +838,15 @@ namespace XenoEnergistics.UI
                 var apIds = dir.WirelessApIds ?? Array.Empty<ushort>();
                 var bridgeIds = dir.WirelessBridgeIds ?? Array.Empty<ushort>();
                 var bridges = dir.WirelessBridges ?? Array.Empty<XeNetWirelessBridgeEntry>();
+                if (minimapWidget != null)
+                {
+                    minimapWidget.Visible = true;
+                    var nodeIds = new System.Collections.Generic.List<ushort>(apIds.Length + bridgeIds.Length);
+                    nodeIds.AddRange(apIds);
+                    for (int i = 0; i < bridges.Length; i++) { nodeIds.Add(bridges[i].BridgeId); }
+                    if (bridges.Length == 0) { nodeIds.AddRange(bridgeIds); }
+                    UpdateMinimapForIds(nodeIds.ToArray(), Color.LightGoldenrodYellow);
+                }
                 int wCount = apIds.Length + Math.Max(bridges.Length, bridgeIds.Length);
                 string hdr = TextManager.GetWithVariable("xe.ui.controller.wirelessheader", "%1", wCount.ToString())
                     .Fallback($"Online Wireless Nodes ({wCount})").Value;
@@ -759,12 +865,14 @@ namespace XenoEnergistics.UI
 
             if (selectedKind == SourceKind.Drive && selectedEntityId != 0 && TryFindDrive(dir, selectedEntityId, out var drive))
             {
+                if (minimapWidget != null) minimapWidget.Visible = false;
                 if (busEditorFrame != null) busEditorFrame.Visible = true;
                 if (prioRow != null) prioRow.Visible = true;
                 if (roleRow != null) roleRow.Visible = false;
                 if (modeRow != null) modeRow.Visible = true;
                 if (allowRow != null) allowRow.Visible = true;
                 if (denyRow != null) denyRow.Visible = true;
+                if (quickTagsRow != null) quickTagsRow.Visible = true;
                 if (supplyRow != null) supplyRow.Visible = false;
                 if (applyActionBtn != null) applyActionBtn.Visible = true;
                 if (autoZoneBtn != null) autoZoneBtn.Visible = false;
@@ -773,7 +881,7 @@ namespace XenoEnergistics.UI
 
                 if (editorHeaderLabel != null)
                 {
-                    editorHeaderLabel.Text = $"{TextManager.Get("entityname.xe_drive").Fallback("ME Drive").Value} #{drive.DriveId} ({GetRoomName(drive.DriveId)})";
+                    editorHeaderLabel.Text = $"{TextManager.Get("entityname.xe_drive").Fallback("ME Drive").Value} ({GetRoomName(drive.DriveId)})";
                     editorHeaderLabel.TextColor = Color.LightCyan;
                 }
                 if (detailListHeaderLabel != null)
@@ -796,18 +904,21 @@ namespace XenoEnergistics.UI
                 }
 
                 RefreshEditorButtons(updateTags: forceTagReset || !isEditingTags);
+                RefreshQuickTagChips();
                 RebuildCellListIfChanged(drive.DriveId, drive.Cells ?? Array.Empty<XeNetCellSummary>());
                 return;
             }
 
             if (selectedKind == SourceKind.Bus && selectedEntityId != 0 && TryFindBus(dir, selectedEntityId, out var bus))
             {
+                if (minimapWidget != null) minimapWidget.Visible = false;
                 if (busEditorFrame != null) busEditorFrame.Visible = true;
                 if (prioRow != null) prioRow.Visible = true;
                 if (roleRow != null) roleRow.Visible = true;
                 if (modeRow != null) modeRow.Visible = true;
                 if (allowRow != null) allowRow.Visible = true;
                 if (denyRow != null) denyRow.Visible = true;
+                if (quickTagsRow != null) quickTagsRow.Visible = true;
                 if (supplyRow != null) supplyRow.Visible = true;
                 if (applyActionBtn != null) applyActionBtn.Visible = true;
                 if (autoZoneBtn != null) autoZoneBtn.Visible = true;
@@ -816,7 +927,7 @@ namespace XenoEnergistics.UI
 
                 if (editorHeaderLabel != null)
                 {
-                    editorHeaderLabel.Text = $"{TextManager.Get("entityname.xe_storage_bus").Fallback("Storage Bus").Value} #{bus.BusId} ({GetRoomName(bus.BusId)})";
+                    editorHeaderLabel.Text = $"{TextManager.Get("entityname.xe_storage_bus").Fallback("Storage Bus").Value} ({GetRoomName(bus.BusId)})";
                     editorHeaderLabel.TextColor = GUIStyle.TextColorBright;
                 }
                 if (detailListHeaderLabel != null)
@@ -840,11 +951,17 @@ namespace XenoEnergistics.UI
                 }
 
                 RefreshEditorButtons(updateTags: forceTagReset || !isEditingTags);
+                RefreshQuickTagChips();
                 RebuildCabinetListIfChanged(bus.LinkedContainerIds ?? Array.Empty<ushort>());
                 return;
             }
 
             if (busEditorFrame != null) busEditorFrame.Visible = false;
+            if (minimapWidget != null)
+            {
+                minimapWidget.Visible = true;
+                UpdateMinimapForIds(dir.VirtualContainerIds, Color.Cyan);
+            }
             if (editorHeaderLabel != null)
             {
                 editorHeaderLabel.Text = TextManager.Get("xe.ui.selectbusprompt").Fallback("Select a storage bus, drive, or cabinet group on the left");
@@ -933,7 +1050,7 @@ namespace XenoEnergistics.UI
 
                 var locateBtn = new GUIButton(new RectTransform(new Vector2(0.24f, 1f), rowLayout.RectTransform), TextManager.Get("xe.ui.locate").Fallback("Locate"), Alignment.Center, "GUIButtonSmall")
                 {
-                    ToolTip = TextManager.Get("xe.ui.locate.tip").Fallback("LClick: Locate | RClick: Open/Manage"),
+                    ToolTip = TextManager.Get("xe.tip.locate"),
                     OnClicked = (_, _) =>
                     {
                         LocateEntity(cabId);
@@ -941,6 +1058,7 @@ namespace XenoEnergistics.UI
                     }
                 };
                 locateBtn.TextBlock.AutoScaleHorizontal = true;
+                XeCabinetLocatorOverlay.AttachHoldPan(locateBtn, () => cabId, () => text);
                 locateButtons.Add((locateBtn, cabId));
             }
         }
@@ -977,7 +1095,7 @@ namespace XenoEnergistics.UI
                 var cell = cells[i];
                 var rowFrame = new GUIFrame(new RectTransform(new Point(cabinetListBox.Content.Rect.Width, rowH), cabinetListBox.Content.RectTransform), "ListBoxElement");
                 string cellName = TextManager.Get("entityname." + cell.PrefabId.Value).Fallback(cell.PrefabId.Value).Value;
-                string line = $"{cellName} #{cell.CellId}  |  {bytesLabel}: {cell.UsedBytes}/{cell.MaxBytes}  |  {typesLabel}: {cell.UsedTypes}/{cell.MaxTypes}  |  x{cell.StoredItemCount}";
+                string line = $"{cellName}  ·  {bytesLabel}: {cell.UsedBytes}/{cell.MaxBytes}  ·  {typesLabel}: {cell.UsedTypes}/{cell.MaxTypes}  ·  x{cell.StoredItemCount}";
 
                 new GUITextBlock(new RectTransform(new Vector2(0.95f, 0.88f), rowFrame.RectTransform, Anchor.Center), line, Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterLeft)
                 {
@@ -1018,11 +1136,11 @@ namespace XenoEnergistics.UI
 
             for (int i = 0; i < apIds.Length; i++)
             {
-                AddWirelessDetailRow(apIds[i], $"{apTitle} #{apIds[i]} [{GetRoomName(apIds[i])}]", Color.LightCyan, rowH);
+                AddWirelessDetailRow(apIds[i], $"{apTitle} [{GetRoomName(apIds[i])}]", Color.LightCyan, rowH);
             }
             for (int i = 0; i < resolvedBridges.Length; i++)
             {
-                AddWirelessBridgeDetailRow(resolvedBridges[i], $"{bridgeTitle} #{resolvedBridges[i].BridgeId} [{GetRoomName(resolvedBridges[i].BridgeId)}]", rowH);
+                AddWirelessBridgeDetailRow(resolvedBridges[i], $"{bridgeTitle} [{GetRoomName(resolvedBridges[i].BridgeId)}]", rowH);
             }
         }
 
@@ -1097,7 +1215,7 @@ namespace XenoEnergistics.UI
 
             var locateBtn = new GUIButton(new RectTransform(new Vector2(0.16f, 1f), rowLayout.RectTransform), TextManager.Get("xe.ui.locate").Fallback("Locate"), Alignment.Center, "GUIButtonSmall")
             {
-                ToolTip = TextManager.Get("xe.ui.locate.tip").Fallback("LClick: Locate | RClick: Open/Manage"),
+                ToolTip = TextManager.Get("xe.tip.locate"),
                 OnClicked = (_, _) =>
                 {
                     LocateEntity(capturedId);
@@ -1105,6 +1223,7 @@ namespace XenoEnergistics.UI
                 }
             };
             locateBtn.TextBlock.AutoScaleHorizontal = true;
+            XeCabinetLocatorOverlay.AttachHoldPan(locateBtn, () => capturedId, () => text);
             locateButtons.Add((locateBtn, capturedId));
         }
 
@@ -1124,7 +1243,7 @@ namespace XenoEnergistics.UI
             };
             var locateBtn = new GUIButton(new RectTransform(new Vector2(0.24f, 1f), rowLayout.RectTransform), TextManager.Get("xe.ui.locate").Fallback("Locate"), Alignment.Center, "GUIButtonSmall")
             {
-                ToolTip = TextManager.Get("xe.ui.locate.tip").Fallback("LClick: Locate | RClick: Open/Manage"),
+                ToolTip = TextManager.Get("xe.tip.locate"),
                 OnClicked = (_, _) =>
                 {
                     LocateEntity(entityId);
@@ -1132,6 +1251,7 @@ namespace XenoEnergistics.UI
                 }
             };
             locateBtn.TextBlock.AutoScaleHorizontal = true;
+            XeCabinetLocatorOverlay.AttachHoldPan(locateBtn, () => entityId, () => text);
             locateButtons.Add((locateBtn, entityId));
         }
 
@@ -1212,6 +1332,7 @@ namespace XenoEnergistics.UI
                     Array.Copy(ids, subset, cap);
                     XeCabinetLocatorOverlay.Highlight(subset, TextManager.Get("xe.ui.virtualcabs").Fallback("Auto-Mounted").Value);
                     TerminalViewModel.Instance.SetFeedback(terminalId, XeCommandResult.Ok(cap, "xe.msg.located"));
+                    XeCabinetLocatorOverlay.CloseActiveTerminalForLocate(terminalId);
                 }
             }
             else if (selectedEntityId != 0)
@@ -1225,9 +1346,83 @@ namespace XenoEnergistics.UI
             if (entityId == 0) { return; }
             string label = Entity.FindEntityByID(entityId) is Item item && !item.Removed
                 ? $"{item.Name} ({GetRoomName(entityId)})"
-                : $"#{entityId}";
+                : GetRoomName(entityId);
             XeCabinetLocatorOverlay.Highlight(new[] { entityId }, label);
             TerminalViewModel.Instance.SetFeedback(terminalId, XeCommandResult.Ok(1, "xe.msg.located"));
+            XeCabinetLocatorOverlay.CloseActiveTerminalForLocate(terminalId);
+        }
+
+        private void UpdateMinimapForIds(ushort[]? entityIds, Color color)
+        {
+            if (minimapWidget == null) { return; }
+            var list = new System.Collections.Generic.List<XeMinimapBeacon>();
+            if (entityIds != null)
+            {
+                for (int i = 0; i < entityIds.Length; i++)
+                {
+                    ushort id = entityIds[i];
+                    if (id == 0) { continue; }
+                    list.Add(new XeMinimapBeacon
+                    {
+                        EntityId = id,
+                        Color = color,
+                        Label = FormatCabinetDisplay(id)
+                    });
+                }
+            }
+            minimapWidget.SetBeacons(list);
+        }
+
+        private void ToggleQuickCategoryTag(string tag)
+        {
+            if (string.IsNullOrWhiteSpace(tag) || selectedEntityId == 0) { return; }
+            string current = quickTagAddsToDeny ? (workingConfig.DenyTags ?? string.Empty) : (workingConfig.AllowTags ?? string.Empty);
+            var list = new System.Collections.Generic.List<string>(XePermissionGuard.ParseTagCsv(current));
+            int idx = list.FindIndex(t => string.Equals(t, tag, StringComparison.OrdinalIgnoreCase));
+            if (idx >= 0) { list.RemoveAt(idx); } else { list.Add(tag); }
+            string nextCsv = string.Join(", ", list);
+
+            if (quickTagAddsToDeny)
+            {
+                workingConfig.DenyTags = nextCsv;
+                if (denyTagsBox != null) { denyTagsBox.Text = nextCsv; }
+            }
+            else
+            {
+                workingConfig.AllowTags = nextCsv;
+                if (allowTagsBox != null) { allowTagsBox.Text = nextCsv; }
+            }
+            isEditingTags = false;
+            SendConfigUpdate();
+            RefreshQuickTagChips();
+        }
+
+        private void RefreshQuickTagChips()
+        {
+            if (quickTagTargetBtn != null)
+            {
+                quickTagTargetBtn.Text = quickTagAddsToDeny
+                    ? TextManager.Get("xe.bus.denytags").Fallback("Deny Tags")
+                    : TextManager.Get("xe.bus.allowtags").Fallback("Allow Tags");
+                quickTagTargetBtn.TextColor = quickTagAddsToDeny ? GUIStyle.Orange : Color.LightGreen;
+            }
+
+            string csv = quickTagAddsToDeny ? (workingConfig.DenyTags ?? string.Empty) : (workingConfig.AllowTags ?? string.Empty);
+            var active = XePermissionGuard.ParseTagCsv(csv);
+            for (int i = 0; i < quickCategoryButtons.Count; i++)
+            {
+                var (tag, btn) = quickCategoryButtons[i];
+                bool on = false;
+                for (int a = 0; a < active.Length; a++)
+                {
+                    if (string.Equals(active[a], tag, StringComparison.OrdinalIgnoreCase))
+                    {
+                        on = true;
+                        break;
+                    }
+                }
+                btn.Selected = on;
+            }
         }
 
         private static bool TryFindBus(XeNetGridDirectorySync dir, ushort busId, out XeNetBusDirectoryEntry bus)
@@ -1283,11 +1478,11 @@ namespace XenoEnergistics.UI
                 {
                     int cap = inv.Capacity;
                     int used = XenoEnergistics.Storage.XeStorageService.CountUsedSlots(inv);
-                    return $"[{room}] {item.Name} #{cabId} ({used}/{cap})";
+                    return $"[{room}] {item.Name} ({used}/{cap})";
                 }
-                return $"[{room}] {item.Name} #{cabId}";
+                return $"[{room}] {item.Name}";
             }
-            return $"#{cabId}";
+            return TextManager.Get("xe.ui.roomunknown").Fallback("Unknown").Value;
         }
 
         private string ComputeDirectorySignature(XeNetGridDirectorySync dir)

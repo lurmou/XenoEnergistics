@@ -16,6 +16,11 @@ namespace XenoEnergistics.Tests.Core
             Assert.True(XePermissionGuard.HasAnyRequiredTag("   ", null));
             Assert.True(XePermissionGuard.HasAnyRequiredTag("captain, engineer", new[] { "Engineer" }));
             Assert.False(XePermissionGuard.HasAnyRequiredTag("captain, security", new[] { "assistant", "mechanic" }));
+
+            string charTok = XePermissionGuard.FormatCharacterToken("Artie Doolittle");
+            Assert.Equal("char:Artie Doolittle", charTok);
+            Assert.True(XePermissionGuard.HasAnyRequiredTag("char:Artie Doolittle, engineer", new[] { charTok }));
+            Assert.False(XePermissionGuard.HasAnyRequiredTag("char:Artie Doolittle", new[] { "char:OtherBot", "mechanic" }));
         }
 
         [Fact]

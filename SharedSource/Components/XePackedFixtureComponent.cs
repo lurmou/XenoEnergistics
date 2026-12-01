@@ -80,28 +80,23 @@ namespace Barotrauma.Items.Components
 
         public override bool SecondaryUse(float deltaTime, Character character)
         {
-            if (character == null || character.Removed || character.IsDead || character.IsIncapacitated)
-            {
-                return false;
-            }
-
-#if CLIENT
-            if (character == Character.Controlled)
-            {
-                long now = Environment.TickCount64;
-                if (now - _lastFlipTickMs < UseDebounceMs) { return true; }
-                _lastFlipTickMs = now;
-
-                if (!_flipInitialized)
-                {
-                    _previewFlippedX = SavedFlippedX;
-                    _flipInitialized = true;
-                }
-                _previewFlippedX = !_previewFlippedX;
-                return true;
-            }
-#endif
             return base.SecondaryUse(deltaTime, character);
         }
+
+#if CLIENT
+        internal void TogglePreviewFlip()
+        {
+            long now = Environment.TickCount64;
+            if (now - _lastFlipTickMs < UseDebounceMs) { return; }
+            _lastFlipTickMs = now;
+
+            if (!_flipInitialized)
+            {
+                _previewFlippedX = SavedFlippedX;
+                _flipInitialized = true;
+            }
+            _previewFlippedX = !_previewFlippedX;
+        }
+#endif
     }
 }

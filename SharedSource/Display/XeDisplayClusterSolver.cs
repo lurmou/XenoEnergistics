@@ -23,7 +23,7 @@ namespace XenoEnergistics.Display
         public int TilesWide { get; init; }
         public int TilesHigh { get; init; }
         public int LogicalCols => Math.Max(2, TilesWide * 2);
-        public int LogicalRows => Math.Max(2, TilesHigh * 2);
+        public int LogicalRows => Math.Max(1, TilesHigh);
         public float MinWorldX { get; init; }
         public float MaxWorldX { get; init; }
         public float MinWorldY { get; init; }

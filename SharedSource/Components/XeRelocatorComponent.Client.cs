@@ -58,7 +58,7 @@ namespace Barotrauma.Items.Components
             else
             {
                 Vector2 tl = cam.WorldToScreen(new Vector2(worldRect.X, worldRect.Y));
-                Vector2 br = cam.WorldToScreen(new Vector2(worldRect.Right, worldRect.Bottom));
+                Vector2 br = cam.WorldToScreen(new Vector2(worldRect.Right, worldRect.Y - worldRect.Height));
                 int x = (int)MathF.Min(tl.X, br.X);
                 int y = (int)MathF.Min(tl.Y, br.Y);
                 int w = Math.Max(8, (int)MathF.Abs(br.X - tl.X));

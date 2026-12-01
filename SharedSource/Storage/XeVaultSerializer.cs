@@ -115,7 +115,6 @@ namespace XenoEnergistics.Storage
                 item.GetComponent<XeWirelessAccessPointComponent>() != null ||
                 item.GetComponent<XeAutoAssemblerComponent>() != null ||
                 item.GetComponent<XeTerminalComponent>() != null ||
-                item.GetComponent<XePowerHubComponent>() != null ||
                 item.GetComponent<XeLevelEmitterComponent>() != null ||
                 item.GetComponent<XeDisplayPanelComponent>() != null ||
                 item.GetComponent<XeEnergyCellComponent>() != null)

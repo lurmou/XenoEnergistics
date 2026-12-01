@@ -12,8 +12,8 @@ namespace XenoEnergistics.Network
     {
         private static readonly Dictionary<ushort, Item> NodesById = new();
         private static readonly List<Item> NodeList = new();
-        private static readonly List<Item> PowerHubItems = new();
-        private static readonly HashSet<ushort> PowerHubIds = new();
+        private static readonly List<Item> ControllerItems = new();
+        private static readonly HashSet<ushort> ControllerIds = new();
         private static readonly List<Item> TerminalItems = new();
         private static readonly HashSet<ushort> TerminalIds = new();
         private static readonly List<Item> DisplayPanelItems = new();
@@ -40,9 +40,9 @@ namespace XenoEnergistics.Network
                 NodeList.Add(item);
             }
 
-            if (item.GetComponent<XePowerHubComponent>() != null && PowerHubIds.Add(id))
+            if (item.GetComponent<XeControllerComponent>() != null && ControllerIds.Add(id))
             {
-                PowerHubItems.Add(item);
+                ControllerItems.Add(item);
             }
 
             if (item.GetComponent<XeTerminalComponent>() != null && TerminalIds.Add(id))
@@ -64,9 +64,9 @@ namespace XenoEnergistics.Network
             }
 
             RemoveFromList(NodeList, itemId, removed);
-            if (PowerHubIds.Remove(itemId))
+            if (ControllerIds.Remove(itemId))
             {
-                RemoveFromList(PowerHubItems, itemId, removed);
+                RemoveFromList(ControllerItems, itemId, removed);
             }
             if (TerminalIds.Remove(itemId))
             {
@@ -103,11 +103,11 @@ namespace XenoEnergistics.Network
             return NodeList;
         }
 
-        public static IReadOnlyList<Item> GetPowerHubs()
+        public static IReadOnlyList<Item> GetControllers()
         {
             EnsureSeeded();
-            PruneList(PowerHubItems);
-            return PowerHubItems;
+            PruneList(ControllerItems);
+            return ControllerItems;
         }
 
         public static IReadOnlyList<Item> GetTerminals()
@@ -128,8 +128,8 @@ namespace XenoEnergistics.Network
         {
             NodesById.Clear();
             NodeList.Clear();
-            PowerHubItems.Clear();
-            PowerHubIds.Clear();
+            ControllerItems.Clear();
+            ControllerIds.Clear();
             TerminalItems.Clear();
             TerminalIds.Clear();
             DisplayPanelItems.Clear();
@@ -145,7 +145,6 @@ namespace XenoEnergistics.Network
             }
 
             return item.GetComponent<XeControllerComponent>() != null ||
-                   item.GetComponent<XePowerHubComponent>() != null ||
                    item.GetComponent<XeLevelEmitterComponent>() != null ||
                    item.GetComponent<XeDisplayPanelComponent>() != null ||
                    item.GetComponent<XeWirelessAccessPointComponent>() != null ||

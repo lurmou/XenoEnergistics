@@ -20,16 +20,16 @@
 ### 1. 统一物流终端（`xe_terminal` & `xe_wireless_terminal`）
 - **顶栏常驻监控**：显示网络在线状态（在线 / 未通电 / 带宽不足 / 无信号 / 应急冷启动）、存储槽位与字节条，以及**全页签常驻能源池电量条**（电量 %、平滑净充放 kW 与琥珀色保留底线刻度）。
 - **4 个职责分明的一级页签**：
-  1. **存储终端**：虚拟化零闪烁网格/列表视图（`XeStorageGridView`）、中英/拼音首字母及全拼搜索、AE2 布尔标签表达式（`&`、`|`、`!` 与括号）+ 拖放幽灵标签选择器、手动置顶（`*`）、拖拽直存及提取时按 `Shift` 冻结布局。
+  1. **存储终端**：虚拟化零闪烁网格/列表视图（`XeStorageGridView`）、PinIn 风格全拼/首字母/多音字/混拼检索、AE2 布尔标签表达式（`&`、`|`、`!` 与括号）+ 拖放幽灵标签选择器、右上角 `*` 置顶、拖拽/双击/双手直存及提取时按 `Shift` 冻结布局。
   2. **自动制造**：配方检索、自动装配机与原版加工台/分解机队列联动，以及 `MaintainStock / AutoRefill / AutoDeconstruct` 自动化库存规则。
-  3. **存储与总线**：集中管理 ME 驱动器、存储总线（优先级、`RW/RO/WO`、角色 `Storage / BufferIn / PickupOut`、配额补货、空罐回收、缺料自动制造、一键分区、全船吸入磁盘）以及无线 AP/网桥频道。
+  3. **存储与总线**：集中管理 ME 驱动器、存储总线（优先级、`RW/RO/WO`、角色 `Storage / BufferIn / PickupOut`、中文分类快捷标签片、配额补货、空罐回收、缺料自动制造、一键分区、全船吸入磁盘）、全船空间雷达微缩图与按住定位镜头平移，以及无线 AP/网桥频道。
   4. **能源与核心**：独立的电力与核心控制驾驶舱（详见下文）。
 - **AI 船员兼容**：船上 AI 机器人可通过 `XeAiRequisitionBridge` 自动从 ME 磁盘与无线终端检索并领取所需工具、弹药或医疗物资。
 
 ### 2. GTO 能源矩阵、UPS 备电与防死锁机制
 - **异星能量磁盘（`xe_energy_cell_1` / `xe_energy_cell_2`）**：插入任意 `xe_drive` 即可在同潜艇内 O(1) 聚合成全船 XE 能源池（`XeEnergyPoolService`）。
-- **单线双向并网（`xe_power_hub` `power_out` 端）**：一根电线同时负责受电与反向补电——反应堆富余超过 `1.05x` 负载时自动吸能充电，低于 `0.98x` 负载时自动向潜艇反供电；带迟滞死区防震荡、5 秒 EMA 流量/ETA 平滑与 1 秒批量回写。
-- **枢纽精细调控**：支持 `仅 XE / 削峰填谷 / 全力备电` 三模式切换，可调 `保留比例（ReserveRatio 0%–80%）` 与 `充电限流倍率（ChargeRateLimitRatio 10%–100%）`，避免反应堆刚重开就被能量盘瞬间拉满跳闸。
+- **核心控制器统筹供能与双向并网（`xe_controller_1/2/3` `power_in` + `power_out`）**：按型号提供 `16 / 32 / 64` 网络带宽与 `3 kW / 8 kW / 20 kW` 分级全船无线供能额度，并支持超容耦合与单线双向并网——主网富余超过 `1.05x` 负载时自动吸能充电，低于 `0.98x` 负载时自动向潜艇反供电（带迟滞死区防震荡与 5 秒 EMA 流量平滑）。
+- **精细调控与可视化权限**：支持 `仅 XE / 削峰填谷 / 全力备电` 三模式切换，可调 `保留比例（0%–80%）` 与 `充电限流倍率（10%–100%）`，并可在面板中按原版职业或当前在舰船员（`char:<Name>`）可视化点选管理/制造权限。
 - **核心控制器 UPS 与顺次复电（`xe_controller_1/2/3`）**：
   - 内置 1 格通用 `mobilebattery` 应急电池槽，停电时自动切换 UPS 维持核心终端与存储在线（复电后缓慢回充）。
   - 可调 `复电重设备延迟（RestartDelaySeconds 0–30s）`：恢复供电时终端/驱动器 0 秒上线，自动装配机等重负载延迟错峰复电。
@@ -122,7 +122,7 @@ cd XenoEnergistics
 # 方式 B：克隆在其他目录时，显式指定游戏根目录
 ./build.ps1 -BarotraumaDir "D:\SteamLibrary\steamapps\common\Barotrauma"
 ```
-构建将输出 `bin/Client/XenoEnergistics.Client.dll`、`bin/Server/XenoEnergistics.Server.dll` 并执行 `XenoEnergistics.Tests` 全部 `97` 项单元测试。完成后在《潜渊症》模组列表启用 **XenoEnergistics** 即可。
+构建将输出 `bin/Client/XenoEnergistics.Client.dll`、`bin/Server/XenoEnergistics.Server.dll` 并执行 `XenoEnergistics.Tests` 全部 `99` 项单元测试。完成后在《潜渊症》模组列表启用 **XenoEnergistics** 即可。
 
 ---
 
@@ -131,7 +131,7 @@ cd XenoEnergistics
 | 指令 | 说明 |
 |---|---|
 | `xe_debug [on\|off\|toggle]` | 切换无条件调试模式（跳过供电、带宽与权限校验） |
-| `xe_kit` | 生成全套测试硬件与材料包（控制器、供能枢纽、终端、驱动器、装配机、磁盘、总线、连接器等） |
+| `xe_kit` | 生成全套测试硬件与材料包（控制器、终端、驱动器、装配机、存储/能量磁盘、墙面监视屏、总线、连接器、搬迁钳、线缆与工具） |
 | `xe_quick` | 开启调试模式并在角色当前位置生成墙面终端 |
 | `xe_drive` | 生成预装 `1k / 4k / 16k / 64k / 军械` 磁盘的驱动器 |
 | `xe_assembler` | 生成自动装配机 |

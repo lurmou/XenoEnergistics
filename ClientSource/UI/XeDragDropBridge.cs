@@ -12,6 +12,8 @@ namespace XenoEnergistics.UI
     /// </summary>
     public static class XeDragDropBridge
     {
+        private static ushort openTerminalId;
+        private static double openTerminalUntilTime;
         private static ushort activeTerminalId;
         private static Rectangle activeDropRect;
         private static double validUntilTime;
@@ -19,6 +21,9 @@ namespace XenoEnergistics.UI
         private static Rectangle activeGhostRect;
         private static System.Action<Identifier>? activeGhostCallback;
         private static double ghostValidUntilTime;
+        private static double suppressGridClickUntil;
+
+        public static bool IsGridClickSuppressed => Timing.TotalTime <= suppressGridClickUntil;
 
         public static bool IsDraggingValidItem =>
             Inventory.DraggingItems != null && Inventory.DraggingItems.Count > 0;
@@ -48,6 +53,27 @@ namespace XenoEnergistics.UI
         }
 
         public static int DraggingCount => Inventory.DraggingItems?.Count ?? 0;
+
+        public static void SetTerminalOpen(ushort terminalId)
+        {
+            if (terminalId == 0)
+            {
+                return;
+            }
+            openTerminalId = terminalId;
+            openTerminalUntilTime = Timing.TotalTime + 0.25;
+        }
+
+        public static bool IsTerminalOpen(out ushort terminalId)
+        {
+            if (openTerminalId != 0 && Timing.TotalTime <= openTerminalUntilTime)
+            {
+                terminalId = openTerminalId;
+                return true;
+            }
+            terminalId = 0;
+            return false;
+        }
 
         public static void SetActiveDropZone(ushort terminalId, Rectangle screenRect)
         {
@@ -103,6 +129,7 @@ namespace XenoEnergistics.UI
                     Inventory.DraggingItems!.Clear();
                     Inventory.DraggingSlot = null;
                     Inventory.DraggingInventory = null;
+                    suppressGridClickUntil = Timing.TotalTime + 0.12;
                     cb?.Invoke(id);
                     return true;
                 }
@@ -141,6 +168,7 @@ namespace XenoEnergistics.UI
             Inventory.DraggingItems.Clear();
             Inventory.DraggingSlot = null;
             Inventory.DraggingInventory = null;
+            suppressGridClickUntil = Timing.TotalTime + 0.12;
 
             if (unpackRight)
             {
@@ -153,14 +181,72 @@ namespace XenoEnergistics.UI
             return true;
         }
 
+        public static bool TryConsumeInventoryDoubleClick(CharacterInventory inv, Item clickedItem)
+        {
+            if (Character.Controlled is not { } actor || inv != actor.Inventory)
+            {
+                return false;
+            }
+            if (!IsTerminalOpen(out ushort termId) || Inventory.doubleClickedItems == null || Inventory.doubleClickedItems.Count == 0)
+            {
+                return false;
+            }
+            if (clickedItem == null || !Inventory.doubleClickedItems.Contains(clickedItem))
+            {
+                return false;
+            }
+
+            var seen = new HashSet<ushort>(Inventory.doubleClickedItems.Count);
+            var ids = new List<ushort>(Inventory.doubleClickedItems.Count);
+            for (int i = 0; i < Inventory.doubleClickedItems.Count; i++)
+            {
+                Item? it = Inventory.doubleClickedItems[i];
+                if (it == null || it.Removed || it.ID == 0 || it.ID == termId)
+                {
+                    continue;
+                }
+                if (it.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>() != null)
+                {
+                    continue;
+                }
+                // Only intercept items owned by the player (direct inventory slots or equipped bags/crates in hands),
+                // leaving external submarine cabinets/crates on normal Barotrauma double-click rules.
+                Inventory? rootOwnerInv = it.RootContainer?.ParentInventory ?? it.ParentInventory;
+                if (it.ParentInventory != inv && rootOwnerInv != inv)
+                {
+                    continue;
+                }
+                if (seen.Add(it.ID))
+                {
+                    ids.Add(it.ID);
+                }
+            }
+
+            if (ids.Count == 0)
+            {
+                return false;
+            }
+
+            Inventory.doubleClickedItems.Clear();
+            Inventory.DraggingItems?.Clear();
+            Inventory.DraggingSlot = null;
+            Inventory.DraggingInventory = null;
+            suppressGridClickUntil = Timing.TotalTime + 0.12;
+            XeCommandBus.RequestDepositItems(termId, ids.ToArray(), actor);
+            return true;
+        }
+
         public static void Clear()
         {
+            openTerminalId = 0;
+            openTerminalUntilTime = 0;
             activeTerminalId = 0;
             activeDropRect = Rectangle.Empty;
             validUntilTime = 0;
             activeGhostRect = Rectangle.Empty;
             activeGhostCallback = null;
             ghostValidUntilTime = 0;
+            suppressGridClickUntil = 0;
         }
     }
 }

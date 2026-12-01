@@ -58,6 +58,7 @@ namespace XenoEnergistics.Power
         public XePowerGridProfile ActiveProfile { get; init; }
         public float Ema5sDemandWatts { get; init; }
         public float Ema30sDemandWatts { get; init; }
+        public float WirelessCapacityWatts { get; init; }
     }
 
     /// <summary>
@@ -73,7 +74,6 @@ namespace XenoEnergistics.Power
         private static readonly Identifier OxygenGeneratorComp = new("OxygenGenerator");
         private static readonly Identifier SonarComp = new("Sonar");
         private static readonly Identifier MiniMapComp = new("MiniMap");
-        private static readonly Identifier CustomInterfaceComp = new("CustomInterface");
         private static readonly Identifier MedicalFabricatorComp = new("MedicalFabricator");
         private static readonly Identifier ResearchStationComp = new("ResearchStation");
 
@@ -128,7 +128,7 @@ namespace XenoEnergistics.Power
         private static readonly Dictionary<int, SubDemandAcc> DemandBySubBuffer = new();
         private static readonly List<int> ActiveSubIdsBuffer = new();
         private static readonly List<ushort> PruneBuffer = new();
-        private static readonly List<XePowerHubComponent> SubHubsBuffer = new();
+        private static readonly List<XeControllerComponent> SubHubsBuffer = new();
         private static readonly List<Powered> TempPoweredList = new();
         private static readonly List<Connection?> TempConnList = new();
         private static bool _cacheDirty = true;
@@ -255,16 +255,37 @@ namespace XenoEnergistics.Power
             {
                 return false;
             }
-            if (item.GetComponent<Reactor>() != null || item.GetComponent<PowerTransfer>() != null)
+            if (item.GetComponent<Reactor>() != null ||
+                item.GetComponent<PowerTransfer>() != null ||
+                item.GetComponent<Turret>() != null)
             {
                 return false;
             }
 
             foreach (var comp in item.Components)
             {
-                if (comp is Powered && comp is not Reactor && comp is not PowerTransfer)
+                if (comp is Powered p && comp is not Reactor && comp is not PowerTransfer)
                 {
-                    return true;
+                    var powerIn = GetPowerIn(p);
+                    if (powerIn == null || powerIn.IsOutput)
+                    {
+                        continue;
+                    }
+
+                    bool hasRealLoadOrStorage =
+                        p.PowerConsumption > 0.01f ||
+                        p.MinVoltage > 0.01f ||
+                        p is PowerContainer ||
+                        p is Engine ||
+                        p is Pump ||
+                        p is Steering ||
+                        p is Fabricator ||
+                        p is Deconstructor;
+
+                    if (hasRealLoadOrStorage)
+                    {
+                        return true;
+                    }
                 }
             }
             return false;
@@ -278,11 +299,8 @@ namespace XenoEnergistics.Power
                 item.GetComponent<Steering>() != null ||
                 item.GetComponentByName(SonarComp) != null ||
                 item.GetComponentByName(MiniMapComp) != null ||
-                item.GetComponent<Turret>() != null ||
                 item.GetComponent<PowerContainer>() != null ||
-                item.GetComponent<Door>() != null ||
-                item.GetComponent<DockingPort>() != null ||
-                item.GetComponentByName(CustomInterfaceComp) != null)
+                item.GetComponent<DockingPort>() != null)
             {
                 return XePowerPriorityTier.Critical;
             }
@@ -299,6 +317,114 @@ namespace XenoEnergistics.Power
             }
 
             return XePowerPriorityTier.Standard;
+        }
+
+        private static bool HasAnyControllerOnSub(int subId)
+        {
+            if (subId == 0) { return false; }
+            var controllers = XeNodeRegistry.GetControllers();
+            for (int i = 0; i < controllers.Count; i++)
+            {
+                var c = controllers[i];
+                if (c != null && !c.Removed && c.ParentInventory == null && c.Submarine?.ID == subId &&
+                    c.GetComponent<XeControllerComponent>() != null)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public static bool ShouldIsolatePowerIn(Connection? conn)
+        {
+            if (conn == null || !conn.IsPower || conn.IsOutput || EnrolledDevices.Count == 0)
+            {
+                return false;
+            }
+            var item = conn.Item;
+            if (item == null || item.Removed || item.ParentInventory != null || item.Submarine == null)
+            {
+                return false;
+            }
+            if (!EnrolledDevices.ContainsKey(item.ID))
+            {
+                return false;
+            }
+            if (item.GetComponent<PowerContainer>() != null && IsCoupledToAnySubHub(item))
+            {
+                return false;
+            }
+            return HasAnyControllerOnSub(item.Submarine.ID);
+        }
+
+        public static void StripIsolatedOrphanGrids()
+        {
+            if (EnrolledDevices.Count == 0)
+            {
+                return;
+            }
+            if (_cacheDirty)
+            {
+                EnsureConsumerCacheFresh(0f);
+            }
+
+            for (int i = 0; i < CachedConsumers.Count; i++)
+            {
+                var c = CachedConsumers[i];
+                for (int j = 0; j < c.PowerInConns.Length; j++)
+                {
+                    var conn = c.PowerInConns[j];
+                    if (conn != null && conn.Grid != null && ShouldIsolatePowerIn(conn))
+                    {
+                        var grid = conn.Grid;
+                        if (grid.Connections.Count <= 1)
+                        {
+                            Powered.Grids.Remove(grid.ID);
+                        }
+                        else
+                        {
+                            grid.RemoveConnection(conn);
+                        }
+                        conn.Grid = null;
+                    }
+                }
+            }
+        }
+
+        public static void MarkItemPowerConnectionsDirty(Item? item)
+        {
+            if (item == null || item.Removed) { return; }
+            foreach (var comp in item.Components)
+            {
+                if (comp is Powered p && comp is not Reactor && comp is not PowerTransfer)
+                {
+                    var conn = GetPowerIn(p);
+                    if (conn != null)
+                    {
+                        Powered.ChangedConnections.Add(conn);
+                        var recipients = conn.Recipients;
+                        for (int i = 0; i < recipients.Count; i++)
+                        {
+                            if (recipients[i] != null)
+                            {
+                                Powered.ChangedConnections.Add(recipients[i]);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        public static void MarkSubmarineEnrolledConnectionsDirty(int subId)
+        {
+            if (subId == 0 || EnrolledDevices.Count == 0) { return; }
+            foreach (var kv in EnrolledDevices)
+            {
+                if (Entity.FindEntityByID(kv.Key) is Item item && !item.Removed && item.Submarine?.ID == subId)
+                {
+                    MarkItemPowerConnectionsDirty(item);
+                }
+            }
         }
 
         public static bool IsEnrolled(ushort entityId, out XePowerPriorityTier tier)
@@ -398,7 +524,7 @@ namespace XenoEnergistics.Power
 
             foreach (var kv in EnrolledDevices)
             {
-                if (Entity.FindEntityByID(kv.Key) is not Item item || item.Removed)
+                if (Entity.FindEntityByID(kv.Key) is not Item item || item.Removed || !IsEligibleConsumer(item))
                 {
                     PruneBuffer.Add(kv.Key);
                     continue;
@@ -442,7 +568,12 @@ namespace XenoEnergistics.Power
 
             for (int i = 0; i < PruneBuffer.Count; i++)
             {
-                EnrolledDevices.Remove(PruneBuffer[i]);
+                ushort oldId = PruneBuffer[i];
+                EnrolledDevices.Remove(oldId);
+                if (Entity.FindEntityByID(oldId) is Item oldItem)
+                {
+                    MarkItemPowerConnectionsDirty(oldItem);
+                }
             }
         }
 
@@ -533,10 +664,21 @@ namespace XenoEnergistics.Power
                         continue; // Physical wire stays authoritative if still connected
                     }
 
-                    p.Voltage = targetVoltage;
-                    if (conn != null)
+                    if (p is PowerContainer pc)
                     {
-                        p.GridResolved(conn);
+                        p.Voltage = targetVoltage;
+                        if (targetVoltage > 0.01f && pc.CurrPowerConsumption > 0.01f)
+                        {
+                            pc.Charge += pc.CurrPowerConsumption * targetVoltage / 60f * (1f / 60f) * pc.Efficiency;
+                        }
+                    }
+                    else
+                    {
+                        p.Voltage = targetVoltage;
+                        if (conn != null)
+                        {
+                            p.GridResolved(conn);
+                        }
                     }
                 }
             }
@@ -546,12 +688,12 @@ namespace XenoEnergistics.Power
         {
             int subId = powerContainerItem.Submarine?.ID ?? 0;
             if (subId == 0) { return false; }
-            var hubs = XeNodeRegistry.GetPowerHubs();
+            var hubs = XeNodeRegistry.GetControllers();
             for (int i = 0; i < hubs.Count; i++)
             {
                 var h = hubs[i];
                 if (h == null || h.Removed || h.Submarine?.ID != subId) { continue; }
-                var hc = h.GetComponent<XePowerHubComponent>();
+                var hc = h.GetComponent<XeControllerComponent>();
                 if (hc != null && hc.CoupledContainerId == powerContainerItem.ID)
                 {
                     return true;
@@ -619,7 +761,7 @@ namespace XenoEnergistics.Power
                 }
             }
 
-            var hubs = XeNodeRegistry.GetPowerHubs();
+            var hubs = XeNodeRegistry.GetControllers();
             for (int s = 0; s < ActiveSubIdsBuffer.Count; s++)
             {
                 int subId = ActiveSubIdsBuffer[s];
@@ -630,6 +772,7 @@ namespace XenoEnergistics.Power
                 float bestBaseVoltage = 0f;
                 bool anyGridWire = false;
                 float nonWireSuppliedWatts = 0f;
+                float totalWirelessCapacityW = 0f;
 
                 for (int i = 0; i < hubs.Count; i++)
                 {
@@ -638,12 +781,13 @@ namespace XenoEnergistics.Power
                     {
                         continue;
                     }
-                    var hc = hubItem.GetComponent<XePowerHubComponent>();
+                    var hc = hubItem.GetComponent<XeControllerComponent>();
                     if (hc == null || !hc.IsHealthy || !hc.IsSupplyingWirelessPower)
                     {
                         continue;
                     }
                     SubHubsBuffer.Add(hc);
+                    totalWirelessCapacityW += Math.Max(0f, hc.MaxWirelessWatts);
                     if (hc.EffectiveWirelessVoltage > bestBaseVoltage)
                     {
                         bestBaseVoltage = hc.EffectiveWirelessVoltage;
@@ -685,6 +829,11 @@ namespace XenoEnergistics.Power
                         : nonWireSuppliedWatts;
                 }
 
+                if (totalWirelessCapacityW > 0.5f)
+                {
+                    availableWatts = Math.Min(availableWatts, totalWirelessCapacityW);
+                }
+
                 var (v0, v1, v2, shedding) = AllocateTierVoltages(availableWatts, bestBaseVoltage, d.T0, d.T1, d.T2, profile);
                 SnapshotsBySub[subId] = new XeSubPowerGridSnapshot
                 {
@@ -701,7 +850,8 @@ namespace XenoEnergistics.Power
                     IsShedding = shedding,
                     ActiveProfile = profile,
                     Ema5sDemandWatts = ema5s,
-                    Ema30sDemandWatts = ema30s
+                    Ema30sDemandWatts = ema30s,
+                    WirelessCapacityWatts = totalWirelessCapacityW
                 };
 
                 LastSyncedBySub.TryGetValue(subId, out var prev);
@@ -793,6 +943,7 @@ namespace XenoEnergistics.Power
                         EnrolledDevices[targetEntityId] = ClassifyDefaultTier(targetItem);
                         msgKey = "xe.wpower.msg.enrolled";
                     }
+                    MarkItemPowerConnectionsDirty(targetItem);
                     changedCount = 1;
                     break;
                 }
@@ -801,6 +952,10 @@ namespace XenoEnergistics.Power
                     if (!EnrolledDevices.Remove(targetEntityId))
                     {
                         return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.linkfail.notlinked");
+                    }
+                    if (Entity.FindEntityByID(targetEntityId) is Item removedItem)
+                    {
+                        MarkItemPowerConnectionsDirty(removedItem);
                     }
                     changedCount = 1;
                     msgKey = "xe.wpower.msg.unenrolled";
@@ -833,6 +988,7 @@ namespace XenoEnergistics.Power
                         var it = Item.ItemList[i];
                         if (it != null && it.CurrentHull == hull && IsEligibleConsumer(it) && EnrolledDevices.TryAdd(it.ID, ClassifyDefaultTier(it)))
                         {
+                            MarkItemPowerConnectionsDirty(it);
                             changedCount++;
                         }
                     }
@@ -848,6 +1004,7 @@ namespace XenoEnergistics.Power
                             var it = Item.ItemList[i];
                             if (it != null && it.Submarine == sub && IsEligibleConsumer(it) && EnrolledDevices.TryAdd(it.ID, ClassifyDefaultTier(it)))
                             {
+                                MarkItemPowerConnectionsDirty(it);
                                 changedCount++;
                             }
                         }
@@ -867,7 +1024,12 @@ namespace XenoEnergistics.Power
                     }
                     for (int i = 0; i < PruneBuffer.Count; i++)
                     {
-                        EnrolledDevices.Remove(PruneBuffer[i]);
+                        ushort rid = PruneBuffer[i];
+                        EnrolledDevices.Remove(rid);
+                        if (Entity.FindEntityByID(rid) is Item rItem)
+                        {
+                            MarkItemPowerConnectionsDirty(rItem);
+                        }
                         changedCount++;
                     }
                     SnapshotsBySub.Remove(sub.ID);
@@ -878,6 +1040,7 @@ namespace XenoEnergistics.Power
 
             _cacheDirty = true;
             EnsureConsumerCacheFresh(0f);
+            StripIsolatedOrphanGrids();
             PersistSubmarineEnrollments(sub);
             EvaluateServerPowerAllocation(0f);
             XeServices.Network?.MarkTopologyDirty(sourceEntityId);
@@ -927,6 +1090,7 @@ namespace XenoEnergistics.Power
             ProfilesBySub[sub.ID] = profile;
             _cacheDirty = true;
             EnsureConsumerCacheFresh(0f);
+            StripIsolatedOrphanGrids();
             PersistSubmarineEnrollments(sub);
             EvaluateServerPowerAllocation(0f);
             XeServices.Network?.MarkTopologyDirty(sourceEntityId);
@@ -947,7 +1111,8 @@ namespace XenoEnergistics.Power
             float tier2DemandWatts,
             XePowerGridProfile activeProfile = XePowerGridProfile.Normal,
             float ema5sDemandWatts = 0f,
-            float ema30sDemandWatts = 0f)
+            float ema30sDemandWatts = 0f,
+            float wirelessCapacityWatts = 0f)
         {
             if (submarineId == 0) { return; }
 
@@ -961,7 +1126,12 @@ namespace XenoEnergistics.Power
             }
             for (int i = 0; i < PruneBuffer.Count; i++)
             {
-                EnrolledDevices.Remove(PruneBuffer[i]);
+                ushort oldId = PruneBuffer[i];
+                EnrolledDevices.Remove(oldId);
+                if (Entity.FindEntityByID(oldId) is Item oldItem)
+                {
+                    MarkItemPowerConnectionsDirty(oldItem);
+                }
             }
 
             var list = DeserializeEntries(entriesJson);
@@ -970,12 +1140,17 @@ namespace XenoEnergistics.Power
                 var e = list[i];
                 if (e != null && e.EntityId != 0 && Enum.IsDefined(typeof(XePowerPriorityTier), e.Tier))
                 {
+                    if (Entity.FindEntityByID(e.EntityId) is Item devItem && !IsEligibleConsumer(devItem))
+                    {
+                        continue;
+                    }
                     EnrolledDevices[e.EntityId] = e.Tier;
                 }
             }
 
             ProfilesBySub[submarineId] = activeProfile;
             _cacheDirty = true;
+            MarkSubmarineEnrolledConnectionsDirty(submarineId);
             SnapshotsBySub[submarineId] = new XeSubPowerGridSnapshot
             {
                 SubmarineId = submarineId,
@@ -991,7 +1166,8 @@ namespace XenoEnergistics.Power
                 IsShedding = isShedding,
                 ActiveProfile = activeProfile,
                 Ema5sDemandWatts = ema5sDemandWatts,
-                Ema30sDemandWatts = ema30sDemandWatts
+                Ema30sDemandWatts = ema30sDemandWatts,
+                WirelessCapacityWatts = wirelessCapacityWatts
             };
         }
 
@@ -1021,12 +1197,21 @@ namespace XenoEnergistics.Power
                     var e = list[j];
                     if (e != null && e.EntityId != 0 && Enum.IsDefined(typeof(XePowerPriorityTier), e.Tier))
                     {
+                        if (Entity.FindEntityByID(e.EntityId) is Item devItem && !IsEligibleConsumer(devItem))
+                        {
+                            continue;
+                        }
                         EnrolledDevices[e.EntityId] = e.Tier;
                     }
+                }
+                if (item.Submarine != null)
+                {
+                    MarkSubmarineEnrolledConnectionsDirty(item.Submarine.ID);
                 }
             }
             _cacheDirty = true;
             EnsureConsumerCacheFresh(0f);
+            StripIsolatedOrphanGrids();
         }
 
         private static void PersistSubmarineEnrollments(Submarine? sub)

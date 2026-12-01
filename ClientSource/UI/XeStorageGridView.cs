@@ -5,6 +5,7 @@ using Barotrauma;
 using XenoEnergistics.Core;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 
 namespace XenoEnergistics.UI
 {
@@ -192,9 +193,10 @@ namespace XenoEnergistics.UI
                         int row = hoveredIndex - scrollRow;
                         int pitch = rowHeight + gap;
                         int rowY = rect.Y + padding + row * pitch;
+                        int rowW = Math.Max(40, rect.Width - padding * 2);
                         if (rowY + rowHeight <= rect.Bottom - 2)
                         {
-                            hoveredCellRect = new Rectangle((int)mouse.X, rowY, 1, rowHeight + 4);
+                            hoveredCellRect = new Rectangle(rect.X + padding, rowY, rowW, rowHeight + 4);
                         }
                         else
                         {
@@ -246,35 +248,36 @@ namespace XenoEnergistics.UI
 
             UpdateHoveredTooltip();
 
-            if (mouseOverCanvas && hoveredIndex >= 0 && hoveredIndex < items.Count && !XeDragDropBridge.IsDraggingValidItem)
+            if (mouseOverCanvas && hoveredIndex >= 0 && hoveredIndex < items.Count &&
+                !XeDragDropBridge.IsDraggingValidItem && !XeDragDropBridge.IsGridClickSuppressed)
             {
                 var item = items[hoveredIndex];
                 var entry = item.Entry;
-                bool requestCraftModifier =
-                    (PlayerInput.MidButtonClicked() && item.IsCraftable) ||
-                    (PlayerInput.IsAltDown() && PlayerInput.PrimaryMouseButtonClicked());
 
-                if (PlayerInput.IsCtrlDown() && PlayerInput.SecondaryMouseButtonClicked())
+                if (PlayerInput.IsAltDown() && PlayerInput.PrimaryMouseButtonClicked())
                 {
-                    viewModel.ToggleManualPin(entry.Key.Identifier);
+                    if (item.IsCraftable)
+                    {
+                        OnRequestCraftItem?.Invoke(entry.Key.Identifier);
+                    }
                 }
-                else if (PlayerInput.MidButtonClicked() && !item.IsCraftable)
+                else if (PlayerInput.IsAltDown() && PlayerInput.SecondaryMouseButtonClicked())
                 {
-                    viewModel.ToggleManualPin(entry.Key.Identifier);
-                }
-                else if (requestCraftModifier && item.IsCraftable)
-                {
-                    OnRequestCraftItem?.Invoke(entry.Key.Identifier);
-                }
-                else if (PlayerInput.PrimaryMouseButtonClicked())
-                {
-                    if (PlayerInput.IsCtrlDown() && entry.TotalCount > 0)
+                    if (entry.TotalCount > 0)
                     {
                         string displayName = viewModel.GetLocalizedName(entry.Key.Identifier);
                         XeCommandBus.RequestLocateItem(terminalId, entry.Key, displayName);
                     }
-                    else if ((entry.TotalCount == 0 && item.IsCraftable) ||
-                             (viewModel.ContentFilter == TerminalContentFilter.CraftableOnly && item.IsCraftable && !shiftHeld))
+                }
+                else if ((shiftHeld && PlayerInput.SecondaryMouseButtonClicked()) ||
+                         (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.P)))
+                {
+                    viewModel.ToggleManualPin(entry.Key.Identifier);
+                }
+                else if (PlayerInput.PrimaryMouseButtonClicked())
+                {
+                    if ((entry.TotalCount == 0 && item.IsCraftable) ||
+                        (viewModel.ContentFilter == TerminalContentFilter.CraftableOnly && item.IsCraftable && !shiftHeld))
                     {
                         OnRequestCraftItem?.Invoke(entry.Key.Identifier);
                     }
@@ -341,7 +344,7 @@ namespace XenoEnergistics.UI
             string qText = entry.Key.Quality > 0 ? $" [Q{entry.Key.Quality}]" : string.Empty;
             string usableLabel = TextManager.Get("xe.ui.usable").Fallback("Usable").Value;
             string degradedLabel = TextManager.Get("xe.ui.degraded").Fallback("Degraded").Value;
-            string hint = TextManager.Get("xe.ui.gridhint").Fallback("LClick: x1 | RClick/Shift: Stack | MClick/Alt: Craft | Shift+Wheel: x1 | Hold Shift: Lock | Ctrl+Click: Locate").Value;
+            string hint = TextManager.Get("xe.ui.gridhint").Fallback("LMB: x1/Craft | RMB/Shift+LMB: Stack | Alt+LMB: Craft | Alt+RMB: Locate | Shift+RMB / P: Pin | Shift+Wheel: x1").Value;
 
             string counts = $"{usableLabel}: {entry.UsableCount}";
             if (entry.DegradedCount > 0)
@@ -533,20 +536,19 @@ namespace XenoEnergistics.UI
                 GUIStyle.SmallFont.DrawString(spriteBatch, qStr, new Vector2(cellRect.X + 4, cellRect.Y + 2), qColor);
             }
 
-            if (viewModel.IsManuallyPinned(entry.Key.Identifier))
-            {
-                int pinX = entry.Key.Quality > 0 ? cellRect.X + 24 : cellRect.X + 4;
-                var pinPos = new Vector2(pinX, cellRect.Y + 1);
-                GUIStyle.SmallFont.DrawString(spriteBatch, "*", pinPos + new Vector2(1f, 1f), Color.Black * 0.85f);
-                GUIStyle.SmallFont.DrawString(spriteBatch, "*", pinPos, Color.Gold);
-            }
-
+            bool manuallyPinned = viewModel.IsManuallyPinned(entry.Key.Identifier);
             if (item.IsCraftable && entry.TotalCount > 0)
             {
                 Color plusColor = item.IsInProgress ? Color.Gold : Color.Cyan;
-                var plusPos = new Vector2(cellRect.Right - 11, cellRect.Y + 1);
+                var plusPos = new Vector2(cellRect.Right - 13, cellRect.Y + 1);
                 GUIStyle.SmallFont.DrawString(spriteBatch, "+", plusPos + new Vector2(1f, 1f), Color.Black * 0.85f);
                 GUIStyle.SmallFont.DrawString(spriteBatch, "+", plusPos, plusColor);
+            }
+
+            if (manuallyPinned)
+            {
+                GUI.DrawRectangle(spriteBatch, new Rectangle(cellRect.X + 4, cellRect.Bottom - 12, 7, 7), Color.Gold, isFilled: true);
+                GUI.DrawRectangle(spriteBatch, new Rectangle(cellRect.X + 6, cellRect.Bottom - 10, 3, 3), Color.Yellow, isFilled: true);
             }
 
             string countStr = entry.TotalCount > 0
@@ -628,10 +630,6 @@ namespace XenoEnergistics.UI
             }
 
             string displayName = viewModel.GetLocalizedName(entry.Key.Identifier, prefab);
-            if (viewModel.IsManuallyPinned(entry.Key.Identifier))
-            {
-                displayName = $"* {displayName}";
-            }
             if (item.IsCraftable && entry.TotalCount > 0)
             {
                 displayName = $"[+] {displayName}";
@@ -641,9 +639,16 @@ namespace XenoEnergistics.UI
 
             string qualityStr = entry.Key.Quality > 0 ? $"Q{entry.Key.Quality}" : "-";
             Color qualityColor = GUIStyle.GetQualityColor(entry.Key.Quality);
-            GUIStyle.SmallFont.DrawString(spriteBatch, qualityStr, new Vector2(rowRect.Right - GUI.IntScale(150f), textY), qualityColor);
+            GUIStyle.SmallFont.DrawString(spriteBatch, qualityStr, new Vector2(rowRect.Right - GUI.IntScale(170f), textY), qualityColor);
 
-            float rightEdge = rowRect.Right - 10;
+            bool rowPinned = viewModel.IsManuallyPinned(entry.Key.Identifier);
+            if (rowPinned)
+            {
+                GUI.DrawRectangle(spriteBatch, new Rectangle(rowRect.Right - 15, rowRect.Center.Y - 3, 6, 6), Color.Gold, isFilled: true);
+                GUI.DrawRectangle(spriteBatch, new Rectangle(rowRect.Right - 14, rowRect.Center.Y - 2, 4, 4), Color.Yellow, isFilled: true);
+            }
+
+            float rightEdge = rowRect.Right - 22;
             if (entry.TotalCount == 0 && item.IsCraftable)
             {
                 string craftBadge = TextManager.Get("xe.ui.badge.craft").Fallback("Craft").Value;

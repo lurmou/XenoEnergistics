@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Reflection;
 using Barotrauma;
 using Barotrauma.Items.Components;
@@ -17,6 +18,13 @@ namespace XenoEnergistics.Core
     {
         private static Harmony? harmony;
         private static bool patched;
+#if CLIENT
+        private static bool _quickUseEnumResolved;
+        private static object? _quickUseNone;
+        private static object? _quickUseEquip;
+        private static object? _quickUseUnequip;
+        private static object? _quickUsePutToContainer;
+#endif
 
         public static void Apply(IHarmonyProvider provider)
         {
@@ -75,6 +83,20 @@ namespace XenoEnergistics.Core
                 harmony.Patch(poweredUpdatePower, postfix: poweredUpdatePowerPostfix);
             }
 
+            var validPowerConn = AccessTools.Method(typeof(Powered), nameof(Powered.ValidPowerConnection), new[] { typeof(Connection), typeof(Connection) });
+            var validPowerConnPrefix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnValidPowerConnectionPrefix));
+            if (validPowerConn != null)
+            {
+                harmony.Patch(validPowerConn, prefix: validPowerConnPrefix);
+            }
+
+            var updateGrids = AccessTools.Method(typeof(Powered), nameof(Powered.UpdateGrids), new[] { typeof(bool) });
+            var updateGridsPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnPoweredUpdateGridsPostfix));
+            if (updateGrids != null)
+            {
+                harmony.Patch(updateGrids, postfix: updateGridsPostfix);
+            }
+
 #if CLIENT
             var updateDragging = AccessTools.Method(typeof(Inventory), nameof(Inventory.UpdateDragging), Type.EmptyTypes);
             var updateDraggingPrefix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnUpdateDraggingPrefix));
@@ -130,6 +152,37 @@ namespace XenoEnergistics.Core
             if (miniMapSearch != null)
             {
                 harmony.Patch(miniMapSearch, postfix: miniMapSearchPostfix);
+            }
+
+            var getQuickUseAction = AccessTools.Method(
+                typeof(CharacterInventory),
+                "GetQuickUseAction",
+                new[] { typeof(Item), typeof(bool), typeof(bool), typeof(bool) });
+            var getQuickUseActionPrefix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnGetQuickUseActionPrefix));
+            var getQuickUseActionPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnGetQuickUseActionPostfix));
+            if (getQuickUseAction != null)
+            {
+                harmony.Patch(getQuickUseAction, prefix: getQuickUseActionPrefix, postfix: getQuickUseActionPostfix);
+            }
+
+            var itemTryInteract = AccessTools.Method(
+                typeof(Item),
+                nameof(Item.TryInteract),
+                new[] { typeof(Character), typeof(bool), typeof(bool), typeof(bool) });
+            var itemTryInteractPrefix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnItemTryInteractPrefix));
+            if (itemTryInteract != null)
+            {
+                harmony.Patch(itemTryInteract, prefix: itemTryInteractPrefix);
+            }
+
+            var moveCamera = AccessTools.Method(
+                typeof(Camera),
+                nameof(Camera.MoveCamera),
+                new[] { typeof(float), typeof(bool), typeof(bool), typeof(bool), typeof(bool?) });
+            var moveCameraPrefix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnCameraMovePrefix));
+            if (moveCamera != null)
+            {
+                harmony.Patch(moveCamera, prefix: moveCameraPrefix);
             }
 #endif
         }
@@ -196,6 +249,22 @@ namespace XenoEnergistics.Core
             XenoEnergistics.Power.XeWirelessPowerGridService.ApplyPostUpdatePower(deltaTime);
         }
 
+        private static bool OnValidPowerConnectionPrefix(Connection conn1, Connection conn2, ref bool __result)
+        {
+            if (XenoEnergistics.Power.XeWirelessPowerGridService.ShouldIsolatePowerIn(conn1) ||
+                XenoEnergistics.Power.XeWirelessPowerGridService.ShouldIsolatePowerIn(conn2))
+            {
+                __result = false;
+                return false;
+            }
+            return true;
+        }
+
+        private static void OnPoweredUpdateGridsPostfix()
+        {
+            XenoEnergistics.Power.XeWirelessPowerGridService.StripIsolatedOrphanGrids();
+        }
+
         private static bool OnAiGetItemHandlePotentialItemsPrefix(AIObjectiveGetItem __instance, float deltaTime)
         {
             return XenoEnergistics.AI.XeAiRequisitionBridge.OnHandlePotentialItemsPrefix(__instance, deltaTime);
@@ -245,6 +314,164 @@ namespace XenoEnergistics.Core
         private static void OnMiniMapSearchItemsPostfix(MiniMap __instance)
         {
             XenoEnergistics.UI.XeStatusMonitorBridge.OnSearchItemsPostfix(__instance);
+        }
+
+        private static bool OnGetQuickUseActionPrefix(CharacterInventory __instance, Item item)
+        {
+            if (XenoEnergistics.UI.XeDragDropBridge.TryConsumeInventoryDoubleClick(__instance, item))
+            {
+                return false;
+            }
+            return true;
+        }
+
+        private static void EnsureQuickUseEnumResolved()
+        {
+            if (_quickUseEnumResolved) { return; }
+            _quickUseEnumResolved = true;
+            try
+            {
+                var enumType = typeof(CharacterInventory).GetNestedType("QuickUseAction", BindingFlags.NonPublic);
+                if (enumType != null && enumType.IsEnum)
+                {
+                    _quickUseNone = Enum.Parse(enumType, "None");
+                    _quickUseEquip = Enum.Parse(enumType, "Equip");
+                    _quickUseUnequip = Enum.Parse(enumType, "Unequip");
+                    _quickUsePutToContainer = Enum.Parse(enumType, "PutToContainer");
+                }
+            }
+            catch
+            {
+                _quickUseNone = null;
+                _quickUseEquip = null;
+                _quickUseUnequip = null;
+                _quickUsePutToContainer = null;
+            }
+        }
+
+        private static void OnGetQuickUseActionPostfix(CharacterInventory __instance, Item item, bool allowEquip, ref object __result)
+        {
+            if (item == null || __result == null) { return; }
+            EnsureQuickUseEnumResolved();
+            if (_quickUsePutToContainer == null || !Equals(__result, _quickUsePutToContainer))
+            {
+                return;
+            }
+
+            if (Character.Controlled is not { } actor || __instance != actor.Inventory || item.ParentInventory != __instance)
+            {
+                return;
+            }
+
+            if (actor.SelectedItem is not { } selectedItem ||
+                selectedItem.GetComponent<ItemContainer>() is not { } selCont ||
+                selCont.CanBeContained(item))
+            {
+                return;
+            }
+
+            bool isWireOrPanelContext =
+                item.GetComponent<Wire>() != null ||
+                selectedItem.GetComponent<ConnectionPanel>()?.User == actor ||
+                XenoEnergistics.Network.XeNodeRegistry.IsXeNodeItem(selectedItem);
+            if (!isWireOrPanelContext)
+            {
+                return;
+            }
+
+            const InvSlotType specialSlots =
+                InvSlotType.HealthInterface |
+                InvSlotType.RightHandProsthetic |
+                InvSlotType.LeftHandProsthetic |
+                InvSlotType.RightLegProsthetic |
+                InvSlotType.LeftLegProsthetic;
+
+            bool hasEquippableSlot = item.AllowedSlots.Any(static slot =>
+                slot != InvSlotType.Any && (slot & specialSlots) == InvSlotType.None);
+
+            if (allowEquip && hasEquippableSlot)
+            {
+                if (!actor.HasEquippedItem(item))
+                {
+                    if (_quickUseEquip != null) { __result = _quickUseEquip; }
+                }
+                else if (item.AllowedSlots.Contains(InvSlotType.Any))
+                {
+                    if (_quickUseUnequip != null) { __result = _quickUseUnequip; }
+                }
+                else if (_quickUseNone != null)
+                {
+                    __result = _quickUseNone;
+                }
+            }
+            else if (_quickUseNone != null)
+            {
+                __result = _quickUseNone;
+            }
+        }
+
+        private static bool OnItemTryInteractPrefix(Item __instance, Character user, bool forceSelectKey, ref bool __result)
+        {
+            if (user == null || user != Character.Controlled || forceSelectKey || __instance == null || __instance.Removed)
+            {
+                return true;
+            }
+            if (__instance.GetComponent<Door>() != null)
+            {
+                return true;
+            }
+
+            bool mouseClickOrUse = PlayerInput.PrimaryMouseButtonClicked() ||
+                                   PlayerInput.PrimaryMouseButtonHeld() ||
+                                   user.IsKeyHit(InputType.Use);
+            if (!mouseClickOrUse || user.Inventory == null)
+            {
+                return true;
+            }
+
+            Item? rightHand = user.Inventory.GetItemInLimbSlot(InvSlotType.RightHand);
+            Item? leftHand = user.Inventory.GetItemInLimbSlot(InvSlotType.LeftHand);
+
+            Item? heldLinker = (rightHand?.GetComponent<XeLinkerComponent>() != null)
+                ? rightHand
+                : ((leftHand?.GetComponent<XeLinkerComponent>() != null) ? leftHand : null);
+            if (heldLinker != null && heldLinker != __instance)
+            {
+                bool isLinkerTarget =
+                    XeLinkerComponent.IsLinkSource(__instance) ||
+                    XeLinkerComponent.IsDisplayTarget(__instance) ||
+                    XeLinkerComponent.IsPowerContainer(__instance) ||
+                    XeLinkerComponent.IsLinkableContainer(__instance) ||
+                    XenoEnergistics.Power.XeWirelessPowerGridService.IsEligibleConsumer(__instance);
+                if (isLinkerTarget)
+                {
+                    __result = false;
+                    return false;
+                }
+            }
+
+            Item? heldRelocator = (rightHand?.GetComponent<XeRelocatorComponent>() != null)
+                ? rightHand
+                : ((leftHand?.GetComponent<XeRelocatorComponent>() != null) ? leftHand : null);
+            if (heldRelocator != null && heldRelocator != __instance &&
+                XeFixtureRelocatorService.EvaluatePackTarget(user, __instance, out _, allowVacuumToMe: true))
+            {
+                __result = false;
+                return false;
+            }
+
+            return true;
+        }
+
+        private static void OnCameraMovePrefix(Camera __instance, ref bool allowInput)
+        {
+            if (__instance == null) { return; }
+            if (XenoEnergistics.Rendering.XeCabinetLocatorOverlay.TryGetHoldPanTarget(out Microsoft.Xna.Framework.Vector2 worldTarget))
+            {
+                __instance.TargetPos = worldTarget;
+                __instance.OffsetAmount = 0f;
+                allowInput = false;
+            }
         }
 #endif
     }

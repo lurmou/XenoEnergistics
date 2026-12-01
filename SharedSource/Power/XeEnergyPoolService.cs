@@ -159,6 +159,22 @@ namespace XenoEnergistics.Power
             return mins > 0 ? $"{prefix}{mins}m{secs:D2}s" : $"{prefix}{secs}s";
         }
 
+        public static bool DecomposeEta(float etaSeconds, out bool isCharging, out int minutes, out int seconds)
+        {
+            if (Math.Abs(etaSeconds) < 0.5f)
+            {
+                isCharging = false;
+                minutes = 0;
+                seconds = 0;
+                return false;
+            }
+            isCharging = etaSeconds > 0f;
+            float abs = Math.Min(Math.Abs(etaSeconds), 35999f);
+            minutes = (int)(abs / 60f);
+            seconds = (int)(abs % 60f);
+            return true;
+        }
+
         public static XeGridEnergySnapshot GetSnapshot(int submarineId)
         {
             EnsureFresh();
@@ -292,13 +308,13 @@ namespace XenoEnergistics.Power
             chargeRateLimitRatio = 1.0f;
             if (submarineId == 0) { return; }
 
-            var hubs = XeNodeRegistry.GetPowerHubs();
-            for (int i = 0; i < hubs.Count; i++)
+            var controllers = XeNodeRegistry.GetControllers();
+            for (int i = 0; i < controllers.Count; i++)
             {
-                var h = hubs[i];
-                if (h != null && !h.Removed && h.ParentInventory == null && h.Submarine?.ID == submarineId)
+                var c = controllers[i];
+                if (c != null && !c.Removed && c.ParentInventory == null && c.Submarine?.ID == submarineId)
                 {
-                    var comp = h.GetComponent<XePowerHubComponent>();
+                    var comp = c.GetComponent<XeControllerComponent>();
                     if (comp != null)
                     {
                         mode = comp.HubMode;

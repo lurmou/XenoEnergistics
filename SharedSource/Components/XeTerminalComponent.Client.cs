@@ -44,6 +44,11 @@ namespace Barotrauma.Items.Components
 
         protected override bool ShouldDrawHUDComponentSpecific(Character character)
         {
+            if (XeCabinetLocatorOverlay.IsHoldPanActive)
+            {
+                return false;
+            }
+
             if (!IsWireless)
             {
                 return base.ShouldDrawHUDComponentSpecific(character);
@@ -100,6 +105,10 @@ namespace Barotrauma.Items.Components
 
         public override void AddToGUIUpdateList(int order = 0)
         {
+            if (XeCabinetLocatorOverlay.IsHoldPanActive)
+            {
+                return;
+            }
             base.AddToGUIUpdateList(order);
         }
 
@@ -209,6 +218,7 @@ namespace Barotrauma.Items.Components
                 TerminalViewModel.Instance.SetFeedback(
                     item.ID,
                     XeCommandResult.Ok(result.TargetEntityIds.Length, "xe.msg.located"));
+                XeCabinetLocatorOverlay.CloseActiveTerminalForLocate(item.ID);
             }
             uiBuilder?.Refresh();
         }

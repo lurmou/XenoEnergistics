@@ -105,54 +105,19 @@ namespace XenoEnergistics.Core
 
             return displayName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
                    identifier.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                   XePinyinHelper.MatchesInitials(displayName, term);
+                   XePinyinHelper.Matches(displayName, term);
         }
     }
 
     /// <summary>
-    /// Zero-dependency Simplified Chinese Pinyin initials helper for quick item search
-    /// (e.g. "yxdc" -> "异星电池", "rlb" -> "燃料棒"). Pure managed lookup with no codepage encodings.
+    /// PinIn / JEI-style Simplified Chinese Pinyin matcher supporting full pinyin ("yandou"),
+    /// initials ("yd"), syllable prefixes ("yand", "diancidyx"), mixed Hanzi+pinyin ("电磁dyx"),
+    /// and polyphones (via XePinyinTable). Zero runtime reflection or codepage dependencies.
     /// </summary>
     public static class XePinyinHelper
     {
-        private static readonly Dictionary<char, char> CharToInitial = BuildInitialMap();
-
-        private static Dictionary<char, char> BuildInitialMap()
-        {
-            var map = new Dictionary<char, char>(512);
-            static void Reg(Dictionary<char, char> m, char initial, string chars)
-            {
-                for (int i = 0; i < chars.Length; i++)
-                {
-                    m.TryAdd(chars[i], initial);
-                }
-            }
-
-            Reg(map, 'a', "阿啊艾哀爱安按暗奥澳");
-            Reg(map, 'b', "棒板半包宝爆本比闭避边变标表冰兵并玻波播补步部绷铂匕痹备泵钚把白百般搬伴帮保报杯悲北倍被背奔鼻笔必臂边便编扁辨辩兵病拨剥伯博搏薄卜");
-            Reg(map, 'c', "舱仓层插查拆产长常场超车彻沉陈称成承城程吃持池充冲虫抽仇出初除楚储处触穿传船串创吹春纯词此刺从粗促催翠存村错醇");
-            Reg(map, 'd', "大代带待单但弹当挡刀导倒到道得灯等低滴敌底地第电垫店淀调掉跌丁定东冬动冻斗豆毒独读堵肚端短段断对队盾多夺朵堆惰");
-            Reg(map, 'e', "恶额俄厄扼恩尔耳二");
-            Reg(map, 'f', "发乏伐罚法帆番翻凡烦反返范犯方防房放飞非啡肥肺废费分纷粉份奋丰风封疯峰锋蜂逢缝佛否夫敷服浮福符幅腐辅附复副负富赋");
-            Reg(map, 'g', "改概钙盖干甘杆感刚钢缸高膏搞稿告割歌格隔个各给根跟更工弓公功攻供共构购够估孤古骨谷股固故顾瓜刮挂关观官管惯贯光广归规硅轨鬼柜滚锅果过");
-            Reg(map, 'h', "海害含寒函韩汉汗焊旱行航豪好号耗喝合盒和河核荷黑很狠恨恒横衡轰红宏洪虹候后呼乎忽胡护互花华滑化划画话坏欢还环换患荒黄皇灰恢挥辉回毁汇会绘混活火伙或货获");
-            Reg(map, 'j', "击机基积奇迹极急疾即集级计记技际济继寄加夹佳家甲钾价架假驾尖坚间肩兼监简减检剪见建健舰剑渐将浆奖讲交胶焦角脚叫较接阶皆节劫杰洁结解姐戒界借巾今金斤紧锦进近尽劲禁经精晶京惊井警净静镜纠久九酒旧就救居局矩举巨具拒剧距聚卷绝决掘军均君");
-            Reg(map, 'k', "开刊看康抗考烤靠科颗壳可克刻客肯空孔控口扣枯苦库裤酷夸跨块快宽款狂况矿框亏奎馈困扩括阔");
-            Reg(map, 'l', "拉啦蓝栏拦篮兰览懒烂滥郎狼朗浪劳牢老酪乐雷累冷厘离梨犁理力历立丽利励例粒连联怜帘莲炼练链凉良粮两亮谅辆辽聊了料裂烈劣林临邻磷灵凌零龄铃领另令流留榴硫柳六龙笼隆垄楼漏卢炉颅卤鲁陆录路露旅铝绿氯率滤卵乱略轮伦论罗螺逻络落");
-            Reg(map, 'm', "麻马吗码买卖迈麦脉满慢漫忙芒盲猫毛矛茅茂冒帽貌没枚煤眉美镁每妹门闷们萌盟猛梦迷谜米密秘眠免棉勉面苗描瞄秒灭民敏名明鸣命摸模膜摩磨魔抹末沫莫漠墨母木目幕牧墓暮");
-            Reg(map, 'n', "拿哪那纳钠乃奶耐男南难囊挠脑闹内嫩能尼泥拟逆年念娘酿鸟尿捏您宁凝牛扭纽农浓弄奴努怒女暖挪诺");
-            Reg(map, 'o', "欧偶");
-            Reg(map, 'p', "爬怕拍排牌派盘判叛盼旁胖抛炮泡跑配佩喷盆朋棚蓬膨碰批披皮疲脾匹辟偏片篇骗漂飘票拼贫频品平评凭瓶坡泼颇破剖扑铺朴普谱");
-            Reg(map, 'q', "七期欺漆齐其奇歧祈骑棋旗企启起气器弃汽契千迁牵铅谦签前潜浅欠枪腔强墙抢悄敲乔桥瞧巧切且窃亲侵秦青清轻倾情晴请庆穷丘秋球求区驱曲屈趋躯取去圈全权泉拳劝缺却确雀裙群");
-            Reg(map, 'r', "燃染让饶扰绕热人仁忍认任扔仍日荣容溶熔融柔肉如儒乳入软锐瑞润若弱");
-            Reg(map, 's', "撒洒塞赛三散桑丧扫色森杀沙纱刹砂傻啥晒山删衫闪伤商上尚烧少哨稍绍奢射涉设社摄申伸身深神审肾甚渗慎升生声牲胜绳省圣盛剩尸失师诗施狮湿十石时识实拾食史使始士氏世市式示事侍势视试室适饰释收手守首寿受兽售瘦书抒枢殊输叔舒熟暑署属鼠术束述树竖数刷衰摔甩帅双谁水税睡顺瞬说丝司私思斯死四寺似饲松送颂搜艘苏俗素速塑酸算虽随髓碎损笋缩所锁索");
-            Reg(map, 't', "他她它踏台太态泰钛钍贪摊滩瘫谈坛痰炭碳探汤堂糖躺趟掏涛逃桃陶淘讨套特腾藤梯踢提题体替天添田甜填挑条跳贴铁厅听停庭挺通同铜童统痛偷头投透突图徒涂途屠土吐兔团推腿退吞托拖脱妥拓");
-            Reg(map, 'w', "挖哇瓦歪外弯湾丸完玩顽挽晚碗万王亡网往忘望危威微为围违唯维伟伪尾纬未位味胃喂慰温文纹闻稳问翁窝我沃卧握乌污屋无钨五午舞伍武物务误雾");
-            Reg(map, 'x', "西吸希息稀悉膝习席袭洗喜系细隙瞎狭霞下吓夏先仙鲜纤咸贤弦嫌显险现献县线限相香箱详响想向象项像削消宵硝销小晓笑效些协邪胁挟携斜谐写泄泻卸屑械谢霰心辛欣新薪信兴星腥刑行形型醒兴幸性凶兄胸雄熊修休羞朽秀绣袖锈须虚需许序叙蓄绪续宣玄旋选学雪血勋寻巡询讯训迅");
-            Reg(map, 'y', "压呀押鸦鸭牙芽崖哑雅亚咽烟淹延严言岩炎沿研盐颜掩眼演厌宴艳验焰雁燕央扬羊阳杨洋仰养氧样腰邀窑谣摇遥咬药要耀爷也冶野业叶页夜液一衣医依仪宜移遗疑乙已以蚁倚椅义亿忆艺议亦异役译易疫益谊意毅翼因阴音银引饮隐印应英鹰迎营盈影映硬拥永勇涌用优忧悠尤铀由邮游友有又右幼诱于予余鱼娱渔与宇羽雨语玉狱欲域遇御愈预育喻浴寓裕元员园原圆援源远怨院愿约月岳悦阅跃越云匀允陨运晕韵孕");
-            Reg(map, 'z', "杂砸灾栽宰载再在咱暂赞脏葬遭糟早枣澡燥躁责择则泽贼怎曾增扎渣炸闸眨诈摘宅窄债沾粘斩展占战站张章掌涨丈仗帐障招找召兆照罩遮折哲者这真珍针侦诊镇阵震争征挣睁整正证症之支汁芝枝知织肢脂植殖执值直职止只旨址纸指至志制治质置中忠终钟衷肿种众重舟州洲周轴昼皱猪珠株诸逐竹烛煮嘱主柱助住注驻祝著筑抓爪专砖转赚桩装庄状撞追准捉桌着仔子自字总纵走租足族阻组祖钻嘴最罪醉尊遵昨左作坐座做");
-            return map;
-        }
+        private static bool IsIgnorableSeparator(char ch)
+            => ch == ' ' || ch == '\t' || ch == '_' || ch == '-' || ch == '.' || ch == '/' || ch == ':' || ch == '·';
 
         public static string GetInitials(string? text)
         {
@@ -170,9 +135,13 @@ namespace XenoEnergistics.Core
                 {
                     buf[len++] = (char)(ch + ('a' - 'A'));
                 }
-                else if (CharToInitial.TryGetValue(ch, out char initial))
+                else
                 {
-                    buf[len++] = initial;
+                    string[]? syls = XePinyinTable.GetSyllables(ch);
+                    if (syls != null && syls.Length > 0 && syls[0].Length > 0)
+                    {
+                        buf[len++] = syls[0][0];
+                    }
                 }
             }
             return len == 0 ? string.Empty : new string(buf.Slice(0, len));
@@ -191,9 +160,98 @@ namespace XenoEnergistics.Core
                     return false;
                 }
             }
-            string initials = GetInitials(text);
-            if (initials.Length == 0) { return false; }
-            return initials.Contains(q.ToLowerInvariant(), StringComparison.Ordinal);
+            return Matches(text, q);
+        }
+
+        public static bool Matches(string? text, string? query)
+        {
+            if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(query)) { return false; }
+            string qRaw = query.Trim();
+            if (qRaw.Length == 0 || qRaw.Length > 64) { return false; }
+
+            Span<char> qBuf = stackalloc char[qRaw.Length];
+            int qLen = 0;
+            for (int i = 0; i < qRaw.Length; i++)
+            {
+                char ch = qRaw[i];
+                if (ch == ' ' || ch == '\t') { continue; }
+                qBuf[qLen++] = (ch >= 'A' && ch <= 'Z') ? (char)(ch + ('a' - 'A')) : ch;
+            }
+            if (qLen == 0) { return false; }
+
+            var q = qBuf.Slice(0, qLen);
+            int tLen = text.Length;
+            int stride = qLen + 1;
+            int totalStates = (tLen + 1) * stride;
+            byte[] visited = totalStates <= 4096 ? new byte[totalStates] : Array.Empty<byte>();
+
+            for (int start = 0; start < tLen; start++)
+            {
+                if (IsIgnorableSeparator(text[start]) && q[0] != text[start])
+                {
+                    continue;
+                }
+                if (MatchAt(text, start, q, 0, visited, stride))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool MatchAt(string text, int ti, ReadOnlySpan<char> q, int qi, byte[] visited, int stride)
+        {
+            if (qi >= q.Length) { return true; }
+            if (ti >= text.Length) { return false; }
+
+            int stateIdx = ti * stride + qi;
+            if (visited.Length > 0)
+            {
+                if (visited[stateIdx] != 0) { return false; }
+                visited[stateIdx] = 1;
+            }
+
+            char tch = text[ti];
+            char qch = q[qi];
+
+            if (qi > 0 && IsIgnorableSeparator(tch) && tch != qch)
+            {
+                return MatchAt(text, ti + 1, q, qi, visited, stride);
+            }
+
+            char lowerT = (tch >= 'A' && tch <= 'Z') ? (char)(tch + ('a' - 'A')) : tch;
+            if (lowerT == qch)
+            {
+                if (MatchAt(text, ti + 1, q, qi + 1, visited, stride))
+                {
+                    return true;
+                }
+            }
+
+            string[]? syls = XePinyinTable.GetSyllables(tch);
+            if (syls != null)
+            {
+                for (int si = 0; si < syls.Length; si++)
+                {
+                    string syl = syls[si];
+                    int maxMatch = Math.Min(syl.Length, q.Length - qi);
+                    int matched = 0;
+                    while (matched < maxMatch && syl[matched] == q[qi + matched])
+                    {
+                        matched++;
+                    }
+
+                    for (int len = matched; len >= 1; len--)
+                    {
+                        if (MatchAt(text, ti + 1, q, qi + len, visited, stride))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
         }
     }
 

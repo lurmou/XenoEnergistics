@@ -202,5 +202,54 @@ namespace XenoEnergistics.Tests.Power
                 XePowerTrendHistory.Reset();
             }
         }
+
+        [Fact]
+        public void AllocateTierVoltages_ControllerCapacityShedsWhenLoadExceedsMkLimit()
+        {
+            // Mk.I controller capacity 3000W vs 4500W demand (2000W Critical + 1500W Standard + 1000W Low)
+            // -> Critical holds 1.00V, Standard brownouts to 1000/1500 = 0.667V, Low sheds to 0V
+            var mk1 = XeWirelessPowerGridService.AllocateTierVoltages(
+                availableWatts: 3000f, hubBaseVoltage: 1.0f,
+                tier0Watts: 2000f, tier1Watts: 1500f, tier2Watts: 1000f);
+            Assert.Equal(1.0f, mk1.V0, 2);
+            Assert.Equal(0.667f, mk1.V1, 2);
+            Assert.Equal(0f, mk1.V2, 2);
+            Assert.True(mk1.IsShedding);
+
+            // Upgrading to Mk.II controller capacity 8000W meets all 4500W cleanly with no shedding
+            var mk2 = XeWirelessPowerGridService.AllocateTierVoltages(
+                availableWatts: 8000f, hubBaseVoltage: 1.0f,
+                tier0Watts: 2000f, tier1Watts: 1500f, tier2Watts: 1000f);
+            Assert.Equal(1.0f, mk2.V0, 2);
+            Assert.Equal(1.0f, mk2.V1, 2);
+            Assert.Equal(1.0f, mk2.V2, 2);
+            Assert.False(mk2.IsShedding);
+        }
+
+        [Fact]
+        public void RelocatorGeometry_InsetAndWorldRectOverlap_EnforceYUpBounds()
+        {
+            // Barotrauma WorldRect: X=left, Y=top, Bottom=Y-Height
+            var wall = new Rectangle(0, 100, 100, 20); // X:[0..100], Y:[80..100]
+            var touchingCabinet = new Rectangle(0, 180, 60, 80); // X:[0..60], Y:[100..180] (shares Y=100 edge)
+            Assert.False(XeFixtureRelocatorService.WorldRectsOverlap(wall, touchingCabinet));
+
+            var insetWall = XeFixtureRelocatorService.ComputeInsetRect(wall, 2);
+            Assert.Equal(new Rectangle(2, 98, 96, 16), insetWall);
+
+            var insetCabinet = XeFixtureRelocatorService.ComputeInsetRect(touchingCabinet, 6);
+            Assert.Equal(new Rectangle(6, 174, 48, 68), insetCabinet);
+            Assert.False(XeFixtureRelocatorService.WorldRectsOverlap(insetWall, insetCabinet));
+
+            // Overlapping into wall body by 12px -> inset rects overlap
+            var embeddedCabinet = new Rectangle(10, 170, 60, 82); // Y:[88..170]
+            var insetEmbedded = XeFixtureRelocatorService.ComputeInsetRect(embeddedCabinet, 6); // Y:[94..164]
+            Assert.True(XeFixtureRelocatorService.WorldRectsOverlap(insetWall, insetEmbedded));
+
+            // Small item inset never collapses below 4px
+            var tiny = XeFixtureRelocatorService.ComputeInsetRect(new Rectangle(10, 20, 8, 8), 6);
+            Assert.Equal(4, tiny.Width);
+            Assert.Equal(4, tiny.Height);
+        }
     }
 }

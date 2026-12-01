@@ -31,7 +31,7 @@ namespace XenoEnergistics.Network
         private readonly HashSet<int> _subIdsOnControllerUps = new();
         private readonly Dictionary<int, float> _wirelessVoltageBySub = new();
         private readonly Dictionary<ushort, bool> _lastHubSupplyState = new();
-        private readonly Dictionary<int, List<XePowerHubComponent>> _hubsBySub = new();
+        private readonly Dictionary<int, List<XeControllerComponent>> _hubsBySub = new();
         private readonly List<XeControllerComponent> _controllersBuffer = new();
         private readonly Dictionary<int, float> _unwiredWattsBySub = new();
         private readonly Dictionary<int, int> _unwiredCountBySub = new();
@@ -503,7 +503,7 @@ namespace XenoEnergistics.Network
             }
 
             var hubItem = Entity.FindEntityByID(hubId) as Item;
-            var hubComp = hubItem != null && !hubItem.Removed ? hubItem.GetComponent<XePowerHubComponent>() : null;
+            var hubComp = hubItem != null && !hubItem.Removed ? hubItem.GetComponent<XeControllerComponent>() : null;
             if (hubItem == null || hubComp == null)
             {
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
@@ -538,12 +538,12 @@ namespace XenoEnergistics.Network
 
             if (hubItem.Submarine != null)
             {
-                var allHubs = XeNodeRegistry.GetPowerHubs();
+                var allHubs = XeNodeRegistry.GetControllers();
                 for (int i = 0; i < allHubs.Count; i++)
                 {
                     var other = allHubs[i];
                     if (other != null && !other.Removed && other.ID != hubId && other.Submarine == hubItem.Submarine &&
-                        other.GetComponent<XePowerHubComponent>() is { } otherComp)
+                        other.GetComponent<XeControllerComponent>() is { } otherComp)
                     {
                         otherComp.HubMode = mode;
                         otherComp.ReserveRatio = nextReserve;
@@ -596,7 +596,7 @@ namespace XenoEnergistics.Network
             var busItem = Entity.FindEntityByID(busId) as Item;
             var containerItem = Entity.FindEntityByID(containerItemId) as Item;
 
-            if (busItem != null && !busItem.Removed && XeLinkerComponent.IsPowerHub(busItem))
+            if (busItem != null && !busItem.Removed && XeLinkerComponent.IsController(busItem))
             {
                 if (containerItem == null || containerItem.Removed || !XeLinkerComponent.IsPowerContainer(containerItem))
                 {
@@ -660,7 +660,7 @@ namespace XenoEnergistics.Network
 
             var busItem = Entity.FindEntityByID(busId) as Item;
             var containerItem = Entity.FindEntityByID(containerItemId) as Item;
-            if (busItem != null && !busItem.Removed && busItem.GetComponent<XePowerHubComponent>() is { } hub)
+            if (busItem != null && !busItem.Removed && busItem.GetComponent<XeControllerComponent>() is { } hub)
             {
                 hub.SetExplicitCoupledContainer(containerItemId);
                 _topologyDirty = true;
@@ -688,7 +688,7 @@ namespace XenoEnergistics.Network
         {
             var busItem = Entity.FindEntityByID(busId) as Item;
             var containerItem = Entity.FindEntityByID(containerItemId) as Item;
-            if (busItem != null && !busItem.Removed && busItem.GetComponent<XePowerHubComponent>() is { } hub)
+            if (busItem != null && !busItem.Removed && busItem.GetComponent<XeControllerComponent>() is { } hub)
             {
                 if (hub.LinkedPowerContainerId == 0 && (busItem.linkedTo == null || (containerItem != null && !busItem.linkedTo.Contains(containerItem))))
                 {
@@ -735,7 +735,7 @@ namespace XenoEnergistics.Network
             var busItem = Entity.FindEntityByID(busId) as Item;
             var containerItem = Entity.FindEntityByID(containerItemId) as Item;
 
-            if (busItem != null && !busItem.Removed && busItem.GetComponent<XePowerHubComponent>() is { } hub)
+            if (busItem != null && !busItem.Removed && busItem.GetComponent<XeControllerComponent>() is { } hub)
             {
                 hub.SetExplicitCoupledContainer(isLinked ? containerItemId : (ushort)0);
                 _topologyDirty = true;
@@ -863,9 +863,9 @@ namespace XenoEnergistics.Network
                 return false;
             }
 
-            if (item.GetComponent<XePowerHubComponent>() is { } hub)
+            if (item.GetComponent<XeControllerComponent>() is { } ctrl)
             {
-                return hub.IsSupplyingWirelessPower || hub.HasPower;
+                return ctrl.IsSupplyingWirelessPower || ctrl.HasPower || ctrl.IsOnEmergencyUps;
             }
 
             var powered = item.GetComponent<Powered>();
@@ -881,8 +881,7 @@ namespace XenoEnergistics.Network
 
             if (subId != 0 && _subIdsOnControllerUps.Contains(subId))
             {
-                return item.GetComponent<XeControllerComponent>() != null ||
-                       item.GetComponent<XeDriveComponent>() != null ||
+                return item.GetComponent<XeDriveComponent>() != null ||
                        IsTerminal(item) ||
                        XeLinkerComponent.IsStorageBus(item);
             }
@@ -898,7 +897,6 @@ namespace XenoEnergistics.Network
             }
 
             return item.GetComponent<XeControllerComponent>() != null ||
-                   item.GetComponent<XePowerHubComponent>() != null ||
                    item.GetComponent<XeLevelEmitterComponent>() != null ||
                    item.GetComponent<XeDisplayPanelComponent>() != null ||
                    item.GetComponent<XeWirelessAccessPointComponent>() != null ||
@@ -1009,16 +1007,12 @@ namespace XenoEnergistics.Network
                 if (item.GetComponent<XeControllerComponent>() is { } ctrl)
                 {
                     _controllersBuffer.Add(ctrl);
-                }
-
-                if (item.GetComponent<XePowerHubComponent>() is { } hub)
-                {
                     if (!_hubsBySub.TryGetValue(subId, out var hubList))
                     {
-                        hubList = new List<XePowerHubComponent>(2);
+                        hubList = new List<XeControllerComponent>(2);
                         _hubsBySub[subId] = hubList;
                     }
-                    hubList.Add(hub);
+                    hubList.Add(ctrl);
                     continue;
                 }
 
@@ -1119,8 +1113,7 @@ namespace XenoEnergistics.Network
                 }
 
                 int subId = ctrl.Item.Submarine.ID;
-                var powered = ctrl.Item.GetComponent<Powered>();
-                bool hasMainPower = (powered == null || powered.HasPower) || _subIdsWithWirelessPower.Contains(subId);
+                bool hasMainPower = ctrl.HasPower || ctrl.IsSupplyingWirelessPower || _subIdsWithWirelessPower.Contains(subId);
                 ctrl.TickEmergencyUps(deltaTime, hasMainPower);
                 if (ctrl.IsOnEmergencyUps)
                 {
@@ -1319,7 +1312,6 @@ namespace XenoEnergistics.Network
                     var wirelessBridge = item.GetComponent<XeWirelessBridgeComponent>();
                     var levelEmitter = item.GetComponent<XeLevelEmitterComponent>();
                     var displayPanel = item.GetComponent<XeDisplayPanelComponent>();
-                    var powerHub = item.GetComponent<XePowerHubComponent>();
                     bool isBus = XeLinkerComponent.IsStorageBus(item);
                     bool isTerminal = IsTerminal(item);
                     bool isDrive = XeLinkerComponent.IsDrive(item);
@@ -1328,8 +1320,7 @@ namespace XenoEnergistics.Network
                     bool isWirelessBridge = wirelessBridge != null;
                     bool isLevelEmitter = levelEmitter != null;
                     bool isDisplayPanel = displayPanel != null;
-                    bool isPowerHub = powerHub != null;
-                    bool isXeDevice = controller != null || isBus || isTerminal || isDrive || isAutoAssembler || isWirelessAp || isWirelessBridge || isLevelEmitter || isDisplayPanel || isPowerHub;
+                    bool isXeDevice = controller != null || isBus || isTerminal || isDrive || isAutoAssembler || isWirelessAp || isWirelessBridge || isLevelEmitter || isDisplayPanel;
                     bool hasXeConn = HasAnyXeConnection(panel);
                     if (!isXeDevice && !hasXeConn)
                     {
@@ -1371,7 +1362,7 @@ namespace XenoEnergistics.Network
                         IsAutoAssembler = isAutoAssembler,
                         IsWirelessAp = isWirelessAp,
                         IsWirelessBridge = isWirelessBridge,
-                        IsPowerHub = isPowerHub,
+                        IsPowerHub = controller != null,
                         ControllerMaxBandwidth = controller?.MaxBandwidth ?? 0,
                         AdminIdTags = controller?.AdminIdTags ?? string.Empty,
                         CraftIdTags = controller?.CraftIdTags ?? string.Empty,

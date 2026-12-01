@@ -30,14 +30,14 @@ namespace Barotrauma.Items.Components
                 if (SelectedBusId == 0) { return null; }
                 return Entity.FindEntityByID(SelectedBusId) is Item source &&
                        !source.Removed &&
-                       (IsStorageBus(source) || IsPowerHub(source))
+                       (IsStorageBus(source) || IsController(source))
                     ? source
                     : null;
             }
         }
 
         public bool HasSelectedBus => SelectedBusItem != null;
-        public bool HasSelectedPowerHub => SelectedBusItem is { } s && IsPowerHub(s);
+        public bool HasSelectedController => SelectedBusItem is { } s && IsController(s);
 
         public XeLinkerComponent(Item item, ContentXElement element)
             : base(item, element)
@@ -78,8 +78,8 @@ namespace Barotrauma.Items.Components
         private static readonly Identifier WirelessBridgeIdKey = "xe_wireless_bridge".ToIdentifier();
         private static readonly Identifier WirelessBridgeComponentKey = "XeWirelessBridgeComponent".ToIdentifier();
         private static readonly Identifier WirelessTerminalIdKey = "xe_wireless_terminal".ToIdentifier();
-        private static readonly Identifier PowerHubIdKey = "xe_power_hub".ToIdentifier();
-        private static readonly Identifier PowerHubComponentKey = "XePowerHubComponent".ToIdentifier();
+        private static readonly Identifier ControllerTagKey = "xe_controller".ToIdentifier();
+        private static readonly Identifier ControllerComponentKey = "XeControllerComponent".ToIdentifier();
         private static readonly Identifier DisplayPanelIdKey = "xe_display_panel".ToIdentifier();
         private static readonly Identifier DisplayPanelComponentKey = "XeDisplayPanelComponent".ToIdentifier();
 
@@ -130,11 +130,11 @@ namespace Barotrauma.Items.Components
                    (item.GetComponent<XeTerminalComponent>()?.IsWireless == true);
         }
 
-        public static bool IsPowerHub(Item? item)
+        public static bool IsController(Item? item)
         {
             if (item == null || item.Removed) { return false; }
-            return item.Prefab.Identifier == PowerHubIdKey ||
-                   item.GetComponentByName(PowerHubComponentKey) != null;
+            return item.HasTag(ControllerTagKey) ||
+                   item.GetComponentByName(ControllerComponentKey) != null;
         }
 
         public static bool IsDisplayPanel(Item? item)
@@ -157,7 +157,7 @@ namespace Barotrauma.Items.Components
 
         public static bool IsLinkSource(Item? item)
         {
-            return IsStorageBus(item) || IsPowerHub(item);
+            return IsStorageBus(item) || IsController(item);
         }
 
         public static bool IsVanillaFabricator(Item? item)
@@ -181,7 +181,7 @@ namespace Barotrauma.Items.Components
         {
             if (item == null || item.Removed) { return false; }
             if (item.ParentInventory != null) { return false; }
-            if (IsStorageBus(item) || IsDrive(item) || IsAutoAssembler(item) || IsWirelessAp(item) || IsWirelessBridge(item) || IsWirelessTerminal(item) || IsPowerHub(item)) { return false; }
+            if (IsStorageBus(item) || IsDrive(item) || IsAutoAssembler(item) || IsWirelessAp(item) || IsWirelessBridge(item) || IsWirelessTerminal(item) || IsController(item)) { return false; }
             if (item.Prefab.Identifier == TerminalIdKey || item.GetComponentByName(TerminalComponentKey) != null)
             {
                 return false;
@@ -278,12 +278,69 @@ namespace Barotrauma.Items.Components
                     }
 
                     SelectedBusId = source.ID;
-                    string selectedMsg = IsPowerHub(source) ? "xe.msg.powerhubselected" : "xe.msg.busselected";
+                    string selectedMsg = IsController(source) ? "xe.msg.powerhubselected" : "xe.msg.busselected";
                     XeCommandBus.NotifyFeedback(source.ID, XeCommandResult.Ok(0, selectedMsg));
                     return true;
                 }
 
-                if (HasSelectedPowerHub)
+                var dispTarget = FindBestDisplayTargetAt(worldPos);
+                if (dispTarget != null)
+                {
+                    if (!XeDebugMode.Enabled &&
+                        (dispTarget.Submarine == null ||
+                        (dispTarget.Submarine.Info?.IsOutpost == true && dispTarget.Submarine.TeamID != character.TeamID) ||
+                        (dispTarget.Submarine.TeamID != CharacterTeamType.None && character.TeamID != CharacterTeamType.None && dispTarget.Submarine.TeamID != character.TeamID)))
+                    {
+                        XeCommandBus.NotifyFeedback(dispTarget.ID, XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.linkfail.notsameteam"));
+                        return true;
+                    }
+
+                    if (XenoEnergistics.Display.XeVanillaDisplayService.IsVanillaDisplay(dispTarget))
+                    {
+                        if (CopiedVanillaBinding != null)
+                        {
+                            var pasted = CopiedVanillaBinding.Clone();
+                            pasted.DisplayItemId = dispTarget.ID;
+                            XeCommandBus.RequestVanillaDisplayBind(dispTarget.ID, unbind: false, pasted, character);
+                            XeCommandBus.NotifyFeedback(dispTarget.ID, XeCommandResult.Ok(1, "xe.display.msg.pasted"));
+                        }
+                        else
+                        {
+                            XenoEnergistics.UI.XeVanillaDisplayUiBuilder.OpenForDisplay(dispTarget.ID);
+                        }
+                        return true;
+                    }
+
+                    if (IsDisplayPanel(dispTarget))
+                    {
+                        ushort masterId = XenoEnergistics.Display.XeDisplayClusterManager.ResolveMasterPanelId(dispTarget.ID);
+                        if (CopiedPanelConfig != null)
+                        {
+                            var cloned = XenoEnergistics.Display.XeDisplayLayoutHelper.CloneConfig(CopiedPanelConfig, keepStandaloneAndGroup: false);
+                            var cluster = XenoEnergistics.Display.XeDisplayClusterManager.GetClusterForPanel(masterId);
+                            if (cluster != null)
+                            {
+                                XenoEnergistics.Display.XeDisplayLayoutHelper.ClampLayoutToGrid(cloned, cluster.LogicalCols, cluster.LogicalRows);
+                            }
+                            XeCommandBus.RequestUpdateDisplayConfig(masterId, cloned, character);
+                            XeCommandBus.NotifyFeedback(masterId, XeCommandResult.Ok(1, "xe.display.msg.pasted"));
+                        }
+                        else
+                        {
+                            if (Entity.FindEntityByID(masterId) is Item masterItem)
+                            {
+                                character.SelectedItem = masterItem;
+                            }
+                            else
+                            {
+                                XeCommandBus.NotifyFeedback(masterId, XeCommandResult.Ok(0, "xe.display.msg.interacthint"));
+                            }
+                        }
+                        return true;
+                    }
+                }
+
+                if (HasSelectedController)
                 {
                     if (PlayerInput.IsShiftDown())
                     {
@@ -302,7 +359,7 @@ namespace Barotrauma.Items.Components
 
                     var pc = FindBestPowerContainerAt(worldPos);
                     if (pc != null &&
-                        SelectedBusItem?.GetComponent<XePowerHubComponent>() is { } hub &&
+                        SelectedBusItem?.GetComponent<XeControllerComponent>() is { } hub &&
                         (!hub.HasWiredPowerInput && !hub.HasPowerBusWire))
                     {
                         if (hub.LinkedPowerContainerId == pc.ID)
@@ -358,58 +415,6 @@ namespace Barotrauma.Items.Components
                         return true;
                     }
                 }
-                else
-                {
-                    var dispTarget = FindBestDisplayTargetAt(worldPos);
-                    if (dispTarget != null)
-                    {
-                        if (!XeDebugMode.Enabled &&
-                            (dispTarget.Submarine == null ||
-                            (dispTarget.Submarine.Info?.IsOutpost == true && dispTarget.Submarine.TeamID != character.TeamID) ||
-                            (dispTarget.Submarine.TeamID != CharacterTeamType.None && character.TeamID != CharacterTeamType.None && dispTarget.Submarine.TeamID != character.TeamID)))
-                        {
-                            XeCommandBus.NotifyFeedback(dispTarget.ID, XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.linkfail.notsameteam"));
-                            return true;
-                        }
-
-                        if (XenoEnergistics.Display.XeVanillaDisplayService.IsVanillaDisplay(dispTarget))
-                        {
-                            if (CopiedVanillaBinding != null)
-                            {
-                                var pasted = CopiedVanillaBinding.Clone();
-                                pasted.DisplayItemId = dispTarget.ID;
-                                XeCommandBus.RequestVanillaDisplayBind(dispTarget.ID, unbind: false, pasted, character);
-                                XeCommandBus.NotifyFeedback(dispTarget.ID, XeCommandResult.Ok(1, "xe.display.msg.pasted"));
-                            }
-                            else
-                            {
-                                XenoEnergistics.UI.XeVanillaDisplayUiBuilder.OpenForDisplay(dispTarget.ID);
-                            }
-                            return true;
-                        }
-
-                        if (IsDisplayPanel(dispTarget))
-                        {
-                            ushort masterId = XenoEnergistics.Display.XeDisplayClusterManager.ResolveMasterPanelId(dispTarget.ID);
-                            if (CopiedPanelConfig != null)
-                            {
-                                var cloned = XenoEnergistics.Display.XeDisplayLayoutHelper.CloneConfig(CopiedPanelConfig, keepStandaloneAndGroup: false);
-                                var cluster = XenoEnergistics.Display.XeDisplayClusterManager.GetClusterForPanel(masterId);
-                                if (cluster != null)
-                                {
-                                    XenoEnergistics.Display.XeDisplayLayoutHelper.ClampLayoutToGrid(cloned, cluster.LogicalCols, cluster.LogicalRows);
-                                }
-                                XeCommandBus.RequestUpdateDisplayConfig(masterId, cloned, character);
-                                XeCommandBus.NotifyFeedback(masterId, XeCommandResult.Ok(1, "xe.display.msg.pasted"));
-                            }
-                            else
-                            {
-                                XeCommandBus.NotifyFeedback(masterId, XeCommandResult.Ok(0, "xe.display.msg.interacthint"));
-                            }
-                            return true;
-                        }
-                    }
-                }
             }
 #endif
             return base.Use(deltaTime, character);
@@ -428,55 +433,6 @@ namespace Barotrauma.Items.Components
                 long now = Environment.TickCount64;
                 if (now - _lastSecondaryTickMs < UseDebounceMs) { return true; }
                 _lastSecondaryTickMs = now;
-
-                if (HasSelectedPowerHub)
-                {
-                    var consumer = FindBestWirelessPowerConsumerAt(character.CursorWorldPosition);
-                    if (consumer != null && XenoEnergistics.Power.XeWirelessPowerGridService.IsEnrolled(consumer.ID, out var curTier))
-                    {
-                        var nextTier = (XenoEnergistics.Power.XePowerPriorityTier)(((int)curTier + 1) % 3);
-                        XeCommandBus.RequestWirelessPowerAction(
-                            SelectedBusId,
-                            consumer.ID,
-                            XenoEnergistics.Power.XeWirelessPowerAction.CycleTier,
-                            nextTier,
-                            character);
-                        return true;
-                    }
-
-                    var pc = FindBestPowerContainerAt(character.CursorWorldPosition);
-                    if (pc != null && SelectedBusItem?.GetComponent<XePowerHubComponent>() is { } hub && hub.LinkedPowerContainerId == pc.ID)
-                    {
-                        XeCommandBus.RequestUnlinkBus(SelectedBusId, pc.ID, character);
-                        return true;
-                    }
-
-                    ClearSelection();
-                    return true;
-                }
-
-                if (HasSelectedBus)
-                {
-                    var container = FindBestContainerAt(character.CursorWorldPosition);
-                    if (container != null)
-                    {
-                        var linked = XeServices.Network?.GetLinkedContainers(SelectedBusId);
-                        if (linked != null)
-                        {
-                            for (int i = 0; i < linked.Count; i++)
-                            {
-                                if (linked[i] == container.ID)
-                                {
-                                    XeCommandBus.RequestUnlinkBus(SelectedBusId, container.ID, character);
-                                    return true;
-                                }
-                            }
-                        }
-                    }
-
-                    ClearSelection();
-                    return true;
-                }
 
                 var dispTarget = FindBestDisplayTargetAt(character.CursorWorldPosition);
                 if (dispTarget != null)
@@ -507,6 +463,55 @@ namespace Barotrauma.Items.Components
                             return true;
                         }
                     }
+                }
+
+                if (HasSelectedController)
+                {
+                    var consumer = FindBestWirelessPowerConsumerAt(character.CursorWorldPosition);
+                    if (consumer != null && XenoEnergistics.Power.XeWirelessPowerGridService.IsEnrolled(consumer.ID, out var curTier))
+                    {
+                        var nextTier = (XenoEnergistics.Power.XePowerPriorityTier)(((int)curTier + 1) % 3);
+                        XeCommandBus.RequestWirelessPowerAction(
+                            SelectedBusId,
+                            consumer.ID,
+                            XenoEnergistics.Power.XeWirelessPowerAction.CycleTier,
+                            nextTier,
+                            character);
+                        return true;
+                    }
+
+                    var pc = FindBestPowerContainerAt(character.CursorWorldPosition);
+                    if (pc != null && SelectedBusItem?.GetComponent<XeControllerComponent>() is { } hub && hub.LinkedPowerContainerId == pc.ID)
+                    {
+                        XeCommandBus.RequestUnlinkBus(SelectedBusId, pc.ID, character);
+                        return true;
+                    }
+
+                    ClearSelection();
+                    return true;
+                }
+
+                if (HasSelectedBus)
+                {
+                    var container = FindBestContainerAt(character.CursorWorldPosition);
+                    if (container != null)
+                    {
+                        var linked = XeServices.Network?.GetLinkedContainers(SelectedBusId);
+                        if (linked != null)
+                        {
+                            for (int i = 0; i < linked.Count; i++)
+                            {
+                                if (linked[i] == container.ID)
+                                {
+                                    XeCommandBus.RequestUnlinkBus(SelectedBusId, container.ID, character);
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+
+                    ClearSelection();
+                    return true;
                 }
 
                 CopiedPanelConfig = null;

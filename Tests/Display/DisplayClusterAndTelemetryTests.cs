@@ -36,7 +36,7 @@ namespace XenoEnergistics.Tests.Display
             Assert.Equal(2, c.TilesWide);
             Assert.Equal(2, c.TilesHigh);
             Assert.Equal(4, c.LogicalCols);
-            Assert.Equal(4, c.LogicalRows);
+            Assert.Equal(2, c.LogicalRows);
             Assert.Equal((ushort)10, c.MasterEntityId);
             Assert.Equal(4, c.MemberEntityIds.Count);
         }

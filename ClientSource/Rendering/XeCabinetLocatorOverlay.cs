@@ -12,10 +12,120 @@ namespace XenoEnergistics.Rendering
     /// </summary>
     public static class XeCabinetLocatorOverlay
     {
+        private const double HoldPanActivationDelaySeconds = 0.16;
+
         private static readonly List<ushort> TargetIds = new List<ushort>();
         private static string activeLabel = string.Empty;
         private static double startedAt;
         private static double expiresAt;
+
+        private static ushort holdPanEntityId;
+        private static Vector2 holdPanFallbackWorldPos;
+        private static string holdPanLabel = string.Empty;
+        private static double holdPanStartedAt;
+        private static bool isHoldPanning;
+
+        public static bool IsHoldPanActive =>
+            isHoldPanning &&
+            (Timing.TotalTime - holdPanStartedAt) >= HoldPanActivationDelaySeconds;
+
+        public static void CloseActiveTerminalForLocate(ushort terminalId)
+        {
+            if (terminalId == 0) { return; }
+            if (XenoEnergistics.UI.XeWirelessHotkeyController.ActiveTerminalId == terminalId)
+            {
+                XenoEnergistics.UI.XeWirelessHotkeyController.Close();
+            }
+            if (Character.Controlled?.SelectedItem?.ID == terminalId)
+            {
+                Character.Controlled.SelectedItem = null;
+            }
+        }
+
+        public static void BeginHoldPan(ushort entityId, string label)
+        {
+            if (entityId == 0) { return; }
+            if (Entity.FindEntityByID(entityId) is not Item target || target.Removed) { return; }
+
+            holdPanEntityId = entityId;
+            holdPanFallbackWorldPos = target.WorldPosition;
+            holdPanLabel = !string.IsNullOrWhiteSpace(label) ? label : (target.Name ?? string.Empty);
+            holdPanStartedAt = Timing.TotalTime;
+            isHoldPanning = true;
+
+            Highlight(new[] { entityId }, holdPanLabel, 12.0);
+        }
+
+        public static void EndHoldPan()
+        {
+            isHoldPanning = false;
+            holdPanStartedAt = 0;
+            holdPanEntityId = 0;
+            holdPanFallbackWorldPos = Vector2.Zero;
+            holdPanLabel = string.Empty;
+        }
+
+        public static bool TryGetHoldPanTarget(out Vector2 worldTarget)
+        {
+            if (!isHoldPanning)
+            {
+                worldTarget = Vector2.Zero;
+                return false;
+            }
+
+            if (!PlayerInput.PrimaryMouseButtonHeld() ||
+                Character.Controlled == null ||
+                Character.Controlled.Removed)
+            {
+                EndHoldPan();
+                worldTarget = Vector2.Zero;
+                return false;
+            }
+
+            if ((Timing.TotalTime - holdPanStartedAt) < HoldPanActivationDelaySeconds)
+            {
+                worldTarget = Vector2.Zero;
+                return false;
+            }
+
+            if (holdPanEntityId != 0 && Entity.FindEntityByID(holdPanEntityId) is Item target && !target.Removed)
+            {
+                holdPanFallbackWorldPos = target.WorldPosition;
+            }
+
+            worldTarget = holdPanFallbackWorldPos;
+            return true;
+        }
+
+        public static void AttachHoldPan(GUIButton btn, Func<ushort> getEntityId, Func<string> getLabel)
+        {
+            if (btn == null) { return; }
+            btn.OnPressed = () =>
+            {
+                ushort id = getEntityId();
+                if (id != 0)
+                {
+                    BeginHoldPan(id, getLabel());
+                }
+                return true;
+            };
+        }
+
+        public static void AttachHoldPanMulti(GUIButton btn, Func<IReadOnlyList<ushort>> getEntityIds, Func<string> getLabel)
+        {
+            if (btn == null) { return; }
+            btn.OnPressed = () =>
+            {
+                var ids = getEntityIds();
+                if (ids != null && ids.Count > 0)
+                {
+                    string lbl = getLabel();
+                    BeginHoldPan(ids[0], lbl);
+                    Highlight(ids, lbl, 12.0);
+                }
+                return true;
+            };
+        }
 
         public static void Highlight(IReadOnlyList<ushort>? entityIds, string label, double durationSeconds = 12.0)
         {
@@ -59,6 +169,18 @@ namespace XenoEnergistics.Rendering
             {
                 Clear();
                 return;
+            }
+
+            if (TryGetHoldPanTarget(out _))
+            {
+                string panBanner = TextManager.GetWithVariable("xe.locate.holdpan", "%1", holdPanLabel)
+                    .Fallback($"Viewing: {holdPanLabel} (Release LMB to return)").Value;
+                Vector2 panSize = GUIStyle.Font.MeasureString(panBanner);
+                Vector2 panPos = new Vector2((GameMain.GraphicsWidth - panSize.X) * 0.5f, 54f);
+                var bgRect = new Rectangle((int)panPos.X - 14, (int)panPos.Y - 6, (int)panSize.X + 28, (int)panSize.Y + 12);
+                GUI.DrawRectangle(spriteBatch, bgRect, new Color(10, 22, 34, 220), isFilled: true);
+                GUI.DrawRectangle(spriteBatch, bgRect, Color.Cyan * 0.85f, isFilled: false, thickness: 1.5f);
+                GUIStyle.Font.DrawString(spriteBatch, panBanner, panPos, Color.Cyan);
             }
 
             float pulse = 0.6f + 0.4f * MathF.Sin((float)Timing.TotalTime * 6f);
@@ -127,7 +249,7 @@ namespace XenoEnergistics.Rendering
             }
 
             Vector2 topLeft = cam.WorldToScreen(new Vector2(worldRect.X, worldRect.Y));
-            Vector2 bottomRight = cam.WorldToScreen(new Vector2(worldRect.Right, worldRect.Bottom));
+            Vector2 bottomRight = cam.WorldToScreen(new Vector2(worldRect.Right, worldRect.Y - worldRect.Height));
             int x = (int)MathF.Min(topLeft.X, bottomRight.X);
             int y = (int)MathF.Min(topLeft.Y, bottomRight.Y);
             int w = Math.Max(8, (int)MathF.Abs(bottomRight.X - topLeft.X));

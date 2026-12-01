@@ -33,6 +33,218 @@ namespace XenoEnergistics.Core
         private static readonly Identifier MedicalFabricatorComp = new("MedicalFabricator");
         private static readonly Identifier ResearchStationComp = new("ResearchStation");
 
+        public readonly struct XeDeployValidationResult
+        {
+            public bool IsValid { get; init; }
+            public string FailReasonKey { get; init; }
+            public string BlockerName { get; init; }
+            public Rectangle? BlockerWorldRect { get; init; }
+            public ushort BlockerEntityId { get; init; }
+            public Vector2 SnappedWorldPosition { get; init; }
+            public Hull? TargetHull { get; init; }
+        }
+
+        public static Rectangle ComputeInsetRect(Rectangle raw, int insetPx = 6)
+        {
+            int insetX = Math.Clamp(insetPx, 0, Math.Max(0, (raw.Width - 4) / 2));
+            int insetY = Math.Clamp(insetPx, 0, Math.Max(0, (raw.Height - 4) / 2));
+            return new Rectangle(
+                raw.X + insetX,
+                raw.Y - insetY,
+                Math.Max(4, raw.Width - insetX * 2),
+                Math.Max(4, raw.Height - insetY * 2));
+        }
+
+        public static Rectangle ComputeFixtureWorldRect(ItemPrefab prefab, Vector2 snappedWorldCenter, float scale)
+        {
+            float effScale = scale > 0.05f ? scale : (prefab.Scale > 0.05f ? prefab.Scale : 1f);
+            Vector2 size = prefab.Size * effScale;
+            if (size.X < 4f && prefab.Sprite != null)
+            {
+                size.X = prefab.Sprite.size.X * effScale;
+            }
+            if (size.Y < 4f && prefab.Sprite != null)
+            {
+                size.Y = prefab.Sprite.size.Y * effScale;
+            }
+            int w = Math.Max(8, (int)MathF.Round(size.X));
+            int h = Math.Max(8, (int)MathF.Round(size.Y));
+            int x = (int)MathF.Round(snappedWorldCenter.X - w * 0.5f);
+            int y = (int)MathF.Round(snappedWorldCenter.Y + h * 0.5f);
+            return new Rectangle(x, y, w, h);
+        }
+
+        public static bool WorldRectsOverlap(Rectangle a, Rectangle b)
+        {
+            bool horiz = a.X < b.Right && a.Right > b.X;
+            bool vert = a.Y > (b.Y - b.Height) && (a.Y - a.Height) < b.Y;
+            return horiz && vert;
+        }
+
+        public static bool IsBlockingFixtureItem(Item? other)
+        {
+            if (other == null || other.Removed || other.ParentInventory != null || other.body != null)
+            {
+                return false;
+            }
+            if (other.HasTag(HiddenTag))
+            {
+                return false;
+            }
+            if (XeNodeRegistry.IsXeNodeItem(other))
+            {
+                return true;
+            }
+            return other.GetComponent<ItemContainer>() != null ||
+                   other.GetComponent<Door>() != null ||
+                   other.GetComponent<DockingPort>() != null ||
+                   other.GetComponent<Ladder>() != null ||
+                   other.GetComponent<Vent>() != null ||
+                   other.GetComponent<Reactor>() != null ||
+                   other.GetComponent<Engine>() != null ||
+                   other.GetComponent<Pump>() != null ||
+                   other.GetComponent<Steering>() != null ||
+                   other.GetComponent<Fabricator>() != null ||
+                   other.GetComponent<Deconstructor>() != null ||
+                   other.GetComponent<PowerContainer>() != null ||
+                   other.GetComponent<PowerTransfer>() != null ||
+                   other.GetComponent<Turret>() != null ||
+                   other.GetComponentByName(OxygenGeneratorComp) != null ||
+                   other.GetComponentByName(SonarComp) != null ||
+                   other.GetComponentByName(MiniMapComp) != null ||
+                   other.GetComponentByName(ControllerComp) != null ||
+                   other.GetComponentByName(MedicalFabricatorComp) != null ||
+                   other.GetComponentByName(ResearchStationComp) != null;
+        }
+
+        public static XeDeployValidationResult EvaluateDeployPlacement(
+            Character? actor,
+            ItemPrefab? targetPrefab,
+            float scale,
+            Vector2 worldPosition,
+            ushort ignoreEntityId = 0)
+        {
+            if (actor == null || actor.Removed || actor.IsDead || actor.IsIncapacitated)
+            {
+                return new XeDeployValidationResult
+                {
+                    IsValid = false,
+                    FailReasonKey = "xe.result.characterincapacitated",
+                    BlockerName = string.Empty,
+                    SnappedWorldPosition = worldPosition
+                };
+            }
+
+            if (targetPrefab == null)
+            {
+                return new XeDeployValidationResult
+                {
+                    IsValid = false,
+                    FailReasonKey = "xe.result.invalidtarget",
+                    BlockerName = string.Empty,
+                    SnappedWorldPosition = worldPosition
+                };
+            }
+
+            var sub = actor.Submarine;
+            if (sub == null || (!XeDebugMode.Enabled && (sub.Info == null || sub.Info.Type != SubmarineType.Player)))
+            {
+                return new XeDeployValidationResult
+                {
+                    IsValid = false,
+                    FailReasonKey = "xe.linkfail.outpostprotected",
+                    BlockerName = string.Empty,
+                    SnappedWorldPosition = worldPosition
+                };
+            }
+
+            Vector2 localPos = SnapLocalPositionToGrid(worldPosition - sub.Position, 4f);
+            Vector2 snappedWorld = sub.Position + localPos;
+
+            if (!XeDebugMode.Enabled && Vector2.Distance(actor.WorldPosition, snappedWorld) > MaxDeployDistance)
+            {
+                return new XeDeployValidationResult
+                {
+                    IsValid = false,
+                    FailReasonKey = "xe.result.outofrange",
+                    BlockerName = string.Empty,
+                    SnappedWorldPosition = snappedWorld
+                };
+            }
+
+            var targetHull = Hull.FindHull(snappedWorld, actor.CurrentHull);
+            if (targetHull == null || targetHull.Submarine != sub)
+            {
+                return new XeDeployValidationResult
+                {
+                    IsValid = false,
+                    FailReasonKey = "xe.relocator.outsidehull",
+                    BlockerName = string.Empty,
+                    SnappedWorldPosition = snappedWorld
+                };
+            }
+
+            Rectangle candidateWorld = ComputeInsetRect(ComputeFixtureWorldRect(targetPrefab, snappedWorld, scale), 6);
+
+            // Tier 1: Solid structural walls, floors, ceilings, platforms (HasBody == true)
+            foreach (var me in MapEntity.MapEntityList)
+            {
+                if (me is Structure st && !st.Removed && st.Submarine == sub && st.HasBody)
+                {
+                    Rectangle stRect = ComputeInsetRect(st.WorldRect, 2);
+                    if (WorldRectsOverlap(candidateWorld, stRect))
+                    {
+                        return new XeDeployValidationResult
+                        {
+                            IsValid = false,
+                            FailReasonKey = "xe.relocator.blockedwall",
+                            BlockerName = st.Name ?? string.Empty,
+                            BlockerWorldRect = st.WorldRect,
+                            BlockerEntityId = st.ID,
+                            SnappedWorldPosition = snappedWorld,
+                            TargetHull = targetHull
+                        };
+                    }
+                }
+            }
+
+            // Tier 2: Mounted functional machines, containers, doors, XE nodes
+            foreach (var other in Item.ItemList)
+            {
+                if (other == null || other.Removed || other.Submarine != sub || other.ID == ignoreEntityId)
+                {
+                    continue;
+                }
+                if (!IsBlockingFixtureItem(other))
+                {
+                    continue;
+                }
+                Rectangle otherRect = ComputeInsetRect(other.WorldRect, 6);
+                if (WorldRectsOverlap(candidateWorld, otherRect))
+                {
+                    return new XeDeployValidationResult
+                    {
+                        IsValid = false,
+                        FailReasonKey = "xe.relocator.blockeditem",
+                        BlockerName = other.Name ?? other.Prefab.Identifier.Value,
+                        BlockerWorldRect = other.WorldRect,
+                        BlockerEntityId = other.ID,
+                        SnappedWorldPosition = snappedWorld,
+                        TargetHull = targetHull
+                    };
+                }
+            }
+
+            return new XeDeployValidationResult
+            {
+                IsValid = true,
+                FailReasonKey = string.Empty,
+                BlockerName = string.Empty,
+                SnappedWorldPosition = snappedWorld,
+                TargetHull = targetHull
+            };
+        }
+
         public static Vector2 SnapLocalPositionToGrid(Vector2 localPos, float gridStep = 4f)
         {
             float step = Math.Max(1f, gridStep);
@@ -325,24 +537,22 @@ namespace XenoEnergistics.Core
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
             }
 
-            var sub = actor.Submarine;
-            if (sub == null || (!XeDebugMode.Enabled && (sub.Info == null || sub.Info.Type != SubmarineType.Player)))
+            var eval = EvaluateDeployPlacement(actor, targetPrefab, comp.SavedScale, worldPosition, packedItem.ID);
+            if (!eval.IsValid)
             {
-                return XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.linkfail.outpostprotected");
+                XeResultCode code = eval.FailReasonKey switch
+                {
+                    "xe.result.characterincapacitated" => XeResultCode.CharacterIncapacitated,
+                    "xe.linkfail.outpostprotected" => XeResultCode.Unauthorized,
+                    "xe.result.outofrange" => XeResultCode.OutOfRange,
+                    _ => XeResultCode.InvalidTarget
+                };
+                return XeCommandResult.Fail(code, eval.FailReasonKey);
             }
 
-            Vector2 localPos = SnapLocalPositionToGrid(worldPosition - sub.Position, 4f);
-            Vector2 snappedWorld = sub.Position + localPos;
-            if (!XeDebugMode.Enabled && Vector2.Distance(actor.WorldPosition, snappedWorld) > MaxDeployDistance)
-            {
-                return XeCommandResult.Fail(XeResultCode.OutOfRange, "xe.result.outofrange");
-            }
-
-            var targetHull = Hull.FindHull(snappedWorld, actor.CurrentHull);
-            if (targetHull == null || targetHull.Submarine != sub)
-            {
-                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.relocator.outsidehull");
-            }
+            var sub = actor!.Submarine!;
+            Vector2 localPos = eval.SnappedWorldPosition - sub.Position;
+            var targetHull = eval.TargetHull;
 
             if (!XeDebugMode.Enabled && XeServices.Network != null)
             {

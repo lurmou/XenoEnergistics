@@ -195,16 +195,16 @@ namespace XenoEnergistics.Tests.Automation
         public void PowerHub_DrainAndReserveMath_ProtectsSupercapacitorReserve()
         {
             // 600W for 60s = 0.6 kW*min
-            Assert.Equal(0.6f, XePowerHubComponent.ComputeChargeDrainKwMin(600f, 60f), 4);
+            Assert.Equal(0.6f, XeControllerComponent.ComputeChargeDrainKwMin(600f, 60f), 4);
 
             // 15% reserve floor blocks drawing at <= 15%
-            Assert.False(XePowerHubComponent.CanDrawFromPowerContainer(currentCharge: 3.0f, capacity: 20f, reserveRatio: 0.15f));
-            Assert.False(XePowerHubComponent.CanDrawFromPowerContainer(currentCharge: 0f, capacity: 20f, reserveRatio: 0.15f));
-            Assert.True(XePowerHubComponent.CanDrawFromPowerContainer(currentCharge: 3.2f, capacity: 20f, reserveRatio: 0.15f));
+            Assert.False(XeControllerComponent.CanDrawFromPowerContainer(currentCharge: 3.0f, capacity: 20f, reserveRatio: 0.15f));
+            Assert.False(XeControllerComponent.CanDrawFromPowerContainer(currentCharge: 0f, capacity: 20f, reserveRatio: 0.15f));
+            Assert.True(XeControllerComponent.CanDrawFromPowerContainer(currentCharge: 3.2f, capacity: 20f, reserveRatio: 0.15f));
 
             // Draining must clamp at exact reserve floor (20 * 0.15 = 3.0)
-            Assert.Equal(3.0f, XePowerHubComponent.ComputeRemainingAfterDrain(3.2f, 20f, 0.15f, 1.0f), 4);
-            Assert.Equal(17.5f, XePowerHubComponent.ComputeRemainingAfterDrain(18.0f, 20f, 0.15f, 0.5f), 4);
+            Assert.Equal(3.0f, XeControllerComponent.ComputeRemainingAfterDrain(3.2f, 20f, 0.15f, 1.0f), 4);
+            Assert.Equal(17.5f, XeControllerComponent.ComputeRemainingAfterDrain(18.0f, 20f, 0.15f, 0.5f), 4);
         }
 
         [Fact]
@@ -342,6 +342,19 @@ namespace XenoEnergistics.Tests.Automation
 
             Assert.Empty(noBusResult.Grids[0].LinkedContainerIds);
             Assert.Equal(0, noBusResult.Grids[0].LinkedCabinetCount);
+        }
+
+        [Fact]
+        public void AssemblerCycle_ExplosiveIngredients_FullConsumptionRemovesWithoutSettingZeroCondition()
+        {
+            // Standard recipe ingredients (sodium, potassium, uex, c4block) default to UseCondition=true, MinCondition=1.0
+            Assert.False(XeAutomationService.ShouldConsumePartialCondition(useCondition: true, minCondition: 1.0f, itemConditionPercentage: 100f));
+            Assert.False(XeAutomationService.ShouldConsumePartialCondition(useCondition: true, minCondition: 0.5f, itemConditionPercentage: 50f));
+            Assert.False(XeAutomationService.ShouldConsumePartialCondition(useCondition: false, minCondition: 0.5f, itemConditionPercentage: 100f));
+
+            // Only true partial consumption (leaving > 0% remaining condition) subtracts condition instead of removing
+            Assert.True(XeAutomationService.ShouldConsumePartialCondition(useCondition: true, minCondition: 0.5f, itemConditionPercentage: 100f));
+            Assert.True(XeAutomationService.ShouldConsumePartialCondition(useCondition: true, minCondition: 0.25f, itemConditionPercentage: 60f));
         }
     }
 }

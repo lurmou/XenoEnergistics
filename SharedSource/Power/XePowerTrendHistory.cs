@@ -70,6 +70,50 @@ namespace XenoEnergistics.Power
                 sumWatts += outW;
             }
 
+            if (sumWatts <= 0.1f && sub.DockedTo != null)
+            {
+                bool anyDocked = false;
+                foreach (var _ in sub.DockedTo) { anyDocked = true; break; }
+                if (anyDocked)
+                {
+                    for (int i = 0; i < Item.ItemList.Count; i++)
+                    {
+                        var item = Item.ItemList[i];
+                        if (item == null || item.Removed || item.ParentInventory != null || item.Submarine == null || item.Submarine == sub) { continue; }
+                        bool dockedMatch = false;
+                        foreach (var ds in sub.DockedTo)
+                        {
+                            if (ds == item.Submarine) { dockedMatch = true; break; }
+                        }
+                        if (!dockedMatch) { continue; }
+                        var reactor = item.GetComponent<Reactor>();
+                        if (reactor == null) { continue; }
+                        float outW = Math.Max(0f, -reactor.CurrPowerConsumption);
+                        if (outW <= 0.1f && reactor.PowerOn && reactor.TurbineOutput > 0.5f && reactor.MaxPowerOutput > 0.1f)
+                        {
+                            outW = reactor.MaxPowerOutput * Math.Clamp(reactor.TurbineOutput / 100f, 0f, 1f);
+                        }
+                        sumWatts += outW;
+                    }
+                }
+            }
+
+            if (sumWatts <= 0.1f)
+            {
+                var ctrls = XeNodeRegistry.GetControllers();
+                for (int i = 0; i < ctrls.Count; i++)
+                {
+                    var c = ctrls[i];
+                    if (c == null || c.Removed || c.ParentInventory != null || c.Submarine != sub) { continue; }
+                    var comp = c.GetComponent<XeControllerComponent>();
+                    if (comp != null)
+                    {
+                        float extW = comp.GetExternalGridInputWatts();
+                        if (extW > sumWatts) { sumWatts = extW; }
+                    }
+                }
+            }
+
             return sumWatts;
         }
 
@@ -181,10 +225,10 @@ namespace XenoEnergistics.Power
 
         private static bool HasSubmarinePowerHub(int submarineId)
         {
-            var hubs = XeNodeRegistry.GetPowerHubs();
-            for (int i = 0; i < hubs.Count; i++)
+            var ctrls = XeNodeRegistry.GetControllers();
+            for (int i = 0; i < ctrls.Count; i++)
             {
-                var h = hubs[i];
+                var h = ctrls[i];
                 if (h != null && !h.Removed && h.ParentInventory == null && h.Submarine?.ID == submarineId)
                 {
                     return true;

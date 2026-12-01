@@ -8,6 +8,7 @@ using XenoEnergistics.Display;
 using XenoEnergistics.Net;
 using XenoEnergistics.Rendering;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 
 namespace XenoEnergistics.UI
@@ -27,9 +28,22 @@ namespace XenoEnergistics.UI
         private bool _moveMode;
         private int _lastSeenVersion = -1;
         private int _gridCols = 2;
-        private int _gridRows = 2;
+        private int _gridRows = 1;
         private int _tilesWide = 1;
         private int _tilesHigh = 1;
+
+        private string _dragWidgetId = string.Empty;
+        private bool _dragStarted;
+        private bool _dragResizing;
+        private Vector2 _dragStartMouse;
+        private int _dragHoverCol;
+        private int _dragHoverRow;
+        private int _dragPreviewSpanW;
+        private int _dragPreviewSpanH;
+        private bool _dragOverStaging;
+        private int _pressedEmptyCol = -1;
+        private int _pressedEmptyRow = -1;
+        private GUICustomComponent? _canvasView;
 
         private GUIFrame? _rootFrame;
         private GUITextBox? _titleBox;
@@ -58,7 +72,7 @@ namespace XenoEnergistics.UI
         public void Build(GUIFrame rootFrame)
         {
             _rootFrame = rootFrame;
-            rootFrame.ClearChildren();
+            XeUiChromeHelper.ClearContentPreservingDragHandle(rootFrame);
             _activePicker = null;
 
             LoadInitialConfig();
@@ -70,7 +84,7 @@ namespace XenoEnergistics.UI
                 _subscribedDirectory = true;
             }
 
-            var outer = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.94f), rootFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopCenter)
+            var outer = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.915f), rootFrame.RectTransform, Anchor.BottomCenter) { RelativeOffset = new Vector2(0f, 0.025f) }, isHorizontal: false, Anchor.TopCenter)
             {
                 Stretch = true,
                 RelativeSpacing = 0.015f
@@ -141,6 +155,10 @@ namespace XenoEnergistics.UI
                 Color = new Color(10, 18, 26, 235),
                 OutlineColor = Color.Cyan * 0.6f
             };
+            _canvasView = new GUICustomComponent(new RectTransform(Vector2.One, _canvasHost.RectTransform), DrawCanvas, UpdateCanvas)
+            {
+                CanBeFocused = true
+            };
 
             var stagingFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.18f), leftCol.RectTransform), style: "InnerFrame")
             {
@@ -152,7 +170,7 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.04f
             };
-            new GUITextBlock(new RectTransform(new Vector2(1f, 0.28f), stagingOuter.RectTransform), TextManager.Get("xe.display.staging").Fallback("Staging Tray (click item, then click an empty grid cell)"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.CenterLeft)
+            new GUITextBlock(new RectTransform(new Vector2(1f, 0.28f), stagingOuter.RectTransform), TextManager.Get("xe.display.canvas.hint").Fallback("Drag widget to move/swap · Drag bottom-right corner to resize · Drop below to stage"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
@@ -303,7 +321,7 @@ namespace XenoEnergistics.UI
                 _tilesWide = 1;
                 _tilesHigh = 1;
                 _gridCols = 2;
-                _gridRows = 2;
+                _gridRows = 1;
             }
         }
 
@@ -477,78 +495,422 @@ namespace XenoEnergistics.UI
         private void RebuildCanvas()
         {
             if (_canvasHost == null) { return; }
-            _canvasHost.ClearChildren();
+            if (!string.IsNullOrEmpty(_dragWidgetId) && FindWidgetById(_dragWidgetId) == null)
+            {
+                _dragWidgetId = string.Empty;
+                _dragStarted = false;
+                _dragResizing = false;
+                _dragOverStaging = false;
+            }
+        }
+
+        private XeDisplayWidgetConfig? FindWidgetById(string id)
+        {
+            if (string.IsNullOrEmpty(id)) { return null; }
+            for (int i = 0; i < _working.Widgets.Count; i++)
+            {
+                if (string.Equals(_working.Widgets[i].Id, id, StringComparison.Ordinal))
+                {
+                    return _working.Widgets[i];
+                }
+            }
+            return null;
+        }
+
+        private void GetCanvasMetrics(Rectangle rect, out float pad, out float cellW, out float cellH)
+        {
+            pad = 8f;
+            int cols = Math.Max(1, _gridCols);
+            int rows = Math.Max(1, _gridRows);
+            cellW = Math.Max(12f, (rect.Width - pad * 2f) / cols);
+            cellH = Math.Max(12f, (rect.Height - pad * 2f) / rows);
+        }
+
+        private Rectangle GetWidgetCanvasRect(Rectangle canvasRect, float pad, float cellW, float cellH, XeDisplayWidgetConfig w)
+        {
+            int cSpan = Math.Clamp(w.ColSpan, 1, Math.Max(1, _gridCols - w.Col));
+            int rSpan = Math.Clamp(w.RowSpan, 1, Math.Max(1, _gridRows - w.Row));
+            float x = canvasRect.X + pad + w.Col * cellW + 3f;
+            float y = canvasRect.Y + pad + w.Row * cellH + 3f;
+            float width = Math.Max(10f, cSpan * cellW - 6f);
+            float height = Math.Max(10f, rSpan * cellH - 6f);
+            return new Rectangle((int)x, (int)y, (int)width, (int)height);
+        }
+
+        private void UpdateCanvas(float deltaTime, GUICustomComponent component)
+        {
+            var rect = component.Rect;
+            if (rect.Width <= 20 || rect.Height <= 20) { return; }
+
+            GetCanvasMetrics(rect, out float pad, out float cellW, out float cellH);
+            int cols = Math.Max(1, _gridCols);
+            int rows = Math.Max(1, _gridRows);
+            Vector2 mouse = PlayerInput.MousePosition;
+            bool insideCanvas = rect.Contains(mouse);
+
+            int pointerCol = Math.Clamp((int)MathF.Floor((mouse.X - (rect.X + pad)) / cellW), 0, cols - 1);
+            int pointerRow = Math.Clamp((int)MathF.Floor((mouse.Y - (rect.Y + pad)) / cellH), 0, rows - 1);
+
+            if (string.IsNullOrEmpty(_dragWidgetId))
+            {
+                if (insideCanvas && PlayerInput.PrimaryMouseButtonDown())
+                {
+                    XeDisplayWidgetConfig? hit = null;
+                    for (int i = _working.Widgets.Count - 1; i >= 0; i--)
+                    {
+                        var cand = _working.Widgets[i];
+                        if (cand == null || cand.Staged || cand.Col >= cols || cand.Row >= rows) { continue; }
+                        if (GetWidgetCanvasRect(rect, pad, cellW, cellH, cand).Contains(mouse))
+                        {
+                            hit = cand;
+                            break;
+                        }
+                    }
+
+                    if (hit != null)
+                    {
+                        _pressedEmptyCol = -1;
+                        _pressedEmptyRow = -1;
+                        bool selectionChanged = !string.Equals(_selectedWidgetId, hit.Id, StringComparison.Ordinal);
+                        _selectedWidgetId = hit.Id;
+                        _moveMode = false;
+
+                        Rectangle hitRect = GetWidgetCanvasRect(rect, pad, cellW, cellH, hit);
+                        var gripRect = new Rectangle(hitRect.Right - 16, hitRect.Bottom - 16, 18, 18);
+                        _dragWidgetId = hit.Id;
+                        _dragStarted = false;
+                        _dragResizing = gripRect.Contains(mouse);
+                        _dragStartMouse = mouse;
+                        _dragHoverCol = hit.Col;
+                        _dragHoverRow = hit.Row;
+                        _dragPreviewSpanW = hit.ColSpan;
+                        _dragPreviewSpanH = hit.RowSpan;
+                        _dragOverStaging = false;
+
+                        if (selectionChanged)
+                        {
+                            RebuildInspector();
+                            RebuildStagingTray();
+                        }
+                    }
+                    else
+                    {
+                        _pressedEmptyCol = pointerCol;
+                        _pressedEmptyRow = pointerRow;
+                    }
+                }
+                else if (PlayerInput.PrimaryMouseButtonReleased() && _pressedEmptyCol >= 0 && _pressedEmptyRow >= 0)
+                {
+                    int c = _pressedEmptyCol;
+                    int r = _pressedEmptyRow;
+                    _pressedEmptyCol = -1;
+                    _pressedEmptyRow = -1;
+                    if (insideCanvas && pointerCol == c && pointerRow == r &&
+                        XeDisplayLayoutHelper.FindWidgetAtCell(_working, c, r) == null)
+                    {
+                        OnEmptyCellClicked(c, r);
+                    }
+                }
+                return;
+            }
+
+            var dragged = FindWidgetById(_dragWidgetId);
+            if (dragged == null || dragged.Staged)
+            {
+                _dragWidgetId = string.Empty;
+                _dragStarted = false;
+                _dragResizing = false;
+                return;
+            }
+
+            if (!_dragStarted && Vector2.Distance(mouse, _dragStartMouse) >= 6f)
+            {
+                _dragStarted = true;
+            }
+
+            if (_dragStarted)
+            {
+                _dragOverStaging = !_dragResizing && _stagingTray != null &&
+                    new Rectangle(_stagingTray.Rect.X - 8, _stagingTray.Rect.Y - 26, _stagingTray.Rect.Width + 16, _stagingTray.Rect.Height + 34).Contains(mouse);
+
+                if (_dragResizing)
+                {
+                    int rightCol = Math.Clamp((int)MathF.Floor((mouse.X - (rect.X + pad)) / cellW) + 1, dragged.Col + 1, cols);
+                    int bottomRow = Math.Clamp((int)MathF.Floor((mouse.Y - (rect.Y + pad)) / cellH) + 1, dragged.Row + 1, rows);
+                    _dragPreviewSpanW = Math.Max(1, rightCol - dragged.Col);
+                    _dragPreviewSpanH = Math.Max(1, bottomRow - dragged.Row);
+                }
+                else if (insideCanvas)
+                {
+                    _dragHoverCol = pointerCol;
+                    _dragHoverRow = pointerRow;
+                }
+            }
+
+            if (PlayerInput.PrimaryMouseButtonReleased() || !PlayerInput.PrimaryMouseButtonHeld())
+            {
+                if (_dragStarted)
+                {
+                    if (_dragOverStaging && !_dragResizing)
+                    {
+                        CommitEdit(_ => { dragged.Staged = true; _moveMode = false; });
+                    }
+                    else if (_dragResizing)
+                    {
+                        if (_dragPreviewSpanW != dragged.ColSpan || _dragPreviewSpanH != dragged.RowSpan)
+                        {
+                            if (XeDisplayLayoutHelper.CanPlace(_working, cols, rows, dragged.Id, dragged.Col, dragged.Row, _dragPreviewSpanW, _dragPreviewSpanH))
+                            {
+                                CommitEdit(_ => { dragged.ColSpan = _dragPreviewSpanW; dragged.RowSpan = _dragPreviewSpanH; });
+                            }
+                            else
+                            {
+                                SetFeedback(XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.display.canvas.blocked"));
+                            }
+                        }
+                    }
+                    else if (insideCanvas && (_dragHoverCol != dragged.Col || _dragHoverRow != dragged.Row))
+                    {
+                        TryDropOrSwapWidget(dragged, _dragHoverCol, _dragHoverRow, cols, rows);
+                    }
+                }
+
+                _dragWidgetId = string.Empty;
+                _dragStarted = false;
+                _dragResizing = false;
+                _dragOverStaging = false;
+            }
+        }
+
+        private void TryDropOrSwapWidget(XeDisplayWidgetConfig dragged, int targetCol, int targetRow, int cols, int rows)
+        {
+            if (XeDisplayLayoutHelper.CanPlace(_working, cols, rows, dragged.Id, targetCol, targetRow, dragged.ColSpan, dragged.RowSpan))
+            {
+                CommitEdit(_ =>
+                {
+                    dragged.Col = targetCol;
+                    dragged.Row = targetRow;
+                    _moveMode = false;
+                });
+                return;
+            }
+
+            var other = XeDisplayLayoutHelper.FindWidgetAtCell(_working, targetCol, targetRow);
+            if (other != null && !string.Equals(other.Id, dragged.Id, StringComparison.Ordinal))
+            {
+                int oldCol = dragged.Col;
+                int oldRow = dragged.Row;
+                if (CanSwapWidgets(dragged, other, oldCol, oldRow, other.Col, other.Row, cols, rows))
+                {
+                    CommitEdit(_ =>
+                    {
+                        int oc = other.Col;
+                        int or = other.Row;
+                        dragged.Col = oc;
+                        dragged.Row = or;
+                        other.Col = oldCol;
+                        other.Row = oldRow;
+                        _moveMode = false;
+                    });
+                    return;
+                }
+            }
+
+            SetFeedback(XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.display.canvas.blocked"));
+        }
+
+        private bool CanSwapWidgets(XeDisplayWidgetConfig a, XeDisplayWidgetConfig b, int aOldC, int aOldR, int bOldC, int bOldR, int cols, int rows)
+        {
+            if (bOldC + a.ColSpan > cols || bOldR + a.RowSpan > rows ||
+                aOldC + b.ColSpan > cols || aOldR + b.RowSpan > rows)
+            {
+                return false;
+            }
+
+            // Check neither collides with any third placed widget
+            for (int i = 0; i < _working.Widgets.Count; i++)
+            {
+                var w = _working.Widgets[i];
+                if (w == null || w.Staged || w.Id == a.Id || w.Id == b.Id) { continue; }
+                if (RectsOverlap(bOldC, bOldR, a.ColSpan, a.RowSpan, w.Col, w.Row, w.ColSpan, w.RowSpan) ||
+                    RectsOverlap(aOldC, aOldR, b.ColSpan, b.RowSpan, w.Col, w.Row, w.ColSpan, w.RowSpan))
+                {
+                    return false;
+                }
+            }
+
+            // Ensure swapped A and B themselves don't overlap each other at their swapped positions
+            return !RectsOverlap(bOldC, bOldR, a.ColSpan, a.RowSpan, aOldC, aOldR, b.ColSpan, b.RowSpan);
+        }
+
+        private static bool RectsOverlap(int x1, int y1, int w1, int h1, int x2, int y2, int w2, int h2)
+            => x1 < x2 + w2 && x1 + w1 > x2 && y1 < y2 + h2 && y1 + h1 > y2;
+
+        private void DrawCanvas(SpriteBatch sb, GUICustomComponent component)
+        {
+            var rect = component.Rect;
+            if (rect.Width <= 20 || rect.Height <= 20) { return; }
+
+            GetCanvasMetrics(rect, out float pad, out float cellW, out float cellH);
+            int cols = Math.Max(1, _gridCols);
+            int rows = Math.Max(1, _gridRows);
+            Vector2 mouse = PlayerInput.MousePosition;
 
             var selected = FindSelectedWidget();
             bool placingFromStageOrMove = selected != null && (selected.Staged || _moveMode);
 
-            float cellW = 1f / Math.Max(1, _gridCols);
-            float cellH = 1f / Math.Max(1, _gridRows);
-
-            // Empty cell buttons
-            for (int r = 0; r < _gridRows; r++)
+            // Draw empty grid cell guides
+            for (int r = 0; r < rows; r++)
             {
-                for (int c = 0; c < _gridCols; c++)
+                for (int c = 0; c < cols; c++)
                 {
-                    if (XeDisplayLayoutHelper.FindWidgetAtCell(_working, c, r) != null)
-                    {
-                        continue;
-                    }
+                    var cellBox = new Rectangle(
+                        (int)(rect.X + pad + c * cellW + 3f),
+                        (int)(rect.Y + pad + r * cellH + 3f),
+                        Math.Max(8, (int)(cellW - 6f)),
+                        Math.Max(8, (int)(cellH - 6f)));
 
-                    int capC = c;
-                    int capR = r;
-                    var cellBtn = new GUIButton(
-                        new RectTransform(new Vector2(cellW * 0.92f, cellH * 0.90f), _canvasHost.RectTransform)
-                        {
-                            RelativeOffset = new Vector2(c * cellW + cellW * 0.04f, r * cellH + cellH * 0.05f)
-                        },
-                        placingFromStageOrMove ? ">" : "+",
-                        Alignment.Center,
-                        "GUIButtonSmall")
-                    {
-                        Color = placingFromStageOrMove ? new Color(35, 95, 75, 180) : new Color(24, 38, 52, 160),
-                        OnClicked = (_, _) =>
-                        {
-                            OnEmptyCellClicked(capC, capR);
-                            return true;
-                        }
-                    };
-                    cellBtn.TextBlock.AutoScaleHorizontal = true;
+                    bool occupied = XeDisplayLayoutHelper.FindWidgetAtCell(_working, c, r) != null;
+                    if (occupied) { continue; }
+
+                    bool hoverEmpty = cellBox.Contains(mouse);
+                    Color bg = placingFromStageOrMove
+                        ? (hoverEmpty ? new Color(45, 130, 95, 195) : new Color(25, 72, 58, 165))
+                        : (hoverEmpty ? new Color(32, 56, 78, 195) : new Color(16, 28, 40, 165));
+                    GUI.DrawRectangle(sb, cellBox, bg, isFilled: true);
+                    GUI.DrawRectangle(sb, cellBox, hoverEmpty ? Color.Cyan * 0.7f : new Color(50, 82, 105, 150), isFilled: false, thickness: 1f);
+
+                    string glyph = placingFromStageOrMove ? ">" : "+";
+                    Vector2 gSz = GUIStyle.Font.MeasureString(glyph);
+                    GUIStyle.Font.DrawString(sb, glyph, new Vector2(cellBox.Center.X - gSz.X * 0.5f, cellBox.Center.Y - gSz.Y * 0.5f), GUIStyle.TextColorDim);
                 }
             }
 
-            // Placed widget cards
+            // Draw placed widgets
             for (int i = 0; i < _working.Widgets.Count; i++)
             {
                 var w = _working.Widgets[i];
-                if (w == null || w.Staged) { continue; }
-                if (w.Col >= _gridCols || w.Row >= _gridRows) { continue; }
+                if (w == null || w.Staged || w.Col >= cols || w.Row >= rows) { continue; }
 
-                int cSpan = Math.Min(w.ColSpan, _gridCols - w.Col);
-                int rSpan = Math.Min(w.RowSpan, _gridRows - w.Row);
+                Rectangle box = GetWidgetCanvasRect(rect, pad, cellW, cellH, w);
                 bool isSel = string.Equals(w.Id, _selectedWidgetId, StringComparison.Ordinal);
+                bool isHover = box.Contains(mouse);
+                Color accent = GetWidgetTypeAccent(w.Type);
 
-                var cardBtn = new GUIButton(
-                    new RectTransform(new Vector2(cSpan * cellW * 0.95f, rSpan * cellH * 0.93f), _canvasHost.RectTransform)
-                    {
-                        RelativeOffset = new Vector2(w.Col * cellW + cellW * 0.025f, w.Row * cellH + cellH * 0.035f)
-                    },
-                    FormatCanvasCardLabel(w),
-                    Alignment.Center,
-                    "GUIButtonSmall")
+                Color cardBg = isSel
+                    ? new Color(26, 70, 96, 240)
+                    : (isHover ? new Color(24, 52, 74, 235) : new Color(18, 38, 54, 225));
+                GUI.DrawRectangle(sb, box, cardBg, isFilled: true);
+                GUI.DrawRectangle(sb, box, isSel ? Color.Gold : (isHover ? Color.Cyan : accent * 0.7f), isFilled: false, thickness: isSel ? 2f : 1.2f);
+
+                // Top type accent stripe
+                GUI.DrawRectangle(sb, new Rectangle(box.X + 1, box.Y + 1, Math.Max(4, box.Width - 2), 4), accent, isFilled: true);
+
+                // Localized name + type subtitle + size tag
+                string title = FormatCanvasCardLabel(w);
+                string typeLabel = GetWidgetTypeDisplayName(w.Type);
+                string sizeTag = $"{w.ColSpan}x{w.RowSpan}";
+
+                Vector2 tSize = GUIStyle.SmallFont.MeasureString(sizeTag);
+                GUIStyle.SmallFont.DrawString(sb, sizeTag, new Vector2(box.Right - tSize.X - 6f, box.Y + 7f), accent * 0.9f);
+                GUIStyle.SmallFont.DrawString(sb, typeLabel, new Vector2(box.X + 6f, box.Y + 7f), GUIStyle.TextColorDim);
+
+                Vector2 nameSz = GUIStyle.Font.MeasureString(title);
+                var nameFont = nameSz.X <= box.Width - 14f ? GUIStyle.Font : GUIStyle.SmallFont;
+                Vector2 mSz = nameFont.MeasureString(title);
+                float nameX = Math.Max(box.X + 6f, box.Center.X - mSz.X * 0.5f);
+                float nameY = box.Y + 20f + Math.Max(0f, (box.Height - 26f - mSz.Y) * 0.5f);
+                nameFont.DrawString(sb, title, new Vector2(nameX, nameY), Color.WhiteSmoke);
+
+                // Bottom-right resize grip on selected widget
+                if (isSel)
                 {
-                    Selected = isSel,
-                    Color = isSel ? new Color(35, 110, 140, 235) : new Color(22, 56, 78, 220),
-                    OnClicked = (_, _) =>
-                    {
-                        _selectedWidgetId = w.Id;
-                        _moveMode = false;
-                        RebuildAllViews();
-                        return true;
-                    }
-                };
-                cardBtn.TextBlock.AutoScaleHorizontal = true;
+                    var grip = new Rectangle(box.Right - 13, box.Bottom - 13, 10, 10);
+                    bool gripHot = new Rectangle(box.Right - 16, box.Bottom - 16, 18, 18).Contains(mouse);
+                    GUI.DrawRectangle(sb, grip, gripHot ? Color.Cyan : Color.Gold, isFilled: true);
+                }
             }
+
+            // Draw drag / resize preview overlay (cyan valid vs red collision)
+            if (_dragStarted && !string.IsNullOrEmpty(_dragWidgetId) && FindWidgetById(_dragWidgetId) is { } dragged)
+            {
+                if (_dragOverStaging && !_dragResizing)
+                {
+                    if (_stagingTray != null)
+                    {
+                        GUI.DrawRectangle(sb, _stagingTray.Rect, Color.Cyan * 0.35f, isFilled: true);
+                        GUI.DrawRectangle(sb, _stagingTray.Rect, Color.Cyan, isFilled: false, thickness: 2f);
+                    }
+                }
+                else
+                {
+                    int pCol = _dragResizing ? dragged.Col : _dragHoverCol;
+                    int pRow = _dragResizing ? dragged.Row : _dragHoverRow;
+                    int pW = _dragResizing ? _dragPreviewSpanW : dragged.ColSpan;
+                    int pH = _dragResizing ? _dragPreviewSpanH : dragged.RowSpan;
+
+                    bool valid = XeDisplayLayoutHelper.CanPlace(_working, cols, rows, dragged.Id, pCol, pRow, pW, pH);
+                    if (!valid && !_dragResizing)
+                    {
+                        var other = XeDisplayLayoutHelper.FindWidgetAtCell(_working, pCol, pRow);
+                        if (other != null && other.Id != dragged.Id)
+                        {
+                            valid = CanSwapWidgets(dragged, other, dragged.Col, dragged.Row, other.Col, other.Row, cols, rows);
+                        }
+                    }
+
+                    int visW = Math.Max(1, Math.Min(pW, cols - pCol));
+                    int visH = Math.Max(1, Math.Min(pH, rows - pRow));
+                    var previewRect = new Rectangle(
+                        (int)(rect.X + pad + pCol * cellW + 2f),
+                        (int)(rect.Y + pad + pRow * cellH + 2f),
+                        Math.Max(10, (int)(visW * cellW - 4f)),
+                        Math.Max(10, (int)(visH * cellH - 4f)));
+
+                    Color pClr = valid ? Color.Cyan : GUIStyle.Red;
+                    GUI.DrawRectangle(sb, previewRect, pClr * 0.28f, isFilled: true);
+                    GUI.DrawRectangle(sb, previewRect, pClr, isFilled: false, thickness: 2.5f);
+                }
+            }
+        }
+
+        private static Color GetWidgetTypeAccent(XeDisplayWidgetType type) => type switch
+        {
+            XeDisplayWidgetType.ItemStock => new Color(80, 220, 255, 255),
+            XeDisplayWidgetType.ProgressBar => new Color(95, 235, 160, 255),
+            XeDisplayWidgetType.StockChart => new Color(65, 200, 220, 255),
+            XeDisplayWidgetType.MachineStatus => new Color(255, 195, 85, 255),
+            XeDisplayWidgetType.FaultList => new Color(255, 95, 95, 255),
+            XeDisplayWidgetType.RemoteSwitch => new Color(90, 240, 150, 255),
+            XeDisplayWidgetType.NetworkPerf => new Color(135, 180, 255, 255),
+            XeDisplayWidgetType.EnergyPool => new Color(255, 220, 95, 255),
+            _ => Color.LightGray
+        };
+
+        private static string GetWidgetTypeDisplayName(XeDisplayWidgetType type) => type switch
+        {
+            XeDisplayWidgetType.ItemStock => TextManager.Get("xe.display.w.stock").Fallback("Stock").Value,
+            XeDisplayWidgetType.ProgressBar => TextManager.Get("xe.display.w.bar").Fallback("Bar").Value,
+            XeDisplayWidgetType.StockChart => TextManager.Get("xe.display.w.chart").Fallback("Chart").Value,
+            XeDisplayWidgetType.MachineStatus => TextManager.Get("xe.display.w.machine").Fallback("Machine").Value,
+            XeDisplayWidgetType.FaultList => TextManager.Get("xe.display.w.faults").Fallback("Faults").Value,
+            XeDisplayWidgetType.RemoteSwitch => TextManager.Get("xe.display.w.switch").Fallback("Switch").Value,
+            XeDisplayWidgetType.TextLabel => TextManager.Get("xe.display.w.text").Fallback("Text").Value,
+            XeDisplayWidgetType.NetworkPerf => TextManager.Get("xe.display.w.perf").Fallback("Diag").Value,
+            XeDisplayWidgetType.EnergyPool => TextManager.Get("xe.display.w.energy").Fallback("Energy").Value,
+            _ => type.ToString()
+        };
+
+        private static string ResolveItemName(string? itemId)
+        {
+            if (string.IsNullOrWhiteSpace(itemId)) { return "-"; }
+            if (ItemPrefab.Prefabs != null &&
+                ItemPrefab.Prefabs.TryGet(new Identifier(itemId.Trim()), out var prefab) &&
+                !string.IsNullOrWhiteSpace(prefab.Name?.Value))
+            {
+                return prefab.Name.Value;
+            }
+            return itemId.Trim();
         }
 
         private void OnEmptyCellClicked(int col, int row)
@@ -677,7 +1039,7 @@ namespace XenoEnergistics.UI
             MakeSmallBtn(geomRow, 0.09f, "H+", () => ResizeWidget(w, 0, 1), false);
             MakeSmallBtn(geomRow, 0.14f, _moveMode ? TextManager.Get("xe.display.placing").Fallback("Place").Value : TextManager.Get("xe.display.move").Fallback("Move").Value, () => { _moveMode = !_moveMode; RebuildAllViews(); }, _moveMode);
             MakeSmallBtn(geomRow, 0.09f, TextManager.Get("xe.display.stage").Fallback("Tray").Value, () => CommitEdit(_ => { w.Staged = !w.Staged; _moveMode = false; }), w.Staged);
-            MakeSmallBtn(geomRow, 0.09f, "Del", () => CommitEdit(cfg => { cfg.Widgets.Remove(w); _selectedWidgetId = string.Empty; _moveMode = false; }), false);
+            MakeSmallBtn(geomRow, 0.09f, TextManager.Get("xe.display.mode.del").Fallback("Del").Value, () => CommitEdit(cfg => { cfg.Widgets.Remove(w); _selectedWidgetId = string.Empty; _moveMode = false; }), false);
 
             // Type-specific settings
             switch (w.Type)
@@ -715,7 +1077,10 @@ namespace XenoEnergistics.UI
 
                         bool isTargetGoal = w.Type == XeDisplayWidgetType.ProgressBar;
                         int val = isTargetGoal ? w.TargetCount : w.Threshold;
-                        new GUITextBlock(new RectTransform(new Vector2(0.18f, 1f), optRow.RectTransform), $"{(isTargetGoal ? "Goal" : "Warn")}: {val}", GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.Center)
+                        string modeLbl = isTargetGoal
+                            ? TextManager.Get("xe.display.pm.item").Fallback("Goal").Value
+                            : TextManager.Get("xe.display.mode.warn").Fallback("Warn").Value;
+                        new GUITextBlock(new RectTransform(new Vector2(0.18f, 1f), optRow.RectTransform), $"{modeLbl}: {val}", GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.Center)
                         {
                             AutoScaleHorizontal = true,
                             CanBeFocused = false
@@ -763,7 +1128,7 @@ namespace XenoEnergistics.UI
                                 continue;
                             }
                             string room = cand.CurrentHull?.DisplayName?.Value ?? string.Empty;
-                            string label = string.IsNullOrEmpty(room) ? $"{cand.Name} #{cand.ID}" : $"{cand.Name} [{room}] #{cand.ID}";
+                            string label = string.IsNullOrEmpty(room) ? cand.Name : $"{cand.Name} [{room}]";
                             new GUITextBlock(new RectTransform(new Point(rw, 24), mList.Content.RectTransform), label, w.TargetMachineId == cand.ID ? GUIStyle.Yellow : GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
                             {
                                 UserData = cand.ID,
@@ -923,6 +1288,10 @@ namespace XenoEnergistics.UI
             {
                 CommitEdit(_ => { w.Col = nc; w.Row = nr; });
             }
+            else
+            {
+                SetFeedback(XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.display.canvas.blocked"));
+            }
         }
 
         private void ResizeWidget(XeDisplayWidgetConfig w, int dW, int dH)
@@ -933,6 +1302,10 @@ namespace XenoEnergistics.UI
             if (XeDisplayLayoutHelper.CanPlace(_working, _gridCols, _gridRows, w.Id, w.Col, w.Row, nw, nh))
             {
                 CommitEdit(_ => { w.ColSpan = nw; w.RowSpan = nh; });
+            }
+            else
+            {
+                SetFeedback(XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.display.canvas.blocked"));
             }
         }
 
@@ -959,16 +1332,16 @@ namespace XenoEnergistics.UI
             return btn;
         }
 
-        private static Barotrauma.Items.Components.XePowerHubComponent? FindSubmarinePowerHub(int submarineId)
+        private static Barotrauma.Items.Components.XeControllerComponent? FindSubmarinePowerHub(int submarineId)
         {
             if (submarineId == 0) { return null; }
-            var hubs = XenoEnergistics.Network.XeNodeRegistry.GetPowerHubs();
+            var hubs = XenoEnergistics.Network.XeNodeRegistry.GetControllers();
             for (int i = 0; i < hubs.Count; i++)
             {
                 var h = hubs[i];
                 if (h != null && !h.Removed && h.ParentInventory == null && h.Submarine?.ID == submarineId)
                 {
-                    var comp = h.GetComponent<Barotrauma.Items.Components.XePowerHubComponent>();
+                    var comp = h.GetComponent<Barotrauma.Items.Components.XeControllerComponent>();
                     if (comp != null) { return comp; }
                 }
             }
@@ -994,18 +1367,33 @@ namespace XenoEnergistics.UI
         {
             return w.Type switch
             {
-                XeDisplayWidgetType.ItemStock => string.IsNullOrWhiteSpace(w.TargetItemId) ? "Stock" : w.TargetItemId,
-                XeDisplayWidgetType.ProgressBar => w.ProgressMode == XeProgressMode.ItemTarget
-                    ? (string.IsNullOrWhiteSpace(w.TargetItemId) ? "Bar" : $"Bar:{w.TargetItemId}")
-                    : w.ProgressMode.ToString(),
-                XeDisplayWidgetType.StockChart => string.IsNullOrWhiteSpace(w.TargetItemId) ? "Chart" : $"~{w.TargetItemId}",
-                XeDisplayWidgetType.MachineStatus => "Machine",
-                XeDisplayWidgetType.FaultList => "Faults",
-                XeDisplayWidgetType.RemoteSwitch => $"SW{w.SwitchChannel}:{(w.SwitchState ? "ON" : "OFF")}",
-                XeDisplayWidgetType.TextLabel => string.IsNullOrWhiteSpace(w.Text) ? "Text" : w.Text,
-                XeDisplayWidgetType.NetworkPerf => "Diag",
-                XeDisplayWidgetType.EnergyPool => "Energy",
-                _ => w.Type.ToString()
+                XeDisplayWidgetType.ItemStock => string.IsNullOrWhiteSpace(w.TargetItemId)
+                    ? TextManager.Get("xe.display.w.stock").Fallback("Stock").Value
+                    : ResolveItemName(w.TargetItemId),
+                XeDisplayWidgetType.ProgressBar => w.ProgressMode switch
+                {
+                    XeProgressMode.GridSlotUsage => TextManager.Get("xe.display.pm.slots").Fallback("Slots").Value,
+                    XeProgressMode.VirtualDriveUsage => TextManager.Get("xe.display.pm.cells").Fallback("Cells").Value,
+                    _ => string.IsNullOrWhiteSpace(w.TargetItemId)
+                        ? TextManager.Get("xe.display.mode.bar").Fallback("Bar").Value
+                        : ResolveItemName(w.TargetItemId)
+                },
+                XeDisplayWidgetType.StockChart => string.IsNullOrWhiteSpace(w.TargetItemId)
+                    ? TextManager.Get("xe.display.w.chart").Fallback("Chart").Value
+                    : ResolveItemName(w.TargetItemId),
+                XeDisplayWidgetType.MachineStatus => w.TargetMachineId == 0
+                    ? TextManager.Get("xe.display.w.machine").Fallback("Machine").Value
+                    : (Entity.FindEntityByID(w.TargetMachineId) is Item m && !m.Removed ? m.Name : TextManager.Get("xe.display.w.machine").Fallback("Machine").Value),
+                XeDisplayWidgetType.FaultList => TextManager.Get("xe.display.w.faults").Fallback("Faults").Value,
+                XeDisplayWidgetType.RemoteSwitch => string.IsNullOrWhiteSpace(w.Text)
+                    ? $"{TextManager.Get("xe.display.w.switch").Fallback("Switch").Value} {(w.SwitchChannel == 2 ? 2 : 1)}"
+                    : w.Text,
+                XeDisplayWidgetType.TextLabel => string.IsNullOrWhiteSpace(w.Text)
+                    ? TextManager.Get("xe.display.w.text").Fallback("Text").Value
+                    : w.Text,
+                XeDisplayWidgetType.NetworkPerf => TextManager.Get("xe.display.w.perf").Fallback("Diag").Value,
+                XeDisplayWidgetType.EnergyPool => TextManager.Get("xe.display.w.energy").Fallback("Energy").Value,
+                _ => GetWidgetTypeDisplayName(w.Type)
             };
         }
     }

@@ -34,12 +34,12 @@ namespace XenoEnergistics.Rendering
 
             if (selectedBusId != 0 && Entity.FindEntityByID(selectedBusId) is Item selectedBus && !selectedBus.Removed)
             {
-                bool isHub = XeLinkerComponent.IsPowerHub(selectedBus);
+                bool isHub = XeLinkerComponent.IsController(selectedBus);
                 Color sourceColor = isHub ? GUIStyle.Yellow : Color.Cyan;
                 Vector2 busScreen = cam.WorldToScreen(selectedBus.WorldPosition);
                 DrawWorldBox(spriteBatch, cam, selectedBus, sourceColor, 2f);
 
-                if (isHub && selectedBus.GetComponent<XePowerHubComponent>() is { } hub)
+                if (isHub && selectedBus.GetComponent<XeControllerComponent>() is { } hub)
                 {
                     var coupledPc = hub.ResolveCoupledPowerContainer();
                     if (coupledPc?.Item != null && !coupledPc.Item.Removed)
@@ -108,7 +108,7 @@ namespace XenoEnergistics.Rendering
             else if (hoveredItem != null && !hoveredItem.Removed)
             {
                 bool isStorageBus = XeLinkerComponent.IsStorageBus(hoveredItem);
-                bool isPowerHub = XeLinkerComponent.IsPowerHub(hoveredItem);
+                bool isPowerHub = XeLinkerComponent.IsController(hoveredItem);
                 bool hasContainer = hoveredItem.GetComponent<ItemContainer>() != null;
                 if (isStorageBus)
                 {
@@ -161,14 +161,14 @@ namespace XenoEnergistics.Rendering
                 return (Color.Cyan, TextManager.Get("xe.linker.selectbus").Fallback("Click Storage Bus to select").Value);
             }
 
-            if (XeLinkerComponent.IsPowerHub(target))
+            if (XeLinkerComponent.IsController(target))
             {
-                return (GUIStyle.Yellow, TextManager.Get("xe.linker.selectpowerhub").Fallback("Click Power Hub to couple Supercapacitor/Battery").Value);
+                return (GUIStyle.Yellow, TextManager.Get("xe.linker.selectpowerhub").Fallback("Click Controller to couple Supercapacitor or manage wireless grid").Value);
             }
 
-            if (XeLinkerComponent.IsPowerHub(selectedSource))
+            if (XeLinkerComponent.IsController(selectedSource))
             {
-                var hubComp = selectedSource.GetComponent<XePowerHubComponent>();
+                var hubComp = selectedSource.GetComponent<XeControllerComponent>();
                 bool isUnwiredUpsHub = hubComp != null && !hubComp.HasWiredPowerInput && !hubComp.HasPowerBusWire;
                 if (isUnwiredUpsHub && XeLinkerComponent.IsPowerContainer(target))
                 {
@@ -242,7 +242,7 @@ namespace XenoEnergistics.Rendering
             }
 
             Vector2 topLeft = cam.WorldToScreen(new Vector2(worldRect.X, worldRect.Y));
-            Vector2 bottomRight = cam.WorldToScreen(new Vector2(worldRect.Right, worldRect.Bottom));
+            Vector2 bottomRight = cam.WorldToScreen(new Vector2(worldRect.Right, worldRect.Y - worldRect.Height));
             int x = (int)MathF.Min(topLeft.X, bottomRight.X);
             int y = (int)MathF.Min(topLeft.Y, bottomRight.Y);
             int w = Math.Max(8, (int)MathF.Abs(bottomRight.X - topLeft.X));

@@ -50,9 +50,9 @@ namespace XenoEnergistics.UI
 
         public void Build(GUIFrame rootFrame)
         {
-            rootFrame.ClearChildren();
+            XeUiChromeHelper.ClearContentPreservingDragHandle(rootFrame);
 
-            var outer = new GUILayoutGroup(new RectTransform(new Vector2(0.94f, 0.92f), rootFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopCenter)
+            var outer = new GUILayoutGroup(new RectTransform(new Vector2(0.94f, 0.895f), rootFrame.RectTransform, Anchor.BottomCenter) { RelativeOffset = new Vector2(0f, 0.025f) }, isHorizontal: false, Anchor.TopCenter)
             {
                 Stretch = true,
                 RelativeSpacing = 0.018f

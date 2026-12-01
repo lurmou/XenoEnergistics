@@ -31,7 +31,7 @@
   <xe.ui.sort.count>Sort: Count</xe.ui.sort.count>
   <xe.ui.sort.name>Sort: Name</xe.ui.sort.name>
   <xe.ui.deposittray>Deposit Tray</xe.ui.deposittray>
-  <xe.ui.depositheld>Deposit Held Item</xe.ui.depositheld>
+  <xe.ui.depositheld>Deposit Held Items</xe.ui.depositheld>
   <xe.ui.quickdeposit>Quick Deposit</xe.ui.quickdeposit>
   <xe.ui.usable>Usable</xe.ui.usable>
   <xe.ui.degraded>Degraded</xe.ui.degraded>
@@ -54,7 +54,7 @@
   <xe.bus.linkedcabinets>Linked Cabinets</xe.bus.linkedcabinets>
 
   <xe.linker.selectbus>Click a storage bus to select it, then click a container to link or unlink.</xe.linker.selectbus>
-  <xe.linker.selected>Selected Bus #%1</xe.linker.selected>
+  <xe.linker.selected>Selected Bus</xe.linker.selected>
 
   <xe.msg.extracted>Extracted %1 item(s)</xe.msg.extracted>
   <xe.msg.deposited>Deposited %1 item(s)</xe.msg.deposited>
@@ -100,7 +100,7 @@
   <xe.ui.view.grid>Grid</xe.ui.view.grid>
   <xe.ui.view.list>List</xe.ui.view.list>
   <xe.ui.dropdeposit>Drop to Deposit (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>LClick: x1/Craft | RClick/Shift: Stack | MClick/Alt: Craft/Pin | Ctrl+RClick: Pin | Shift+Wheel: x1 | Ctrl+LClick: Locate</xe.ui.gridhint>
+  <xe.ui.gridhint>LMB: x1/Craft  RMB/Shift+LMB: Stack  Alt+LMB: Craft  Alt+RMB: Locate  Shift+RMB / P: Pin  Shift+Wheel: x1</xe.ui.gridhint>
   <xe.ui.locate>Locate</xe.ui.locate>
   <xe.ui.refresh>Refresh</xe.ui.refresh>
   <xe.ui.virtualcabs>Auto-Mounted Ship Cabinets</xe.ui.virtualcabs>
@@ -277,10 +277,8 @@
   <xe.ui.searchtip>AE2 Search: space=AND | |=OR | #tag | $description | *id | RClick to clear</xe.ui.searchtip>
   <xe.craft.qtytip>Supports math (e.g. 4*6) and =N (craft missing up to N total stock); press Enter to queue</xe.craft.qtytip>
 
-  <entityname.xe_power_hub>XE Wireless Power Hub</entityname.xe_power_hub>
-  <entitydescription.xe_power_hub>Wall-mounted wireless power relay &amp; coupler. Connect one power wire or place near / link to a Supercapacitor or Battery to wirelessly power all unwired XE hardware on the submarine (reserves 15% charge, and acts as UPS backup when wired).</entitydescription.xe_power_hub>
-  <xe.linker.selectpowerhub>Click Power Hub, then click a Supercapacitor/Battery to couple or decouple</xe.linker.selectpowerhub>
-  <xe.msg.powerhubselected>Selected Power Hub; click a Supercapacitor or Battery</xe.msg.powerhubselected>
+  <xe.linker.selectpowerhub>Click Logistics Controller, then click a Supercapacitor/Battery or device to link wirelessly</xe.linker.selectpowerhub>
+  <xe.msg.powerhubselected>Selected Controller; click a Supercapacitor/Battery to couple or click a consumer</xe.msg.powerhubselected>
   <xe.ui.linker.cancouple>Click to couple power</xe.ui.linker.cancouple>
   <xe.ui.linker.alreadycoupled>Coupled (Click to decouple)</xe.ui.linker.alreadycoupled>
 
@@ -369,7 +367,7 @@
   <xe.display.cm.history>Stock Curve</xe.display.cm.history>
   <xe.display.cm.throughput>Flow /min</xe.display.cm.throughput>
 
-  <xe.display.machine.autoreactor>Auto Primary Reactor (#0)</xe.display.machine.autoreactor>
+  <xe.display.machine.autoreactor>Auto Primary Reactor</xe.display.machine.autoreactor>
   <xe.display.machine.missing>Not Found</xe.display.machine.missing>
   <xe.display.machine.overheat>Overheat</xe.display.machine.overheat>
   <xe.display.machine.stopped>Stopped</xe.display.machine.stopped>
@@ -427,7 +425,7 @@
   <entityname.xe_relocator>XE Structural Relocator</entityname.xe_relocator>
   <entitydescription.xe_relocator>Zero-override submarine refit tool. Packs empty, unwired vanilla cabinets, ammo racks, diving lockers, junction boxes, and relays into portable crates for relocation or recycling without modifying vanilla XMLs.</entitydescription.xe_relocator>
   <entityname.xe_packed_fixture>XE Packed Ship Fixture</entityname.xe_packed_fixture>
-  <entitydescription.xe_packed_fixture>Contains a packed vanilla wall cabinet or electrical fixture with preserved condition, quality, and flip state. Hold Aim and Left-Click inside a player sub to deploy on a wall, Right-Click to flip, or Deconstruct to recycle steel.</entitydescription.xe_packed_fixture>
+  <entitydescription.xe_packed_fixture>Contains a packed vanilla wall cabinet or electrical fixture with preserved condition, quality, and flip state. Hold Aim and Left-Click inside a player sub to deploy on a wall, press R to flip, or Deconstruct to recycle steel.</entitydescription.xe_packed_fixture>
 
   <xe.wpower.tier.critical>CRIT</xe.wpower.tier.critical>
   <xe.wpower.tier.standard>STD</xe.wpower.tier.standard>
@@ -442,7 +440,7 @@
   <xe.wpower.msg.subenrolled>Enrolled %1 submarine devices into XE wireless power</xe.wpower.msg.subenrolled>
   <xe.wpower.msg.cleared>Unenrolled %1 devices from XE wireless power</xe.wpower.msg.cleared>
   <xe.wpower.shedding>SHEDDING</xe.wpower.shedding>
-  <xe.wpower.summary>Wireless Grid: %1 dev | %2 kW | V(C/S/L): %3</xe.wpower.summary>
+  <xe.wpower.summary>Wireless: %1 dev · %2 kW · %3</xe.wpower.summary>
   <xe.wpower.enrollsub>Enroll Whole Sub</xe.wpower.enrollsub>
   <xe.wpower.unenrollall>Clear All</xe.wpower.unenrollall>
 
@@ -450,7 +448,10 @@
   <xe.relocator.notempty>Empty the container before packing</xe.relocator.notempty>
   <xe.relocator.haswires>Disconnect all wires before packing</xe.relocator.haswires>
   <xe.relocator.outsidehull>Must be placed inside your player submarine hull</xe.relocator.outsidehull>
-  <xe.relocator.deploy.hint>%1 | Aim+LMB: Place on Wall | RMB: Flip</xe.relocator.deploy.hint>
+  <xe.relocator.blockedwall>Blocked by submarine hull wall/platform</xe.relocator.blockedwall>
+  <xe.relocator.blockeditem>Overlaps existing functional fixture</xe.relocator.blockeditem>
+  <xe.relocator.blockeditem.hint>%1 (Overlaps: %2)</xe.relocator.blockeditem.hint>
+  <xe.relocator.deploy.hint>%1 | Aim+LMB: Place on Wall | R: Flip</xe.relocator.deploy.hint>
   <xe.relocator.deploy.invalid>%1 (Move inside player sub &amp; within reach)</xe.relocator.deploy.invalid>
   <xe.relocator.msg.packed>Packed 1 ship fixture into crate</xe.relocator.msg.packed>
   <xe.relocator.msg.deployed>Deployed ship fixture onto wall</xe.relocator.msg.deployed>
@@ -469,16 +470,100 @@
   <xe.relocator.vacuumpartial>ME storage or matching buses full; items remain inside</xe.relocator.vacuumpartial>
   <xe.relocator.msg.vacuumpacked>Vacuumed %1 items into ME and packed fixture</xe.relocator.msg.vacuumpacked>
 
-  <xe.header.energy>Energy:%1%% %2kW</xe.header.energy>
+  <xe.header.energy>Energy:%1% %2kW</xe.header.energy>
   <xe.header.energyempty>Energy: No Cells</xe.header.energyempty>
   <xe.power.matrix>XE Energy Matrix</xe.power.matrix>
+  <xe.power.matrix.discharging>Discharging %1 kW · empty in ~%2</xe.power.matrix.discharging>
+  <xe.power.matrix.charging>Charging %1 kW · full in ~%2</xe.power.matrix.charging>
+  <xe.power.matrix.full>Fully charged</xe.power.matrix.full>
+  <xe.power.matrix.balanced>Balanced</xe.power.matrix.balanced>
+  <xe.power.dur.ms>%1m %2s</xe.power.dur.ms>
+  <xe.power.dur.s>%1s</xe.power.dur.s>
+  <xe.power.health.empty>No Devices</xe.power.health.empty>
+  <xe.power.health.healthy>Power Healthy</xe.power.health.healthy>
+  <xe.power.health.shedding>Overload Shedding</xe.power.health.shedding>
+  <xe.power.health.offline>Power Offline</xe.power.health.offline>
+  <xe.power.health.silent>Silent Running</xe.power.health.silent>
+  <xe.power.health.criticalonly>Critical Only</xe.power.health.criticalonly>
+  <xe.power.health.tip>Live Power Delivery by Priority Tier:\nCritical: %1% · Standard: %2% · Low: %3%</xe.power.health.tip>
   <xe.power.trend.title>90s Power &amp; Energy Trend</xe.power.trend.title>
-  <xe.power.trend.legend>Green:Charge%%  Gold:Reactor kW  Cyan:Wireless kW  Amber:Reserve</xe.power.trend.legend>
+  <xe.power.trend.legend>Green:Charge%  Gold:Supply kW  Cyan:Wireless kW  Pink Dash:Reserve</xe.power.trend.legend>
+  <xe.power.trend.reserveline>Floor %1%</xe.power.trend.reserveline>
   <xe.power.trend.empty>Collecting power telemetry...</xe.power.trend.empty>
-  <xe.power.nohub>No XE Power Hub installed on this submarine</xe.power.nohub>
+  <xe.power.nohub>No online XE Logistics Controller detected on this submarine</xe.power.nohub>
   <xe.power.nocontroller>No XE Logistics Controller detected on this submarine</xe.power.nocontroller>
-  <xe.power.ups.active>UPS ACTIVE (%1%%)</xe.power.ups.active>
-  <xe.power.ups.ready>UPS Ready (%1%%)</xe.power.ups.ready>
+  <xe.power.ups.active>UPS ACTIVE (%1%)</xe.power.ups.active>
+  <xe.power.ups.ready>UPS Ready (%1%)</xe.power.ups.ready>
   <xe.power.ups.none>No UPS Battery</xe.power.ups.none>
   <xe.power.filter.all>All</xe.power.filter.all>
+
+  <xe.power.cellcount>%1 Cell(s)</xe.power.cellcount>
+  <xe.power.reactorline>Reactor Supply: %1 kW</xe.power.reactorline>
+  <xe.power.dockedline>Grid/Shore: %1 kW</xe.power.dockedline>
+  <xe.power.wirelesscap>Wireless: %1 / %2 kW</xe.power.wirelesscap>
+  <xe.power.dev.wiredpending>Wired (Unplug)</xe.power.dev.wiredpending>
+  <xe.power.dev.wiredpending.tip>Still wired to ship grid; unplug its power_in wire to hand power over to wireless grid.</xe.power.dev.wiredpending.tip>
+  <xe.power.dev.standby>Standby</xe.power.dev.standby>
+  <xe.power.status.surplus>Surplus Power</xe.power.status.surplus>
+  <xe.power.status.discharging>Matrix Assisting</xe.power.status.discharging>
+  <xe.power.status.shedding>Wireless Shedding</xe.power.status.shedding>
+  <xe.power.status.shore>Shore Power</xe.power.status.shore>
+  <xe.power.matrix.nocells>No drive containing XE Energy Cells found in network</xe.power.matrix.nocells>
+  <xe.perm.btn>Permissions</xe.perm.btn>
+  <xe.perm.all>Everyone (Open)</xe.perm.all>
+  <xe.perm.apply>Apply</xe.perm.apply>
+  <xe.perm.close>Close</xe.perm.close>
+  <xe.perm.jobs>By Job:</xe.perm.jobs>
+  <xe.perm.crew>Active Crew:</xe.perm.crew>
+  <xe.perm.custom>Custom ID Tags (comma CSV):</xe.perm.custom>
+  <xe.perm.summary.all>All Crew</xe.perm.summary.all>
+  <xe.bus.quicktags>Quick Categories:</xe.bus.quicktags>
+  <xe.cat.medical>Medical</xe.cat.medical>
+  <xe.cat.ammobox>Ammo</xe.cat.ammobox>
+  <xe.cat.fuel>Fuel</xe.cat.fuel>
+  <xe.cat.material>Material</xe.cat.material>
+  <xe.cat.diving>Diving</xe.cat.diving>
+  <xe.cat.weapon>Weapon</xe.cat.weapon>
+  <xe.cat.tool>Tool</xe.cat.tool>
+  <xe.cat.electrical>Electrical</xe.cat.electrical>
+  <xe.minimap.title>Submarine Spatial Radar (Click to highlight, Hold Locate to pan)</xe.minimap.title>
+  <xe.minimap.empty>No submarine hull layout detected</xe.minimap.empty>
+  <xe.locate.holdpan>Viewing: %1 (Release LMB to return)</xe.locate.holdpan>
+
+  <xe.tip.depositheld>Deposit item(s) held in both hands directly into ME network</xe.tip.depositheld>
+  <xe.tip.quickdeposit>Deposit all eligible items from your inventory and backpack</xe.tip.quickdeposit>
+  <xe.tip.viewmode>Toggle between grid icon view and detailed list view</xe.tip.viewmode>
+  <xe.tip.contentfilter>Cycle content filter: All+Craft / Stored Only / Craftable Only</xe.tip.contentfilter>
+  <xe.tip.statusfilter>Filter condition: All / Usable / Degraded</xe.tip.statusfilter>
+  <xe.tip.sortmode>Cycle sort mode: Count / Name</xe.tip.sortmode>
+  <xe.tip.freezelayout>Lock grid slot order while extracting (holding Shift also freezes temporarily)</xe.tip.freezelayout>
+  <xe.tip.locate>Click to mark &amp; view target; HOLD LMB to temporarily pan camera</xe.tip.locate>
+  <xe.tip.matrix>Total Energy Matrix capacity and net flow (W*min = Watt-minutes). Charges from reactor surplus and assists loads based on the selected hub mode.</xe.tip.matrix>
+  <xe.tip.powermode.onlyxe>XE Only: charge from grid surplus and power XE systems only, never back-feed reactor grid</xe.tip.powermode.onlyxe>
+  <xe.tip.powermode.peakshave>Peak-Shave: charge on grid surplus and assist load spikes from Matrix cells down to Reserve %</xe.tip.powermode.peakshave>
+  <xe.tip.powermode.emergency>Full Backup: ignore reserve floor and discharge maximum backup power during blackouts</xe.tip.powermode.emergency>
+  <xe.tip.reserve>Minimum energy % kept reserved in Peak-Shave mode</xe.tip.reserve>
+  <xe.tip.chargecap>Max charging rate % drawn for Energy Matrix / coupled power container</xe.tip.chargecap>
+  <xe.tip.restartdelay>Delay seconds before critical wireless loads spin back up after blackout recovery</xe.tip.restartdelay>
+  <xe.tip.perms>Select jobs or specific crew members allowed to manage core settings and queue crafting</xe.tip.perms>
+  <xe.tip.profile.normal>Normal: full regulated wireless power across Critical, Standard, and Low tiers</xe.tip.profile.normal>
+  <xe.tip.profile.silent>Silent: cuts Low-priority wireless devices to save power</xe.tip.profile.silent>
+  <xe.tip.profile.combat>Combat: prioritizes combat equipment at Critical tier</xe.tip.profile.combat>
+  <xe.tip.profile.eco>Emergency: powers Critical tier only, shedding Standard and Low devices</xe.tip.profile.eco>
+  <xe.tip.enrollall>Auto-enroll all eligible electrical consumers on this submarine</xe.tip.enrollall>
+  <xe.tip.removeall>Remove all devices from wireless power management</xe.tip.removeall>
+  <xe.tip.busrole>Cycle bus role: Storage / Auto-Sort Buffer / Restock Output</xe.tip.busrole>
+  <xe.tip.busaccess>Cycle access mode: RW / RO / WO</xe.tip.busaccess>
+  <xe.tip.busautozone>Scan items currently stored in linked containers and auto-generate Allow tags</xe.tip.busautozone>
+
+  <xe.display.world.title>XE MONITOR</xe.display.world.title>
+  <xe.display.energy.label>Matrix</xe.display.energy.label>
+  <xe.display.energy.peak>PEAK</xe.display.energy.peak>
+  <xe.display.energy.chg>CHG</xe.display.energy.chg>
+  <xe.display.energy.dis>DIS</xe.display.energy.dis>
+  <xe.display.mode.bar>Bar</xe.display.mode.bar>
+  <xe.display.mode.del>Del</xe.display.mode.del>
+  <xe.display.mode.warn>Warn</xe.display.mode.warn>
+  <xe.display.canvas.blocked>Blocked: insufficient grid space or overlaps another widget</xe.display.canvas.blocked>
+  <xe.display.canvas.hint>Drag widget to move/swap · Drag bottom-right corner to resize · Drop below to stage</xe.display.canvas.hint>
 </infotexts>

@@ -278,11 +278,11 @@ namespace XenoEnergistics.Net
                 });
             }
 
-            var powerHubs = XenoEnergistics.Network.XeNodeRegistry.GetPowerHubs();
+            var powerHubs = XenoEnergistics.Network.XeNodeRegistry.GetControllers();
             for (int i = 0; i < powerHubs.Count; i++)
             {
                 var h = powerHubs[i];
-                if (h != null && !h.Removed && h.ParentInventory == null && h.GetComponent<XePowerHubComponent>() is { } hc)
+                if (h != null && !h.Removed && h.ParentInventory == null && h.GetComponent<XeControllerComponent>() is { } hc)
                 {
                     gameNetwork.SendToClient(client, XeNetHeader.PowerHubModeSync, new XeNetPowerHubModeSync
                     {
@@ -869,7 +869,8 @@ namespace XenoEnergistics.Net
                 Tier2DemandWatts = snap.Tier2DemandWatts,
                 ActiveProfile = (byte)snap.ActiveProfile,
                 Ema5sDemandWatts = snap.Ema5sDemandWatts,
-                Ema30sDemandWatts = snap.Ema30sDemandWatts
+                Ema30sDemandWatts = snap.Ema30sDemandWatts,
+                WirelessCapacityWatts = snap.WirelessCapacityWatts
             };
         }
 
