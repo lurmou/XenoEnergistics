@@ -1,0 +1,217 @@
+#if CLIENT
+using System;
+using Barotrauma;
+using Barotrauma.Plugins;
+using XenoEnergistics;
+using XenoEnergistics.Core;
+using XenoEnergistics.Protocol;
+using XenoEnergistics.Rendering;
+using XenoEnergistics.UI;
+
+namespace Barotrauma.Items.Components
+{
+    /// <summary>
+    /// Client-only GUI lifecycle for XeTerminalComponent.
+    /// </summary>
+    public partial class XeTerminalComponent
+    {
+        private static IGameScreen? cachedGameScreen;
+
+        private XeTerminalUiBuilder? uiBuilder;
+        private Identifier resolutionEventId;
+        private bool eventsSubscribed;
+
+        private static IGameScreen? GameScreen
+        {
+            get
+            {
+                if (cachedGameScreen == null)
+                {
+                    try
+                    {
+                        cachedGameScreen = PluginServiceProvider.GetService<IGameScreen>();
+                    }
+                    catch
+                    {
+                        cachedGameScreen = null;
+                    }
+                }
+                return cachedGameScreen;
+            }
+        }
+
+        public override bool RecreateGUIOnResolutionChange => true;
+
+        protected override bool ShouldDrawHUDComponentSpecific(Character character)
+        {
+            if (!IsWireless)
+            {
+                return base.ShouldDrawHUDComponentSpecific(character);
+            }
+
+            if (character == null || character.IsIncapacitated)
+            {
+                return false;
+            }
+
+            if (!character.HasEquippedItem(item) && !XeWirelessHotkeyController.IsHotkeyPinned(item.ID))
+            {
+                return false;
+            }
+
+            // Hide handheld overlay when player interacts with another wall machine/cabinet.
+            return character.SelectedItem == null || character.SelectedItem == item;
+        }
+
+        partial void OnClientInit()
+        {
+            if (GuiFrame != null)
+            {
+                CreateGUI();
+            }
+        }
+
+        protected override void CreateGUI()
+        {
+            if (GuiFrame == null)
+            {
+                return;
+            }
+
+            if (resolutionEventId.IsEmpty)
+            {
+                resolutionEventId = $"xe_terminal_res_{item.ID}".ToIdentifier();
+            }
+
+            uiBuilder ??= new XeTerminalUiBuilder(item.ID, TerminalViewModel.Instance);
+            uiBuilder.Build(GuiFrame, DepositTray);
+
+            if (!eventsSubscribed)
+            {
+                XeCommandBus.OnCommandFeedback += OnTerminalFeedback;
+                XeCommandBus.OnGridDirectoryReady += OnGridDirectoryReady;
+                XeCommandBus.OnLocateResult += OnLocateResultReceived;
+                XeCommandBus.OnAutomationStateReady += OnAutomationStateReady;
+                eventsSubscribed = true;
+            }
+
+            GameScreen?.RegisterResolutionChangeEvent(resolutionEventId, HandleResolutionChanged);
+        }
+
+        public override void AddToGUIUpdateList(int order = 0)
+        {
+            base.AddToGUIUpdateList(order);
+        }
+
+        public override void UpdateHUDComponentSpecific(Character character, float deltaTime, Camera cam)
+        {
+            if (character == Character.Controlled)
+            {
+                if (TerminalViewModel.Instance.ActiveTerminalId != item.ID)
+                {
+                    ushort prevId = TerminalViewModel.Instance.ActiveTerminalId;
+                    if (prevId != 0)
+                    {
+                        XeCommandBus.SetTerminalViewing(prevId, false);
+                    }
+                    TerminalViewModel.Instance.SetActiveTerminal(item.ID);
+                    XeCommandBus.SetTerminalViewing(item.ID, true);
+                }
+
+                if (Authority.IsServerAuthority)
+                {
+                    TerminalViewModel.Instance.RefreshFromLocalAuthority(item.ID);
+                }
+            }
+
+            uiBuilder?.Refresh();
+        }
+
+        partial void OnClientRemoved()
+        {
+            if (!resolutionEventId.IsEmpty)
+            {
+                GameScreen?.DeregisterResolutionChangeEvent(resolutionEventId);
+                resolutionEventId = Identifier.Empty;
+            }
+
+            if (eventsSubscribed)
+            {
+                XeCommandBus.OnCommandFeedback -= OnTerminalFeedback;
+                XeCommandBus.OnGridDirectoryReady -= OnGridDirectoryReady;
+                XeCommandBus.OnLocateResult -= OnLocateResultReceived;
+                XeCommandBus.OnAutomationStateReady -= OnAutomationStateReady;
+                eventsSubscribed = false;
+            }
+
+            if (TerminalViewModel.Instance.ActiveTerminalId == item.ID)
+            {
+                XeDragDropBridge.Clear();
+                XeCommandBus.SetTerminalViewing(item.ID, false);
+                TerminalViewModel.Instance.ClearActiveTerminal(item.ID);
+            }
+
+            uiBuilder = null;
+        }
+
+        private void HandleResolutionChanged()
+        {
+            if (GuiFrame != null && uiBuilder != null)
+            {
+                uiBuilder.Build(GuiFrame, DepositTray);
+            }
+        }
+
+        private void OnTerminalFeedback(ushort entityId, XeCommandResult result)
+        {
+            if (entityId != item.ID)
+            {
+                return;
+            }
+            TerminalViewModel.Instance.SetFeedback(entityId, result);
+            uiBuilder?.Refresh();
+        }
+
+        private void OnGridDirectoryReady(XeNetGridDirectorySync directory)
+        {
+            if (directory.TerminalId != item.ID)
+            {
+                return;
+            }
+            uiBuilder?.ApplyGridDirectory(directory);
+        }
+
+        private void OnAutomationStateReady(XeNetAutomationStateSync state)
+        {
+            if (state.TerminalId != item.ID)
+            {
+                return;
+            }
+            uiBuilder?.ApplyAutomationState(state);
+        }
+
+        private void OnLocateResultReceived(XeNetLocateResult result)
+        {
+            if (result.TerminalId != item.ID)
+            {
+                return;
+            }
+
+            if (result.TargetEntityIds == null || result.TargetEntityIds.Length == 0)
+            {
+                TerminalViewModel.Instance.SetFeedback(
+                    item.ID,
+                    XeCommandResult.Fail(XeResultCode.ItemNotFound, "xe.msg.locatenotfound"));
+            }
+            else
+            {
+                XeCabinetLocatorOverlay.Highlight(result.TargetEntityIds, result.Label);
+                TerminalViewModel.Instance.SetFeedback(
+                    item.ID,
+                    XeCommandResult.Ok(result.TargetEntityIds.Length, "xe.msg.located"));
+            }
+            uiBuilder?.Refresh();
+        }
+    }
+}
+#endif

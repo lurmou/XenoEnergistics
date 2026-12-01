@@ -4,7 +4,7 @@ using System.Linq;
 using Barotrauma;
 using Barotrauma.Items.Components;
 
-namespace ELN.Storage
+namespace XenoEnergistics.Storage
 {
     public sealed class AutoZoneItemSample
     {

@@ -1,6 +1,6 @@
 using Barotrauma;
 
-namespace ELN
+namespace XenoEnergistics
 {
     /// <summary>
     /// Centralizes singleplayer/multiplayer authority checks across Client and DedicatedServer builds.

@@ -2,19 +2,19 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Barotrauma;
-using ELN.Core;
-using ELN.Storage;
+using XenoEnergistics.Core;
+using XenoEnergistics.Storage;
 using Xunit;
 
-namespace ELN.Tests.Storage
+namespace XenoEnergistics.Tests.Storage
 {
     public sealed class VirtualCellTests
     {
         [Fact]
         public void VirtualCellStore_EnforcesAe2BytesAnd63TypeLimits()
         {
-            var cell1k = new ElnVirtualCellStore(maxBytes: 1024, maxTypes: 63, bytesPerType: 8);
-            var steel = new ElnItemKey(new Identifier("steel"), 0);
+            var cell1k = new XeVirtualCellStore(maxBytes: 1024, maxTypes: 63, bytesPerType: 8);
+            var steel = new XeItemKey(new Identifier("steel"), 0);
 
             // 1 type overhead = 8 bytes => remaining 1016 items fit
             Assert.True(cell1k.TryInsert(steel, 100f, 1016));
@@ -23,21 +23,21 @@ namespace ELN.Tests.Storage
             Assert.False(cell1k.CanInsert(steel, 1));
 
             // Multi-type cap: 63 types * 8 = 504 overhead + 63 items = 567 bytes; 64th type rejected
-            var cellTypes = new ElnVirtualCellStore(maxBytes: 4096, maxTypes: 63, bytesPerType: 8);
+            var cellTypes = new XeVirtualCellStore(maxBytes: 4096, maxTypes: 63, bytesPerType: 8);
             for (int i = 0; i < 63; i++)
             {
-                Assert.True(cellTypes.TryInsert(new ElnItemKey(new Identifier($"item_{i}"), 0), 100f, 1));
+                Assert.True(cellTypes.TryInsert(new XeItemKey(new Identifier($"item_{i}"), 0), 100f, 1));
             }
             Assert.Equal(63, cellTypes.UsedTypes);
             Assert.Equal(63 * 8 + 63, cellTypes.UsedBytes);
-            Assert.False(cellTypes.CanInsert(new ElnItemKey(new Identifier("item_64"), 0), 1));
+            Assert.False(cellTypes.CanInsert(new XeItemKey(new Identifier("item_64"), 0), 1));
         }
 
         [Fact]
         public void VirtualCellStore_ExtractsUsableHighestConditionFirst_AndReclaimsTypeBytes()
         {
-            var cell = new ElnVirtualCellStore(maxBytes: 1024, maxTypes: 63, bytesPerType: 8);
-            var tank = new ElnItemKey(new Identifier("oxygentank"), 0);
+            var cell = new XeVirtualCellStore(maxBytes: 1024, maxTypes: 63, bytesPerType: 8);
+            var tank = new XeItemKey(new Identifier("oxygentank"), 0);
 
             Assert.True(cell.TryInsert(tank, 10f, 1));  // degraded
             Assert.True(cell.TryInsert(tank, 65f, 1));  // usable lower
@@ -64,10 +64,10 @@ namespace ELN.Tests.Storage
         [Fact]
         public void VirtualCellStore_SerializeDeserialize_RoundtripsLosslessly()
         {
-            var cell = new ElnVirtualCellStore(maxBytes: 4096, maxTypes: 63, bytesPerType: 32);
-            var steelQ0 = new ElnItemKey(new Identifier("steel"), 0);
-            var steelQ2 = new ElnItemKey(new Identifier("steel"), 2);
-            var bandage = new ElnItemKey(new Identifier("bandage"), 1);
+            var cell = new XeVirtualCellStore(maxBytes: 4096, maxTypes: 63, bytesPerType: 32);
+            var steelQ0 = new XeItemKey(new Identifier("steel"), 0);
+            var steelQ2 = new XeItemKey(new Identifier("steel"), 2);
+            var bandage = new XeItemKey(new Identifier("bandage"), 1);
 
             Assert.True(cell.TryInsert(steelQ0, 100f, 12));
             Assert.True(cell.TryInsert(steelQ2, 47.5f, 3));
@@ -76,7 +76,7 @@ namespace ELN.Tests.Storage
             string payload = cell.Serialize();
             Assert.StartsWith("v1;", payload);
 
-            var restored = new ElnVirtualCellStore(maxBytes: 4096, maxTypes: 63, bytesPerType: 32);
+            var restored = new XeVirtualCellStore(maxBytes: 4096, maxTypes: 63, bytesPerType: 32);
             restored.Deserialize(payload);
 
             Assert.Equal(cell.UsedTypes, restored.UsedTypes);
@@ -96,7 +96,7 @@ namespace ELN.Tests.Storage
         public void ContainerAccounting_CombinesPhysicalCabinetsAndVirtualCellsWithoutMixingSlotsAndBytes()
         {
             var accounting = new ContainerAccounting();
-            var steel = new ElnItemKey(new Identifier("steel"), 0);
+            var steel = new XeItemKey(new Identifier("steel"), 0);
 
             // Physical cabinet: 2/12 slots, 10 usable steel
             accounting.UpdateContainer(new ContainerSnapshot(
@@ -107,7 +107,7 @@ namespace ELN.Tests.Storage
                 items: Enumerable.Range(0, 10).Select(_ => new ItemSnapshot(steel, 100f, 8)).ToArray()));
 
             // Virtual cell: 0 slots, 108/1024 bytes, 100 usable steel via Count
-            var store = new ElnVirtualCellStore(1024, 63, 8);
+            var store = new XeVirtualCellStore(1024, 63, 8);
             Assert.True(store.TryInsert(steel, 100f, 100));
             accounting.UpdateContainer(new ContainerSnapshot(
                 containerId: 200,
@@ -141,14 +141,14 @@ namespace ELN.Tests.Storage
         [Fact]
         public void VirtualCellStore_CollectAllKeys_ReturnsAllStoredKeys()
         {
-            var store = new ElnVirtualCellStore(1024, 63, 8);
-            var steel = new ElnItemKey(new Identifier("steel"), 0);
-            var copper = new ElnItemKey(new Identifier("copper"), 1);
+            var store = new XeVirtualCellStore(1024, 63, 8);
+            var steel = new XeItemKey(new Identifier("steel"), 0);
+            var copper = new XeItemKey(new Identifier("copper"), 1);
 
             Assert.True(store.TryInsert(steel, 100f, 3));
             Assert.True(store.TryInsert(copper, 50f, 2));
 
-            var keys = new List<ElnItemKey>();
+            var keys = new List<XeItemKey>();
             store.CollectAllKeys(keys);
 
             Assert.Equal(2, keys.Count);
@@ -159,14 +159,14 @@ namespace ELN.Tests.Storage
         [Fact]
         public void VirtualCellStore_MixedL1AndL2Vault_EnforcesRegularCostAndRoundtripsV2()
         {
-            var store = new ElnVirtualCellStore(maxBytes: 1024, maxTypes: 63, bytesPerType: 8, isArmoryCell: false);
-            var steel = new ElnItemKey(new Identifier("steel"), 0);
-            var suit = new ElnItemKey(new Identifier("divingsuit"), 1);
+            var store = new XeVirtualCellStore(maxBytes: 1024, maxTypes: 63, bytesPerType: 8, isArmoryCell: false);
+            var steel = new XeItemKey(new Identifier("steel"), 0);
+            var suit = new XeItemKey(new Identifier("divingsuit"), 1);
 
             Assert.True(store.TryInsert(steel, 100f, 10)); // 8 + 10 = 18B, 1 type
 
             // Regular cell vault cost: 16 + subItemCount * 8 = 16 + 16 = 32B, +1 type
-            var rec = new ElnVaultRecord(suit, 85f, subItemCount: 2, payloadBase64: "AQIDBAUG");
+            var rec = new XeVaultRecord(suit, 85f, subItemCount: 2, payloadBase64: "AQIDBAUG");
             Assert.True(store.TryInsertVault(rec));
 
             Assert.Equal(2, store.UsedTypes);
@@ -178,7 +178,7 @@ namespace ELN.Tests.Storage
             string serialized = store.Serialize();
             Assert.StartsWith("v2;", serialized);
 
-            var restored = new ElnVirtualCellStore(maxBytes: 1024, maxTypes: 63, bytesPerType: 8, isArmoryCell: false);
+            var restored = new XeVirtualCellStore(maxBytes: 1024, maxTypes: 63, bytesPerType: 8, isArmoryCell: false);
             restored.Deserialize(serialized);
 
             Assert.Equal(2, restored.UsedTypes);
@@ -195,16 +195,16 @@ namespace ELN.Tests.Storage
         [Fact]
         public void VirtualCellStore_ArmoryCell_SupportsHighDensityL2AndRejectsL1Bulk()
         {
-            var armory = new ElnVirtualCellStore(maxBytes: 4096, maxTypes: 512, bytesPerType: 1, isArmoryCell: true);
+            var armory = new XeVirtualCellStore(maxBytes: 4096, maxTypes: 512, bytesPerType: 1, isArmoryCell: true);
 
             // L1 bulk items are rejected so Armory Cells stay clean for L2 stateful gear
-            Assert.False(armory.CanInsert(new ElnItemKey(new Identifier("steel"), 0), 1));
+            Assert.False(armory.CanInsert(new XeItemKey(new Identifier("steel"), 0), 1));
 
             // Supports well over 63 distinct L2 types (e.g. 80 distinct items at 4 + 1*2 = 6 bytes each)
             for (int i = 0; i < 80; i++)
             {
-                var key = new ElnItemKey(new Identifier($"gear_{i}"), 0);
-                Assert.True(armory.TryInsertVault(new ElnVaultRecord(key, 100f, subItemCount: 1, payloadBase64: "AAAA")));
+                var key = new XeItemKey(new Identifier($"gear_{i}"), 0);
+                Assert.True(armory.TryInsertVault(new XeVaultRecord(key, 100f, subItemCount: 1, payloadBase64: "AAAA")));
             }
 
             Assert.Equal(80, armory.UsedTypes);
@@ -212,9 +212,9 @@ namespace ELN.Tests.Storage
             Assert.Equal(80 * 6, armory.UsedBytes);
 
             // Multiple instances of the same key prioritize usable highest condition first
-            var suit = new ElnItemKey(new Identifier("divingsuit"), 0);
-            Assert.True(armory.TryInsertVault(new ElnVaultRecord(suit, 10f, subItemCount: 1, payloadBase64: "BAD")));
-            Assert.True(armory.TryInsertVault(new ElnVaultRecord(suit, 95f, subItemCount: 1, payloadBase64: "GOOD")));
+            var suit = new XeItemKey(new Identifier("divingsuit"), 0);
+            Assert.True(armory.TryInsertVault(new XeVaultRecord(suit, 10f, subItemCount: 1, payloadBase64: "BAD")));
+            Assert.True(armory.TryInsertVault(new XeVaultRecord(suit, 95f, subItemCount: 1, payloadBase64: "GOOD")));
 
             var peeked = armory.PeekVaultExtractOrder(suit);
             Assert.Equal(2, peeked.Count);

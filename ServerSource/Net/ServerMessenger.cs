@@ -6,11 +6,11 @@ using Barotrauma;
 using Barotrauma.Items.Components;
 using Barotrauma.Networking;
 using Barotrauma.Plugins;
-using ELN.Core;
-using ELN.Display;
-using ELN.Protocol;
+using XenoEnergistics.Core;
+using XenoEnergistics.Display;
+using XenoEnergistics.Protocol;
 
-namespace ELN.Net
+namespace XenoEnergistics.Net
 {
     /// <summary>
     /// Server-side authoritative network dispatcher and mid-round link synchronizer.
@@ -35,31 +35,31 @@ namespace ELN.Net
             gameNetwork = network;
             hookService = hooks;
 
-            network.RegisterHandler<ElnNetHeader, ElnNetTerminalInterest>(ElnNetHeader.TerminalInterest, OnTerminalInterest);
-            network.RegisterHandler<ElnNetHeader, ElnNetTerminalAction>(ElnNetHeader.TerminalAction, OnTerminalAction);
-            network.RegisterHandler<ElnNetHeader, ElnNetBusConfigUpdate>(ElnNetHeader.BusConfigUpdate, OnBusConfigUpdate);
-            network.RegisterHandler<ElnNetHeader, ElnNetBusAutoZone>(ElnNetHeader.BusAutoZone, OnBusAutoZone);
-            network.RegisterHandler<ElnNetHeader, ElnNetLinkAction>(ElnNetHeader.LinkAction, OnLinkAction);
-            network.RegisterHandler<ElnNetHeader, ElnNetGridDirectoryRequest>(ElnNetHeader.GridDirectoryRequest, OnGridDirectoryRequest);
-            network.RegisterHandler<ElnNetHeader, ElnNetLocateItemRequest>(ElnNetHeader.LocateItemRequest, OnLocateItemRequest);
-            network.RegisterHandler<ElnNetHeader, ElnNetDriveConfigUpdate>(ElnNetHeader.DriveConfigUpdate, OnDriveConfigUpdate);
-            network.RegisterHandler<ElnNetHeader, ElnNetAutomationStateRequest>(ElnNetHeader.AutomationStateRequest, OnAutomationStateRequest);
-            network.RegisterHandler<ElnNetHeader, ElnNetCraftOrderRequest>(ElnNetHeader.CraftOrderRequest, OnCraftOrderRequest);
-            network.RegisterHandler<ElnNetHeader, ElnNetDeconstructOrderRequest>(ElnNetHeader.DeconstructOrderRequest, OnDeconstructOrderRequest);
-            network.RegisterHandler<ElnNetHeader, ElnNetCancelJobRequest>(ElnNetHeader.CancelJobRequest, OnCancelJobRequest);
-            network.RegisterHandler<ElnNetHeader, ElnNetControllerConfigUpdate>(ElnNetHeader.ControllerConfigUpdate, OnControllerConfigUpdate);
-            network.RegisterHandler<ElnNetHeader, ElnNetWirelessBridgeConfigUpdate>(ElnNetHeader.WirelessBridgeConfigUpdate, OnWirelessBridgeConfigUpdate);
-            network.RegisterHandler<ElnNetHeader, ElnNetAutoRuleUpdateRequest>(ElnNetHeader.AutoRuleUpdateRequest, OnAutoRuleUpdateRequest);
-            network.RegisterHandler<ElnNetHeader, ElnNetLevelEmitterConfigUpdate>(ElnNetHeader.LevelEmitterConfigUpdate, OnLevelEmitterConfigUpdate);
-            network.RegisterHandler<ElnNetHeader, ElnNetFabricatorPullRequest>(ElnNetHeader.FabricatorPullRequest, OnFabricatorPullRequest);
-            network.RegisterHandler<ElnNetHeader, ElnNetDisplayConfigUpdate>(ElnNetHeader.DisplayConfigUpdate, OnDisplayConfigUpdate);
-            network.RegisterHandler<ElnNetHeader, ElnNetDisplaySwitchToggle>(ElnNetHeader.DisplaySwitchToggle, OnDisplaySwitchToggle);
-            network.RegisterHandler<ElnNetHeader, ElnNetVanillaDisplayBindUpdate>(ElnNetHeader.VanillaDisplayBindUpdate, OnVanillaDisplayBindUpdate);
-            network.RegisterHandler<ElnNetHeader, ElnNetDisplayDirectoryRequest>(ElnNetHeader.DisplayDirectoryRequest, OnDisplayDirectoryRequest);
-            network.RegisterHandler<ElnNetHeader, ElnNetPowerHubModeUpdate>(ElnNetHeader.PowerHubModeUpdate, OnPowerHubModeUpdate);
-            network.RegisterHandler<ElnNetHeader, ElnNetWirelessPowerEnrollUpdate>(ElnNetHeader.WirelessPowerEnrollUpdate, OnWirelessPowerEnrollUpdate);
-            network.RegisterHandler<ElnNetHeader, ElnNetPackFixtureRequest>(ElnNetHeader.PackFixtureRequest, OnPackFixtureRequest);
-            network.RegisterHandler<ElnNetHeader, ElnNetDeployFixtureRequest>(ElnNetHeader.DeployFixtureRequest, OnDeployFixtureRequest);
+            network.RegisterHandler<XeNetHeader, XeNetTerminalInterest>(XeNetHeader.TerminalInterest, OnTerminalInterest);
+            network.RegisterHandler<XeNetHeader, XeNetTerminalAction>(XeNetHeader.TerminalAction, OnTerminalAction);
+            network.RegisterHandler<XeNetHeader, XeNetBusConfigUpdate>(XeNetHeader.BusConfigUpdate, OnBusConfigUpdate);
+            network.RegisterHandler<XeNetHeader, XeNetBusAutoZone>(XeNetHeader.BusAutoZone, OnBusAutoZone);
+            network.RegisterHandler<XeNetHeader, XeNetLinkAction>(XeNetHeader.LinkAction, OnLinkAction);
+            network.RegisterHandler<XeNetHeader, XeNetGridDirectoryRequest>(XeNetHeader.GridDirectoryRequest, OnGridDirectoryRequest);
+            network.RegisterHandler<XeNetHeader, XeNetLocateItemRequest>(XeNetHeader.LocateItemRequest, OnLocateItemRequest);
+            network.RegisterHandler<XeNetHeader, XeNetDriveConfigUpdate>(XeNetHeader.DriveConfigUpdate, OnDriveConfigUpdate);
+            network.RegisterHandler<XeNetHeader, XeNetAutomationStateRequest>(XeNetHeader.AutomationStateRequest, OnAutomationStateRequest);
+            network.RegisterHandler<XeNetHeader, XeNetCraftOrderRequest>(XeNetHeader.CraftOrderRequest, OnCraftOrderRequest);
+            network.RegisterHandler<XeNetHeader, XeNetDeconstructOrderRequest>(XeNetHeader.DeconstructOrderRequest, OnDeconstructOrderRequest);
+            network.RegisterHandler<XeNetHeader, XeNetCancelJobRequest>(XeNetHeader.CancelJobRequest, OnCancelJobRequest);
+            network.RegisterHandler<XeNetHeader, XeNetControllerConfigUpdate>(XeNetHeader.ControllerConfigUpdate, OnControllerConfigUpdate);
+            network.RegisterHandler<XeNetHeader, XeNetWirelessBridgeConfigUpdate>(XeNetHeader.WirelessBridgeConfigUpdate, OnWirelessBridgeConfigUpdate);
+            network.RegisterHandler<XeNetHeader, XeNetAutoRuleUpdateRequest>(XeNetHeader.AutoRuleUpdateRequest, OnAutoRuleUpdateRequest);
+            network.RegisterHandler<XeNetHeader, XeNetLevelEmitterConfigUpdate>(XeNetHeader.LevelEmitterConfigUpdate, OnLevelEmitterConfigUpdate);
+            network.RegisterHandler<XeNetHeader, XeNetFabricatorPullRequest>(XeNetHeader.FabricatorPullRequest, OnFabricatorPullRequest);
+            network.RegisterHandler<XeNetHeader, XeNetDisplayConfigUpdate>(XeNetHeader.DisplayConfigUpdate, OnDisplayConfigUpdate);
+            network.RegisterHandler<XeNetHeader, XeNetDisplaySwitchToggle>(XeNetHeader.DisplaySwitchToggle, OnDisplaySwitchToggle);
+            network.RegisterHandler<XeNetHeader, XeNetVanillaDisplayBindUpdate>(XeNetHeader.VanillaDisplayBindUpdate, OnVanillaDisplayBindUpdate);
+            network.RegisterHandler<XeNetHeader, XeNetDisplayDirectoryRequest>(XeNetHeader.DisplayDirectoryRequest, OnDisplayDirectoryRequest);
+            network.RegisterHandler<XeNetHeader, XeNetPowerHubModeUpdate>(XeNetHeader.PowerHubModeUpdate, OnPowerHubModeUpdate);
+            network.RegisterHandler<XeNetHeader, XeNetWirelessPowerEnrollUpdate>(XeNetHeader.WirelessPowerEnrollUpdate, OnWirelessPowerEnrollUpdate);
+            network.RegisterHandler<XeNetHeader, XeNetPackFixtureRequest>(XeNetHeader.PackFixtureRequest, OnPackFixtureRequest);
+            network.RegisterHandler<XeNetHeader, XeNetDeployFixtureRequest>(XeNetHeader.DeployFixtureRequest, OnDeployFixtureRequest);
 
             clientJoinedHook = OnClientJoinedRound;
             clientDisconnectedHook = OnClientDisconnected;
@@ -68,8 +68,8 @@ namespace ELN.Net
             hooks.RegisterHook(clientDisconnectedHook);
             hooks.RegisterHook(postUpdateHook);
 
-            ElnVanillaDisplayService.OnVanillaDisplayBindSynced += OnVanillaDisplayBindSyncedHandler;
-            ELN.Power.ElnWirelessPowerGridService.OnPowerGridStateSynced += OnWirelessPowerStateSynced;
+            XeVanillaDisplayService.OnVanillaDisplayBindSynced += OnVanillaDisplayBindSyncedHandler;
+            XenoEnergistics.Power.XeWirelessPowerGridService.OnPowerGridStateSynced += OnWirelessPowerStateSynced;
 
             BindServices();
         }
@@ -78,7 +78,7 @@ namespace ELN.Net
         {
             if (!registered) { return; }
 
-            var net = ElnServices.Network;
+            var net = XeServices.Network;
             if (net != null && !ReferenceEquals(boundNetwork, net))
             {
                 if (boundNetwork != null)
@@ -97,7 +97,7 @@ namespace ELN.Net
                 boundNetwork.OnPowerHubModeSynced += OnPowerHubModeSynced;
             }
 
-            var storage = ElnServices.Storage;
+            var storage = XeServices.Storage;
             if (storage != null && !ReferenceEquals(boundStorage, storage))
             {
                 if (boundStorage != null)
@@ -112,7 +112,7 @@ namespace ELN.Net
                 boundStorage.OnBusConfigSynced += OnBusConfigSynced;
             }
 
-            var automation = ElnServices.Automation;
+            var automation = XeServices.Automation;
             if (automation != null && !ReferenceEquals(boundAutomation, automation))
             {
                 if (boundAutomation != null)
@@ -136,8 +136,8 @@ namespace ELN.Net
                 if (postUpdateHook != null) { hookService.DeregisterHook(postUpdateHook); }
             }
 
-            ElnVanillaDisplayService.OnVanillaDisplayBindSynced -= OnVanillaDisplayBindSyncedHandler;
-            ELN.Power.ElnWirelessPowerGridService.OnPowerGridStateSynced -= OnWirelessPowerStateSynced;
+            XeVanillaDisplayService.OnVanillaDisplayBindSynced -= OnVanillaDisplayBindSyncedHandler;
+            XenoEnergistics.Power.XeWirelessPowerGridService.OnPowerGridStateSynced -= OnWirelessPowerStateSynced;
 
             if (boundNetwork != null)
             {
@@ -174,20 +174,20 @@ namespace ELN.Net
         private static void OnClientJoinedRound(Client client)
         {
             if (gameNetwork == null || client == null) { return; }
-            var links = ElnServices.Network?.GetAllActiveDynamicLinks();
+            var links = XeServices.Network?.GetAllActiveDynamicLinks();
             if (links != null && links.Count > 0)
             {
-                var entries = new ElnNetLinkEntry[links.Count];
+                var entries = new XeNetLinkEntry[links.Count];
                 for (int i = 0; i < links.Count; i++)
                 {
-                    entries[i] = new ElnNetLinkEntry
+                    entries[i] = new XeNetLinkEntry
                     {
                         BusId = links[i].BusId,
                         ContainerItemId = links[i].ContainerItemId
                     };
                 }
 
-                gameNetwork.SendToClient(client, ElnNetHeader.LinkFullSync, new ElnLinkFullSyncPacket
+                gameNetwork.SendToClient(client, XeNetHeader.LinkFullSync, new XeLinkFullSyncPacket
                 {
                     ActiveLinks = entries
                 });
@@ -200,12 +200,12 @@ namespace ELN.Net
                     var item = Item.ItemList[i];
                     if (item == null || item.Removed) { continue; }
 
-                    var bus = item.GetComponent<ElnStorageBusComponent>();
+                    var bus = item.GetComponent<XeStorageBusComponent>();
                     if (bus != null)
                     {
                         var cfg = bus.GetConfig();
-                        var busLinks = ElnServices.Network?.GetLinkedContainers(item.ID) ?? Array.Empty<ushort>();
-                        gameNetwork.SendToClient(client, ElnNetHeader.BusConfigSync, new ElnNetBusConfigSync
+                        var busLinks = XeServices.Network?.GetLinkedContainers(item.ID) ?? Array.Empty<ushort>();
+                        gameNetwork.SendToClient(client, XeNetHeader.BusConfigSync, new XeNetBusConfigSync
                         {
                             BusId = item.ID,
                             Priority = cfg.Priority,
@@ -220,21 +220,21 @@ namespace ELN.Net
                         });
                     }
 
-                    var bridge = item.GetComponent<ElnWirelessBridgeComponent>();
+                    var bridge = item.GetComponent<XeWirelessBridgeComponent>();
                     if (bridge != null)
                     {
-                        gameNetwork.SendToClient(client, ElnNetHeader.WirelessBridgeConfigSync, new ElnNetWirelessBridgeConfigSync
+                        gameNetwork.SendToClient(client, XeNetHeader.WirelessBridgeConfigSync, new XeNetWirelessBridgeConfigSync
                         {
                             BridgeId = item.ID,
                             Channel = bridge.Channel
                         });
                     }
 
-                    var emitter = item.GetComponent<ElnLevelEmitterComponent>();
+                    var emitter = item.GetComponent<XeLevelEmitterComponent>();
                     if (emitter != null)
                     {
                         var eCfg = emitter.GetConfig();
-                        gameNetwork.SendToClient(client, ElnNetHeader.LevelEmitterConfigSync, new ElnNetLevelEmitterConfigSync
+                        gameNetwork.SendToClient(client, XeNetHeader.LevelEmitterConfigSync, new XeNetLevelEmitterConfigSync
                         {
                             EmitterId = item.ID,
                             TargetItemId = eCfg.TargetItemId,
@@ -244,47 +244,47 @@ namespace ELN.Net
                         });
                     }
 
-                    var assembler = item.GetComponent<ElnAutoAssemblerComponent>();
+                    var assembler = item.GetComponent<XeAutoAssemblerComponent>();
                     if (assembler != null && assembler.IsActive)
                     {
-                        gameNetwork.SendToClient(client, ElnNetHeader.AssemblerStateSync, new ElnNetAssemblerStateSync
+                        gameNetwork.SendToClient(client, XeNetHeader.AssemblerStateSync, new XeNetAssemblerStateSync
                         {
                             EntityId = item.ID,
                             IsActive = true
                         });
                     }
 
-                    var displayPanel = item.GetComponent<ElnDisplayPanelComponent>();
+                    var displayPanel = item.GetComponent<XeDisplayPanelComponent>();
                     if (displayPanel != null)
                     {
-                        gameNetwork.SendToClient(client, ElnNetHeader.DisplayConfigSync, new ElnNetDisplayConfigSync
+                        gameNetwork.SendToClient(client, XeNetHeader.DisplayConfigSync, new XeNetDisplayConfigSync
                         {
                             PanelId = item.ID,
-                            ConfigJson = ElnDisplayConfigCodec.Serialize(displayPanel.GetConfigSnapshot())
+                            ConfigJson = XeDisplayConfigCodec.Serialize(displayPanel.GetConfigSnapshot())
                         });
                     }
                 }
             }
 
-            var vanillaBindings = ElnVanillaDisplayService.GetAllBindingsSnapshot();
+            var vanillaBindings = XeVanillaDisplayService.GetAllBindingsSnapshot();
             for (int i = 0; i < vanillaBindings.Count; i++)
             {
                 var vb = vanillaBindings[i];
-                gameNetwork.SendToClient(client, ElnNetHeader.VanillaDisplayBindSync, new ElnNetVanillaDisplayBindSync
+                gameNetwork.SendToClient(client, XeNetHeader.VanillaDisplayBindSync, new XeNetVanillaDisplayBindSync
                 {
                     DisplayItemId = vb.DisplayItemId,
                     Bound = true,
-                    BindingJson = ElnVanillaDisplayCodec.SerializeBinding(vb)
+                    BindingJson = XeVanillaDisplayCodec.SerializeBinding(vb)
                 });
             }
 
-            var powerHubs = ELN.Network.ElnNodeRegistry.GetPowerHubs();
+            var powerHubs = XenoEnergistics.Network.XeNodeRegistry.GetPowerHubs();
             for (int i = 0; i < powerHubs.Count; i++)
             {
                 var h = powerHubs[i];
-                if (h != null && !h.Removed && h.ParentInventory == null && h.GetComponent<ElnPowerHubComponent>() is { } hc)
+                if (h != null && !h.Removed && h.ParentInventory == null && h.GetComponent<XePowerHubComponent>() is { } hc)
                 {
-                    gameNetwork.SendToClient(client, ElnNetHeader.PowerHubModeSync, new ElnNetPowerHubModeSync
+                    gameNetwork.SendToClient(client, XeNetHeader.PowerHubModeSync, new XeNetPowerHubModeSync
                     {
                         HubId = h.ID,
                         Mode = (int)hc.HubMode,
@@ -299,11 +299,11 @@ namespace ELN.Net
                 foreach (var sub in Submarine.Loaded)
                 {
                     if (sub == null) { continue; }
-                    var enrolled = ELN.Power.ElnWirelessPowerGridService.GetEnrolledForSubmarine(sub.ID);
-                    var profile = ELN.Power.ElnWirelessPowerGridService.GetProfile(sub.ID);
-                    if (enrolled.Count > 0 || profile != ELN.Power.ElnPowerGridProfile.Normal)
+                    var enrolled = XenoEnergistics.Power.XeWirelessPowerGridService.GetEnrolledForSubmarine(sub.ID);
+                    var profile = XenoEnergistics.Power.XeWirelessPowerGridService.GetProfile(sub.ID);
+                    if (enrolled.Count > 0 || profile != XenoEnergistics.Power.XePowerGridProfile.Normal)
                     {
-                        gameNetwork.SendToClient(client, ElnNetHeader.WirelessPowerStateSync, BuildWirelessPowerSyncPacket(sub.ID));
+                        gameNetwork.SendToClient(client, XeNetHeader.WirelessPowerStateSync, BuildWirelessPowerSyncPacket(sub.ID));
                     }
                 }
             }
@@ -312,21 +312,21 @@ namespace ELN.Net
         private static void OnClientDisconnected(Client client)
         {
             if (client == null) { return; }
-            ElnServices.Storage?.RemoveViewer(Authority.GetClientKey(client));
+            XeServices.Storage?.RemoveViewer(Authority.GetClientKey(client));
         }
 
-        private static bool TryValidateActor(Client? client, ushort entityId, out Character? actor, out ElnCommandResult failResult)
+        private static bool TryValidateActor(Client? client, ushort entityId, out Character? actor, out XeCommandResult failResult)
         {
             actor = client?.Character;
             if (actor == null || actor.Removed || actor.IsDead || actor.IsIncapacitated)
             {
-                failResult = ElnCommandResult.Fail(ElnResultCode.CharacterIncapacitated, "eln.result.characterincapacitated");
+                failResult = XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
                 return false;
             }
 
-            if (ElnServices.Network != null && !ElnServices.Network.CanInteractWithEntity(actor, entityId))
+            if (XeServices.Network != null && !XeServices.Network.CanInteractWithEntity(actor, entityId))
             {
-                failResult = ElnCommandResult.Fail(ElnResultCode.Unauthorized, "eln.result.unauthorized");
+                failResult = XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized");
                 return false;
             }
 
@@ -334,14 +334,14 @@ namespace ELN.Net
             return true;
         }
 
-        private static void OnTerminalInterest(ElnNetTerminalInterest data, Client client)
+        private static void OnTerminalInterest(XeNetTerminalInterest data, Client client)
         {
-            if (client == null || ElnServices.Storage == null) { return; }
+            if (client == null || XeServices.Storage == null) { return; }
             ulong key = Authority.GetClientKey(client);
 
             if (!data.IsViewing)
             {
-                ElnServices.Storage.SetTerminalViewer(key, data.TerminalId, false);
+                XeServices.Storage.SetTerminalViewer(key, data.TerminalId, false);
                 return;
             }
 
@@ -351,43 +351,43 @@ namespace ELN.Net
                 return;
             }
 
-            ElnServices.Storage.SetTerminalViewer(key, data.TerminalId, true);
+            XeServices.Storage.SetTerminalViewer(key, data.TerminalId, true);
         }
 
-        private static void OnTerminalAction(ElnNetTerminalAction data, Client client)
+        private static void OnTerminalAction(XeNetTerminalAction data, Client client)
         {
-            if (client == null || ElnServices.Storage == null) { return; }
+            if (client == null || XeServices.Storage == null) { return; }
             if (!TryValidateActor(client, data.TerminalId, out var actor, out var fail))
             {
                 SendFeedback(client, data.TerminalId, fail);
                 return;
             }
 
-            ElnCommandResult result = data.ActionType switch
+            XeCommandResult result = data.ActionType switch
             {
-                ElnTerminalActionType.Extract => ElnServices.Storage.ExecuteExtract(
+                XeTerminalActionType.Extract => XeServices.Storage.ExecuteExtract(
                     actor,
                     data.TerminalId,
-                    new ElnItemKey(data.ItemIdentifier, data.Quality),
+                    new XeItemKey(data.ItemIdentifier, data.Quality),
                     data.Count),
-                ElnTerminalActionType.DepositHeld => ElnServices.Storage.ExecuteDepositHeldItem(actor, data.TerminalId),
-                ElnTerminalActionType.QuickDeposit => ElnServices.Storage.ExecuteQuickDeposit(actor, data.TerminalId),
-                ElnTerminalActionType.DepositItems => ElnServices.Storage.ExecuteDepositItems(actor, data.TerminalId, data.ItemIds ?? Array.Empty<ushort>()),
-                ElnTerminalActionType.SortContainers => ElnServices.Storage.ExecuteSortContainers(actor, data.TerminalId),
-                ElnTerminalActionType.ImportCabinetsToDrives => ElnServices.Storage.ExecuteImportCabinetsToDrives(actor, data.TerminalId),
-                ElnTerminalActionType.UnpackContainers => ElnServices.Storage.ExecuteUnpackContainers(actor, data.TerminalId, data.ItemIds ?? Array.Empty<ushort>()),
-                _ => ElnCommandResult.Fail(ElnResultCode.InvalidTarget, "eln.result.invalidtarget")
+                XeTerminalActionType.DepositHeld => XeServices.Storage.ExecuteDepositHeldItem(actor, data.TerminalId),
+                XeTerminalActionType.QuickDeposit => XeServices.Storage.ExecuteQuickDeposit(actor, data.TerminalId),
+                XeTerminalActionType.DepositItems => XeServices.Storage.ExecuteDepositItems(actor, data.TerminalId, data.ItemIds ?? Array.Empty<ushort>()),
+                XeTerminalActionType.SortContainers => XeServices.Storage.ExecuteSortContainers(actor, data.TerminalId),
+                XeTerminalActionType.ImportCabinetsToDrives => XeServices.Storage.ExecuteImportCabinetsToDrives(actor, data.TerminalId),
+                XeTerminalActionType.UnpackContainers => XeServices.Storage.ExecuteUnpackContainers(actor, data.TerminalId, data.ItemIds ?? Array.Empty<ushort>()),
+                _ => XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget")
             };
 
             SendFeedback(client, data.TerminalId, result);
         }
 
-        private static void OnBusConfigUpdate(ElnNetBusConfigUpdate data, Client client)
+        private static void OnBusConfigUpdate(XeNetBusConfigUpdate data, Client client)
         {
-            if (client == null || ElnServices.Storage == null) { return; }
+            if (client == null || XeServices.Storage == null) { return; }
             if (!TryValidateActor(client, data.BusId, out var actor, out var fail))
             {
-                if (client.Character == null || !ElnServices.Storage.CanActorAccessBusViaTerminal(client.Character, data.BusId))
+                if (client.Character == null || !XeServices.Storage.CanActorAccessBusViaTerminal(client.Character, data.BusId))
                 {
                     SendFeedback(client, data.BusId, data.SourceTerminalId, fail);
                     return;
@@ -395,7 +395,7 @@ namespace ELN.Net
                 actor = client.Character;
             }
 
-            var cfg = new ElnBusConfig
+            var cfg = new XeBusConfig
             {
                 Priority = data.Priority,
                 Role = data.Role,
@@ -407,16 +407,16 @@ namespace ELN.Net
                 StockQuota = data.StockQuota ?? string.Empty
             };
 
-            var result = ElnServices.Storage.ExecuteUpdateBusConfig(actor, data.BusId, cfg);
+            var result = XeServices.Storage.ExecuteUpdateBusConfig(actor, data.BusId, cfg);
             SendFeedback(client, data.BusId, data.SourceTerminalId, result);
         }
 
-        private static void OnBusAutoZone(ElnNetBusAutoZone data, Client client)
+        private static void OnBusAutoZone(XeNetBusAutoZone data, Client client)
         {
-            if (client == null || ElnServices.Storage == null) { return; }
+            if (client == null || XeServices.Storage == null) { return; }
             if (!TryValidateActor(client, data.BusId, out var actor, out var fail))
             {
-                if (client.Character == null || !ElnServices.Storage.CanActorAccessBusViaTerminal(client.Character, data.BusId))
+                if (client.Character == null || !XeServices.Storage.CanActorAccessBusViaTerminal(client.Character, data.BusId))
                 {
                     SendFeedback(client, data.BusId, data.SourceTerminalId, fail);
                     return;
@@ -424,16 +424,16 @@ namespace ELN.Net
                 actor = client.Character;
             }
 
-            var result = ElnServices.Storage.ExecuteAutoZoneBus(actor, data.BusId);
+            var result = XeServices.Storage.ExecuteAutoZoneBus(actor, data.BusId);
             SendFeedback(client, data.BusId, data.SourceTerminalId, result);
         }
 
-        private static void OnDriveConfigUpdate(ElnNetDriveConfigUpdate data, Client client)
+        private static void OnDriveConfigUpdate(XeNetDriveConfigUpdate data, Client client)
         {
-            if (client == null || ElnServices.Storage == null) { return; }
+            if (client == null || XeServices.Storage == null) { return; }
             if (!TryValidateActor(client, data.DriveId, out var actor, out var fail))
             {
-                if (client.Character == null || !ElnServices.Storage.CanActorAccessDriveViaTerminal(client.Character, data.DriveId))
+                if (client.Character == null || !XeServices.Storage.CanActorAccessDriveViaTerminal(client.Character, data.DriveId))
                 {
                     SendFeedback(client, data.DriveId, data.SourceTerminalId, fail);
                     return;
@@ -441,7 +441,7 @@ namespace ELN.Net
                 actor = client.Character;
             }
 
-            var cfg = new ElnDriveConfig
+            var cfg = new XeDriveConfig
             {
                 Priority = data.Priority,
                 AccessMode = data.AccessMode,
@@ -449,33 +449,33 @@ namespace ELN.Net
                 DenyTags = data.DenyTags ?? string.Empty
             };
 
-            var result = ElnServices.Storage.ExecuteUpdateDriveConfig(actor, data.DriveId, cfg);
+            var result = XeServices.Storage.ExecuteUpdateDriveConfig(actor, data.DriveId, cfg);
             SendFeedback(client, data.DriveId, data.SourceTerminalId, result);
         }
 
-        private static void OnAutomationStateRequest(ElnNetAutomationStateRequest data, Client client)
+        private static void OnAutomationStateRequest(XeNetAutomationStateRequest data, Client client)
         {
-            if (client == null || gameNetwork == null || ElnServices.Automation == null) { return; }
+            if (client == null || gameNetwork == null || XeServices.Automation == null) { return; }
             if (!TryValidateActor(client, data.TerminalId, out _, out var fail))
             {
                 SendFeedback(client, data.TerminalId, fail);
                 return;
             }
 
-            var sync = ElnServices.Automation.BuildAutomationState(data.TerminalId);
-            gameNetwork.SendToClient(client, ElnNetHeader.AutomationStateSync, sync);
+            var sync = XeServices.Automation.BuildAutomationState(data.TerminalId);
+            gameNetwork.SendToClient(client, XeNetHeader.AutomationStateSync, sync);
         }
 
-        private static void OnCraftOrderRequest(ElnNetCraftOrderRequest data, Client client)
+        private static void OnCraftOrderRequest(XeNetCraftOrderRequest data, Client client)
         {
-            if (client == null || gameNetwork == null || ElnServices.Automation == null) { return; }
+            if (client == null || gameNetwork == null || XeServices.Automation == null) { return; }
             if (!TryValidateActor(client, data.TerminalId, out var actor, out var fail))
             {
                 SendFeedback(client, data.TerminalId, fail);
                 return;
             }
 
-            var result = ElnServices.Automation.ExecuteCraftOrder(
+            var result = XeServices.Automation.ExecuteCraftOrder(
                 actor,
                 data.TerminalId,
                 data.RecipeHash,
@@ -483,107 +483,107 @@ namespace ELN.Net
                 data.Count,
                 data.AutoCraftSubItems);
             SendFeedback(client, data.TerminalId, result);
-            gameNetwork.SendToClient(client, ElnNetHeader.AutomationStateSync, ElnServices.Automation.BuildAutomationState(data.TerminalId));
+            gameNetwork.SendToClient(client, XeNetHeader.AutomationStateSync, XeServices.Automation.BuildAutomationState(data.TerminalId));
         }
 
-        private static void OnDeconstructOrderRequest(ElnNetDeconstructOrderRequest data, Client client)
+        private static void OnDeconstructOrderRequest(XeNetDeconstructOrderRequest data, Client client)
         {
-            if (client == null || gameNetwork == null || ElnServices.Automation == null) { return; }
+            if (client == null || gameNetwork == null || XeServices.Automation == null) { return; }
             if (!TryValidateActor(client, data.TerminalId, out var actor, out var fail))
             {
                 SendFeedback(client, data.TerminalId, fail);
                 return;
             }
 
-            var result = ElnServices.Automation.ExecuteDeconstructOrder(
+            var result = XeServices.Automation.ExecuteDeconstructOrder(
                 actor,
                 data.TerminalId,
-                new ElnItemKey(data.ItemIdentifier, data.Quality),
+                new XeItemKey(data.ItemIdentifier, data.Quality),
                 data.Count);
             SendFeedback(client, data.TerminalId, result);
-            gameNetwork.SendToClient(client, ElnNetHeader.AutomationStateSync, ElnServices.Automation.BuildAutomationState(data.TerminalId));
+            gameNetwork.SendToClient(client, XeNetHeader.AutomationStateSync, XeServices.Automation.BuildAutomationState(data.TerminalId));
         }
 
-        private static void OnCancelJobRequest(ElnNetCancelJobRequest data, Client client)
+        private static void OnCancelJobRequest(XeNetCancelJobRequest data, Client client)
         {
-            if (client == null || gameNetwork == null || ElnServices.Automation == null) { return; }
+            if (client == null || gameNetwork == null || XeServices.Automation == null) { return; }
             if (!TryValidateActor(client, data.TerminalId, out var actor, out var fail))
             {
                 SendFeedback(client, data.TerminalId, fail);
                 return;
             }
 
-            var result = ElnServices.Automation.ExecuteCancelJob(actor, data.TerminalId, data.JobId);
+            var result = XeServices.Automation.ExecuteCancelJob(actor, data.TerminalId, data.JobId);
             SendFeedback(client, data.TerminalId, result);
-            gameNetwork.SendToClient(client, ElnNetHeader.AutomationStateSync, ElnServices.Automation.BuildAutomationState(data.TerminalId));
+            gameNetwork.SendToClient(client, XeNetHeader.AutomationStateSync, XeServices.Automation.BuildAutomationState(data.TerminalId));
         }
 
-        private static void OnControllerConfigUpdate(ElnNetControllerConfigUpdate data, Client client)
+        private static void OnControllerConfigUpdate(XeNetControllerConfigUpdate data, Client client)
         {
-            if (client == null || ElnServices.Network == null) { return; }
+            if (client == null || XeServices.Network == null) { return; }
             var actor = client.Character;
-            var cfg = new ElnControllerConfig
+            var cfg = new XeControllerConfig
             {
                 AdminIdTags = data.AdminIdTags ?? string.Empty,
                 CraftIdTags = data.CraftIdTags ?? string.Empty,
                 RestartDelaySeconds = data.RestartDelaySeconds
             };
 
-            var result = ElnServices.Network.ExecuteUpdateControllerConfig(actor, data.ControllerId, cfg);
+            var result = XeServices.Network.ExecuteUpdateControllerConfig(actor, data.ControllerId, cfg);
             SendFeedback(client, data.ControllerId, data.SourceTerminalId, result);
         }
 
-        private static void OnWirelessBridgeConfigUpdate(ElnNetWirelessBridgeConfigUpdate data, Client client)
+        private static void OnWirelessBridgeConfigUpdate(XeNetWirelessBridgeConfigUpdate data, Client client)
         {
-            if (client == null || ElnServices.Network == null) { return; }
-            var result = ElnServices.Network.ExecuteUpdateWirelessBridgeConfig(client.Character, data.BridgeId, data.Channel);
+            if (client == null || XeServices.Network == null) { return; }
+            var result = XeServices.Network.ExecuteUpdateWirelessBridgeConfig(client.Character, data.BridgeId, data.Channel);
             SendFeedback(client, data.BridgeId, data.SourceTerminalId, result);
         }
 
-        private static void OnAutoRuleUpdateRequest(ElnNetAutoRuleUpdateRequest data, Client client)
+        private static void OnAutoRuleUpdateRequest(XeNetAutoRuleUpdateRequest data, Client client)
         {
-            if (client == null || gameNetwork == null || ElnServices.Automation == null) { return; }
+            if (client == null || gameNetwork == null || XeServices.Automation == null) { return; }
             if (!TryValidateActor(client, data.TerminalId, out var actor, out var fail))
             {
                 SendFeedback(client, data.TerminalId, fail);
                 return;
             }
 
-            var result = ElnServices.Automation.ExecuteAutoRuleUpdate(actor, data);
+            var result = XeServices.Automation.ExecuteAutoRuleUpdate(actor, data);
             SendFeedback(client, data.TerminalId, result);
-            gameNetwork.SendToClient(client, ElnNetHeader.AutomationStateSync, ElnServices.Automation.BuildAutomationState(data.TerminalId));
+            gameNetwork.SendToClient(client, XeNetHeader.AutomationStateSync, XeServices.Automation.BuildAutomationState(data.TerminalId));
         }
 
-        private static void OnLevelEmitterConfigUpdate(ElnNetLevelEmitterConfigUpdate data, Client client)
+        private static void OnLevelEmitterConfigUpdate(XeNetLevelEmitterConfigUpdate data, Client client)
         {
-            if (client == null || ElnServices.Network == null) { return; }
+            if (client == null || XeServices.Network == null) { return; }
             if (!TryValidateActor(client, data.EmitterId, out var actor, out var fail))
             {
                 SendFeedback(client, data.EmitterId, fail);
                 return;
             }
 
-            var cfg = new ElnLevelEmitterConfig
+            var cfg = new XeLevelEmitterConfig
             {
                 TargetItemId = data.TargetItemId ?? string.Empty,
                 Threshold = data.Threshold,
                 OutputMode = data.OutputMode,
                 OnlyCountUsable = data.OnlyCountUsable
             };
-            var result = ElnServices.Network.ExecuteUpdateLevelEmitterConfig(actor, data.EmitterId, cfg);
+            var result = XeServices.Network.ExecuteUpdateLevelEmitterConfig(actor, data.EmitterId, cfg);
             SendFeedback(client, data.EmitterId, result);
         }
 
-        private static void OnFabricatorPullRequest(ElnNetFabricatorPullRequest data, Client client)
+        private static void OnFabricatorPullRequest(XeNetFabricatorPullRequest data, Client client)
         {
-            if (client == null || ElnServices.Storage == null) { return; }
+            if (client == null || XeServices.Storage == null) { return; }
             if (!TryValidateActor(client, data.FabricatorId, out var actor, out var fail))
             {
                 SendFeedback(client, data.FabricatorId, fail);
                 return;
             }
 
-            var result = ElnServices.Storage.ExecutePullFabricatorIngredients(
+            var result = XeServices.Storage.ExecutePullFabricatorIngredients(
                 actor,
                 data.FabricatorId,
                 data.RecipeHash,
@@ -591,7 +591,7 @@ namespace ELN.Net
             SendFeedback(client, data.FabricatorId, result);
         }
 
-        private static void OnGridDirectoryRequest(ElnNetGridDirectoryRequest data, Client client)
+        private static void OnGridDirectoryRequest(XeNetGridDirectoryRequest data, Client client)
         {
             if (client == null || gameNetwork == null) { return; }
             if (!TryValidateActor(client, data.TerminalId, out _, out var fail))
@@ -600,29 +600,29 @@ namespace ELN.Net
                 return;
             }
 
-            var directory = ElnCommandBus.BuildGridDirectory(data.TerminalId);
-            gameNetwork.SendToClient(client, ElnNetHeader.GridDirectorySync, directory);
+            var directory = XeCommandBus.BuildGridDirectory(data.TerminalId);
+            gameNetwork.SendToClient(client, XeNetHeader.GridDirectorySync, directory);
         }
 
-        private static void OnLocateItemRequest(ElnNetLocateItemRequest data, Client client)
+        private static void OnLocateItemRequest(XeNetLocateItemRequest data, Client client)
         {
-            if (client == null || gameNetwork == null || ElnServices.Network == null || ElnServices.Storage == null) { return; }
+            if (client == null || gameNetwork == null || XeServices.Network == null || XeServices.Storage == null) { return; }
             if (!TryValidateActor(client, data.TerminalId, out var actor, out var fail))
             {
                 SendFeedback(client, data.TerminalId, fail);
                 return;
             }
 
-            var grid = ElnServices.Network.ResolveGridForTerminal(data.TerminalId, actor);
+            var grid = XeServices.Network.ResolveGridForTerminal(data.TerminalId, actor);
             var targets = grid != null && grid.IsOnline
-                ? ElnServices.Storage.FindContainersHoldingItem(grid.GridId, new ElnItemKey(data.ItemIdentifier, data.Quality))
+                ? XeServices.Storage.FindContainersHoldingItem(grid.GridId, new XeItemKey(data.ItemIdentifier, data.Quality))
                 : Array.Empty<ushort>();
 
             string label = ItemPrefab.Prefabs.TryGet(data.ItemIdentifier, out var prefab) && !string.IsNullOrEmpty(prefab.Name?.Value)
                 ? prefab.Name.Value
                 : data.ItemIdentifier.Value;
 
-            gameNetwork.SendToClient(client, ElnNetHeader.LocateResult, new ElnNetLocateResult
+            gameNetwork.SendToClient(client, XeNetHeader.LocateResult, new XeNetLocateResult
             {
                 TerminalId = data.TerminalId,
                 TargetEntityIds = targets is ushort[] arr ? arr : targets.ToArray(),
@@ -630,55 +630,55 @@ namespace ELN.Net
             });
         }
 
-        private static void OnLinkAction(ElnNetLinkAction data, Client client)
+        private static void OnLinkAction(XeNetLinkAction data, Client client)
         {
-            if (client == null || ElnServices.Network == null) { return; }
+            if (client == null || XeServices.Network == null) { return; }
             if (!TryValidateActor(client, data.BusId, out var actor, out var fail))
             {
                 SendFeedback(client, data.BusId, fail);
                 return;
             }
 
-            var busGrid = ElnServices.Network.GetGridForEntity(data.BusId);
-            if (busGrid != null && !ElnServices.Network.HasAdminPermission(actor, busGrid.GridId))
+            var busGrid = XeServices.Network.GetGridForEntity(data.BusId);
+            if (busGrid != null && !XeServices.Network.HasAdminPermission(actor, busGrid.GridId))
             {
-                SendFeedback(client, data.BusId, ElnCommandResult.Fail(ElnResultCode.PermissionDenied, "eln.result.permissiondenied"));
+                SendFeedback(client, data.BusId, XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied"));
                 return;
             }
 
             if (data.IsLink)
             {
-                bool ok = ElnServices.Network.TryLinkBusToContainer(data.BusId, data.ContainerItemId, out var reason);
+                bool ok = XeServices.Network.TryLinkBusToContainer(data.BusId, data.ContainerItemId, out var reason);
                 SendFeedback(client, data.BusId, ok
-                    ? ElnCommandResult.Ok(1, "eln.msg.linked")
-                    : ElnCommandResult.Fail(ElnResultCode.InvalidTarget, $"eln.linkfail.{reason.ToString().ToLowerInvariant()}"));
+                    ? XeCommandResult.Ok(1, "xe.msg.linked")
+                    : XeCommandResult.Fail(XeResultCode.InvalidTarget, $"xe.linkfail.{reason.ToString().ToLowerInvariant()}"));
             }
             else
             {
-                bool ok = ElnServices.Network.TryUnlinkBusFromContainer(data.BusId, data.ContainerItemId);
+                bool ok = XeServices.Network.TryUnlinkBusFromContainer(data.BusId, data.ContainerItemId);
                 SendFeedback(client, data.BusId, ok
-                    ? ElnCommandResult.Ok(1, "eln.msg.unlinked")
-                    : ElnCommandResult.Fail(ElnResultCode.InvalidTarget, "eln.linkfail.notlinked"));
+                    ? XeCommandResult.Ok(1, "xe.msg.unlinked")
+                    : XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.linkfail.notlinked"));
             }
         }
 
-        private static void OnTerminalSnapshotReady(ulong clientKey, ElnNetTerminalSnapshot snapshot)
+        private static void OnTerminalSnapshotReady(ulong clientKey, XeNetTerminalSnapshot snapshot)
         {
             var client = FindClient(clientKey);
             if (client == null || gameNetwork == null) { return; }
-            gameNetwork.SendToClient(client, ElnNetHeader.TerminalSnapshot, snapshot);
+            gameNetwork.SendToClient(client, XeNetHeader.TerminalSnapshot, snapshot);
         }
 
-        private static void OnTerminalDeltaReady(ulong clientKey, ElnNetTerminalDelta delta)
+        private static void OnTerminalDeltaReady(ulong clientKey, XeNetTerminalDelta delta)
         {
             var client = FindClient(clientKey);
             if (client == null || gameNetwork == null) { return; }
-            gameNetwork.SendToClient(client, ElnNetHeader.TerminalDelta, delta);
+            gameNetwork.SendToClient(client, XeNetHeader.TerminalDelta, delta);
         }
 
         private static void OnDynamicLinkChanged(ushort busId, ushort containerItemId, bool isLinked)
         {
-            gameNetwork?.Broadcast(ElnNetHeader.LinkDelta, new ElnLinkDeltaPacket
+            gameNetwork?.Broadcast(XeNetHeader.LinkDelta, new XeLinkDeltaPacket
             {
                 BusId = busId,
                 ContainerItemId = containerItemId,
@@ -686,10 +686,10 @@ namespace ELN.Net
             });
         }
 
-        private static void OnBusConfigSynced(ushort busId, ElnBusConfig config, IReadOnlyList<ushort> linkedIds)
+        private static void OnBusConfigSynced(ushort busId, XeBusConfig config, IReadOnlyList<ushort> linkedIds)
         {
             if (gameNetwork == null) { return; }
-            gameNetwork.Broadcast(ElnNetHeader.BusConfigSync, new ElnNetBusConfigSync
+            gameNetwork.Broadcast(XeNetHeader.BusConfigSync, new XeNetBusConfigSync
             {
                 BusId = busId,
                 Priority = config.Priority,
@@ -706,16 +706,16 @@ namespace ELN.Net
 
         private static void OnWirelessBridgeConfigSynced(ushort bridgeId, int channel)
         {
-            gameNetwork?.Broadcast(ElnNetHeader.WirelessBridgeConfigSync, new ElnNetWirelessBridgeConfigSync
+            gameNetwork?.Broadcast(XeNetHeader.WirelessBridgeConfigSync, new XeNetWirelessBridgeConfigSync
             {
                 BridgeId = bridgeId,
                 Channel = channel
             });
         }
 
-        private static void OnLevelEmitterConfigSynced(ushort emitterId, ElnLevelEmitterConfig config)
+        private static void OnLevelEmitterConfigSynced(ushort emitterId, XeLevelEmitterConfig config)
         {
-            gameNetwork?.Broadcast(ElnNetHeader.LevelEmitterConfigSync, new ElnNetLevelEmitterConfigSync
+            gameNetwork?.Broadcast(XeNetHeader.LevelEmitterConfigSync, new XeNetLevelEmitterConfigSync
             {
                 EmitterId = emitterId,
                 TargetItemId = config.TargetItemId ?? string.Empty,
@@ -727,30 +727,30 @@ namespace ELN.Net
 
         private static void OnAssemblerActiveChanged(ushort entityId, bool isActive)
         {
-            gameNetwork?.Broadcast(ElnNetHeader.AssemblerStateSync, new ElnNetAssemblerStateSync
+            gameNetwork?.Broadcast(XeNetHeader.AssemblerStateSync, new XeNetAssemblerStateSync
             {
                 EntityId = entityId,
                 IsActive = isActive
             });
         }
 
-        private static void OnDisplayConfigUpdate(ElnNetDisplayConfigUpdate data, Client client)
+        private static void OnDisplayConfigUpdate(XeNetDisplayConfigUpdate data, Client client)
         {
-            if (client == null || ElnServices.Network == null) { return; }
+            if (client == null || XeServices.Network == null) { return; }
             if (!TryValidateActor(client, data.PanelId, out var actor, out var fail))
             {
                 SendFeedback(client, data.PanelId, fail);
                 return;
             }
 
-            var cfg = ElnDisplayConfigCodec.Deserialize(data.ConfigJson);
-            var result = ElnServices.Network.ExecuteUpdateDisplayConfig(actor, data.PanelId, cfg);
+            var cfg = XeDisplayConfigCodec.Deserialize(data.ConfigJson);
+            var result = XeServices.Network.ExecuteUpdateDisplayConfig(actor, data.PanelId, cfg);
             SendFeedback(client, data.PanelId, result);
         }
 
-        private static void OnDisplaySwitchToggle(ElnNetDisplaySwitchToggle data, Client client)
+        private static void OnDisplaySwitchToggle(XeNetDisplaySwitchToggle data, Client client)
         {
-            if (client == null || ElnServices.Network == null) { return; }
+            if (client == null || XeServices.Network == null) { return; }
             if (!TryValidateActor(client, data.MasterPanelId, out var actor, out var fail))
             {
                 SendFeedback(client, data.MasterPanelId, fail);
@@ -758,11 +758,11 @@ namespace ELN.Net
             }
 
             bool? explicitVal = data.HasExplicit ? data.ExplicitState : null;
-            var result = ElnServices.Network.ExecuteToggleDisplaySwitch(actor, data.MasterPanelId, data.Channel, explicitVal);
+            var result = XeServices.Network.ExecuteToggleDisplaySwitch(actor, data.MasterPanelId, data.Channel, explicitVal);
             SendFeedback(client, data.MasterPanelId, result);
         }
 
-        private static void OnVanillaDisplayBindUpdate(ElnNetVanillaDisplayBindUpdate data, Client client)
+        private static void OnVanillaDisplayBindUpdate(XeNetVanillaDisplayBindUpdate data, Client client)
         {
             if (client == null) { return; }
             if (!TryValidateActor(client, data.DisplayItemId, out var actor, out var fail))
@@ -771,19 +771,19 @@ namespace ELN.Net
                 return;
             }
 
-            var binding = data.Unbind ? null : ElnVanillaDisplayCodec.DeserializeBinding(data.BindingJson);
-            var result = ElnVanillaDisplayService.ExecuteBindOrUnbind(actor, data.DisplayItemId, data.Unbind, binding);
+            var binding = data.Unbind ? null : XeVanillaDisplayCodec.DeserializeBinding(data.BindingJson);
+            var result = XeVanillaDisplayService.ExecuteBindOrUnbind(actor, data.DisplayItemId, data.Unbind, binding);
             SendFeedback(client, data.DisplayItemId, result);
         }
 
-        private static void OnDisplayDirectoryRequest(ElnNetDisplayDirectoryRequest data, Client client)
+        private static void OnDisplayDirectoryRequest(XeNetDisplayDirectoryRequest data, Client client)
         {
             if (client == null || gameNetwork == null) { return; }
-            var entries = ElnCommandBus.BuildDisplayDirectory(data.RequestEntityId);
+            var entries = XeCommandBus.BuildDisplayDirectory(data.RequestEntityId);
             string json = System.Text.Json.JsonSerializer.Serialize(
                 entries,
                 new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase });
-            gameNetwork.SendToClient(client, ElnNetHeader.DisplayDirectorySync, new ElnNetDisplayDirectorySync
+            gameNetwork.SendToClient(client, XeNetHeader.DisplayDirectorySync, new XeNetDisplayDirectorySync
             {
                 RequestEntityId = data.RequestEntityId,
                 DirectoryJson = json
@@ -792,29 +792,29 @@ namespace ELN.Net
 
         private static void OnDisplayConfigSynced(ushort panelId, string configJson)
         {
-            gameNetwork?.Broadcast(ElnNetHeader.DisplayConfigSync, new ElnNetDisplayConfigSync
+            gameNetwork?.Broadcast(XeNetHeader.DisplayConfigSync, new XeNetDisplayConfigSync
             {
                 PanelId = panelId,
                 ConfigJson = configJson ?? string.Empty
             });
         }
 
-        private static void OnPowerHubModeUpdate(ElnNetPowerHubModeUpdate data, Client client)
+        private static void OnPowerHubModeUpdate(XeNetPowerHubModeUpdate data, Client client)
         {
-            if (client == null || ElnServices.Network == null) { return; }
-            if (!Enum.IsDefined(typeof(ELN.Power.ElnPowerHubMode), (int)data.Mode))
+            if (client == null || XeServices.Network == null) { return; }
+            if (!Enum.IsDefined(typeof(XenoEnergistics.Power.XePowerHubMode), (int)data.Mode))
             {
-                SendFeedback(client, data.HubId, data.SourceTerminalId, ElnCommandResult.Fail(ElnResultCode.InvalidTarget, "eln.result.invalidtarget"));
+                SendFeedback(client, data.HubId, data.SourceTerminalId, XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget"));
                 return;
             }
-            var mode = (ELN.Power.ElnPowerHubMode)data.Mode;
-            var result = ElnServices.Network.ExecuteUpdatePowerHubMode(client.Character, data.HubId, mode, data.ReserveRatio, data.ChargeRateLimitRatio);
+            var mode = (XenoEnergistics.Power.XePowerHubMode)data.Mode;
+            var result = XeServices.Network.ExecuteUpdatePowerHubMode(client.Character, data.HubId, mode, data.ReserveRatio, data.ChargeRateLimitRatio);
             SendFeedback(client, data.HubId, data.SourceTerminalId, result);
         }
 
         private static void OnPowerHubModeSynced(ushort hubId, int mode, float reserveRatio, float chargeRateLimitRatio)
         {
-            gameNetwork?.Broadcast(ElnNetHeader.PowerHubModeSync, new ElnNetPowerHubModeSync
+            gameNetwork?.Broadcast(XeNetHeader.PowerHubModeSync, new XeNetPowerHubModeSync
             {
                 HubId = hubId,
                 Mode = mode,
@@ -823,42 +823,42 @@ namespace ELN.Net
             });
         }
 
-        private static void OnWirelessPowerEnrollUpdate(ElnNetWirelessPowerEnrollUpdate data, Client client)
+        private static void OnWirelessPowerEnrollUpdate(XeNetWirelessPowerEnrollUpdate data, Client client)
         {
             if (client == null) { return; }
-            var action = Enum.IsDefined(typeof(ELN.Power.ElnWirelessPowerAction), data.Action)
-                ? (ELN.Power.ElnWirelessPowerAction)data.Action
-                : ELN.Power.ElnWirelessPowerAction.ToggleDevice;
-            if (action == ELN.Power.ElnWirelessPowerAction.SetProfile)
+            var action = Enum.IsDefined(typeof(XenoEnergistics.Power.XeWirelessPowerAction), data.Action)
+                ? (XenoEnergistics.Power.XeWirelessPowerAction)data.Action
+                : XenoEnergistics.Power.XeWirelessPowerAction.ToggleDevice;
+            if (action == XenoEnergistics.Power.XeWirelessPowerAction.SetProfile)
             {
-                var profile = Enum.IsDefined(typeof(ELN.Power.ElnPowerGridProfile), data.ExplicitTier)
-                    ? (ELN.Power.ElnPowerGridProfile)data.ExplicitTier
-                    : ELN.Power.ElnPowerGridProfile.Normal;
-                var pRes = ELN.Power.ElnWirelessPowerGridService.ExecuteSetProfile(client.Character, data.SourceEntityId, profile);
+                var profile = Enum.IsDefined(typeof(XenoEnergistics.Power.XePowerGridProfile), data.ExplicitTier)
+                    ? (XenoEnergistics.Power.XePowerGridProfile)data.ExplicitTier
+                    : XenoEnergistics.Power.XePowerGridProfile.Normal;
+                var pRes = XenoEnergistics.Power.XeWirelessPowerGridService.ExecuteSetProfile(client.Character, data.SourceEntityId, profile);
                 SendFeedback(client, data.SourceEntityId, pRes);
                 return;
             }
-            var tier = Enum.IsDefined(typeof(ELN.Power.ElnPowerPriorityTier), data.ExplicitTier)
-                ? (ELN.Power.ElnPowerPriorityTier)data.ExplicitTier
-                : ELN.Power.ElnPowerPriorityTier.Standard;
-            var res = ELN.Power.ElnWirelessPowerGridService.ExecuteAction(client.Character, data.SourceEntityId, data.TargetEntityId, action, tier);
+            var tier = Enum.IsDefined(typeof(XenoEnergistics.Power.XePowerPriorityTier), data.ExplicitTier)
+                ? (XenoEnergistics.Power.XePowerPriorityTier)data.ExplicitTier
+                : XenoEnergistics.Power.XePowerPriorityTier.Standard;
+            var res = XenoEnergistics.Power.XeWirelessPowerGridService.ExecuteAction(client.Character, data.SourceEntityId, data.TargetEntityId, action, tier);
             SendFeedback(client, data.SourceEntityId != 0 ? data.SourceEntityId : data.TargetEntityId, res);
         }
 
         private static void OnWirelessPowerStateSynced(int submarineId)
         {
             if (gameNetwork == null || submarineId == 0) { return; }
-            gameNetwork.Broadcast(ElnNetHeader.WirelessPowerStateSync, BuildWirelessPowerSyncPacket(submarineId));
+            gameNetwork.Broadcast(XeNetHeader.WirelessPowerStateSync, BuildWirelessPowerSyncPacket(submarineId));
         }
 
-        private static ElnNetWirelessPowerStateSync BuildWirelessPowerSyncPacket(int submarineId)
+        private static XeNetWirelessPowerStateSync BuildWirelessPowerSyncPacket(int submarineId)
         {
-            var enrolled = ELN.Power.ElnWirelessPowerGridService.GetEnrolledForSubmarine(submarineId);
-            var snap = ELN.Power.ElnWirelessPowerGridService.GetSnapshot(submarineId);
-            return new ElnNetWirelessPowerStateSync
+            var enrolled = XenoEnergistics.Power.XeWirelessPowerGridService.GetEnrolledForSubmarine(submarineId);
+            var snap = XenoEnergistics.Power.XeWirelessPowerGridService.GetSnapshot(submarineId);
+            return new XeNetWirelessPowerStateSync
             {
                 SubmarineId = submarineId,
-                EntriesJson = enrolled.Count == 0 ? string.Empty : ELN.Power.ElnWirelessPowerGridService.SerializeEntries(enrolled),
+                EntriesJson = enrolled.Count == 0 ? string.Empty : XenoEnergistics.Power.XeWirelessPowerGridService.SerializeEntries(enrolled),
                 Tier0Voltage = snap.Tier0Voltage,
                 Tier1Voltage = snap.Tier1Voltage,
                 Tier2Voltage = snap.Tier2Voltage,
@@ -873,28 +873,28 @@ namespace ELN.Net
             };
         }
 
-        private static void OnPackFixtureRequest(ElnNetPackFixtureRequest data, Client client)
+        private static void OnPackFixtureRequest(XeNetPackFixtureRequest data, Client client)
         {
             if (client == null) { return; }
-            var res = ElnFixtureRelocatorService.ExecutePackFixture(client.Character, data.TargetEntityId, data.VacuumToMe);
+            var res = XeFixtureRelocatorService.ExecutePackFixture(client.Character, data.TargetEntityId, data.VacuumToMe);
             SendFeedback(client, data.TargetEntityId, res);
         }
 
-        private static void OnDeployFixtureRequest(ElnNetDeployFixtureRequest data, Client client)
+        private static void OnDeployFixtureRequest(XeNetDeployFixtureRequest data, Client client)
         {
             if (client == null) { return; }
             var pos = new Microsoft.Xna.Framework.Vector2(data.WorldX, data.WorldY);
-            var res = ElnFixtureRelocatorService.ExecuteDeployFixture(client.Character, data.PackedItemId, pos, data.FlippedX);
+            var res = XeFixtureRelocatorService.ExecuteDeployFixture(client.Character, data.PackedItemId, pos, data.FlippedX);
             SendFeedback(client, data.PackedItemId, res);
         }
 
-        private static void OnVanillaDisplayBindSyncedHandler(ushort displayItemId, bool bound, ElnVanillaDisplayBinding? binding)
+        private static void OnVanillaDisplayBindSyncedHandler(ushort displayItemId, bool bound, XeVanillaDisplayBinding? binding)
         {
-            gameNetwork?.Broadcast(ElnNetHeader.VanillaDisplayBindSync, new ElnNetVanillaDisplayBindSync
+            gameNetwork?.Broadcast(XeNetHeader.VanillaDisplayBindSync, new XeNetVanillaDisplayBindSync
             {
                 DisplayItemId = displayItemId,
                 Bound = bound,
-                BindingJson = bound && binding != null ? ElnVanillaDisplayCodec.SerializeBinding(binding) : string.Empty
+                BindingJson = bound && binding != null ? XeVanillaDisplayCodec.SerializeBinding(binding) : string.Empty
             });
         }
 
@@ -908,14 +908,14 @@ namespace ELN.Net
             if (telemetryBroadcastAccum < 1.0f) { return; }
             telemetryBroadcastAccum = 0f;
 
-            var clusters = ElnDisplayClusterManager.GetAllClusters();
+            var clusters = XeDisplayClusterManager.GetAllClusters();
             for (int i = 0; i < clusters.Count; i++)
             {
                 var c = clusters[i];
                 if (Entity.FindEntityByID(c.MasterEntityId) is not Item masterItem || masterItem.Removed) { continue; }
-                var snap = ElnDisplayTelemetryService.BuildSnapshotForMasterPanel(masterItem);
-                string json = ElnDisplayTelemetryService.SerializeTelemetry(snap);
-                gameNetwork.Broadcast(ElnNetHeader.DisplayTelemetrySync, new ElnNetDisplayTelemetrySync
+                var snap = XeDisplayTelemetryService.BuildSnapshotForMasterPanel(masterItem);
+                string json = XeDisplayTelemetryService.SerializeTelemetry(snap);
+                gameNetwork.Broadcast(XeNetHeader.DisplayTelemetrySync, new XeNetDisplayTelemetrySync
                 {
                     MasterPanelId = c.MasterEntityId,
                     TelemetryJson = json
@@ -923,7 +923,7 @@ namespace ELN.Net
             }
         }
 
-        private static void SendFeedback(Client client, ushort entityId, ushort sourceTerminalId, ElnCommandResult result)
+        private static void SendFeedback(Client client, ushort entityId, ushort sourceTerminalId, XeCommandResult result)
         {
             SendFeedback(client, entityId, result);
             if (sourceTerminalId != 0 && sourceTerminalId != entityId)
@@ -932,9 +932,9 @@ namespace ELN.Net
             }
         }
 
-        private static void SendFeedback(Client client, ushort entityId, ElnCommandResult result)
+        private static void SendFeedback(Client client, ushort entityId, XeCommandResult result)
         {
-            gameNetwork?.SendToClient(client, ElnNetHeader.CommandFeedback, new ElnNetCommandFeedback
+            gameNetwork?.SendToClient(client, XeNetHeader.CommandFeedback, new XeNetCommandFeedback
             {
                 EntityId = entityId,
                 Success = result.Success,

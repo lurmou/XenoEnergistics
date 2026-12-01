@@ -4,10 +4,10 @@ using System.Collections.Generic;
 using System.Reflection;
 using Barotrauma;
 using Barotrauma.Items.Components;
-using ELN.Core;
+using XenoEnergistics.Core;
 using HarmonyLib;
 
-namespace ELN.Automation
+namespace XenoEnergistics.Automation
 {
     /// <summary>
     /// Cached reflection adapter for driving vanilla Barotrauma Fabricator components
@@ -204,7 +204,7 @@ namespace ELN.Automation
                 return false;
             }
 
-            if (ElnDebugMode.Enabled)
+            if (XeDebugMode.Enabled)
             {
                 return true;
             }

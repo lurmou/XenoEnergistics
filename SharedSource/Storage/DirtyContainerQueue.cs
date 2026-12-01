@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ELN.Storage
+namespace XenoEnergistics.Storage
 {
     /// <summary>
     /// Deduplicated event-driven queue of dirty container IDs plus a low-frequency (0.5s) refresh set

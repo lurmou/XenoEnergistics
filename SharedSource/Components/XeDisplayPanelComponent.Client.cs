@@ -1,0 +1,148 @@
+#if CLIENT
+using System;
+using Barotrauma;
+using Barotrauma.Plugins;
+using XenoEnergistics.Core;
+using XenoEnergistics.Display;
+using XenoEnergistics.Rendering;
+using XenoEnergistics.UI;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace Barotrauma.Items.Components
+{
+    /// <summary>
+    /// Client-only world-screen renderer and editor GUI lifecycle for XeDisplayPanelComponent.
+    /// </summary>
+    public partial class XeDisplayPanelComponent : IDrawableComponent
+    {
+        private static IGameScreen? cachedGameScreen;
+
+        private XeDisplayEditorUiBuilder? uiBuilder;
+        private Identifier resolutionEventId;
+        private bool feedbackSubscribed;
+
+        private static IGameScreen? GameScreen
+        {
+            get
+            {
+                if (cachedGameScreen == null)
+                {
+                    try
+                    {
+                        cachedGameScreen = PluginServiceProvider.GetService<IGameScreen>();
+                    }
+                    catch
+                    {
+                        cachedGameScreen = null;
+                    }
+                }
+                return cachedGameScreen;
+            }
+        }
+
+        public override bool RecreateGUIOnResolutionChange => true;
+
+        public Vector2 DrawSize
+        {
+            get
+            {
+                if (item == null || item.Removed) { return new Vector2(96f, 40f); }
+                var cluster = XeDisplayClusterManager.GetClusterForPanel(item.ID);
+                if (cluster != null && cluster.MasterEntityId == item.ID)
+                {
+                    return new Vector2(
+                        Math.Max(96f, cluster.MaxWorldX - cluster.MinWorldX + 24f),
+                        Math.Max(40f, cluster.MaxWorldY - cluster.MinWorldY + 24f));
+                }
+                return new Vector2(Math.Max(96f, item.RectWidth), Math.Max(40f, item.RectHeight));
+            }
+        }
+
+        partial void OnClientInit()
+        {
+            item?.EnableDrawableComponent(this);
+            if (GuiFrame != null)
+            {
+                CreateGUI();
+            }
+        }
+
+        protected override void CreateGUI()
+        {
+            if (GuiFrame == null || item == null) { return; }
+
+            if (resolutionEventId.IsEmpty)
+            {
+                resolutionEventId = $"xe_display_res_{item.ID}".ToIdentifier();
+            }
+
+            ushort masterId = XeDisplayClusterManager.ResolveMasterPanelId(item.ID);
+            if (uiBuilder == null || uiBuilder.PanelId != masterId)
+            {
+                uiBuilder = new XeDisplayEditorUiBuilder(masterId);
+            }
+            uiBuilder.Build(GuiFrame);
+
+            if (!feedbackSubscribed)
+            {
+                XeCommandBus.OnCommandFeedback += OnDisplayFeedback;
+                feedbackSubscribed = true;
+            }
+
+            GameScreen?.RegisterResolutionChangeEvent(resolutionEventId, HandleResolutionChanged);
+        }
+
+        public override void UpdateHUDComponentSpecific(Character character, float deltaTime, Camera cam)
+        {
+            if (item != null)
+            {
+                ushort masterId = XeDisplayClusterManager.ResolveMasterPanelId(item.ID);
+                if (uiBuilder != null && uiBuilder.PanelId != masterId && GuiFrame != null)
+                {
+                    uiBuilder = new XeDisplayEditorUiBuilder(masterId);
+                    uiBuilder.Build(GuiFrame);
+                }
+            }
+            uiBuilder?.SyncFromState();
+        }
+
+        public void Draw(SpriteBatch spriteBatch, bool editing, float itemDepth, Color? overrideColor = null)
+        {
+            if (item == null || item.Removed || item.ParentInventory != null) { return; }
+            XeDisplayWorldRenderer.DrawPanel(spriteBatch, this, item, itemDepth);
+        }
+
+        partial void OnClientRemoved()
+        {
+            uiBuilder?.Cleanup();
+            if (feedbackSubscribed)
+            {
+                XeCommandBus.OnCommandFeedback -= OnDisplayFeedback;
+                feedbackSubscribed = false;
+            }
+
+            if (!resolutionEventId.IsEmpty)
+            {
+                GameScreen?.DeregisterResolutionChangeEvent(resolutionEventId);
+                resolutionEventId = Identifier.Empty;
+            }
+        }
+
+        private void HandleResolutionChanged()
+        {
+            CreateGUI();
+        }
+
+        private void OnDisplayFeedback(ushort entityId, XeCommandResult result)
+        {
+            if (item == null) { return; }
+            ushort masterId = XeDisplayClusterManager.ResolveMasterPanelId(item.ID);
+            if (entityId == item.ID || entityId == masterId)
+            {
+                uiBuilder?.SetFeedback(result);
+            }
+        }
+    }
+}
+#endif

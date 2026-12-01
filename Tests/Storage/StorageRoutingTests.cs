@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using Barotrauma;
 using Barotrauma.Items.Components;
-using ELN.Core;
-using ELN.Protocol;
-using ELN.Storage;
+using XenoEnergistics.Core;
+using XenoEnergistics.Protocol;
+using XenoEnergistics.Storage;
 using Xunit;
 
-namespace ELN.Tests.Storage
+namespace XenoEnergistics.Tests.Storage
 {
     public sealed class StorageRoutingTests
     {
@@ -52,9 +52,9 @@ namespace ELN.Tests.Storage
             var bandage = new Identifier("bandage");
             var oxyTank = new Identifier("oxygentank");
 
-            var keyBandageQ0 = new ElnItemKey(bandage, 0);
-            var keyBandageQ2 = new ElnItemKey(bandage, 2);
-            var keyOxyQ0 = new ElnItemKey(oxyTank, 0);
+            var keyBandageQ0 = new XeItemKey(bandage, 0);
+            var keyBandageQ2 = new XeItemKey(bandage, 2);
+            var keyOxyQ0 = new XeItemKey(oxyTank, 0);
 
             // Container 100 on Grid 1
             accounting.UpdateContainer(new ContainerSnapshot(
@@ -125,7 +125,7 @@ namespace ELN.Tests.Storage
         public void ContainerAccounting_ReassignContainerGrid_MovesCountsBetweenGrids()
         {
             var accounting = new ContainerAccounting();
-            var steelKey = new ElnItemKey(new Identifier("steel"), 0);
+            var steelKey = new XeItemKey(new Identifier("steel"), 0);
 
             accounting.UpdateContainer(new ContainerSnapshot(
                 containerId: 50,
@@ -271,21 +271,21 @@ namespace ELN.Tests.Storage
         {
             var accounting = new ContainerAccounting();
             var tracker = new TerminalInterestTracker();
-            var ironKey = new ElnItemKey(new Identifier("iron"), 0);
+            var ironKey = new XeItemKey(new Identifier("iron"), 0);
 
             accounting.UpdateContainer(new ContainerSnapshot(10, 1, 1, 8, new[] { new ItemSnapshot(ironKey, 100f, 8) }));
 
-            var grid1 = new ElnGridSnapshot
+            var grid1 = new XeGridSnapshot
             {
                 GridId = 1,
                 ControllerId = 2,
-                Status = ElnNetworkStatus.Online,
+                Status = XeNetworkStatus.Online,
                 BandwidthUsed = 1,
                 BandwidthMax = 16
             };
 
-            var snapshots = new List<(ulong Client, ElnNetTerminalSnapshot Snap)>();
-            var deltas = new List<(ulong Client, ElnNetTerminalDelta Delta)>();
+            var snapshots = new List<(ulong Client, XeNetTerminalSnapshot Snap)>();
+            var deltas = new List<(ulong Client, XeNetTerminalDelta Delta)>();
 
             tracker.SetViewer(1UL, terminalId: 500, isViewing: true);
             tracker.Flush(0.016f, _ => grid1, accounting, (c, s) => snapshots.Add((c, s)), (c, d) => deltas.Add((c, d)));
@@ -318,17 +318,17 @@ namespace ELN.Tests.Storage
         [Fact]
         public void BusTagMatching_RespectsDenyOverridesAndCategories()
         {
-            var allow = ElnStorageBusComponent.ParseTokens("Medical, oxygentank");
-            var deny = ElnStorageBusComponent.ParseTokens("cyanide, poison");
+            var allow = XeStorageBusComponent.ParseTokens("Medical, oxygentank");
+            var deny = XeStorageBusComponent.ParseTokens("cyanide, poison");
 
-            Assert.True(ElnStorageBusComponent.MatchesTokens(
+            Assert.True(XeStorageBusComponent.MatchesTokens(
                 "bandage",
                 "Medical",
                 new[] { new Identifier("medical") },
                 allow,
                 deny));
 
-            Assert.True(ElnStorageBusComponent.MatchesTokens(
+            Assert.True(XeStorageBusComponent.MatchesTokens(
                 "oxygentank",
                 "Equipment",
                 new[] { new Identifier("oxygensource") },
@@ -336,7 +336,7 @@ namespace ELN.Tests.Storage
                 deny));
 
             // Deny overrides Allow (same item has Medical category + poison tag)
-            Assert.False(ElnStorageBusComponent.MatchesTokens(
+            Assert.False(XeStorageBusComponent.MatchesTokens(
                 "cyanide",
                 "Medical, Misc",
                 new[] { new Identifier("poison") },
@@ -344,7 +344,7 @@ namespace ELN.Tests.Storage
                 deny));
 
             // Empty allow accepts everything not denied
-            Assert.True(ElnStorageBusComponent.MatchesTokens(
+            Assert.True(XeStorageBusComponent.MatchesTokens(
                 "steel",
                 "Material",
                 Array.Empty<Identifier>(),
@@ -382,21 +382,21 @@ namespace ELN.Tests.Storage
         {
             var accounting = new ContainerAccounting();
             var tracker = new TerminalInterestTracker();
-            var steelKey = new ElnItemKey(new Identifier("steel"), 0);
+            var steelKey = new XeItemKey(new Identifier("steel"), 0);
             accounting.UpdateContainer(new ContainerSnapshot(10, 1, 1, 8, new[] { new ItemSnapshot(steelKey, 100f, 8) }));
 
-            var grid = new ElnGridSnapshot
+            var grid = new XeGridSnapshot
             {
                 GridId = 1,
                 ControllerId = 0,
-                Status = ElnNetworkStatus.Online,
+                Status = XeNetworkStatus.Online,
                 BandwidthUsed = 1,
                 BandwidthMax = 999,
                 IsDebugGrid = false
             };
 
-            var snapshots = new List<(ulong Client, ElnNetTerminalSnapshot Snap)>();
-            var deltas = new List<(ulong Client, ElnNetTerminalDelta Delta)>();
+            var snapshots = new List<(ulong Client, XeNetTerminalSnapshot Snap)>();
+            var deltas = new List<(ulong Client, XeNetTerminalDelta Delta)>();
 
             tracker.SetViewer(1UL, terminalId: 500, isViewing: true);
             tracker.Flush(0.016f, _ => grid, accounting, (c, s) => snapshots.Add((c, s)), (c, d) => deltas.Add((c, d)));

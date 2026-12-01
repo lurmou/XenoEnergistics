@@ -11,22 +11,22 @@ if (-not [string]::IsNullOrWhiteSpace($BarotraumaDir)) {
     $msbuildArgs += "-p:BarotraumaDir=$BarotraumaDir"
 }
 
-Write-Host "=== Building ELN.Client ($Configuration) ===" -ForegroundColor Cyan
-dotnet build (Join-Path $root "ClientSource\ELN.Client.csproj") @msbuildArgs
+Write-Host "=== Building XenoEnergistics.Client ($Configuration) ===" -ForegroundColor Cyan
+dotnet build (Join-Path $root "ClientSource\XenoEnergistics.Client.csproj") @msbuildArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-Write-Host "=== Building ELN.Server ($Configuration) ===" -ForegroundColor Cyan
-dotnet build (Join-Path $root "ServerSource\ELN.Server.csproj") @msbuildArgs
+Write-Host "=== Building XenoEnergistics.Server ($Configuration) ===" -ForegroundColor Cyan
+dotnet build (Join-Path $root "ServerSource\XenoEnergistics.Server.csproj") @msbuildArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 if (-not $SkipTests) {
-    Write-Host "=== Running ELN.Tests ($Configuration) ===" -ForegroundColor Cyan
-    dotnet test (Join-Path $root "Tests\ELN.Tests.csproj") @msbuildArgs
+    Write-Host "=== Running XenoEnergistics.Tests ($Configuration) ===" -ForegroundColor Cyan
+    dotnet test (Join-Path $root "Tests\XenoEnergistics.Tests.csproj") @msbuildArgs
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
-$clientDll = Join-Path $root "bin\Client\ELN.Client.dll"
-$serverDll = Join-Path $root "bin\Server\ELN.Server.dll"
+$clientDll = Join-Path $root "bin\Client\XenoEnergistics.Client.dll"
+$serverDll = Join-Path $root "bin\Server\XenoEnergistics.Server.dll"
 
 if (-not (Test-Path $clientDll)) { throw "Missing output: $clientDll" }
 if (-not (Test-Path $serverDll)) { throw "Missing output: $serverDll" }

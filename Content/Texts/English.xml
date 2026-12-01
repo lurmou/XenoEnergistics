@@ -1,484 +1,484 @@
 <?xml version="1.0" encoding="utf-8"?>
 <infotexts language="English" nowhitespace="false" translatedname="English">
-  <entityname.eln_controller_1>ELN Logistics Controller</entityname.eln_controller_1>
-  <entitydescription.eln_controller_1>Central core of the Europa Logistics Network. Allocates data bandwidth and coordinates connected storage buses.</entitydescription.eln_controller_1>
+  <entityname.xe_controller_1>XE Logistics Controller</entityname.xe_controller_1>
+  <entitydescription.xe_controller_1>Central core of the XenoEnergistics. Allocates data bandwidth and coordinates connected storage buses.</entitydescription.xe_controller_1>
 
-  <entityname.eln_terminal>ELN Logistics Terminal</entityname.eln_terminal>
-  <entitydescription.eln_terminal>Connects to the ELN data grid to search, extract, and deposit items across all linked storage cabinets.</entitydescription.eln_terminal>
+  <entityname.xe_terminal>XE Logistics Terminal</entityname.xe_terminal>
+  <entitydescription.xe_terminal>Connects to the XE data grid to search, extract, and deposit items across all linked storage cabinets.</entitydescription.xe_terminal>
 
-  <entityname.eln_storage_bus>ELN Storage Bus</entityname.eln_storage_bus>
-  <entitydescription.eln_storage_bus>Bridges physical cabinets into the ELN logistics grid with priority, role, and tag-based routing.</entitydescription.eln_storage_bus>
+  <entityname.xe_storage_bus>XE Storage Bus</entityname.xe_storage_bus>
+  <entitydescription.xe_storage_bus>Bridges physical cabinets into the XE logistics grid with priority, role, and tag-based routing.</entitydescription.xe_storage_bus>
 
-  <entityname.eln_linker>ELN Linker</entityname.eln_linker>
-  <entitydescription.eln_linker>Handheld configuration tool for linking or unlinking storage buses to same-team containers in-game.</entitydescription.eln_linker>
+  <entityname.xe_linker>XE Linker</entityname.xe_linker>
+  <entitydescription.xe_linker>Handheld configuration tool for linking or unlinking storage buses to same-team containers in-game.</entitydescription.xe_linker>
 
-  <connection.elndata>ELN Data</connection.elndata>
-  <connection.elndatain>ELN Data In</connection.elndatain>
-  <connection.elndataout>ELN Data Out</connection.elndataout>
+  <connection.xedata>XE Data</connection.xedata>
+  <connection.xedatain>XE Data In</connection.xedatain>
+  <connection.xedataout>XE Data Out</connection.xedataout>
 
-  <eln.status.online>Online</eln.status.online>
-  <eln.status.offline>Offline</eln.status.offline>
-  <eln.status.nopower>No Power</eln.status.nopower>
-  <eln.status.nobandwidth>No Bandwidth</eln.status.nobandwidth>
+  <xe.status.online>Online</xe.status.online>
+  <xe.status.offline>Offline</xe.status.offline>
+  <xe.status.nopower>No Power</xe.status.nopower>
+  <xe.status.nobandwidth>No Bandwidth</xe.status.nobandwidth>
 
-  <eln.ui.search>Search items...</eln.ui.search>
-  <eln.ui.cabinets>Cabinets</eln.ui.cabinets>
-  <eln.ui.slots>Slots</eln.ui.slots>
-  <eln.ui.bandwidth>Bandwidth</eln.ui.bandwidth>
-  <eln.ui.filter.all>All</eln.ui.filter.all>
-  <eln.ui.filter.usable>Usable</eln.ui.filter.usable>
-  <eln.ui.filter.degraded>Degraded</eln.ui.filter.degraded>
-  <eln.ui.sort.count>Sort: Count</eln.ui.sort.count>
-  <eln.ui.sort.name>Sort: Name</eln.ui.sort.name>
-  <eln.ui.deposittray>Deposit Tray</eln.ui.deposittray>
-  <eln.ui.depositheld>Deposit Held Item</eln.ui.depositheld>
-  <eln.ui.quickdeposit>Quick Deposit</eln.ui.quickdeposit>
-  <eln.ui.usable>Usable</eln.ui.usable>
-  <eln.ui.degraded>Degraded</eln.ui.degraded>
-  <eln.ui.quality>Quality</eln.ui.quality>
+  <xe.ui.search>Search items...</xe.ui.search>
+  <xe.ui.cabinets>Cabinets</xe.ui.cabinets>
+  <xe.ui.slots>Slots</xe.ui.slots>
+  <xe.ui.bandwidth>Bandwidth</xe.ui.bandwidth>
+  <xe.ui.filter.all>All</xe.ui.filter.all>
+  <xe.ui.filter.usable>Usable</xe.ui.filter.usable>
+  <xe.ui.filter.degraded>Degraded</xe.ui.filter.degraded>
+  <xe.ui.sort.count>Sort: Count</xe.ui.sort.count>
+  <xe.ui.sort.name>Sort: Name</xe.ui.sort.name>
+  <xe.ui.deposittray>Deposit Tray</xe.ui.deposittray>
+  <xe.ui.depositheld>Deposit Held Item</xe.ui.depositheld>
+  <xe.ui.quickdeposit>Quick Deposit</xe.ui.quickdeposit>
+  <xe.ui.usable>Usable</xe.ui.usable>
+  <xe.ui.degraded>Degraded</xe.ui.degraded>
+  <xe.ui.quality>Quality</xe.ui.quality>
 
-  <eln.bus.title>ELN Storage Bus Config</eln.bus.title>
-  <eln.bus.priority>Priority</eln.bus.priority>
-  <eln.bus.role>Bus Role</eln.bus.role>
-  <eln.bus.role.storage>Storage (STORAGE)</eln.bus.role.storage>
-  <eln.bus.role.bufferin>Auto-Sort Buffer (BUFFER_IN)</eln.bus.role.bufferin>
-  <eln.bus.role.pickupout>Restock Output (PICKUP_OUT)</eln.bus.role.pickupout>
-  <eln.bus.access>Access Mode</eln.bus.access>
-  <eln.bus.access.rw>Read/Write (RW)</eln.bus.access.rw>
-  <eln.bus.access.ro>Read-Only (RO)</eln.bus.access.ro>
-  <eln.bus.access.wo>Write-Only (WO)</eln.bus.access.wo>
-  <eln.bus.autozone>Auto-Zone</eln.bus.autozone>
-  <eln.bus.allowtags>Allow Tags</eln.bus.allowtags>
-  <eln.bus.denytags>Deny Tags</eln.bus.denytags>
-  <eln.bus.apply>Apply</eln.bus.apply>
-  <eln.bus.linkedcabinets>Linked Cabinets</eln.bus.linkedcabinets>
+  <xe.bus.title>XE Storage Bus Config</xe.bus.title>
+  <xe.bus.priority>Priority</xe.bus.priority>
+  <xe.bus.role>Bus Role</xe.bus.role>
+  <xe.bus.role.storage>Storage (STORAGE)</xe.bus.role.storage>
+  <xe.bus.role.bufferin>Auto-Sort Buffer (BUFFER_IN)</xe.bus.role.bufferin>
+  <xe.bus.role.pickupout>Restock Output (PICKUP_OUT)</xe.bus.role.pickupout>
+  <xe.bus.access>Access Mode</xe.bus.access>
+  <xe.bus.access.rw>Read/Write (RW)</xe.bus.access.rw>
+  <xe.bus.access.ro>Read-Only (RO)</xe.bus.access.ro>
+  <xe.bus.access.wo>Write-Only (WO)</xe.bus.access.wo>
+  <xe.bus.autozone>Auto-Zone</xe.bus.autozone>
+  <xe.bus.allowtags>Allow Tags</xe.bus.allowtags>
+  <xe.bus.denytags>Deny Tags</xe.bus.denytags>
+  <xe.bus.apply>Apply</xe.bus.apply>
+  <xe.bus.linkedcabinets>Linked Cabinets</xe.bus.linkedcabinets>
 
-  <eln.linker.selectbus>Click a storage bus to select it, then click a container to link or unlink.</eln.linker.selectbus>
-  <eln.linker.selected>Selected Bus #%1</eln.linker.selected>
+  <xe.linker.selectbus>Click a storage bus to select it, then click a container to link or unlink.</xe.linker.selectbus>
+  <xe.linker.selected>Selected Bus #%1</xe.linker.selected>
 
-  <eln.msg.extracted>Extracted %1 item(s)</eln.msg.extracted>
-  <eln.msg.deposited>Deposited %1 item(s)</eln.msg.deposited>
-  <eln.msg.traypartial>Some items could not be stored and remain safely in the deposit tray</eln.msg.traypartial>
-  <eln.msg.busupdated>Storage bus configuration updated</eln.msg.busupdated>
-  <eln.msg.autozoned>Auto-zoned storage bus tags</eln.msg.autozoned>
-  <eln.msg.linked>Linked storage bus to container</eln.msg.linked>
-  <eln.msg.unlinked>Unlinked storage bus from container</eln.msg.unlinked>
+  <xe.msg.extracted>Extracted %1 item(s)</xe.msg.extracted>
+  <xe.msg.deposited>Deposited %1 item(s)</xe.msg.deposited>
+  <xe.msg.traypartial>Some items could not be stored and remain safely in the deposit tray</xe.msg.traypartial>
+  <xe.msg.busupdated>Storage bus configuration updated</xe.msg.busupdated>
+  <xe.msg.autozoned>Auto-zoned storage bus tags</xe.msg.autozoned>
+  <xe.msg.linked>Linked storage bus to container</xe.msg.linked>
+  <xe.msg.unlinked>Unlinked storage bus from container</xe.msg.unlinked>
 
-  <eln.result.unauthorized>Unauthorized or team mismatch</eln.result.unauthorized>
-  <eln.result.outofrange>Target out of range</eln.result.outofrange>
-  <eln.result.networkoffline>Logistics network offline</eln.result.networkoffline>
-  <eln.result.nopower>Device has no power</eln.result.nopower>
-  <eln.result.nobandwidth>Network bandwidth exceeded</eln.result.nobandwidth>
-  <eln.result.containerfull>Target container is full</eln.result.containerfull>
-  <eln.result.itemnotfound>Item not found in network</eln.result.itemnotfound>
-  <eln.result.nomatchingbus>No matching storage bus available</eln.result.nomatchingbus>
-  <eln.result.accessdenied>Secured container access denied</eln.result.accessdenied>
-  <eln.result.invalidtarget>Invalid target</eln.result.invalidtarget>
-  <eln.result.characterincapacitated>Character cannot act</eln.result.characterincapacitated>
+  <xe.result.unauthorized>Unauthorized or team mismatch</xe.result.unauthorized>
+  <xe.result.outofrange>Target out of range</xe.result.outofrange>
+  <xe.result.networkoffline>Logistics network offline</xe.result.networkoffline>
+  <xe.result.nopower>Device has no power</xe.result.nopower>
+  <xe.result.nobandwidth>Network bandwidth exceeded</xe.result.nobandwidth>
+  <xe.result.containerfull>Target container is full</xe.result.containerfull>
+  <xe.result.itemnotfound>Item not found in network</xe.result.itemnotfound>
+  <xe.result.nomatchingbus>No matching storage bus available</xe.result.nomatchingbus>
+  <xe.result.accessdenied>Secured container access denied</xe.result.accessdenied>
+  <xe.result.invalidtarget>Invalid target</xe.result.invalidtarget>
+  <xe.result.characterincapacitated>Character cannot act</xe.result.characterincapacitated>
 
-  <eln.linkfail.invalidentity>Invalid link target</eln.linkfail.invalidentity>
-  <eln.linkfail.notsameteam>Cannot link across teams</eln.linkfail.notsameteam>
-  <eln.linkfail.outpostprotected>Cannot link into foreign outpost</eln.linkfail.outpostprotected>
-  <eln.linkfail.outofrange>Target exceeds max link distance</eln.linkfail.outofrange>
-  <eln.linkfail.maxtargetsreached>Bus target limit reached</eln.linkfail.maxtargetsreached>
-  <eln.linkfail.noitemcontainer>Target has no ItemContainer</eln.linkfail.noitemcontainer>
-  <eln.linkfail.alreadylinked>Already linked</eln.linkfail.alreadylinked>
-  <eln.linkfail.notlinked>Not linked</eln.linkfail.notlinked>
+  <xe.linkfail.invalidentity>Invalid link target</xe.linkfail.invalidentity>
+  <xe.linkfail.notsameteam>Cannot link across teams</xe.linkfail.notsameteam>
+  <xe.linkfail.outpostprotected>Cannot link into foreign outpost</xe.linkfail.outpostprotected>
+  <xe.linkfail.outofrange>Target exceeds max link distance</xe.linkfail.outofrange>
+  <xe.linkfail.maxtargetsreached>Bus target limit reached</xe.linkfail.maxtargetsreached>
+  <xe.linkfail.noitemcontainer>Target has no ItemContainer</xe.linkfail.noitemcontainer>
+  <xe.linkfail.alreadylinked>Already linked</xe.linkfail.alreadylinked>
+  <xe.linkfail.notlinked>Not linked</xe.linkfail.notlinked>
 
-  <eln.setting.debugmode>ELN Debug Mode (Unconditional)</eln.setting.debugmode>
-  <eln.setting.debugmode.tooltip>Bypass power, condition, controller, wiring, bandwidth, distance, team, and lock checks; auto-mount submarine storage containers.</eln.setting.debugmode.tooltip>
-  <eln.status.debug>DEBUG</eln.status.debug>
-  <eln.ui.unlimited>INF</eln.ui.unlimited>
-  <eln.ui.bus.nolinks>None</eln.ui.bus.nolinks>
-  <eln.ui.terminal.extracthint>LClick: x1 | RClick / Shift+LClick: Stack</eln.ui.terminal.extracthint>
-  <eln.ui.linker.alreadylinked>Linked (Click to unlink)</eln.ui.linker.alreadylinked>
-  <eln.ui.linker.canlink>Click to link</eln.ui.linker.canlink>
+  <xe.setting.debugmode>XE Debug Mode (Unconditional)</xe.setting.debugmode>
+  <xe.setting.debugmode.tooltip>Bypass power, condition, controller, wiring, bandwidth, distance, team, and lock checks; auto-mount submarine storage containers.</xe.setting.debugmode.tooltip>
+  <xe.status.debug>DEBUG</xe.status.debug>
+  <xe.ui.unlimited>INF</xe.ui.unlimited>
+  <xe.ui.bus.nolinks>None</xe.ui.bus.nolinks>
+  <xe.ui.terminal.extracthint>LClick: x1 | RClick / Shift+LClick: Stack</xe.ui.terminal.extracthint>
+  <xe.ui.linker.alreadylinked>Linked (Click to unlink)</xe.ui.linker.alreadylinked>
+  <xe.ui.linker.canlink>Click to link</xe.ui.linker.canlink>
 
-  <eln.tab.storage>Storage</eln.tab.storage>
-  <eln.tab.network>Drives &amp; Buses</eln.tab.network>
-  <eln.tab.powercore>Power &amp; Core</eln.tab.powercore>
-  <eln.ui.view.grid>Grid</eln.ui.view.grid>
-  <eln.ui.view.list>List</eln.ui.view.list>
-  <eln.ui.dropdeposit>Drop to Deposit (x%1)</eln.ui.dropdeposit>
-  <eln.ui.gridhint>LClick: x1/Craft | RClick/Shift: Stack | MClick/Alt: Craft/Pin | Ctrl+RClick: Pin | Shift+Wheel: x1 | Ctrl+LClick: Locate</eln.ui.gridhint>
-  <eln.ui.locate>Locate</eln.ui.locate>
-  <eln.ui.refresh>Refresh</eln.ui.refresh>
-  <eln.ui.virtualcabs>Auto-Mounted Ship Cabinets</eln.ui.virtualcabs>
-  <eln.ui.nobuses>No storage buses in this grid</eln.ui.nobuses>
-  <eln.ui.selectbusprompt>Select a storage bus or cabinet group on the left</eln.ui.selectbusprompt>
-  <eln.ui.roomunknown>Unknown Room</eln.ui.roomunknown>
-  <eln.msg.located>Highlighted %1 cabinet(s) on HUD</eln.msg.located>
-  <eln.msg.locatenotfound>No cabinet found holding this item</eln.msg.locatenotfound>
+  <xe.tab.storage>Storage</xe.tab.storage>
+  <xe.tab.network>Drives &amp; Buses</xe.tab.network>
+  <xe.tab.powercore>Power &amp; Core</xe.tab.powercore>
+  <xe.ui.view.grid>Grid</xe.ui.view.grid>
+  <xe.ui.view.list>List</xe.ui.view.list>
+  <xe.ui.dropdeposit>Drop to Deposit (x%1)</xe.ui.dropdeposit>
+  <xe.ui.gridhint>LClick: x1/Craft | RClick/Shift: Stack | MClick/Alt: Craft/Pin | Ctrl+RClick: Pin | Shift+Wheel: x1 | Ctrl+LClick: Locate</xe.ui.gridhint>
+  <xe.ui.locate>Locate</xe.ui.locate>
+  <xe.ui.refresh>Refresh</xe.ui.refresh>
+  <xe.ui.virtualcabs>Auto-Mounted Ship Cabinets</xe.ui.virtualcabs>
+  <xe.ui.nobuses>No storage buses in this grid</xe.ui.nobuses>
+  <xe.ui.selectbusprompt>Select a storage bus or cabinet group on the left</xe.ui.selectbusprompt>
+  <xe.ui.roomunknown>Unknown Room</xe.ui.roomunknown>
+  <xe.msg.located>Highlighted %1 cabinet(s) on HUD</xe.msg.located>
+  <xe.msg.locatenotfound>No cabinet found holding this item</xe.msg.locatenotfound>
 
-  <entityname.eln_drive>ELN ME Drive</entityname.eln_drive>
-  <entitydescription.eln_drive>10-bay wall-mounted storage drive rack that mounts pluggable 1k–64k virtual storage cells onto the ELN data grid.</entitydescription.eln_drive>
-  <entityname.eln_cell_1k>1k ELN Storage Cell</entityname.eln_cell_1k>
-  <entitydescription.eln_cell_1k>Portable digital storage cell (1,024 bytes / up to 63 item types, 8 bytes per type).</entitydescription.eln_cell_1k>
-  <entityname.eln_cell_4k>4k ELN Storage Cell</entityname.eln_cell_4k>
-  <entitydescription.eln_cell_4k>Portable digital storage cell (4,096 bytes / up to 63 item types, 32 bytes per type).</entitydescription.eln_cell_4k>
-  <entityname.eln_cell_16k>16k ELN Storage Cell</entityname.eln_cell_16k>
-  <entitydescription.eln_cell_16k>Portable digital storage cell (16,384 bytes / up to 63 item types, 128 bytes per type).</entitydescription.eln_cell_16k>
-  <entityname.eln_cell_64k>64k ELN Storage Cell</entityname.eln_cell_64k>
-  <entitydescription.eln_cell_64k>Portable digital storage cell (65,536 bytes / up to 63 item types, 512 bytes per type).</entitydescription.eln_cell_64k>
+  <entityname.xe_drive>XE ME Drive</entityname.xe_drive>
+  <entitydescription.xe_drive>10-bay wall-mounted storage drive rack that mounts pluggable 1k–64k virtual storage cells onto the XE data grid.</entitydescription.xe_drive>
+  <entityname.xe_cell_1k>1k XE Storage Cell</entityname.xe_cell_1k>
+  <entitydescription.xe_cell_1k>Portable digital storage cell (1,024 bytes / up to 63 item types, 8 bytes per type).</entitydescription.xe_cell_1k>
+  <entityname.xe_cell_4k>4k XE Storage Cell</entityname.xe_cell_4k>
+  <entitydescription.xe_cell_4k>Portable digital storage cell (4,096 bytes / up to 63 item types, 32 bytes per type).</entitydescription.xe_cell_4k>
+  <entityname.xe_cell_16k>16k XE Storage Cell</entityname.xe_cell_16k>
+  <entitydescription.xe_cell_16k>Portable digital storage cell (16,384 bytes / up to 63 item types, 128 bytes per type).</entitydescription.xe_cell_16k>
+  <entityname.xe_cell_64k>64k XE Storage Cell</entityname.xe_cell_64k>
+  <entitydescription.xe_cell_64k>Portable digital storage cell (65,536 bytes / up to 63 item types, 512 bytes per type).</entitydescription.xe_cell_64k>
 
-  <eln.ui.cells>Cells</eln.ui.cells>
-  <eln.ui.bytes>Bytes</eln.ui.bytes>
-  <eln.ui.types>Types</eln.ui.types>
-  <eln.ui.drive.empty>No storage cells inserted</eln.ui.drive.empty>
-  <eln.ui.drive.cellsheader>Inserted Cells (%1/10)</eln.ui.drive.cellsheader>
-  <eln.msg.driveupdated>ME Drive configuration updated</eln.msg.driveupdated>
-  <eln.result.cellcannotstoreitem>Virtual cells cannot store nested-container or restricted items</eln.result.cellcannotstoreitem>
+  <xe.ui.cells>Cells</xe.ui.cells>
+  <xe.ui.bytes>Bytes</xe.ui.bytes>
+  <xe.ui.types>Types</xe.ui.types>
+  <xe.ui.drive.empty>No storage cells inserted</xe.ui.drive.empty>
+  <xe.ui.drive.cellsheader>Inserted Cells (%1/10)</xe.ui.drive.cellsheader>
+  <xe.msg.driveupdated>ME Drive configuration updated</xe.msg.driveupdated>
+  <xe.result.cellcannotstoreitem>Virtual cells cannot store nested-container or restricted items</xe.result.cellcannotstoreitem>
 
-  <entityname.eln_auto_assembler>ELN Compact Auto-Assembler</entityname.eln_auto_assembler>
-  <entitydescription.eln_auto_assembler>Compact automated crafting unit controlled exclusively by ELN Crafting Terminals. Draws only 150W while active, grants 0 XP, and always produces normal quality items.</entitydescription.eln_auto_assembler>
+  <entityname.xe_auto_assembler>XE Compact Auto-Assembler</entityname.xe_auto_assembler>
+  <entitydescription.xe_auto_assembler>Compact automated crafting unit controlled exclusively by XE Crafting Terminals. Draws only 150W while active, grants 0 XP, and always produces normal quality items.</entitydescription.xe_auto_assembler>
 
-  <eln.tab.crafting>Crafting</eln.tab.crafting>
-  <eln.craft.mode.craft>Recipes</eln.craft.mode.craft>
-  <eln.craft.mode.deconstruct>Deconstruct</eln.craft.mode.deconstruct>
-  <eln.craft.craftableonly>Craftable</eln.craft.craftableonly>
-  <eln.craft.badge.ready>Ready</eln.craft.badge.ready>
-  <eln.craft.badge.subcraft>Sub-Craft</eln.craft.badge.subcraft>
-  <eln.craft.badge.missing>Missing</eln.craft.badge.missing>
-  <eln.craft.tag.assembler>[ASM]</eln.craft.tag.assembler>
-  <eln.craft.tag.fabricator>[FAB]</eln.craft.tag.fabricator>
-  <eln.craft.tag.medical>[MED]</eln.craft.tag.medical>
-  <eln.craft.selecthint>Select a recipe or stored item on the left to inspect and queue jobs</eln.craft.selecthint>
-  <eln.craft.qualitynote>Automated crafting: 0 skill XP | Fixed normal quality</eln.craft.qualitynote>
-  <eln.craft.ingredients>Required Ingredients (Stock / Needed):</eln.craft.ingredients>
-  <eln.craft.substeps>Auto Sub-Crafting Steps:</eln.craft.substeps>
-  <eln.craft.missing>Missing Base Materials:</eln.craft.missing>
-  <eln.craft.outputs>Deconstruction Outputs:</eln.craft.outputs>
-  <eln.craft.queuecraft>Queue Craft</eln.craft.queuecraft>
-  <eln.craft.queuedeconstruct>Queue Deconstruct</eln.craft.queuedeconstruct>
-  <eln.craft.all>All</eln.craft.all>
-  <eln.craft.max>Max</eln.craft.max>
-  <eln.craft.machinesheader>Online Machines (%1)</eln.craft.machinesheader>
-  <eln.craft.queueheader>Active Job Queue (%1)</eln.craft.queueheader>
-  <eln.craft.nojobs>No active automation jobs</eln.craft.nojobs>
-  <eln.craft.nomachines>No assemblers, fabricators, or deconstructors online</eln.craft.nomachines>
-  <eln.craft.cancel>Cancel</eln.craft.cancel>
+  <xe.tab.crafting>Crafting</xe.tab.crafting>
+  <xe.craft.mode.craft>Recipes</xe.craft.mode.craft>
+  <xe.craft.mode.deconstruct>Deconstruct</xe.craft.mode.deconstruct>
+  <xe.craft.craftableonly>Craftable</xe.craft.craftableonly>
+  <xe.craft.badge.ready>Ready</xe.craft.badge.ready>
+  <xe.craft.badge.subcraft>Sub-Craft</xe.craft.badge.subcraft>
+  <xe.craft.badge.missing>Missing</xe.craft.badge.missing>
+  <xe.craft.tag.assembler>[ASM]</xe.craft.tag.assembler>
+  <xe.craft.tag.fabricator>[FAB]</xe.craft.tag.fabricator>
+  <xe.craft.tag.medical>[MED]</xe.craft.tag.medical>
+  <xe.craft.selecthint>Select a recipe or stored item on the left to inspect and queue jobs</xe.craft.selecthint>
+  <xe.craft.qualitynote>Automated crafting: 0 skill XP | Fixed normal quality</xe.craft.qualitynote>
+  <xe.craft.ingredients>Required Ingredients (Stock / Needed):</xe.craft.ingredients>
+  <xe.craft.substeps>Auto Sub-Crafting Steps:</xe.craft.substeps>
+  <xe.craft.missing>Missing Base Materials:</xe.craft.missing>
+  <xe.craft.outputs>Deconstruction Outputs:</xe.craft.outputs>
+  <xe.craft.queuecraft>Queue Craft</xe.craft.queuecraft>
+  <xe.craft.queuedeconstruct>Queue Deconstruct</xe.craft.queuedeconstruct>
+  <xe.craft.all>All</xe.craft.all>
+  <xe.craft.max>Max</xe.craft.max>
+  <xe.craft.machinesheader>Online Machines (%1)</xe.craft.machinesheader>
+  <xe.craft.queueheader>Active Job Queue (%1)</xe.craft.queueheader>
+  <xe.craft.nojobs>No active automation jobs</xe.craft.nojobs>
+  <xe.craft.nomachines>No assemblers, fabricators, or deconstructors online</xe.craft.nomachines>
+  <xe.craft.cancel>Cancel</xe.craft.cancel>
 
-  <eln.machine.assembler>Assembler</eln.machine.assembler>
-  <eln.machine.fabricator>Fabricator</eln.machine.fabricator>
-  <eln.machine.deconstructor>Deconstructor</eln.machine.deconstructor>
-  <eln.machine.idle>Idle</eln.machine.idle>
-  <eln.machine.busy>Active</eln.machine.busy>
-  <eln.machine.nopower>No Power</eln.machine.nopower>
+  <xe.machine.assembler>Assembler</xe.machine.assembler>
+  <xe.machine.fabricator>Fabricator</xe.machine.fabricator>
+  <xe.machine.deconstructor>Deconstructor</xe.machine.deconstructor>
+  <xe.machine.idle>Idle</xe.machine.idle>
+  <xe.machine.busy>Active</xe.machine.busy>
+  <xe.machine.nopower>No Power</xe.machine.nopower>
 
-  <eln.job.queued>Queued</eln.job.queued>
-  <eln.job.staging>Staging</eln.job.staging>
-  <eln.job.running>Running</eln.job.running>
-  <eln.job.collecting>Returning</eln.job.collecting>
-  <eln.job.waitingstorage>Storage Full</eln.job.waitingstorage>
-  <eln.job.waitingpower>No Power</eln.job.waitingpower>
-  <eln.job.machineoccupied>Machine Not Empty</eln.job.machineoccupied>
-  <eln.job.failed>Failed</eln.job.failed>
+  <xe.job.queued>Queued</xe.job.queued>
+  <xe.job.staging>Staging</xe.job.staging>
+  <xe.job.running>Running</xe.job.running>
+  <xe.job.collecting>Returning</xe.job.collecting>
+  <xe.job.waitingstorage>Storage Full</xe.job.waitingstorage>
+  <xe.job.waitingpower>No Power</xe.job.waitingpower>
+  <xe.job.machineoccupied>Machine Not Empty</xe.job.machineoccupied>
+  <xe.job.failed>Failed</xe.job.failed>
 
-  <eln.result.nocompatiblemachine>No compatible machine online in this network</eln.result.nocompatiblemachine>
-  <eln.result.missingingredients>Missing required crafting materials in network storage</eln.result.missingingredients>
-  <eln.result.queuefull>Network automation queue is full</eln.result.queuefull>
-  <eln.result.recipelocked>No crew member has unlocked this recipe</eln.result.recipelocked>
-  <eln.result.notdeconstructable>Item cannot be deconstructed</eln.result.notdeconstructable>
-  <eln.msg.craftqueued>Crafting queued (%1)</eln.msg.craftqueued>
-  <eln.msg.deconstructqueued>Deconstruction queued (%1)</eln.msg.deconstructqueued>
-  <eln.msg.jobcancelled>Automation job cancelled</eln.msg.jobcancelled>
+  <xe.result.nocompatiblemachine>No compatible machine online in this network</xe.result.nocompatiblemachine>
+  <xe.result.missingingredients>Missing required crafting materials in network storage</xe.result.missingingredients>
+  <xe.result.queuefull>Network automation queue is full</xe.result.queuefull>
+  <xe.result.recipelocked>No crew member has unlocked this recipe</xe.result.recipelocked>
+  <xe.result.notdeconstructable>Item cannot be deconstructed</xe.result.notdeconstructable>
+  <xe.msg.craftqueued>Crafting queued (%1)</xe.msg.craftqueued>
+  <xe.msg.deconstructqueued>Deconstruction queued (%1)</xe.msg.deconstructqueued>
+  <xe.msg.jobcancelled>Automation job cancelled</xe.msg.jobcancelled>
 
-  <entityname.eln_controller_2>ELN Logistics Controller Mk.II</entityname.eln_controller_2>
-  <entitydescription.eln_controller_2>Expanded ELN network controller providing 32 bandwidth channels (200W).</entitydescription.eln_controller_2>
-  <entityname.eln_controller_3>ELN Logistics Controller Mk.III</entityname.eln_controller_3>
-  <entitydescription.eln_controller_3>High-tier ELN network controller providing 64 bandwidth channels (300W).</entitydescription.eln_controller_3>
-  <entityname.eln_wireless_ap>ELN Wireless Access Point</entityname.eln_wireless_ap>
-  <entitydescription.eln_wireless_ap>Wall-mounted logistics transceiver granting full ELN access to handheld wireless terminals within 2,500px.</entitydescription.eln_wireless_ap>
-  <entityname.eln_wireless_bridge>ELN Wireless Bridge</entityname.eln_wireless_bridge>
-  <entitydescription.eln_wireless_bridge>Pairs online bridges sharing the same channel (1–99) within range on friendly/docked submarines to merge ELN wire graphs wirelessly.</entitydescription.eln_wireless_bridge>
-  <entityname.eln_wireless_terminal>ELN Handheld Wireless Terminal</entityname.eln_wireless_terminal>
-  <entitydescription.eln_wireless_terminal>Portable logistics terminal. Equip in hand to browse, extract, deposit, and dispatch crafting/deconstruction orders within Wireless AP range.</entitydescription.eln_wireless_terminal>
+  <entityname.xe_controller_2>XE Logistics Controller Mk.II</entityname.xe_controller_2>
+  <entitydescription.xe_controller_2>Expanded XE network controller providing 32 bandwidth channels (200W).</entitydescription.xe_controller_2>
+  <entityname.xe_controller_3>XE Logistics Controller Mk.III</entityname.xe_controller_3>
+  <entitydescription.xe_controller_3>High-tier XE network controller providing 64 bandwidth channels (300W).</entitydescription.xe_controller_3>
+  <entityname.xe_wireless_ap>XE Wireless Access Point</entityname.xe_wireless_ap>
+  <entitydescription.xe_wireless_ap>Wall-mounted logistics transceiver granting full XE access to handheld wireless terminals within 2,500px.</entitydescription.xe_wireless_ap>
+  <entityname.xe_wireless_bridge>XE Wireless Bridge</entityname.xe_wireless_bridge>
+  <entitydescription.xe_wireless_bridge>Pairs online bridges sharing the same channel (1–99) within range on friendly/docked submarines to merge XE wire graphs wirelessly.</entitydescription.xe_wireless_bridge>
+  <entityname.xe_wireless_terminal>XE Handheld Wireless Terminal</entityname.xe_wireless_terminal>
+  <entitydescription.xe_wireless_terminal>Portable logistics terminal. Equip in hand to browse, extract, deposit, and dispatch crafting/deconstruction orders within Wireless AP range.</entitydescription.xe_wireless_terminal>
 
-  <eln.status.outofrange>No Signal</eln.status.outofrange>
-  <eln.status.wireless>Wireless</eln.status.wireless>
-  <eln.result.outofwirelessrange>Out of range of any online ELN Wireless Access Point</eln.result.outofwirelessrange>
-  <eln.result.permissiondenied>Missing required ID card permission tag for this action</eln.result.permissiondenied>
-  <eln.msg.controllerupdated>Controller permission settings updated</eln.msg.controllerupdated>
+  <xe.status.outofrange>No Signal</xe.status.outofrange>
+  <xe.status.wireless>Wireless</xe.status.wireless>
+  <xe.result.outofwirelessrange>Out of range of any online XE Wireless Access Point</xe.result.outofwirelessrange>
+  <xe.result.permissiondenied>Missing required ID card permission tag for this action</xe.result.permissiondenied>
+  <xe.msg.controllerupdated>Controller permission settings updated</xe.msg.controllerupdated>
 
-  <eln.ui.controller.admintags>Admin ID Tags</eln.ui.controller.admintags>
-  <eln.ui.controller.crafttags>Craft ID Tags</eln.ui.controller.crafttags>
-  <eln.ui.controller.wirelessheader>Online Wireless Nodes (%1)</eln.ui.controller.wirelessheader>
-  <eln.ui.controller.nowireless>No wireless access points or bridges online</eln.ui.controller.nowireless>
+  <xe.ui.controller.admintags>Admin ID Tags</xe.ui.controller.admintags>
+  <xe.ui.controller.crafttags>Craft ID Tags</xe.ui.controller.crafttags>
+  <xe.ui.controller.wirelessheader>Online Wireless Nodes (%1)</xe.ui.controller.wirelessheader>
+  <xe.ui.controller.nowireless>No wireless access points or bridges online</xe.ui.controller.nowireless>
 
-  <eln.job.waitingmaterials>Waiting Materials</eln.job.waitingmaterials>
-  <eln.result.itemnotempty>Item contains stored contents and cannot be consumed or deconstructed</eln.result.itemnotempty>
-  <eln.craft.badge.nomachine>No Machine</eln.craft.badge.nomachine>
-  <eln.msg.bridgeupdated>Wireless bridge channel updated</eln.msg.bridgeupdated>
-  <eln.ui.crafthint>Select a recipe or item on the left to queue; monitor machines &amp; jobs on the right</eln.ui.crafthint>
-  <eln.ui.networkhint>Select a drive, bus, cabinet group, or wireless node on the left to configure or locate</eln.ui.networkhint>
-  <eln.ui.powercorehint>Monitor energy pool &amp; power trends; tune power hub, restart delay &amp; wireless ship grid</eln.ui.powercorehint>
+  <xe.job.waitingmaterials>Waiting Materials</xe.job.waitingmaterials>
+  <xe.result.itemnotempty>Item contains stored contents and cannot be consumed or deconstructed</xe.result.itemnotempty>
+  <xe.craft.badge.nomachine>No Machine</xe.craft.badge.nomachine>
+  <xe.msg.bridgeupdated>Wireless bridge channel updated</xe.msg.bridgeupdated>
+  <xe.ui.crafthint>Select a recipe or item on the left to queue; monitor machines &amp; jobs on the right</xe.ui.crafthint>
+  <xe.ui.networkhint>Select a drive, bus, cabinet group, or wireless node on the left to configure or locate</xe.ui.networkhint>
+  <xe.ui.powercorehint>Monitor energy pool &amp; power trends; tune power hub, restart delay &amp; wireless ship grid</xe.ui.powercorehint>
 
-  <eln.craft.mode.autorules>Auto-Stock</eln.craft.mode.autorules>
-  <eln.craft.autorefillglobal.on>[ON] Auto-Refill 0% Consumables (All Recipes)</eln.craft.autorefillglobal.on>
-  <eln.craft.autorefillglobal.off>[OFF] Auto-Refill 0% Consumables</eln.craft.autorefillglobal.off>
-  <eln.craft.autorefillglobal.tip>No per-item rule needed: automatically refills ANY 0% tank, fuel rod, or ammo box with a fabricator refill recipe (including modded items); O2 tanks and batteries cycle through powered chargers automatically.</eln.craft.autorefillglobal.tip>
-  <eln.msg.autorefillon>Global 0% consumable auto-refill enabled</eln.msg.autorefillon>
-  <eln.msg.autorefilloff>Global 0% consumable auto-refill disabled</eln.msg.autorefilloff>
-  <eln.craft.autorule.addcraft>+Auto-Stock</eln.craft.autorule.addcraft>
-  <eln.craft.autorule.adddecon>+Auto-Decon</eln.craft.autorule.adddecon>
-  <eln.craft.autorule.save>Save Target</eln.craft.autorule.save>
-  <eln.craft.autorule.toggle>Enable/Disable</eln.craft.autorule.toggle>
-  <eln.craft.autorule.enable>Enable Rule</eln.craft.autorule.enable>
-  <eln.craft.autorule.disable>Disable Rule</eln.craft.autorule.disable>
-  <eln.craft.autorule.delete>Delete</eln.craft.autorule.delete>
-  <eln.craft.autorule.empty>No custom rules. 0% consumables auto-refill globally when enabled above; select a recipe/item to add +Auto-Stock or +Auto-Decon.</eln.craft.autorule.empty>
-  <eln.craft.autorule.title>Auto-Stock &amp; Outpost Deficit Summary</eln.craft.autorule.title>
-  <eln.craft.autorule.status>Rule Status</eln.craft.autorule.status>
-  <eln.craft.autorule.stockline>Usable / Target / In-Flight</eln.craft.autorule.stockline>
-  <eln.craft.autorule.refillline>0% Empty / In-Flight</eln.craft.autorule.refillline>
-  <eln.craft.autorule.deconline>Stock / Keep Target / In-Flight</eln.craft.autorule.deconline>
-  <eln.craft.autorule.kind.maintain>[Stock]</eln.craft.autorule.kind.maintain>
-  <eln.craft.autorule.kind.refill>[Refill]</eln.craft.autorule.kind.refill>
-  <eln.craft.autorule.kind.deconstruct>[Decon]</eln.craft.autorule.kind.deconstruct>
-  <eln.craft.autorule.status.satisfied>OK</eln.craft.autorule.status.satisfied>
-  <eln.craft.autorule.status.active>Active</eln.craft.autorule.status.active>
-  <eln.craft.autorule.status.missing>Missing</eln.craft.autorule.status.missing>
-  <eln.craft.autorule.status.nomachine>No Machine</eln.craft.autorule.status.nomachine>
-  <eln.craft.autorule.status.conflict>Conflict</eln.craft.autorule.status.conflict>
-  <eln.craft.autorule.status.disabled>Disabled</eln.craft.autorule.status.disabled>
-  <eln.craft.deficitheader>Outpost Shopping Deficit Summary:</eln.craft.deficitheader>
-  <eln.craft.nodeficit>All active auto rules have sufficient base materials</eln.craft.nodeficit>
-  <eln.craft.tag.auto>[AUTO] </eln.craft.tag.auto>
-  <eln.craft.percycle>x%1/cycle</eln.craft.percycle>
-  <eln.msg.autorulesaved>Automation rules saved</eln.msg.autorulesaved>
-  <eln.result.ruleconflict>Cannot enable both Auto-Stock and Auto-Deconstruct for the same item</eln.result.ruleconflict>
-  <eln.result.rulelimitreached>Grid auto-rule limit reached (max 32)</eln.result.rulelimitreached>
+  <xe.craft.mode.autorules>Auto-Stock</xe.craft.mode.autorules>
+  <xe.craft.autorefillglobal.on>[ON] Auto-Refill 0% Consumables (All Recipes)</xe.craft.autorefillglobal.on>
+  <xe.craft.autorefillglobal.off>[OFF] Auto-Refill 0% Consumables</xe.craft.autorefillglobal.off>
+  <xe.craft.autorefillglobal.tip>No per-item rule needed: automatically refills ANY 0% tank, fuel rod, or ammo box with a fabricator refill recipe (including modded items); O2 tanks and batteries cycle through powered chargers automatically.</xe.craft.autorefillglobal.tip>
+  <xe.msg.autorefillon>Global 0% consumable auto-refill enabled</xe.msg.autorefillon>
+  <xe.msg.autorefilloff>Global 0% consumable auto-refill disabled</xe.msg.autorefilloff>
+  <xe.craft.autorule.addcraft>+Auto-Stock</xe.craft.autorule.addcraft>
+  <xe.craft.autorule.adddecon>+Auto-Decon</xe.craft.autorule.adddecon>
+  <xe.craft.autorule.save>Save Target</xe.craft.autorule.save>
+  <xe.craft.autorule.toggle>Enable/Disable</xe.craft.autorule.toggle>
+  <xe.craft.autorule.enable>Enable Rule</xe.craft.autorule.enable>
+  <xe.craft.autorule.disable>Disable Rule</xe.craft.autorule.disable>
+  <xe.craft.autorule.delete>Delete</xe.craft.autorule.delete>
+  <xe.craft.autorule.empty>No custom rules. 0% consumables auto-refill globally when enabled above; select a recipe/item to add +Auto-Stock or +Auto-Decon.</xe.craft.autorule.empty>
+  <xe.craft.autorule.title>Auto-Stock &amp; Outpost Deficit Summary</xe.craft.autorule.title>
+  <xe.craft.autorule.status>Rule Status</xe.craft.autorule.status>
+  <xe.craft.autorule.stockline>Usable / Target / In-Flight</xe.craft.autorule.stockline>
+  <xe.craft.autorule.refillline>0% Empty / In-Flight</xe.craft.autorule.refillline>
+  <xe.craft.autorule.deconline>Stock / Keep Target / In-Flight</xe.craft.autorule.deconline>
+  <xe.craft.autorule.kind.maintain>[Stock]</xe.craft.autorule.kind.maintain>
+  <xe.craft.autorule.kind.refill>[Refill]</xe.craft.autorule.kind.refill>
+  <xe.craft.autorule.kind.deconstruct>[Decon]</xe.craft.autorule.kind.deconstruct>
+  <xe.craft.autorule.status.satisfied>OK</xe.craft.autorule.status.satisfied>
+  <xe.craft.autorule.status.active>Active</xe.craft.autorule.status.active>
+  <xe.craft.autorule.status.missing>Missing</xe.craft.autorule.status.missing>
+  <xe.craft.autorule.status.nomachine>No Machine</xe.craft.autorule.status.nomachine>
+  <xe.craft.autorule.status.conflict>Conflict</xe.craft.autorule.status.conflict>
+  <xe.craft.autorule.status.disabled>Disabled</xe.craft.autorule.status.disabled>
+  <xe.craft.deficitheader>Outpost Shopping Deficit Summary:</xe.craft.deficitheader>
+  <xe.craft.nodeficit>All active auto rules have sufficient base materials</xe.craft.nodeficit>
+  <xe.craft.tag.auto>[AUTO] </xe.craft.tag.auto>
+  <xe.craft.percycle>x%1/cycle</xe.craft.percycle>
+  <xe.msg.autorulesaved>Automation rules saved</xe.msg.autorulesaved>
+  <xe.result.ruleconflict>Cannot enable both Auto-Stock and Auto-Deconstruct for the same item</xe.result.ruleconflict>
+  <xe.result.rulelimitreached>Grid auto-rule limit reached (max 32)</xe.result.rulelimitreached>
 
-  <eln.bus.stockquota>Supply Quota</eln.bus.stockquota>
-  <eln.bus.evictempty>Evict 0% Empty</eln.bus.evictempty>
-  <eln.ui.on>ON</eln.ui.on>
-  <eln.ui.off>OFF</eln.ui.off>
+  <xe.bus.stockquota>Supply Quota</xe.bus.stockquota>
+  <xe.bus.evictempty>Evict 0% Empty</xe.bus.evictempty>
+  <xe.ui.on>ON</xe.ui.on>
+  <xe.ui.off>OFF</xe.ui.off>
 
-  <entityname.eln_level_emitter>ELN Level Emitter</entityname.eln_level_emitter>
-  <entitydescription.eln_level_emitter>Wall-mounted logistics circuit sensor. Compares live grid stock of a target item against a threshold and outputs 1/0 or exact item count to signal_out.</entitydescription.eln_level_emitter>
-  <eln.emitter.title>ELN Level Emitter</eln.emitter.title>
-  <eln.emitter.target>Target ID</eln.emitter.target>
-  <eln.emitter.threshold>Threshold</eln.emitter.threshold>
-  <eln.emitter.mode.below>&lt; Threshold (1/0)</eln.emitter.mode.below>
-  <eln.emitter.mode.above>&gt;= Threshold (1/0)</eln.emitter.mode.above>
-  <eln.emitter.mode.exact>Exact Count</eln.emitter.mode.exact>
-  <eln.emitter.usableonly>Usable Only</eln.emitter.usableonly>
-  <eln.emitter.status>Stock: %1 | Signal Out: %2</eln.emitter.status>
-  <eln.msg.emitterupdated>Level emitter configuration updated</eln.msg.emitterupdated>
+  <entityname.xe_level_emitter>XE Level Emitter</entityname.xe_level_emitter>
+  <entitydescription.xe_level_emitter>Wall-mounted logistics circuit sensor. Compares live grid stock of a target item against a threshold and outputs 1/0 or exact item count to signal_out.</entitydescription.xe_level_emitter>
+  <xe.emitter.title>XE Level Emitter</xe.emitter.title>
+  <xe.emitter.target>Target ID</xe.emitter.target>
+  <xe.emitter.threshold>Threshold</xe.emitter.threshold>
+  <xe.emitter.mode.below>&lt; Threshold (1/0)</xe.emitter.mode.below>
+  <xe.emitter.mode.above>&gt;= Threshold (1/0)</xe.emitter.mode.above>
+  <xe.emitter.mode.exact>Exact Count</xe.emitter.mode.exact>
+  <xe.emitter.usableonly>Usable Only</xe.emitter.usableonly>
+  <xe.emitter.status>Stock: %1 | Signal Out: %2</xe.emitter.status>
+  <xe.msg.emitterupdated>Level emitter configuration updated</xe.msg.emitterupdated>
 
-  <eln.bus.autocraftmissing.on>Auto-Craft: ON</eln.bus.autocraftmissing.on>
-  <eln.bus.autocraftmissing.off>Auto-Craft: OFF</eln.bus.autocraftmissing.off>
-  <eln.bus.autocraftmissing.tip>AE2 Crafting Card mode: automatically queues crafting when Supply Quota items are out of stock in the network.</eln.bus.autocraftmissing.tip>
-  <eln.ui.content.all>All+Craft</eln.ui.content.all>
-  <eln.ui.content.stored>Stored</eln.ui.content.stored>
-  <eln.ui.content.craftable>Craftable</eln.ui.content.craftable>
-  <eln.ui.badge.craft>Craft</eln.ui.badge.craft>
-  <eln.ui.shiftlocked>LAYOUT LOCKED</eln.ui.shiftlocked>
-  <eln.ui.searchtip>AE2 Search: space=AND | |=OR | #tag | $description | *id | RClick to clear</eln.ui.searchtip>
-  <eln.craft.qtytip>Supports math (e.g. 4*6) and =N (craft missing up to N total stock); press Enter to queue</eln.craft.qtytip>
+  <xe.bus.autocraftmissing.on>Auto-Craft: ON</xe.bus.autocraftmissing.on>
+  <xe.bus.autocraftmissing.off>Auto-Craft: OFF</xe.bus.autocraftmissing.off>
+  <xe.bus.autocraftmissing.tip>AE2 Crafting Card mode: automatically queues crafting when Supply Quota items are out of stock in the network.</xe.bus.autocraftmissing.tip>
+  <xe.ui.content.all>All+Craft</xe.ui.content.all>
+  <xe.ui.content.stored>Stored</xe.ui.content.stored>
+  <xe.ui.content.craftable>Craftable</xe.ui.content.craftable>
+  <xe.ui.badge.craft>Craft</xe.ui.badge.craft>
+  <xe.ui.shiftlocked>LAYOUT LOCKED</xe.ui.shiftlocked>
+  <xe.ui.searchtip>AE2 Search: space=AND | |=OR | #tag | $description | *id | RClick to clear</xe.ui.searchtip>
+  <xe.craft.qtytip>Supports math (e.g. 4*6) and =N (craft missing up to N total stock); press Enter to queue</xe.craft.qtytip>
 
-  <entityname.eln_power_hub>ELN Wireless Power Hub</entityname.eln_power_hub>
-  <entitydescription.eln_power_hub>Wall-mounted wireless power relay &amp; coupler. Connect one power wire or place near / link to a Supercapacitor or Battery to wirelessly power all unwired ELN hardware on the submarine (reserves 15% charge, and acts as UPS backup when wired).</entitydescription.eln_power_hub>
-  <eln.linker.selectpowerhub>Click Power Hub, then click a Supercapacitor/Battery to couple or decouple</eln.linker.selectpowerhub>
-  <eln.msg.powerhubselected>Selected Power Hub; click a Supercapacitor or Battery</eln.msg.powerhubselected>
-  <eln.ui.linker.cancouple>Click to couple power</eln.ui.linker.cancouple>
-  <eln.ui.linker.alreadycoupled>Coupled (Click to decouple)</eln.ui.linker.alreadycoupled>
+  <entityname.xe_power_hub>XE Wireless Power Hub</entityname.xe_power_hub>
+  <entitydescription.xe_power_hub>Wall-mounted wireless power relay &amp; coupler. Connect one power wire or place near / link to a Supercapacitor or Battery to wirelessly power all unwired XE hardware on the submarine (reserves 15% charge, and acts as UPS backup when wired).</entitydescription.xe_power_hub>
+  <xe.linker.selectpowerhub>Click Power Hub, then click a Supercapacitor/Battery to couple or decouple</xe.linker.selectpowerhub>
+  <xe.msg.powerhubselected>Selected Power Hub; click a Supercapacitor or Battery</xe.msg.powerhubselected>
+  <xe.ui.linker.cancouple>Click to couple power</xe.ui.linker.cancouple>
+  <xe.ui.linker.alreadycoupled>Coupled (Click to decouple)</xe.ui.linker.alreadycoupled>
 
-  <eln.ui.sort>Auto-Sort</eln.ui.sort>
-  <eln.ui.sort.tip>Organize misplaced items across ship cabinets according to vanilla container tags &amp; categories</eln.ui.sort.tip>
-  <eln.ui.importtodrives>Import -&gt; Drives</eln.ui.importtodrives>
-  <eln.ui.importtodrives.tip>Batch-import eligible items from general ship cabinets into ME Drives (skips diving suit lockers, refill stations, and PICKUP_OUT buses)</eln.ui.importtodrives.tip>
-  <eln.msg.sorted>Sorted %1 item(s) across cabinets</eln.msg.sorted>
-  <eln.msg.alreadysorted>All mounted cabinets are already organized</eln.msg.alreadysorted>
-  <eln.msg.importedtodrives>Imported %1 item(s) into ME Drives</eln.msg.importedtodrives>
-  <eln.msg.importedpartial>Imported %1 item(s) into ME Drives (drives full; remaining items kept in cabinets)</eln.msg.importedpartial>
-  <eln.msg.nothingtoimport>No eligible items found to import into ME Drives</eln.msg.nothingtoimport>
-  <eln.msg.nodrives>No writable ME Drive with inserted storage cells is online</eln.msg.nodrives>
-  <eln.hotkey.nowireless>Carry an ELN Wireless Terminal in your inventory to open with V</eln.hotkey.nowireless>
+  <xe.ui.sort>Auto-Sort</xe.ui.sort>
+  <xe.ui.sort.tip>Organize misplaced items across ship cabinets according to vanilla container tags &amp; categories</xe.ui.sort.tip>
+  <xe.ui.importtodrives>Import -&gt; Drives</xe.ui.importtodrives>
+  <xe.ui.importtodrives.tip>Batch-import eligible items from general ship cabinets into ME Drives (skips diving suit lockers, refill stations, and PICKUP_OUT buses)</xe.ui.importtodrives.tip>
+  <xe.msg.sorted>Sorted %1 item(s) across cabinets</xe.msg.sorted>
+  <xe.msg.alreadysorted>All mounted cabinets are already organized</xe.msg.alreadysorted>
+  <xe.msg.importedtodrives>Imported %1 item(s) into ME Drives</xe.msg.importedtodrives>
+  <xe.msg.importedpartial>Imported %1 item(s) into ME Drives (drives full; remaining items kept in cabinets)</xe.msg.importedpartial>
+  <xe.msg.nothingtoimport>No eligible items found to import into ME Drives</xe.msg.nothingtoimport>
+  <xe.msg.nodrives>No writable ME Drive with inserted storage cells is online</xe.msg.nodrives>
+  <xe.hotkey.nowireless>Carry an XE Wireless Terminal in your inventory to open with V</xe.hotkey.nowireless>
 
-  <eln.ui.freezelayout.off>Freeze: OFF</eln.ui.freezelayout.off>
-  <eln.ui.freezelayout.on>Freeze: ON</eln.ui.freezelayout.on>
-  <eln.ui.freezelayout.tip>Lock grid item positions while extracting or depositing (hold Shift to lock temporarily)</eln.ui.freezelayout.tip>
-  <eln.craft.autorefillshort.on>Refill: ON</eln.craft.autorefillshort.on>
-  <eln.craft.autorefillshort.off>Refill: OFF</eln.craft.autorefillshort.off>
-  <eln.craft.deconstructnote>Auto-deconstruct: sends selected items to deconstructors for raw materials</eln.craft.deconstructnote>
-  <eln.craft.autorulenote>Auto-rules: maintains target stock levels or recycles surplus items</eln.craft.autorulenote>
+  <xe.ui.freezelayout.off>Freeze: OFF</xe.ui.freezelayout.off>
+  <xe.ui.freezelayout.on>Freeze: ON</xe.ui.freezelayout.on>
+  <xe.ui.freezelayout.tip>Lock grid item positions while extracting or depositing (hold Shift to lock temporarily)</xe.ui.freezelayout.tip>
+  <xe.craft.autorefillshort.on>Refill: ON</xe.craft.autorefillshort.on>
+  <xe.craft.autorefillshort.off>Refill: OFF</xe.craft.autorefillshort.off>
+  <xe.craft.deconstructnote>Auto-deconstruct: sends selected items to deconstructors for raw materials</xe.craft.deconstructnote>
+  <xe.craft.autorulenote>Auto-rules: maintains target stock levels or recycles surplus items</xe.craft.autorulenote>
 
-  <entityname.eln_armory_cell>ELN Armory Storage Cell</entityname.eln_armory_cell>
-  <entitydescription.eln_armory_cell>High-density ME cell specialized for equipment, diving suits, loaded weapons, genes, ID cards, and packed crates (up to 512 types with much lower byte overhead). Regular cells can still store these items, but Armory Cells do so far more efficiently.</entitydescription.eln_armory_cell>
-  <eln.ui.dropstorewhole>Drop Left: Store Whole (Keep Contents)</eln.ui.dropstorewhole>
-  <eln.ui.dropunpack>Drop Right: Unpack Contents into Network</eln.ui.dropunpack>
-  <eln.msg.unpacked>Unpacked %1 item(s) from container(s) into network</eln.msg.unpacked>
-  <eln.msg.nothingtounpack>Dragged container has no loose items to unpack</eln.msg.nothingtounpack>
-  <eln.bus.copyquota>From Cab</eln.bus.copyquota>
-  <eln.bus.copyquota.tip>Reads items currently inside linked cabinet(s) and fills Supply Quota automatically</eln.bus.copyquota.tip>
-  <eln.ui.fabpull>ELN Pull</eln.ui.fabpull>
-  <eln.ui.fabpull.tip>Pull missing ingredients for the selected recipe from the submarine's online ELN network</eln.ui.fabpull.tip>
-  <eln.msg.fabpulled>Pulled %1 ingredient(s) from ELN</eln.msg.fabpulled>
-  <eln.msg.fabready>All required ingredients already in input</eln.msg.fabready>
-  <eln.msg.fabmissing>Missing ingredients in ELN or input slots full</eln.msg.fabmissing>
-  <eln.msg.extractedfloor>Extracted %1 item(s) at your feet</eln.msg.extractedfloor>
+  <entityname.xe_armory_cell>XE Armory Storage Cell</entityname.xe_armory_cell>
+  <entitydescription.xe_armory_cell>High-density ME cell specialized for equipment, diving suits, loaded weapons, genes, ID cards, and packed crates (up to 512 types with much lower byte overhead). Regular cells can still store these items, but Armory Cells do so far more efficiently.</entitydescription.xe_armory_cell>
+  <xe.ui.dropstorewhole>Drop Left: Store Whole (Keep Contents)</xe.ui.dropstorewhole>
+  <xe.ui.dropunpack>Drop Right: Unpack Contents into Network</xe.ui.dropunpack>
+  <xe.msg.unpacked>Unpacked %1 item(s) from container(s) into network</xe.msg.unpacked>
+  <xe.msg.nothingtounpack>Dragged container has no loose items to unpack</xe.msg.nothingtounpack>
+  <xe.bus.copyquota>From Cab</xe.bus.copyquota>
+  <xe.bus.copyquota.tip>Reads items currently inside linked cabinet(s) and fills Supply Quota automatically</xe.bus.copyquota.tip>
+  <xe.ui.fabpull>XE Pull</xe.ui.fabpull>
+  <xe.ui.fabpull.tip>Pull missing ingredients for the selected recipe from the submarine's online XE network</xe.ui.fabpull.tip>
+  <xe.msg.fabpulled>Pulled %1 ingredient(s) from XE</xe.msg.fabpulled>
+  <xe.msg.fabready>All required ingredients already in input</xe.msg.fabready>
+  <xe.msg.fabmissing>Missing ingredients in XE or input slots full</xe.msg.fabmissing>
+  <xe.msg.extractedfloor>Extracted %1 item(s) at your feet</xe.msg.extractedfloor>
 
-  <entityname.eln_display_panel>ELN Modular Display Panel</entityname.eln_display_panel>
-  <entitydescription.eln_display_panel>Tileable wall-mounted holographic monitor. Adjacent panels on the same submarine &amp; merge group snap cleanly into a unified multi-tile display wall (or toggle Standalone). Features visual grid layout editing, item search &amp; ghost-drop marking, history/throughput charts, fault locator, and direct in-world signal switches.</entitydescription.eln_display_panel>
+  <entityname.xe_display_panel>XE Modular Display Panel</entityname.xe_display_panel>
+  <entitydescription.xe_display_panel>Tileable wall-mounted holographic monitor. Adjacent panels on the same submarine &amp; merge group snap cleanly into a unified multi-tile display wall (or toggle Standalone). Features visual grid layout editing, item search &amp; ghost-drop marking, history/throughput charts, fault locator, and direct in-world signal switches.</entitydescription.xe_display_panel>
   <connection.signalout1>Signal Out 1</connection.signalout1>
   <connection.signalout2>Signal Out 2</connection.signalout2>
 
-  <eln.display.msg.updated>Display layout saved</eln.display.msg.updated>
-  <eln.display.msg.switchtoggled>Remote switch toggled</eln.display.msg.switchtoggled>
-  <eln.display.msg.copied>Copied display configuration to Linker</eln.display.msg.copied>
-  <eln.display.msg.pasted>Pasted display configuration</eln.display.msg.pasted>
-  <eln.display.msg.interacthint>Clipboard empty; press E to open Editor or RMB a display to copy</eln.display.msg.interacthint>
-  <eln.display.msg.clearedinvalid>Removed %1 invalid widget(s)</eln.display.msg.clearedinvalid>
-  <eln.display.hint.paste>LMB: Paste Screen Layout · RMB: Copy</eln.display.hint.paste>
-  <eln.display.hint.copy>RMB: Copy Screen Layout (E: Open Editor)</eln.display.hint.copy>
+  <xe.display.msg.updated>Display layout saved</xe.display.msg.updated>
+  <xe.display.msg.switchtoggled>Remote switch toggled</xe.display.msg.switchtoggled>
+  <xe.display.msg.copied>Copied display configuration to Linker</xe.display.msg.copied>
+  <xe.display.msg.pasted>Pasted display configuration</xe.display.msg.pasted>
+  <xe.display.msg.interacthint>Clipboard empty; press E to open Editor or RMB a display to copy</xe.display.msg.interacthint>
+  <xe.display.msg.clearedinvalid>Removed %1 invalid widget(s)</xe.display.msg.clearedinvalid>
+  <xe.display.hint.paste>LMB: Paste Screen Layout · RMB: Copy</xe.display.hint.paste>
+  <xe.display.hint.copy>RMB: Copy Screen Layout (E: Open Editor)</xe.display.hint.copy>
 
-  <eln.display.undo>Undo</eln.display.undo>
-  <eln.display.redo>Redo</eln.display.redo>
-  <eln.display.clearinvalid>Clear Lost</eln.display.clearinvalid>
-  <eln.display.clone.btn>Copy Screen</eln.display.clone.btn>
-  <eln.display.clone.title>Select Existing Display to Copy</eln.display.clone.title>
-  <eln.display.clone.empty>No other configured displays on submarine</eln.display.clone.empty>
-  <eln.display.staging>Staging Tray (select a card below, then click an empty cell)</eln.display.staging>
-  <eln.display.staging.empty>Empty</eln.display.staging.empty>
-  <eln.display.inspector.empty>Click '+' on the grid to add a card, or select an existing card to customize it.</eln.display.inspector.empty>
+  <xe.display.undo>Undo</xe.display.undo>
+  <xe.display.redo>Redo</xe.display.redo>
+  <xe.display.clearinvalid>Clear Lost</xe.display.clearinvalid>
+  <xe.display.clone.btn>Copy Screen</xe.display.clone.btn>
+  <xe.display.clone.title>Select Existing Display to Copy</xe.display.clone.title>
+  <xe.display.clone.empty>No other configured displays on submarine</xe.display.clone.empty>
+  <xe.display.staging>Staging Tray (select a card below, then click an empty cell)</xe.display.staging>
+  <xe.display.staging.empty>Empty</xe.display.staging.empty>
+  <xe.display.inspector.empty>Click '+' on the grid to add a card, or select an existing card to customize it.</xe.display.inspector.empty>
 
-  <eln.display.theme.deepsea>Deep Sea</eln.display.theme.deepsea>
-  <eln.display.theme.midnight>Midnight</eln.display.theme.midnight>
-  <eln.display.theme.ambertac>Amber Tac</eln.display.theme.ambertac>
-  <eln.display.standalone.on>Single: ON</eln.display.standalone.on>
-  <eln.display.standalone.off>Merge: ON</eln.display.standalone.off>
-  <eln.display.group>Grp %1</eln.display.group>
+  <xe.display.theme.deepsea>Deep Sea</xe.display.theme.deepsea>
+  <xe.display.theme.midnight>Midnight</xe.display.theme.midnight>
+  <xe.display.theme.ambertac>Amber Tac</xe.display.theme.ambertac>
+  <xe.display.standalone.on>Single: ON</xe.display.standalone.on>
+  <xe.display.standalone.off>Merge: ON</xe.display.standalone.off>
+  <xe.display.group>Grp %1</xe.display.group>
 
-  <eln.display.w.stock>Stock</eln.display.w.stock>
-  <eln.display.w.bar>Bar</eln.display.w.bar>
-  <eln.display.w.chart>Chart</eln.display.w.chart>
-  <eln.display.w.machine>Machine</eln.display.w.machine>
-  <eln.display.w.faults>Faults</eln.display.w.faults>
-  <eln.display.w.switch>Switch</eln.display.w.switch>
-  <eln.display.w.text>Text</eln.display.w.text>
-  <eln.display.w.perf>Diag</eln.display.w.perf>
-  <eln.display.move>Move</eln.display.move>
-  <eln.display.placing>Place</eln.display.placing>
-  <eln.display.stage>Tray</eln.display.stage>
-  <eln.display.allitems>Include 0%</eln.display.allitems>
+  <xe.display.w.stock>Stock</xe.display.w.stock>
+  <xe.display.w.bar>Bar</xe.display.w.bar>
+  <xe.display.w.chart>Chart</xe.display.w.chart>
+  <xe.display.w.machine>Machine</xe.display.w.machine>
+  <xe.display.w.faults>Faults</xe.display.w.faults>
+  <xe.display.w.switch>Switch</xe.display.w.switch>
+  <xe.display.w.text>Text</xe.display.w.text>
+  <xe.display.w.perf>Diag</xe.display.w.perf>
+  <xe.display.move>Move</xe.display.move>
+  <xe.display.placing>Place</xe.display.placing>
+  <xe.display.stage>Tray</xe.display.stage>
+  <xe.display.allitems>Include 0%</xe.display.allitems>
 
-  <eln.display.pm.item>Item Goal</eln.display.pm.item>
-  <eln.display.pm.slots>Grid Slots</eln.display.pm.slots>
-  <eln.display.pm.cells>Cell Bytes</eln.display.pm.cells>
-  <eln.display.cm.history>Stock Curve</eln.display.cm.history>
-  <eln.display.cm.throughput>Flow /min</eln.display.cm.throughput>
+  <xe.display.pm.item>Item Goal</xe.display.pm.item>
+  <xe.display.pm.slots>Grid Slots</xe.display.pm.slots>
+  <xe.display.pm.cells>Cell Bytes</xe.display.pm.cells>
+  <xe.display.cm.history>Stock Curve</xe.display.cm.history>
+  <xe.display.cm.throughput>Flow /min</xe.display.cm.throughput>
 
-  <eln.display.machine.autoreactor>Auto Primary Reactor (#0)</eln.display.machine.autoreactor>
-  <eln.display.machine.missing>Not Found</eln.display.machine.missing>
-  <eln.display.machine.overheat>Overheat</eln.display.machine.overheat>
-  <eln.display.machine.stopped>Stopped</eln.display.machine.stopped>
-  <eln.display.machine.running>Running</eln.display.machine.running>
-  <eln.display.machine.nopower>No Power</eln.display.machine.nopower>
-  <eln.display.machine.idle>Idle</eln.display.machine.idle>
-  <eln.display.machine.damaged>Damaged</eln.display.machine.damaged>
+  <xe.display.machine.autoreactor>Auto Primary Reactor (#0)</xe.display.machine.autoreactor>
+  <xe.display.machine.missing>Not Found</xe.display.machine.missing>
+  <xe.display.machine.overheat>Overheat</xe.display.machine.overheat>
+  <xe.display.machine.stopped>Stopped</xe.display.machine.stopped>
+  <xe.display.machine.running>Running</xe.display.machine.running>
+  <xe.display.machine.nopower>No Power</xe.display.machine.nopower>
+  <xe.display.machine.idle>Idle</xe.display.machine.idle>
+  <xe.display.machine.damaged>Damaged</xe.display.machine.damaged>
 
-  <eln.display.faults.hint>Click any fault row below to highlight it on the submarine:</eln.display.faults.hint>
-  <eln.display.faults.none>All core submarine systems healthy</eln.display.faults.none>
-  <eln.display.fault.criticaldamage>Critical Damage</eln.display.fault.criticaldamage>
-  <eln.display.fault.overheat>Reactor Overheat</eln.display.fault.overheat>
-  <eln.display.fault.overload>Junction Overload</eln.display.fault.overload>
-  <eln.display.fault.reactoroff>Reactor Off</eln.display.fault.reactoroff>
-  <eln.display.fault.damaged>Damaged</eln.display.fault.damaged>
-  <eln.display.fault.nopower>No Power</eln.display.fault.nopower>
+  <xe.display.faults.hint>Click any fault row below to highlight it on the submarine:</xe.display.faults.hint>
+  <xe.display.faults.none>All core submarine systems healthy</xe.display.faults.none>
+  <xe.display.fault.criticaldamage>Critical Damage</xe.display.fault.criticaldamage>
+  <xe.display.fault.overheat>Reactor Overheat</xe.display.fault.overheat>
+  <xe.display.fault.overload>Junction Overload</xe.display.fault.overload>
+  <xe.display.fault.reactoroff>Reactor Off</xe.display.fault.reactoroff>
+  <xe.display.fault.damaged>Damaged</xe.display.fault.damaged>
+  <xe.display.fault.nopower>No Power</xe.display.fault.nopower>
 
-  <eln.display.picker.ghostdrop>Drop Item to Mark (Kept Safe)</eln.display.picker.ghostdrop>
-  <eln.display.picker.ghostrelease>Release to Mark Item ID</eln.display.picker.ghostrelease>
-  <eln.display.picker.search>Search</eln.display.picker.search>
-  <eln.display.picker.noresults>No matching items found</eln.display.picker.noresults>
-  <eln.display.picker.selected>Target</eln.display.picker.selected>
+  <xe.display.picker.ghostdrop>Drop Item to Mark (Kept Safe)</xe.display.picker.ghostdrop>
+  <xe.display.picker.ghostrelease>Release to Mark Item ID</xe.display.picker.ghostrelease>
+  <xe.display.picker.search>Search</xe.display.picker.search>
+  <xe.display.picker.noresults>No matching items found</xe.display.picker.noresults>
+  <xe.display.picker.selected>Target</xe.display.picker.selected>
 
-  <eln.vanilladisplay.title>ELN Wireless Display #%1</eln.vanilladisplay.title>
-  <eln.vanilladisplay.label>Custom Label</eln.vanilladisplay.label>
-  <eln.vanilladisplay.threshold>Low Warn &lt;=</eln.vanilladisplay.threshold>
-  <eln.vanilladisplay.save>Save &amp; Bind</eln.vanilladisplay.save>
-  <eln.vanilladisplay.unbind>Unbind</eln.vanilladisplay.unbind>
-  <eln.vanilladisplay.fmt.count>Count</eln.vanilladisplay.fmt.count>
-  <eln.vanilladisplay.fmt.namecount>Name: Count</eln.vanilladisplay.fmt.namecount>
-  <eln.vanilladisplay.fmt.alert>Compact Alert</eln.vanilladisplay.fmt.alert>
-  <eln.vanilladisplay.hint.paste>LMB: Paste Binding · RMB: Copy</eln.vanilladisplay.hint.paste>
-  <eln.vanilladisplay.hint.bind>LMB: Wireless ELN Config · RMB: Copy</eln.vanilladisplay.hint.bind>
-  <eln.vanilladisplay.msg.bound>Vanilla display bound wirelessly to ELN</eln.vanilladisplay.msg.bound>
-  <eln.vanilladisplay.msg.unbound>Vanilla display unbound from ELN</eln.vanilladisplay.msg.unbound>
-  <eln.vanilladisplay.msg.notbound>Vanilla display is not bound to ELN</eln.vanilladisplay.msg.notbound>
+  <xe.vanilladisplay.title>XE Wireless Display #%1</xe.vanilladisplay.title>
+  <xe.vanilladisplay.label>Custom Label</xe.vanilladisplay.label>
+  <xe.vanilladisplay.threshold>Low Warn &lt;=</xe.vanilladisplay.threshold>
+  <xe.vanilladisplay.save>Save &amp; Bind</xe.vanilladisplay.save>
+  <xe.vanilladisplay.unbind>Unbind</xe.vanilladisplay.unbind>
+  <xe.vanilladisplay.fmt.count>Count</xe.vanilladisplay.fmt.count>
+  <xe.vanilladisplay.fmt.namecount>Name: Count</xe.vanilladisplay.fmt.namecount>
+  <xe.vanilladisplay.fmt.alert>Compact Alert</xe.vanilladisplay.fmt.alert>
+  <xe.vanilladisplay.hint.paste>LMB: Paste Binding · RMB: Copy</xe.vanilladisplay.hint.paste>
+  <xe.vanilladisplay.hint.bind>LMB: Wireless XE Config · RMB: Copy</xe.vanilladisplay.hint.bind>
+  <xe.vanilladisplay.msg.bound>Vanilla display bound wirelessly to XE</xe.vanilladisplay.msg.bound>
+  <xe.vanilladisplay.msg.unbound>Vanilla display unbound from XE</xe.vanilladisplay.msg.unbound>
+  <xe.vanilladisplay.msg.notbound>Vanilla display is not bound to XE</xe.vanilladisplay.msg.notbound>
 
-  <entityname.eln_energy_cell_1>ELN Alien Energy Cell</entityname.eln_energy_cell_1>
-  <entitydescription.eln_energy_cell_1>High-density energy storage disk built from an Alien Power Cell. Insert into any ME Drive to pool submarine surplus power and discharge during deficits or blackouts.</entitydescription.eln_energy_cell_1>
-  <entityname.eln_energy_cell_2>ELN High-Capacity Energy Matrix</entityname.eln_energy_cell_2>
-  <entitydescription.eln_energy_cell_2>Large alien energy matrix (10000 W·min capacity, 4.5 kW transfer rate) for ME Drives, smoothing reactor load spikes and sustaining emergency ship restarts.</entitydescription.eln_energy_cell_2>
+  <entityname.xe_energy_cell_1>XE Alien Energy Cell</entityname.xe_energy_cell_1>
+  <entitydescription.xe_energy_cell_1>High-density energy storage disk built from an Alien Power Cell. Insert into any ME Drive to pool submarine surplus power and discharge during deficits or blackouts.</entitydescription.xe_energy_cell_1>
+  <entityname.xe_energy_cell_2>XE High-Capacity Energy Matrix</entityname.xe_energy_cell_2>
+  <entitydescription.xe_energy_cell_2>Large alien energy matrix (10000 W·min capacity, 4.5 kW transfer rate) for ME Drives, smoothing reactor load spikes and sustaining emergency ship restarts.</entitydescription.xe_energy_cell_2>
 
-  <eln.status.emergencycoldstart>COLD-START (Emergency Survival Items Only)</eln.status.emergencycoldstart>
-  <eln.msg.coldstartextracted>Cold-start extracted 1 emergency survival item</eln.msg.coldstartextracted>
-  <eln.powerhub.msg.modeupdated>Power Hub energy mode updated</eln.powerhub.msg.modeupdated>
-  <eln.powerhub.mode.elnonly>ELN Only</eln.powerhub.mode.elnonly>
-  <eln.powerhub.mode.peakshave>Peak Shave</eln.powerhub.mode.peakshave>
-  <eln.powerhub.mode.fullemergency>Full Backup</eln.powerhub.mode.fullemergency>
-  <eln.display.w.energy>Energy</eln.display.w.energy>
-  <eln.ui.controller.restartdelay>Heavy Restart Delay</eln.ui.controller.restartdelay>
-  <eln.ui.locate.tip>LClick: Locate | RClick: Open/Manage</eln.ui.locate.tip>
-  <eln.bus.tagexpr.tip>Supports comma/| (OR), &amp; (AND), ! (NOT), and parentheses</eln.bus.tagexpr.tip>
-  <eln.bus.ghosttags.hint>Drop Item -&gt; Pick Tag</eln.bus.ghosttags.hint>
+  <xe.status.emergencycoldstart>COLD-START (Emergency Survival Items Only)</xe.status.emergencycoldstart>
+  <xe.msg.coldstartextracted>Cold-start extracted 1 emergency survival item</xe.msg.coldstartextracted>
+  <xe.powerhub.msg.modeupdated>Power Hub energy mode updated</xe.powerhub.msg.modeupdated>
+  <xe.powerhub.mode.xeonly>XE Only</xe.powerhub.mode.xeonly>
+  <xe.powerhub.mode.peakshave>Peak Shave</xe.powerhub.mode.peakshave>
+  <xe.powerhub.mode.fullemergency>Full Backup</xe.powerhub.mode.fullemergency>
+  <xe.display.w.energy>Energy</xe.display.w.energy>
+  <xe.ui.controller.restartdelay>Heavy Restart Delay</xe.ui.controller.restartdelay>
+  <xe.ui.locate.tip>LClick: Locate | RClick: Open/Manage</xe.ui.locate.tip>
+  <xe.bus.tagexpr.tip>Supports comma/| (OR), &amp; (AND), ! (NOT), and parentheses</xe.bus.tagexpr.tip>
+  <xe.bus.ghosttags.hint>Drop Item -&gt; Pick Tag</xe.bus.ghosttags.hint>
 
-  <entityname.eln_relocator>ELN Structural Relocator</entityname.eln_relocator>
-  <entitydescription.eln_relocator>Zero-override submarine refit tool. Packs empty, unwired vanilla cabinets, ammo racks, diving lockers, junction boxes, and relays into portable crates for relocation or recycling without modifying vanilla XMLs.</entitydescription.eln_relocator>
-  <entityname.eln_packed_fixture>ELN Packed Ship Fixture</entityname.eln_packed_fixture>
-  <entitydescription.eln_packed_fixture>Contains a packed vanilla wall cabinet or electrical fixture with preserved condition, quality, and flip state. Hold Aim and Left-Click inside a player sub to deploy on a wall, Right-Click to flip, or Deconstruct to recycle steel.</entitydescription.eln_packed_fixture>
+  <entityname.xe_relocator>XE Structural Relocator</entityname.xe_relocator>
+  <entitydescription.xe_relocator>Zero-override submarine refit tool. Packs empty, unwired vanilla cabinets, ammo racks, diving lockers, junction boxes, and relays into portable crates for relocation or recycling without modifying vanilla XMLs.</entitydescription.xe_relocator>
+  <entityname.xe_packed_fixture>XE Packed Ship Fixture</entityname.xe_packed_fixture>
+  <entitydescription.xe_packed_fixture>Contains a packed vanilla wall cabinet or electrical fixture with preserved condition, quality, and flip state. Hold Aim and Left-Click inside a player sub to deploy on a wall, Right-Click to flip, or Deconstruct to recycle steel.</entitydescription.xe_packed_fixture>
 
-  <eln.wpower.tier.critical>CRIT</eln.wpower.tier.critical>
-  <eln.wpower.tier.standard>STD</eln.wpower.tier.standard>
-  <eln.wpower.tier.low>LOW</eln.wpower.tier.low>
-  <eln.wpower.hint.enrolled>Enrolled [%1] (LMB: Unenroll | RMB: Cycle Tier)</eln.wpower.hint.enrolled>
-  <eln.wpower.hint.enroll>LMB: Enroll Wireless Power · Shift+LMB: Whole Room</eln.wpower.hint.enroll>
-  <eln.wpower.hint.notconsumer>Not an eligible Powered consumer</eln.wpower.hint.notconsumer>
-  <eln.wpower.msg.enrolled>Device enrolled in ELN wireless ship power</eln.wpower.msg.enrolled>
-  <eln.wpower.msg.unenrolled>Device removed from ELN wireless ship power</eln.wpower.msg.unenrolled>
-  <eln.wpower.msg.tierupdated>Updated device power priority tier</eln.wpower.msg.tierupdated>
-  <eln.wpower.msg.roomenrolled>Enrolled %1 room devices into ELN wireless power</eln.wpower.msg.roomenrolled>
-  <eln.wpower.msg.subenrolled>Enrolled %1 submarine devices into ELN wireless power</eln.wpower.msg.subenrolled>
-  <eln.wpower.msg.cleared>Unenrolled %1 devices from ELN wireless power</eln.wpower.msg.cleared>
-  <eln.wpower.shedding>SHEDDING</eln.wpower.shedding>
-  <eln.wpower.summary>Wireless Grid: %1 dev | %2 kW | V(C/S/L): %3</eln.wpower.summary>
-  <eln.wpower.enrollsub>Enroll Whole Sub</eln.wpower.enrollsub>
-  <eln.wpower.unenrollall>Clear All</eln.wpower.unenrollall>
+  <xe.wpower.tier.critical>CRIT</xe.wpower.tier.critical>
+  <xe.wpower.tier.standard>STD</xe.wpower.tier.standard>
+  <xe.wpower.tier.low>LOW</xe.wpower.tier.low>
+  <xe.wpower.hint.enrolled>Enrolled [%1] (LMB: Unenroll | RMB: Cycle Tier)</xe.wpower.hint.enrolled>
+  <xe.wpower.hint.enroll>LMB: Enroll Wireless Power · Shift+LMB: Whole Room</xe.wpower.hint.enroll>
+  <xe.wpower.hint.notconsumer>Not an eligible Powered consumer</xe.wpower.hint.notconsumer>
+  <xe.wpower.msg.enrolled>Device enrolled in XE wireless ship power</xe.wpower.msg.enrolled>
+  <xe.wpower.msg.unenrolled>Device removed from XE wireless ship power</xe.wpower.msg.unenrolled>
+  <xe.wpower.msg.tierupdated>Updated device power priority tier</xe.wpower.msg.tierupdated>
+  <xe.wpower.msg.roomenrolled>Enrolled %1 room devices into XE wireless power</xe.wpower.msg.roomenrolled>
+  <xe.wpower.msg.subenrolled>Enrolled %1 submarine devices into XE wireless power</xe.wpower.msg.subenrolled>
+  <xe.wpower.msg.cleared>Unenrolled %1 devices from XE wireless power</xe.wpower.msg.cleared>
+  <xe.wpower.shedding>SHEDDING</xe.wpower.shedding>
+  <xe.wpower.summary>Wireless Grid: %1 dev | %2 kW | V(C/S/L): %3</xe.wpower.summary>
+  <xe.wpower.enrollsub>Enroll Whole Sub</xe.wpower.enrollsub>
+  <xe.wpower.unenrollall>Clear All</xe.wpower.unenrollall>
 
-  <eln.relocator.pack.ready>LMB: Pack %1</eln.relocator.pack.ready>
-  <eln.relocator.notempty>Empty the container before packing</eln.relocator.notempty>
-  <eln.relocator.haswires>Disconnect all wires before packing</eln.relocator.haswires>
-  <eln.relocator.outsidehull>Must be placed inside your player submarine hull</eln.relocator.outsidehull>
-  <eln.relocator.deploy.hint>%1 | Aim+LMB: Place on Wall | RMB: Flip</eln.relocator.deploy.hint>
-  <eln.relocator.deploy.invalid>%1 (Move inside player sub &amp; within reach)</eln.relocator.deploy.invalid>
-  <eln.relocator.msg.packed>Packed 1 ship fixture into crate</eln.relocator.msg.packed>
-  <eln.relocator.msg.deployed>Deployed ship fixture onto wall</eln.relocator.msg.deployed>
+  <xe.relocator.pack.ready>LMB: Pack %1</xe.relocator.pack.ready>
+  <xe.relocator.notempty>Empty the container before packing</xe.relocator.notempty>
+  <xe.relocator.haswires>Disconnect all wires before packing</xe.relocator.haswires>
+  <xe.relocator.outsidehull>Must be placed inside your player submarine hull</xe.relocator.outsidehull>
+  <xe.relocator.deploy.hint>%1 | Aim+LMB: Place on Wall | RMB: Flip</xe.relocator.deploy.hint>
+  <xe.relocator.deploy.invalid>%1 (Move inside player sub &amp; within reach)</xe.relocator.deploy.invalid>
+  <xe.relocator.msg.packed>Packed 1 ship fixture into crate</xe.relocator.msg.packed>
+  <xe.relocator.msg.deployed>Deployed ship fixture onto wall</xe.relocator.msg.deployed>
 
-  <eln.wpower.profile.normal>Normal</eln.wpower.profile.normal>
-  <eln.wpower.profile.silent>Silent</eln.wpower.profile.silent>
-  <eln.wpower.profile.combat>Combat</eln.wpower.profile.combat>
-  <eln.wpower.profile.eco>Eco</eln.wpower.profile.eco>
-  <eln.wpower.msg.profileupdated>Updated wireless power distribution profile</eln.wpower.msg.profileupdated>
-  <eln.wpower.ema>5s:%1 / 30s:%2 kW</eln.wpower.ema>
-  <eln.powerhub.reserve>Reserve</eln.powerhub.reserve>
-  <eln.powerhub.chargecap>Chg Cap</eln.powerhub.chargecap>
-  <eln.display.fault.powershedding>Grid Shedding</eln.display.fault.powershedding>
-  <eln.relocator.pack.vacuumready>Shift+LMB: Vacuum to ME &amp; Pack %1</eln.relocator.pack.vacuumready>
-  <eln.relocator.nogridforvacuum>Online ELN network required to vacuum contents</eln.relocator.nogridforvacuum>
-  <eln.relocator.vacuumpartial>ME storage or matching buses full; items remain inside</eln.relocator.vacuumpartial>
-  <eln.relocator.msg.vacuumpacked>Vacuumed %1 items into ME and packed fixture</eln.relocator.msg.vacuumpacked>
+  <xe.wpower.profile.normal>Normal</xe.wpower.profile.normal>
+  <xe.wpower.profile.silent>Silent</xe.wpower.profile.silent>
+  <xe.wpower.profile.combat>Combat</xe.wpower.profile.combat>
+  <xe.wpower.profile.eco>Eco</xe.wpower.profile.eco>
+  <xe.wpower.msg.profileupdated>Updated wireless power distribution profile</xe.wpower.msg.profileupdated>
+  <xe.wpower.ema>5s:%1 / 30s:%2 kW</xe.wpower.ema>
+  <xe.powerhub.reserve>Reserve</xe.powerhub.reserve>
+  <xe.powerhub.chargecap>Chg Cap</xe.powerhub.chargecap>
+  <xe.display.fault.powershedding>Grid Shedding</xe.display.fault.powershedding>
+  <xe.relocator.pack.vacuumready>Shift+LMB: Vacuum to ME &amp; Pack %1</xe.relocator.pack.vacuumready>
+  <xe.relocator.nogridforvacuum>Online XE network required to vacuum contents</xe.relocator.nogridforvacuum>
+  <xe.relocator.vacuumpartial>ME storage or matching buses full; items remain inside</xe.relocator.vacuumpartial>
+  <xe.relocator.msg.vacuumpacked>Vacuumed %1 items into ME and packed fixture</xe.relocator.msg.vacuumpacked>
 
-  <eln.header.energy>Energy:%1%% %2kW</eln.header.energy>
-  <eln.header.energyempty>Energy: No Cells</eln.header.energyempty>
-  <eln.power.matrix>ELN Energy Matrix</eln.power.matrix>
-  <eln.power.trend.title>90s Power &amp; Energy Trend</eln.power.trend.title>
-  <eln.power.trend.legend>Green:Charge%%  Gold:Reactor kW  Cyan:Wireless kW  Amber:Reserve</eln.power.trend.legend>
-  <eln.power.trend.empty>Collecting power telemetry...</eln.power.trend.empty>
-  <eln.power.nohub>No ELN Power Hub installed on this submarine</eln.power.nohub>
-  <eln.power.nocontroller>No ELN Logistics Controller detected on this submarine</eln.power.nocontroller>
-  <eln.power.ups.active>UPS ACTIVE (%1%%)</eln.power.ups.active>
-  <eln.power.ups.ready>UPS Ready (%1%%)</eln.power.ups.ready>
-  <eln.power.ups.none>No UPS Battery</eln.power.ups.none>
-  <eln.power.filter.all>All</eln.power.filter.all>
+  <xe.header.energy>Energy:%1%% %2kW</xe.header.energy>
+  <xe.header.energyempty>Energy: No Cells</xe.header.energyempty>
+  <xe.power.matrix>XE Energy Matrix</xe.power.matrix>
+  <xe.power.trend.title>90s Power &amp; Energy Trend</xe.power.trend.title>
+  <xe.power.trend.legend>Green:Charge%%  Gold:Reactor kW  Cyan:Wireless kW  Amber:Reserve</xe.power.trend.legend>
+  <xe.power.trend.empty>Collecting power telemetry...</xe.power.trend.empty>
+  <xe.power.nohub>No XE Power Hub installed on this submarine</xe.power.nohub>
+  <xe.power.nocontroller>No XE Logistics Controller detected on this submarine</xe.power.nocontroller>
+  <xe.power.ups.active>UPS ACTIVE (%1%%)</xe.power.ups.active>
+  <xe.power.ups.ready>UPS Ready (%1%%)</xe.power.ups.ready>
+  <xe.power.ups.none>No UPS Battery</xe.power.ups.none>
+  <xe.power.filter.all>All</xe.power.filter.all>
 </infotexts>

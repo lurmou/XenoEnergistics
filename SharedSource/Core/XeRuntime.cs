@@ -1,0 +1,153 @@
+using System;
+using Barotrauma;
+using Barotrauma.Plugins;
+
+namespace XenoEnergistics.Core
+{
+    /// <summary>
+    /// Coordinates plugin lifecycle hooks, service instantiation, and per-tick flush ordering.
+    /// </summary>
+    public static class XeRuntime
+    {
+        private static ISimpleHookService? hookService;
+        private static PluginRoundStartedDelegate? roundStartedHook;
+        private static PluginRoundEndedDelegate? roundEndedHook;
+        private static PluginOnPostUpdateDelegate? postUpdateHook;
+        private static bool initialized;
+
+        public static void Initialize(ISimpleHookService hooks)
+        {
+            if (initialized) { return; }
+            initialized = true;
+            hookService = hooks;
+
+            EnsureServicesCreated();
+
+            roundStartedHook = OnRoundStarted;
+            roundEndedHook = OnRoundEnded;
+            postUpdateHook = OnPostUpdate;
+
+            hooks.RegisterHook(roundStartedHook);
+            hooks.RegisterHook(roundEndedHook);
+            hooks.RegisterHook(postUpdateHook);
+        }
+
+        public static void OnContentLoaded()
+        {
+            EnsureServicesCreated();
+        }
+
+        public static void EnsureServicesCreated()
+        {
+            var asm = typeof(XeRuntime).Assembly;
+
+            if (XeServices.Network == null)
+            {
+                var netType = asm.GetType("XenoEnergistics.Network.XeNetworkService");
+                if (netType != null && typeof(INetworkService).IsAssignableFrom(netType))
+                {
+                    XeServices.Network = Activator.CreateInstance(netType) as INetworkService;
+                }
+            }
+
+            if (XeServices.Storage == null)
+            {
+                var storageType = asm.GetType("XenoEnergistics.Storage.XeStorageService");
+                if (storageType != null && typeof(IStorageService).IsAssignableFrom(storageType))
+                {
+                    XeServices.Storage = Activator.CreateInstance(storageType) as IStorageService;
+                }
+            }
+
+            if (XeServices.Automation == null)
+            {
+                var autoType = asm.GetType("XenoEnergistics.Automation.XeAutomationService");
+                if (autoType != null && typeof(IAutomationService).IsAssignableFrom(autoType))
+                {
+                    XeServices.Automation = Activator.CreateInstance(autoType) as IAutomationService;
+                }
+            }
+
+#if SERVER
+            XenoEnergistics.Net.ServerMessenger.BindServices();
+#endif
+        }
+
+        private static void OnRoundStarted(GameSession gameSession)
+        {
+            EnsureServicesCreated();
+            if (Authority.IsServerAuthority)
+            {
+                XeServices.Network?.MarkTopologyDirty();
+                XenoEnergistics.Display.XeDisplayClusterManager.MarkDirty();
+                XenoEnergistics.Display.XeVanillaDisplayService.HydrateFromControllers();
+                XenoEnergistics.Power.XeWirelessPowerGridService.HydrateFromControllers();
+            }
+        }
+
+        private static void OnRoundEnded(GameSession gameSession)
+        {
+            XenoEnergistics.AI.XeAiRequisitionBridge.Reset();
+            XenoEnergistics.Display.XeVanillaDisplayService.Reset();
+            XenoEnergistics.Display.XeDisplayTelemetryService.Reset();
+            XenoEnergistics.Display.XeDisplayClusterManager.Reset();
+            XenoEnergistics.Power.XeEnergyPoolService.Reset();
+            XenoEnergistics.Power.XeWirelessPowerGridService.Reset();
+            XenoEnergistics.Power.XePowerTrendHistory.Reset();
+            XeServices.Automation?.Reset();
+            XeServices.Storage?.Reset();
+            XeServices.Network?.Reset();
+            XenoEnergistics.Network.XeNodeRegistry.Clear();
+#if CLIENT
+            XenoEnergistics.UI.XeFabricatorBridge.Reset();
+            XenoEnergistics.UI.XeWirelessHotkeyController.Reset();
+            XenoEnergistics.UI.XeVanillaDisplayUiBuilder.ClosePopup();
+            var clientMessenger = typeof(XeRuntime).Assembly.GetType("XenoEnergistics.Net.ClientMessenger");
+            clientMessenger?.GetMethod("ClearCaches", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static, null, Type.EmptyTypes, null)?.Invoke(null, null);
+#endif
+        }
+
+        private static void OnPostUpdate(float deltaTime)
+        {
+            if (Authority.IsClientOnly)
+            {
+                XenoEnergistics.Power.XePowerTrendHistory.Tick(deltaTime);
+                XenoEnergistics.Display.XeDisplayClusterManager.Tick(deltaTime);
+                return;
+            }
+
+            if (!Authority.IsServerAuthority) { return; }
+
+            XeServices.Network?.TickTopology(deltaTime);
+            XenoEnergistics.Power.XeEnergyPoolService.Tick(deltaTime);
+            XenoEnergistics.Power.XePowerTrendHistory.Tick(deltaTime);
+            XenoEnergistics.Display.XeDisplayClusterManager.Tick(deltaTime);
+            XenoEnergistics.Display.XeDisplayTelemetryService.Tick(deltaTime);
+            XenoEnergistics.Display.XeVanillaDisplayService.Tick(deltaTime);
+            XeServices.Storage?.FlushTick(deltaTime);
+            XeServices.Automation?.FlushTick(deltaTime);
+        }
+
+        public static void Dispose()
+        {
+            if (!initialized) { return; }
+            initialized = false;
+
+            if (hookService != null)
+            {
+                if (roundStartedHook != null) { hookService.DeregisterHook(roundStartedHook); }
+                if (roundEndedHook != null) { hookService.DeregisterHook(roundEndedHook); }
+                if (postUpdateHook != null) { hookService.DeregisterHook(postUpdateHook); }
+            }
+
+            roundStartedHook = null;
+            roundEndedHook = null;
+            postUpdateHook = null;
+            hookService = null;
+
+            XeServices.Automation?.Reset();
+            XeServices.Storage?.Reset();
+            XeServices.Network?.Reset();
+        }
+    }
+}

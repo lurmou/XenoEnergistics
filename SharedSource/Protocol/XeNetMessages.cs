@@ -1,0 +1,1089 @@
+using System;
+using Barotrauma;
+using XenoEnergistics.Core;
+
+namespace XenoEnergistics.Protocol
+{
+    public enum XeNetHeader
+    {
+        TerminalInterest = 1,
+        TerminalAction = 2,
+        BusConfigUpdate = 3,
+        BusAutoZone = 4,
+        LinkAction = 5,
+        GridDirectoryRequest = 6,
+        LocateItemRequest = 7,
+        DriveConfigUpdate = 8,
+        AutomationStateRequest = 9,
+
+        TerminalSnapshot = 10,
+        TerminalDelta = 11,
+        CommandFeedback = 12,
+        BusConfigSync = 13,
+        LinkDelta = 14,
+        LinkFullSync = 15,
+        GridStatusSync = 16,
+        GridDirectorySync = 17,
+        LocateResult = 18,
+        CraftOrderRequest = 19,
+        DeconstructOrderRequest = 20,
+        CancelJobRequest = 21,
+        AutomationStateSync = 22,
+        ControllerConfigUpdate = 23,
+        WirelessBridgeConfigUpdate = 24,
+        WirelessBridgeConfigSync = 25,
+        AssemblerStateSync = 26,
+        AutoRuleUpdateRequest = 27,
+        LevelEmitterConfigUpdate = 28,
+        LevelEmitterConfigSync = 29,
+        FabricatorPullRequest = 30,
+        DisplayConfigUpdate = 31,
+        DisplayConfigSync = 32,
+        DisplayTelemetrySync = 33,
+        DisplaySwitchToggle = 34,
+        VanillaDisplayBindUpdate = 35,
+        VanillaDisplayBindSync = 36,
+        DisplayDirectoryRequest = 37,
+        DisplayDirectorySync = 38,
+        PowerHubModeUpdate = 39,
+        PowerHubModeSync = 40,
+        WirelessPowerEnrollUpdate = 41,
+        WirelessPowerStateSync = 42,
+        PackFixtureRequest = 43,
+        DeployFixtureRequest = 44
+    }
+
+    public enum XeTerminalActionType
+    {
+        Extract = 0,
+        DepositHeld = 1,
+        QuickDeposit = 2,
+        DepositItems = 3,
+        SortContainers = 4,
+        ImportCabinetsToDrives = 5,
+        UnpackContainers = 6
+    }
+
+    [NetworkSerialize]
+    public struct XeNetTerminalInterest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public bool IsViewing;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetTerminalAction : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public XeTerminalActionType ActionType;
+
+        [NetworkSerialize]
+        public Identifier ItemIdentifier;
+
+        [NetworkSerialize]
+        public int Quality;
+
+        [NetworkSerialize]
+        public int Count;
+
+        [NetworkSerialize]
+        public ushort[] ItemIds;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetBusConfigUpdate : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort BusId;
+
+        [NetworkSerialize]
+        public int Priority;
+
+        [NetworkSerialize]
+        public XeBusRole Role;
+
+        [NetworkSerialize]
+        public XeAccessMode AccessMode;
+
+        [NetworkSerialize]
+        public string AllowTags;
+
+        [NetworkSerialize]
+        public string DenyTags;
+
+        [NetworkSerialize]
+        public bool EvictEmptyItems;
+
+        [NetworkSerialize]
+        public bool AutoCraftMissing;
+
+        [NetworkSerialize]
+        public string StockQuota;
+
+        [NetworkSerialize]
+        public ushort SourceTerminalId;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetBusAutoZone : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort BusId;
+
+        [NetworkSerialize]
+        public ushort SourceTerminalId;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetLinkAction : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort BusId;
+
+        [NetworkSerialize]
+        public ushort ContainerItemId;
+
+        [NetworkSerialize]
+        public bool IsLink;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetItemEntry : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public Identifier Identifier;
+
+        [NetworkSerialize]
+        public int Quality;
+
+        [NetworkSerialize]
+        public int UsableCount;
+
+        [NetworkSerialize]
+        public int DegradedCount;
+
+        [NetworkSerialize]
+        public int MaxStackSize;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetGridHeader : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort GridId;
+
+        [NetworkSerialize]
+        public XeNetworkStatus Status;
+
+        [NetworkSerialize]
+        public int BandwidthUsed;
+
+        [NetworkSerialize]
+        public int BandwidthMax;
+
+        [NetworkSerialize]
+        public int LinkedCabinetCount;
+
+        [NetworkSerialize]
+        public int UsedSlots;
+
+        [NetworkSerialize]
+        public int TotalSlots;
+
+        [NetworkSerialize]
+        public int MountedCellCount;
+
+        [NetworkSerialize]
+        public int UsedBytes;
+
+        [NetworkSerialize]
+        public int TotalBytes;
+
+        [NetworkSerialize]
+        public bool IsDebugMode;
+
+        [NetworkSerialize]
+        public bool IsWireless;
+
+        [NetworkSerialize]
+        public bool IsEmergencyColdStart;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetTerminalSnapshot : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public XeNetGridHeader Header;
+
+        [NetworkSerialize]
+        public XeNetItemEntry[] Entries;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetTerminalDelta : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public XeNetGridHeader Header;
+
+        [NetworkSerialize]
+        public XeNetItemEntry[] Upserted;
+
+        [NetworkSerialize]
+        public XeItemKey[] Removed;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetCommandFeedback : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort EntityId;
+
+        [NetworkSerialize]
+        public bool Success;
+
+        [NetworkSerialize]
+        public XeResultCode Code;
+
+        [NetworkSerialize]
+        public int MovedCount;
+
+        [NetworkSerialize]
+        public string MessageKey;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetBusConfigSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort BusId;
+
+        [NetworkSerialize]
+        public int Priority;
+
+        [NetworkSerialize]
+        public XeBusRole Role;
+
+        [NetworkSerialize]
+        public XeAccessMode AccessMode;
+
+        [NetworkSerialize]
+        public string AllowTags;
+
+        [NetworkSerialize]
+        public string DenyTags;
+
+        [NetworkSerialize]
+        public bool EvictEmptyItems;
+
+        [NetworkSerialize]
+        public bool AutoCraftMissing;
+
+        [NetworkSerialize]
+        public string StockQuota;
+
+        [NetworkSerialize]
+        public ushort[] LinkedContainerIds;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetLinkEntry : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort BusId;
+
+        [NetworkSerialize]
+        public ushort ContainerItemId;
+    }
+
+    [NetworkSerialize]
+    public struct XeLinkDeltaPacket : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort BusId;
+
+        [NetworkSerialize]
+        public ushort ContainerItemId;
+
+        [NetworkSerialize]
+        public bool IsLinked;
+    }
+
+    [NetworkSerialize]
+    public struct XeLinkFullSyncPacket : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public XeNetLinkEntry[] ActiveLinks;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetGridStatusSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public XeNetGridHeader Header;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetGridDirectoryRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetLocateItemRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public Identifier ItemIdentifier;
+
+        [NetworkSerialize]
+        public int Quality;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetBusDirectoryEntry : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort BusId;
+
+        [NetworkSerialize]
+        public int Priority;
+
+        [NetworkSerialize]
+        public XeBusRole Role;
+
+        [NetworkSerialize]
+        public XeAccessMode AccessMode;
+
+        [NetworkSerialize]
+        public string AllowTags;
+
+        [NetworkSerialize]
+        public string DenyTags;
+
+        [NetworkSerialize]
+        public bool EvictEmptyItems;
+
+        [NetworkSerialize]
+        public bool AutoCraftMissing;
+
+        [NetworkSerialize]
+        public string StockQuota;
+
+        [NetworkSerialize]
+        public ushort[] LinkedContainerIds;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetDriveConfigUpdate : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort DriveId;
+
+        [NetworkSerialize]
+        public int Priority;
+
+        [NetworkSerialize]
+        public XeAccessMode AccessMode;
+
+        [NetworkSerialize]
+        public string AllowTags;
+
+        [NetworkSerialize]
+        public string DenyTags;
+
+        [NetworkSerialize]
+        public ushort SourceTerminalId;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetCellSummary : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort CellId;
+
+        [NetworkSerialize]
+        public Identifier PrefabId;
+
+        [NetworkSerialize]
+        public int UsedBytes;
+
+        [NetworkSerialize]
+        public int MaxBytes;
+
+        [NetworkSerialize]
+        public int UsedTypes;
+
+        [NetworkSerialize]
+        public int MaxTypes;
+
+        [NetworkSerialize]
+        public int StoredItemCount;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetDriveDirectoryEntry : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort DriveId;
+
+        [NetworkSerialize]
+        public int Priority;
+
+        [NetworkSerialize]
+        public XeAccessMode AccessMode;
+
+        [NetworkSerialize]
+        public string AllowTags;
+
+        [NetworkSerialize]
+        public string DenyTags;
+
+        [NetworkSerialize]
+        public XeNetCellSummary[] Cells;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetControllerDirectoryEntry : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort ControllerId;
+
+        [NetworkSerialize]
+        public int MaxBandwidth;
+
+        [NetworkSerialize]
+        public string AdminIdTags;
+
+        [NetworkSerialize]
+        public string CraftIdTags;
+
+        [NetworkSerialize]
+        public float RestartDelaySeconds;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetControllerConfigUpdate : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort ControllerId;
+
+        [NetworkSerialize]
+        public string AdminIdTags;
+
+        [NetworkSerialize]
+        public string CraftIdTags;
+
+        [NetworkSerialize]
+        public float RestartDelaySeconds;
+
+        [NetworkSerialize]
+        public ushort SourceTerminalId;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetWirelessBridgeEntry : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort BridgeId;
+
+        [NetworkSerialize]
+        public int Channel;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetWirelessBridgeConfigUpdate : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort BridgeId;
+
+        [NetworkSerialize]
+        public int Channel;
+
+        [NetworkSerialize]
+        public ushort SourceTerminalId;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetWirelessBridgeConfigSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort BridgeId;
+
+        [NetworkSerialize]
+        public int Channel;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetAssemblerStateSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort EntityId;
+
+        [NetworkSerialize]
+        public bool IsActive;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetGridDirectorySync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public ushort GridId;
+
+        [NetworkSerialize]
+        public bool IsDebugMode;
+
+        [NetworkSerialize]
+        public XeNetControllerDirectoryEntry[] Controllers;
+
+        [NetworkSerialize]
+        public XeNetBusDirectoryEntry[] Buses;
+
+        [NetworkSerialize]
+        public XeNetDriveDirectoryEntry[] Drives;
+
+        [NetworkSerialize]
+        public ushort[] VirtualContainerIds;
+
+        [NetworkSerialize]
+        public ushort[] WirelessApIds;
+
+        [NetworkSerialize]
+        public ushort[] WirelessBridgeIds;
+
+        [NetworkSerialize]
+        public XeNetWirelessBridgeEntry[] WirelessBridges;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetLocateResult : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public ushort[] TargetEntityIds;
+
+        [NetworkSerialize]
+        public string Label;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetAutomationStateRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetCraftOrderRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public uint RecipeHash;
+
+        [NetworkSerialize]
+        public Identifier TargetIdentifier;
+
+        [NetworkSerialize]
+        public int Count;
+
+        [NetworkSerialize]
+        public bool AutoCraftSubItems;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetDeconstructOrderRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public Identifier ItemIdentifier;
+
+        [NetworkSerialize]
+        public int Quality;
+
+        [NetworkSerialize]
+        public int Count;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetCancelJobRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public int JobId;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetMachineSummary : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort EntityId;
+
+        [NetworkSerialize]
+        public Identifier PrefabId;
+
+        [NetworkSerialize]
+        public XeMachineKind Kind;
+
+        [NetworkSerialize]
+        public bool HasPower;
+
+        [NetworkSerialize]
+        public bool IsBusy;
+
+        [NetworkSerialize]
+        public int ActiveJobId;
+
+        [NetworkSerialize]
+        public float Progress;
+
+        [NetworkSerialize]
+        public Identifier ActiveTargetId;
+
+        [NetworkSerialize]
+        public string SupportedFabricators;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetJobSummary : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public int JobId;
+
+        [NetworkSerialize]
+        public XeJobKind Kind;
+
+        [NetworkSerialize]
+        public XeJobState State;
+
+        [NetworkSerialize]
+        public Identifier TargetIdentifier;
+
+        [NetworkSerialize]
+        public int TargetQuality;
+
+        [NetworkSerialize]
+        public int CompletedCycles;
+
+        [NetworkSerialize]
+        public int TotalCycles;
+
+        [NetworkSerialize]
+        public ushort AssignedMachineId;
+
+        [NetworkSerialize]
+        public float Progress;
+
+        [NetworkSerialize]
+        public int ActiveWorkerCount;
+
+        [NetworkSerialize]
+        public bool IsAutoRule;
+
+        [NetworkSerialize]
+        public string StatusKey;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetConditionStockEntry : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public Identifier Identifier;
+
+        [NetworkSerialize]
+        public int MinCondPermille;
+
+        [NetworkSerialize]
+        public int MaxCondPermille;
+
+        [NetworkSerialize]
+        public int Count;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetAutoRuleUpdateRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public XeAutoRuleAction Action;
+
+        [NetworkSerialize]
+        public int RuleId;
+
+        [NetworkSerialize]
+        public XeAutoRuleKind Kind;
+
+        [NetworkSerialize]
+        public Identifier TargetIdentifier;
+
+        [NetworkSerialize]
+        public uint RecipeHash;
+
+        [NetworkSerialize]
+        public int TargetCount;
+
+        [NetworkSerialize]
+        public int TriggerBelow;
+
+        [NetworkSerialize]
+        public bool Enabled;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetAutoRuleEntry : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public int RuleId;
+
+        [NetworkSerialize]
+        public XeAutoRuleKind Kind;
+
+        [NetworkSerialize]
+        public Identifier TargetIdentifier;
+
+        [NetworkSerialize]
+        public uint RecipeHash;
+
+        [NetworkSerialize]
+        public int TargetCount;
+
+        [NetworkSerialize]
+        public int TriggerBelow;
+
+        [NetworkSerialize]
+        public bool Enabled;
+
+        [NetworkSerialize]
+        public int CurrentCount;
+
+        [NetworkSerialize]
+        public int InFlightCount;
+
+        [NetworkSerialize]
+        public XeAutoRuleStatus Status;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetMissingMaterialSummary : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public Identifier Identifier;
+
+        [NetworkSerialize]
+        public int MissingCount;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetLevelEmitterConfigUpdate : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort EmitterId;
+
+        [NetworkSerialize]
+        public string TargetItemId;
+
+        [NetworkSerialize]
+        public int Threshold;
+
+        [NetworkSerialize]
+        public XeEmitterOutputMode OutputMode;
+
+        [NetworkSerialize]
+        public bool OnlyCountUsable;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetLevelEmitterConfigSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort EmitterId;
+
+        [NetworkSerialize]
+        public string TargetItemId;
+
+        [NetworkSerialize]
+        public int Threshold;
+
+        [NetworkSerialize]
+        public XeEmitterOutputMode OutputMode;
+
+        [NetworkSerialize]
+        public bool OnlyCountUsable;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetAutomationStateSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public ushort GridId;
+
+        [NetworkSerialize]
+        public XeNetMachineSummary[] Machines;
+
+        [NetworkSerialize]
+        public XeNetJobSummary[] Jobs;
+
+        [NetworkSerialize]
+        public XeNetConditionStockEntry[] ConditionStocks;
+
+        [NetworkSerialize]
+        public XeNetAutoRuleEntry[] AutoRules;
+
+        [NetworkSerialize]
+        public XeNetMissingMaterialSummary[] DeficitSummary;
+
+        [NetworkSerialize]
+        public bool AutoRefillEmptyEnabled;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetFabricatorPullRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort FabricatorId;
+
+        [NetworkSerialize]
+        public uint RecipeHash;
+
+        [NetworkSerialize]
+        public int Cycles;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetDisplayConfigUpdate : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort PanelId;
+
+        [NetworkSerialize]
+        public string ConfigJson;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetDisplayConfigSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort PanelId;
+
+        [NetworkSerialize]
+        public string ConfigJson;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetDisplayTelemetrySync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort MasterPanelId;
+
+        [NetworkSerialize]
+        public string TelemetryJson;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetDisplaySwitchToggle : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort MasterPanelId;
+
+        [NetworkSerialize]
+        public int Channel;
+
+        [NetworkSerialize]
+        public bool HasExplicit;
+
+        [NetworkSerialize]
+        public bool ExplicitState;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetVanillaDisplayBindUpdate : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort DisplayItemId;
+
+        [NetworkSerialize]
+        public bool Unbind;
+
+        [NetworkSerialize]
+        public string BindingJson;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetVanillaDisplayBindSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort DisplayItemId;
+
+        [NetworkSerialize]
+        public bool Bound;
+
+        [NetworkSerialize]
+        public string BindingJson;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetDisplayDirectoryRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort RequestEntityId;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetDisplayDirectorySync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort RequestEntityId;
+
+        [NetworkSerialize]
+        public string DirectoryJson;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetPowerHubModeUpdate : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort HubId;
+
+        [NetworkSerialize]
+        public int Mode;
+
+        [NetworkSerialize]
+        public ushort SourceTerminalId;
+
+        [NetworkSerialize]
+        public float ReserveRatio;
+
+        [NetworkSerialize]
+        public float ChargeRateLimitRatio;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetPowerHubModeSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort HubId;
+
+        [NetworkSerialize]
+        public int Mode;
+
+        [NetworkSerialize]
+        public float ReserveRatio;
+
+        [NetworkSerialize]
+        public float ChargeRateLimitRatio;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetWirelessPowerEnrollUpdate : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort SourceEntityId;
+
+        [NetworkSerialize]
+        public ushort TargetEntityId;
+
+        [NetworkSerialize]
+        public byte Action;
+
+        [NetworkSerialize]
+        public byte ExplicitTier;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetWirelessPowerStateSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public int SubmarineId;
+
+        [NetworkSerialize]
+        public string EntriesJson;
+
+        [NetworkSerialize]
+        public float Tier0Voltage;
+
+        [NetworkSerialize]
+        public float Tier1Voltage;
+
+        [NetworkSerialize]
+        public float Tier2Voltage;
+
+        [NetworkSerialize]
+        public bool IsShedding;
+
+        [NetworkSerialize]
+        public float TotalDemandWatts;
+
+        [NetworkSerialize]
+        public float Tier0DemandWatts;
+
+        [NetworkSerialize]
+        public float Tier1DemandWatts;
+
+        [NetworkSerialize]
+        public float Tier2DemandWatts;
+
+        [NetworkSerialize]
+        public byte ActiveProfile;
+
+        [NetworkSerialize]
+        public float Ema5sDemandWatts;
+
+        [NetworkSerialize]
+        public float Ema30sDemandWatts;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetPackFixtureRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TargetEntityId;
+
+        [NetworkSerialize]
+        public bool VacuumToMe;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetDeployFixtureRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort PackedItemId;
+
+        [NetworkSerialize]
+        public float WorldX;
+
+        [NetworkSerialize]
+        public float WorldY;
+
+        [NetworkSerialize]
+        public bool FlippedX;
+    }
+}

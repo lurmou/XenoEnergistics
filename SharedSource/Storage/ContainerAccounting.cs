@@ -1,18 +1,18 @@
 using System;
 using System.Collections.Generic;
 using Barotrauma;
-using ELN.Core;
+using XenoEnergistics.Core;
 
-namespace ELN.Storage
+namespace XenoEnergistics.Storage
 {
     public readonly struct ItemSnapshot
     {
-        public ElnItemKey Key { get; }
+        public XeItemKey Key { get; }
         public float ConditionPercentage { get; }
         public int MaxStackSize { get; }
         public int Count { get; }
 
-        public ItemSnapshot(ElnItemKey key, float conditionPercentage, int maxStackSize, int count = 1)
+        public ItemSnapshot(XeItemKey key, float conditionPercentage, int maxStackSize, int count = 1)
         {
             Key = key;
             ConditionPercentage = conditionPercentage;
@@ -57,11 +57,11 @@ namespace ELN.Storage
 
     public readonly struct GridDeltaResult
     {
-        public IReadOnlyList<ElnAggregatedEntry> Upserted { get; }
-        public IReadOnlyList<ElnItemKey> Removed { get; }
+        public IReadOnlyList<XeAggregatedEntry> Upserted { get; }
+        public IReadOnlyList<XeItemKey> Removed { get; }
         public ulong Revision { get; }
 
-        public GridDeltaResult(IReadOnlyList<ElnAggregatedEntry> upserted, IReadOnlyList<ElnItemKey> removed, ulong revision)
+        public GridDeltaResult(IReadOnlyList<XeAggregatedEntry> upserted, IReadOnlyList<XeItemKey> removed, ulong revision)
         {
             Upserted = upserted;
             Removed = removed;
@@ -93,7 +93,7 @@ namespace ELN.Storage
             public bool IsVirtualCell;
             public int UsedBytes;
             public int TotalBytes;
-            public readonly Dictionary<ElnItemKey, KeyContribution> Counts = new();
+            public readonly Dictionary<XeItemKey, KeyContribution> Counts = new();
         }
 
         private sealed class GridState
@@ -105,14 +105,14 @@ namespace ELN.Storage
             public int TotalBytes;
             public int CellCount;
             public ulong Revision;
-            public readonly Dictionary<ElnItemKey, ElnAggregatedEntry> Entries = new();
-            public readonly Dictionary<ElnItemKey, ulong> KeyRevisions = new();
-            public readonly Dictionary<ElnItemKey, ulong> RemovedRevisions = new();
+            public readonly Dictionary<XeItemKey, XeAggregatedEntry> Entries = new();
+            public readonly Dictionary<XeItemKey, ulong> KeyRevisions = new();
+            public readonly Dictionary<XeItemKey, ulong> RemovedRevisions = new();
         }
 
         private readonly Dictionary<ushort, ContainerState> _containers = new();
         private readonly Dictionary<ushort, GridState> _grids = new();
-        private readonly Dictionary<ElnItemKey, KeyContribution> _scratchNewCounts = new();
+        private readonly Dictionary<XeItemKey, KeyContribution> _scratchNewCounts = new();
 
         public int MountedContainerCount => _containers.Count;
 
@@ -195,13 +195,13 @@ namespace ELN.Storage
         public ulong GetGridRevision(ushort gridId)
             => _grids.TryGetValue(gridId, out var grid) ? grid.Revision : 0UL;
 
-        public ElnStorageCapacity GetGridCapacity(ushort gridId)
+        public XeStorageCapacity GetGridCapacity(ushort gridId)
         {
             if (!_grids.TryGetValue(gridId, out var grid))
             {
-                return new ElnStorageCapacity(0, 0, 0, 0, 0, 0);
+                return new XeStorageCapacity(0, 0, 0, 0, 0, 0);
             }
-            return new ElnStorageCapacity(
+            return new XeStorageCapacity(
                 grid.UsedSlots,
                 grid.TotalSlots,
                 grid.ContainerCount,
@@ -210,17 +210,17 @@ namespace ELN.Storage
                 grid.CellCount);
         }
 
-        public IReadOnlyList<ElnAggregatedEntry> GetAggregatedEntries(ushort gridId)
+        public IReadOnlyList<XeAggregatedEntry> GetAggregatedEntries(ushort gridId)
         {
             if (!_grids.TryGetValue(gridId, out var grid) || grid.Entries.Count == 0)
             {
-                return Array.Empty<ElnAggregatedEntry>();
+                return Array.Empty<XeAggregatedEntry>();
             }
 
-            var list = new List<ElnAggregatedEntry>(grid.Entries.Count);
+            var list = new List<XeAggregatedEntry>(grid.Entries.Count);
             foreach (var entry in grid.Entries.Values)
             {
-                list.Add(new ElnAggregatedEntry(entry.Key, entry.UsableCount, entry.DegradedCount, entry.MaxStackSize));
+                list.Add(new XeAggregatedEntry(entry.Key, entry.UsableCount, entry.DegradedCount, entry.MaxStackSize));
             }
             return list;
         }
@@ -229,19 +229,19 @@ namespace ELN.Storage
         {
             if (!_grids.TryGetValue(gridId, out var grid) || grid.Revision <= sinceRevision)
             {
-                return new GridDeltaResult(Array.Empty<ElnAggregatedEntry>(), Array.Empty<ElnItemKey>(), grid?.Revision ?? 0UL);
+                return new GridDeltaResult(Array.Empty<XeAggregatedEntry>(), Array.Empty<XeItemKey>(), grid?.Revision ?? 0UL);
             }
 
-            var upserted = new List<ElnAggregatedEntry>();
+            var upserted = new List<XeAggregatedEntry>();
             foreach (var kvp in grid.KeyRevisions)
             {
                 if (kvp.Value > sinceRevision && grid.Entries.TryGetValue(kvp.Key, out var entry))
                 {
-                    upserted.Add(new ElnAggregatedEntry(entry.Key, entry.UsableCount, entry.DegradedCount, entry.MaxStackSize));
+                    upserted.Add(new XeAggregatedEntry(entry.Key, entry.UsableCount, entry.DegradedCount, entry.MaxStackSize));
                 }
             }
 
-            var removed = new List<ElnItemKey>();
+            var removed = new List<XeItemKey>();
             foreach (var kvp in grid.RemovedRevisions)
             {
                 if (kvp.Value > sinceRevision && !grid.Entries.ContainsKey(kvp.Key))
@@ -299,7 +299,7 @@ namespace ELN.Storage
 
                 if (!grid.Entries.TryGetValue(key, out var entry))
                 {
-                    entry = new ElnAggregatedEntry(key, delta.Usable, delta.Degraded, delta.MaxStackSize);
+                    entry = new XeAggregatedEntry(key, delta.Usable, delta.Degraded, delta.MaxStackSize);
                     grid.Entries[key] = entry;
                 }
                 else
@@ -371,7 +371,7 @@ namespace ELN.Storage
             ulong cutoff = grid.Revision > 128 ? grid.Revision - 128 : 0;
             if (cutoff == 0) { return; }
 
-            var toRemove = new List<ElnItemKey>();
+            var toRemove = new List<XeItemKey>();
             foreach (var kvp in grid.RemovedRevisions)
             {
                 if (kvp.Value <= cutoff)

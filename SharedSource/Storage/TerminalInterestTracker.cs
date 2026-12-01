@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using ELN.Core;
-using ELN.Protocol;
+using XenoEnergistics.Core;
+using XenoEnergistics.Protocol;
 
-namespace ELN.Storage
+namespace XenoEnergistics.Storage
 {
     public sealed class TerminalViewerState
     {
@@ -22,7 +22,7 @@ namespace ELN.Storage
     }
 
     /// <summary>
-    /// Tracks which clients are actively viewing which ELN terminals and throttles
+    /// Tracks which clients are actively viewing which XE terminals and throttles
     /// DeltaUpdate pushes to ~100ms per viewer.
     /// </summary>
     public sealed class TerminalInterestTracker
@@ -82,10 +82,10 @@ namespace ELN.Storage
 
         public void Flush(
             float deltaTime,
-            Func<ushort, ElnGridSnapshot?> resolveGridForTerminal,
+            Func<ushort, XeGridSnapshot?> resolveGridForTerminal,
             ContainerAccounting accounting,
-            Action<ulong, ElnNetTerminalSnapshot> emitSnapshot,
-            Action<ulong, ElnNetTerminalDelta> emitDelta)
+            Action<ulong, XeNetTerminalSnapshot> emitSnapshot,
+            Action<ulong, XeNetTerminalDelta> emitDelta)
         {
             _elapsedSeconds += Math.Max(0.0, deltaTime);
             if (_viewers.Count == 0) { return; }
@@ -124,11 +124,11 @@ namespace ELN.Storage
                     continue;
                 }
 
-                var upsertedNet = new ElnNetItemEntry[delta.Upserted.Count];
+                var upsertedNet = new XeNetItemEntry[delta.Upserted.Count];
                 for (int i = 0; i < delta.Upserted.Count; i++)
                 {
                     var e = delta.Upserted[i];
-                    upsertedNet[i] = new ElnNetItemEntry
+                    upsertedNet[i] = new XeNetItemEntry
                     {
                         Identifier = e.Key.Identifier,
                         Quality = e.Key.Quality,
@@ -138,13 +138,13 @@ namespace ELN.Storage
                     };
                 }
 
-                var removedNet = new ElnItemKey[delta.Removed.Count];
+                var removedNet = new XeItemKey[delta.Removed.Count];
                 for (int i = 0; i < delta.Removed.Count; i++)
                 {
                     removedNet[i] = delta.Removed[i];
                 }
 
-                emitDelta(viewer.ClientKey, new ElnNetTerminalDelta
+                emitDelta(viewer.ClientKey, new XeNetTerminalDelta
                 {
                     TerminalId = viewer.TerminalId,
                     Header = BuildHeader(viewer.TerminalId, grid, accounting.GetGridCapacity(currentGridId)),
@@ -159,9 +159,9 @@ namespace ELN.Storage
 
         public void PushImmediateSnapshot(
             ulong clientKey,
-            ElnGridSnapshot? grid,
+            XeGridSnapshot? grid,
             ContainerAccounting accounting,
-            Action<ulong, ElnNetTerminalSnapshot> emitSnapshot)
+            Action<ulong, XeNetTerminalSnapshot> emitSnapshot)
         {
             if (!_viewers.TryGetValue(clientKey, out var viewer)) { return; }
             ushort currentGridId = grid?.GridId ?? 0;
@@ -176,35 +176,35 @@ namespace ELN.Storage
 
         private void SendSnapshot(
             TerminalViewerState viewer,
-            ElnGridSnapshot? grid,
+            XeGridSnapshot? grid,
             ushort currentGridId,
             ContainerAccounting accounting,
-            Action<ulong, ElnNetTerminalSnapshot> emitSnapshot)
+            Action<ulong, XeNetTerminalSnapshot> emitSnapshot)
         {
             var cap = currentGridId != 0
                 ? accounting.GetGridCapacity(currentGridId)
-                : new ElnStorageCapacity(0, 0, 0);
+                : new XeStorageCapacity(0, 0, 0);
 
             var header = BuildHeader(viewer.TerminalId, grid, cap);
-            IReadOnlyList<ElnAggregatedEntry> entries;
+            IReadOnlyList<XeAggregatedEntry> entries;
             if (!header.IsWireless && (grid == null || !grid.IsOnline))
             {
-                entries = ElnServices.Storage?.GetEmergencyColdStartEntries(viewer.TerminalId)
-                    ?? Array.Empty<ElnAggregatedEntry>();
+                entries = XeServices.Storage?.GetEmergencyColdStartEntries(viewer.TerminalId)
+                    ?? Array.Empty<XeAggregatedEntry>();
                 header.IsEmergencyColdStart = true;
             }
             else
             {
                 entries = currentGridId != 0
                     ? accounting.GetAggregatedEntries(currentGridId)
-                    : Array.Empty<ElnAggregatedEntry>();
+                    : Array.Empty<XeAggregatedEntry>();
             }
 
-            var netEntries = new ElnNetItemEntry[entries.Count];
+            var netEntries = new XeNetItemEntry[entries.Count];
             for (int i = 0; i < entries.Count; i++)
             {
                 var e = entries[i];
-                netEntries[i] = new ElnNetItemEntry
+                netEntries[i] = new XeNetItemEntry
                 {
                     Identifier = e.Key.Identifier,
                     Quality = e.Key.Quality,
@@ -214,7 +214,7 @@ namespace ELN.Storage
                 };
             }
 
-            emitSnapshot(viewer.ClientKey, new ElnNetTerminalSnapshot
+            emitSnapshot(viewer.ClientKey, new XeNetTerminalSnapshot
             {
                 TerminalId = viewer.TerminalId,
                 Header = header,
@@ -227,19 +227,19 @@ namespace ELN.Storage
             viewer.LastSentTime = _elapsedSeconds;
         }
 
-        private static ElnNetGridHeader BuildHeader(ushort terminalId, ElnGridSnapshot? grid, ElnStorageCapacity cap)
+        private static XeNetGridHeader BuildHeader(ushort terminalId, XeGridSnapshot? grid, XeStorageCapacity cap)
         {
-            bool isDebug = (grid?.IsDebugGrid ?? false) || ElnDebugMode.Enabled;
+            bool isDebug = (grid?.IsDebugGrid ?? false) || XeDebugMode.Enabled;
             bool isWireless = Barotrauma.Entity.FindEntityByID(terminalId) is Barotrauma.Item item &&
                               !item.Removed &&
-                              item.GetComponent<Barotrauma.Items.Components.ElnTerminalComponent>()?.IsWireless == true;
+                              item.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>()?.IsWireless == true;
 
             if (grid == null)
             {
-                return new ElnNetGridHeader
+                return new XeNetGridHeader
                 {
                     GridId = 0,
-                    Status = isWireless ? ElnNetworkStatus.OutOfRange : ElnNetworkStatus.Offline,
+                    Status = isWireless ? XeNetworkStatus.OutOfRange : XeNetworkStatus.Offline,
                     BandwidthUsed = 0,
                     BandwidthMax = 0,
                     LinkedCabinetCount = 0,
@@ -253,7 +253,7 @@ namespace ELN.Storage
                 };
             }
 
-            return new ElnNetGridHeader
+            return new XeNetGridHeader
             {
                 GridId = grid.GridId,
                 Status = grid.Status,

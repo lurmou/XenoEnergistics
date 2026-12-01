@@ -1,21 +1,21 @@
 using System;
 using System.Collections.Generic;
 using Barotrauma;
-using ELN.Core;
-using ELN.Network;
+using XenoEnergistics.Core;
+using XenoEnergistics.Network;
 using Xunit;
 
-namespace ELN.Tests.Core
+namespace XenoEnergistics.Tests.Core
 {
     public sealed class PermissionAndWirelessTests
     {
         [Fact]
         public void HasAnyRequiredTag_EmptyAllowsAll_MatchingAllows_MismatchedDenies()
         {
-            Assert.True(ElnPermissionGuard.HasAnyRequiredTag(string.Empty, Array.Empty<string>()));
-            Assert.True(ElnPermissionGuard.HasAnyRequiredTag("   ", null));
-            Assert.True(ElnPermissionGuard.HasAnyRequiredTag("captain, engineer", new[] { "Engineer" }));
-            Assert.False(ElnPermissionGuard.HasAnyRequiredTag("captain, security", new[] { "assistant", "mechanic" }));
+            Assert.True(XePermissionGuard.HasAnyRequiredTag(string.Empty, Array.Empty<string>()));
+            Assert.True(XePermissionGuard.HasAnyRequiredTag("   ", null));
+            Assert.True(XePermissionGuard.HasAnyRequiredTag("captain, engineer", new[] { "Engineer" }));
+            Assert.False(XePermissionGuard.HasAnyRequiredTag("captain, security", new[] { "assistant", "mechanic" }));
         }
 
         [Fact]
@@ -28,10 +28,10 @@ namespace ELN.Tests.Core
                 new WirelessApCandidate(ApId: 11, GridId: 300, Distance: 420f, Range: 2500f)
             };
 
-            ushort best = ElnPermissionGuard.SelectBestWirelessGrid(candidates);
+            ushort best = XePermissionGuard.SelectBestWirelessGrid(candidates);
             Assert.Equal((ushort)300, best);
 
-            ushort none = ElnPermissionGuard.SelectBestWirelessGrid(new[]
+            ushort none = XePermissionGuard.SelectBestWirelessGrid(new[]
             {
                 new WirelessApCandidate(ApId: 10, GridId: 100, Distance: 3100f, Range: 2500f)
             });
@@ -44,27 +44,27 @@ namespace ELN.Tests.Core
             var sub = new SubBoundaryInfo(SubId: 1, TeamId: CharacterTeamType.Team1, IsOutpost: false);
             var nodes = new[]
             {
-                new ElnNodeInput { EntityId = 1, IsController = true, ControllerMaxBandwidth = 32, HasPower = true, ConditionPercentage = 100f, Submarine = sub },
-                new ElnNodeInput { EntityId = 2, IsWirelessBridge = true, HasPower = true, ConditionPercentage = 100f, Submarine = sub },
-                new ElnNodeInput { EntityId = 3, IsWirelessBridge = true, HasPower = true, ConditionPercentage = 100f, Submarine = sub },
-                new ElnNodeInput { EntityId = 4, IsWirelessAp = true, HasPower = true, ConditionPercentage = 100f, Submarine = sub },
-                new ElnNodeInput { EntityId = 5, IsStorageBus = true, HasPower = true, ConditionPercentage = 100f, Submarine = sub }
+                new XeNodeInput { EntityId = 1, IsController = true, ControllerMaxBandwidth = 32, HasPower = true, ConditionPercentage = 100f, Submarine = sub },
+                new XeNodeInput { EntityId = 2, IsWirelessBridge = true, HasPower = true, ConditionPercentage = 100f, Submarine = sub },
+                new XeNodeInput { EntityId = 3, IsWirelessBridge = true, HasPower = true, ConditionPercentage = 100f, Submarine = sub },
+                new XeNodeInput { EntityId = 4, IsWirelessAp = true, HasPower = true, ConditionPercentage = 100f, Submarine = sub },
+                new XeNodeInput { EntityId = 5, IsStorageBus = true, HasPower = true, ConditionPercentage = 100f, Submarine = sub }
             };
 
             // Node 1-2 wired in bow, Node 3-4-5 wired in stern, Edge (2,3) added by Wireless Bridge matcher
             var edges = new[]
             {
-                new ElnEdgeInput(1, 2),
-                new ElnEdgeInput(2, 3),
-                new ElnEdgeInput(3, 4),
-                new ElnEdgeInput(3, 5)
+                new XeEdgeInput(1, 2),
+                new XeEdgeInput(2, 3),
+                new XeEdgeInput(3, 4),
+                new XeEdgeInput(3, 5)
             };
 
-            var res = ElnGridBuilder.Build(nodes, edges, (_, _, _) => true);
+            var res = XeGridBuilder.Build(nodes, edges, (_, _, _) => true);
 
             Assert.Single(res.Grids);
             var grid = res.Grids[0];
-            Assert.Equal(ElnNetworkStatus.Online, grid.Status);
+            Assert.Equal(XeNetworkStatus.Online, grid.Status);
             Assert.Equal(32, grid.BandwidthMax);
             Assert.Equal(new ushort[] { 1 }, grid.OnlineControllerIds);
             Assert.Equal(new ushort[] { 4 }, grid.OnlineWirelessApIds);
@@ -78,12 +78,12 @@ namespace ELN.Tests.Core
             var sub = new SubBoundaryInfo(SubId: 1, TeamId: CharacterTeamType.Team1, IsOutpost: false);
             var nodes = new[]
             {
-                new ElnNodeInput { EntityId = 1, IsController = true, ControllerMaxBandwidth = 16, AdminIdTags = "captain,engineer", CraftIdTags = "crew", HasPower = true, ConditionPercentage = 100f, Submarine = sub },
-                new ElnNodeInput { EntityId = 2, IsController = true, ControllerMaxBandwidth = 64, AdminIdTags = "clown", CraftIdTags = "clown", HasPower = false, ConditionPercentage = 100f, Submarine = sub }
+                new XeNodeInput { EntityId = 1, IsController = true, ControllerMaxBandwidth = 16, AdminIdTags = "captain,engineer", CraftIdTags = "crew", HasPower = true, ConditionPercentage = 100f, Submarine = sub },
+                new XeNodeInput { EntityId = 2, IsController = true, ControllerMaxBandwidth = 64, AdminIdTags = "clown", CraftIdTags = "clown", HasPower = false, ConditionPercentage = 100f, Submarine = sub }
             };
 
-            var edges = new[] { new ElnEdgeInput(1, 2) };
-            var res = ElnGridBuilder.Build(nodes, edges, (_, _, _) => true);
+            var edges = new[] { new XeEdgeInput(1, 2) };
+            var res = XeGridBuilder.Build(nodes, edges, (_, _, _) => true);
 
             Assert.Single(res.Grids);
             var grid = res.Grids[0];

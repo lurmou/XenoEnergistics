@@ -1,13 +1,13 @@
 using System;
 using System.Reflection;
 using Barotrauma.Plugins;
-using ELN.Core;
-using ELN.Protocol;
+using XenoEnergistics.Core;
+using XenoEnergistics.Protocol;
 
-namespace ELN
+namespace XenoEnergistics
 {
     /// <summary>
-    /// Barotrauma plugin entry point for Europa Logistics Network (Client and DedicatedServer).
+    /// Barotrauma plugin entry point for XenoEnergistics (Client and DedicatedServer).
     /// </summary>
     public sealed class Plugin : IBarotraumaPlugin
     {
@@ -19,25 +19,25 @@ namespace ELN
             registrar.RegisterAllItemComponents();
 
             var network = PluginServiceProvider.GetService<IGameNetwork>();
-            network.RegisterNetworkHeaders<ElnNetHeader>();
+            network.RegisterNetworkHeaders<XeNetHeader>();
 
             var hooks = PluginServiceProvider.GetService<ISimpleHookService>();
             var harmony = PluginServiceProvider.GetService<IHarmonyProvider>();
 
             try
             {
-                ElnDebugMode.Initialize(PluginServiceProvider.GetService<ISettingsService>());
+                XeDebugMode.Initialize(PluginServiceProvider.GetService<ISettingsService>());
             }
             catch
             {
-                ElnDebugMode.Initialize(null);
+                XeDebugMode.Initialize(null);
             }
 
-            ElnRuntime.Initialize(hooks);
-            ElnHarmonyPatches.Apply(harmony);
+            XeRuntime.Initialize(hooks);
+            XeHarmonyPatches.Apply(harmony);
 
 #if SERVER
-            ELN.Net.ServerMessenger.Register(network, hooks);
+            XenoEnergistics.Net.ServerMessenger.Register(network, hooks);
 #endif
 #if CLIENT
             InvokeClientMessenger("Initialize", network);
@@ -45,7 +45,7 @@ namespace ELN
 
             try
             {
-                ElnConsoleCommands.Register(PluginServiceProvider.GetService<IDebugConsole>());
+                XeConsoleCommands.Register(PluginServiceProvider.GetService<IDebugConsole>());
             }
             catch
             {
@@ -55,7 +55,7 @@ namespace ELN
 
         public void OnContentLoaded()
         {
-            ElnRuntime.OnContentLoaded();
+            XeRuntime.OnContentLoaded();
         }
 
         public void Dispose()
@@ -63,24 +63,24 @@ namespace ELN
             if (disposed) { return; }
             disposed = true;
 
-            ElnConsoleCommands.Deregister();
+            XeConsoleCommands.Deregister();
 #if SERVER
-            ELN.Net.ServerMessenger.Unregister();
+            XenoEnergistics.Net.ServerMessenger.Unregister();
 #endif
 #if CLIENT
             InvokeClientMessenger("Dispose", null);
 #endif
-            ElnRuntime.Dispose();
-            ElnHarmonyPatches.Unpatch();
-            ElnCommandBus.ClearTransports();
-            ElnDebugMode.Dispose();
-            ElnServices.Clear();
+            XeRuntime.Dispose();
+            XeHarmonyPatches.Unpatch();
+            XeCommandBus.ClearTransports();
+            XeDebugMode.Dispose();
+            XeServices.Clear();
         }
 
 #if CLIENT
         private static void InvokeClientMessenger(string methodName, IGameNetwork? network)
         {
-            var type = typeof(Plugin).Assembly.GetType("ELN.Net.ClientMessenger");
+            var type = typeof(Plugin).Assembly.GetType("XenoEnergistics.Net.ClientMessenger");
             if (type == null) { return; }
 
             if (network != null)

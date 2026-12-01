@@ -1,484 +1,484 @@
 <?xml version="1.0" encoding="utf-8"?>
 <infotexts language="Simplified Chinese" nowhitespace="true" translatedname="中文(简体)">
-  <entityname.eln_controller_1>ELN 物流核心控制器</entityname.eln_controller_1>
-  <entitydescription.eln_controller_1>木卫二物流网络的中枢核心，负责分配数据带宽与协调存储总线。</entitydescription.eln_controller_1>
+  <entityname.xe_controller_1>XE 物流核心控制器</entityname.xe_controller_1>
+  <entitydescription.xe_controller_1>木卫二物流网络的中枢核心，负责分配数据带宽与协调存储总线。</entitydescription.xe_controller_1>
 
-  <entityname.eln_terminal>ELN 物流终端</entityname.eln_terminal>
-  <entitydescription.eln_terminal>连接到 ELN 数据网，提供全船物资检索、快速存取与寄存托盘。</entitydescription.eln_terminal>
+  <entityname.xe_terminal>XE 物流终端</entityname.xe_terminal>
+  <entitydescription.xe_terminal>连接到 XE 数据网，提供全船物资检索、快速存取与寄存托盘。</entitydescription.xe_terminal>
 
-  <entityname.eln_storage_bus>ELN 存储总线</entityname.eln_storage_bus>
-  <entitydescription.eln_storage_bus>将实体储物柜接入 ELN 物流网络，支持优先级、角色与标签自动分区。</entitydescription.eln_storage_bus>
+  <entityname.xe_storage_bus>XE 存储总线</entityname.xe_storage_bus>
+  <entitydescription.xe_storage_bus>将实体储物柜接入 XE 物流网络，支持优先级、角色与标签自动分区。</entitydescription.xe_storage_bus>
 
-  <entityname.eln_linker>ELN 链路配置器</entityname.eln_linker>
-  <entitydescription.eln_linker>手持工具，用于在运行中将存储总线绑定或解绑到同阵营的储物容器。</entitydescription.eln_linker>
+  <entityname.xe_linker>XE 链路配置器</entityname.xe_linker>
+  <entitydescription.xe_linker>手持工具，用于在运行中将存储总线绑定或解绑到同阵营的储物容器。</entitydescription.xe_linker>
 
-  <connection.elndata>ELN 数据</connection.elndata>
-  <connection.elndatain>ELN 数据输入</connection.elndatain>
-  <connection.elndataout>ELN 数据输出</connection.elndataout>
+  <connection.xedata>XE 数据</connection.xedata>
+  <connection.xedatain>XE 数据输入</connection.xedatain>
+  <connection.xedataout>XE 数据输出</connection.xedataout>
 
-  <eln.status.online>在线</eln.status.online>
-  <eln.status.offline>离线</eln.status.offline>
-  <eln.status.nopower>电力不足</eln.status.nopower>
-  <eln.status.nobandwidth>带宽不足</eln.status.nobandwidth>
+  <xe.status.online>在线</xe.status.online>
+  <xe.status.offline>离线</xe.status.offline>
+  <xe.status.nopower>电力不足</xe.status.nopower>
+  <xe.status.nobandwidth>带宽不足</xe.status.nobandwidth>
 
-  <eln.ui.search>搜索物品...</eln.ui.search>
-  <eln.ui.cabinets>储物柜</eln.ui.cabinets>
-  <eln.ui.slots>槽位</eln.ui.slots>
-  <eln.ui.bandwidth>带宽</eln.ui.bandwidth>
-  <eln.ui.filter.all>全部</eln.ui.filter.all>
-  <eln.ui.filter.usable>可用</eln.ui.filter.usable>
-  <eln.ui.filter.degraded>低耐久</eln.ui.filter.degraded>
-  <eln.ui.sort.count>按数量</eln.ui.sort.count>
-  <eln.ui.sort.name>按名称</eln.ui.sort.name>
-  <eln.ui.deposittray>寄存托盘</eln.ui.deposittray>
-  <eln.ui.depositheld>存入当前手持</eln.ui.depositheld>
-  <eln.ui.quickdeposit>一键存入</eln.ui.quickdeposit>
-  <eln.ui.usable>可用</eln.ui.usable>
-  <eln.ui.degraded>受损</eln.ui.degraded>
-  <eln.ui.quality>品质</eln.ui.quality>
+  <xe.ui.search>搜索物品...</xe.ui.search>
+  <xe.ui.cabinets>储物柜</xe.ui.cabinets>
+  <xe.ui.slots>槽位</xe.ui.slots>
+  <xe.ui.bandwidth>带宽</xe.ui.bandwidth>
+  <xe.ui.filter.all>全部</xe.ui.filter.all>
+  <xe.ui.filter.usable>可用</xe.ui.filter.usable>
+  <xe.ui.filter.degraded>低耐久</xe.ui.filter.degraded>
+  <xe.ui.sort.count>按数量</xe.ui.sort.count>
+  <xe.ui.sort.name>按名称</xe.ui.sort.name>
+  <xe.ui.deposittray>寄存托盘</xe.ui.deposittray>
+  <xe.ui.depositheld>存入当前手持</xe.ui.depositheld>
+  <xe.ui.quickdeposit>一键存入</xe.ui.quickdeposit>
+  <xe.ui.usable>可用</xe.ui.usable>
+  <xe.ui.degraded>受损</xe.ui.degraded>
+  <xe.ui.quality>品质</xe.ui.quality>
 
-  <eln.bus.title>ELN 存储总线配置</eln.bus.title>
-  <eln.bus.priority>优先级</eln.bus.priority>
-  <eln.bus.role>总线角色</eln.bus.role>
-  <eln.bus.role.storage>常规存储 (STORAGE)</eln.bus.role.storage>
-  <eln.bus.role.bufferin>自动归类缓冲 (BUFFER_IN)</eln.bus.role.bufferin>
-  <eln.bus.role.pickupout>补给输出 (PICKUP_OUT)</eln.bus.role.pickupout>
-  <eln.bus.access>访问模式</eln.bus.access>
-  <eln.bus.access.rw>读写 (RW)</eln.bus.access.rw>
-  <eln.bus.access.ro>只读 (RO)</eln.bus.access.ro>
-  <eln.bus.access.wo>只写 (WO)</eln.bus.access.wo>
-  <eln.bus.autozone>自动分区 (Auto-Zone)</eln.bus.autozone>
-  <eln.bus.allowtags>允许标签</eln.bus.allowtags>
-  <eln.bus.denytags>排除标签</eln.bus.denytags>
-  <eln.bus.apply>应用</eln.bus.apply>
-  <eln.bus.linkedcabinets>已绑定容器</eln.bus.linkedcabinets>
+  <xe.bus.title>XE 存储总线配置</xe.bus.title>
+  <xe.bus.priority>优先级</xe.bus.priority>
+  <xe.bus.role>总线角色</xe.bus.role>
+  <xe.bus.role.storage>常规存储 (STORAGE)</xe.bus.role.storage>
+  <xe.bus.role.bufferin>自动归类缓冲 (BUFFER_IN)</xe.bus.role.bufferin>
+  <xe.bus.role.pickupout>补给输出 (PICKUP_OUT)</xe.bus.role.pickupout>
+  <xe.bus.access>访问模式</xe.bus.access>
+  <xe.bus.access.rw>读写 (RW)</xe.bus.access.rw>
+  <xe.bus.access.ro>只读 (RO)</xe.bus.access.ro>
+  <xe.bus.access.wo>只写 (WO)</xe.bus.access.wo>
+  <xe.bus.autozone>自动分区 (Auto-Zone)</xe.bus.autozone>
+  <xe.bus.allowtags>允许标签</xe.bus.allowtags>
+  <xe.bus.denytags>排除标签</xe.bus.denytags>
+  <xe.bus.apply>应用</xe.bus.apply>
+  <xe.bus.linkedcabinets>已绑定容器</xe.bus.linkedcabinets>
 
-  <eln.linker.selectbus>左键点击存储总线以选中，随后点击容器进行绑定/解绑。</eln.linker.selectbus>
-  <eln.linker.selected>已选中总线 #%1</eln.linker.selected>
+  <xe.linker.selectbus>左键点击存储总线以选中，随后点击容器进行绑定/解绑。</xe.linker.selectbus>
+  <xe.linker.selected>已选中总线 #%1</xe.linker.selected>
 
-  <eln.msg.extracted>已提取 %1 件物品</eln.msg.extracted>
-  <eln.msg.deposited>已存入 %1 件物品</eln.msg.deposited>
-  <eln.msg.traypartial>部分物品无法存入，已保留在寄存托盘中</eln.msg.traypartial>
-  <eln.msg.busupdated>总线配置已更新</eln.msg.busupdated>
-  <eln.msg.autozoned>已自动生成总线分区标签</eln.msg.autozoned>
-  <eln.msg.linked>已绑定存储总线与容器</eln.msg.linked>
-  <eln.msg.unlinked>已解绑存储总线与容器</eln.msg.unlinked>
+  <xe.msg.extracted>已提取 %1 件物品</xe.msg.extracted>
+  <xe.msg.deposited>已存入 %1 件物品</xe.msg.deposited>
+  <xe.msg.traypartial>部分物品无法存入，已保留在寄存托盘中</xe.msg.traypartial>
+  <xe.msg.busupdated>总线配置已更新</xe.msg.busupdated>
+  <xe.msg.autozoned>已自动生成总线分区标签</xe.msg.autozoned>
+  <xe.msg.linked>已绑定存储总线与容器</xe.msg.linked>
+  <xe.msg.unlinked>已解绑存储总线与容器</xe.msg.unlinked>
 
-  <eln.result.unauthorized>权限不足或阵营不符</eln.result.unauthorized>
-  <eln.result.outofrange>超出交互距离</eln.result.outofrange>
-  <eln.result.networkoffline>物流网络离线</eln.result.networkoffline>
-  <eln.result.nopower>设备电力不足</eln.result.nopower>
-  <eln.result.nobandwidth>网络带宽已满</eln.result.nobandwidth>
-  <eln.result.containerfull>目标容器已满</eln.result.containerfull>
-  <eln.result.itemnotfound>网络中未找到该物品</eln.result.itemnotfound>
-  <eln.result.nomatchingbus>没有匹配的可用存储总线</eln.result.nomatchingbus>
-  <eln.result.accessdenied>容器访问权限校验未通过</eln.result.accessdenied>
-  <eln.result.invalidtarget>无效目标</eln.result.invalidtarget>
-  <eln.result.characterincapacitated>角色无法操作</eln.result.characterincapacitated>
+  <xe.result.unauthorized>权限不足或阵营不符</xe.result.unauthorized>
+  <xe.result.outofrange>超出交互距离</xe.result.outofrange>
+  <xe.result.networkoffline>物流网络离线</xe.result.networkoffline>
+  <xe.result.nopower>设备电力不足</xe.result.nopower>
+  <xe.result.nobandwidth>网络带宽已满</xe.result.nobandwidth>
+  <xe.result.containerfull>目标容器已满</xe.result.containerfull>
+  <xe.result.itemnotfound>网络中未找到该物品</xe.result.itemnotfound>
+  <xe.result.nomatchingbus>没有匹配的可用存储总线</xe.result.nomatchingbus>
+  <xe.result.accessdenied>容器访问权限校验未通过</xe.result.accessdenied>
+  <xe.result.invalidtarget>无效目标</xe.result.invalidtarget>
+  <xe.result.characterincapacitated>角色无法操作</xe.result.characterincapacitated>
 
-  <eln.linkfail.invalidentity>无效的绑定目标</eln.linkfail.invalidentity>
-  <eln.linkfail.notsameteam>无法跨阵营绑定</eln.linkfail.notsameteam>
-  <eln.linkfail.outpostprotected>禁止绑定至非己方前哨站</eln.linkfail.outpostprotected>
-  <eln.linkfail.outofrange>目标超出最大链路距离</eln.linkfail.outofrange>
-  <eln.linkfail.maxtargetsreached>已达到总线最大绑定上限</eln.linkfail.maxtargetsreached>
-  <eln.linkfail.noitemcontainer>目标没有储物容器组件</eln.linkfail.noitemcontainer>
-  <eln.linkfail.alreadylinked>目标已绑定</eln.linkfail.alreadylinked>
-  <eln.linkfail.notlinked>目标尚未绑定</eln.linkfail.notlinked>
+  <xe.linkfail.invalidentity>无效的绑定目标</xe.linkfail.invalidentity>
+  <xe.linkfail.notsameteam>无法跨阵营绑定</xe.linkfail.notsameteam>
+  <xe.linkfail.outpostprotected>禁止绑定至非己方前哨站</xe.linkfail.outpostprotected>
+  <xe.linkfail.outofrange>目标超出最大链路距离</xe.linkfail.outofrange>
+  <xe.linkfail.maxtargetsreached>已达到总线最大绑定上限</xe.linkfail.maxtargetsreached>
+  <xe.linkfail.noitemcontainer>目标没有储物容器组件</xe.linkfail.noitemcontainer>
+  <xe.linkfail.alreadylinked>目标已绑定</xe.linkfail.alreadylinked>
+  <xe.linkfail.notlinked>目标尚未绑定</xe.linkfail.notlinked>
 
-  <eln.setting.debugmode>ELN 调试模式（无条件直连）</eln.setting.debugmode>
-  <eln.setting.debugmode.tooltip>开启后跳过供电、耐久、控制器、线缆、带宽、距离、阵营及密码锁限制，并自动挂载潜艇所有储物容器。</eln.setting.debugmode.tooltip>
-  <eln.status.debug>调试</eln.status.debug>
-  <eln.ui.unlimited>无限</eln.ui.unlimited>
-  <eln.ui.bus.nolinks>无</eln.ui.bus.nolinks>
-  <eln.ui.terminal.extracthint>左键: 提取x1 | 右键 / Shift+左键: 提取整组</eln.ui.terminal.extracthint>
-  <eln.ui.linker.alreadylinked>已绑定（点击解绑）</eln.ui.linker.alreadylinked>
-  <eln.ui.linker.canlink>点击绑定</eln.ui.linker.canlink>
+  <xe.setting.debugmode>XE 调试模式（无条件直连）</xe.setting.debugmode>
+  <xe.setting.debugmode.tooltip>开启后跳过供电、耐久、控制器、线缆、带宽、距离、阵营及密码锁限制，并自动挂载潜艇所有储物容器。</xe.setting.debugmode.tooltip>
+  <xe.status.debug>调试</xe.status.debug>
+  <xe.ui.unlimited>无限</xe.ui.unlimited>
+  <xe.ui.bus.nolinks>无</xe.ui.bus.nolinks>
+  <xe.ui.terminal.extracthint>左键: 提取x1 | 右键 / Shift+左键: 提取整组</xe.ui.terminal.extracthint>
+  <xe.ui.linker.alreadylinked>已绑定（点击解绑）</xe.ui.linker.alreadylinked>
+  <xe.ui.linker.canlink>点击绑定</xe.ui.linker.canlink>
 
-  <eln.tab.storage>存储终端</eln.tab.storage>
-  <eln.tab.network>存储与总线</eln.tab.network>
-  <eln.tab.powercore>能源与核心</eln.tab.powercore>
-  <eln.ui.view.grid>网格</eln.ui.view.grid>
-  <eln.ui.view.list>列表</eln.ui.view.list>
-  <eln.ui.dropdeposit>松开存入物流网络 (x%1)</eln.ui.dropdeposit>
-  <eln.ui.gridhint>左键: 取1/造 | 右键/Shift: 取1组 | 中键/Alt: 制造/置顶 | Ctrl+右键: 置顶 | Shift+滚轮: 逐个取 | Ctrl+左键: 定位</eln.ui.gridhint>
-  <eln.ui.locate>定位</eln.ui.locate>
-  <eln.ui.refresh>刷新</eln.ui.refresh>
-  <eln.ui.virtualcabs>全船自动挂载储物柜</eln.ui.virtualcabs>
-  <eln.ui.nobuses>当前网络暂无存储总线</eln.ui.nobuses>
-  <eln.ui.selectbusprompt>在左侧选择一条总线或容器组进行管理</eln.ui.selectbusprompt>
-  <eln.ui.roomunknown>未知舱室</eln.ui.roomunknown>
-  <eln.msg.located>已在画面中标记 %1 个储物柜位置</eln.msg.located>
-  <eln.msg.locatenotfound>未找到存放该物品的储物柜</eln.msg.locatenotfound>
+  <xe.tab.storage>存储终端</xe.tab.storage>
+  <xe.tab.network>存储与总线</xe.tab.network>
+  <xe.tab.powercore>能源与核心</xe.tab.powercore>
+  <xe.ui.view.grid>网格</xe.ui.view.grid>
+  <xe.ui.view.list>列表</xe.ui.view.list>
+  <xe.ui.dropdeposit>松开存入物流网络 (x%1)</xe.ui.dropdeposit>
+  <xe.ui.gridhint>左键: 取1/造 | 右键/Shift: 取1组 | 中键/Alt: 制造/置顶 | Ctrl+右键: 置顶 | Shift+滚轮: 逐个取 | Ctrl+左键: 定位</xe.ui.gridhint>
+  <xe.ui.locate>定位</xe.ui.locate>
+  <xe.ui.refresh>刷新</xe.ui.refresh>
+  <xe.ui.virtualcabs>全船自动挂载储物柜</xe.ui.virtualcabs>
+  <xe.ui.nobuses>当前网络暂无存储总线</xe.ui.nobuses>
+  <xe.ui.selectbusprompt>在左侧选择一条总线或容器组进行管理</xe.ui.selectbusprompt>
+  <xe.ui.roomunknown>未知舱室</xe.ui.roomunknown>
+  <xe.msg.located>已在画面中标记 %1 个储物柜位置</xe.msg.located>
+  <xe.msg.locatenotfound>未找到存放该物品的储物柜</xe.msg.locatenotfound>
 
-  <entityname.eln_drive>ELN ME 磁盘驱动器</entityname.eln_drive>
-  <entitydescription.eln_drive>壁挂式 10 槽存储机架，接入 ELN 数据网后可插拔 1k–64k 虚拟存储元件。</entitydescription.eln_drive>
-  <entityname.eln_cell_1k>1k ELN 存储元件</entityname.eln_cell_1k>
-  <entitydescription.eln_cell_1k>便携数字存储元件（1,024 字节 / 最多 63 种物品，每种占用 8 字节）。</entitydescription.eln_cell_1k>
-  <entityname.eln_cell_4k>4k ELN 存储元件</entityname.eln_cell_4k>
-  <entitydescription.eln_cell_4k>便携数字存储元件（4,096 字节 / 最多 63 种物品，每种占用 32 字节）。</entitydescription.eln_cell_4k>
-  <entityname.eln_cell_16k>16k ELN 存储元件</entityname.eln_cell_16k>
-  <entitydescription.eln_cell_16k>便携数字存储元件（16,384 字节 / 最多 63 种物品，每种占用 128 字节）。</entitydescription.eln_cell_16k>
-  <entityname.eln_cell_64k>64k ELN 存储元件</entityname.eln_cell_64k>
-  <entitydescription.eln_cell_64k>便携数字存储元件（65,536 字节 / 最多 63 种物品，每种占用 512 字节）。</entitydescription.eln_cell_64k>
+  <entityname.xe_drive>XE ME 磁盘驱动器</entityname.xe_drive>
+  <entitydescription.xe_drive>壁挂式 10 槽存储机架，接入 XE 数据网后可插拔 1k–64k 虚拟存储元件。</entitydescription.xe_drive>
+  <entityname.xe_cell_1k>1k XE 存储元件</entityname.xe_cell_1k>
+  <entitydescription.xe_cell_1k>便携数字存储元件（1,024 字节 / 最多 63 种物品，每种占用 8 字节）。</entitydescription.xe_cell_1k>
+  <entityname.xe_cell_4k>4k XE 存储元件</entityname.xe_cell_4k>
+  <entitydescription.xe_cell_4k>便携数字存储元件（4,096 字节 / 最多 63 种物品，每种占用 32 字节）。</entitydescription.xe_cell_4k>
+  <entityname.xe_cell_16k>16k XE 存储元件</entityname.xe_cell_16k>
+  <entitydescription.xe_cell_16k>便携数字存储元件（16,384 字节 / 最多 63 种物品，每种占用 128 字节）。</entitydescription.xe_cell_16k>
+  <entityname.xe_cell_64k>64k XE 存储元件</entityname.xe_cell_64k>
+  <entitydescription.xe_cell_64k>便携数字存储元件（65,536 字节 / 最多 63 种物品，每种占用 512 字节）。</entitydescription.xe_cell_64k>
 
-  <eln.ui.cells>磁盘</eln.ui.cells>
-  <eln.ui.bytes>字节</eln.ui.bytes>
-  <eln.ui.types>种类</eln.ui.types>
-  <eln.ui.drive.empty>驱动器内未插入存储元件</eln.ui.drive.empty>
-  <eln.ui.drive.cellsheader>已插入存储元件 (%1/10)</eln.ui.drive.cellsheader>
-  <eln.msg.driveupdated>ME 驱动器配置已更新</eln.msg.driveupdated>
-  <eln.result.cellcannotstoreitem>虚拟磁盘无法存放含子物品或受限的特殊物品</eln.result.cellcannotstoreitem>
+  <xe.ui.cells>磁盘</xe.ui.cells>
+  <xe.ui.bytes>字节</xe.ui.bytes>
+  <xe.ui.types>种类</xe.ui.types>
+  <xe.ui.drive.empty>驱动器内未插入存储元件</xe.ui.drive.empty>
+  <xe.ui.drive.cellsheader>已插入存储元件 (%1/10)</xe.ui.drive.cellsheader>
+  <xe.msg.driveupdated>ME 驱动器配置已更新</xe.msg.driveupdated>
+  <xe.result.cellcannotstoreitem>虚拟磁盘无法存放含子物品或受限的特殊物品</xe.result.cellcannotstoreitem>
 
-  <entityname.eln_auto_assembler>ELN 微型自动装配机</entityname.eln_auto_assembler>
-  <entitydescription.eln_auto_assembler>紧凑型纯自动制造单元：仅可由 ELN 制造终端远程调度，运行耗电仅 150W，不提供技能经验且固定产出普通品质物品。</entitydescription.eln_auto_assembler>
+  <entityname.xe_auto_assembler>XE 微型自动装配机</entityname.xe_auto_assembler>
+  <entitydescription.xe_auto_assembler>紧凑型纯自动制造单元：仅可由 XE 制造终端远程调度，运行耗电仅 150W，不提供技能经验且固定产出普通品质物品。</entitydescription.xe_auto_assembler>
 
-  <eln.tab.crafting>自动制造</eln.tab.crafting>
-  <eln.craft.mode.craft>制造配方</eln.craft.mode.craft>
-  <eln.craft.mode.deconstruct>拆解队列</eln.craft.mode.deconstruct>
-  <eln.craft.craftableonly>仅可制</eln.craft.craftableonly>
-  <eln.craft.badge.ready>材料就绪</eln.craft.badge.ready>
-  <eln.craft.badge.subcraft>可递归合成</eln.craft.badge.subcraft>
-  <eln.craft.badge.missing>缺料</eln.craft.badge.missing>
-  <eln.craft.tag.assembler>[装配]</eln.craft.tag.assembler>
-  <eln.craft.tag.fabricator>[加工]</eln.craft.tag.fabricator>
-  <eln.craft.tag.medical>[医疗]</eln.craft.tag.medical>
-  <eln.craft.selecthint>在左侧选择一项配方或库存物品以查看详情并下单</eln.craft.selecthint>
-  <eln.craft.qualitynote>自动化制造：0 技能经验 | 固定普通品质</eln.craft.qualitynote>
-  <eln.craft.ingredients>所需材料（当前库存 / 需要数量）：</eln.craft.ingredients>
-  <eln.craft.substeps>将自动逐级前置合成：</eln.craft.substeps>
-  <eln.craft.missing>缺少基础材料：</eln.craft.missing>
-  <eln.craft.outputs>预计拆解产物：</eln.craft.outputs>
-  <eln.craft.queuecraft>下单制造</eln.craft.queuecraft>
-  <eln.craft.queuedeconstruct>加入拆解</eln.craft.queuedeconstruct>
-  <eln.craft.all>全部</eln.craft.all>
-  <eln.craft.max>最大</eln.craft.max>
-  <eln.craft.machinesheader>在线机器 (%1)</eln.craft.machinesheader>
-  <eln.craft.queueheader>制造与拆解队列 (%1)</eln.craft.queueheader>
-  <eln.craft.nojobs>当前队列空闲</eln.craft.nojobs>
-  <eln.craft.nomachines>未检测到在线装配机、加工台或拆解台</eln.craft.nomachines>
-  <eln.craft.cancel>取消</eln.craft.cancel>
+  <xe.tab.crafting>自动制造</xe.tab.crafting>
+  <xe.craft.mode.craft>制造配方</xe.craft.mode.craft>
+  <xe.craft.mode.deconstruct>拆解队列</xe.craft.mode.deconstruct>
+  <xe.craft.craftableonly>仅可制</xe.craft.craftableonly>
+  <xe.craft.badge.ready>材料就绪</xe.craft.badge.ready>
+  <xe.craft.badge.subcraft>可递归合成</xe.craft.badge.subcraft>
+  <xe.craft.badge.missing>缺料</xe.craft.badge.missing>
+  <xe.craft.tag.assembler>[装配]</xe.craft.tag.assembler>
+  <xe.craft.tag.fabricator>[加工]</xe.craft.tag.fabricator>
+  <xe.craft.tag.medical>[医疗]</xe.craft.tag.medical>
+  <xe.craft.selecthint>在左侧选择一项配方或库存物品以查看详情并下单</xe.craft.selecthint>
+  <xe.craft.qualitynote>自动化制造：0 技能经验 | 固定普通品质</xe.craft.qualitynote>
+  <xe.craft.ingredients>所需材料（当前库存 / 需要数量）：</xe.craft.ingredients>
+  <xe.craft.substeps>将自动逐级前置合成：</xe.craft.substeps>
+  <xe.craft.missing>缺少基础材料：</xe.craft.missing>
+  <xe.craft.outputs>预计拆解产物：</xe.craft.outputs>
+  <xe.craft.queuecraft>下单制造</xe.craft.queuecraft>
+  <xe.craft.queuedeconstruct>加入拆解</xe.craft.queuedeconstruct>
+  <xe.craft.all>全部</xe.craft.all>
+  <xe.craft.max>最大</xe.craft.max>
+  <xe.craft.machinesheader>在线机器 (%1)</xe.craft.machinesheader>
+  <xe.craft.queueheader>制造与拆解队列 (%1)</xe.craft.queueheader>
+  <xe.craft.nojobs>当前队列空闲</xe.craft.nojobs>
+  <xe.craft.nomachines>未检测到在线装配机、加工台或拆解台</xe.craft.nomachines>
+  <xe.craft.cancel>取消</xe.craft.cancel>
 
-  <eln.machine.assembler>微型装配机</eln.machine.assembler>
-  <eln.machine.fabricator>加工台</eln.machine.fabricator>
-  <eln.machine.deconstructor>拆解台</eln.machine.deconstructor>
-  <eln.machine.idle>空闲</eln.machine.idle>
-  <eln.machine.busy>运转中</eln.machine.busy>
-  <eln.machine.nopower>无供电</eln.machine.nopower>
+  <xe.machine.assembler>微型装配机</xe.machine.assembler>
+  <xe.machine.fabricator>加工台</xe.machine.fabricator>
+  <xe.machine.deconstructor>拆解台</xe.machine.deconstructor>
+  <xe.machine.idle>空闲</xe.machine.idle>
+  <xe.machine.busy>运转中</xe.machine.busy>
+  <xe.machine.nopower>无供电</xe.machine.nopower>
 
-  <eln.job.queued>排队中</eln.job.queued>
-  <eln.job.staging>调料中</eln.job.staging>
-  <eln.job.running>加工中</eln.job.running>
-  <eln.job.collecting>回库中</eln.job.collecting>
-  <eln.job.waitingstorage>等待仓库空位</eln.job.waitingstorage>
-  <eln.job.waitingpower>等待供电</eln.job.waitingpower>
-  <eln.job.machineoccupied>机器槽位非空</eln.job.machineoccupied>
-  <eln.job.failed>已失败</eln.job.failed>
+  <xe.job.queued>排队中</xe.job.queued>
+  <xe.job.staging>调料中</xe.job.staging>
+  <xe.job.running>加工中</xe.job.running>
+  <xe.job.collecting>回库中</xe.job.collecting>
+  <xe.job.waitingstorage>等待仓库空位</xe.job.waitingstorage>
+  <xe.job.waitingpower>等待供电</xe.job.waitingpower>
+  <xe.job.machineoccupied>机器槽位非空</xe.job.machineoccupied>
+  <xe.job.failed>已失败</xe.job.failed>
 
-  <eln.result.nocompatiblemachine>当前网络没有可用的对应加工/拆解设备</eln.result.nocompatiblemachine>
-  <eln.result.missingingredients>网络内缺少制造所需的材料</eln.result.missingingredients>
-  <eln.result.queuefull>当前网络自动化队列已满</eln.result.queuefull>
-  <eln.result.recipelocked>当前船员尚未解锁该物品的制造配方</eln.result.recipelocked>
-  <eln.result.notdeconstructable>该物品不支持在拆解台中拆解</eln.result.notdeconstructable>
-  <eln.msg.craftqueued>已加入制造队列 (%1)</eln.msg.craftqueued>
-  <eln.msg.deconstructqueued>已加入拆解队列 (%1)</eln.msg.deconstructqueued>
-  <eln.msg.jobcancelled>已取消自动化任务</eln.msg.jobcancelled>
+  <xe.result.nocompatiblemachine>当前网络没有可用的对应加工/拆解设备</xe.result.nocompatiblemachine>
+  <xe.result.missingingredients>网络内缺少制造所需的材料</xe.result.missingingredients>
+  <xe.result.queuefull>当前网络自动化队列已满</xe.result.queuefull>
+  <xe.result.recipelocked>当前船员尚未解锁该物品的制造配方</xe.result.recipelocked>
+  <xe.result.notdeconstructable>该物品不支持在拆解台中拆解</xe.result.notdeconstructable>
+  <xe.msg.craftqueued>已加入制造队列 (%1)</xe.msg.craftqueued>
+  <xe.msg.deconstructqueued>已加入拆解队列 (%1)</xe.msg.deconstructqueued>
+  <xe.msg.jobcancelled>已取消自动化任务</xe.msg.jobcancelled>
 
-  <entityname.eln_controller_2>ELN 物流网络控制器 Mk.II</entityname.eln_controller_2>
-  <entitydescription.eln_controller_2>扩容型物流核心控制器，提供 32 通道带宽（耗电 200W）。</entitydescription.eln_controller_2>
-  <entityname.eln_controller_3>ELN 物流网络控制器 Mk.III</entityname.eln_controller_3>
-  <entitydescription.eln_controller_3>高阶物流核心控制器，提供 64 通道带宽（耗电 300W）。</entitydescription.eln_controller_3>
-  <entityname.eln_wireless_ap>ELN 无线接入点</entityname.eln_wireless_ap>
-  <entitydescription.eln_wireless_ap>壁挂式物流基站，在 2,500px 半径内为手持无线物流终端提供全功能接入。</entitydescription.eln_wireless_ap>
-  <entityname.eln_wireless_bridge>ELN 无线网络桥接器</entityname.eln_wireless_bridge>
-  <entitydescription.eln_wireless_bridge>同频道（1–99）在线桥接器自动合并同船或已对接潜艇的物流数据网，免除跨舱长线缆。</entitydescription.eln_wireless_bridge>
-  <entityname.eln_wireless_terminal>ELN 手持无线物流终端</entityname.eln_wireless_terminal>
-  <entitydescription.eln_wireless_terminal>手持移动终端，装备在手部即可在无线接入点覆盖范围内随时存取物资并远程派发制造/拆解任务。</entitydescription.eln_wireless_terminal>
+  <entityname.xe_controller_2>XE 物流网络控制器 Mk.II</entityname.xe_controller_2>
+  <entitydescription.xe_controller_2>扩容型物流核心控制器，提供 32 通道带宽（耗电 200W）。</entitydescription.xe_controller_2>
+  <entityname.xe_controller_3>XE 物流网络控制器 Mk.III</entityname.xe_controller_3>
+  <entitydescription.xe_controller_3>高阶物流核心控制器，提供 64 通道带宽（耗电 300W）。</entitydescription.xe_controller_3>
+  <entityname.xe_wireless_ap>XE 无线接入点</entityname.xe_wireless_ap>
+  <entitydescription.xe_wireless_ap>壁挂式物流基站，在 2,500px 半径内为手持无线物流终端提供全功能接入。</entitydescription.xe_wireless_ap>
+  <entityname.xe_wireless_bridge>XE 无线网络桥接器</entityname.xe_wireless_bridge>
+  <entitydescription.xe_wireless_bridge>同频道（1–99）在线桥接器自动合并同船或已对接潜艇的物流数据网，免除跨舱长线缆。</entitydescription.xe_wireless_bridge>
+  <entityname.xe_wireless_terminal>XE 手持无线物流终端</entityname.xe_wireless_terminal>
+  <entitydescription.xe_wireless_terminal>手持移动终端，装备在手部即可在无线接入点覆盖范围内随时存取物资并远程派发制造/拆解任务。</entitydescription.xe_wireless_terminal>
 
-  <eln.status.outofrange>无无线信号</eln.status.outofrange>
-  <eln.status.wireless>无线</eln.status.wireless>
-  <eln.result.outofwirelessrange>超出无线接入点覆盖范围或无线基站离线</eln.result.outofwirelessrange>
-  <eln.result.permissiondenied>缺少对应 ID 卡权限标签，无法执行此操作</eln.result.permissiondenied>
-  <eln.msg.controllerupdated>控制器权限配置已更新</eln.msg.controllerupdated>
+  <xe.status.outofrange>无无线信号</xe.status.outofrange>
+  <xe.status.wireless>无线</xe.status.wireless>
+  <xe.result.outofwirelessrange>超出无线接入点覆盖范围或无线基站离线</xe.result.outofwirelessrange>
+  <xe.result.permissiondenied>缺少对应 ID 卡权限标签，无法执行此操作</xe.result.permissiondenied>
+  <xe.msg.controllerupdated>控制器权限配置已更新</xe.msg.controllerupdated>
 
-  <eln.ui.controller.admintags>管理权限 ID 标签</eln.ui.controller.admintags>
-  <eln.ui.controller.crafttags>制造权限 ID 标签</eln.ui.controller.crafttags>
-  <eln.ui.controller.wirelessheader>在线无线基站与桥接器 (%1)</eln.ui.controller.wirelessheader>
-  <eln.ui.controller.nowireless>该网络暂无在线无线接入点或桥接器</eln.ui.controller.nowireless>
+  <xe.ui.controller.admintags>管理权限 ID 标签</xe.ui.controller.admintags>
+  <xe.ui.controller.crafttags>制造权限 ID 标签</xe.ui.controller.crafttags>
+  <xe.ui.controller.wirelessheader>在线无线基站与桥接器 (%1)</xe.ui.controller.wirelessheader>
+  <xe.ui.controller.nowireless>该网络暂无在线无线接入点或桥接器</xe.ui.controller.nowireless>
 
-  <eln.job.waitingmaterials>等待合格材料</eln.job.waitingmaterials>
-  <eln.result.itemnotempty>物品内部含有存储内容，无法拆解或作为原料消耗</eln.result.itemnotempty>
-  <eln.craft.badge.nomachine>无设备</eln.craft.badge.nomachine>
-  <eln.msg.bridgeupdated>无线桥接器频道已更新</eln.msg.bridgeupdated>
-  <eln.ui.crafthint>选择左侧配方或库存物品下单，右侧可实时监控设备并取消队列</eln.ui.crafthint>
-  <eln.ui.networkhint>在左侧选择驱动器、总线、储物柜组或无线节点进行配置与高亮定位</eln.ui.networkhint>
-  <eln.ui.powercorehint>监控能源池与发电趋势，调节供能枢纽、复电延迟与全船无线配电</eln.ui.powercorehint>
+  <xe.job.waitingmaterials>等待合格材料</xe.job.waitingmaterials>
+  <xe.result.itemnotempty>物品内部含有存储内容，无法拆解或作为原料消耗</xe.result.itemnotempty>
+  <xe.craft.badge.nomachine>无设备</xe.craft.badge.nomachine>
+  <xe.msg.bridgeupdated>无线桥接器频道已更新</xe.msg.bridgeupdated>
+  <xe.ui.crafthint>选择左侧配方或库存物品下单，右侧可实时监控设备并取消队列</xe.ui.crafthint>
+  <xe.ui.networkhint>在左侧选择驱动器、总线、储物柜组或无线节点进行配置与高亮定位</xe.ui.networkhint>
+  <xe.ui.powercorehint>监控能源池与发电趋势，调节供能枢纽、复电延迟与全船无线配电</xe.ui.powercorehint>
 
-  <eln.craft.mode.autorules>自动补货</eln.craft.mode.autorules>
-  <eln.craft.autorefillglobal.on>[已开启] 全网自动回充 0% 空耗材（焊接燃料/燃料棒/弹药箱等）</eln.craft.autorefillglobal.on>
-  <eln.craft.autorefillglobal.off>[已关闭] 全网自动回充 0% 空耗材</eln.craft.autorefillglobal.off>
-  <eln.craft.autorefillglobal.tip>无需逐条添加规则：自动扫描网内任意耐久归 0% 且存在回充配方的空罐、燃料棒或弹药箱（含 Mod 物品）并自动回充；氧气罐与电池由通电充气架/充电座自动轮换完成。</eln.craft.autorefillglobal.tip>
-  <eln.msg.autorefillon>已开启全网 0% 空耗材自动回充</eln.msg.autorefillon>
-  <eln.msg.autorefilloff>已关闭全网 0% 空耗材自动回充</eln.msg.autorefilloff>
-  <eln.craft.autorule.addcraft>+自动补货</eln.craft.autorule.addcraft>
-  <eln.craft.autorule.adddecon>+自动拆解</eln.craft.autorule.adddecon>
-  <eln.craft.autorule.save>保存目标</eln.craft.autorule.save>
-  <eln.craft.autorule.toggle>启用/停用</eln.craft.autorule.toggle>
-  <eln.craft.autorule.enable>启用规则</eln.craft.autorule.enable>
-  <eln.craft.autorule.disable>停用规则</eln.craft.autorule.disable>
-  <eln.craft.autorule.delete>删除</eln.craft.autorule.delete>
-  <eln.craft.autorule.empty>暂无自定义规则。上方开启全网回充后所有 0% 耗材会自动处理；可在制造/拆解页选中物品点击 +自动补货 / +自动拆解。</eln.craft.autorule.empty>
-  <eln.craft.autorule.title>自动补货与前哨站采购缺口</eln.craft.autorule.title>
-  <eln.craft.autorule.status>规则状态</eln.craft.autorule.status>
-  <eln.craft.autorule.stockline>可用库存 / 目标水位 / 在制</eln.craft.autorule.stockline>
-  <eln.craft.autorule.refillline>0% 空罐数 / 在制回充</eln.craft.autorule.refillline>
-  <eln.craft.autorule.deconline>可拆库存 / 保留底线 / 在拆</eln.craft.autorule.deconline>
-  <eln.craft.autorule.kind.maintain>[补货]</eln.craft.autorule.kind.maintain>
-  <eln.craft.autorule.kind.refill>[回充]</eln.craft.autorule.kind.refill>
-  <eln.craft.autorule.kind.deconstruct>[拆解]</eln.craft.autorule.kind.deconstruct>
-  <eln.craft.autorule.status.satisfied>达标</eln.craft.autorule.status.satisfied>
-  <eln.craft.autorule.status.active>执行中</eln.craft.autorule.status.active>
-  <eln.craft.autorule.status.missing>缺料</eln.craft.autorule.status.missing>
-  <eln.craft.autorule.status.nomachine>无设备</eln.craft.autorule.status.nomachine>
-  <eln.craft.autorule.status.conflict>规则冲突</eln.craft.autorule.status.conflict>
-  <eln.craft.autorule.status.disabled>已停用</eln.craft.autorule.status.disabled>
-  <eln.craft.deficitheader>前哨站采购原料缺口汇总：</eln.craft.deficitheader>
-  <eln.craft.nodeficit>当前启用规则原料充足，暂无采购缺口</eln.craft.nodeficit>
-  <eln.craft.tag.auto>[自动] </eln.craft.tag.auto>
-  <eln.craft.percycle>每轮x%1</eln.craft.percycle>
-  <eln.msg.autorulesaved>自动化规则已保存</eln.msg.autorulesaved>
-  <eln.result.ruleconflict>同一物品不能同时启用「自动补货」与「自动拆解」</eln.result.ruleconflict>
-  <eln.result.rulelimitreached>已达到单网格自动规则上限（32条）</eln.result.rulelimitreached>
+  <xe.craft.mode.autorules>自动补货</xe.craft.mode.autorules>
+  <xe.craft.autorefillglobal.on>[已开启] 全网自动回充 0% 空耗材（焊接燃料/燃料棒/弹药箱等）</xe.craft.autorefillglobal.on>
+  <xe.craft.autorefillglobal.off>[已关闭] 全网自动回充 0% 空耗材</xe.craft.autorefillglobal.off>
+  <xe.craft.autorefillglobal.tip>无需逐条添加规则：自动扫描网内任意耐久归 0% 且存在回充配方的空罐、燃料棒或弹药箱（含 Mod 物品）并自动回充；氧气罐与电池由通电充气架/充电座自动轮换完成。</xe.craft.autorefillglobal.tip>
+  <xe.msg.autorefillon>已开启全网 0% 空耗材自动回充</xe.msg.autorefillon>
+  <xe.msg.autorefilloff>已关闭全网 0% 空耗材自动回充</xe.msg.autorefilloff>
+  <xe.craft.autorule.addcraft>+自动补货</xe.craft.autorule.addcraft>
+  <xe.craft.autorule.adddecon>+自动拆解</xe.craft.autorule.adddecon>
+  <xe.craft.autorule.save>保存目标</xe.craft.autorule.save>
+  <xe.craft.autorule.toggle>启用/停用</xe.craft.autorule.toggle>
+  <xe.craft.autorule.enable>启用规则</xe.craft.autorule.enable>
+  <xe.craft.autorule.disable>停用规则</xe.craft.autorule.disable>
+  <xe.craft.autorule.delete>删除</xe.craft.autorule.delete>
+  <xe.craft.autorule.empty>暂无自定义规则。上方开启全网回充后所有 0% 耗材会自动处理；可在制造/拆解页选中物品点击 +自动补货 / +自动拆解。</xe.craft.autorule.empty>
+  <xe.craft.autorule.title>自动补货与前哨站采购缺口</xe.craft.autorule.title>
+  <xe.craft.autorule.status>规则状态</xe.craft.autorule.status>
+  <xe.craft.autorule.stockline>可用库存 / 目标水位 / 在制</xe.craft.autorule.stockline>
+  <xe.craft.autorule.refillline>0% 空罐数 / 在制回充</xe.craft.autorule.refillline>
+  <xe.craft.autorule.deconline>可拆库存 / 保留底线 / 在拆</xe.craft.autorule.deconline>
+  <xe.craft.autorule.kind.maintain>[补货]</xe.craft.autorule.kind.maintain>
+  <xe.craft.autorule.kind.refill>[回充]</xe.craft.autorule.kind.refill>
+  <xe.craft.autorule.kind.deconstruct>[拆解]</xe.craft.autorule.kind.deconstruct>
+  <xe.craft.autorule.status.satisfied>达标</xe.craft.autorule.status.satisfied>
+  <xe.craft.autorule.status.active>执行中</xe.craft.autorule.status.active>
+  <xe.craft.autorule.status.missing>缺料</xe.craft.autorule.status.missing>
+  <xe.craft.autorule.status.nomachine>无设备</xe.craft.autorule.status.nomachine>
+  <xe.craft.autorule.status.conflict>规则冲突</xe.craft.autorule.status.conflict>
+  <xe.craft.autorule.status.disabled>已停用</xe.craft.autorule.status.disabled>
+  <xe.craft.deficitheader>前哨站采购原料缺口汇总：</xe.craft.deficitheader>
+  <xe.craft.nodeficit>当前启用规则原料充足，暂无采购缺口</xe.craft.nodeficit>
+  <xe.craft.tag.auto>[自动] </xe.craft.tag.auto>
+  <xe.craft.percycle>每轮x%1</xe.craft.percycle>
+  <xe.msg.autorulesaved>自动化规则已保存</xe.msg.autorulesaved>
+  <xe.result.ruleconflict>同一物品不能同时启用「自动补货」与「自动拆解」</xe.result.ruleconflict>
+  <xe.result.rulelimitreached>已达到单网格自动规则上限（32条）</xe.result.rulelimitreached>
 
-  <eln.bus.stockquota>补给配额</eln.bus.stockquota>
-  <eln.bus.evictempty>换出0%空罐</eln.bus.evictempty>
-  <eln.ui.on>开</eln.ui.on>
-  <eln.ui.off>关</eln.ui.off>
+  <xe.bus.stockquota>补给配额</xe.bus.stockquota>
+  <xe.bus.evictempty>换出0%空罐</xe.bus.evictempty>
+  <xe.ui.on>开</xe.ui.on>
+  <xe.ui.off>关</xe.ui.off>
 
-  <entityname.eln_level_emitter>ELN 库存信号发射器</entityname.eln_level_emitter>
-  <entitydescription.eln_level_emitter>壁挂式物流电路元件，按设定的物品库存阈值或实时数量每秒输出电路信号（signal_out），可接入警示灯或文本显示器。</entitydescription.eln_level_emitter>
-  <eln.emitter.title>ELN 库存信号发射器</eln.emitter.title>
-  <eln.emitter.target>监控物品 ID</eln.emitter.target>
-  <eln.emitter.threshold>库存阈值</eln.emitter.threshold>
-  <eln.emitter.mode.below>&lt; 阈值 (1/0)</eln.emitter.mode.below>
-  <eln.emitter.mode.above>&gt;= 阈值 (1/0)</eln.emitter.mode.above>
-  <eln.emitter.mode.exact>输出数量</eln.emitter.mode.exact>
-  <eln.emitter.usableonly>仅统计可用</eln.emitter.usableonly>
-  <eln.emitter.status>当前库存: %1 | 当前输出信号: %2</eln.emitter.status>
-  <eln.msg.emitterupdated>库存信号发射器配置已更新</eln.msg.emitterupdated>
+  <entityname.xe_level_emitter>XE 库存信号发射器</entityname.xe_level_emitter>
+  <entitydescription.xe_level_emitter>壁挂式物流电路元件，按设定的物品库存阈值或实时数量每秒输出电路信号（signal_out），可接入警示灯或文本显示器。</entitydescription.xe_level_emitter>
+  <xe.emitter.title>XE 库存信号发射器</xe.emitter.title>
+  <xe.emitter.target>监控物品 ID</xe.emitter.target>
+  <xe.emitter.threshold>库存阈值</xe.emitter.threshold>
+  <xe.emitter.mode.below>&lt; 阈值 (1/0)</xe.emitter.mode.below>
+  <xe.emitter.mode.above>&gt;= 阈值 (1/0)</xe.emitter.mode.above>
+  <xe.emitter.mode.exact>输出数量</xe.emitter.mode.exact>
+  <xe.emitter.usableonly>仅统计可用</xe.emitter.usableonly>
+  <xe.emitter.status>当前库存: %1 | 当前输出信号: %2</xe.emitter.status>
+  <xe.msg.emitterupdated>库存信号发射器配置已更新</xe.msg.emitterupdated>
 
-  <eln.bus.autocraftmissing.on>缺货自动造: 开</eln.bus.autocraftmissing.on>
-  <eln.bus.autocraftmissing.off>缺货自动造: 关</eln.bus.autocraftmissing.off>
-  <eln.bus.autocraftmissing.tip>AE2 合成卡模式：当补给配额（Supply Quota）所需物品在网内库存不足时，自动向制造台下单生产并补入容器。</eln.bus.autocraftmissing.tip>
-  <eln.ui.content.all>库存+可造</eln.ui.content.all>
-  <eln.ui.content.stored>仅库存</eln.ui.content.stored>
-  <eln.ui.content.craftable>仅可造</eln.ui.content.craftable>
-  <eln.ui.badge.craft>可造</eln.ui.badge.craft>
-  <eln.ui.shiftlocked>排布锁定</eln.ui.shiftlocked>
-  <eln.ui.searchtip>支持空格与(|)或检索：空格=同时满足 | 竖线|=任一满足 | #标签 | $描述 | *物品ID | 右键清空</eln.ui.searchtip>
-  <eln.craft.qtytip>支持算式与目标库存：如 4*6、=20（补齐至20个），按回车直接下单</eln.craft.qtytip>
+  <xe.bus.autocraftmissing.on>缺货自动造: 开</xe.bus.autocraftmissing.on>
+  <xe.bus.autocraftmissing.off>缺货自动造: 关</xe.bus.autocraftmissing.off>
+  <xe.bus.autocraftmissing.tip>AE2 合成卡模式：当补给配额（Supply Quota）所需物品在网内库存不足时，自动向制造台下单生产并补入容器。</xe.bus.autocraftmissing.tip>
+  <xe.ui.content.all>库存+可造</xe.ui.content.all>
+  <xe.ui.content.stored>仅库存</xe.ui.content.stored>
+  <xe.ui.content.craftable>仅可造</xe.ui.content.craftable>
+  <xe.ui.badge.craft>可造</xe.ui.badge.craft>
+  <xe.ui.shiftlocked>排布锁定</xe.ui.shiftlocked>
+  <xe.ui.searchtip>支持空格与(|)或检索：空格=同时满足 | 竖线|=任一满足 | #标签 | $描述 | *物品ID | 右键清空</xe.ui.searchtip>
+  <xe.craft.qtytip>支持算式与目标库存：如 4*6、=20（补齐至20个），按回车直接下单</xe.craft.qtytip>
 
-  <entityname.eln_power_hub>ELN 无线供能耦合器</entityname.eln_power_hub>
-  <entitydescription.eln_power_hub>壁挂式无线供能核心。只需接一根电源线，或贴近/用链路器绑定超级电容器与蓄电池，即可为同潜艇所有未接线的 ELN 设备真实供能；接线时耦合的超容/蓄电池自动充当断电 UPS（最低保留 15% 电量）。</entitydescription.eln_power_hub>
-  <eln.linker.selectpowerhub>点击无线供能耦合器，随后点击超级电容器/蓄电池进行绑定或解绑</eln.linker.selectpowerhub>
-  <eln.msg.powerhubselected>已选中无线供能耦合器，请点击超级电容器或蓄电池</eln.msg.powerhubselected>
-  <eln.ui.linker.cancouple>点击绑定电源容器</eln.ui.linker.cancouple>
-  <eln.ui.linker.alreadycoupled>已绑定（点击解绑）</eln.ui.linker.alreadycoupled>
+  <entityname.xe_power_hub>XE 无线供能耦合器</entityname.xe_power_hub>
+  <entitydescription.xe_power_hub>壁挂式无线供能核心。只需接一根电源线，或贴近/用链路器绑定超级电容器与蓄电池，即可为同潜艇所有未接线的 XE 设备真实供能；接线时耦合的超容/蓄电池自动充当断电 UPS（最低保留 15% 电量）。</entitydescription.xe_power_hub>
+  <xe.linker.selectpowerhub>点击无线供能耦合器，随后点击超级电容器/蓄电池进行绑定或解绑</xe.linker.selectpowerhub>
+  <xe.msg.powerhubselected>已选中无线供能耦合器，请点击超级电容器或蓄电池</xe.msg.powerhubselected>
+  <xe.ui.linker.cancouple>点击绑定电源容器</xe.ui.linker.cancouple>
+  <xe.ui.linker.alreadycoupled>已绑定（点击解绑）</xe.ui.linker.alreadycoupled>
 
-  <eln.ui.sort>一键整理</eln.ui.sort>
-  <eln.ui.sort.tip>按原版容器分类与标签自动整理全船挂载储物柜中的错放物品</eln.ui.sort.tip>
-  <eln.ui.importtodrives>全船吸入磁盘</eln.ui.importtodrives>
-  <eln.ui.importtodrives.tip>将全船常规储物柜中可数字化存储的物品批量吸入 ME 磁盘（自动跳过潜水服柜、充氧/充电站与补货输出柜）</eln.ui.importtodrives.tip>
-  <eln.msg.sorted>已按容器分类整理 %1 件物品</eln.msg.sorted>
-  <eln.msg.alreadysorted>当前储物柜分类已整齐</eln.msg.alreadysorted>
-  <eln.msg.importedtodrives>已吸入 %1 件物品至 ME 磁盘</eln.msg.importedtodrives>
-  <eln.msg.importedpartial>已吸入 %1 件物品至 ME 磁盘（磁盘空间已满，其余保留在原柜）</eln.msg.importedpartial>
-  <eln.msg.nothingtoimport>暂无可吸入 ME 磁盘的物品</eln.msg.nothingtoimport>
-  <eln.msg.nodrives>当前网络没有可用的可写 ME 驱动器或存储元件</eln.msg.nodrives>
-  <eln.hotkey.nowireless>背包或身上未携带 ELN 无线终端（按 V 快速开启）</eln.hotkey.nowireless>
+  <xe.ui.sort>一键整理</xe.ui.sort>
+  <xe.ui.sort.tip>按原版容器分类与标签自动整理全船挂载储物柜中的错放物品</xe.ui.sort.tip>
+  <xe.ui.importtodrives>全船吸入磁盘</xe.ui.importtodrives>
+  <xe.ui.importtodrives.tip>将全船常规储物柜中可数字化存储的物品批量吸入 ME 磁盘（自动跳过潜水服柜、充氧/充电站与补货输出柜）</xe.ui.importtodrives.tip>
+  <xe.msg.sorted>已按容器分类整理 %1 件物品</xe.msg.sorted>
+  <xe.msg.alreadysorted>当前储物柜分类已整齐</xe.msg.alreadysorted>
+  <xe.msg.importedtodrives>已吸入 %1 件物品至 ME 磁盘</xe.msg.importedtodrives>
+  <xe.msg.importedpartial>已吸入 %1 件物品至 ME 磁盘（磁盘空间已满，其余保留在原柜）</xe.msg.importedpartial>
+  <xe.msg.nothingtoimport>暂无可吸入 ME 磁盘的物品</xe.msg.nothingtoimport>
+  <xe.msg.nodrives>当前网络没有可用的可写 ME 驱动器或存储元件</xe.msg.nodrives>
+  <xe.hotkey.nowireless>背包或身上未携带 XE 无线终端（按 V 快速开启）</xe.hotkey.nowireless>
 
-  <eln.ui.freezelayout.off>冻结排布</eln.ui.freezelayout.off>
-  <eln.ui.freezelayout.on>已冻结</eln.ui.freezelayout.on>
-  <eln.ui.freezelayout.tip>锁定存储网格排布，存取物品时图标位置不再跳动（也可按住 Shift 临时锁定）</eln.ui.freezelayout.tip>
-  <eln.craft.autorefillshort.on>0%回充:开</eln.craft.autorefillshort.on>
-  <eln.craft.autorefillshort.off>0%回充:关</eln.craft.autorefillshort.off>
-  <eln.craft.deconstructnote>自动拆解：将网内选定物品送入分解机回收原料</eln.craft.deconstructnote>
-  <eln.craft.autorulenote>自动维护：按目标水位维持库存或拆解超额物资</eln.craft.autorulenote>
+  <xe.ui.freezelayout.off>冻结排布</xe.ui.freezelayout.off>
+  <xe.ui.freezelayout.on>已冻结</xe.ui.freezelayout.on>
+  <xe.ui.freezelayout.tip>锁定存储网格排布，存取物品时图标位置不再跳动（也可按住 Shift 临时锁定）</xe.ui.freezelayout.tip>
+  <xe.craft.autorefillshort.on>0%回充:开</xe.craft.autorefillshort.on>
+  <xe.craft.autorefillshort.off>0%回充:关</xe.craft.autorefillshort.off>
+  <xe.craft.deconstructnote>自动拆解：将网内选定物品送入分解机回收原料</xe.craft.deconstructnote>
+  <xe.craft.autorulenote>自动维护：按目标水位维持库存或拆解超额物资</xe.craft.autorulenote>
 
-  <entityname.eln_armory_cell>ELN 军械存储元件</entityname.eln_armory_cell>
-  <entitydescription.eln_armory_cell>专为潜水服、装弹武器、基因样本、ID 卡与装货箱子等带内部状态物品优化的高密度存储盘（最高 512 种独立装备，且大幅降低字节开销）。普通盘也能存此类物品，但军械盘利用率更高；可散装的大宗材料仍存入常规盘。</entitydescription.eln_armory_cell>
-  <eln.ui.dropstorewhole>拖放左侧：整件入库（保留内部物品）</eln.ui.dropstorewhole>
-  <eln.ui.dropunpack>拖放右侧：拆箱入盘（清空内部入网）</eln.ui.dropunpack>
-  <eln.msg.unpacked>已从容器中提取并存入 %1 件内部物品</eln.msg.unpacked>
-  <eln.msg.nothingtounpack>所拖放的容器内部为空，没有可提取物品</eln.msg.nothingtounpack>
-  <eln.bus.copyquota>从柜抄录</eln.bus.copyquota>
-  <eln.bus.copyquota.tip>自动读取所绑储物柜里当前的物品与数量，生成「补给配额」填入左侧（可用物品优先）</eln.bus.copyquota.tip>
-  <eln.ui.fabpull>ELN 补料</eln.ui.fabpull>
-  <eln.ui.fabpull.tip>从同艇在线 ELN 存储网络自动抽取所选配方尚缺的材料放入输入槽</eln.ui.fabpull.tip>
-  <eln.msg.fabpulled>已从 ELN 补料 %1 件</eln.msg.fabpulled>
-  <eln.msg.fabready>材料已齐备，无需补料</eln.msg.fabready>
-  <eln.msg.fabmissing>ELN 缺料或输入槽已满</eln.msg.fabmissing>
-  <eln.msg.extractedfloor>已提取 %1 件并放置在脚边</eln.msg.extractedfloor>
+  <entityname.xe_armory_cell>XE 军械存储元件</entityname.xe_armory_cell>
+  <entitydescription.xe_armory_cell>专为潜水服、装弹武器、基因样本、ID 卡与装货箱子等带内部状态物品优化的高密度存储盘（最高 512 种独立装备，且大幅降低字节开销）。普通盘也能存此类物品，但军械盘利用率更高；可散装的大宗材料仍存入常规盘。</entitydescription.xe_armory_cell>
+  <xe.ui.dropstorewhole>拖放左侧：整件入库（保留内部物品）</xe.ui.dropstorewhole>
+  <xe.ui.dropunpack>拖放右侧：拆箱入盘（清空内部入网）</xe.ui.dropunpack>
+  <xe.msg.unpacked>已从容器中提取并存入 %1 件内部物品</xe.msg.unpacked>
+  <xe.msg.nothingtounpack>所拖放的容器内部为空，没有可提取物品</xe.msg.nothingtounpack>
+  <xe.bus.copyquota>从柜抄录</xe.bus.copyquota>
+  <xe.bus.copyquota.tip>自动读取所绑储物柜里当前的物品与数量，生成「补给配额」填入左侧（可用物品优先）</xe.bus.copyquota.tip>
+  <xe.ui.fabpull>XE 补料</xe.ui.fabpull>
+  <xe.ui.fabpull.tip>从同艇在线 XE 存储网络自动抽取所选配方尚缺的材料放入输入槽</xe.ui.fabpull.tip>
+  <xe.msg.fabpulled>已从 XE 补料 %1 件</xe.msg.fabpulled>
+  <xe.msg.fabready>材料已齐备，无需补料</xe.msg.fabready>
+  <xe.msg.fabmissing>XE 缺料或输入槽已满</xe.msg.fabmissing>
+  <xe.msg.extractedfloor>已提取 %1 件并放置在脚边</xe.msg.extractedfloor>
 
-  <entityname.eln_display_panel>ELN 模块化监控屏</entityname.eln_display_panel>
-  <entitydescription.eln_display_panel>支持自由拼接的壁挂式全息监控显示屏。同潜艇同分组且在容差内相邻对齐的屏幕会自动合并成一块整体大屏（也可随时切换为独立成屏）。支持网格可视化排版、物品搜索与拖入标记、存量/吞吐曲线、设备故障定位及屏上直点远程开关。</entitydescription.eln_display_panel>
+  <entityname.xe_display_panel>XE 模块化监控屏</entityname.xe_display_panel>
+  <entitydescription.xe_display_panel>支持自由拼接的壁挂式全息监控显示屏。同潜艇同分组且在容差内相邻对齐的屏幕会自动合并成一块整体大屏（也可随时切换为独立成屏）。支持网格可视化排版、物品搜索与拖入标记、存量/吞吐曲线、设备故障定位及屏上直点远程开关。</entitydescription.xe_display_panel>
   <connection.signalout1>信号输出 1</connection.signalout1>
   <connection.signalout2>信号输出 2</connection.signalout2>
 
-  <eln.display.msg.updated>监控屏布局与配置已保存</eln.display.msg.updated>
-  <eln.display.msg.switchtoggled>远程开关信号已切换</eln.display.msg.switchtoggled>
-  <eln.display.msg.copied>已复制该显示屏配置到链路器</eln.display.msg.copied>
-  <eln.display.msg.pasted>已将剪贴板屏幕配置粘贴应用</eln.display.msg.pasted>
-  <eln.display.msg.interacthint>剪贴板为空；按 E 打开排版编辑器，或右键现有屏幕复制配置</eln.display.msg.interacthint>
-  <eln.display.msg.clearedinvalid>已清理 %1 个失效组件</eln.display.msg.clearedinvalid>
-  <eln.display.hint.paste>左键：粘贴屏幕布局 · 右键：复制</eln.display.hint.paste>
-  <eln.display.hint.copy>右键：复制屏幕布局（按 E 打开编辑器）</eln.display.hint.copy>
+  <xe.display.msg.updated>监控屏布局与配置已保存</xe.display.msg.updated>
+  <xe.display.msg.switchtoggled>远程开关信号已切换</xe.display.msg.switchtoggled>
+  <xe.display.msg.copied>已复制该显示屏配置到链路器</xe.display.msg.copied>
+  <xe.display.msg.pasted>已将剪贴板屏幕配置粘贴应用</xe.display.msg.pasted>
+  <xe.display.msg.interacthint>剪贴板为空；按 E 打开排版编辑器，或右键现有屏幕复制配置</xe.display.msg.interacthint>
+  <xe.display.msg.clearedinvalid>已清理 %1 个失效组件</xe.display.msg.clearedinvalid>
+  <xe.display.hint.paste>左键：粘贴屏幕布局 · 右键：复制</xe.display.hint.paste>
+  <xe.display.hint.copy>右键：复制屏幕布局（按 E 打开编辑器）</xe.display.hint.copy>
 
-  <eln.display.undo>撤销</eln.display.undo>
-  <eln.display.redo>重做</eln.display.redo>
-  <eln.display.clearinvalid>清失效</eln.display.clearinvalid>
-  <eln.display.clone.btn>复制已有屏</eln.display.clone.btn>
-  <eln.display.clone.title>选择船上已有显示屏配置进行复制</eln.display.clone.title>
-  <eln.display.clone.empty>本船暂无其他已配置的显示屏</eln.display.clone.empty>
-  <eln.display.staging>暂存区（点选下方组件后点击网格空位放回）</eln.display.staging>
-  <eln.display.staging.empty>暂无暂存组件</eln.display.staging.empty>
-  <eln.display.inspector.empty>点击左侧网格「+」添加监控卡片，或点击已有卡片进行编辑排版。</eln.display.inspector.empty>
+  <xe.display.undo>撤销</xe.display.undo>
+  <xe.display.redo>重做</xe.display.redo>
+  <xe.display.clearinvalid>清失效</xe.display.clearinvalid>
+  <xe.display.clone.btn>复制已有屏</xe.display.clone.btn>
+  <xe.display.clone.title>选择船上已有显示屏配置进行复制</xe.display.clone.title>
+  <xe.display.clone.empty>本船暂无其他已配置的显示屏</xe.display.clone.empty>
+  <xe.display.staging>暂存区（点选下方组件后点击网格空位放回）</xe.display.staging>
+  <xe.display.staging.empty>暂无暂存组件</xe.display.staging.empty>
+  <xe.display.inspector.empty>点击左侧网格「+」添加监控卡片，或点击已有卡片进行编辑排版。</xe.display.inspector.empty>
 
-  <eln.display.theme.deepsea>深海青</eln.display.theme.deepsea>
-  <eln.display.theme.midnight>暗夜蓝</eln.display.theme.midnight>
-  <eln.display.theme.ambertac>战术琥珀</eln.display.theme.ambertac>
-  <eln.display.standalone.on>独立成屏:开</eln.display.standalone.on>
-  <eln.display.standalone.off>自动合并:开</eln.display.standalone.off>
-  <eln.display.group>分组 %1</eln.display.group>
+  <xe.display.theme.deepsea>深海青</xe.display.theme.deepsea>
+  <xe.display.theme.midnight>暗夜蓝</xe.display.theme.midnight>
+  <xe.display.theme.ambertac>战术琥珀</xe.display.theme.ambertac>
+  <xe.display.standalone.on>独立成屏:开</xe.display.standalone.on>
+  <xe.display.standalone.off>自动合并:开</xe.display.standalone.off>
+  <xe.display.group>分组 %1</xe.display.group>
 
-  <eln.display.w.stock>存量</eln.display.w.stock>
-  <eln.display.w.bar>进度条</eln.display.w.bar>
-  <eln.display.w.chart>曲线</eln.display.w.chart>
-  <eln.display.w.machine>设备</eln.display.w.machine>
-  <eln.display.w.faults>故障</eln.display.w.faults>
-  <eln.display.w.switch>开关</eln.display.w.switch>
-  <eln.display.w.text>文字</eln.display.w.text>
-  <eln.display.w.perf>性能</eln.display.w.perf>
-  <eln.display.move>移位</eln.display.move>
-  <eln.display.placing>点空位</eln.display.placing>
-  <eln.display.stage>暂存</eln.display.stage>
-  <eln.display.allitems>含空/损坏</eln.display.allitems>
+  <xe.display.w.stock>存量</xe.display.w.stock>
+  <xe.display.w.bar>进度条</xe.display.w.bar>
+  <xe.display.w.chart>曲线</xe.display.w.chart>
+  <xe.display.w.machine>设备</xe.display.w.machine>
+  <xe.display.w.faults>故障</xe.display.w.faults>
+  <xe.display.w.switch>开关</xe.display.w.switch>
+  <xe.display.w.text>文字</xe.display.w.text>
+  <xe.display.w.perf>性能</xe.display.w.perf>
+  <xe.display.move>移位</xe.display.move>
+  <xe.display.placing>点空位</xe.display.placing>
+  <xe.display.stage>暂存</xe.display.stage>
+  <xe.display.allitems>含空/损坏</xe.display.allitems>
 
-  <eln.display.pm.item>物品目标</eln.display.pm.item>
-  <eln.display.pm.slots>柜格占用</eln.display.pm.slots>
-  <eln.display.pm.cells>磁盘字节</eln.display.pm.cells>
-  <eln.display.cm.history>存量曲线</eln.display.cm.history>
-  <eln.display.cm.throughput>吞吐/分</eln.display.cm.throughput>
+  <xe.display.pm.item>物品目标</xe.display.pm.item>
+  <xe.display.pm.slots>柜格占用</xe.display.pm.slots>
+  <xe.display.pm.cells>磁盘字节</xe.display.pm.cells>
+  <xe.display.cm.history>存量曲线</xe.display.cm.history>
+  <xe.display.cm.throughput>吞吐/分</xe.display.cm.throughput>
 
-  <eln.display.machine.autoreactor>自动锁定主反应堆 (#0)</eln.display.machine.autoreactor>
-  <eln.display.machine.missing>未找到</eln.display.machine.missing>
-  <eln.display.machine.overheat>过热警报</eln.display.machine.overheat>
-  <eln.display.machine.stopped>已停机</eln.display.machine.stopped>
-  <eln.display.machine.running>运行中</eln.display.machine.running>
-  <eln.display.machine.nopower>缺电</eln.display.machine.nopower>
-  <eln.display.machine.idle>待机</eln.display.machine.idle>
-  <eln.display.machine.damaged>受损</eln.display.machine.damaged>
+  <xe.display.machine.autoreactor>自动锁定主反应堆 (#0)</xe.display.machine.autoreactor>
+  <xe.display.machine.missing>未找到</xe.display.machine.missing>
+  <xe.display.machine.overheat>过热警报</xe.display.machine.overheat>
+  <xe.display.machine.stopped>已停机</xe.display.machine.stopped>
+  <xe.display.machine.running>运行中</xe.display.machine.running>
+  <xe.display.machine.nopower>缺电</xe.display.machine.nopower>
+  <xe.display.machine.idle>待机</xe.display.machine.idle>
+  <xe.display.machine.damaged>受损</xe.display.machine.damaged>
 
-  <eln.display.faults.hint>单击下方任意故障设备，在潜艇中标框定位：</eln.display.faults.hint>
-  <eln.display.faults.none>全船核心设备运行正常</eln.display.faults.none>
-  <eln.display.fault.criticaldamage>严重损坏</eln.display.fault.criticaldamage>
-  <eln.display.fault.overheat>反应堆过热</eln.display.fault.overheat>
-  <eln.display.fault.overload>接线盒过载</eln.display.fault.overload>
-  <eln.display.fault.reactoroff>反应堆停机</eln.display.fault.reactoroff>
-  <eln.display.fault.damaged>耐久受损</eln.display.fault.damaged>
-  <eln.display.fault.nopower>未通电</eln.display.fault.nopower>
+  <xe.display.faults.hint>单击下方任意故障设备，在潜艇中标框定位：</xe.display.faults.hint>
+  <xe.display.faults.none>全船核心设备运行正常</xe.display.faults.none>
+  <xe.display.fault.criticaldamage>严重损坏</xe.display.fault.criticaldamage>
+  <xe.display.fault.overheat>反应堆过热</xe.display.fault.overheat>
+  <xe.display.fault.overload>接线盒过载</xe.display.fault.overload>
+  <xe.display.fault.reactoroff>反应堆停机</xe.display.fault.reactoroff>
+  <xe.display.fault.damaged>耐久受损</xe.display.fault.damaged>
+  <xe.display.fault.nopower>未通电</xe.display.fault.nopower>
 
-  <eln.display.picker.ghostdrop>拖入背包物品标记（不消耗）</eln.display.picker.ghostdrop>
-  <eln.display.picker.ghostrelease>松手标记该物品 ID</eln.display.picker.ghostrelease>
-  <eln.display.picker.search>搜物品</eln.display.picker.search>
-  <eln.display.picker.noresults>未找到匹配物品</eln.display.picker.noresults>
-  <eln.display.picker.selected>目标</eln.display.picker.selected>
+  <xe.display.picker.ghostdrop>拖入背包物品标记（不消耗）</xe.display.picker.ghostdrop>
+  <xe.display.picker.ghostrelease>松手标记该物品 ID</xe.display.picker.ghostrelease>
+  <xe.display.picker.search>搜物品</xe.display.picker.search>
+  <xe.display.picker.noresults>未找到匹配物品</xe.display.picker.noresults>
+  <xe.display.picker.selected>目标</xe.display.picker.selected>
 
-  <eln.vanilladisplay.title>ELN 原版屏无线接入 #%1</eln.vanilladisplay.title>
-  <eln.vanilladisplay.label>自定义标签</eln.vanilladisplay.label>
-  <eln.vanilladisplay.threshold>低库存预警 &lt;=</eln.vanilladisplay.threshold>
-  <eln.vanilladisplay.save>保存并无线接入</eln.vanilladisplay.save>
-  <eln.vanilladisplay.unbind>解除接入</eln.vanilladisplay.unbind>
-  <eln.vanilladisplay.fmt.count>仅数字</eln.vanilladisplay.fmt.count>
-  <eln.vanilladisplay.fmt.namecount>名称:数量</eln.vanilladisplay.fmt.namecount>
-  <eln.vanilladisplay.fmt.alert>紧凑告警</eln.vanilladisplay.fmt.alert>
-  <eln.vanilladisplay.hint.paste>左键：粘贴监控配置 · 右键：复制</eln.vanilladisplay.hint.paste>
-  <eln.vanilladisplay.hint.bind>左键：ELN 无线配置 · 右键：复制</eln.vanilladisplay.hint.bind>
-  <eln.vanilladisplay.msg.bound>已将该显示屏无线接入 ELN 网络</eln.vanilladisplay.msg.bound>
-  <eln.vanilladisplay.msg.unbound>已解除该显示屏的 ELN 无线接入</eln.vanilladisplay.msg.unbound>
-  <eln.vanilladisplay.msg.notbound>该原版显示屏尚未接入 ELN</eln.vanilladisplay.msg.notbound>
+  <xe.vanilladisplay.title>XE 原版屏无线接入 #%1</xe.vanilladisplay.title>
+  <xe.vanilladisplay.label>自定义标签</xe.vanilladisplay.label>
+  <xe.vanilladisplay.threshold>低库存预警 &lt;=</xe.vanilladisplay.threshold>
+  <xe.vanilladisplay.save>保存并无线接入</xe.vanilladisplay.save>
+  <xe.vanilladisplay.unbind>解除接入</xe.vanilladisplay.unbind>
+  <xe.vanilladisplay.fmt.count>仅数字</xe.vanilladisplay.fmt.count>
+  <xe.vanilladisplay.fmt.namecount>名称:数量</xe.vanilladisplay.fmt.namecount>
+  <xe.vanilladisplay.fmt.alert>紧凑告警</xe.vanilladisplay.fmt.alert>
+  <xe.vanilladisplay.hint.paste>左键：粘贴监控配置 · 右键：复制</xe.vanilladisplay.hint.paste>
+  <xe.vanilladisplay.hint.bind>左键：XE 无线配置 · 右键：复制</xe.vanilladisplay.hint.bind>
+  <xe.vanilladisplay.msg.bound>已将该显示屏无线接入 XE 网络</xe.vanilladisplay.msg.bound>
+  <xe.vanilladisplay.msg.unbound>已解除该显示屏的 XE 无线接入</xe.vanilladisplay.msg.unbound>
+  <xe.vanilladisplay.msg.notbound>该原版显示屏尚未接入 XE</xe.vanilladisplay.msg.notbound>
 
-  <entityname.eln_energy_cell_1>ELN 1k 异星能量单元</entityname.eln_energy_cell_1>
-  <entitydescription.eln_energy_cell_1>以异星电池改制的高密度储能磁盘。插入 ME 驱动器即并入全船 ELN 能源池，自动吸收富余反应堆发电并在负载高峰或断电时反向补电。</entitydescription.eln_energy_cell_1>
-  <entityname.eln_energy_cell_2>ELN 4k 异星能量矩阵</entityname.eln_energy_cell_2>
-  <entitydescription.eln_energy_cell_2>大容量异星能量存储磁盘（2500→10000 W·min，最高 4.5 kW 充放吞吐）。插入 ME 驱动器即可平滑反应堆峰谷并撑起整艘潜艇的停电应急恢复。</entitydescription.eln_energy_cell_2>
+  <entityname.xe_energy_cell_1>XE 1k 异星能量单元</entityname.xe_energy_cell_1>
+  <entitydescription.xe_energy_cell_1>以异星电池改制的高密度储能磁盘。插入 ME 驱动器即并入全船 XE 能源池，自动吸收富余反应堆发电并在负载高峰或断电时反向补电。</entitydescription.xe_energy_cell_1>
+  <entityname.xe_energy_cell_2>XE 4k 异星能量矩阵</entityname.xe_energy_cell_2>
+  <entitydescription.xe_energy_cell_2>大容量异星能量存储磁盘（2500→10000 W·min，最高 4.5 kW 充放吞吐）。插入 ME 驱动器即可平滑反应堆峰谷并撑起整艘潜艇的停电应急恢复。</entitydescription.xe_energy_cell_2>
 
-  <eln.status.emergencycoldstart>应急冷启动（仅限应急生存物资单向取出）</eln.status.emergencycoldstart>
-  <eln.msg.coldstartextracted>应急冷启动取出 1 件生存物资</eln.msg.coldstartextracted>
-  <eln.powerhub.msg.modeupdated>已切换供能枢纽储能模式</eln.powerhub.msg.modeupdated>
-  <eln.powerhub.mode.elnonly>仅 ELN</eln.powerhub.mode.elnonly>
-  <eln.powerhub.mode.peakshave>削峰填谷</eln.powerhub.mode.peakshave>
-  <eln.powerhub.mode.fullemergency>全力备电</eln.powerhub.mode.fullemergency>
-  <eln.display.w.energy>能源池</eln.display.w.energy>
-  <eln.ui.controller.restartdelay>复电重设备延迟</eln.ui.controller.restartdelay>
-  <eln.ui.locate.tip>左键：高亮定位 · 右键：直接打开/选中管理</eln.ui.locate.tip>
-  <eln.bus.tagexpr.tip>支持逗号或 |（或）、&amp;（与）、!（非）与括号嵌套逻辑表达式</eln.bus.tagexpr.tip>
-  <eln.bus.ghosttags.hint>拖入物品选标签</eln.bus.ghosttags.hint>
+  <xe.status.emergencycoldstart>应急冷启动（仅限应急生存物资单向取出）</xe.status.emergencycoldstart>
+  <xe.msg.coldstartextracted>应急冷启动取出 1 件生存物资</xe.msg.coldstartextracted>
+  <xe.powerhub.msg.modeupdated>已切换供能枢纽储能模式</xe.powerhub.msg.modeupdated>
+  <xe.powerhub.mode.xeonly>仅 XE</xe.powerhub.mode.xeonly>
+  <xe.powerhub.mode.peakshave>削峰填谷</xe.powerhub.mode.peakshave>
+  <xe.powerhub.mode.fullemergency>全力备电</xe.powerhub.mode.fullemergency>
+  <xe.display.w.energy>能源池</xe.display.w.energy>
+  <xe.ui.controller.restartdelay>复电重设备延迟</xe.ui.controller.restartdelay>
+  <xe.ui.locate.tip>左键：高亮定位 · 右键：直接打开/选中管理</xe.ui.locate.tip>
+  <xe.bus.tagexpr.tip>支持逗号或 |（或）、&amp;（与）、!（非）与括号嵌套逻辑表达式</xe.bus.tagexpr.tip>
+  <xe.bus.ghosttags.hint>拖入物品选标签</xe.bus.ghosttags.hint>
 
-  <entityname.eln_relocator>ELN 结构搬迁钳</entityname.eln_relocator>
-  <entitydescription.eln_relocator>专用于潜艇内部舱室改造的零入侵拆装工具。可将清空且拔除电线的原版墙柜、弹药架、潜水面具架、接线盒与继电器整体打包为便携箱，方便随时换位部署或回收拆解（不改动任何原版配置，无冲突）。</entitydescription.eln_relocator>
-  <entityname.eln_packed_fixture>ELN 打包舰载设施箱</entityname.eln_packed_fixture>
-  <entitydescription.eln_packed_fixture>内部封存了一件已打包的原版墙体储物柜或电气设施（保留完整成色、品质与外观方向）。按住右键瞄准船内墙面点击左键即可重新安装；按右键切换水平翻转；放入拆解机可直接回收钢材。</entitydescription.eln_packed_fixture>
+  <entityname.xe_relocator>XE 结构搬迁钳</entityname.xe_relocator>
+  <entitydescription.xe_relocator>专用于潜艇内部舱室改造的零入侵拆装工具。可将清空且拔除电线的原版墙柜、弹药架、潜水面具架、接线盒与继电器整体打包为便携箱，方便随时换位部署或回收拆解（不改动任何原版配置，无冲突）。</entitydescription.xe_relocator>
+  <entityname.xe_packed_fixture>XE 打包舰载设施箱</entityname.xe_packed_fixture>
+  <entitydescription.xe_packed_fixture>内部封存了一件已打包的原版墙体储物柜或电气设施（保留完整成色、品质与外观方向）。按住右键瞄准船内墙面点击左键即可重新安装；按右键切换水平翻转；放入拆解机可直接回收钢材。</entitydescription.xe_packed_fixture>
 
-  <eln.wpower.tier.critical>关键</eln.wpower.tier.critical>
-  <eln.wpower.tier.standard>标准</eln.wpower.tier.standard>
-  <eln.wpower.tier.low>低优</eln.wpower.tier.low>
-  <eln.wpower.hint.enrolled>已接入 ELN 无线供电 [%1]（左键：退网 | 右键：切优先级）</eln.wpower.hint.enrolled>
-  <eln.wpower.hint.enroll>左键：接入 ELN 无线电网 · Shift+左键：批量接入整舱设备</eln.wpower.hint.enroll>
-  <eln.wpower.hint.notconsumer>不是可接入的用电设备</eln.wpower.hint.notconsumer>
-  <eln.wpower.msg.enrolled>已将该设备接入 ELN 无线集中供电</eln.wpower.msg.enrolled>
-  <eln.wpower.msg.unenrolled>已将该设备移出 ELN 无线集中供电</eln.wpower.msg.unenrolled>
-  <eln.wpower.msg.tierupdated>已切换该设备的供电优先级</eln.wpower.msg.tierupdated>
-  <eln.wpower.msg.roomenrolled>已将当前舱室 %1 台设备纳入 ELN 无线供电</eln.wpower.msg.roomenrolled>
-  <eln.wpower.msg.subenrolled>已将全船 %1 台设备纳入 ELN 无线供电（拔线后自动接管）</eln.wpower.msg.subenrolled>
-  <eln.wpower.msg.cleared>已清空 %1 台设备的 ELN 无线供电接入</eln.wpower.msg.cleared>
-  <eln.wpower.shedding>减载中</eln.wpower.shedding>
-  <eln.wpower.summary>无线电网: %1 台 | 总负载 %2 kW | 电压(关键/标准/低): %3</eln.wpower.summary>
-  <eln.wpower.enrollsub>一键接入全船设备</eln.wpower.enrollsub>
-  <eln.wpower.unenrollall>全部退网</eln.wpower.unenrollall>
+  <xe.wpower.tier.critical>关键</xe.wpower.tier.critical>
+  <xe.wpower.tier.standard>标准</xe.wpower.tier.standard>
+  <xe.wpower.tier.low>低优</xe.wpower.tier.low>
+  <xe.wpower.hint.enrolled>已接入 XE 无线供电 [%1]（左键：退网 | 右键：切优先级）</xe.wpower.hint.enrolled>
+  <xe.wpower.hint.enroll>左键：接入 XE 无线电网 · Shift+左键：批量接入整舱设备</xe.wpower.hint.enroll>
+  <xe.wpower.hint.notconsumer>不是可接入的用电设备</xe.wpower.hint.notconsumer>
+  <xe.wpower.msg.enrolled>已将该设备接入 XE 无线集中供电</xe.wpower.msg.enrolled>
+  <xe.wpower.msg.unenrolled>已将该设备移出 XE 无线集中供电</xe.wpower.msg.unenrolled>
+  <xe.wpower.msg.tierupdated>已切换该设备的供电优先级</xe.wpower.msg.tierupdated>
+  <xe.wpower.msg.roomenrolled>已将当前舱室 %1 台设备纳入 XE 无线供电</xe.wpower.msg.roomenrolled>
+  <xe.wpower.msg.subenrolled>已将全船 %1 台设备纳入 XE 无线供电（拔线后自动接管）</xe.wpower.msg.subenrolled>
+  <xe.wpower.msg.cleared>已清空 %1 台设备的 XE 无线供电接入</xe.wpower.msg.cleared>
+  <xe.wpower.shedding>减载中</xe.wpower.shedding>
+  <xe.wpower.summary>无线电网: %1 台 | 总负载 %2 kW | 电压(关键/标准/低): %3</xe.wpower.summary>
+  <xe.wpower.enrollsub>一键接入全船设备</xe.wpower.enrollsub>
+  <xe.wpower.unenrollall>全部退网</xe.wpower.unenrollall>
 
-  <eln.relocator.pack.ready>左键：打包拆下 %1</eln.relocator.pack.ready>
-  <eln.relocator.notempty>请先清空容器内所有物品后再打包</eln.relocator.notempty>
-  <eln.relocator.haswires>请先拔除该设备面板上的所有电线/信号线</eln.relocator.haswires>
-  <eln.relocator.outsidehull>必须在所属玩家潜艇的舱室墙面范围内安装</eln.relocator.outsidehull>
-  <eln.relocator.deploy.hint>%1 | 瞄准+左键: 安装上墙 | 右键: 翻转朝向</eln.relocator.deploy.hint>
-  <eln.relocator.deploy.invalid>%1（请走近并瞄准己方潜艇舱室内）</eln.relocator.deploy.invalid>
-  <eln.relocator.msg.packed>已打包 1 件舰载设施为便携箱</eln.relocator.msg.packed>
-  <eln.relocator.msg.deployed>已在墙面重新安装该舰载设施</eln.relocator.msg.deployed>
+  <xe.relocator.pack.ready>左键：打包拆下 %1</xe.relocator.pack.ready>
+  <xe.relocator.notempty>请先清空容器内所有物品后再打包</xe.relocator.notempty>
+  <xe.relocator.haswires>请先拔除该设备面板上的所有电线/信号线</xe.relocator.haswires>
+  <xe.relocator.outsidehull>必须在所属玩家潜艇的舱室墙面范围内安装</xe.relocator.outsidehull>
+  <xe.relocator.deploy.hint>%1 | 瞄准+左键: 安装上墙 | 右键: 翻转朝向</xe.relocator.deploy.hint>
+  <xe.relocator.deploy.invalid>%1（请走近并瞄准己方潜艇舱室内）</xe.relocator.deploy.invalid>
+  <xe.relocator.msg.packed>已打包 1 件舰载设施为便携箱</xe.relocator.msg.packed>
+  <xe.relocator.msg.deployed>已在墙面重新安装该舰载设施</xe.relocator.msg.deployed>
 
-  <eln.wpower.profile.normal>常规</eln.wpower.profile.normal>
-  <eln.wpower.profile.silent>静默</eln.wpower.profile.silent>
-  <eln.wpower.profile.combat>战备</eln.wpower.profile.combat>
-  <eln.wpower.profile.eco>应急</eln.wpower.profile.eco>
-  <eln.wpower.msg.profileupdated>已切换全船无线配电情景模式</eln.wpower.msg.profileupdated>
-  <eln.wpower.ema>5秒:%1 / 30秒:%2 kW</eln.wpower.ema>
-  <eln.powerhub.reserve>保留</eln.powerhub.reserve>
-  <eln.powerhub.chargecap>充限</eln.powerhub.chargecap>
-  <eln.display.fault.powershedding>无线电网减载/缺电</eln.display.fault.powershedding>
-  <eln.relocator.pack.vacuumready>Shift+左键：吸入 ME 网络并打包 %1</eln.relocator.pack.vacuumready>
-  <eln.relocator.nogridforvacuum>当前潜艇无在线 ME 网络，无法吸入柜内物品</eln.relocator.nogridforvacuum>
-  <eln.relocator.vacuumpartial>ME 网络空间或总线过滤已满，柜内仍有残留物品</eln.relocator.vacuumpartial>
-  <eln.relocator.msg.vacuumpacked>已将 %1 件物品吸入 ME 网络并打包设施</eln.relocator.msg.vacuumpacked>
+  <xe.wpower.profile.normal>常规</xe.wpower.profile.normal>
+  <xe.wpower.profile.silent>静默</xe.wpower.profile.silent>
+  <xe.wpower.profile.combat>战备</xe.wpower.profile.combat>
+  <xe.wpower.profile.eco>应急</xe.wpower.profile.eco>
+  <xe.wpower.msg.profileupdated>已切换全船无线配电情景模式</xe.wpower.msg.profileupdated>
+  <xe.wpower.ema>5秒:%1 / 30秒:%2 kW</xe.wpower.ema>
+  <xe.powerhub.reserve>保留</xe.powerhub.reserve>
+  <xe.powerhub.chargecap>充限</xe.powerhub.chargecap>
+  <xe.display.fault.powershedding>无线电网减载/缺电</xe.display.fault.powershedding>
+  <xe.relocator.pack.vacuumready>Shift+左键：吸入 ME 网络并打包 %1</xe.relocator.pack.vacuumready>
+  <xe.relocator.nogridforvacuum>当前潜艇无在线 ME 网络，无法吸入柜内物品</xe.relocator.nogridforvacuum>
+  <xe.relocator.vacuumpartial>ME 网络空间或总线过滤已满，柜内仍有残留物品</xe.relocator.vacuumpartial>
+  <xe.relocator.msg.vacuumpacked>已将 %1 件物品吸入 ME 网络并打包设施</xe.relocator.msg.vacuumpacked>
 
-  <eln.header.energy>能源:%1%% %2kW</eln.header.energy>
-  <eln.header.energyempty>能源:未插能量盘</eln.header.energyempty>
-  <eln.power.matrix>ELN 能源矩阵</eln.power.matrix>
-  <eln.power.trend.title>90秒 能源与发电趋势</eln.power.trend.title>
-  <eln.power.trend.legend>绿:电量%%  金:反应堆kW  青:无线负载kW  橙线:保留底线</eln.power.trend.legend>
-  <eln.power.trend.empty>正在采集电力趋势数据...</eln.power.trend.empty>
-  <eln.power.nohub>当前潜艇未安装 ELN 无线供能枢纽</eln.power.nohub>
-  <eln.power.nocontroller>当前潜艇未检测到在线 ELN 物流核心控制器</eln.power.nocontroller>
-  <eln.power.ups.active>UPS 运行中 (%1%%)</eln.power.ups.active>
-  <eln.power.ups.ready>UPS 就绪 (%1%%)</eln.power.ups.ready>
-  <eln.power.ups.none>UPS 未装电池</eln.power.ups.none>
-  <eln.power.filter.all>全部</eln.power.filter.all>
+  <xe.header.energy>能源:%1%% %2kW</xe.header.energy>
+  <xe.header.energyempty>能源:未插能量盘</xe.header.energyempty>
+  <xe.power.matrix>XE 能源矩阵</xe.power.matrix>
+  <xe.power.trend.title>90秒 能源与发电趋势</xe.power.trend.title>
+  <xe.power.trend.legend>绿:电量%%  金:反应堆kW  青:无线负载kW  橙线:保留底线</xe.power.trend.legend>
+  <xe.power.trend.empty>正在采集电力趋势数据...</xe.power.trend.empty>
+  <xe.power.nohub>当前潜艇未安装 XE 无线供能枢纽</xe.power.nohub>
+  <xe.power.nocontroller>当前潜艇未检测到在线 XE 物流核心控制器</xe.power.nocontroller>
+  <xe.power.ups.active>UPS 运行中 (%1%%)</xe.power.ups.active>
+  <xe.power.ups.ready>UPS 就绪 (%1%%)</xe.power.ups.ready>
+  <xe.power.ups.none>UPS 未装电池</xe.power.ups.none>
+  <xe.power.filter.all>全部</xe.power.filter.all>
 </infotexts>

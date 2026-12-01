@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ELN.Core;
+using XenoEnergistics.Core;
 
-namespace ELN.Network
+namespace XenoEnergistics.Network
 {
     /// <summary>
     /// Tracks dynamic bus-to-container links, enforces max targets and distance,
@@ -37,27 +37,27 @@ namespace ELN.Network
             ushort containerItemId,
             float distance,
             bool boundaryValid,
-            ElnLinkFailReason boundaryFailReason,
-            out ElnLinkFailReason reason,
+            XeLinkFailReason boundaryFailReason,
+            out XeLinkFailReason reason,
             bool ignoreLimits = false)
         {
             if (busId == 0 || containerItemId == 0 || busId == containerItemId)
             {
-                reason = ElnLinkFailReason.InvalidEntity;
+                reason = XeLinkFailReason.InvalidEntity;
                 return false;
             }
 
             if (!boundaryValid)
             {
-                reason = boundaryFailReason == ElnLinkFailReason.None
-                    ? ElnLinkFailReason.NotSameTeam
+                reason = boundaryFailReason == XeLinkFailReason.None
+                    ? XeLinkFailReason.NotSameTeam
                     : boundaryFailReason;
                 return false;
             }
 
             if (!ignoreLimits && distance > MaxLinkDistance)
             {
-                reason = ElnLinkFailReason.OutOfRange;
+                reason = XeLinkFailReason.OutOfRange;
                 return false;
             }
 
@@ -65,30 +65,30 @@ namespace ELN.Network
             {
                 if (list.Contains(containerItemId))
                 {
-                    reason = ElnLinkFailReason.AlreadyLinked;
+                    reason = XeLinkFailReason.AlreadyLinked;
                     return false;
                 }
 
                 if (!ignoreLimits && list.Count >= MaxTargetsPerBus)
                 {
-                    reason = ElnLinkFailReason.MaxTargetsReached;
+                    reason = XeLinkFailReason.MaxTargetsReached;
                     return false;
                 }
             }
 
-            reason = ElnLinkFailReason.None;
+            reason = XeLinkFailReason.None;
             return true;
         }
 
         public bool TryAddLink(
             ushort busId,
             ushort containerItemId,
-            out ElnLinkFailReason reason,
+            out XeLinkFailReason reason,
             bool ignoreLimits = false)
         {
             if (busId == 0 || containerItemId == 0 || busId == containerItemId)
             {
-                reason = ElnLinkFailReason.InvalidEntity;
+                reason = XeLinkFailReason.InvalidEntity;
                 return false;
             }
 
@@ -100,13 +100,13 @@ namespace ELN.Network
 
             if (targets.Contains(containerItemId))
             {
-                reason = ElnLinkFailReason.AlreadyLinked;
+                reason = XeLinkFailReason.AlreadyLinked;
                 return false;
             }
 
             if (!ignoreLimits && targets.Count >= MaxTargetsPerBus)
             {
-                reason = ElnLinkFailReason.MaxTargetsReached;
+                reason = XeLinkFailReason.MaxTargetsReached;
                 return false;
             }
 
@@ -124,7 +124,7 @@ namespace ELN.Network
                 buses.Sort();
             }
 
-            reason = ElnLinkFailReason.None;
+            reason = XeLinkFailReason.None;
             return true;
         }
 

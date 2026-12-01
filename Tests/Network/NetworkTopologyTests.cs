@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Barotrauma;
-using ELN.Core;
-using ELN.Network;
+using XenoEnergistics.Core;
+using XenoEnergistics.Network;
 using Xunit;
 
-namespace ELN.Tests.Network
+namespace XenoEnergistics.Tests.Network
 {
     public sealed class NetworkTopologyTests
     {
@@ -15,7 +15,7 @@ namespace ELN.Tests.Network
         private static SubBoundaryInfo NpcOutpost(int id = 3) => new(id, CharacterTeamType.FriendlyNPC, IsOutpost: true);
         private static SubBoundaryInfo EnemySub(int id = 4) => new(id, CharacterTeamType.Team2, IsOutpost: false);
 
-        private static ElnNodeInput MakeController(
+        private static XeNodeInput MakeController(
             ushort id,
             int maxBandwidth = 16,
             bool hasPower = true,
@@ -30,7 +30,7 @@ namespace ELN.Tests.Network
             Submarine = sub ?? PlayerSub()
         };
 
-        private static ElnNodeInput MakeBus(
+        private static XeNodeInput MakeBus(
             ushort id,
             bool hasPower = true,
             float condition = 100f,
@@ -43,7 +43,7 @@ namespace ELN.Tests.Network
             Submarine = sub ?? PlayerSub()
         };
 
-        private static ElnNodeInput MakeTerminal(
+        private static XeNodeInput MakeTerminal(
             ushort id,
             bool hasPower = true,
             float condition = 100f,
@@ -57,19 +57,19 @@ namespace ELN.Tests.Network
         };
 
         [Fact]
-        public void ElnDataPrefixFilter_AllowsOnlyElnDataAndRejectsPowerIn()
+        public void XeDataPrefixFilter_AllowsOnlyXeDataAndRejectsPowerIn()
         {
-            Assert.True(ElnNetworkService.IsElnDataConnectionName("eln_data_1"));
-            Assert.True(ElnNetworkService.IsElnDataConnectionName("eln_data_in"));
-            Assert.True(ElnNetworkService.IsElnDataConnectionName("eln_data_out"));
-            Assert.True(ElnNetworkService.IsElnDataConnectionName("ELN_DATA_BRIDGE"));
+            Assert.True(XeNetworkService.IsXeDataConnectionName("xe_data_1"));
+            Assert.True(XeNetworkService.IsXeDataConnectionName("xe_data_in"));
+            Assert.True(XeNetworkService.IsXeDataConnectionName("xe_data_out"));
+            Assert.True(XeNetworkService.IsXeDataConnectionName("XE_DATA_BRIDGE"));
 
-            Assert.False(ElnNetworkService.IsElnDataConnectionName("power_in"));
-            Assert.False(ElnNetworkService.IsElnDataConnectionName("power_out"));
-            Assert.False(ElnNetworkService.IsElnDataConnectionName("signal_in"));
-            Assert.False(ElnNetworkService.IsElnDataConnectionName("data_in"));
-            Assert.False(ElnNetworkService.IsElnDataConnectionName(""));
-            Assert.False(ElnNetworkService.IsElnDataConnectionName(null));
+            Assert.False(XeNetworkService.IsXeDataConnectionName("power_in"));
+            Assert.False(XeNetworkService.IsXeDataConnectionName("power_out"));
+            Assert.False(XeNetworkService.IsXeDataConnectionName("signal_in"));
+            Assert.False(XeNetworkService.IsXeDataConnectionName("data_in"));
+            Assert.False(XeNetworkService.IsXeDataConnectionName(""));
+            Assert.False(XeNetworkService.IsXeDataConnectionName(null));
         }
 
         [Fact]
@@ -86,12 +86,12 @@ namespace ELN.Tests.Network
             };
             var edges = new[]
             {
-                new ElnEdgeInput(10, 11),
-                new ElnEdgeInput(11, 12),
-                new ElnEdgeInput(20, 21)
+                new XeEdgeInput(10, 11),
+                new XeEdgeInput(11, 12),
+                new XeEdgeInput(20, 21)
             };
 
-            var result = ElnGridBuilder.Build(
+            var result = XeGridBuilder.Build(
                 nodes,
                 edges,
                 (team, a, b) => SubmarineBoundaryGuard.CanTraverseWire(team, a, b, areSubsConnected: true));
@@ -100,14 +100,14 @@ namespace ELN.Tests.Network
 
             var onlineGrid = result.GridByEntityId[11];
             Assert.Equal((ushort)10, onlineGrid.GridId);
-            Assert.Equal(ElnNetworkStatus.Online, onlineGrid.Status);
+            Assert.Equal(XeNetworkStatus.Online, onlineGrid.Status);
             Assert.Equal(3, onlineGrid.OnlineNodeCount);
             Assert.True(result.NodeStates[10].IsOnline);
             Assert.True(result.NodeStates[11].IsOnline);
             Assert.True(result.NodeStates[12].IsOnline);
 
             var offlineGrid = result.GridByEntityId[20];
-            Assert.Equal(ElnNetworkStatus.Offline, offlineGrid.Status);
+            Assert.Equal(XeNetworkStatus.Offline, offlineGrid.Status);
             Assert.Equal(0, offlineGrid.OnlineNodeCount);
             Assert.False(result.NodeStates[20].IsOnline);
             Assert.False(result.NodeStates[21].IsOnline);
@@ -125,18 +125,18 @@ namespace ELN.Tests.Network
             };
             var edges = new[]
             {
-                new ElnEdgeInput(1, 2),
-                new ElnEdgeInput(1, 3),
-                new ElnEdgeInput(1, 4)
+                new XeEdgeInput(1, 2),
+                new XeEdgeInput(1, 3),
+                new XeEdgeInput(1, 4)
             };
 
-            var result = ElnGridBuilder.Build(
+            var result = XeGridBuilder.Build(
                 nodes,
                 edges,
                 (team, a, b) => SubmarineBoundaryGuard.CanTraverseWire(team, a, b, areSubsConnected: true));
 
             var grid = result.GridById[1];
-            Assert.Equal(ElnNetworkStatus.Online, grid.Status);
+            Assert.Equal(XeNetworkStatus.Online, grid.Status);
             Assert.True(result.NodeStates[1].IsOnline);
             Assert.True(result.NodeStates[2].IsOnline);
             Assert.False(result.NodeStates[3].IsOnline);
@@ -152,12 +152,12 @@ namespace ELN.Tests.Network
                 MakeController(1, maxBandwidth: 8, hasPower: false, condition: 100f),
                 MakeBus(2)
             };
-            var unpoweredRes = ElnGridBuilder.Build(
+            var unpoweredRes = XeGridBuilder.Build(
                 unpoweredNodes,
-                new[] { new ElnEdgeInput(1, 2) },
+                new[] { new XeEdgeInput(1, 2) },
                 (team, a, b) => SubmarineBoundaryGuard.CanTraverseWire(team, a, b, true));
 
-            Assert.Equal(ElnNetworkStatus.NoPower, unpoweredRes.GridById[1].Status);
+            Assert.Equal(XeNetworkStatus.NoPower, unpoweredRes.GridById[1].Status);
             Assert.False(unpoweredRes.NodeStates[1].IsOnline);
             Assert.False(unpoweredRes.NodeStates[2].IsOnline);
 
@@ -166,12 +166,12 @@ namespace ELN.Tests.Network
                 MakeController(1, maxBandwidth: 8, hasPower: true, condition: 19.5f),
                 MakeBus(2)
             };
-            var brokenRes = ElnGridBuilder.Build(
+            var brokenRes = XeGridBuilder.Build(
                 brokenNodes,
-                new[] { new ElnEdgeInput(1, 2) },
+                new[] { new XeEdgeInput(1, 2) },
                 (team, a, b) => SubmarineBoundaryGuard.CanTraverseWire(team, a, b, true));
 
-            Assert.Equal(ElnNetworkStatus.Offline, brokenRes.GridById[1].Status);
+            Assert.Equal(XeNetworkStatus.Offline, brokenRes.GridById[1].Status);
             Assert.False(brokenRes.NodeStates[1].IsOnline);
             Assert.False(brokenRes.NodeStates[2].IsOnline);
         }
@@ -195,13 +195,13 @@ namespace ELN.Tests.Network
             };
             var edges = new[]
             {
-                new ElnEdgeInput(1, 20),
-                new ElnEdgeInput(1, 10),
-                new ElnEdgeInput(10, 30),
-                new ElnEdgeInput(20, 25)
+                new XeEdgeInput(1, 20),
+                new XeEdgeInput(1, 10),
+                new XeEdgeInput(10, 30),
+                new XeEdgeInput(20, 25)
             };
 
-            var result = ElnGridBuilder.Build(
+            var result = XeGridBuilder.Build(
                 nodes,
                 edges,
                 (team, a, b) => SubmarineBoundaryGuard.CanTraverseWire(team, a, b, true));
@@ -232,13 +232,13 @@ namespace ELN.Tests.Network
             };
             var edges = new[]
             {
-                new ElnEdgeInput(1, 2),
-                new ElnEdgeInput(2, 50),
-                new ElnEdgeInput(50, 5),
-                new ElnEdgeInput(5, 99)
+                new XeEdgeInput(1, 2),
+                new XeEdgeInput(2, 50),
+                new XeEdgeInput(50, 5),
+                new XeEdgeInput(5, 99)
             };
 
-            var result = ElnGridBuilder.Build(
+            var result = XeGridBuilder.Build(
                 nodes,
                 edges,
                 (team, a, b) => SubmarineBoundaryGuard.CanTraverseWire(team, a, b, true));
@@ -266,18 +266,18 @@ namespace ELN.Tests.Network
             // Docked same-team shuttle allowed; undocked rejected
             Assert.True(SubmarineBoundaryGuard.CanLinkEntities(mainSub, shuttle, areSubsConnected: true, out _));
             Assert.False(SubmarineBoundaryGuard.CanLinkEntities(mainSub, shuttle, areSubsConnected: false, out var undockedReason));
-            Assert.Equal(ElnLinkFailReason.NotSameTeam, undockedReason);
+            Assert.Equal(XeLinkFailReason.NotSameTeam, undockedReason);
 
             // Player-owned outpost allowed when docked
             Assert.True(SubmarineBoundaryGuard.CanLinkEntities(mainSub, playerOutpost, areSubsConnected: true, out _));
 
             // NPC outpost blocked even when docked
             Assert.False(SubmarineBoundaryGuard.CanLinkEntities(mainSub, npcOutpost, areSubsConnected: true, out var npcReason));
-            Assert.Equal(ElnLinkFailReason.OutpostProtected, npcReason);
+            Assert.Equal(XeLinkFailReason.OutpostProtected, npcReason);
 
             // Enemy submarine blocked even when docked
             Assert.False(SubmarineBoundaryGuard.CanLinkEntities(mainSub, enemySub, areSubsConnected: true, out var enemyReason));
-            Assert.Equal(ElnLinkFailReason.NotSameTeam, enemyReason);
+            Assert.Equal(XeLinkFailReason.NotSameTeam, enemyReason);
         }
 
         [Fact]
@@ -297,12 +297,12 @@ namespace ELN.Tests.Network
             };
             var edges = new[]
             {
-                new ElnEdgeInput(1, 2),
-                new ElnEdgeInput(1, 3),
-                new ElnEdgeInput(1, 4)
+                new XeEdgeInput(1, 2),
+                new XeEdgeInput(1, 3),
+                new XeEdgeInput(1, 4)
             };
 
-            var result = ElnGridBuilder.Build(
+            var result = XeGridBuilder.Build(
                 nodes,
                 edges,
                 (team, a, b) =>
@@ -331,23 +331,23 @@ namespace ELN.Tests.Network
             var journal = new DynamicLinkJournal(maxLinkDistance: 500f, maxTargetsPerBus: 4);
 
             // Distance boundary
-            Assert.False(journal.CanAddLink(10, 100, 500.1f, true, ElnLinkFailReason.None, out var rangeReason));
-            Assert.Equal(ElnLinkFailReason.OutOfRange, rangeReason);
+            Assert.False(journal.CanAddLink(10, 100, 500.1f, true, XeLinkFailReason.None, out var rangeReason));
+            Assert.Equal(XeLinkFailReason.OutOfRange, rangeReason);
 
             // Add up to 4 targets
             for (ushort c = 101; c <= 104; c++)
             {
-                Assert.True(journal.CanAddLink(10, c, 200f, true, ElnLinkFailReason.None, out _));
+                Assert.True(journal.CanAddLink(10, c, 200f, true, XeLinkFailReason.None, out _));
                 Assert.True(journal.TryAddLink(10, c, out _));
             }
 
             // Duplicate check
-            Assert.False(journal.CanAddLink(10, 102, 200f, true, ElnLinkFailReason.None, out var dupReason));
-            Assert.Equal(ElnLinkFailReason.AlreadyLinked, dupReason);
+            Assert.False(journal.CanAddLink(10, 102, 200f, true, XeLinkFailReason.None, out var dupReason));
+            Assert.Equal(XeLinkFailReason.AlreadyLinked, dupReason);
 
             // 5th target rejected
-            Assert.False(journal.CanAddLink(10, 105, 200f, true, ElnLinkFailReason.None, out var maxReason));
-            Assert.Equal(ElnLinkFailReason.MaxTargetsReached, maxReason);
+            Assert.False(journal.CanAddLink(10, 105, 200f, true, XeLinkFailReason.None, out var maxReason));
+            Assert.Equal(XeLinkFailReason.MaxTargetsReached, maxReason);
 
             // Unlink & re-add
             Assert.True(journal.TryRemoveLink(10, 102));
@@ -364,7 +364,7 @@ namespace ELN.Tests.Network
         [Fact]
         public void NetworkService_CoalescesTopologyDirty_IntoSingleEndOfTickFlush()
         {
-            var service = new ElnNetworkService();
+            var service = new XeNetworkService();
             int flushCount = 0;
 
             // Hydrate once to establish baseline
@@ -394,9 +394,9 @@ namespace ELN.Tests.Network
                 MakeTerminal(10, hasPower: false, condition: 0f, sub: PlayerSub(1))
             };
 
-            var result = ElnGridBuilder.Build(
+            var result = XeGridBuilder.Build(
                 nodes,
-                Array.Empty<ElnEdgeInput>(),
+                Array.Empty<XeEdgeInput>(),
                 (team, a, b) => SubmarineBoundaryGuard.CanTraverseWire(team, a, b, areSubsConnected: true),
                 linkJournal: null,
                 getContainerSlots: static id => id == 101 ? (2, 12) : (0, 8),
@@ -405,7 +405,7 @@ namespace ELN.Tests.Network
 
             Assert.Single(result.Grids);
             var grid = result.GridByEntityId[10];
-            Assert.Equal(ElnNetworkStatus.Online, grid.Status);
+            Assert.Equal(XeNetworkStatus.Online, grid.Status);
             Assert.True(grid.IsDebugGrid);
             Assert.Equal(new ushort[] { 101, 102 }, grid.LinkedContainerIds);
             Assert.Equal(2, grid.LinkedCabinetCount);
@@ -427,16 +427,16 @@ namespace ELN.Tests.Network
                 MakeTerminal(10, hasPower: false, condition: 0f, sub: PlayerSub(1))
             };
 
-            var result = ElnGridBuilder.Build(
+            var result = XeGridBuilder.Build(
                 nodes,
-                Array.Empty<ElnEdgeInput>(),
+                Array.Empty<XeEdgeInput>(),
                 (team, a, b) => SubmarineBoundaryGuard.CanTraverseWire(team, a, b, areSubsConnected: true),
                 debugUnconditional: false,
                 getDebugAutoContainers: static _ => new ushort[] { 101, 102 });
 
             Assert.Single(result.Grids);
             var grid = result.GridByEntityId[10];
-            Assert.Equal(ElnNetworkStatus.Offline, grid.Status);
+            Assert.Equal(XeNetworkStatus.Offline, grid.Status);
             Assert.False(grid.IsDebugGrid);
             Assert.Empty(grid.LinkedContainerIds);
             Assert.False(result.NodeStates[10].IsOnline);
@@ -447,18 +447,18 @@ namespace ELN.Tests.Network
         {
             var journal = new DynamicLinkJournal(maxLinkDistance: 500f, maxTargetsPerBus: 4);
 
-            Assert.False(journal.CanAddLink(10, 101, 9999f, true, ElnLinkFailReason.None, out var rangeReason, ignoreLimits: false));
-            Assert.Equal(ElnLinkFailReason.OutOfRange, rangeReason);
+            Assert.False(journal.CanAddLink(10, 101, 9999f, true, XeLinkFailReason.None, out var rangeReason, ignoreLimits: false));
+            Assert.Equal(XeLinkFailReason.OutOfRange, rangeReason);
 
             for (ushort c = 101; c <= 106; c++)
             {
-                Assert.True(journal.CanAddLink(10, c, 9999f, true, ElnLinkFailReason.None, out _, ignoreLimits: true));
+                Assert.True(journal.CanAddLink(10, c, 9999f, true, XeLinkFailReason.None, out _, ignoreLimits: true));
                 Assert.True(journal.TryAddLink(10, c, out _, ignoreLimits: true));
             }
 
             Assert.Equal(6, journal.GetLinkedContainers(10).Count);
-            Assert.False(journal.CanAddLink(10, 107, 100f, true, ElnLinkFailReason.None, out var maxReason, ignoreLimits: false));
-            Assert.Equal(ElnLinkFailReason.MaxTargetsReached, maxReason);
+            Assert.False(journal.CanAddLink(10, 107, 100f, true, XeLinkFailReason.None, out var maxReason, ignoreLimits: false));
+            Assert.Equal(XeLinkFailReason.MaxTargetsReached, maxReason);
         }
 
         [Fact]
@@ -472,9 +472,9 @@ namespace ELN.Tests.Network
             Assert.False(SubmarineBoundaryGuard.CanLinkEntities(mainSub, enemySub, areSubsConnected: false, out _, bypassBoundary: false));
 
             Assert.True(SubmarineBoundaryGuard.CanLinkEntities(mainSub, npcOutpost, areSubsConnected: false, out var r1, bypassBoundary: true));
-            Assert.Equal(ElnLinkFailReason.None, r1);
+            Assert.Equal(XeLinkFailReason.None, r1);
             Assert.True(SubmarineBoundaryGuard.CanLinkEntities(mainSub, enemySub, areSubsConnected: false, out var r2, bypassBoundary: true));
-            Assert.Equal(ElnLinkFailReason.None, r2);
+            Assert.Equal(XeLinkFailReason.None, r2);
         }
     }
 }

@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>XenoEnergistics.Client</AssemblyName>
+    <RootNamespace>XenoEnergistics</RootNamespace>
+    <Version>0.1.0</Version>
+    <Company>XenoEnergistics</Company>
+    <DefineConstants>$(DefineConstants);CLIENT</DefineConstants>
+    <BarotraumaDir Condition="'$(BarotraumaDir)' == '' and '$(BAROTRAUMA_DIR)' != ''">$(BAROTRAUMA_DIR)</BarotraumaDir>
+    <BarotraumaDir Condition="'$(BarotraumaDir)' == '' and Exists('$(MSBuildThisFileDirectory)..\..\..\BarotraumaCore.dll')">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\..'))</BarotraumaDir>
+    <BarotraumaDir Condition="'$(BarotraumaDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Barotrauma</BarotraumaDir>
+    <OutputPath>..\bin\Client\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="GameVersion" Value="1.15.33.2" />
+  </ItemGroup>
+
+  <Import Project="..\SharedSource\XenoEnergistics.Shared.projitems" Label="Shared" />
+
+  <ItemGroup>
+    <Reference Include="Barotrauma">
+      <HintPath>$(BarotraumaDir)\Barotrauma.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="BarotraumaCore">
+      <HintPath>$(BarotraumaDir)\BarotraumaCore.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(BarotraumaDir)\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="MonoGame.Framework.Windows.NetStandard">
+      <HintPath>$(BarotraumaDir)\MonoGame.Framework.Windows.NetStandard.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="XNATypes">
+      <HintPath>$(BarotraumaDir)\XNATypes.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Farseer.NetStandard">
+      <HintPath>$(BarotraumaDir)\Farseer.NetStandard.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Lidgren.NetStandard">
+      <HintPath>$(BarotraumaDir)\Lidgren.NetStandard.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="System.Collections.Immutable">
+      <HintPath>$(BarotraumaDir)\System.Collections.Immutable.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

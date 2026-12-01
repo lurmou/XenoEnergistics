@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ELN.Core;
+using XenoEnergistics.Core;
 
-namespace ELN.Storage
+namespace XenoEnergistics.Storage
 {
     public readonly struct ExtractCandidate<TItem>
     {

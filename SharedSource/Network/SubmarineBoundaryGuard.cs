@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using Barotrauma;
 using Barotrauma.Items.Components;
-using ELN.Core;
+using XenoEnergistics.Core;
 using Microsoft.Xna.Framework;
 
-namespace ELN.Network
+namespace XenoEnergistics.Network
 {
     public readonly record struct SubBoundaryInfo(
         int SubId,
@@ -54,18 +54,18 @@ namespace ELN.Network
             SubBoundaryInfo? busSub,
             SubBoundaryInfo? targetSub,
             bool areSubsConnected,
-            out ElnLinkFailReason reason,
+            out XeLinkFailReason reason,
             bool bypassBoundary = false)
         {
             if (bypassBoundary)
             {
-                reason = ElnLinkFailReason.None;
+                reason = XeLinkFailReason.None;
                 return true;
             }
 
             if (busSub == null || targetSub == null)
             {
-                reason = ElnLinkFailReason.InvalidEntity;
+                reason = XeLinkFailReason.InvalidEntity;
                 return false;
             }
 
@@ -74,23 +74,23 @@ namespace ELN.Network
 
             if (target.IsOutpost && target.TeamId != bus.TeamId)
             {
-                reason = ElnLinkFailReason.OutpostProtected;
+                reason = XeLinkFailReason.OutpostProtected;
                 return false;
             }
 
             if (bus.TeamId == CharacterTeamType.None || target.TeamId != bus.TeamId)
             {
-                reason = ElnLinkFailReason.NotSameTeam;
+                reason = XeLinkFailReason.NotSameTeam;
                 return false;
             }
 
             if (bus.SubId != target.SubId && !areSubsConnected)
             {
-                reason = ElnLinkFailReason.NotSameTeam;
+                reason = XeLinkFailReason.NotSameTeam;
                 return false;
             }
 
-            reason = ElnLinkFailReason.None;
+            reason = XeLinkFailReason.None;
             return true;
         }
 
@@ -110,17 +110,17 @@ namespace ELN.Network
                 AreSubmarinesConnected(fromSub, toSub));
         }
 
-        public bool CanLink(Item? busItem, Item? targetItem, out ElnLinkFailReason reason)
+        public bool CanLink(Item? busItem, Item? targetItem, out XeLinkFailReason reason)
         {
             if (busItem == null || busItem.Removed || targetItem == null || targetItem.Removed)
             {
-                reason = ElnLinkFailReason.InvalidEntity;
+                reason = XeLinkFailReason.InvalidEntity;
                 return false;
             }
 
-            if (ElnDebugMode.Enabled)
+            if (XeDebugMode.Enabled)
             {
-                reason = ElnLinkFailReason.None;
+                reason = XeLinkFailReason.None;
                 return true;
             }
 
@@ -141,12 +141,12 @@ namespace ELN.Network
             {
                 return false;
             }
-            if (item.GetComponent<ElnTerminalComponent>()?.IsWireless == true &&
+            if (item.GetComponent<XeTerminalComponent>()?.IsWireless == true &&
                 ReferenceEquals(item.GetRootInventoryOwner(), character))
             {
                 return true;
             }
-            if (ElnDebugMode.Enabled)
+            if (XeDebugMode.Enabled)
             {
                 return true;
             }

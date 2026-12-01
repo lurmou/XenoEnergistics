@@ -2,11 +2,11 @@
 using System;
 using System.Collections.Generic;
 using Barotrauma;
-using ELN.Automation;
-using ELN.Core;
-using ELN.Protocol;
+using XenoEnergistics.Automation;
+using XenoEnergistics.Core;
+using XenoEnergistics.Protocol;
 
-namespace ELN.UI
+namespace XenoEnergistics.UI
 {
     public enum TerminalStatusFilter
     {
@@ -42,14 +42,14 @@ namespace ELN.UI
         PowerCore = 3
     }
 
-    public readonly struct ElnTerminalGridItem
+    public readonly struct XeTerminalGridItem
     {
-        public ElnAggregatedEntry Entry { get; }
+        public XeAggregatedEntry Entry { get; }
         public bool IsCraftable { get; }
         public bool IsPinned { get; }
         public bool IsInProgress { get; }
 
-        public ElnTerminalGridItem(ElnAggregatedEntry entry, bool isCraftable, bool isPinned, bool isInProgress)
+        public XeTerminalGridItem(XeAggregatedEntry entry, bool isCraftable, bool isPinned, bool isInProgress)
         {
             Entry = entry;
             IsCraftable = isCraftable;
@@ -59,14 +59,14 @@ namespace ELN.UI
     }
 
     /// <summary>
-    /// Client-side state and filter/sort view model for the ELN Terminal UI.
+    /// Client-side state and filter/sort view model for the XE Terminal UI.
     /// Updated from local services in singleplayer/server authority, or from ClientMessenger in multiplayer.
     /// </summary>
     public sealed class TerminalViewModel
     {
         public static TerminalViewModel Instance { get; } = new TerminalViewModel();
 
-        private readonly Dictionary<ElnItemKey, ElnAggregatedEntry> entries = new Dictionary<ElnItemKey, ElnAggregatedEntry>();
+        private readonly Dictionary<XeItemKey, XeAggregatedEntry> entries = new Dictionary<XeItemKey, XeAggregatedEntry>();
         private readonly Dictionary<Identifier, string> cachedDisplayNames = new Dictionary<Identifier, string>();
         private readonly HashSet<Identifier> activeCraftingTargets = new HashSet<Identifier>();
         private readonly HashSet<Identifier> recentPinnedTargets = new HashSet<Identifier>();
@@ -75,7 +75,7 @@ namespace ELN.UI
         private readonly HashSet<Identifier> craftableTargets = new HashSet<Identifier>();
 
         public ushort ActiveTerminalId { get; private set; }
-        public ElnNetGridHeader Header { get; private set; }
+        public XeNetGridHeader Header { get; private set; }
         public int Version { get; private set; }
         public int HeaderVersion { get; private set; }
         public int AutomationHudVersion { get; private set; }
@@ -159,7 +159,7 @@ namespace ELN.UI
             return added;
         }
 
-        public void ApplyAutomationHud(ElnNetAutomationStateSync state)
+        public void ApplyAutomationHud(XeNetAutomationStateSync state)
         {
             if (ActiveTerminalId != 0 && state.TerminalId != ActiveTerminalId)
             {
@@ -175,7 +175,7 @@ namespace ELN.UI
             {
                 for (int i = 0; i < state.Jobs.Length; i++)
                 {
-                    if (state.Jobs[i].Kind == ElnJobKind.Craft && !state.Jobs[i].TargetIdentifier.IsEmpty)
+                    if (state.Jobs[i].Kind == XeJobKind.Craft && !state.Jobs[i].TargetIdentifier.IsEmpty)
                     {
                         nextActiveTargets.Add(state.Jobs[i].TargetIdentifier);
                     }
@@ -199,7 +199,7 @@ namespace ELN.UI
                 for (int i = 0; i < state.Machines.Length; i++)
                 {
                     var m = state.Machines[i];
-                    if (m.Kind == ElnMachineKind.VanillaDeconstructor || !m.HasPower) { continue; }
+                    if (m.Kind == XeMachineKind.VanillaDeconstructor || !m.HasPower) { continue; }
                     if (string.IsNullOrWhiteSpace(m.SupportedFabricators)) { continue; }
                     var parts = m.SupportedFabricators.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                     for (int p = 0; p < parts.Length; p++)
@@ -233,19 +233,19 @@ namespace ELN.UI
             craftableTargets.Clear();
             if (supportedFabricatorIds.Count == 0) { return; }
 
-            var specs = ElnRecipeCatalog.GetAllSpecs();
+            var specs = XeRecipeCatalog.GetAllSpecs();
             for (int i = 0; i < specs.Count; i++)
             {
                 var spec = specs[i];
                 if (spec.HideForNonTraitors || spec.RequiredMoney > 0 || spec.TargetIdentifier.IsEmpty) { continue; }
-                if (!ElnCraftingPlanner.IsRecipeSupported(spec, supportedFabricatorIds)) { continue; }
+                if (!XeCraftingPlanner.IsRecipeSupported(spec, supportedFabricatorIds)) { continue; }
                 if (!ItemPrefab.Prefabs.TryGet(spec.TargetIdentifier, out var prefab) || prefab == null) { continue; }
                 if (spec.RequiresRecipe && !VanillaFabricatorAdapter.AnyCrewHasRecipe(Character.Controlled, prefab)) { continue; }
                 craftableTargets.Add(spec.TargetIdentifier);
             }
         }
 
-        public void ApplySnapshot(ElnNetTerminalSnapshot snapshot)
+        public void ApplySnapshot(XeNetTerminalSnapshot snapshot)
         {
             if (ActiveTerminalId != 0 && snapshot.TerminalId != ActiveTerminalId)
             {
@@ -265,8 +265,8 @@ namespace ELN.UI
                     {
                         continue;
                     }
-                    var key = new ElnItemKey(raw.Identifier, raw.Quality);
-                    entries[key] = new ElnAggregatedEntry(key, raw.UsableCount, raw.DegradedCount, raw.MaxStackSize);
+                    var key = new XeItemKey(raw.Identifier, raw.Quality);
+                    entries[key] = new XeAggregatedEntry(key, raw.UsableCount, raw.DegradedCount, raw.MaxStackSize);
                 }
             }
 
@@ -274,7 +274,7 @@ namespace ELN.UI
             HeaderVersion++;
         }
 
-        public void ApplyDelta(ElnNetTerminalDelta delta)
+        public void ApplyDelta(XeNetTerminalDelta delta)
         {
             if (ActiveTerminalId != 0 && delta.TerminalId != ActiveTerminalId)
             {
@@ -296,14 +296,14 @@ namespace ELN.UI
                 for (int i = 0; i < delta.Upserted.Length; i++)
                 {
                     var raw = delta.Upserted[i];
-                    var key = new ElnItemKey(raw.Identifier, raw.Quality);
+                    var key = new XeItemKey(raw.Identifier, raw.Quality);
                     if (raw.UsableCount + raw.DegradedCount <= 0)
                     {
                         entries.Remove(key);
                     }
                     else
                     {
-                        entries[key] = new ElnAggregatedEntry(key, raw.UsableCount, raw.DegradedCount, raw.MaxStackSize);
+                        entries[key] = new XeAggregatedEntry(key, raw.UsableCount, raw.DegradedCount, raw.MaxStackSize);
                     }
                 }
             }
@@ -312,7 +312,7 @@ namespace ELN.UI
             HeaderVersion++;
         }
 
-        public void ApplyGridStatus(ElnNetGridHeader header)
+        public void ApplyGridStatus(XeNetGridHeader header)
         {
             if (ActiveTerminalId == 0)
             {
@@ -333,25 +333,25 @@ namespace ELN.UI
                 return;
             }
 
-            var net = ElnServices.Network;
-            var storage = ElnServices.Storage;
+            var net = XeServices.Network;
+            var storage = XeServices.Storage;
             if (net == null || storage == null)
             {
                 return;
             }
 
-            bool isWireless = (Entity.FindEntityByID(terminalId) as Item)?.GetComponent<Barotrauma.Items.Components.ElnTerminalComponent>()?.IsWireless == true;
+            bool isWireless = (Entity.FindEntityByID(terminalId) as Item)?.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>()?.IsWireless == true;
             var grid = net.ResolveGridForTerminal(terminalId, Character.Controlled);
             if (grid == null || !grid.IsOnline)
             {
                 bool coldStart = !isWireless;
-                var targetStatus = grid != null ? grid.Status : (isWireless ? ElnNetworkStatus.OutOfRange : ElnNetworkStatus.Offline);
+                var targetStatus = grid != null ? grid.Status : (isWireless ? XeNetworkStatus.OutOfRange : XeNetworkStatus.Offline);
                 ushort gridId = grid?.GridId ?? 0;
                 var coldEntries = coldStart
                     ? storage.GetEmergencyColdStartEntries(terminalId)
-                    : Array.Empty<ElnAggregatedEntry>();
+                    : Array.Empty<XeAggregatedEntry>();
 
-                var coldHeader = new ElnNetGridHeader
+                var coldHeader = new XeNetGridHeader
                 {
                     GridId = gridId,
                     Status = targetStatus,
@@ -363,7 +363,7 @@ namespace ELN.UI
                     MountedCellCount = 0,
                     UsedBytes = 0,
                     TotalBytes = 0,
-                    IsDebugMode = (grid?.IsDebugGrid ?? false) || ElnDebugMode.Enabled,
+                    IsDebugMode = (grid?.IsDebugGrid ?? false) || XeDebugMode.Enabled,
                     IsWireless = isWireless,
                     IsEmergencyColdStart = coldStart
                 };
@@ -382,7 +382,7 @@ namespace ELN.UI
                         var e = coldEntries[i];
                         if (e.TotalCount > 0)
                         {
-                            entries[e.Key] = new ElnAggregatedEntry(e.Key, e.UsableCount, e.DegradedCount, e.MaxStackSize);
+                            entries[e.Key] = new XeAggregatedEntry(e.Key, e.UsableCount, e.DegradedCount, e.MaxStackSize);
                         }
                     }
                     Version++;
@@ -391,7 +391,7 @@ namespace ELN.UI
             }
 
             var capacity = storage.GetGridCapacity(grid.GridId);
-            var newHeader = new ElnNetGridHeader
+            var newHeader = new XeNetGridHeader
             {
                 GridId = grid.GridId,
                 Status = grid.Status,
@@ -403,7 +403,7 @@ namespace ELN.UI
                 MountedCellCount = capacity.MountedCellCount,
                 UsedBytes = capacity.UsedBytes,
                 TotalBytes = capacity.TotalBytes,
-                IsDebugMode = grid.IsDebugGrid || ElnDebugMode.Enabled,
+                IsDebugMode = grid.IsDebugGrid || XeDebugMode.Enabled,
                 IsWireless = isWireless
             };
 
@@ -422,14 +422,14 @@ namespace ELN.UI
                     var e = list[i];
                     if (e.TotalCount > 0)
                     {
-                        entries[e.Key] = new ElnAggregatedEntry(e.Key, e.UsableCount, e.DegradedCount, e.MaxStackSize);
+                        entries[e.Key] = new XeAggregatedEntry(e.Key, e.UsableCount, e.DegradedCount, e.MaxStackSize);
                     }
                 }
                 Version++;
             }
         }
 
-        private bool HasEntryDiff(IReadOnlyList<ElnAggregatedEntry> list)
+        private bool HasEntryDiff(IReadOnlyList<XeAggregatedEntry> list)
         {
             int nonEmptyCount = 0;
             for (int i = 0; i < list.Count; i++)
@@ -451,7 +451,7 @@ namespace ELN.UI
                 return nonEmptyCount != entries.Count;
             }
 
-        private static bool HeadersEqual(ElnNetGridHeader a, ElnNetGridHeader b)
+        private static bool HeadersEqual(XeNetGridHeader a, XeNetGridHeader b)
         {
             return a.GridId == b.GridId &&
                    a.Status == b.Status &&
@@ -468,7 +468,7 @@ namespace ELN.UI
                    a.IsEmergencyColdStart == b.IsEmergencyColdStart;
         }
 
-        public void SetFeedback(ushort entityId, ElnCommandResult result)
+        public void SetFeedback(ushort entityId, XeCommandResult result)
         {
             if (ActiveTerminalId != 0 && entityId != ActiveTerminalId)
             {
@@ -497,10 +497,10 @@ namespace ELN.UI
             }
         }
 
-        public static string FormatFeedback(ElnCommandResult result)
+        public static string FormatFeedback(XeCommandResult result)
         {
             string key = string.IsNullOrEmpty(result.MessageKey)
-                ? (result.Success ? "eln.msg.ok" : $"eln.result.{result.Code.ToString().ToLowerInvariant()}")
+                ? (result.Success ? "xe.msg.ok" : $"xe.result.{result.Code.ToString().ToLowerInvariant()}")
                 : result.MessageKey;
 
             string localized = result.MovedCount > 0
@@ -514,9 +514,9 @@ namespace ELN.UI
             return localized;
         }
 
-        public void GetFilteredEntries(List<ElnAggregatedEntry> destination)
+        public void GetFilteredEntries(List<XeAggregatedEntry> destination)
         {
-            var gridBuffer = new List<ElnTerminalGridItem>();
+            var gridBuffer = new List<XeTerminalGridItem>();
             GetFilteredGridItems(gridBuffer, freezeLayout: false);
             destination.Clear();
             for (int i = 0; i < gridBuffer.Count; i++)
@@ -528,11 +528,11 @@ namespace ELN.UI
             }
         }
 
-        public void GetFilteredGridItems(List<ElnTerminalGridItem> destination, bool freezeLayout = false)
+        public void GetFilteredGridItems(List<XeTerminalGridItem> destination, bool freezeLayout = false)
         {
             if (freezeLayout && destination.Count > 0)
             {
-                var seenKeys = new HashSet<ElnItemKey>(destination.Count);
+                var seenKeys = new HashSet<XeItemKey>(destination.Count);
                 for (int i = 0; i < destination.Count; i++)
                 {
                     var cur = destination[i];
@@ -540,15 +540,15 @@ namespace ELN.UI
                     seenKeys.Add(key);
                     var updatedEntry = entries.TryGetValue(key, out var live)
                         ? live
-                        : new ElnAggregatedEntry(key, 0, 0, cur.Entry.MaxStackSize);
+                        : new XeAggregatedEntry(key, 0, 0, cur.Entry.MaxStackSize);
                     bool craftable = craftableTargets.Contains(key.Identifier);
                     bool inProgress = activeCraftingTargets.Contains(key.Identifier);
                     bool pinned = inProgress || recentPinnedTargets.Contains(key.Identifier) || manuallyPinnedItems.Contains(key.Identifier);
-                    destination[i] = new ElnTerminalGridItem(updatedEntry, craftable, pinned, inProgress);
+                    destination[i] = new XeTerminalGridItem(updatedEntry, craftable, pinned, inProgress);
                 }
 
                 // Append any newly matching items while holding Shift without moving existing slots
-                var candidates = new List<ElnTerminalGridItem>();
+                var candidates = new List<XeTerminalGridItem>();
                 BuildNormalGridItems(candidates);
                 for (int i = 0; i < candidates.Count; i++)
                 {
@@ -564,7 +564,7 @@ namespace ELN.UI
             BuildNormalGridItems(destination);
         }
 
-        private void BuildNormalGridItems(List<ElnTerminalGridItem> destination)
+        private void BuildNormalGridItems(List<XeTerminalGridItem> destination)
         {
             string query = SearchQuery?.Trim() ?? string.Empty;
             var representedIds = new HashSet<Identifier>();
@@ -600,7 +600,7 @@ namespace ELN.UI
                         {
                             ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out ItemPrefab? pinPrefab);
                             string pinName = GetLocalizedName(entry.Key.Identifier, pinPrefab);
-                            if (!ElnSearchMatcher.Matches(query, pinName, entry.Key.Identifier.Value, pinPrefab?.Description?.Value, pinPrefab?.Tags))
+                            if (!XeSearchMatcher.Matches(query, pinName, entry.Key.Identifier.Value, pinPrefab?.Description?.Value, pinPrefab?.Tags))
                             {
                                 continue;
                             }
@@ -631,7 +631,7 @@ namespace ELN.UI
                         if (query.Length > 0)
                         {
                             string displayName = GetLocalizedName(entry.Key.Identifier, prefab);
-                            if (!ElnSearchMatcher.Matches(query, displayName, entry.Key.Identifier.Value, prefab?.Description?.Value, prefab?.Tags))
+                            if (!XeSearchMatcher.Matches(query, displayName, entry.Key.Identifier.Value, prefab?.Description?.Value, prefab?.Tags))
                             {
                                 continue;
                             }
@@ -639,7 +639,7 @@ namespace ELN.UI
                     }
                 }
 
-                destination.Add(new ElnTerminalGridItem(entry, isCraftable, isPinned, inProgress));
+                destination.Add(new XeTerminalGridItem(entry, isCraftable, isPinned, inProgress));
             }
 
             // Include pinned active/recent/manual targets even if current stored count is 0
@@ -653,16 +653,16 @@ namespace ELN.UI
                 if (query.Length > 0 && !activeCraftingTargets.Contains(pinnedId) && !recentPinnedTargets.Contains(pinnedId))
                 {
                     string displayName = GetLocalizedName(pinnedId, prefab);
-                    if (!ElnSearchMatcher.Matches(query, displayName, pinnedId.Value, prefab?.Description?.Value, prefab?.Tags))
+                    if (!XeSearchMatcher.Matches(query, displayName, pinnedId.Value, prefab?.Description?.Value, prefab?.Tags))
                     {
                         continue;
                     }
                 }
                 int maxStack = prefab?.MaxStackSize ?? 1;
-                var zeroEntry = new ElnAggregatedEntry(new ElnItemKey(pinnedId, 0), 0, 0, maxStack);
+                var zeroEntry = new XeAggregatedEntry(new XeItemKey(pinnedId, 0), 0, 0, maxStack);
                 bool isCraftable = craftableTargets.Contains(pinnedId);
                 bool inProgress = activeCraftingTargets.Contains(pinnedId);
-                destination.Add(new ElnTerminalGridItem(zeroEntry, isCraftable, isPinned: true, inProgress));
+                destination.Add(new XeTerminalGridItem(zeroEntry, isCraftable, isPinned: true, inProgress));
                 representedIds.Add(pinnedId);
             }
 
@@ -686,14 +686,14 @@ namespace ELN.UI
                     if (query.Length > 0)
                     {
                         string displayName = GetLocalizedName(craftId, prefab);
-                        if (!ElnSearchMatcher.Matches(query, displayName, craftId.Value, prefab.Description?.Value, prefab.Tags))
+                        if (!XeSearchMatcher.Matches(query, displayName, craftId.Value, prefab.Description?.Value, prefab.Tags))
                         {
                             continue;
                         }
                     }
 
-                    var zeroEntry = new ElnAggregatedEntry(new ElnItemKey(craftId, 0), 0, 0, prefab.MaxStackSize);
-                    destination.Add(new ElnTerminalGridItem(zeroEntry, isCraftable: true, isPinned: false, isInProgress: false));
+                    var zeroEntry = new XeAggregatedEntry(new XeItemKey(craftId, 0), 0, 0, prefab.MaxStackSize);
+                    destination.Add(new XeTerminalGridItem(zeroEntry, isCraftable: true, isPinned: false, isInProgress: false));
                 }
             }
 
@@ -751,7 +751,7 @@ namespace ELN.UI
             return name;
         }
 
-        public void GetAllEntries(List<ElnAggregatedEntry> destination)
+        public void GetAllEntries(List<XeAggregatedEntry> destination)
         {
             destination.Clear();
             foreach (var entry in entries.Values)
