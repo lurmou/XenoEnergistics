@@ -566,4 +566,22 @@
   <xe.display.mode.warn>预警</xe.display.mode.warn>
   <xe.display.canvas.blocked>空间不足或与其他模块重叠，无法放置或调整到此尺寸</xe.display.canvas.blocked>
   <xe.display.canvas.hint>拖拽模块调整位置 · 拖动选中模块右下角调大小 · 拖至下方暂存</xe.display.canvas.hint>
+
+  <xe.power.legend.charge>电量%</xe.power.legend.charge>
+  <xe.power.legend.supply>发电</xe.power.legend.supply>
+  <xe.power.legend.wireless>无线</xe.power.legend.wireless>
+  <xe.power.legend.reserve>底线</xe.power.legend.reserve>
+  <xe.ui.freezelayout.label>锁定排序</xe.ui.freezelayout.label>
+  <xe.bus.autocraftmissing.label>缺货自动制造</xe.bus.autocraftmissing.label>
+  <xe.bus.target.allow>加入允许</xe.bus.target.allow>
+  <xe.bus.target.deny>加入排除</xe.bus.target.deny>
+  <xe.craft.badge.auto>自动</xe.craft.badge.auto>
+  <xe.craft.badge.fab>加工台</xe.craft.badge.fab>
+  <xe.craft.badge.med>医疗台</xe.craft.badge.med>
+  <xe.craft.badge.asm>组装机</xe.craft.badge.asm>
+  <xe.craft.badge.stock>备货</xe.craft.badge.stock>
+  <xe.craft.badge.refill>补瓶</xe.craft.badge.refill>
+  <xe.craft.badge.decon>拆解</xe.craft.badge.decon>
+  <xe.emitter.stock>库存 %1</xe.emitter.stock>
+  <xe.emitter.signal>信号 %1</xe.emitter.signal>
 </infotexts>

@@ -9,6 +9,7 @@ using XenoEnergistics.Core;
 using XenoEnergistics.Power;
 using XenoEnergistics.Protocol;
 using XenoEnergistics.Rendering;
+using XenoEnergistics.UI.Chrome;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -54,47 +55,52 @@ namespace XenoEnergistics.UI
         private string lastCrewSignature = string.Empty;
 
         // Summary & Matrix UI
+        private XeBadgeWidget? matrixFlowBadge;
         private GUITextBlock? matrixSummaryLabel;
-        private GUIButton? locateMatrixBtn;
+        private XeBadgeWidget? matrixCellsBadge;
+        private XeChipButton? locateMatrixBtn;
 
         // Trend Graph UI
-        private GUITextBlock? trendStatusLabel;
+        private XeBadgeWidget? trendStatusBadge;
+        private XeLegendBarWidget? trendLegendBar;
 
         // Unified Core & Wireless Power Card UI
         private GUITextBlock? ctrlTitleLabel;
         private GUITextBlock? ctrlWirelessCapLabel;
-        private GUITextBlock? ctrlUpsLabel;
-        private GUIButton? locateCtrlBtn;
-        private GUIButton? hubModeXeBtn;
-        private GUIButton? hubModePeakBtn;
-        private GUIButton? hubModeFullBtn;
+        private XeBadgeWidget? ctrlUpsBadge;
+        private XeChipButton? locateCtrlBtn;
+        private XeChipButton? hubModeXeBtn;
+        private XeChipButton? hubModePeakBtn;
+        private XeChipButton? hubModeFullBtn;
         private GUITextBlock? hubReserveValueLabel;
         private GUITextBlock? hubChargeCapValueLabel;
         private GUITextBlock? ctrlDelayValueLabel;
 
         private GUITextBlock? adminPermSummaryLabel;
         private GUITextBlock? craftPermSummaryLabel;
-        private GUIButton? adminPermEditBtn;
-        private GUIButton? craftPermEditBtn;
+        private XeChipButton? adminPermEditBtn;
+        private XeChipButton? craftPermEditBtn;
 
         private GUIFrame? permOverlayBackdrop;
         private GUITextBlock? permPickerTitleLabel;
-        private GUIButton? permOpenAllBtn;
-        private readonly List<(string JobId, GUIButton Btn)> jobChipButtons = new();
+        private XeChipButton? permOpenAllBtn;
+        private readonly List<(string JobId, XeChipButton Btn)> jobChipButtons = new();
         private GUIListBox? crewListBox;
         private GUITextBox? customPermBox;
 
         // Wireless Power Grid UI
+        private XeBadgeWidget? wirelessHealthBadge;
         private GUITextBlock? wirelessSummaryLabel;
+        private XeBadgeWidget? wirelessProfileBadge;
         private GUITextBlock? wirelessEmaLabel;
-        private GUIButton? profNormalBtn;
-        private GUIButton? profSilentBtn;
-        private GUIButton? profCombatBtn;
-        private GUIButton? profEcoBtn;
-        private GUIButton? filterAllBtn;
-        private GUIButton? filterCritBtn;
-        private GUIButton? filterStdBtn;
-        private GUIButton? filterLowBtn;
+        private XeChipButton? profNormalBtn;
+        private XeChipButton? profSilentBtn;
+        private XeChipButton? profCombatBtn;
+        private XeChipButton? profEcoBtn;
+        private XeChipButton? filterAllBtn;
+        private XeChipButton? filterCritBtn;
+        private XeChipButton? filterStdBtn;
+        private XeChipButton? filterLowBtn;
         private GUIListBox? deviceListBox;
         private GUITextBlock? emptyDeviceLabel;
 
@@ -195,30 +201,33 @@ namespace XenoEnergistics.UI
             var matrixHdr = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.48f), matrixCol.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.02f
+                RelativeSpacing = 0.012f
             };
-            new GUITextBlock(new RectTransform(new Vector2(0.22f, 1f), matrixHdr.RectTransform), TextManager.Get("xe.power.matrix").Fallback("XE Energy Matrix"), Color.LightGreen, GUIStyle.SmallFont, Alignment.CenterLeft)
+            new GUITextBlock(new RectTransform(new Vector2(0.18f, 1f), matrixHdr.RectTransform), TextManager.Get("xe.power.matrix").Fallback("XE Energy Matrix"), Color.LightGreen, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 ToolTip = TextManager.Get("xe.tip.matrix"),
                 AutoScaleHorizontal = true
             };
-            matrixSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(0.62f, 1f), matrixHdr.RectTransform), string.Empty, GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
+            matrixFlowBadge = new XeBadgeWidget(new RectTransform(new Vector2(0.19f, 0.88f), matrixHdr.RectTransform, Anchor.Center), XeBadgeTone.Neutral, XeIconId.Bolt, string.Empty, pill: true, canFocus: true)
+            {
+                ToolTip = TextManager.Get("xe.tip.matrix")
+            };
+            matrixSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(0.32f, 1f), matrixHdr.RectTransform), string.Empty, GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 ToolTip = TextManager.Get("xe.tip.matrix"),
                 AutoScaleHorizontal = true
             };
-            locateMatrixBtn = new GUIButton(new RectTransform(new Vector2(0.16f, 1f), matrixHdr.RectTransform), TextManager.Get("xe.ui.locate").Fallback("Locate"), Alignment.Center, "GUIButtonSmall")
+            matrixCellsBadge = new XeBadgeWidget(new RectTransform(new Vector2(0.15f, 0.88f), matrixHdr.RectTransform, Anchor.Center), XeBadgeTone.Info, XeIconId.Disc, "0", pill: true);
+            locateMatrixBtn = new XeChipButton(new RectTransform(new Vector2(0.16f, 0.92f), matrixHdr.RectTransform, Anchor.Center), TextManager.Get("xe.ui.locate").Fallback("Locate").Value, XeIconId.Eye, () =>
             {
-                ToolTip = TextManager.Get("xe.tip.locate"),
-                OnClicked = (_, _) =>
-                {
-                    LocateEnergyCellDrives();
-                    return true;
-                }
+                LocateEnergyCellDrives();
+                return true;
+            })
+            {
+                ToolTip = TextManager.Get("xe.tip.locate")
             };
-            locateMatrixBtn.TextBlock.AutoScaleHorizontal = true;
             XeCabinetLocatorOverlay.AttachHoldPanMulti(
-                locateMatrixBtn,
+                locateMatrixBtn.Button,
                 FindEnergyCellDriveIds,
                 () => TextManager.Get("xe.power.matrix").Fallback("XE Energy Matrix").Value);
 
@@ -237,23 +246,20 @@ namespace XenoEnergistics.UI
             var trendTop = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.14f), trendCol.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.015f
+                RelativeSpacing = 0.012f
             };
-            new GUITextBlock(new RectTransform(new Vector2(0.32f, 1f), trendTop.RectTransform), TextManager.Get("xe.power.trend.title").Fallback("90s Power Trend"), GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
+            new GUITextBlock(new RectTransform(new Vector2(0.30f, 1f), trendTop.RectTransform), TextManager.Get("xe.power.trend.title").Fallback("90s Power Trend"), GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            trendStatusLabel = new GUITextBlock(new RectTransform(new Vector2(0.20f, 1f), trendTop.RectTransform), string.Empty, Color.LightGreen, GUIStyle.SmallFont, Alignment.Center)
-            {
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
-            };
-            new GUITextBlock(new RectTransform(new Vector2(0.48f, 1f), trendTop.RectTransform), TextManager.Get("xe.power.trend.legend").Fallback("Green:Charge%  Gold:Supply kW  Cyan:Wireless kW  Amber:Reserve"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.CenterRight)
-            {
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
-            };
+            trendStatusBadge = new XeBadgeWidget(new RectTransform(new Vector2(0.24f, 0.90f), trendTop.RectTransform, Anchor.Center), XeBadgeTone.Ready, XeIconId.Check, string.Empty, pill: true);
+            trendLegendBar = new XeLegendBarWidget(new RectTransform(new Vector2(0.46f, 1f), trendTop.RectTransform));
+            trendLegendBar.SetEntries(
+                new XeLegendEntry(new Color(80, 225, 145, 240), TextManager.Get("xe.power.legend.charge").Fallback("Charge%").Value),
+                new XeLegendEntry(new Color(255, 210, 90, 240), TextManager.Get("xe.power.legend.supply").Fallback("Supply").Value),
+                new XeLegendEntry(new Color(85, 225, 255, 240), TextManager.Get("xe.power.legend.wireless").Fallback("Wireless").Value),
+                new XeLegendEntry(XeUiPalette.ReserveCoral, TextManager.Get("xe.power.legend.reserve").Fallback("Floor").Value, dashed: true));
 
             new GUICustomComponent(new RectTransform(new Vector2(1f, 0.84f), trendCol.RectTransform), DrawTrendGraph, null)
             {
@@ -275,7 +281,7 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.012f
             };
-            ctrlTitleLabel = new GUITextBlock(new RectTransform(new Vector2(0.42f, 1f), ctrlHdr.RectTransform), TextManager.Get("xe.power.nocontroller").Fallback("No Controller"), Color.LightGoldenrodYellow, GUIStyle.SmallFont, Alignment.CenterLeft)
+            ctrlTitleLabel = new GUITextBlock(new RectTransform(new Vector2(0.38f, 1f), ctrlHdr.RectTransform), TextManager.Get("xe.power.nocontroller").Fallback("No Controller"), Color.LightGoldenrodYellow, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
@@ -285,28 +291,22 @@ namespace XenoEnergistics.UI
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            ctrlUpsLabel = new GUITextBlock(new RectTransform(new Vector2(0.18f, 1f), ctrlHdr.RectTransform), string.Empty, GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.CenterRight)
+            ctrlUpsBadge = new XeBadgeWidget(new RectTransform(new Vector2(0.22f, 0.88f), ctrlHdr.RectTransform, Anchor.Center), XeBadgeTone.Neutral, XeIconId.Pause, string.Empty, pill: true);
+            locateCtrlBtn = new XeChipButton(new RectTransform(new Vector2(0.16f, 0.92f), ctrlHdr.RectTransform, Anchor.Center), TextManager.Get("xe.ui.locate").Fallback("Locate").Value, XeIconId.Eye, () =>
             {
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
-            };
-            locateCtrlBtn = new GUIButton(new RectTransform(new Vector2(0.16f, 1f), ctrlHdr.RectTransform), TextManager.Get("xe.ui.locate").Fallback("Locate"), Alignment.Center, "GUIButtonSmall")
-            {
-                ToolTip = TextManager.Get("xe.tip.locate"),
-                OnClicked = (_, _) =>
+                var ctrl = FindPrimaryController();
+                if (ctrl?.Item != null && !ctrl.Item.Removed)
                 {
-                    var ctrl = FindPrimaryController();
-                    if (ctrl?.Item != null && !ctrl.Item.Removed)
-                    {
-                        LocateEntity(ctrl.Item.ID);
-                        return true;
-                    }
-                    return false;
+                    LocateEntity(ctrl.Item.ID);
+                    return true;
                 }
+                return false;
+            })
+            {
+                ToolTip = TextManager.Get("xe.tip.locate")
             };
-            locateCtrlBtn.TextBlock.AutoScaleHorizontal = true;
             XeCabinetLocatorOverlay.AttachHoldPan(
-                locateCtrlBtn,
+                locateCtrlBtn.Button,
                 () => FindPrimaryController()?.Item?.ID ?? 0,
                 () =>
                 {
@@ -399,16 +399,14 @@ namespace XenoEnergistics.UI
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            adminPermEditBtn = new GUIButton(new RectTransform(new Vector2(0.22f, 1f), adminRow.RectTransform), TextManager.Get("xe.perm.btn").Fallback("Permissions"), Alignment.Center, "GUIButtonSmall")
+            adminPermEditBtn = new XeChipButton(new RectTransform(new Vector2(0.22f, 1f), adminRow.RectTransform), TextManager.Get("xe.perm.btn").Fallback("Permissions").Value, XeIconId.Shield, () =>
             {
-                ToolTip = TextManager.Get("xe.tip.perms"),
-                OnClicked = (_, _) =>
-                {
-                    OpenPermissionPicker(1);
-                    return true;
-                }
+                OpenPermissionPicker(1);
+                return true;
+            })
+            {
+                ToolTip = TextManager.Get("xe.tip.perms")
             };
-            adminPermEditBtn.TextBlock.AutoScaleHorizontal = true;
 
             // Row E: Craft Permission Summary + Visual Picker Button
             var craftRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.18f), coreBody.RectTransform), isHorizontal: true, Anchor.CenterLeft)
@@ -426,16 +424,14 @@ namespace XenoEnergistics.UI
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            craftPermEditBtn = new GUIButton(new RectTransform(new Vector2(0.22f, 1f), craftRow.RectTransform), TextManager.Get("xe.perm.btn").Fallback("Permissions"), Alignment.Center, "GUIButtonSmall")
+            craftPermEditBtn = new XeChipButton(new RectTransform(new Vector2(0.22f, 1f), craftRow.RectTransform), TextManager.Get("xe.perm.btn").Fallback("Permissions").Value, XeIconId.Shield, () =>
             {
-                ToolTip = TextManager.Get("xe.tip.perms"),
-                OnClicked = (_, _) =>
-                {
-                    OpenPermissionPicker(2);
-                    return true;
-                }
+                OpenPermissionPicker(2);
+                return true;
+            })
+            {
+                ToolTip = TextManager.Get("xe.tip.perms")
             };
-            craftPermEditBtn.TextBlock.AutoScaleHorizontal = true;
         }
 
         private void BuildPermissionModalOverlay(GUIFrame root)
@@ -467,25 +463,21 @@ namespace XenoEnergistics.UI
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            permOpenAllBtn = new GUIButton(new RectTransform(new Vector2(0.36f, 1f), hdr.RectTransform), TextManager.Get("xe.perm.all").Fallback("Everyone"), Alignment.Center, "GUIButtonSmall")
+            permOpenAllBtn = new XeChipButton(new RectTransform(new Vector2(0.36f, 1f), hdr.RectTransform), TextManager.Get("xe.perm.all").Fallback("Everyone").Value, XeIconId.None, () =>
             {
-                OnClicked = (_, _) =>
-                {
-                    SetActiveSlotTags(string.Empty);
-                    SyncPermissionPickerButtons();
-                    return true;
-                }
-            };
-            permOpenAllBtn.TextBlock.AutoScaleHorizontal = true;
-            var closePickerBtn = new GUIButton(new RectTransform(new Vector2(0.18f, 1f), hdr.RectTransform), TextManager.Get("xe.perm.close").Fallback("Close"), Alignment.Center, "GUIButtonSmall")
+                SetActiveSlotTags(string.Empty);
+                SyncPermissionPickerButtons();
+                return true;
+            })
             {
-                OnClicked = (_, _) =>
-                {
-                    ClosePermissionPicker();
-                    return true;
-                }
+                ShowCheckbox = true,
+                SelectedTone = XeBadgeTone.Ready
             };
-            closePickerBtn.TextBlock.AutoScaleHorizontal = true;
+            var closePickerBtn = new XeChipButton(new RectTransform(new Vector2(0.18f, 1f), hdr.RectTransform), TextManager.Get("xe.perm.close").Fallback("Close").Value, XeIconId.Cross, () =>
+            {
+                ClosePermissionPicker();
+                return true;
+            });
 
             // Job chips (2 rows x 3 cols)
             new GUITextBlock(new RectTransform(new Vector2(1f, 0.065f), pickerCol.RectTransform) { MinSize = new Point(0, 20) }, TextManager.Get("xe.perm.jobs").Fallback("By Job:"), GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
@@ -508,17 +500,16 @@ namespace XenoEnergistics.UI
                 string jobId = VanillaJobIds[i];
                 LocalizedString jobLabel = TextManager.Get("jobname." + jobId).Fallback(jobId);
                 var targetRow = i < 3 ? jobRow1 : jobRow2;
-                var jBtn = new GUIButton(new RectTransform(new Vector2(1f / 3f, 1f), targetRow.RectTransform), jobLabel, Alignment.Center, "GUIButtonSmall")
+                var jBtn = new XeChipButton(new RectTransform(new Vector2(1f / 3f, 1f), targetRow.RectTransform), jobLabel.Value, XeIconId.None, () =>
                 {
-                    UserData = jobLabel.Value,
-                    OnClicked = (_, _) =>
-                    {
-                        ToggleTokenInActiveSlot(jobId);
-                        SyncPermissionPickerButtons();
-                        return true;
-                    }
+                    ToggleTokenInActiveSlot(jobId);
+                    SyncPermissionPickerButtons();
+                    return true;
+                })
+                {
+                    ShowCheckbox = true,
+                    SelectedTone = XeBadgeTone.Ready
                 };
-                jBtn.TextBlock.AutoScaleHorizontal = true;
                 jobChipButtons.Add((jobId, jBtn));
             }
 
@@ -598,11 +589,18 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.04f
             };
 
-            wirelessSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.18f), topBox.RectTransform), string.Empty, Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterLeft)
+            var wirelessHdrRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.20f), topBox.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.015f
+            };
+            wirelessHealthBadge = new XeBadgeWidget(new RectTransform(new Vector2(0.32f, 0.92f), wirelessHdrRow.RectTransform, Anchor.Center), XeBadgeTone.Ready, XeIconId.Wifi, string.Empty, pill: true, canFocus: true);
+            wirelessSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(0.42f, 1f), wirelessHdrRow.RectTransform), string.Empty, Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = true
             };
+            wirelessProfileBadge = new XeBadgeWidget(new RectTransform(new Vector2(0.26f, 0.92f), wirelessHdrRow.RectTransform, Anchor.Center), XeBadgeTone.Active, XeIconId.Gear, string.Empty, pill: true);
 
             wirelessEmaLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.16f), topBox.RectTransform), string.Empty, GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
@@ -625,29 +623,26 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.02f
             };
-            var enrollAllBtn = new GUIButton(new RectTransform(new Vector2(0.56f, 1f), bulkRow.RectTransform), TextManager.Get("xe.wpower.enrollsub").Fallback("Enroll Whole Sub"), Alignment.Center, "GUIButtonSmall")
+            var enrollAllBtn = new XeChipButton(new RectTransform(new Vector2(0.56f, 1f), bulkRow.RectTransform), TextManager.Get("xe.wpower.enrollsub").Fallback("Enroll Whole Sub").Value, XeIconId.Plus, () =>
             {
-                ToolTip = TextManager.Get("xe.tip.enrollall"),
-                OnClicked = (_, _) =>
-                {
-                    ushort srcId = ResolveCommandSourceEntityId();
-                    XeCommandBus.RequestWirelessPowerAction(srcId, 0, XeWirelessPowerAction.EnrollSubmarine, XePowerPriorityTier.Standard, Character.Controlled, terminalId);
-                    return true;
-                }
+                ushort srcId = ResolveCommandSourceEntityId();
+                XeCommandBus.RequestWirelessPowerAction(srcId, 0, XeWirelessPowerAction.EnrollSubmarine, XePowerPriorityTier.Standard, Character.Controlled, terminalId);
+                return true;
+            })
+            {
+                ToolTip = TextManager.Get("xe.tip.enrollall")
             };
-            enrollAllBtn.TextBlock.AutoScaleHorizontal = true;
 
-            var clearAllBtn = new GUIButton(new RectTransform(new Vector2(0.44f, 1f), bulkRow.RectTransform), TextManager.Get("xe.wpower.unenrollall").Fallback("Clear All"), Alignment.Center, "GUIButtonSmall")
+            var clearAllBtn = new XeChipButton(new RectTransform(new Vector2(0.44f, 1f), bulkRow.RectTransform), TextManager.Get("xe.wpower.unenrollall").Fallback("Clear All").Value, XeIconId.Cross, () =>
             {
-                ToolTip = TextManager.Get("xe.tip.removeall"),
-                OnClicked = (_, _) =>
-                {
-                    ushort srcId = ResolveCommandSourceEntityId();
-                    XeCommandBus.RequestWirelessPowerAction(srcId, 0, XeWirelessPowerAction.UnenrollAll, XePowerPriorityTier.Standard, Character.Controlled, terminalId);
-                    return true;
-                }
+                ushort srcId = ResolveCommandSourceEntityId();
+                XeCommandBus.RequestWirelessPowerAction(srcId, 0, XeWirelessPowerAction.UnenrollAll, XePowerPriorityTier.Standard, Character.Controlled, terminalId);
+                return true;
+            })
+            {
+                HoverTone = XeBadgeTone.Warning,
+                ToolTip = TextManager.Get("xe.tip.removeall")
             };
-            clearAllBtn.TextBlock.AutoScaleHorizontal = true;
 
             var filterRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.20f), topBox.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
@@ -678,15 +673,18 @@ namespace XenoEnergistics.UI
             var wpSnap = XeWirelessPowerGridService.GetSnapshot(subId);
             var ctrl = FindPrimaryController();
 
-            if (matrixSummaryLabel != null)
+            if (matrixFlowBadge != null && matrixSummaryLabel != null && matrixCellsBadge != null)
             {
                 float pct = poolSnap.CapacityWMin > 0.01f ? poolSnap.ChargeRatio * 100f : 0f;
                 float flowW = Math.Abs(poolSnap.EmaNetFlowWatts) > 0.5f ? poolSnap.EmaNetFlowWatts : poolSnap.NetFlowWatts;
                 string flowKwAbs = $"{Math.Abs(flowW) / 1000f:0.0}";
-                string etaText;
                 if (poolSnap.CapacityWMin <= 0.01f)
                 {
-                    etaText = TextManager.Get("xe.power.matrix.balanced").Fallback("Standby").Value;
+                    matrixFlowBadge.Tone = XeBadgeTone.Neutral;
+                    matrixFlowBadge.Icon = XeIconId.Pause;
+                    matrixFlowBadge.Text = TextManager.Get("xe.power.matrix.balanced").Fallback("Standby").Value;
+                    matrixSummaryLabel.Text = $"0/0 W*min (0%)";
+                    matrixSummaryLabel.TextColor = GUIStyle.TextColorDim;
                 }
                 else if (XeEnergyPoolService.DecomposeEta(poolSnap.EtaSeconds, out bool isCharging, out int etaMin, out int etaSec))
                 {
@@ -695,51 +693,65 @@ namespace XenoEnergistics.UI
                             .Fallback($"{etaMin}m {etaSec:D2}s").Value
                         : TextManager.GetWithVariable("xe.power.dur.s", "%1", etaSec.ToString())
                             .Fallback($"{etaSec}s").Value;
-                    etaText = isCharging
+                    matrixFlowBadge.Tone = isCharging ? XeBadgeTone.Ready : XeBadgeTone.Warning;
+                    matrixFlowBadge.Icon = XeIconId.Bolt;
+                    matrixFlowBadge.Text = $"{(isCharging ? "+" : "-")}{flowKwAbs} kW";
+                    matrixSummaryLabel.Text = isCharging
                         ? TextManager.GetWithVariables("xe.power.matrix.charging", ("%1", flowKwAbs), ("%2", durStr))
                             .Fallback($"Charging {flowKwAbs} kW · full in ~{durStr}").Value
                         : TextManager.GetWithVariables("xe.power.matrix.discharging", ("%1", flowKwAbs), ("%2", durStr))
                             .Fallback($"Discharging {flowKwAbs} kW · empty in ~{durStr}").Value;
+                    matrixSummaryLabel.TextColor = isCharging ? Color.LightGreen : GUIStyle.Orange;
                 }
                 else if (poolSnap.ChargeRatio >= 0.995f)
                 {
-                    etaText = TextManager.Get("xe.power.matrix.full").Fallback("Fully charged").Value;
+                    matrixFlowBadge.Tone = XeBadgeTone.Ready;
+                    matrixFlowBadge.Icon = XeIconId.Check;
+                    matrixFlowBadge.Text = TextManager.Get("xe.power.matrix.full").Fallback("Full").Value;
+                    matrixSummaryLabel.Text = $"{poolSnap.StoredWMin:0}/{poolSnap.CapacityWMin:0} W*min ({pct:0}%)";
+                    matrixSummaryLabel.TextColor = Color.LightGreen;
                 }
                 else
                 {
-                    etaText = TextManager.Get("xe.power.matrix.balanced").Fallback("Balanced").Value;
+                    matrixFlowBadge.Tone = XeBadgeTone.Active;
+                    matrixFlowBadge.Icon = XeIconId.Bolt;
+                    matrixFlowBadge.Text = TextManager.Get("xe.power.matrix.balanced").Fallback("Balanced").Value;
+                    matrixSummaryLabel.Text = $"{poolSnap.StoredWMin:0}/{poolSnap.CapacityWMin:0} W*min ({pct:0}%)";
+                    matrixSummaryLabel.TextColor = Color.LightGreen;
                 }
-                string cellStr = TextManager.GetWithVariable("xe.power.cellcount", "%1", poolSnap.MountedEnergyCellCount.ToString())
+
+                matrixCellsBadge.Tone = poolSnap.MountedEnergyCellCount > 0 ? XeBadgeTone.Info : XeBadgeTone.Neutral;
+                matrixCellsBadge.Text = TextManager.GetWithVariable("xe.power.cellcount", "%1", poolSnap.MountedEnergyCellCount.ToString())
                     .Fallback($"{poolSnap.MountedEnergyCellCount} cell(s)").Value;
-                matrixSummaryLabel.Text = $"{poolSnap.StoredWMin:0}/{poolSnap.CapacityWMin:0} W*min ({pct:0}%) · {etaText} · {cellStr}";
-                matrixSummaryLabel.TextColor = poolSnap.CapacityWMin <= 0.01f
-                    ? GUIStyle.TextColorDim
-                    : (flowW < -5f ? GUIStyle.Orange : Color.LightGreen);
             }
 
-            if (trendStatusLabel != null)
+            if (trendStatusBadge != null)
             {
                 bool docked = IsSubmarineDocked(subId);
                 float netW = Math.Abs(poolSnap.EmaNetFlowWatts) > 0.5f ? poolSnap.EmaNetFlowWatts : poolSnap.NetFlowWatts;
                 if (wpSnap.IsShedding)
                 {
-                    trendStatusLabel.Text = TextManager.Get("xe.power.status.shedding").Fallback("Wireless Shedding").Value;
-                    trendStatusLabel.TextColor = GUIStyle.Red;
+                    trendStatusBadge.Text = TextManager.Get("xe.power.status.shedding").Fallback("Wireless Shedding").Value;
+                    trendStatusBadge.Tone = XeBadgeTone.Error;
+                    trendStatusBadge.Icon = XeIconId.Warn;
                 }
                 else if (netW < -35f)
                 {
-                    trendStatusLabel.Text = TextManager.Get("xe.power.status.discharging").Fallback("Matrix Assisting").Value;
-                    trendStatusLabel.TextColor = GUIStyle.Orange;
+                    trendStatusBadge.Text = TextManager.Get("xe.power.status.discharging").Fallback("Matrix Assisting").Value;
+                    trendStatusBadge.Tone = XeBadgeTone.Updating;
+                    trendStatusBadge.Icon = XeIconId.Bolt;
                 }
                 else if (docked)
                 {
-                    trendStatusLabel.Text = TextManager.Get("xe.power.status.shore").Fallback("Shore Power").Value;
-                    trendStatusLabel.TextColor = Color.LightCyan;
+                    trendStatusBadge.Text = TextManager.Get("xe.power.status.shore").Fallback("Shore Power").Value;
+                    trendStatusBadge.Tone = XeBadgeTone.Info;
+                    trendStatusBadge.Icon = XeIconId.Bolt;
                 }
                 else
                 {
-                    trendStatusLabel.Text = TextManager.Get("xe.power.status.surplus").Fallback("Surplus Power").Value;
-                    trendStatusLabel.TextColor = Color.LightGreen;
+                    trendStatusBadge.Text = TextManager.Get("xe.power.status.surplus").Fallback("Surplus Power").Value;
+                    trendStatusBadge.Tone = XeBadgeTone.Ready;
+                    trendStatusBadge.Icon = XeIconId.Check;
                 }
             }
 
@@ -755,63 +767,74 @@ namespace XenoEnergistics.UI
 
             RefreshControllerSection(ctrl, wpSnap, forceSyncControls);
 
-            if (wirelessSummaryLabel != null)
+            if (wirelessHealthBadge != null && wirelessSummaryLabel != null && wirelessProfileBadge != null)
             {
-                string profName = wpSnap.ActiveProfile switch
+                var (profName, profTone) = wpSnap.ActiveProfile switch
                 {
-                    XePowerGridProfile.SilentRunning => TextManager.Get("xe.wpower.profile.silent").Fallback("Silent").Value,
-                    XePowerGridProfile.Combat => TextManager.Get("xe.wpower.profile.combat").Fallback("Combat").Value,
-                    XePowerGridProfile.EmergencyBattery => TextManager.Get("xe.wpower.profile.eco").Fallback("Eco").Value,
-                    _ => TextManager.Get("xe.wpower.profile.normal").Fallback("Normal").Value
+                    XePowerGridProfile.SilentRunning => (TextManager.Get("xe.wpower.profile.silent").Fallback("Silent").Value, XeBadgeTone.Info),
+                    XePowerGridProfile.Combat => (TextManager.Get("xe.wpower.profile.combat").Fallback("Combat").Value, XeBadgeTone.Gold),
+                    XePowerGridProfile.EmergencyBattery => (TextManager.Get("xe.wpower.profile.eco").Fallback("Eco").Value, XeBadgeTone.Warning),
+                    _ => (TextManager.Get("xe.wpower.profile.normal").Fallback("Normal").Value, XeBadgeTone.Active)
                 };
 
                 string healthText;
-                Color healthColor;
+                XeBadgeTone healthTone;
+                XeIconId healthIcon;
                 if (wpSnap.EnrolledCount == 0)
                 {
                     healthText = TextManager.Get("xe.power.health.empty").Fallback("No Devices").Value;
-                    healthColor = GUIStyle.TextColorDim;
+                    healthTone = XeBadgeTone.Neutral;
+                    healthIcon = XeIconId.Pause;
                 }
                 else if (wpSnap.Tier0Voltage <= 0.05f && wpSnap.TotalDemandWatts > 1f)
                 {
                     healthText = TextManager.Get("xe.power.health.offline").Fallback("Power Offline").Value;
-                    healthColor = GUIStyle.Red;
+                    healthTone = XeBadgeTone.Error;
+                    healthIcon = XeIconId.Cross;
                 }
                 else if (wpSnap.IsShedding)
                 {
                     healthText = TextManager.Get("xe.power.health.shedding").Fallback("Overload Shedding").Value;
-                    healthColor = GUIStyle.Orange;
+                    healthTone = XeBadgeTone.Warning;
+                    healthIcon = XeIconId.Warn;
                 }
                 else if (wpSnap.ActiveProfile == XePowerGridProfile.SilentRunning)
                 {
                     healthText = TextManager.Get("xe.power.health.silent").Fallback("Silent Running").Value;
-                    healthColor = Color.LightCyan;
+                    healthTone = XeBadgeTone.Info;
+                    healthIcon = XeIconId.Wifi;
                 }
                 else if (wpSnap.ActiveProfile == XePowerGridProfile.EmergencyBattery)
                 {
                     healthText = TextManager.Get("xe.power.health.criticalonly").Fallback("Critical Only").Value;
-                    healthColor = Color.LightCyan;
+                    healthTone = XeBadgeTone.Info;
+                    healthIcon = XeIconId.Shield;
                 }
                 else
                 {
                     healthText = TextManager.Get("xe.power.health.healthy").Fallback("Power Healthy").Value;
-                    healthColor = Color.LightGreen;
+                    healthTone = XeBadgeTone.Ready;
+                    healthIcon = XeIconId.Check;
                 }
 
-                string summary = TextManager.GetWithVariables(
-                    "xe.wpower.summary",
-                    ("%1", wpSnap.EnrolledCount.ToString()),
-                    ("%2", $"{wpSnap.TotalDemandWatts / 1000f:0.0}"),
-                    ("%3", healthText))
-                    .Fallback($"Wireless: {wpSnap.EnrolledCount} dev · {wpSnap.TotalDemandWatts / 1000f:0.0} kW · {healthText}").Value;
-                wirelessSummaryLabel.Text = $"{summary} [{profName}]";
-                wirelessSummaryLabel.TextColor = healthColor;
-                wirelessSummaryLabel.ToolTip = TextManager.GetWithVariables(
+                var tip = TextManager.GetWithVariables(
                     "xe.power.health.tip",
                     ("%1", $"{wpSnap.Tier0Voltage * 100f:0}"),
                     ("%2", $"{wpSnap.Tier1Voltage * 100f:0}"),
                     ("%3", $"{wpSnap.Tier2Voltage * 100f:0}"))
                     .Fallback($"Tier Power Delivery:\nCritical: {wpSnap.Tier0Voltage * 100f:0}% · Standard: {wpSnap.Tier1Voltage * 100f:0}% · Low: {wpSnap.Tier2Voltage * 100f:0}%");
+
+                wirelessHealthBadge.Tone = healthTone;
+                wirelessHealthBadge.Icon = healthIcon;
+                wirelessHealthBadge.Text = healthText;
+                wirelessHealthBadge.ToolTip = tip;
+
+                wirelessSummaryLabel.Text = $"{wpSnap.EnrolledCount}  ·  {wpSnap.TotalDemandWatts / 1000f:0.0} kW";
+                wirelessSummaryLabel.TextColor = wpSnap.IsShedding ? GUIStyle.Orange : Color.LightCyan;
+                wirelessSummaryLabel.ToolTip = tip;
+
+                wirelessProfileBadge.Tone = profTone;
+                wirelessProfileBadge.Text = profName;
             }
 
             if (wirelessEmaLabel != null)
@@ -846,15 +869,20 @@ namespace XenoEnergistics.UI
             if (ctrl?.Item == null || ctrl.Item.Removed)
             {
                 loadedCtrlId = 0;
-                if (ctrlTitleLabel != null)
-                {
-                    ctrlTitleLabel.Text = TextManager.Get("xe.power.nocontroller").Fallback("No Controller").Value;
-                    ctrlTitleLabel.TextColor = GUIStyle.TextColorDim;
-                }
-                if (ctrlWirelessCapLabel != null) { ctrlWirelessCapLabel.Text = string.Empty; }
-                if (ctrlUpsLabel != null) { ctrlUpsLabel.Text = string.Empty; }
-                return;
+            if (ctrlUpsBadge != null)
+            {
+                ctrlUpsBadge.Text = string.Empty;
+                ctrlUpsBadge.Tone = XeBadgeTone.Neutral;
+                ctrlUpsBadge.Icon = XeIconId.Pause;
             }
+            if (ctrlTitleLabel != null)
+            {
+                ctrlTitleLabel.Text = TextManager.Get("xe.power.nocontroller").Fallback("No Controller").Value;
+                ctrlTitleLabel.TextColor = GUIStyle.TextColorDim;
+            }
+            if (ctrlWirelessCapLabel != null) { ctrlWirelessCapLabel.Text = string.Empty; }
+            return;
+        }
 
             ushort ctrlId = ctrl.Item.ID;
             if (ctrlTitleLabel != null)
@@ -872,26 +900,29 @@ namespace XenoEnergistics.UI
                 ctrlWirelessCapLabel.TextColor = (capKw > 0f && loadKw > capKw) ? GUIStyle.Orange : Color.LightCyan;
             }
 
-            if (ctrlUpsLabel != null)
+            if (ctrlUpsBadge != null)
             {
                 Item? bat = FindControllerBattery(ctrl.Item);
                 if (bat == null)
                 {
-                    ctrlUpsLabel.Text = TextManager.Get("xe.power.ups.none").Fallback("No UPS Battery").Value;
-                    ctrlUpsLabel.TextColor = GUIStyle.TextColorDim;
+                    ctrlUpsBadge.Text = TextManager.Get("xe.power.ups.none").Fallback("No UPS Battery").Value;
+                    ctrlUpsBadge.Tone = XeBadgeTone.Neutral;
+                    ctrlUpsBadge.Icon = XeIconId.Pause;
                 }
                 else
                 {
                     string pct = $"{Math.Clamp(bat.ConditionPercentage, 0f, 100f):0}";
                     if (ctrl.IsOnEmergencyUps)
                     {
-                        ctrlUpsLabel.Text = TextManager.GetWithVariable("xe.power.ups.active", "%1", pct).Fallback($"UPS ACTIVE ({pct}%)").Value;
-                        ctrlUpsLabel.TextColor = GUIStyle.Orange;
+                        ctrlUpsBadge.Text = TextManager.GetWithVariable("xe.power.ups.active", "%1", pct).Fallback($"UPS ACTIVE ({pct}%)").Value;
+                        ctrlUpsBadge.Tone = XeBadgeTone.Updating;
+                        ctrlUpsBadge.Icon = XeIconId.Bolt;
                     }
                     else
                     {
-                        ctrlUpsLabel.Text = TextManager.GetWithVariable("xe.power.ups.ready", "%1", pct).Fallback($"UPS Ready ({pct}%)").Value;
-                        ctrlUpsLabel.TextColor = GUIStyle.Green;
+                        ctrlUpsBadge.Text = TextManager.GetWithVariable("xe.power.ups.ready", "%1", pct).Fallback($"UPS Ready ({pct}%)").Value;
+                        ctrlUpsBadge.Tone = XeBadgeTone.Ready;
+                        ctrlUpsBadge.Icon = XeIconId.Check;
                     }
                 }
             }
@@ -1071,19 +1102,23 @@ namespace XenoEnergistics.UI
                     ? string.Empty
                     : TextManager.Get("jobname." + jobId.ToLowerInvariant()).Fallback(jobId).Value;
                 string baseLabel = string.IsNullOrWhiteSpace(jobName) ? member.Name : $"{member.Name} ({jobName})";
-                var cBtn = new GUIButton(new RectTransform(new Point(Math.Max(140, crewListBox.Content.Rect.Width), rowH), crewListBox.Content.RectTransform), baseLabel, Alignment.CenterLeft, "GUIButtonSmall")
+                var cBtn = new XeChipButton(new RectTransform(new Point(Math.Max(140, crewListBox.Content.Rect.Width), rowH), crewListBox.Content.RectTransform), baseLabel, XeIconId.None, () =>
                 {
-                    UserData = (charToken, baseLabel),
-                    OnClicked = (_, _) =>
-                    {
-                        ToggleTokenInActiveSlot(charToken);
-                        SyncPermissionPickerButtons();
-                        return true;
-                    }
+                    ToggleTokenInActiveSlot(charToken);
+                    SyncPermissionPickerButtons();
+                    return true;
+                })
+                {
+                    ShowCheckbox = true,
+                    SelectedTone = XeBadgeTone.Ready,
+                    TextAlign = Alignment.CenterLeft,
+                    UserData = cBtnTagPlaceholder
                 };
-                cBtn.TextBlock.AutoScaleHorizontal = true;
+                cBtn.UserData = (charToken, cBtn);
             }
         }
+
+        private static readonly object cBtnTagPlaceholder = new();
 
         private void SyncPermissionPickerButtons(bool skipTextbox = false)
         {
@@ -1093,31 +1128,21 @@ namespace XenoEnergistics.UI
             if (permOpenAllBtn != null)
             {
                 permOpenAllBtn.Selected = isOpenAll;
-                string allBase = TextManager.Get("xe.perm.all").Fallback("Everyone").Value;
-                permOpenAllBtn.Text = isOpenAll ? $"✓ {allBase}" : allBase;
-                permOpenAllBtn.TextColor = isOpenAll ? new Color(110, 245, 165) : GUIStyle.TextColorNormal;
             }
 
             for (int i = 0; i < jobChipButtons.Count; i++)
             {
                 var (jobId, btn) = jobChipButtons[i];
-                bool selected = parsed.Any(t => string.Equals(t, jobId, StringComparison.OrdinalIgnoreCase));
-                btn.Selected = selected;
-                string baseLbl = btn.UserData as string ?? jobId;
-                btn.Text = selected ? $"✓ {baseLbl}" : baseLbl;
-                btn.TextColor = selected ? new Color(110, 245, 165) : GUIStyle.TextColorNormal;
+                btn.Selected = parsed.Any(t => string.Equals(t, jobId, StringComparison.OrdinalIgnoreCase));
             }
 
             if (crewListBox != null)
             {
                 foreach (var child in crewListBox.Content.Children)
                 {
-                    if (child is GUIButton cBtn && cBtn.UserData is ValueTuple<string, string> pair)
+                    if (child is GUIButton cBtn && cBtn.UserData is ValueTuple<string, XeChipButton> pair)
                     {
-                        bool selected = parsed.Any(t => string.Equals(t, pair.Item1, StringComparison.OrdinalIgnoreCase));
-                        cBtn.Selected = selected;
-                        cBtn.Text = selected ? $"✓ {pair.Item2}" : pair.Item2;
-                        cBtn.TextColor = selected ? new Color(110, 245, 165) : GUIStyle.TextColorNormal;
+                        pair.Item2.Selected = parsed.Any(t => string.Equals(t, pair.Item1, StringComparison.OrdinalIgnoreCase));
                     }
                 }
             }
@@ -1133,6 +1158,21 @@ namespace XenoEnergistics.UI
             if (deviceListBox == null) { return; }
 
             var enrolled = XeWirelessPowerGridService.GetEnrolledForSubmarine(subId);
+            int c0 = 0, c1 = 0, c2 = 0;
+            for (int i = 0; i < enrolled.Count; i++)
+            {
+                switch (enrolled[i].Tier)
+                {
+                    case XePowerPriorityTier.Critical: c0++; break;
+                    case XePowerPriorityTier.Standard: c1++; break;
+                    default: c2++; break;
+                }
+            }
+            if (filterAllBtn != null) { filterAllBtn.CountBadge = enrolled.Count.ToString(); }
+            if (filterCritBtn != null) { filterCritBtn.CountBadge = c0.ToString(); }
+            if (filterStdBtn != null) { filterStdBtn.CountBadge = c1.ToString(); }
+            if (filterLowBtn != null) { filterLowBtn.CountBadge = c2.ToString(); }
+
             var filtered = new List<(XeWirelessPowerEntry Entry, Item? DevItem, float Kw, bool Unwired)>(enrolled.Count);
 
             for (int i = 0; i < enrolled.Count; i++)
@@ -1190,29 +1230,33 @@ namespace XenoEnergistics.UI
                     ? devItem.Name
                     : TextManager.Get("xe.ui.unknownitem").Fallback("Device").Value;
 
+                XeBadgeTone rowDotTone;
                 string statusText;
-                Color nameColor;
+                Color statusTextClr;
                 LocalizedString? rowTooltip = null;
                 if (!unwired)
                 {
                     statusText = TextManager.Get("xe.power.dev.wiredpending").Fallback("Wired (Unplug)").Value;
-                    nameColor = GUIStyle.Orange;
+                    rowDotTone = XeBadgeTone.Warning;
+                    statusTextClr = XeUiPalette.GetTone(XeBadgeTone.Warning).Text;
                     rowTooltip = TextManager.Get("xe.power.dev.wiredpending.tip");
                 }
                 else if (kw > 0.01f)
                 {
                     statusText = $"{kw:0.0}kW";
-                    nameColor = entry.Tier switch
+                    rowDotTone = entry.Tier switch
                     {
-                        XePowerPriorityTier.Critical => GUIStyle.Yellow,
-                        XePowerPriorityTier.Low => new Color(130, 180, 255, 255),
-                        _ => Color.LightCyan
+                        XePowerPriorityTier.Critical => XeBadgeTone.Gold,
+                        XePowerPriorityTier.Low => XeBadgeTone.Info,
+                        _ => XeBadgeTone.Ready
                     };
+                    statusTextClr = XeUiPalette.GetTone(rowDotTone).Text;
                 }
                 else
                 {
                     statusText = TextManager.Get("xe.power.dev.standby").Fallback("Standby").Value;
-                    nameColor = GUIStyle.TextColorDim;
+                    rowDotTone = XeBadgeTone.Neutral;
+                    statusTextClr = XeUiPalette.TextDim;
                 }
 
                 var rowFrame = new GUIFrame(new RectTransform(new Point(deviceListBox.Content.Rect.Width, rowH), deviceListBox.Content.RectTransform), "ListBoxElement");
@@ -1222,19 +1266,45 @@ namespace XenoEnergistics.UI
                     RelativeSpacing = 0.012f
                 };
 
-                Color tierClr = entry.Tier switch
+                XeBadgeTone tierTone = entry.Tier switch
                 {
-                    XePowerPriorityTier.Critical => GUIStyle.Yellow,
-                    XePowerPriorityTier.Low => new Color(130, 180, 255, 255),
-                    _ => Color.LightCyan
+                    XePowerPriorityTier.Critical => XeBadgeTone.Gold,
+                    XePowerPriorityTier.Low => XeBadgeTone.Info,
+                    _ => XeBadgeTone.Active
                 };
-                var labelBlock = new GUITextBlock(new RectTransform(new Vector2(0.52f, 1f), rowLayout.RectTransform), $"[{room}] {devName} ({statusText})", nameColor, GUIStyle.SmallFont, Alignment.CenterLeft)
+                Color dotColor = XeUiPalette.GetTone(rowDotTone).Icon;
+
+                var infoCell = new GUICustomComponent(new RectTransform(new Vector2(0.54f, 1f), rowLayout.RectTransform), (sb, comp) =>
                 {
-                    AutoScaleHorizontal = true
+                    var r = comp.Rect;
+                    if (r.Width <= 10 || r.Height <= 6) { return; }
+                    XeUiDraw.DrawStatusDot(sb, new Vector2(r.X + 7f, r.Center.Y), 3.4f, dotColor, halo: rowDotTone != XeBadgeTone.Neutral);
+
+                    int leftX = r.X + 16;
+                    var font = GUIStyle.SmallFont;
+                    float kwW = font != null ? Math.Clamp(font.MeasureString(statusText).X + 12f, 38f, 76f) : 44f;
+                    int kwPillW = (int)MathF.Ceiling(kwW);
+                    var kwRect = new Rectangle(r.Right - kwPillW, r.Center.Y - 9, kwPillW, 18);
+                    var stTone = XeUiPalette.GetTone(rowDotTone);
+                    XeUiDraw.DrawPill(sb, kwRect, stTone.Fill, stTone.Border * 0.7f);
+                    XeUiDraw.DrawFittedText(sb, font, statusText, kwRect, statusTextClr, Alignment.Center);
+
+                    float roomRawW = font != null ? font.MeasureString(room).X + 10f : 44f;
+                    int roomW = Math.Clamp((int)MathF.Ceiling(roomRawW), 28, Math.Max(28, (r.Width - kwPillW - 32) / 2));
+                    var roomRect = new Rectangle(leftX, r.Center.Y - 9, roomW, 18);
+                    XeUiDraw.DrawRoundedRect(sb, roomRect, XeUiPalette.SurfaceWell, XeUiPalette.BorderSubtle, 4);
+                    XeUiDraw.DrawFittedText(sb, font, room, roomRect, XeUiPalette.TextDim, Alignment.Center);
+
+                    int nameX = roomRect.Right + 5;
+                    int nameW = Math.Max(12, kwRect.X - 4 - nameX);
+                    XeUiDraw.DrawFittedText(sb, font, devName, new Rectangle(nameX, r.Y, nameW, r.Height), rowDotTone == XeBadgeTone.Neutral ? XeUiPalette.TextDim : XeUiPalette.TextBright, Alignment.CenterLeft);
+                }, null)
+                {
+                    CanBeFocused = rowTooltip != null
                 };
                 if (rowTooltip != null)
                 {
-                    labelBlock.ToolTip = rowTooltip;
+                    infoCell.ToolTip = rowTooltip;
                 }
 
                 string tierLbl = entry.Tier switch
@@ -1243,43 +1313,40 @@ namespace XenoEnergistics.UI
                     XePowerPriorityTier.Low => TextManager.Get("xe.wpower.tier.low").Fallback("LOW").Value,
                     _ => TextManager.Get("xe.wpower.tier.standard").Fallback("STD").Value
                 };
-                var tierBtn = new GUIButton(new RectTransform(new Vector2(0.18f, 1f), rowLayout.RectTransform), tierLbl, Alignment.Center, "GUIButtonSmall")
+                var tierBtn = new XeChipButton(new RectTransform(new Vector2(0.17f, 1f), rowLayout.RectTransform), tierLbl, XeIconId.None, () =>
                 {
-                    TextColor = tierClr,
-                    OnClicked = (_, _) =>
-                    {
-                        var next = (XePowerPriorityTier)(((int)entry.Tier + 1) % 3);
-                        XeCommandBus.RequestWirelessPowerAction(ResolveCommandSourceEntityId(), devId, XeWirelessPowerAction.CycleTier, next, Character.Controlled, terminalId);
-                        lastDeviceListSignature = string.Empty;
-                        return true;
-                    }
+                    var next = (XePowerPriorityTier)(((int)entry.Tier + 1) % 3);
+                    XeCommandBus.RequestWirelessPowerAction(ResolveCommandSourceEntityId(), devId, XeWirelessPowerAction.CycleTier, next, Character.Controlled, terminalId);
+                    lastDeviceListSignature = string.Empty;
+                    return true;
+                })
+                {
+                    BaseTone = tierTone
                 };
-                tierBtn.TextBlock.AutoScaleHorizontal = true;
 
-                var locateBtn = new GUIButton(new RectTransform(new Vector2(0.19f, 1f), rowLayout.RectTransform), TextManager.Get("xe.ui.locate").Fallback("Locate"), Alignment.Center, "GUIButtonSmall")
+                var locateChip = new XeChipButton(new RectTransform(new Vector2(0.18f, 1f), rowLayout.RectTransform), TextManager.Get("xe.ui.locate").Fallback("Locate").Value, XeIconId.Eye, () =>
                 {
-                    ToolTip = TextManager.Get("xe.tip.locate"),
-                    OnClicked = (_, _) =>
-                    {
-                        LocateEntity(devId);
-                        return true;
-                    }
+                    LocateEntity(devId);
+                    return true;
+                })
+                {
+                    ToolTip = TextManager.Get("xe.tip.locate")
                 };
-                locateBtn.TextBlock.AutoScaleHorizontal = true;
-                XeCabinetLocatorOverlay.AttachHoldPan(locateBtn, () => devId, () => $"{devName} ({room})");
-                locateButtons.Add((locateBtn, devId));
+                XeCabinetLocatorOverlay.AttachHoldPan(locateChip.Button, () => devId, () => $"{devName} ({room})");
+                locateButtons.Add((locateChip.Button, devId));
 
-                var rmBtn = new GUIButton(new RectTransform(new Vector2(0.11f, 1f), rowLayout.RectTransform), "X", Alignment.Center, "GUIButtonSmall")
+                new XeChipButton(new RectTransform(new Vector2(0.11f, 1f), rowLayout.RectTransform), string.Empty, XeIconId.Cross, () =>
                 {
-                    TextColor = GUIStyle.Orange,
-                    OnClicked = (_, _) =>
-                    {
-                        XeCommandBus.RequestWirelessPowerAction(ResolveCommandSourceEntityId(), devId, XeWirelessPowerAction.UnenrollDevice, entry.Tier, Character.Controlled, terminalId);
-                        lastDeviceListSignature = string.Empty;
-                        return true;
-                    }
+                    XeCommandBus.RequestWirelessPowerAction(ResolveCommandSourceEntityId(), devId, XeWirelessPowerAction.UnenrollDevice, entry.Tier, Character.Controlled, terminalId);
+                    lastDeviceListSignature = string.Empty;
+                    return true;
+                })
+                {
+                    IconOnly = true,
+                    BaseTone = XeBadgeTone.Neutral,
+                    HoverTone = XeBadgeTone.Error,
+                    IconColorOverride = XeUiPalette.GetTone(XeBadgeTone.Warning).Icon
                 };
-                rmBtn.TextBlock.AutoScaleHorizontal = true;
             }
 
             deviceListBox.BarScroll = prevScroll;
@@ -1295,29 +1362,20 @@ namespace XenoEnergistics.UI
             float ratio = pool.CapacityWMin > 0.01f ? pool.ChargeRatio : 0f;
             float reserveRatio = Math.Clamp(pool.ReserveRatio, 0f, 0.80f);
 
-            GUI.DrawRectangle(sb, new Vector2(rect.X, rect.Y), new Vector2(rect.Width, rect.Height), new Color(10, 14, 20, 240), isFilled: true);
-            GUI.DrawRectangle(sb, new Vector2(rect.X, rect.Y), new Vector2(rect.Width, rect.Height), new Color(60, 82, 98, 220), isFilled: false);
-
-            if (ratio > 0.001f)
-            {
-                Color fillClr = ratio < Math.Max(0.16f, reserveRatio)
-                    ? new Color(235, 90, 80, 235)
-                    : (pool.EmaNetFlowWatts < -5f ? new Color(245, 195, 75, 235) : new Color(80, 220, 145, 235));
-                GUI.DrawRectangle(sb, new Vector2(rect.X + 1f, rect.Y + 1f), new Vector2(Math.Max(2f, (rect.Width - 2f) * ratio), Math.Max(2f, rect.Height - 2f)), fillClr, isFilled: true);
-            }
-
-            if (pool.Mode == XePowerHubMode.PeakShave && reserveRatio > 0.01f)
-            {
-                float tickX = rect.X + (rect.Width - 2f) * reserveRatio;
-                GUI.DrawRectangle(sb, new Vector2(tickX, rect.Y), new Vector2(2f, rect.Height), new Color(255, 205, 70, 245), isFilled: true);
-            }
-
+            Color fillClr = ratio < Math.Max(0.16f, reserveRatio)
+                ? XeUiPalette.MeterRed
+                : (pool.EmaNetFlowWatts < -5f ? XeUiPalette.MeterAmber : XeUiPalette.MeterGreen);
             string barText = pool.CapacityWMin > 0.01f
                 ? $"{pool.StoredWMin:0} / {pool.CapacityWMin:0} W*min ({ratio * 100f:0.0}%)"
                 : TextManager.Get("xe.header.energyempty").Fallback("Energy: No Cells").Value;
-            Vector2 textSize = GUIStyle.SmallFont.MeasureString(barText);
-            Vector2 textPos = new Vector2(rect.Center.X - textSize.X * 0.5f, rect.Center.Y - textSize.Y * 0.5f);
-            GUI.DrawString(sb, textPos, barText, Color.WhiteSmoke, Color.Black * 0.65f, 2, GUIStyle.SmallFont);
+            XeUiDraw.DrawStatMeter(
+                sb,
+                rect,
+                ratio,
+                fillClr,
+                barText,
+                pool.Mode == XePowerHubMode.PeakShave ? reserveRatio : -1f,
+                XeUiPalette.ReserveCoral);
         }
 
         private void DrawTrendGraph(SpriteBatch sb, GUICustomComponent component)
@@ -1449,22 +1507,20 @@ namespace XenoEnergistics.UI
             }
         }
 
-        private GUIButton MakeHubModeBtn(GUILayoutGroup row, XePowerHubMode mode, string key, string fallback, string tipKey)
+        private XeChipButton MakeHubModeBtn(GUILayoutGroup row, XePowerHubMode mode, string key, string fallback, string tipKey)
         {
-            var btn = new GUIButton(new RectTransform(new Vector2(0.33f, 1f), row.RectTransform), TextManager.Get(key).Fallback(fallback), Alignment.Center, "GUIButtonSmall")
+            return new XeChipButton(new RectTransform(new Vector2(0.33f, 1f), row.RectTransform), TextManager.Get(key).Fallback(fallback).Value, XeIconId.Bolt, () =>
             {
-                ToolTip = TextManager.Get(tipKey),
-                OnClicked = (_, _) =>
-                {
-                    var ctrl = FindPrimaryController();
-                    if (ctrl?.Item == null) { return false; }
-                    XeCommandBus.RequestUpdatePowerHubMode(ctrl.Item.ID, mode, Character.Controlled, terminalId);
-                    RefreshLive(forceSyncControls: false);
-                    return true;
-                }
+                var ctrl = FindPrimaryController();
+                if (ctrl?.Item == null) { return false; }
+                XeCommandBus.RequestUpdatePowerHubMode(ctrl.Item.ID, mode, Character.Controlled, terminalId);
+                RefreshLive(forceSyncControls: false);
+                return true;
+            })
+            {
+                SelectedTone = XeBadgeTone.Active,
+                ToolTip = TextManager.Get(tipKey)
             };
-            btn.TextBlock.AutoScaleHorizontal = true;
-            return btn;
         }
 
         private void MakeHubTuningBtn(GUILayoutGroup row, bool isReserve, float delta, string label, string tipKey)
@@ -1507,37 +1563,33 @@ namespace XenoEnergistics.UI
             btn.TextBlock.AutoScaleHorizontal = true;
         }
 
-        private GUIButton MakeProfileBtn(GUILayoutGroup row, XePowerGridProfile profile, string key, string fallback, string tipKey)
+        private XeChipButton MakeProfileBtn(GUILayoutGroup row, XePowerGridProfile profile, string key, string fallback, string tipKey)
         {
-            var btn = new GUIButton(new RectTransform(new Vector2(0.25f, 1f), row.RectTransform), TextManager.Get(key).Fallback(fallback), Alignment.Center, "GUIButtonSmall")
+            return new XeChipButton(new RectTransform(new Vector2(0.25f, 1f), row.RectTransform), TextManager.Get(key).Fallback(fallback).Value, XeIconId.None, () =>
             {
-                ToolTip = TextManager.Get(tipKey),
-                OnClicked = (_, _) =>
-                {
-                    XeCommandBus.RequestSetWirelessPowerProfile(ResolveCommandSourceEntityId(), profile, Character.Controlled, terminalId);
-                    lastDeviceListSignature = string.Empty;
-                    RefreshLive(forceSyncControls: false);
-                    return true;
-                }
+                XeCommandBus.RequestSetWirelessPowerProfile(ResolveCommandSourceEntityId(), profile, Character.Controlled, terminalId);
+                lastDeviceListSignature = string.Empty;
+                RefreshLive(forceSyncControls: false);
+                return true;
+            })
+            {
+                SelectedTone = XeBadgeTone.Active,
+                ToolTip = TextManager.Get(tipKey)
             };
-            btn.TextBlock.AutoScaleHorizontal = true;
-            return btn;
         }
 
-        private GUIButton MakeTierFilterBtn(GUILayoutGroup row, int filterValue, string key, string fallback)
+        private XeChipButton MakeTierFilterBtn(GUILayoutGroup row, int filterValue, string key, string fallback)
         {
-            var btn = new GUIButton(new RectTransform(new Vector2(0.25f, 1f), row.RectTransform), TextManager.Get(key).Fallback(fallback), Alignment.Center, "GUIButtonSmall")
+            return new XeChipButton(new RectTransform(new Vector2(0.25f, 1f), row.RectTransform), TextManager.Get(key).Fallback(fallback).Value, XeIconId.None, () =>
             {
-                OnClicked = (_, _) =>
-                {
-                    tierFilter = filterValue;
-                    lastDeviceListSignature = string.Empty;
-                    RefreshLive(forceSyncControls: false);
-                    return true;
-                }
+                tierFilter = filterValue;
+                lastDeviceListSignature = string.Empty;
+                RefreshLive(forceSyncControls: false);
+                return true;
+            })
+            {
+                SelectedTone = XeBadgeTone.Active
             };
-            btn.TextBlock.AutoScaleHorizontal = true;
-            return btn;
         }
 
         private void SendControllerConfigUpdate()

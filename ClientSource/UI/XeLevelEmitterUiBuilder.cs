@@ -4,6 +4,7 @@ using Barotrauma;
 using Barotrauma.Items.Components;
 using XenoEnergistics.Core;
 using XenoEnergistics.Net;
+using XenoEnergistics.UI.Chrome;
 using Microsoft.Xna.Framework;
 
 namespace XenoEnergistics.UI
@@ -18,12 +19,13 @@ namespace XenoEnergistics.UI
 
         private GUITextBox? targetItemBox;
         private GUITextBlock? thresholdLabel;
-        private GUIButton? modeBelowBtn;
-        private GUIButton? modeAboveBtn;
-        private GUIButton? modeExactBtn;
-        private GUIButton? usableOnlyBtn;
-        private GUITextBlock? statusLabel;
-        private GUITextBlock? feedbackLabel;
+        private XeChipButton? modeBelowBtn;
+        private XeChipButton? modeAboveBtn;
+        private XeChipButton? modeExactBtn;
+        private XeToggleWidget? usableOnlyToggle;
+        private XeBadgeWidget? stockBadge;
+        private XeBadgeWidget? signalBadge;
+        private XeInlineAlertWidget? feedbackAlert;
 
         private int lastSeenCacheVersion = -1;
         private bool isEditingTarget;
@@ -111,44 +113,36 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.03f
             };
-            usableOnlyBtn = new GUIButton(new RectTransform(new Vector2(0.55f, 1f), optRow.RectTransform), string.Empty, Alignment.Center, "GUIButtonSmall")
+            usableOnlyToggle = new XeToggleWidget(new RectTransform(new Vector2(0.55f, 1f), optRow.RectTransform), TextManager.Get("xe.emitter.usableonly").Fallback("Usable Only").Value, workingConfig.OnlyCountUsable, nextVal =>
             {
-                OnClicked = (_, _) =>
+                workingConfig.OnlyCountUsable = nextVal;
+                SendConfigUpdate();
+                RefreshControls(updateTargetBox: false);
+            });
+
+            var applyBtn = new XeChipButton(new RectTransform(new Vector2(0.45f, 1f), optRow.RectTransform), TextManager.Get("xe.bus.apply").Fallback("Apply").Value, XeIconId.Check, () =>
+            {
+                if (targetItemBox != null)
                 {
-                    workingConfig.OnlyCountUsable = !workingConfig.OnlyCountUsable;
-                    SendConfigUpdate();
-                    RefreshControls(updateTargetBox: false);
-                    return true;
+                    workingConfig.TargetItemId = (targetItemBox.Text ?? string.Empty).Trim();
                 }
-            };
-            usableOnlyBtn.TextBlock.AutoScaleHorizontal = true;
-
-            var applyBtn = new GUIButton(new RectTransform(new Vector2(0.45f, 1f), optRow.RectTransform), TextManager.Get("xe.bus.apply").Fallback("Apply"), Alignment.Center, "GUIButtonSmall")
+                isEditingTarget = false;
+                SendConfigUpdate();
+                return true;
+            })
             {
-                OnClicked = (_, _) =>
-                {
-                    if (targetItemBox != null)
-                    {
-                        workingConfig.TargetItemId = (targetItemBox.Text ?? string.Empty).Trim();
-                    }
-                    isEditingTarget = false;
-                    SendConfigUpdate();
-                    return true;
-                }
-            };
-            applyBtn.TextBlock.AutoScaleHorizontal = true;
-
-            statusLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.14f), outer.RectTransform), string.Empty, Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterLeft)
-            {
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
+                BaseTone = XeBadgeTone.Active
             };
 
-            feedbackLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.11f), outer.RectTransform), string.Empty, GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.CenterLeft)
+            var statusRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.14f), outer.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
+                Stretch = true,
+                RelativeSpacing = 0.02f
             };
+            stockBadge = new XeBadgeWidget(new RectTransform(new Vector2(0.50f, 0.90f), statusRow.RectTransform, Anchor.Center), XeBadgeTone.Active, XeIconId.Box, string.Empty, pill: true);
+            signalBadge = new XeBadgeWidget(new RectTransform(new Vector2(0.50f, 0.90f), statusRow.RectTransform, Anchor.Center), XeBadgeTone.Neutral, XeIconId.Bolt, string.Empty, pill: true);
+
+            feedbackAlert = new XeInlineAlertWidget(new RectTransform(new Vector2(1f, 0.11f), outer.RectTransform), XeBadgeTone.Neutral, XeIconId.Info, string.Empty);
 
             LoadInitialState();
             RefreshControls(updateTargetBox: true);
@@ -169,27 +163,27 @@ namespace XenoEnergistics.UI
             btn.TextBlock.AutoScaleHorizontal = true;
         }
 
-        private GUIButton MakeModeBtn(GUILayoutGroup row, float width, XeEmitterOutputMode mode, string key, string fallback)
+        private XeChipButton MakeModeBtn(GUILayoutGroup row, float width, XeEmitterOutputMode mode, string key, string fallback)
         {
-            var btn = new GUIButton(new RectTransform(new Vector2(width, 1f), row.RectTransform), TextManager.Get(key).Fallback(fallback), Alignment.Center, "GUIButtonSmall")
+            return new XeChipButton(new RectTransform(new Vector2(width, 1f), row.RectTransform), TextManager.Get(key).Fallback(fallback).Value, XeIconId.None, () =>
             {
-                OnClicked = (_, _) =>
-                {
-                    workingConfig.OutputMode = mode;
-                    SendConfigUpdate();
-                    RefreshControls(updateTargetBox: false);
-                    return true;
-                }
+                workingConfig.OutputMode = mode;
+                SendConfigUpdate();
+                RefreshControls(updateTargetBox: false);
+                return true;
+            })
+            {
+                SelectedTone = XeBadgeTone.Active
             };
-            btn.TextBlock.AutoScaleHorizontal = true;
-            return btn;
         }
 
         public void SyncFromState()
         {
-            if (feedbackLabel != null && feedbackExpiresAt > 0 && Timing.TotalTime >= feedbackExpiresAt)
+            if (feedbackAlert != null && feedbackExpiresAt > 0 && Timing.TotalTime >= feedbackExpiresAt)
             {
-                feedbackLabel.Text = string.Empty;
+                feedbackAlert.Text = string.Empty;
+                feedbackAlert.Tone = XeBadgeTone.Neutral;
+                feedbackAlert.Icon = XeIconId.Info;
                 feedbackExpiresAt = 0;
             }
 
@@ -221,9 +215,10 @@ namespace XenoEnergistics.UI
 
         public void SetFeedback(XeCommandResult result)
         {
-            if (feedbackLabel == null) { return; }
-            feedbackLabel.Text = TerminalViewModel.FormatFeedback(result);
-            feedbackLabel.TextColor = result.Success ? GUIStyle.Green : GUIStyle.Red;
+            if (feedbackAlert == null) { return; }
+            feedbackAlert.Text = TerminalViewModel.FormatFeedback(result);
+            feedbackAlert.Tone = result.Success ? XeBadgeTone.Ready : XeBadgeTone.Error;
+            feedbackAlert.Icon = result.Success ? XeIconId.Check : XeIconId.Warn;
             feedbackExpiresAt = Timing.TotalTime + 4.0;
         }
 
@@ -254,13 +249,9 @@ namespace XenoEnergistics.UI
             if (modeBelowBtn != null) modeBelowBtn.Selected = workingConfig.OutputMode == XeEmitterOutputMode.BelowThreshold;
             if (modeAboveBtn != null) modeAboveBtn.Selected = workingConfig.OutputMode == XeEmitterOutputMode.AboveOrEqual;
             if (modeExactBtn != null) modeExactBtn.Selected = workingConfig.OutputMode == XeEmitterOutputMode.ExactCount;
-            if (usableOnlyBtn != null)
+            if (usableOnlyToggle != null)
             {
-                string state = workingConfig.OnlyCountUsable
-                    ? TextManager.Get("xe.ui.on").Fallback("ON").Value
-                    : TextManager.Get("xe.ui.off").Fallback("OFF").Value;
-                usableOnlyBtn.Text = $"{TextManager.Get("xe.emitter.usableonly").Fallback("Usable Only").Value}: {state}";
-                usableOnlyBtn.Selected = workingConfig.OnlyCountUsable;
+                usableOnlyToggle.IsOn = workingConfig.OnlyCountUsable;
             }
             if (updateTargetBox && targetItemBox != null && targetItemBox.Text != (workingConfig.TargetItemId ?? string.Empty))
             {
@@ -270,9 +261,20 @@ namespace XenoEnergistics.UI
 
         private void UpdateStatusLabel(int count, string signal)
         {
-            if (statusLabel == null) { return; }
-            statusLabel.Text = TextManager.GetWithVariables("xe.emitter.status", ("%1", count.ToString()), ("%2", signal ?? "0"))
-                .Fallback($"Stock: {count} | Out: {signal}");
+            if (stockBadge != null)
+            {
+                stockBadge.Text = TextManager.GetWithVariable("xe.emitter.stock", "%1", count.ToString())
+                    .Fallback($"Stock {count}").Value;
+            }
+            if (signalBadge != null)
+            {
+                string sigVal = string.IsNullOrEmpty(signal) ? "0" : signal;
+                bool activeSig = sigVal != "0";
+                signalBadge.Tone = activeSig ? XeBadgeTone.Ready : XeBadgeTone.Neutral;
+                signalBadge.Icon = activeSig ? XeIconId.Bolt : XeIconId.Pause;
+                signalBadge.Text = TextManager.GetWithVariable("xe.emitter.signal", "%1", sigVal)
+                    .Fallback($"Out {sigVal}").Value;
+            }
         }
 
         private static bool ConfigsEqual(XeLevelEmitterConfig a, XeLevelEmitterConfig b)

@@ -566,4 +566,22 @@
   <xe.display.mode.warn>Warn</xe.display.mode.warn>
   <xe.display.canvas.blocked>Blocked: insufficient grid space or overlaps another widget</xe.display.canvas.blocked>
   <xe.display.canvas.hint>Drag widget to move/swap · Drag bottom-right corner to resize · Drop below to stage</xe.display.canvas.hint>
+
+  <xe.power.legend.charge>Charge%</xe.power.legend.charge>
+  <xe.power.legend.supply>Supply</xe.power.legend.supply>
+  <xe.power.legend.wireless>Wireless</xe.power.legend.wireless>
+  <xe.power.legend.reserve>Floor</xe.power.legend.reserve>
+  <xe.ui.freezelayout.label>Lock Order</xe.ui.freezelayout.label>
+  <xe.bus.autocraftmissing.label>Auto-Craft</xe.bus.autocraftmissing.label>
+  <xe.bus.target.allow>Allow</xe.bus.target.allow>
+  <xe.bus.target.deny>Deny</xe.bus.target.deny>
+  <xe.craft.badge.auto>Auto</xe.craft.badge.auto>
+  <xe.craft.badge.fab>Fab</xe.craft.badge.fab>
+  <xe.craft.badge.med>Med</xe.craft.badge.med>
+  <xe.craft.badge.asm>Asm</xe.craft.badge.asm>
+  <xe.craft.badge.stock>Stock</xe.craft.badge.stock>
+  <xe.craft.badge.refill>Refill</xe.craft.badge.refill>
+  <xe.craft.badge.decon>Decon</xe.craft.badge.decon>
+  <xe.emitter.stock>Stock %1</xe.emitter.stock>
+  <xe.emitter.signal>Out %1</xe.emitter.signal>
 </infotexts>

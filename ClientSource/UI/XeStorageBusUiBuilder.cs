@@ -5,6 +5,7 @@ using Barotrauma;
 using Barotrauma.Items.Components;
 using XenoEnergistics.Core;
 using XenoEnergistics.Net;
+using XenoEnergistics.UI.Chrome;
 using Microsoft.Xna.Framework;
 
 namespace XenoEnergistics.UI
@@ -19,22 +20,22 @@ namespace XenoEnergistics.UI
         private ushort[] linkedContainerIds = Array.Empty<ushort>();
 
         private GUITextBlock? priorityValueLabel;
-        private GUIButton? roleStorageBtn;
-        private GUIButton? roleBufferInBtn;
-        private GUIButton? rolePickupOutBtn;
-        private GUIButton? modeRwBtn;
-        private GUIButton? modeRoBtn;
-        private GUIButton? modeWoBtn;
+        private XeChipButton? roleStorageBtn;
+        private XeChipButton? roleBufferInBtn;
+        private XeChipButton? rolePickupOutBtn;
+        private XeChipButton? modeRwBtn;
+        private XeChipButton? modeRoBtn;
+        private XeChipButton? modeWoBtn;
         private GUITextBox? allowTagsBox;
         private GUITextBox? denyTagsBox;
-        private GUIButton? evictEmptyBtn;
-        private GUIButton? autoCraftMissingBtn;
+        private XeToggleWidget? evictEmptyToggle;
+        private XeToggleWidget? autoCraftMissingToggle;
         private GUITextBox? stockQuotaBox;
         private GUITextBlock? linkedSummaryLabel;
         private GUITextBlock? feedbackLabel;
         private GUIFrame? ghostDropSlot;
         private GUITextBlock? ghostSlotLabel;
-        private GUIButton? ghostTargetBtn;
+        private XeChipButton? ghostTargetBtn;
         private GUILayoutGroup? ghostChipsRow;
         private bool ghostTargetDeny;
         private Identifier ghostPickedItemId = Identifier.Empty;
@@ -136,20 +137,18 @@ namespace XenoEnergistics.UI
             rolePickupOutBtn = MakeRoleButton(row, 0.25f, XeBusRole.PickupOut, "xe.bus.role.pickupout", "PICKUP_OUT");
         }
 
-        private GUIButton MakeRoleButton(GUILayoutGroup row, float widthRatio, XeBusRole role, string textKey, string fallback)
+        private XeChipButton MakeRoleButton(GUILayoutGroup row, float widthRatio, XeBusRole role, string textKey, string fallback)
         {
-            var btn = new GUIButton(new RectTransform(new Vector2(widthRatio, 1f), row.RectTransform), TextManager.Get(textKey).Fallback(fallback), Alignment.Center, "GUIButtonSmall")
+            return new XeChipButton(new RectTransform(new Vector2(widthRatio, 1f), row.RectTransform), TextManager.Get(textKey).Fallback(fallback).Value, XeIconId.Box, () =>
             {
-                OnClicked = (_, _) =>
-                {
-                    workingConfig.Role = role;
-                    SendConfigUpdate();
-                    RefreshControls(updateTagTextBoxes: false);
-                    return true;
-                }
+                workingConfig.Role = role;
+                SendConfigUpdate();
+                RefreshControls(updateTagTextBoxes: false);
+                return true;
+            })
+            {
+                SelectedTone = XeBadgeTone.Active
             };
-            btn.TextBlock.AutoScaleHorizontal = true;
-            return btn;
         }
 
         private void BuildAccessModeRow(GUILayoutGroup parent)
@@ -171,20 +170,18 @@ namespace XenoEnergistics.UI
             modeWoBtn = MakeModeButton(row, 0.25f, XeAccessMode.WriteOnly, "xe.bus.access.wo", "WO");
         }
 
-        private GUIButton MakeModeButton(GUILayoutGroup row, float widthRatio, XeAccessMode mode, string textKey, string fallback)
+        private XeChipButton MakeModeButton(GUILayoutGroup row, float widthRatio, XeAccessMode mode, string textKey, string fallback)
         {
-            var btn = new GUIButton(new RectTransform(new Vector2(widthRatio, 1f), row.RectTransform), TextManager.Get(textKey).Fallback(fallback), Alignment.Center, "GUIButtonSmall")
+            return new XeChipButton(new RectTransform(new Vector2(widthRatio, 1f), row.RectTransform), TextManager.Get(textKey).Fallback(fallback).Value, XeIconId.Shield, () =>
             {
-                OnClicked = (_, _) =>
-                {
-                    workingConfig.AccessMode = mode;
-                    SendConfigUpdate();
-                    RefreshControls(updateTagTextBoxes: false);
-                    return true;
-                }
+                workingConfig.AccessMode = mode;
+                SendConfigUpdate();
+                RefreshControls(updateTagTextBoxes: false);
+                return true;
+            })
+            {
+                SelectedTone = XeBadgeTone.Ready
             };
-            btn.TextBlock.AutoScaleHorizontal = true;
-            return btn;
         }
 
         private void BuildTagFilterRows(GUILayoutGroup parent)
@@ -273,25 +270,27 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            ghostTargetBtn = new GUIButton(
-                new RectTransform(new Vector2(0.14f, 1f), ghostRow.RectTransform),
-                "+Allow",
-                Alignment.Center,
-                "GUIButtonSmall")
-            {
-                OnClicked = (_, _) =>
+            ghostTargetBtn = new XeChipButton(
+                new RectTransform(new Vector2(0.16f, 1f), ghostRow.RectTransform),
+                TextManager.Get("xe.bus.target.allow").Fallback("Allow").Value,
+                XeIconId.Plus,
+                () =>
                 {
                     ghostTargetDeny = !ghostTargetDeny;
                     if (ghostTargetBtn != null)
                     {
-                        ghostTargetBtn.Text = ghostTargetDeny ? "+Deny" : "+Allow";
+                        ghostTargetBtn.BaseTone = ghostTargetDeny ? XeBadgeTone.Error : XeBadgeTone.Ready;
+                        ghostTargetBtn.Label = ghostTargetDeny
+                            ? TextManager.Get("xe.bus.target.deny").Fallback("Deny").Value
+                            : TextManager.Get("xe.bus.target.allow").Fallback("Allow").Value;
                     }
                     return true;
-                }
+                })
+            {
+                BaseTone = XeBadgeTone.Ready
             };
-            ghostTargetBtn.TextBlock.AutoScaleHorizontal = true;
 
-            ghostChipsRow = new GUILayoutGroup(new RectTransform(new Vector2(0.56f, 1f), ghostRow.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            ghostChipsRow = new GUILayoutGroup(new RectTransform(new Vector2(0.54f, 1f), ghostRow.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = false,
                 RelativeSpacing = 0.015f
@@ -356,30 +355,22 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.02f
             };
 
-            evictEmptyBtn = new GUIButton(new RectTransform(new Vector2(0.50f, 1f), evictRow.RectTransform), string.Empty, Alignment.Center, "GUIButtonSmall")
+            evictEmptyToggle = new XeToggleWidget(new RectTransform(new Vector2(0.50f, 1f), evictRow.RectTransform), TextManager.Get("xe.bus.evictempty").Fallback("Evict 0% Empty").Value, workingConfig.EvictEmptyItems, nextVal =>
             {
-                OnClicked = (_, _) =>
-                {
-                    workingConfig.EvictEmptyItems = !workingConfig.EvictEmptyItems;
-                    SendConfigUpdate();
-                    RefreshControls(updateTagTextBoxes: false);
-                    return true;
-                }
-            };
-            evictEmptyBtn.TextBlock.AutoScaleHorizontal = true;
+                workingConfig.EvictEmptyItems = nextVal;
+                SendConfigUpdate();
+                RefreshControls(updateTagTextBoxes: false);
+            });
 
-            autoCraftMissingBtn = new GUIButton(new RectTransform(new Vector2(0.50f, 1f), evictRow.RectTransform), string.Empty, Alignment.Center, "GUIButtonSmall")
+            autoCraftMissingToggle = new XeToggleWidget(new RectTransform(new Vector2(0.50f, 1f), evictRow.RectTransform), TextManager.Get("xe.bus.autocraftmissing.label").Fallback("Auto-Craft").Value, workingConfig.AutoCraftMissing, nextVal =>
             {
-                ToolTip = TextManager.Get("xe.bus.autocraftmissing.tip"),
-                OnClicked = (_, _) =>
-                {
-                    workingConfig.AutoCraftMissing = !workingConfig.AutoCraftMissing;
-                    SendConfigUpdate();
-                    RefreshControls(updateTagTextBoxes: false);
-                    return true;
-                }
+                workingConfig.AutoCraftMissing = nextVal;
+                SendConfigUpdate();
+                RefreshControls(updateTagTextBoxes: false);
+            })
+            {
+                ToolTip = TextManager.Get("xe.bus.autocraftmissing.tip")
             };
-            autoCraftMissingBtn.TextBlock.AutoScaleHorizontal = true;
         }
 
         private void BuildActionsAndSummary(GUILayoutGroup parent)
@@ -546,22 +537,15 @@ namespace XenoEnergistics.UI
             if (modeRoBtn != null) modeRoBtn.Selected = workingConfig.AccessMode == XeAccessMode.ReadOnly;
             if (modeWoBtn != null) modeWoBtn.Selected = workingConfig.AccessMode == XeAccessMode.WriteOnly;
 
-            if (evictEmptyBtn != null)
+            if (evictEmptyToggle != null)
             {
-                string state = workingConfig.EvictEmptyItems
-                    ? TextManager.Get("xe.ui.on").Fallback("ON").Value
-                    : TextManager.Get("xe.ui.off").Fallback("OFF").Value;
-                evictEmptyBtn.Text = $"{TextManager.Get("xe.bus.evictempty").Fallback("Evict 0% Empty").Value}: {state}";
-                evictEmptyBtn.Selected = workingConfig.EvictEmptyItems;
+                evictEmptyToggle.IsOn = workingConfig.EvictEmptyItems;
             }
 
-            if (autoCraftMissingBtn != null)
+            if (autoCraftMissingToggle != null)
             {
-                autoCraftMissingBtn.Visible = workingConfig.Role == XeBusRole.PickupOut;
-                autoCraftMissingBtn.Text = workingConfig.AutoCraftMissing
-                    ? TextManager.Get("xe.bus.autocraftmissing.on").Fallback("Auto-Craft: ON").Value
-                    : TextManager.Get("xe.bus.autocraftmissing.off").Fallback("Auto-Craft: OFF").Value;
-                autoCraftMissingBtn.Selected = workingConfig.AutoCraftMissing;
+                autoCraftMissingToggle.Visible = workingConfig.Role == XeBusRole.PickupOut;
+                autoCraftMissingToggle.IsOn = workingConfig.AutoCraftMissing;
             }
 
             if (updateTagTextBoxes)
@@ -762,11 +746,11 @@ namespace XenoEnergistics.UI
             {
                 ushort id = linkedContainerIds[i];
                 var entity = Entity.FindEntityByID(id) as Item;
-                names.Add(entity != null ? $"{entity.Name}#{id}" : $"#{id}");
+                names.Add(entity != null ? entity.Name : $"#{id}");
             }
 
             string suffix = linkedContainerIds.Length > 4 ? $", +{linkedContainerIds.Length - 4}" : string.Empty;
-            return $"{header}: {linkedContainerIds.Length} [{string.Join(", ", names)}{suffix}]";
+            return $"{header}: {linkedContainerIds.Length} ({string.Join(", ", names)}{suffix})";
         }
 
         private static bool ConfigsEqual(XeBusConfig a, XeBusConfig b)

@@ -7,6 +7,7 @@ using XenoEnergistics.Core;
 using XenoEnergistics.Display;
 using XenoEnergistics.Net;
 using XenoEnergistics.Rendering;
+using XenoEnergistics.UI.Chrome;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -216,11 +217,15 @@ namespace XenoEnergistics.UI
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            var closeClone = new GUIButton(new RectTransform(new Vector2(0.16f, 1f), cloneHdr.RectTransform), "X", Alignment.Center, "GUIButtonSmall")
+            new XeChipButton(new RectTransform(new Vector2(0.14f, 1f), cloneHdr.RectTransform), string.Empty, XeIconId.Cross, () =>
             {
-                OnClicked = (_, _) => { if (_cloneOverlay != null) _cloneOverlay.Visible = false; return true; }
+                if (_cloneOverlay != null) { _cloneOverlay.Visible = false; }
+                return true;
+            })
+            {
+                IconOnly = true,
+                HoverTone = XeBadgeTone.Error
             };
-            closeClone.TextBlock.AutoScaleHorizontal = true;
 
             _cloneList = new GUIListBox(new RectTransform(new Vector2(1f, 0.85f), cloneLayout.RectTransform), isHorizontal: false)
             {
@@ -1223,13 +1228,23 @@ namespace XenoEnergistics.UI
                     var snap = Authority.IsClientOnly
                         ? XeDisplayTelemetryService.GetCachedTelemetry(PanelId)
                         : (panelItem != null ? XeDisplayTelemetryService.BuildSnapshotForMasterPanel(panelItem) : null);
+                    bool online = snap != null && snap.GridOnline;
+                    new XeBadgeWidget(
+                        new RectTransform(new Vector2(0.55f, 0.08f), _inspectorHost.RectTransform),
+                        online ? XeBadgeTone.Ready : XeBadgeTone.Error,
+                        online ? XeIconId.Check : XeIconId.Cross,
+                        online ? TextManager.Get("xe.status.online").Fallback("Online").Value : TextManager.Get("xe.status.offline").Fallback("Offline").Value,
+                        pill: true);
                     string perfText = snap == null
-                        ? TextManager.Get("xe.status.offline").Fallback("Offline").Value
-                        : $"Grid #{snap.GridId} ({(snap.GridOnline ? "ONLINE" : "OFFLINE")})\nBW: {snap.BandwidthUsed}/{snap.BandwidthMax}\nSlots: {snap.UsedSlots}/{snap.TotalSlots} | Cells: {snap.VirtualUsedBytes}/{snap.VirtualMaxBytes} B\nJobs: {snap.ActiveCraftJobs} | Avg Tick: {snap.AvgTickMicros:0.0} us";
-                    new GUITextBlock(new RectTransform(new Vector2(1f, 0.40f), _inspectorHost.RectTransform), perfText, Color.LightCyan, GUIStyle.SmallFont, Alignment.TopLeft, wrap: true)
+                        ? string.Empty
+                        : $"BW: {snap.BandwidthUsed}/{snap.BandwidthMax}\nSlots: {snap.UsedSlots}/{snap.TotalSlots}  ·  Cells: {snap.VirtualUsedBytes}/{snap.VirtualMaxBytes} B\nJobs: {snap.ActiveCraftJobs}  ·  Avg Tick: {snap.AvgTickMicros:0.0} us";
+                    if (!string.IsNullOrEmpty(perfText))
                     {
-                        CanBeFocused = false
-                    };
+                        new GUITextBlock(new RectTransform(new Vector2(1f, 0.34f), _inspectorHost.RectTransform), perfText, Color.LightCyan, GUIStyle.SmallFont, Alignment.TopLeft, wrap: true)
+                        {
+                            CanBeFocused = false
+                        };
+                    }
                     break;
                 }
                 case XeDisplayWidgetType.EnergyPool:
@@ -1250,10 +1265,30 @@ namespace XenoEnergistics.UI
                     float wp5 = (snap?.WirelessEma5sWatts ?? 0f) / 1000f;
                     float wp30 = (snap?.WirelessEma30sWatts ?? 0f) / 1000f;
                     bool wpShed = snap?.WirelessShedding ?? false;
-                    float pct = cap > 0.01f ? (stored / cap) * 100f : 0f;
+                    float ratio = cap > 0.01f ? Math.Clamp(stored / cap, 0f, 1f) : 0f;
+                    float pct = ratio * 100f;
                     string eta = XenoEnergistics.Power.XeEnergyPoolService.FormatEtaLabel(etaSec);
-                    string statsText = $"Pool: {stored:0}/{cap:0} W*min ({pct:0}%) | Res:{resPct:0}% Cap:{capPct:0}%\nCells: {cells} | Flow: {flowW / 1000f:+0.0;-0.0;0.0}kW | ETA: {eta}\nGrid: {wpInst:0.0}kW (5s:{wp5:0.0} / 30s:{wp30:0.0}){(wpShed ? " [SHED]" : "")}";
-                    new GUITextBlock(new RectTransform(new Vector2(1f, 0.34f), _inspectorHost.RectTransform), statsText, wpShed ? GUIStyle.Orange : Color.LightCyan, GUIStyle.SmallFont, Alignment.TopLeft, wrap: true)
+
+                    new XeBadgeWidget(
+                        new RectTransform(new Vector2(0.65f, 0.075f), _inspectorHost.RectTransform),
+                        wpShed ? XeBadgeTone.Warning : (cap > 0.01f ? XeBadgeTone.Ready : XeBadgeTone.Neutral),
+                        wpShed ? XeIconId.Warn : XeIconId.Bolt,
+                        wpShed
+                            ? TextManager.Get("xe.power.health.shedding").Fallback("Overload Shedding").Value
+                            : TextManager.Get("xe.power.health.healthy").Fallback("Power Healthy").Value,
+                        pill: true);
+
+                    new XeStatMeterWidget(new RectTransform(new Vector2(1f, 0.075f), _inspectorHost.RectTransform))
+                    {
+                        Ratio = ratio,
+                        FillColor = ratio < Math.Max(0.16f, (snap?.EnergyReserveRatio ?? 0.15f)) ? XeUiPalette.MeterRed : (flowW < -5f ? XeUiPalette.MeterAmber : XeUiPalette.MeterGreen),
+                        Label = $"{stored:0}/{cap:0} W*min ({pct:0}%)",
+                        ReserveMarkerRatio = snap?.EnergyReserveRatio ?? 0.15f,
+                        ReserveColor = XeUiPalette.ReserveCoral
+                    };
+
+                    string statsText = $"Reserve: {resPct:0}%  ·  Cap: {capPct:0}%  ·  Cells: {cells}\nFlow: {flowW / 1000f:+0.0;-0.0;0.0} kW  ·  ETA: {eta}\nWireless: {wpInst:0.0} kW (5s:{wp5:0.0} / 30s:{wp30:0.0})";
+                    new GUITextBlock(new RectTransform(new Vector2(1f, 0.24f), _inspectorHost.RectTransform), statsText, wpShed ? GUIStyle.Orange : Color.LightCyan, GUIStyle.SmallFont, Alignment.TopLeft, wrap: true)
                     {
                         CanBeFocused = false
                     };
