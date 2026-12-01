@@ -1,8 +1,8 @@
-# Europa Logistics Network (ELN)
+# XenoEnergistics
 
 [English](README.md) | [简体中文](README_ZH.md)
 
-**Europa Logistics Network (ELN)** is an open-source **.NET 8 `IBarotraumaPlugin`** C# mod for **Barotrauma** (`1.15.33.2`), inspired by *Applied Energistics 2 (AE2)* and *GTO (GregTech Odyssey)*. It delivers unified submarine storage, virtual ME drives, automated crafting & stock maintenance, modular wall telemetry displays, GTO-style bidirectional ship energy storage & wireless power distribution, and zero-override structural cabinet/junction refitting—built from the ground up with **100% real item conservation** and **zero vanilla `<Override>` XML edits**.
+**XenoEnergistics** *(formerly Europa Logistics Network; internal `ELN` assemblies and `eln_*` identifiers are preserved for 100% submarine/save compatibility)* is an open-source **.NET 8 `IBarotraumaPlugin`** C# mod for **Barotrauma** (`1.15.33.2`), inspired by *Applied Energistics 2 (AE2)* and *GTO (GregTech Odyssey)*. It delivers unified submarine storage, virtual ME drives, automated crafting & stock maintenance, modular wall telemetry displays, GTO-style bidirectional ship energy storage & wireless power distribution, and zero-override structural cabinet/junction refitting—built from the ground up with **100% real item conservation** and **zero vanilla `<Override>` XML edits**.
 
 ---
 
@@ -113,16 +113,16 @@ The `.csproj` files automatically resolve `BarotraumaCore.dll` / `Barotrauma.dll
 
 ### Build & Test
 ```powershell
-git clone https://github.com/lurmou/EuropaLogisticsNetwork.git
-cd EuropaLogisticsNetwork
+git clone https://github.com/lurmou/XenoEnergistics.git
+cd XenoEnergistics
 
-# Option A: Cloned inside <Barotrauma>/LocalMods/EuropaLogisticsNetwork
+# Option A: Cloned inside <Barotrauma>/LocalMods/XenoEnergistics (or EuropaLogisticsNetwork)
 ./build.ps1
 
 # Option B: Cloned elsewhere, pass your Barotrauma install folder
 ./build.ps1 -BarotraumaDir "D:\SteamLibrary\steamapps\common\Barotrauma"
 ```
-This compiles `bin/Client/ELN.Client.dll`, `bin/Server/ELN.Server.dll`, and runs the full `ELN.Tests` xUnit suite (`97` tests). Enable **Europa Logistics Network** in Barotrauma's Mods menu after building.
+This compiles `bin/Client/ELN.Client.dll`, `bin/Server/ELN.Server.dll`, and runs the full `ELN.Tests` xUnit suite (`97` tests). Enable **XenoEnergistics** in Barotrauma's Mods menu after building.
 
 ---
 
@@ -144,7 +144,7 @@ This compiles `bin/Client/ELN.Client.dll`, `bin/Server/ELN.Server.dll`, and runs
 ## Repository Structure
 
 ```text
-EuropaLogisticsNetwork/
+XenoEnergistics/
 ├── ClientSource/          # Client-only net handlers, world renderers, and terminal/editor UI
 ├── ServerSource/          # Server-only net handlers and multiplayer broadcast sync
 ├── SharedSource/          # Core runtime, Harmony patches, storage, crafting, power, display, AI bridge

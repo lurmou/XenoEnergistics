@@ -1,8 +1,8 @@
-# 欧罗巴物流网络 — Europa Logistics Network (ELN)
+# 异星应用能源 — XenoEnergistics
 
 [English](README.md) | [简体中文](README_ZH.md)
 
-**Europa Logistics Network (ELN)** 是一款面向《潜渊症（Barotrauma）》（`1.15.33.2`）的开源 **.NET 8 `IBarotraumaPlugin`** C# 模组，设计灵感源自 *Applied Energistics 2 (AE2)* 与 *GTO（GregTech Odyssey）*。模组从零构建了全船统一存储、虚拟 ME 磁盘、自动制造与库存维护、模块化墙面大屏、GTO 双向储能与无线全船配电以及潜艇设施拆装搬迁功能，严格坚持 **100% 真实原件守恒** 与 **零 `<Override>` 原版 XML 修改**。
+**异星应用能源（XenoEnergistics）** *（原名 Europa Logistics Network；为保证 100% 潜艇与战役存档兼容，内部仍保留 `ELN` 程序集与 `eln_*` 物品 ID）* 是一款面向《潜渊症（Barotrauma）》（`1.15.33.2`）的开源 **.NET 8 `IBarotraumaPlugin`** C# 模组，设计灵感源自 *Applied Energistics 2 (AE2)* 与 *GTO（GregTech Odyssey）*。模组从零构建了全船统一存储、虚拟 ME 磁盘、自动制造与库存维护、模块化墙面大屏、GTO 双向储能与无线全船配电以及潜艇设施拆装搬迁功能，严格坚持 **100% 真实原件守恒** 与 **零 `<Override>` 原版 XML 修改**。
 
 ---
 
@@ -113,16 +113,16 @@ rg -n "<Override" Content/
 
 ### 一键编译与测试
 ```powershell
-git clone https://github.com/lurmou/EuropaLogisticsNetwork.git
-cd EuropaLogisticsNetwork
+git clone https://github.com/lurmou/XenoEnergistics.git
+cd XenoEnergistics
 
-# 方式 A：直接克隆在 <Barotrauma>/LocalMods/EuropaLogisticsNetwork 下
+# 方式 A：直接克隆在 <Barotrauma>/LocalMods/XenoEnergistics 下
 ./build.ps1
 
 # 方式 B：克隆在其他目录时，显式指定游戏根目录
 ./build.ps1 -BarotraumaDir "D:\SteamLibrary\steamapps\common\Barotrauma"
 ```
-构建将输出 `bin/Client/ELN.Client.dll`、`bin/Server/ELN.Server.dll` 并执行 `ELN.Tests` 全部 `97` 项单元测试。完成后在《潜渊症》模组列表启用 **Europa Logistics Network** 即可。
+构建将输出 `bin/Client/ELN.Client.dll`、`bin/Server/ELN.Server.dll` 并执行 `ELN.Tests` 全部 `97` 项单元测试。完成后在《潜渊症》模组列表启用 **XenoEnergistics** 即可。
 
 ---
 
@@ -144,7 +144,7 @@ cd EuropaLogisticsNetwork
 ## 目录结构
 
 ```text
-EuropaLogisticsNetwork/
+XenoEnergistics/
 ├── ClientSource/          # 客户端网络收发、世界/HUD 渲染与终端/大屏编辑 UI
 ├── ServerSource/          # 服务端权威网络收发与多人状态广播
 ├── SharedSource/          # 核心运行时、Harmony 补丁、存储、合成、能源/配电、大屏、AI 桥接
