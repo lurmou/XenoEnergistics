@@ -6,7 +6,6 @@ using Barotrauma.Items.Components;
 using XenoEnergistics.Core;
 using XenoEnergistics.Power;
 using XenoEnergistics.Protocol;
-using XenoEnergistics.UI.Chrome;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -35,6 +34,91 @@ namespace XenoEnergistics.UI
             {
                 toDetach[i].Parent = null;
             }
+        }
+
+        /// <summary>
+        /// Mirrors vanilla ItemComponent.CreateGUI() paddedFrame so only the top ItemFrameMargin bezel
+        /// exposes the underlying GUIDragHandle, blocking accidental dragging inside blank body areas.
+        /// </summary>
+        public static GUILayoutGroup CreateVanillaPaddedBody(GUIFrame rootFrame, float relativeSpacing = 0.01f)
+        {
+            var margin = GUIStyle.ItemFrameMargin;
+            RectTransform rectT = (rootFrame.Rect.Width > margin.X + 40 && rootFrame.Rect.Height > margin.Y + 40)
+                ? new RectTransform(new Point(rootFrame.Rect.Width - margin.X, rootFrame.Rect.Height - margin.Y), rootFrame.RectTransform, Anchor.Center)
+                {
+                    AbsoluteOffset = GUIStyle.ItemFrameOffset
+                }
+                : new RectTransform(new Vector2(0.95f, 0.89f), rootFrame.RectTransform, Anchor.BottomCenter)
+                {
+                    RelativeOffset = new Vector2(0f, 0.025f)
+                };
+
+            return new GUILayoutGroup(rectT, isHorizontal: false, Anchor.TopCenter)
+            {
+                CanBeFocused = true,
+                HoverCursor = CursorState.Default,
+                AlwaysOverrideCursor = true,
+                Stretch = true,
+                RelativeSpacing = relativeSpacing
+            };
+        }
+
+        public static void ApplyLampStyle(GUITickBox lamp, string styleName, bool lit)
+        {
+            if (!string.Equals(lamp.Box.UserData as string, styleName, StringComparison.Ordinal))
+            {
+                GUIStyle.Apply(lamp.Box, styleName);
+                lamp.Box.UserData = styleName;
+            }
+            lamp.Selected = lit;
+        }
+
+        public static void ApplyLampFrameStyle(GUIFrame lampBox, string styleName)
+        {
+            if (!string.Equals(lampBox.UserData as string, styleName, StringComparison.Ordinal))
+            {
+                GUIStyle.Apply(lampBox, styleName);
+                lampBox.UserData = styleName;
+            }
+            lampBox.Selected = true;
+        }
+
+        public static GUIButton CreateSwitchRow(
+            RectTransform rowRect,
+            LocalizedString label,
+            bool initialState,
+            Action<bool> onChanged,
+            LocalizedString? toolTip = null)
+        {
+            var row = new GUILayoutGroup(rowRect, isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.02f
+            };
+
+            var lbl = new GUITextBlock(new RectTransform(new Vector2(0.72f, 1f), row.RectTransform), label, GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
+            {
+                AutoScaleHorizontal = true,
+                CanBeFocused = false
+            };
+
+            var sw = new GUIButton(new RectTransform(new Vector2(0.26f, 0.85f), row.RectTransform, Anchor.CenterRight), string.Empty, Alignment.Center, "SwitchHorizontal")
+            {
+                Selected = initialState,
+                ClickSound = GUISoundType.UISwitch,
+                OnClicked = (btn, _) =>
+                {
+                    btn.Selected = !btn.Selected;
+                    onChanged?.Invoke(btn.Selected);
+                    return true;
+                }
+            };
+            if (toolTip != null)
+            {
+                lbl.ToolTip = toolTip;
+                sw.ToolTip = toolTip;
+            }
+            return sw;
         }
     }
 
@@ -69,35 +153,37 @@ namespace XenoEnergistics.UI
         private readonly XePowerCoreTab powerCoreTab;
 
         private GUITextBlock? titleLabel;
-        private XeBadgeWidget? statusBadge;
-        private XeBadgeWidget? wirelessChip;
-        private XeBadgeWidget? debugChip;
+        private GUITickBox? statusLamp;
+        private GUITextBlock? wirelessTagLabel;
+        private GUITextBlock? debugTagLabel;
         private GUITextBlock? cabinetLabel;
         private GUITextBlock? bandwidthLabel;
         private GUITextBlock? slotsLabel;
-        private XeStatMeterWidget? slotsMeter;
+        private GUIProgressBar? slotsBar;
         private GUITextBlock? energyLabel;
-        private GUICustomComponent? energyBarCanvas;
+        private GUIProgressBar? energyBar;
+        private GUITextBlock? energyBarLabel;
 
-        private XeChipButton? storageTabButton;
-        private XeChipButton? craftingTabButton;
-        private XeChipButton? networkTabButton;
-        private XeChipButton? powerCoreTabButton;
+        private GUIButton? storageTabButton;
+        private GUIButton? craftingTabButton;
+        private GUIButton? networkTabButton;
+        private GUIButton? powerCoreTabButton;
         private GUIFrame? storageTabRoot;
         private GUIFrame? craftingTabRoot;
         private GUIFrame? networkTabRoot;
         private GUIFrame? powerCoreTabRoot;
 
         private GUITextBox? searchBox;
-        private XeChipButton? contentFilterButton;
-        private XeChipButton? viewModeButton;
-        private XeChipButton? statusFilterButton;
-        private XeChipButton? sortButton;
-        private XeChipButton? freezeLayoutButton;
-        private XeInlineAlertWidget? feedbackAlert;
-        private XeChipButton? footerSortBtn;
-        private XeChipButton? footerDepositHeldBtn;
-        private XeChipButton? footerQuickDepositBtn;
+        private GUIButton? contentFilterButton;
+        private GUIButton? viewModeButton;
+        private GUIButton? statusFilterButton;
+        private GUIButton? sortButton;
+        private GUITickBox? freezeLayoutTick;
+        private GUIButton? helpInfoButton;
+        private GUITextBlock? feedbackBanner;
+        private GUIButton? footerSortBtn;
+        private GUIButton? footerDepositHeldBtn;
+        private GUIButton? footerQuickDepositBtn;
 
         private int lastHeaderVersion = -1;
         private int lastListVersion = -1;
@@ -134,11 +220,7 @@ namespace XenoEnergistics.UI
             wasShiftFrozen = false;
             filterDirty = true;
 
-            var outer = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.915f), rootFrame.RectTransform, Anchor.BottomCenter) { RelativeOffset = new Vector2(0f, 0.025f) }, isHorizontal: false, Anchor.TopCenter)
-            {
-                Stretch = true,
-                RelativeSpacing = 0.01f
-            };
+            var outer = XeUiChromeHelper.CreateVanillaPaddedBody(rootFrame, 0.01f);
 
             BuildHeader(outer);
             BuildTabBar(outer);
@@ -195,10 +277,10 @@ namespace XenoEnergistics.UI
             var topRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.52f), headerRows.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.014f
+                RelativeSpacing = 0.02f
             };
 
-            titleLabel = new GUITextBlock(new RectTransform(new Vector2(0.26f, 1f), topRow.RectTransform), TextManager.Get("entityname.xe_terminal").Fallback("Logistics Terminal"), null, GUIStyle.SubHeadingFont, Alignment.CenterLeft)
+            titleLabel = new GUITextBlock(new RectTransform(new Vector2(0.24f, 1f), topRow.RectTransform), TextManager.Get("entityname.xe_terminal").Fallback("Logistics Terminal"), null, GUIStyle.SubHeadingFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
@@ -209,23 +291,34 @@ namespace XenoEnergistics.UI
                 Stretch = false,
                 RelativeSpacing = 0.02f
             };
-            statusBadge = new XeBadgeWidget(new RectTransform(new Vector2(0.46f, 0.88f), statusGroup.RectTransform, Anchor.CenterLeft), XeBadgeTone.Ready, XeIconId.Check, string.Empty, pill: true);
-            wirelessChip = new XeBadgeWidget(new RectTransform(new Vector2(0.26f, 0.88f), statusGroup.RectTransform, Anchor.CenterLeft), XeBadgeTone.Info, XeIconId.Wifi, TextManager.Get("xe.status.wireless").Fallback("Wireless").Value, pill: true)
+            statusLamp = new GUITickBox(new RectTransform(new Vector2(0.48f, 0.92f), statusGroup.RectTransform, Anchor.CenterLeft), string.Empty, GUIStyle.SmallFont, "IndicatorLightGreen")
             {
-                Visible = false
+                CanBeFocused = false,
+                Selected = true
             };
-            debugChip = new XeBadgeWidget(new RectTransform(new Vector2(0.24f, 0.88f), statusGroup.RectTransform, Anchor.CenterLeft), XeBadgeTone.Active, XeIconId.Gear, TextManager.Get("xe.status.debug").Fallback("DEBUG").Value, pill: true)
+            statusLamp.TextBlock.AutoScaleHorizontal = true;
+
+            wirelessTagLabel = new GUITextBlock(new RectTransform(new Vector2(0.26f, 1f), statusGroup.RectTransform), TextManager.Get("xe.status.wireless").Fallback("Wireless"), GUIStyle.Blue, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
+                AutoScaleHorizontal = true,
+                CanBeFocused = false,
                 Visible = false
             };
 
-            cabinetLabel = new GUITextBlock(new RectTransform(new Vector2(0.21f, 1f), topRow.RectTransform), string.Empty, GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
+            debugTagLabel = new GUITextBlock(new RectTransform(new Vector2(0.22f, 1f), statusGroup.RectTransform), TextManager.Get("xe.status.debug").Fallback("DEBUG"), GUIStyle.Orange, GUIStyle.SmallFont, Alignment.CenterLeft)
+            {
+                AutoScaleHorizontal = true,
+                CanBeFocused = false,
+                Visible = false
+            };
+
+            cabinetLabel = new GUITextBlock(new RectTransform(new Vector2(0.22f, 1f), topRow.RectTransform), string.Empty, GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
 
-            bandwidthLabel = new GUITextBlock(new RectTransform(new Vector2(0.21f, 1f), topRow.RectTransform), string.Empty, GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterRight)
+            bandwidthLabel = new GUITextBlock(new RectTransform(new Vector2(0.22f, 1f), topRow.RectTransform), string.Empty, GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterRight)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
@@ -243,16 +336,18 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            slotsMeter = new XeStatMeterWidget(new RectTransform(new Vector2(0.25f, 0.76f), slotRow.RectTransform, Anchor.Center));
+            slotsBar = new GUIProgressBar(new RectTransform(new Vector2(0.25f, 0.72f), slotRow.RectTransform, Anchor.Center), 0f, GUIStyle.Green);
 
-            energyLabel = new GUITextBlock(new RectTransform(new Vector2(0.26f, 1f), slotRow.RectTransform), string.Empty, Color.LightGreen, GUIStyle.SmallFont, Alignment.CenterRight)
+            energyLabel = new GUITextBlock(new RectTransform(new Vector2(0.26f, 1f), slotRow.RectTransform), string.Empty, GUIStyle.Green, GUIStyle.SmallFont, Alignment.CenterRight)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
 
-            energyBarCanvas = new GUICustomComponent(new RectTransform(new Vector2(0.25f, 0.76f), slotRow.RectTransform, Anchor.Center), DrawHeaderEnergyBar, null)
+            energyBar = new GUIProgressBar(new RectTransform(new Vector2(0.25f, 0.72f), slotRow.RectTransform, Anchor.Center), 0f, GUIStyle.ColorInventoryFull);
+            energyBarLabel = new GUITextBlock(new RectTransform(Vector2.One, energyBar.RectTransform, Anchor.Center), string.Empty, Color.White, GUIStyle.SmallFont, Alignment.Center)
             {
+                AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
         }
@@ -265,29 +360,45 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.012f
             };
 
-            storageTabButton = new XeChipButton(new RectTransform(new Vector2(0.25f, 1f), tabRow.RectTransform), TextManager.Get("xe.tab.storage").Fallback("Storage").Value, XeIconId.Box, () =>
+            storageTabButton = new GUIButton(new RectTransform(new Vector2(0.25f, 1f), tabRow.RectTransform), TextManager.Get("xe.tab.storage").Fallback("Storage"), Alignment.Center, "GUITabButton")
             {
-                SwitchTab(TerminalTab.Storage);
-                return true;
-            });
+                OnClicked = (_, _) =>
+                {
+                    SwitchTab(TerminalTab.Storage);
+                    return true;
+                }
+            };
+            storageTabButton.TextBlock.AutoScaleHorizontal = true;
 
-            craftingTabButton = new XeChipButton(new RectTransform(new Vector2(0.25f, 1f), tabRow.RectTransform), TextManager.Get("xe.tab.crafting").Fallback("Crafting").Value, XeIconId.Wrench, () =>
+            craftingTabButton = new GUIButton(new RectTransform(new Vector2(0.25f, 1f), tabRow.RectTransform), TextManager.Get("xe.tab.crafting").Fallback("Crafting"), Alignment.Center, "GUITabButton")
             {
-                SwitchTab(TerminalTab.Crafting);
-                return true;
-            });
+                OnClicked = (_, _) =>
+                {
+                    SwitchTab(TerminalTab.Crafting);
+                    return true;
+                }
+            };
+            craftingTabButton.TextBlock.AutoScaleHorizontal = true;
 
-            networkTabButton = new XeChipButton(new RectTransform(new Vector2(0.25f, 1f), tabRow.RectTransform), TextManager.Get("xe.tab.network").Fallback("Drives & Buses").Value, XeIconId.Disc, () =>
+            networkTabButton = new GUIButton(new RectTransform(new Vector2(0.25f, 1f), tabRow.RectTransform), TextManager.Get("xe.tab.network").Fallback("Drives & Buses"), Alignment.Center, "GUITabButton")
             {
-                SwitchTab(TerminalTab.Network);
-                return true;
-            });
+                OnClicked = (_, _) =>
+                {
+                    SwitchTab(TerminalTab.Network);
+                    return true;
+                }
+            };
+            networkTabButton.TextBlock.AutoScaleHorizontal = true;
 
-            powerCoreTabButton = new XeChipButton(new RectTransform(new Vector2(0.25f, 1f), tabRow.RectTransform), TextManager.Get("xe.tab.powercore").Fallback("Power & Core").Value, XeIconId.Bolt, () =>
+            powerCoreTabButton = new GUIButton(new RectTransform(new Vector2(0.25f, 1f), tabRow.RectTransform), TextManager.Get("xe.tab.powercore").Fallback("Power & Core"), Alignment.Center, "GUITabButton")
             {
-                SwitchTab(TerminalTab.PowerCore);
-                return true;
-            });
+                OnClicked = (_, _) =>
+                {
+                    SwitchTab(TerminalTab.PowerCore);
+                    return true;
+                }
+            };
+            powerCoreTabButton.TextBlock.AutoScaleHorizontal = true;
         }
 
         private void BuildTabBody(GUILayoutGroup parent)
@@ -349,80 +460,87 @@ namespace XenoEnergistics.UI
                 return true;
             };
 
-            contentFilterButton = new XeChipButton(new RectTransform(new Vector2(0.19f, 1f), searchRow.RectTransform), GetContentFilterText(), XeIconId.Box, () =>
+            contentFilterButton = new GUIButton(new RectTransform(new Vector2(0.19f, 1f), searchRow.RectTransform), GetContentFilterText(), Alignment.Center, "GUIButtonSmall")
             {
-                viewModel.ContentFilter = viewModel.ContentFilter switch
+                ToolTip = TextManager.Get("xe.tip.contentfilter"),
+                OnClicked = (_, _) =>
                 {
-                    TerminalContentFilter.StoredAndCraftable => TerminalContentFilter.StoredOnly,
-                    TerminalContentFilter.StoredOnly => TerminalContentFilter.CraftableOnly,
-                    _ => TerminalContentFilter.StoredAndCraftable
-                };
-                if (contentFilterButton != null)
-                {
-                    contentFilterButton.Label = GetContentFilterText();
+                    viewModel.ContentFilter = viewModel.ContentFilter switch
+                    {
+                        TerminalContentFilter.StoredAndCraftable => TerminalContentFilter.StoredOnly,
+                        TerminalContentFilter.StoredOnly => TerminalContentFilter.CraftableOnly,
+                        _ => TerminalContentFilter.StoredAndCraftable
+                    };
+                    if (contentFilterButton != null)
+                    {
+                        contentFilterButton.Text = GetContentFilterText();
+                    }
+                    storageGridView.ResetScroll();
+                    filterDirty = true;
+                    return true;
                 }
-                storageGridView.ResetScroll();
-                filterDirty = true;
-                return true;
-            })
-            {
-                ToolTip = TextManager.Get("xe.tip.contentfilter")
             };
+            contentFilterButton.TextBlock.AutoScaleHorizontal = true;
 
-            statusFilterButton = new XeChipButton(new RectTransform(new Vector2(0.15f, 1f), searchRow.RectTransform), GetStatusFilterText(), XeIconId.Shield, () =>
+            statusFilterButton = new GUIButton(new RectTransform(new Vector2(0.15f, 1f), searchRow.RectTransform), GetStatusFilterText(), Alignment.Center, "GUIButtonSmall")
             {
-                viewModel.StatusFilter = viewModel.StatusFilter switch
+                ToolTip = TextManager.Get("xe.tip.statusfilter"),
+                OnClicked = (_, _) =>
                 {
-                    TerminalStatusFilter.All => TerminalStatusFilter.UsableOnly,
-                    TerminalStatusFilter.UsableOnly => TerminalStatusFilter.DegradedOnly,
-                    _ => TerminalStatusFilter.All
-                };
-                if (statusFilterButton != null)
-                {
-                    statusFilterButton.Label = GetStatusFilterText();
+                    viewModel.StatusFilter = viewModel.StatusFilter switch
+                    {
+                        TerminalStatusFilter.All => TerminalStatusFilter.UsableOnly,
+                        TerminalStatusFilter.UsableOnly => TerminalStatusFilter.DegradedOnly,
+                        _ => TerminalStatusFilter.All
+                    };
+                    if (statusFilterButton != null)
+                    {
+                        statusFilterButton.Text = GetStatusFilterText();
+                    }
+                    storageGridView.ResetScroll();
+                    filterDirty = true;
+                    return true;
                 }
-                storageGridView.ResetScroll();
-                filterDirty = true;
-                return true;
-            })
-            {
-                ToolTip = TextManager.Get("xe.tip.statusfilter")
             };
+            statusFilterButton.TextBlock.AutoScaleHorizontal = true;
 
-            sortButton = new XeChipButton(new RectTransform(new Vector2(0.18f, 1f), searchRow.RectTransform), GetSortButtonText(), XeIconId.Refresh, () =>
+            sortButton = new GUIButton(new RectTransform(new Vector2(0.18f, 1f), searchRow.RectTransform), GetSortButtonText(), Alignment.Center, "GUIButtonSmall")
             {
-                viewModel.SortMode = viewModel.SortMode == TerminalSortMode.CountDesc
-                    ? TerminalSortMode.NameAsc
-                    : TerminalSortMode.CountDesc;
-                if (sortButton != null)
+                ToolTip = TextManager.Get("xe.tip.sortmode"),
+                OnClicked = (_, _) =>
                 {
-                    sortButton.Label = GetSortButtonText();
+                    viewModel.SortMode = viewModel.SortMode == TerminalSortMode.CountDesc
+                        ? TerminalSortMode.NameAsc
+                        : TerminalSortMode.CountDesc;
+                    if (sortButton != null)
+                    {
+                        sortButton.Text = GetSortButtonText();
+                    }
+                    storageGridView.ResetScroll();
+                    filterDirty = true;
+                    return true;
                 }
-                storageGridView.ResetScroll();
-                filterDirty = true;
-                return true;
-            })
-            {
-                ToolTip = TextManager.Get("xe.tip.sortmode")
             };
+            sortButton.TextBlock.AutoScaleHorizontal = true;
 
-            viewModeButton = new XeChipButton(new RectTransform(new Vector2(0.14f, 1f), searchRow.RectTransform), GetViewModeText(), GetViewModeIcon(), () =>
+            viewModeButton = new GUIButton(new RectTransform(new Vector2(0.14f, 1f), searchRow.RectTransform), GetViewModeText(), Alignment.Center, "GUIButtonSmall")
             {
-                viewModel.ViewMode = viewModel.ViewMode == TerminalViewMode.Grid
-                    ? TerminalViewMode.List
-                    : TerminalViewMode.Grid;
-                if (viewModeButton != null)
+                ToolTip = TextManager.Get("xe.tip.viewmode"),
+                OnClicked = (_, _) =>
                 {
-                    viewModeButton.Label = GetViewModeText();
-                    viewModeButton.Icon = GetViewModeIcon();
+                    viewModel.ViewMode = viewModel.ViewMode == TerminalViewMode.Grid
+                        ? TerminalViewMode.List
+                        : TerminalViewMode.Grid;
+                    if (viewModeButton != null)
+                    {
+                        viewModeButton.Text = GetViewModeText();
+                    }
+                    storageGridView.ResetScroll();
+                    storageGridView.SetItems(filteredGridItems);
+                    return true;
                 }
-                storageGridView.ResetScroll();
-                storageGridView.SetItems(filteredGridItems);
-                return true;
-            })
-            {
-                ToolTip = TextManager.Get("xe.tip.viewmode")
             };
+            viewModeButton.TextBlock.AutoScaleHorizontal = true;
 
             var catRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.48f), topBar.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
@@ -457,25 +575,21 @@ namespace XenoEnergistics.UI
                 categoryButtons.Add(catBtn);
             }
 
-            freezeLayoutButton = new XeChipButton(new RectTransform(new Vector2(0.18f, 1f), catRow.RectTransform), GetFreezeButtonText(), viewModel.IsLayoutFrozen ? XeIconId.Lock : XeIconId.Unlock, () =>
-            {
-                viewModel.IsLayoutFrozen = !viewModel.IsLayoutFrozen;
-                if (freezeLayoutButton != null)
-                {
-                    freezeLayoutButton.Selected = viewModel.IsLayoutFrozen;
-                    freezeLayoutButton.Icon = viewModel.IsLayoutFrozen ? XeIconId.Lock : XeIconId.Unlock;
-                    freezeLayoutButton.Label = GetFreezeButtonText();
-                }
-                if (!viewModel.IsLayoutFrozen)
-                {
-                    filterDirty = true;
-                }
-                return true;
-            })
+            freezeLayoutTick = new GUITickBox(new RectTransform(new Vector2(0.18f, 1f), catRow.RectTransform), TextManager.Get("xe.ui.freezelayout.label").Fallback("Lock Order"), GUIStyle.SmallFont)
             {
                 Selected = viewModel.IsLayoutFrozen,
-                ToolTip = TextManager.Get("xe.ui.freezelayout.tip")
+                ToolTip = TextManager.Get("xe.ui.freezelayout.tip"),
+                OnSelected = box =>
+                {
+                    viewModel.IsLayoutFrozen = box.Selected;
+                    if (!viewModel.IsLayoutFrozen)
+                    {
+                        filterDirty = true;
+                    }
+                    return true;
+                }
             };
+            freezeLayoutTick.TextBlock.AutoScaleHorizontal = true;
 
             var gridHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.855f), layout.RectTransform), null);
             storageGridView.Build(gridHost);
@@ -494,34 +608,49 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.012f
             };
 
-            feedbackAlert = new XeInlineAlertWidget(new RectTransform(new Vector2(0.46f, 1f), row.RectTransform), XeBadgeTone.Neutral, XeIconId.Info, string.Empty);
-
-            footerSortBtn = new XeChipButton(new RectTransform(new Vector2(0.16f, 1f), row.RectTransform), TextManager.Get("xe.ui.sort").Fallback("Sort").Value, XeIconId.Refresh, () =>
+            helpInfoButton = new GUIButton(new RectTransform(new Vector2(0.85f, 0.85f), row.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), Alignment.Center, "GUIButtonInfo")
             {
-                XeCommandBus.RequestSortContainers(terminalId, Character.Controlled);
-                return true;
-            })
-            {
-                ToolTip = TextManager.Get("xe.ui.sort.tip")
+                ToolTip = TextManager.Get("xe.ui.help.storage")
             };
 
-            footerDepositHeldBtn = new XeChipButton(new RectTransform(new Vector2(0.19f, 1f), row.RectTransform), TextManager.Get("xe.ui.depositheld").Fallback("Deposit Held").Value, XeIconId.Box, () =>
+            feedbackBanner = new GUITextBlock(new RectTransform(new Vector2(0.42f, 1f), row.RectTransform), string.Empty, GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
-                XeCommandBus.RequestDepositHeldItem(terminalId, Character.Controlled);
-                return true;
-            })
-            {
-                ToolTip = TextManager.Get("xe.tip.depositheld")
+                AutoScaleHorizontal = true,
+                CanBeFocused = false
             };
 
-            footerQuickDepositBtn = new XeChipButton(new RectTransform(new Vector2(0.19f, 1f), row.RectTransform), TextManager.Get("xe.ui.quickdeposit").Fallback("Quick Deposit").Value, XeIconId.Plus, () =>
+            footerSortBtn = new GUIButton(new RectTransform(new Vector2(0.16f, 1f), row.RectTransform), TextManager.Get("xe.ui.sort").Fallback("Sort"), Alignment.Center, "GUIButtonSmall")
             {
-                XeCommandBus.RequestQuickDeposit(terminalId, Character.Controlled);
-                return true;
-            })
-            {
-                ToolTip = TextManager.Get("xe.tip.quickdeposit")
+                ToolTip = TextManager.Get("xe.ui.sort.tip"),
+                OnClicked = (_, _) =>
+                {
+                    XeCommandBus.RequestSortContainers(terminalId, Character.Controlled);
+                    return true;
+                }
             };
+            footerSortBtn.TextBlock.AutoScaleHorizontal = true;
+
+            footerDepositHeldBtn = new GUIButton(new RectTransform(new Vector2(0.19f, 1f), row.RectTransform), TextManager.Get("xe.ui.depositheld").Fallback("Deposit Held"), Alignment.Center, "GUIButtonSmall")
+            {
+                ToolTip = TextManager.Get("xe.tip.depositheld"),
+                OnClicked = (_, _) =>
+                {
+                    XeCommandBus.RequestDepositHeldItem(terminalId, Character.Controlled);
+                    return true;
+                }
+            };
+            footerDepositHeldBtn.TextBlock.AutoScaleHorizontal = true;
+
+            footerQuickDepositBtn = new GUIButton(new RectTransform(new Vector2(0.19f, 1f), row.RectTransform), TextManager.Get("xe.ui.quickdeposit").Fallback("Quick Deposit"), Alignment.Center, "GUIButtonSmall")
+            {
+                ToolTip = TextManager.Get("xe.tip.quickdeposit"),
+                OnClicked = (_, _) =>
+                {
+                    XeCommandBus.RequestQuickDeposit(terminalId, Character.Controlled);
+                    return true;
+                }
+            };
+            footerQuickDepositBtn.TextBlock.AutoScaleHorizontal = true;
         }
 
         private void SwitchTab(TerminalTab tab)
@@ -622,9 +751,10 @@ namespace XenoEnergistics.UI
                 lastHudVersion = viewModel.AutomationHudVersion;
                 if (craftingTabButton != null)
                 {
-                    craftingTabButton.CountBadge = viewModel.ActiveJobCount > 0
-                        ? viewModel.ActiveJobCount.ToString()
-                        : null;
+                    string baseTitle = TextManager.Get("xe.tab.crafting").Fallback("Crafting").Value;
+                    craftingTabButton.Text = viewModel.ActiveJobCount > 0
+                        ? $"{baseTitle} ({viewModel.ActiveJobCount})"
+                        : baseTitle;
                 }
             }
 
@@ -689,33 +819,33 @@ namespace XenoEnergistics.UI
                     ? TextManager.Get("entityname.xe_wireless_terminal").Fallback("Wireless Terminal")
                     : TextManager.Get("entityname.xe_terminal").Fallback("Logistics Terminal");
             }
-            if (statusBadge != null)
+            if (statusLamp != null)
             {
-                var (statusText, badgeTone, badgeIcon) = h.Status switch
+                var (statusText, lampStyle, textColor) = h.Status switch
                 {
-                    XeNetworkStatus.Online => (TextManager.Get("xe.status.online").Fallback("Online").Value, debugNow ? XeBadgeTone.Active : XeBadgeTone.Ready, XeIconId.Check),
-                    XeNetworkStatus.NoPower => (TextManager.Get("xe.status.nopower").Fallback("No Power").Value, XeBadgeTone.Warning, XeIconId.Bolt),
-                    XeNetworkStatus.NoBandwidth => (TextManager.Get("xe.status.nobandwidth").Fallback("No Bandwidth").Value, XeBadgeTone.Warning, XeIconId.Warn),
-                    XeNetworkStatus.OutOfRange => (TextManager.Get("xe.status.outofrange").Fallback("No Signal").Value, XeBadgeTone.Warning, XeIconId.Warn),
-                    _ => (TextManager.Get("xe.status.offline").Fallback("Offline").Value, XeBadgeTone.Error, XeIconId.Cross)
+                    XeNetworkStatus.Online => (TextManager.Get("xe.status.online").Fallback("Online").Value, "IndicatorLightGreen", debugNow ? GUIStyle.Blue : GUIStyle.Green),
+                    XeNetworkStatus.NoPower => (TextManager.Get("xe.status.nopower").Fallback("No Power").Value, "IndicatorLightYellow", GUIStyle.Orange),
+                    XeNetworkStatus.NoBandwidth => (TextManager.Get("xe.status.nobandwidth").Fallback("No Bandwidth").Value, "IndicatorLightYellow", GUIStyle.Orange),
+                    XeNetworkStatus.OutOfRange => (TextManager.Get("xe.status.outofrange").Fallback("No Signal").Value, "IndicatorLightYellow", GUIStyle.Orange),
+                    _ => (TextManager.Get("xe.status.offline").Fallback("Offline").Value, "IndicatorLightRed", GUIStyle.Red)
                 };
                 if (h.IsEmergencyColdStart)
                 {
                     statusText = TextManager.Get("xe.status.emergencycoldstart").Fallback("COLD-START (Survival Only)").Value;
-                    badgeTone = XeBadgeTone.Warning;
-                    badgeIcon = XeIconId.Warn;
+                    lampStyle = "IndicatorLightYellow";
+                    textColor = GUIStyle.Orange;
                 }
-                statusBadge.Tone = badgeTone;
-                statusBadge.Icon = badgeIcon;
-                statusBadge.Text = statusText;
+                XeUiChromeHelper.ApplyLampStyle(statusLamp, lampStyle, true);
+                statusLamp.Text = statusText;
+                statusLamp.TextBlock.OverrideTextColor(textColor);
             }
-            if (wirelessChip != null)
+            if (wirelessTagLabel != null)
             {
-                wirelessChip.Visible = h.IsWireless;
+                wirelessTagLabel.Visible = h.IsWireless;
             }
-            if (debugChip != null)
+            if (debugTagLabel != null)
             {
-                debugChip.Visible = debugNow;
+                debugTagLabel.Visible = debugNow;
             }
 
             if (cabinetLabel != null)
@@ -766,14 +896,13 @@ namespace XenoEnergistics.UI
                 }
             }
 
-            if (slotsMeter != null)
+            if (slotsBar != null)
             {
                 long usedTotal = (long)h.UsedSlots + h.UsedBytes;
                 long capTotal = (long)h.TotalSlots + h.TotalBytes;
                 float ratio = capTotal > 0 ? MathHelper.Clamp((float)((double)usedTotal / capTotal), 0f, 1f) : 0f;
-                slotsMeter.Ratio = ratio;
-                slotsMeter.FillColor = ratio >= 0.95f ? XeUiPalette.MeterRed : (ratio >= 0.8f ? XeUiPalette.MeterAmber : XeUiPalette.MeterGreen);
-                slotsMeter.Label = $"{ratio * 100f:0}%";
+                slotsBar.BarSize = ratio;
+                slotsBar.Color = ratio >= 0.95f ? GUIStyle.Red : (ratio >= 0.8f ? GUIStyle.Orange : GUIStyle.Green);
             }
         }
 
@@ -784,18 +913,22 @@ namespace XenoEnergistics.UI
             var pool = XeEnergyPoolService.GetSnapshot(subId);
             var wp = XeWirelessPowerGridService.GetSnapshot(subId);
 
+            float ratio = pool.CapacityWMin > 0.01f ? Math.Clamp(pool.ChargeRatio, 0f, 1f) : 0f;
+            float reserveRatio = Math.Clamp(pool.ReserveRatio, 0f, 0.80f);
+            float flowW = Math.Abs(pool.EmaNetFlowWatts) > 0.5f ? pool.EmaNetFlowWatts : pool.NetFlowWatts;
+            bool lowWarn = pool.CapacityWMin > 0.01f && (ratio < Math.Max(0.16f, reserveRatio) || wp.IsShedding);
+
             if (energyLabel != null)
             {
                 if (pool.CapacityWMin > 0.01f)
                 {
-                    float pct = pool.ChargeRatio * 100f;
-                    float flowW = Math.Abs(pool.EmaNetFlowWatts) > 0.5f ? pool.EmaNetFlowWatts : pool.NetFlowWatts;
+                    float pct = ratio * 100f;
                     string flowStr = $"{flowW / 1000f:+0.0;-0.0;0.0}";
                     energyLabel.Text = TextManager.GetWithVariables("xe.header.energy", ("%1", $"{pct:0}"), ("%2", flowStr))
                         .Fallback($"Energy:{pct:0}% {flowStr}kW").Value;
-                    energyLabel.TextColor = wp.IsShedding
+                    energyLabel.TextColor = lowWarn
                         ? GUIStyle.Red
-                        : (flowW < -5f ? GUIStyle.Orange : Color.LightGreen);
+                        : (ratio < 0.35f || flowW < -5f ? GUIStyle.Orange : GUIStyle.Green);
                 }
                 else
                 {
@@ -804,62 +937,65 @@ namespace XenoEnergistics.UI
                 }
             }
 
+            if (energyBar != null)
+            {
+                energyBar.BarSize = ratio;
+                energyBar.Color = lowWarn
+                    ? GUIStyle.Red
+                    : (ratio < 0.35f || flowW < -5f ? GUIStyle.Orange : GUIStyle.ColorInventoryFull);
+            }
+
+            if (energyBarLabel != null)
+            {
+                energyBarLabel.Text = pool.CapacityWMin > 0.01f ? $"{ratio * 100f:0}%" : string.Empty;
+            }
+
             if (powerCoreTabButton != null)
             {
-                powerCoreTabButton.Icon = wp.IsShedding ? XeIconId.Warn : XeIconId.Bolt;
-                powerCoreTabButton.BaseTone = wp.IsShedding ? XeBadgeTone.Warning : null;
+                string baseTitle = TextManager.Get("xe.tab.powercore").Fallback("Power & Core").Value;
+                powerCoreTabButton.Text = baseTitle;
+                bool wasShed = string.Equals(powerCoreTabButton.UserData as string, "shed", StringComparison.Ordinal);
+                if (wp.IsShedding != wasShed)
+                {
+                    powerCoreTabButton.UserData = wp.IsShedding ? "shed" : "norm";
+                    if (wp.IsShedding)
+                    {
+                        powerCoreTabButton.TextBlock.OverrideTextColor(GUIStyle.Red);
+                    }
+                    else
+                    {
+                        GUIStyle.Apply(powerCoreTabButton, "GUITabButton");
+                    }
+                }
             }
-        }
-
-        private void DrawHeaderEnergyBar(SpriteBatch sb, GUICustomComponent component)
-        {
-            var rect = component.Rect;
-            if (rect.Width <= 4 || rect.Height <= 4) { return; }
-
-            var termItem = Entity.FindEntityByID(terminalId) as Item;
-            int subId = termItem?.Submarine?.ID ?? 0;
-            var pool = XeEnergyPoolService.GetSnapshot(subId);
-            float ratio = pool.CapacityWMin > 0.01f ? pool.ChargeRatio : 0f;
-            float reserveRatio = Math.Clamp(pool.ReserveRatio, 0f, 0.80f);
-
-            Color clr = ratio < Math.Max(0.16f, reserveRatio)
-                ? XeUiPalette.MeterRed
-                : (pool.EmaNetFlowWatts < -5f ? XeUiPalette.MeterAmber : XeUiPalette.MeterGreen);
-            string label = pool.CapacityWMin > 0.01f ? $"{ratio * 100f:0}%" : string.Empty;
-            XeUiDraw.DrawStatMeter(
-                sb,
-                rect,
-                ratio,
-                clr,
-                label,
-                pool.Mode == XePowerHubMode.PeakShave ? reserveRatio : -1f,
-                XeUiPalette.ReserveCoral);
         }
 
         private void RefreshFeedbackBanner()
         {
-            if (feedbackAlert == null)
+            if (helpInfoButton != null)
+            {
+                helpInfoButton.ToolTip = viewModel.ActiveTab switch
+                {
+                    TerminalTab.Crafting => TextManager.Get("xe.ui.crafthint").Fallback("Select a recipe or item on the left to queue; monitor machines & jobs on the right"),
+                    TerminalTab.Network => TextManager.Get("xe.ui.networkhint").Fallback("Select a drive, bus, or cabinet on the left to configure or locate"),
+                    TerminalTab.PowerCore => TextManager.Get("xe.ui.powercorehint").Fallback("Monitor energy pool & power trends; tune power hub, restart delay & wireless ship grid"),
+                    _ => TextManager.Get("xe.ui.help.storage").Fallback("LMB: Take 1 / Craft\nRMB or Shift+LMB: Take Stack\nAlt+LMB: Craft\nAlt+RMB: Locate Cabinet\nShift+RMB or P: Pin / Unpin\nShift+Wheel: Take x1 | Drag here: Deposit")
+                };
+            }
+
+            if (feedbackBanner == null)
             {
                 return;
             }
 
             if (string.IsNullOrEmpty(viewModel.FeedbackText))
             {
-                feedbackAlert.Text = viewModel.ActiveTab switch
-                {
-                    TerminalTab.Crafting => TextManager.Get("xe.ui.crafthint").Fallback("Select a recipe or item on the left to queue; monitor machines & jobs on the right").Value,
-                    TerminalTab.Network => TextManager.Get("xe.ui.networkhint").Fallback("Select a drive, bus, or cabinet on the left to configure or locate").Value,
-                    TerminalTab.PowerCore => TextManager.Get("xe.ui.powercorehint").Fallback("Monitor energy pool & power trends; tune power hub, restart delay & wireless ship grid").Value,
-                    _ => TextManager.Get("xe.ui.gridhint").Fallback("LClick: x1 | RClick/Shift: Stack | Drag here: Deposit | Alt+RMB: Locate").Value
-                };
-                feedbackAlert.Tone = XeBadgeTone.Neutral;
-                feedbackAlert.Icon = XeIconId.Info;
+                feedbackBanner.Text = string.Empty;
             }
             else
             {
-                feedbackAlert.Text = viewModel.FeedbackText;
-                feedbackAlert.Tone = viewModel.FeedbackIsError ? XeBadgeTone.Error : XeBadgeTone.Ready;
-                feedbackAlert.Icon = viewModel.FeedbackIsError ? XeIconId.Warn : XeIconId.Check;
+                feedbackBanner.Text = viewModel.FeedbackText;
+                feedbackBanner.TextColor = viewModel.FeedbackIsError ? GUIStyle.Red : GUIStyle.Green;
             }
         }
 
@@ -880,11 +1016,6 @@ namespace XenoEnergistics.UI
                 : TextManager.Get("xe.ui.view.list").Fallback("List").Value;
         }
 
-        private XeIconId GetViewModeIcon()
-        {
-            return viewModel.ViewMode == TerminalViewMode.Grid ? XeIconId.Grid : XeIconId.List;
-        }
-
         private string GetStatusFilterText()
         {
             return viewModel.StatusFilter switch
@@ -900,11 +1031,6 @@ namespace XenoEnergistics.UI
             return viewModel.SortMode == TerminalSortMode.CountDesc
                 ? TextManager.Get("xe.ui.sort.count").Fallback("Sort: Count").Value
                 : TextManager.Get("xe.ui.sort.name").Fallback("Sort: Name").Value;
-        }
-
-        private string GetFreezeButtonText()
-        {
-            return TextManager.Get("xe.ui.freezelayout.label").Fallback("Lock Order").Value;
         }
     }
 }

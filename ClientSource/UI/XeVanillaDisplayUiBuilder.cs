@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using Barotrauma;
 using XenoEnergistics.Core;
 using XenoEnergistics.Display;
-using XenoEnergistics.UI.Chrome;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -23,13 +22,13 @@ namespace XenoEnergistics.UI
         private static XeItemPickerHelper? _picker;
         private static GUITextBox? _customLabelBox;
         private static GUITextBlock? _thresholdLabel;
-        private static XeChipButton? _formatCountBtn;
-        private static XeChipButton? _formatNameCountBtn;
-        private static XeChipButton? _formatAlertBtn;
-        private static XeToggleWidget? _usableToggle;
+        private static GUIButton? _formatCountBtn;
+        private static GUIButton? _formatNameCountBtn;
+        private static GUIButton? _formatAlertBtn;
+        private static GUITickBox? _usableTick;
         private static GUIFrame? _cloneOverlay;
         private static GUIListBox? _cloneList;
-        private static XeInlineAlertWidget? _feedbackAlert;
+        private static GUITextBlock? _feedbackLabel;
         private static double _feedbackUntil;
         private static int _lastGraphicsW;
         private static int _lastGraphicsH;
@@ -111,11 +110,9 @@ namespace XenoEnergistics.UI
                 BuildFrame();
             }
 
-            if (_feedbackAlert != null && _feedbackUntil > 0 && Timing.TotalTime >= _feedbackUntil)
+            if (_feedbackLabel != null && _feedbackUntil > 0 && Timing.TotalTime >= _feedbackUntil)
             {
-                _feedbackAlert.Text = string.Empty;
-                _feedbackAlert.Tone = XeBadgeTone.Neutral;
-                _feedbackAlert.Icon = XeIconId.Info;
+                _feedbackLabel.Text = string.Empty;
                 _feedbackUntil = 0;
             }
 
@@ -147,10 +144,9 @@ namespace XenoEnergistics.UI
 
         private static void OnFeedback(ushort entityId, XeCommandResult result)
         {
-            if (!IsOpen || entityId != _activeDisplayId || _feedbackAlert == null) { return; }
-            _feedbackAlert.Text = TerminalViewModel.FormatFeedback(result);
-            _feedbackAlert.Tone = result.Success ? XeBadgeTone.Ready : XeBadgeTone.Error;
-            _feedbackAlert.Icon = result.Success ? XeIconId.Check : XeIconId.Warn;
+            if (!IsOpen || entityId != _activeDisplayId || _feedbackLabel == null) { return; }
+            _feedbackLabel.Text = TerminalViewModel.FormatFeedback(result);
+            _feedbackLabel.TextColor = result.Success ? GUIStyle.Green : GUIStyle.Red;
             _feedbackUntil = Timing.TotalTime + 3.0;
         }
 
@@ -250,11 +246,9 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            var cloneBtn = new XeChipButton(
-                new RectTransform(new Vector2(0.26f, 1f), headerRow.RectTransform),
-                TextManager.Get("xe.display.clone.btn").Fallback("Copy Screen").Value,
-                XeIconId.Refresh,
-                () =>
+            var cloneBtn = new GUIButton(new RectTransform(new Vector2(0.26f, 1f), headerRow.RectTransform), TextManager.Get("xe.display.clone.btn").Fallback("Copy Screen"), Alignment.Center, "GUIButtonSmall")
+            {
+                OnClicked = (_, _) =>
                 {
                     if (_cloneOverlay != null)
                     {
@@ -265,17 +259,13 @@ namespace XenoEnergistics.UI
                         }
                     }
                     return true;
-                });
+                }
+            };
+            cloneBtn.TextBlock.AutoScaleHorizontal = true;
 
-            var closeX = new XeChipButton(new RectTransform(new Vector2(0.10f, 1f), headerRow.RectTransform), string.Empty, XeIconId.Cross, () =>
+            new GUIButton(new RectTransform(new Vector2(0.85f, 0.85f), headerRow.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight), Alignment.Center, "GUICancelButton")
             {
-                ClosePopup();
-                return true;
-            })
-            {
-                IconOnly = true,
-                HoverTone = XeBadgeTone.Error,
-                ToolTip = TextManager.Get("xe.ui.close").Fallback("Close")
+                OnClicked = (_, _) => { ClosePopup(); return true; }
             };
 
             // Item picker (Search + Ghost Drop)
@@ -315,15 +305,16 @@ namespace XenoEnergistics.UI
             _formatCountBtn = MakeFormatBtn(fmtRow, 0.22f, XeVanillaDisplayFormat.CountOnly, "xe.vanilladisplay.fmt.count", "Count");
             _formatNameCountBtn = MakeFormatBtn(fmtRow, 0.25f, XeVanillaDisplayFormat.NameAndCount, "xe.vanilladisplay.fmt.namecount", "Name: Count");
             _formatAlertBtn = MakeFormatBtn(fmtRow, 0.23f, XeVanillaDisplayFormat.CompactAlert, "xe.vanilladisplay.fmt.alert", "Alert");
-            _usableToggle = new XeToggleWidget(
-                new RectTransform(new Vector2(0.30f, 1f), fmtRow.RectTransform),
-                TextManager.Get("xe.emitter.usableonly").Fallback("Usable Only").Value,
-                _working.OnlyCountUsable,
-                nextVal =>
+            _usableTick = new GUITickBox(new RectTransform(new Vector2(0.30f, 1f), fmtRow.RectTransform), TextManager.Get("xe.emitter.usableonly").Fallback("Usable Only"), GUIStyle.SmallFont)
+            {
+                OnSelected = box =>
                 {
-                    _working.OnlyCountUsable = nextVal;
+                    _working.OnlyCountUsable = box.Selected;
                     RefreshControls();
-                });
+                    return true;
+                }
+            };
+            _usableTick.TextBlock.AutoScaleHorizontal = true;
 
             // Threshold row
             var thrRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.08f), outer.RectTransform), isHorizontal: true, Anchor.CenterLeft)
@@ -351,45 +342,39 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.02f
             };
-            var bindBtn = new XeChipButton(
-                new RectTransform(new Vector2(0.40f, 1f), actRow.RectTransform),
-                TextManager.Get("xe.vanilladisplay.save").Fallback("Save & Bind").Value,
-                XeIconId.Check,
-                () =>
+            var bindBtn = new GUIButton(new RectTransform(new Vector2(0.40f, 1f), actRow.RectTransform), TextManager.Get("xe.vanilladisplay.save").Fallback("Save & Bind"), Alignment.Center, "GUIButtonSmall")
+            {
+                OnClicked = (_, _) =>
                 {
                     if (_customLabelBox != null) _working.CustomLabel = _customLabelBox.Text ?? string.Empty;
                     _working.DisplayItemId = _activeDisplayId;
                     XeCommandBus.RequestVanillaDisplayBind(_activeDisplayId, unbind: false, _working.Clone(), Character.Controlled);
                     return true;
-                })
-            {
-                BaseTone = XeBadgeTone.Ready
+                }
             };
+            bindBtn.TextBlock.AutoScaleHorizontal = true;
 
-            var unbindBtn = new XeChipButton(
-                new RectTransform(new Vector2(0.32f, 1f), actRow.RectTransform),
-                TextManager.Get("xe.vanilladisplay.unbind").Fallback("Unbind").Value,
-                XeIconId.Cross,
-                () =>
+            var unbindBtn = new GUIButton(new RectTransform(new Vector2(0.32f, 1f), actRow.RectTransform), TextManager.Get("xe.vanilladisplay.unbind").Fallback("Unbind"), Alignment.Center, "GUIButtonSmall")
+            {
+                OnClicked = (_, _) =>
                 {
                     XeCommandBus.RequestVanillaDisplayBind(_activeDisplayId, unbind: true, null, Character.Controlled);
                     return true;
-                })
-            {
-                HoverTone = XeBadgeTone.Error
+                }
             };
+            unbindBtn.TextBlock.AutoScaleHorizontal = true;
 
-            var doneBtn = new XeChipButton(
-                new RectTransform(new Vector2(0.24f, 1f), actRow.RectTransform),
-                TextManager.Get("xe.ui.close").Fallback("Close").Value,
-                XeIconId.None,
-                () =>
-                {
-                    ClosePopup();
-                    return true;
-                });
+            var doneBtn = new GUIButton(new RectTransform(new Vector2(0.24f, 1f), actRow.RectTransform), TextManager.Get("xe.ui.close").Fallback("Close"), Alignment.Center, "GUIButtonSmall")
+            {
+                OnClicked = (_, _) => { ClosePopup(); return true; }
+            };
+            doneBtn.TextBlock.AutoScaleHorizontal = true;
 
-            _feedbackAlert = new XeInlineAlertWidget(new RectTransform(new Vector2(1f, 0.06f), outer.RectTransform), XeBadgeTone.Neutral, XeIconId.Info, string.Empty);
+            _feedbackLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.06f), outer.RectTransform), string.Empty, GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.CenterLeft)
+            {
+                AutoScaleHorizontal = true,
+                CanBeFocused = false
+            };
 
             // Inline Clone-From-Existing overlay (initially hidden)
             _cloneOverlay = new GUIFrame(new RectTransform(new Vector2(0.88f, 0.62f), _rootFrame.RectTransform, Anchor.Center), style: "GUIFrame")
@@ -408,14 +393,9 @@ namespace XenoEnergistics.UI
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            var closeCloneBtn = new XeChipButton(new RectTransform(new Vector2(0.18f, 1f), cloneHeader.RectTransform), string.Empty, XeIconId.Cross, () =>
+            new GUIButton(new RectTransform(new Vector2(0.85f, 0.85f), cloneHeader.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight), Alignment.Center, "GUICancelButton")
             {
-                if (_cloneOverlay != null) _cloneOverlay.Visible = false;
-                return true;
-            })
-            {
-                IconOnly = true,
-                HoverTone = XeBadgeTone.Error
+                OnClicked = (_, _) => { if (_cloneOverlay != null) _cloneOverlay.Visible = false; return true; }
             };
 
             _cloneList = new GUIListBox(new RectTransform(new Vector2(1f, 0.82f), cloneLayout.RectTransform), isHorizontal: false)
@@ -439,35 +419,33 @@ namespace XenoEnergistics.UI
             RefreshControls();
         }
 
-        private static XeChipButton MakeFormatBtn(GUILayoutGroup row, float w, XeVanillaDisplayFormat fmt, string key, string fallback)
+        private static GUIButton MakeFormatBtn(GUILayoutGroup row, float w, XeVanillaDisplayFormat fmt, string key, string fallback)
         {
-            return new XeChipButton(
-                new RectTransform(new Vector2(w, 1f), row.RectTransform),
-                TextManager.Get(key).Fallback(fallback).Value,
-                XeIconId.None,
-                () =>
+            var btn = new GUIButton(new RectTransform(new Vector2(w, 1f), row.RectTransform), TextManager.Get(key).Fallback(fallback), Alignment.Center, "GUIButtonSmall")
+            {
+                OnClicked = (_, _) =>
                 {
                     _working.Format = fmt;
                     RefreshControls();
                     return true;
-                })
-            {
-                SelectedTone = XeBadgeTone.Active
+                }
             };
+            btn.TextBlock.AutoScaleHorizontal = true;
+            return btn;
         }
 
         private static void MakeDeltaBtn(GUILayoutGroup row, float w, string label, int delta)
         {
-            new XeChipButton(
-                new RectTransform(new Vector2(w, 1f), row.RectTransform),
-                label,
-                XeIconId.None,
-                () =>
+            var btn = new GUIButton(new RectTransform(new Vector2(w, 1f), row.RectTransform), label, Alignment.Center, "GUIButtonSmall")
+            {
+                OnClicked = (_, _) =>
                 {
                     _working.LowThreshold = Math.Clamp(_working.LowThreshold + delta, 0, 999999);
                     RefreshControls();
                     return true;
-                });
+                }
+            };
+            btn.TextBlock.AutoScaleHorizontal = true;
         }
 
         private static void RefreshControls()
@@ -476,9 +454,9 @@ namespace XenoEnergistics.UI
             if (_formatCountBtn != null) _formatCountBtn.Selected = _working.Format == XeVanillaDisplayFormat.CountOnly;
             if (_formatNameCountBtn != null) _formatNameCountBtn.Selected = _working.Format == XeVanillaDisplayFormat.NameAndCount;
             if (_formatAlertBtn != null) _formatAlertBtn.Selected = _working.Format == XeVanillaDisplayFormat.CompactAlert;
-            if (_usableToggle != null)
+            if (_usableTick != null)
             {
-                _usableToggle.IsOn = _working.OnlyCountUsable;
+                _usableTick.SetSelected(_working.OnlyCountUsable, callOnSelected: false);
             }
         }
     }

@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using Barotrauma;
 using XenoEnergistics.Core;
-using XenoEnergistics.UI.Chrome;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -350,16 +349,16 @@ namespace XenoEnergistics.UI
             string counts = $"{usableLabel}: {entry.UsableCount}";
             if (entry.DegradedCount > 0)
             {
-                counts += $" | {degradedLabel}: {entry.DegradedCount}";
+                counts += $"  ·  {degradedLabel}: {entry.DegradedCount}";
             }
             if (item.IsCraftable)
             {
                 string craftBadge = TextManager.Get("xe.ui.badge.craft").Fallback("Craft").Value;
-                counts += $" | [{craftBadge}]";
+                counts += $"  ·  {craftBadge}";
             }
             if (item.IsInProgress)
             {
-                counts += $" | [{TextManager.Get("xe.craft.autorule.status.active").Fallback("Active").Value}]";
+                counts += $"  ·  {TextManager.Get("xe.craft.autorule.status.active").Fallback("Active").Value}";
             }
 
             string desc = prefab?.Description?.Value ?? string.Empty;
@@ -396,8 +395,8 @@ namespace XenoEnergistics.UI
             var rect = component.Rect;
             if (rect.Width <= 0 || rect.Height <= 0) { return; }
 
-            GUI.DrawRectangle(spriteBatch, rect, new Color(11, 16, 23, 240), isFilled: true);
-            GUI.DrawRectangle(spriteBatch, rect, new Color(40, 56, 74, 220), isFilled: false, thickness: 1f);
+            GUI.DrawRectangle(spriteBatch, rect, new Color(11, 17, 15, 240), isFilled: true);
+            GUI.DrawRectangle(spriteBatch, rect, new Color(53, 69, 61, 220), isFilled: false, thickness: 1f);
 
             if (items.Count == 0)
             {
@@ -494,17 +493,18 @@ namespace XenoEnergistics.UI
         {
             var entry = item.Entry;
             Color bg = isHovered
-                ? XeUiPalette.SurfaceHover
-                : (item.IsInProgress ? XeUiPalette.GetTone(XeBadgeTone.Updating).Fill : (item.IsPinned ? XeUiPalette.SurfaceSelected : XeUiPalette.SurfaceCard));
+                ? new Color(36, 52, 46, 250)
+                : (item.IsInProgress ? new Color(42, 34, 18, 240) : (item.IsPinned ? new Color(24, 38, 34, 240) : new Color(18, 26, 23, 235)));
+            GUI.DrawRectangle(spriteBatch, cellRect, bg, isFilled: true);
 
             Color border = isHovered
-                ? XeUiPalette.BorderSelected
+                ? new Color(169, 212, 187, 245)
                 : (item.IsInProgress
-                    ? XeUiPalette.GetTone(XeBadgeTone.Updating).Border
+                    ? GUIStyle.Orange * 0.9f
                     : (item.IsPinned
-                        ? XeUiPalette.BorderSelected * 0.8f
-                        : (entry.Key.Quality > 0 ? GUIStyle.GetQualityColor(entry.Key.Quality) * 0.75f : XeUiPalette.BorderDefault)));
-            XeUiDraw.DrawRoundedRect(spriteBatch, cellRect, bg, border, 4);
+                        ? new Color(169, 212, 187, 200)
+                        : (entry.Key.Quality > 0 ? GUIStyle.GetQualityColor(entry.Key.Quality) * 0.85f : new Color(58, 76, 68, 210))));
+            GUI.DrawRectangle(spriteBatch, cellRect, border, isFilled: false, thickness: isHovered || item.IsPinned ? 2f : 1f);
 
             ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out ItemPrefab? prefab);
             Sprite? icon = prefab?.InventoryIcon ?? prefab?.Sprite;
@@ -533,26 +533,23 @@ namespace XenoEnergistics.UI
             {
                 string qStr = $"Q{entry.Key.Quality}";
                 Color qColor = GUIStyle.GetQualityColor(entry.Key.Quality);
-                Vector2 qSz = GUIStyle.SmallFont.MeasureString(qStr);
-                var qRect = new Rectangle(cellRect.X + 3, cellRect.Y + 3, Math.Max(18, (int)MathF.Ceiling(qSz.X) + 8), Math.Max(13, (int)MathF.Ceiling(qSz.Y) + 2));
-                XeUiDraw.DrawPill(spriteBatch, qRect, XeUiPalette.SurfaceWell, qColor * 0.70f);
-                XeUiDraw.DrawFittedText(spriteBatch, GUIStyle.SmallFont, qStr, qRect, qColor, Alignment.Center);
+                GUIStyle.SmallFont.DrawString(spriteBatch, qStr, new Vector2(cellRect.X + 4, cellRect.Y + 2), qColor);
             }
 
             bool manuallyPinned = viewModel.IsManuallyPinned(entry.Key.Identifier);
             if (item.IsCraftable && entry.TotalCount > 0)
             {
-                var tone = XeUiPalette.GetTone(item.IsInProgress ? XeBadgeTone.Updating : XeBadgeTone.Active);
-                var badgeRect = new Rectangle(cellRect.Right - 16, cellRect.Y + 3, 13, 13);
-                XeUiDraw.DrawCircle(spriteBatch, badgeRect, tone.Fill);
-                XeUiDraw.DrawCircleRing(spriteBatch, badgeRect, tone.Border);
-                XeUiDraw.DrawIcon(spriteBatch, XeIconId.Plus, new Rectangle(badgeRect.X + 2, badgeRect.Y + 2, 9, 9), tone.Icon);
+                Color plusColor = item.IsInProgress ? GUIStyle.Orange : GUIStyle.Blue;
+                var plusFont = GUIStyle.SubHeadingFont ?? GUIStyle.Font;
+                Vector2 plusSz = plusFont.MeasureString("+");
+                var plusPos = new Vector2(cellRect.Right - plusSz.X - 4, cellRect.Y + 1);
+                plusFont.DrawString(spriteBatch, "+", plusPos + new Vector2(1f, 1f), Color.Black * 0.9f);
+                plusFont.DrawString(spriteBatch, "+", plusPos, plusColor);
             }
 
             if (manuallyPinned)
             {
-                XeUiDraw.DrawIcon(spriteBatch, XeIconId.Star, new Rectangle(cellRect.X + 4, cellRect.Bottom - 16, 12, 12), Color.Black * 0.75f);
-                XeUiDraw.DrawIcon(spriteBatch, XeIconId.Star, new Rectangle(cellRect.X + 3, cellRect.Bottom - 17, 12, 12), Color.Gold);
+                DrawPinStar(spriteBatch, new Vector2(cellRect.X + 9, cellRect.Bottom - 10), 11f);
             }
 
             string countStr = entry.TotalCount > 0
@@ -605,14 +602,16 @@ namespace XenoEnergistics.UI
         {
             var entry = item.Entry;
             Color bg = isHovered
-                ? XeUiPalette.SurfaceHover
+                ? new Color(36, 52, 46, 245)
                 : (item.IsInProgress
-                    ? XeUiPalette.GetTone(XeBadgeTone.Updating).Fill
-                    : (alternate ? XeUiPalette.SurfaceCard : XeUiPalette.SurfaceWell));
-            Color border = isHovered
-                ? XeUiPalette.BorderSelected
-                : (item.IsPinned ? (item.IsInProgress ? XeUiPalette.GetTone(XeBadgeTone.Updating).Border : XeUiPalette.BorderSelected * 0.7f) : XeUiPalette.BorderSubtle * 0.65f);
-            XeUiDraw.DrawRoundedRect(spriteBatch, rowRect, bg, border, 4);
+                    ? new Color(42, 34, 18, 230)
+                    : (alternate ? new Color(20, 29, 25, 225) : new Color(15, 22, 19, 225)));
+            GUI.DrawRectangle(spriteBatch, rowRect, bg, isFilled: true);
+            if (isHovered || item.IsPinned)
+            {
+                Color border = isHovered ? new Color(169, 212, 187, 245) : (item.IsInProgress ? GUIStyle.Orange : new Color(169, 212, 187, 175));
+                GUI.DrawRectangle(spriteBatch, rowRect, border, isFilled: false, thickness: 1.5f);
+            }
 
             ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out ItemPrefab? prefab);
             Sprite? icon = prefab?.InventoryIcon ?? prefab?.Sprite;
@@ -632,34 +631,29 @@ namespace XenoEnergistics.UI
             }
 
             string displayName = viewModel.GetLocalizedName(entry.Key.Identifier, prefab);
-            int nameX = rowRect.X + iconBox + 14;
+            float textY = rowRect.Y + (rowRect.Height - GUIStyle.SmallFont.LineHeight) * 0.5f;
+            float nameX = rowRect.X + iconBox + 14;
             if (item.IsCraftable && entry.TotalCount > 0)
             {
-                var tone = XeUiPalette.GetTone(item.IsInProgress ? XeBadgeTone.Updating : XeBadgeTone.Active);
-                var badgeRect = new Rectangle(nameX, rowRect.Center.Y - 6, 13, 13);
-                XeUiDraw.DrawCircle(spriteBatch, badgeRect, tone.Fill);
-                XeUiDraw.DrawCircleRing(spriteBatch, badgeRect, tone.Border);
-                XeUiDraw.DrawIcon(spriteBatch, XeIconId.Plus, new Rectangle(badgeRect.X + 2, badgeRect.Y + 2, 9, 9), tone.Icon);
-                nameX += 18;
+                Color plusColor = item.IsInProgress ? GUIStyle.Orange : GUIStyle.Blue;
+                var plusPos = new Vector2(nameX, textY);
+                GUIStyle.SmallFont.DrawString(spriteBatch, "+", plusPos + new Vector2(1f, 1f), Color.Black * 0.85f);
+                GUIStyle.SmallFont.DrawString(spriteBatch, "+", plusPos, plusColor);
+                nameX += GUIStyle.SmallFont.MeasureString("+ ").X;
             }
-            float textY = rowRect.Y + (rowRect.Height - GUIStyle.SmallFont.LineHeight) * 0.5f;
-            int qColX = rowRect.Right - GUI.IntScale(175f);
-            XeUiDraw.DrawFittedText(spriteBatch, GUIStyle.SmallFont, displayName, new Rectangle(nameX, rowRect.Y, Math.Max(20, qColX - nameX - 6), rowRect.Height), XeUiPalette.TextNormal, Alignment.CenterLeft);
+            GUIStyle.SmallFont.DrawString(spriteBatch, displayName, new Vector2(nameX, textY), GUIStyle.TextColorNormal);
 
             if (entry.Key.Quality > 0)
             {
                 string qualityStr = $"Q{entry.Key.Quality}";
                 Color qualityColor = GUIStyle.GetQualityColor(entry.Key.Quality);
-                var qPill = new Rectangle(qColX, rowRect.Center.Y - 8, 28, 16);
-                XeUiDraw.DrawPill(spriteBatch, qPill, XeUiPalette.SurfaceWell, qualityColor * 0.7f);
-                XeUiDraw.DrawFittedText(spriteBatch, GUIStyle.SmallFont, qualityStr, qPill, qualityColor, Alignment.Center);
+                GUIStyle.SmallFont.DrawString(spriteBatch, qualityStr, new Vector2(rowRect.Right - GUI.IntScale(170f), textY), qualityColor);
             }
 
             bool rowPinned = viewModel.IsManuallyPinned(entry.Key.Identifier);
             if (rowPinned)
             {
-                XeUiDraw.DrawIcon(spriteBatch, XeIconId.Star, new Rectangle(rowRect.Right - 17, rowRect.Center.Y - 5, 12, 12), Color.Black * 0.75f);
-                XeUiDraw.DrawIcon(spriteBatch, XeIconId.Star, new Rectangle(rowRect.Right - 18, rowRect.Center.Y - 6, 12, 12), Color.Gold);
+                DrawPinStar(spriteBatch, new Vector2(rowRect.Right - 11f, rowRect.Center.Y), 10f);
             }
 
             float rightEdge = rowRect.Right - 22;
@@ -681,6 +675,32 @@ namespace XenoEnergistics.UI
                 rightEdge -= degSize.X + 8;
             }
             GUIStyle.SmallFont.DrawString(spriteBatch, countStr, new Vector2(rightEdge - countSize.X, textY), GUIStyle.TextColorBright);
+        }
+
+        private static Sprite? _starSprite;
+        private static bool _starSpriteResolved;
+
+        private static void DrawPinStar(SpriteBatch sb, Vector2 center, float targetSize)
+        {
+            if (!_starSpriteResolved)
+            {
+                _starSpriteResolved = true;
+                _starSprite = GUIStyle.GetComponentStyle("GUIStarIconBright")?.GetDefaultSprite();
+            }
+
+            if (_starSprite != null && _starSprite.size.X > 0f)
+            {
+                float scale = targetSize / Math.Max(_starSprite.size.X, _starSprite.size.Y);
+                _starSprite.Draw(sb, center + new Vector2(1f, 1f), Color.Black * 0.75f, _starSprite.Origin, 0f, scale);
+                _starSprite.Draw(sb, center, Color.Gold, _starSprite.Origin, 0f, scale);
+                return;
+            }
+
+            var font = GUIStyle.SmallFont;
+            Vector2 sz = font.MeasureString("★");
+            Vector2 pos = new Vector2(center.X - sz.X * 0.5f, center.Y - sz.Y * 0.5f);
+            font.DrawString(sb, "★", pos + new Vector2(1f, 1f), Color.Black * 0.8f);
+            font.DrawString(sb, "★", pos, Color.Gold);
         }
     }
 }

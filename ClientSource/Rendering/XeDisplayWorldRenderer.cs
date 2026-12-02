@@ -384,17 +384,17 @@ namespace XenoEnergistics.Rendering
                         _ => TextManager.Get("xe.display.energy.peak").Fallback("PEAK").Value
                     };
                     string profileBadge = wpShed
-                        ? $" [{TextManager.Get("xe.wpower.shedding").Fallback("SHED").Value}]"
+                        ? $" · {TextManager.Get("xe.wpower.shedding").Fallback("SHED").Value}"
                         : wpProfile switch
                         {
-                            1 => $" [{TextManager.Get("xe.wpower.profile.silent").Fallback("SIL").Value}]",
-                            2 => $" [{TextManager.Get("xe.wpower.profile.combat").Fallback("CMB").Value}]",
-                            3 => $" [{TextManager.Get("xe.wpower.profile.eco").Fallback("ECO").Value}]",
+                            1 => $" · {TextManager.Get("xe.wpower.profile.silent").Fallback("SIL").Value}",
+                            2 => $" · {TextManager.Get("xe.wpower.profile.combat").Fallback("CMB").Value}",
+                            3 => $" · {TextManager.Get("xe.wpower.profile.eco").Fallback("ECO").Value}",
                             _ => string.Empty
                         };
                     string ePrefix = TextManager.Get("xe.display.energy.label").Fallback("Matrix").Value;
                     string pctText = cells > 0
-                        ? $"{ePrefix} {ratio * 100f:0}% [{modeTag}]{profileBadge}"
+                        ? $"{ePrefix} {ratio * 100f:0}% · {modeTag}{profileBadge}"
                         : TextManager.Get("xe.header.energyempty").Fallback("No Cells").Value;
                     Color hdrClr = wpShed ? new Color(255, 110, 90, 255) : Color.WhiteSmoke;
                     string flowKw = Math.Abs(flowW) < 1f
@@ -413,13 +413,9 @@ namespace XenoEnergistics.Rendering
                     GUI.DrawRectangle(sb, barPos, new Vector2(innerSize.X, barH), new Color(8, 12, 18, 255), isFilled: true, depth: depth + 0.0005f);
                     if (ratio > 0f)
                     {
-                        Color barClr = ratio < 0.16f ? new Color(245, 95, 85, 255) : (flowW < -5f ? new Color(245, 195, 75, 255) : new Color(90, 235, 160, 255));
+                        bool lowWarn = ratio < Math.Max(0.16f, reserveRatio) || wpShed;
+                        Color barClr = lowWarn ? new Color(245, 95, 85, 255) : (ratio < 0.35f || flowW < -5f ? new Color(245, 195, 75, 255) : new Color(90, 235, 160, 255));
                         GUI.DrawRectangle(sb, barPos, new Vector2(innerSize.X * ratio, barH), barClr, isFilled: true, depth: depth);
-                    }
-                    if (modeIdx == 1 && reserveRatio > 0.01f)
-                    {
-                        float tickX = barPos.X + innerSize.X * reserveRatio;
-                        GUI.DrawRectangle(sb, new Vector2(tickX, barPos.Y - 1f), new Vector2(2f, barH + 2f), new Color(255, 200, 75, 235), isFilled: true, depth: depth - 0.0005f);
                     }
 
                     float botY = hdrH + barH + 2f;
