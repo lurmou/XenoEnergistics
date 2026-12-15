@@ -2400,6 +2400,7 @@ namespace XenoEnergistics.Storage
         private void HandleDynamicLinkChanged(ushort busId, ushort containerItemId, bool isLinked)
         {
             ReconcileMountsSafe();
+            _interestTracker.MarkAllViewersNeedSnapshot();
         }
 
         private void ReconcileMountsSafe()
@@ -2649,14 +2650,18 @@ namespace XenoEnergistics.Storage
                     if (wasAccounted && !shouldAccount)
                     {
                         _accounting.UnmountContainer(containerId);
+                        BumpGridInventoryVersion(oldGridId);
                     }
                     else if (!wasAccounted && shouldAccount)
                     {
                         UpdateAccountingForContainer(mc);
+                        BumpGridInventoryVersion(newGridId);
                     }
                     else if (shouldAccount && oldGridId != newGridId)
                     {
                         _accounting.ReassignContainerGrid(containerId, newGridId);
+                        BumpGridInventoryVersion(oldGridId);
+                        BumpGridInventoryVersion(newGridId);
                     }
                 }
                 else
@@ -2679,6 +2684,7 @@ namespace XenoEnergistics.Storage
                     if (shouldAccount)
                     {
                         UpdateAccountingForContainer(mc);
+                        BumpGridInventoryVersion(newGridId);
                     }
                     UpdateRechargingFlag(mc);
                 }

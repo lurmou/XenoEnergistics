@@ -688,6 +688,7 @@ namespace XenoEnergistics.Net
             {
                 if (!AllowClientRequest(client, 7, 0.35)) { return; }
                 var bulkRes = XeServices.Network.ExecuteBulkContainerLink(actor, data.BusId, data.IsLink);
+                XeServices.Network.FlushTopologyIfDirty();
                 SendFeedback(client, data.BusId, bulkRes);
                 if (gameNetwork != null)
                 {

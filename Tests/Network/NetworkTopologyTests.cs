@@ -499,7 +499,8 @@ namespace XenoEnergistics.Tests.Network
         [Fact]
         public void DynamicLinkJournal_DefaultMaxTargetsPerBus_SupportsLargeSubmarineContainerCount()
         {
-            Assert.True(DynamicLinkJournal.DefaultMaxTargetsPerBus >= 64);
+            Assert.True(DynamicLinkJournal.DefaultMaxTargetsPerBus >= 128);
+            Assert.True(DynamicLinkJournal.DefaultMaxLinkDistance >= 6000f);
 
             var journal = new DynamicLinkJournal();
             for (ushort cabId = 1001; cabId < 1001 + DynamicLinkJournal.DefaultMaxTargetsPerBus; cabId++)
@@ -511,6 +512,41 @@ namespace XenoEnergistics.Tests.Network
             Assert.Equal(DynamicLinkJournal.DefaultMaxTargetsPerBus, journal.GetLinkedContainers(10).Count);
             Assert.False(journal.CanAddLink(10, 9999, 250f, true, XeLinkFailReason.None, out var limitReason));
             Assert.Equal(XeLinkFailReason.MaxTargetsReached, limitReason);
+        }
+
+        [Fact]
+        public void XeNetBusDirectoryEntry_ServerContentPreview_PreservesSlotAndItemFlags()
+        {
+            var entry = new XenoEnergistics.Protocol.XeNetBusDirectoryEntry
+            {
+                BusId = 301,
+                UsedSlots = 12,
+                TotalSlots = 23,
+                ExtraItemTypeCount = 2,
+                PreviewItems = new[]
+                {
+                    new XenoEnergistics.Protocol.XeNetBusItemSummary
+                    {
+                        PrefabId = new Identifier("divingsuit"),
+                        Count = 1,
+                        Flags = XenoEnergistics.Protocol.XeNetBusItemFlags.None
+                    },
+                    new XenoEnergistics.Protocol.XeNetBusItemSummary
+                    {
+                        PrefabId = new Identifier("oxygentank"),
+                        Count = 1,
+                        Flags = (byte)(XenoEnergistics.Protocol.XeNetBusItemFlags.Nested | XenoEnergistics.Protocol.XeNetBusItemFlags.Degraded)
+                    }
+                }
+            };
+
+            Assert.Equal(12, entry.UsedSlots);
+            Assert.Equal(23, entry.TotalSlots);
+            Assert.Equal(2, entry.PreviewItems.Length);
+            Assert.Equal(0, entry.PreviewItems[0].Flags);
+            Assert.True((entry.PreviewItems[1].Flags & XenoEnergistics.Protocol.XeNetBusItemFlags.Nested) != 0);
+            Assert.True((entry.PreviewItems[1].Flags & XenoEnergistics.Protocol.XeNetBusItemFlags.Degraded) != 0);
+            Assert.True((entry.PreviewItems[1].Flags & XenoEnergistics.Protocol.XeNetBusItemFlags.IoOverflow) == 0);
         }
     }
 }

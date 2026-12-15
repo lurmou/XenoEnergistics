@@ -34,13 +34,13 @@
   <xe.bus.title>Cabinet Routing Rule</xe.bus.title>
   <xe.bus.priority>Priority (High)</xe.bus.priority>
   <xe.bus.role>Cabinet Role</xe.bus.role>
-  <xe.bus.role.storage>Storage (STORAGE)</xe.bus.role.storage>
-  <xe.bus.role.bufferin>Auto-Sort Buffer (BUFFER_IN)</xe.bus.role.bufferin>
-  <xe.bus.role.pickupout>Restock Output (PICKUP_OUT)</xe.bus.role.pickupout>
+  <xe.bus.role.storage>Storage</xe.bus.role.storage>
+  <xe.bus.role.bufferin>Auto-Sort</xe.bus.role.bufferin>
+  <xe.bus.role.pickupout>Restock</xe.bus.role.pickupout>
   <xe.bus.access>Access Mode</xe.bus.access>
-  <xe.bus.access.rw>Read/Write (RW)</xe.bus.access.rw>
-  <xe.bus.access.ro>Read-Only (RO)</xe.bus.access.ro>
-  <xe.bus.access.wo>Write-Only (WO)</xe.bus.access.wo>
+  <xe.bus.access.rw>Read/Write</xe.bus.access.rw>
+  <xe.bus.access.ro>Read-Only</xe.bus.access.ro>
+  <xe.bus.access.wo>Write-Only</xe.bus.access.wo>
   <xe.bus.autozone>Auto-Zone</xe.bus.autozone>
   <xe.bus.allowtags>Allow Tags</xe.bus.allowtags>
   <xe.bus.denytags>Deny Tags</xe.bus.denytags>
@@ -566,19 +566,19 @@
   <xe.msg.ok>Done</xe.msg.ok>
   <xe.ui.close>Close</xe.ui.close>
   <xe.ui.unknownitem>Unknown Device</xe.ui.unknownitem>
-  <xe.tip.priority>Higher numbers receive deposits first (e.g. P10 &gt; P0 &gt; P-1). Auto-mounted ship lockers stay at P0, so setting a Drive negative lets lockers fill first.</xe.tip.priority>
+  <xe.tip.priority>Higher numbers receive deposits first (e.g. +10 &gt; 0 &gt; -1). Default ship lockers stay at 0, so a negative Drive priority lets lockers fill first.</xe.tip.priority>
   <xe.drive.preset>Strategy</xe.drive.preset>
-  <xe.drive.preset.lockersfirst>Lockers First (P-1)</xe.drive.preset.lockersfirst>
-  <xe.drive.preset.disksfirst>Disks First (P+1)</xe.drive.preset.disksfirst>
+  <xe.drive.preset.lockersfirst>Lockers First</xe.drive.preset.lockersfirst>
+  <xe.drive.preset.disksfirst>Disks First</xe.drive.preset.disksfirst>
   <xe.tip.drivepreset>One-click priority preset between ME Drive cells and auto-mounted ship lockers</xe.tip.drivepreset>
   <xe.drive.summary.ro>‖color:gui.orange‖Read-Only‖color:end‖: extracts from cells only; new deposits skip this drive</xe.drive.summary.ro>
-  <xe.drive.summary.lockersfirst>‖color:gui.green‖P%1 (Lockers First)‖color:end‖: ship lockers (P0) fill first; disks catch overflow</xe.drive.summary.lockersfirst>
-  <xe.drive.summary.disksfirst>‖color:gui.yellow‖P%1 (Disks First)‖color:end‖: new deposits enter disks before ship lockers (P0)</xe.drive.summary.disksfirst>
-  <xe.drive.summary.default>‖color:gui.yellow‖P0 Default‖color:end‖: same tier as ship lockers, but disks outrank untagged lockers</xe.drive.summary.default>
-  <xe.bus.summary.bufferin>‖color:gui.yellow‖Buffer-In (P%1)‖color:end‖: sweeps linked cabinets into higher-priority network storage</xe.bus.summary.bufferin>
-  <xe.bus.summary.pickupout>‖color:gui.green‖Supply Out (P%1)‖color:end‖: keeps linked cabinets topped up to quota from network</xe.bus.summary.pickupout>
-  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖Filtered Storage (P%1 · %2)‖color:end‖: routes tagged items first in linked cabinets</xe.bus.summary.storagefiltered>
-  <xe.bus.summary.storage>‖color:gui.blue‖Storage (P%1 · %2)‖color:end‖: mounts linked cabinets into network storage</xe.bus.summary.storage>
+  <xe.drive.summary.lockersfirst>‖color:gui.green‖Priority %1 (Lockers First)‖color:end‖: ship lockers fill first; disks catch overflow</xe.drive.summary.lockersfirst>
+  <xe.drive.summary.disksfirst>‖color:gui.yellow‖Priority %1 (Disks First)‖color:end‖: new deposits enter disks before ship lockers</xe.drive.summary.disksfirst>
+  <xe.drive.summary.default>‖color:gui.yellow‖Default Priority (0)‖color:end‖: same tier as ship lockers; disks outrank untagged lockers</xe.drive.summary.default>
+  <xe.bus.summary.bufferin>‖color:gui.yellow‖Auto-Sort Buffer (Pri %1)‖color:end‖: sweeps this container into higher-priority storage</xe.bus.summary.bufferin>
+  <xe.bus.summary.pickupout>‖color:gui.green‖Restock Output (Pri %1)‖color:end‖: keeps this container topped up to quota from network</xe.bus.summary.pickupout>
+  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖Filtered Storage (Pri %1 · %2)‖color:end‖: routes tagged items first in this container</xe.bus.summary.storagefiltered>
+  <xe.bus.summary.storage>‖color:gui.blue‖Storage (Pri %1 · %2)‖color:end‖: mounts this container into network storage</xe.bus.summary.storage>
   <xe.craft.autorefillglobal>Auto-Refill 0% Consumables</xe.craft.autorefillglobal>
   <xe.state.on>ON</xe.state.on>
   <xe.state.off>OFF</xe.state.off>
@@ -703,4 +703,15 @@
   <xe.net.cell.emptyname>Empty Cell Slot #%1</xe.net.cell.emptyname>
   <xe.net.priorityshort>Priority</xe.net.priorityshort>
   <xe.net.radar>Radar</xe.net.radar>
+  <xe.drive.preset.balanced>Balanced</xe.drive.preset.balanced>
+  <xe.net.priorityval>Pri %1</xe.net.priorityval>
+  <xe.net.badge.storage>Store</xe.net.badge.storage>
+  <xe.net.badge.filtered>Filter</xe.net.badge.filtered>
+  <xe.net.badge.buffer>Buffer</xe.net.badge.buffer>
+  <xe.net.badge.pickup>Restock</xe.net.badge.pickup>
+  <xe.net.badge.rw>R/W</xe.net.badge.rw>
+  <xe.net.badge.ro>Read</xe.net.badge.ro>
+  <xe.net.badge.wo>Write</xe.net.badge.wo>
+  <xe.net.cabcontents.nested>Inside</xe.net.cabcontents.nested>
+  <xe.net.channel>CH %1</xe.net.channel>
 </infotexts>

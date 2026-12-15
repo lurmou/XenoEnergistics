@@ -1116,6 +1116,12 @@ namespace XenoEnergistics.Core
                     }
 
                     var cfg = hostCtrl.GetCabinetConfig(cabId);
+                    var preview = BuildBusContentPreview(
+                        cabItem,
+                        out int usedSlots,
+                        out int totalSlots,
+                        out int extraTypes,
+                        maxPreviewEntries: 32);
                     busList.Add(new XeNetBusDirectoryEntry
                     {
                         BusId = cabId,
@@ -1127,7 +1133,11 @@ namespace XenoEnergistics.Core
                         EvictEmptyItems = cfg.EvictEmptyItems,
                         AutoCraftMissing = cfg.AutoCraftMissing,
                         StockQuota = cfg.StockQuota ?? string.Empty,
-                        LinkedContainerIds = new[] { cabId }
+                        LinkedContainerIds = new[] { cabId },
+                        UsedSlots = usedSlots,
+                        TotalSlots = totalSlots,
+                        ExtraItemTypeCount = extraTypes,
+                        PreviewItems = preview
                     });
                 }
             }
@@ -1448,6 +1458,133 @@ namespace XenoEnergistics.Core
             }
         }
 
+        public static XeNetBusItemSummary[] BuildBusContentPreview(
+            Item? cabItem,
+            out int usedSlots,
+            out int totalSlots,
+            out int extraItemTypeCount,
+            int maxPreviewEntries = 40)
+        {
+            usedSlots = 0;
+            totalSlots = 0;
+            extraItemTypeCount = 0;
+            if (cabItem == null || cabItem.Removed)
+            {
+                return Array.Empty<XeNetBusItemSummary>();
+            }
+
+            var counts = new Dictionary<(Identifier PrefabId, byte Flags), int>();
+
+            void AddCount(Identifier prefabId, byte flags, int amount)
+            {
+                if (prefabId.IsEmpty || amount <= 0) { return; }
+                var key = (prefabId, flags);
+                counts.TryGetValue(key, out int prev);
+                counts[key] = prev + amount;
+            }
+
+            if (XenoEnergistics.Storage.XeConditionStorageBridge.TryInspect(cabItem, out var selfIo) &&
+                selfIo.IsValid && selfIo.CurrentItemCount > 0 && selfIo.ItemPrefab != null)
+            {
+                AddCount(selfIo.ItemPrefab.Identifier, XeNetBusItemFlags.IoOverflow, selfIo.CurrentItemCount);
+            }
+
+            foreach (var ic in cabItem.GetComponents<Barotrauma.Items.Components.ItemContainer>())
+            {
+                var inv = ic?.Inventory;
+                if (inv == null) { continue; }
+                totalSlots += Math.Max(0, inv.Capacity);
+
+                for (int s = 0; s < inv.Capacity; s++)
+                {
+                    bool slotOccupied = false;
+                    foreach (var it in inv.GetItemsAt(s))
+                    {
+                        if (it == null || it.Removed) { continue; }
+                        slotOccupied = true;
+
+                        bool isNestedIo = XenoEnergistics.Storage.XeConditionStorageBridge.TryInspect(it, out var nestedIo) &&
+                                          nestedIo.IsValid;
+                        if (isNestedIo && nestedIo.CurrentItemCount > 0 && nestedIo.ItemPrefab != null)
+                        {
+                            AddCount(nestedIo.ItemPrefab.Identifier, XeNetBusItemFlags.IoOverflow, nestedIo.CurrentItemCount);
+                        }
+
+                        bool degraded = it.MaxCondition > 0f && it.ConditionPercentage < 99f;
+                        AddCount(it.Prefab.Identifier, degraded ? XeNetBusItemFlags.Degraded : XeNetBusItemFlags.None, 1);
+
+                        // Also preview 1-level nested items inside sub-containers (e.g. oxygen tank inside diving suit, tools inside toolbox)
+                        foreach (var subIc in it.GetComponents<Barotrauma.Items.Components.ItemContainer>())
+                        {
+                            var subInv = subIc?.Inventory;
+                            if (subInv == null) { continue; }
+                            for (int ss = 0; ss < subInv.Capacity; ss++)
+                            {
+                                foreach (var inner in subInv.GetItemsAt(ss))
+                                {
+                                    if (inner == null || inner.Removed) { continue; }
+                                    bool innerDegraded = inner.MaxCondition > 0f && inner.ConditionPercentage < 99f;
+                                    byte innerFlags = (byte)(XeNetBusItemFlags.Nested | (innerDegraded ? XeNetBusItemFlags.Degraded : XeNetBusItemFlags.None));
+                                    AddCount(inner.Prefab.Identifier, innerFlags, 1);
+                                }
+                            }
+                        }
+                    }
+
+                    if (slotOccupied)
+                    {
+                        usedSlots++;
+                    }
+                }
+            }
+
+            if (counts.Count == 0)
+            {
+                return Array.Empty<XeNetBusItemSummary>();
+            }
+
+            var list = new List<XeNetBusItemSummary>(counts.Count);
+            foreach (var kv in counts)
+            {
+                list.Add(new XeNetBusItemSummary
+                {
+                    PrefabId = kv.Key.PrefabId,
+                    Count = kv.Value,
+                    Flags = kv.Key.Flags
+                });
+            }
+
+            static int RankFlags(byte flags)
+            {
+                if ((flags & XeNetBusItemFlags.IoOverflow) != 0) { return 0; }
+                if ((flags & XeNetBusItemFlags.Nested) != 0) { return 2; }
+                return 1;
+            }
+
+            list.Sort((a, b) =>
+            {
+                int rCmp = RankFlags(a.Flags).CompareTo(RankFlags(b.Flags));
+                if (rCmp != 0) { return rCmp; }
+                int cCmp = b.Count.CompareTo(a.Count);
+                if (cCmp != 0) { return cCmp; }
+                return string.Compare(a.PrefabId.Value, b.PrefabId.Value, StringComparison.OrdinalIgnoreCase);
+            });
+
+            int limit = Math.Max(1, maxPreviewEntries);
+            if (list.Count <= limit)
+            {
+                return list.ToArray();
+            }
+
+            extraItemTypeCount = list.Count - limit;
+            var trimmed = new XeNetBusItemSummary[limit];
+            for (int i = 0; i < limit; i++)
+            {
+                trimmed[i] = list[i];
+            }
+            return trimmed;
+        }
+
         public static void RequestBulkContainerLink(ushort terminalId, bool linkAll, Character? actor = null)
         {
             if (terminalId == 0) { return; }
@@ -1455,6 +1592,7 @@ namespace XenoEnergistics.Core
             {
                 if (XeServices.Network == null) { return; }
                 var res = XeServices.Network.ExecuteBulkContainerLink(actor, terminalId, linkAll);
+                XeServices.Network.FlushTopologyIfDirty();
                 NotifyFeedback(terminalId, res);
                 NotifyGridDirectory(BuildGridDirectory(terminalId));
             }

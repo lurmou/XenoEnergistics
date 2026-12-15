@@ -353,6 +353,27 @@ namespace XenoEnergistics.Protocol
         public int Quality;
     }
 
+    public static class XeNetBusItemFlags
+    {
+        public const byte None = 0;
+        public const byte Degraded = 1 << 0;
+        public const byte IoOverflow = 1 << 1;
+        public const byte Nested = 1 << 2;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetBusItemSummary : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public Identifier PrefabId;
+
+        [NetworkSerialize]
+        public int Count;
+
+        [NetworkSerialize]
+        public byte Flags;
+    }
+
     [NetworkSerialize]
     public struct XeNetBusDirectoryEntry : INetSerializableStruct
     {
@@ -385,6 +406,18 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public ushort[] LinkedContainerIds;
+
+        [NetworkSerialize]
+        public int UsedSlots;
+
+        [NetworkSerialize]
+        public int TotalSlots;
+
+        [NetworkSerialize]
+        public int ExtraItemTypeCount;
+
+        [NetworkSerialize]
+        public XeNetBusItemSummary[] PreviewItems;
     }
 
     [NetworkSerialize]

@@ -34,14 +34,14 @@
   <xe.bus.title>储物柜规则配置</xe.bus.title>
   <xe.bus.priority>优先级(大优先)</xe.bus.priority>
   <xe.bus.role>柜体角色</xe.bus.role>
-  <xe.bus.role.storage>常规存储 (STORAGE)</xe.bus.role.storage>
-  <xe.bus.role.bufferin>自动归类缓冲 (BUFFER_IN)</xe.bus.role.bufferin>
-  <xe.bus.role.pickupout>补给输出 (PICKUP_OUT)</xe.bus.role.pickupout>
+  <xe.bus.role.storage>常规存储</xe.bus.role.storage>
+  <xe.bus.role.bufferin>缓冲回收</xe.bus.role.bufferin>
+  <xe.bus.role.pickupout>补给输出</xe.bus.role.pickupout>
   <xe.bus.access>访问模式</xe.bus.access>
-  <xe.bus.access.rw>读写 (RW)</xe.bus.access.rw>
-  <xe.bus.access.ro>只读 (RO)</xe.bus.access.ro>
-  <xe.bus.access.wo>只写 (WO)</xe.bus.access.wo>
-  <xe.bus.autozone>自动分区 (Auto-Zone)</xe.bus.autozone>
+  <xe.bus.access.rw>可读写</xe.bus.access.rw>
+  <xe.bus.access.ro>仅读取</xe.bus.access.ro>
+  <xe.bus.access.wo>仅写入</xe.bus.access.wo>
+  <xe.bus.autozone>自动分区</xe.bus.autozone>
   <xe.bus.allowtags>允许标签</xe.bus.allowtags>
   <xe.bus.denytags>排除标签</xe.bus.denytags>
   <xe.bus.apply>应用</xe.bus.apply>
@@ -565,19 +565,19 @@
   <xe.msg.ok>操作成功</xe.msg.ok>
   <xe.ui.close>关闭</xe.ui.close>
   <xe.ui.unknownitem>未知设备</xe.ui.unknownitem>
-  <xe.tip.priority>数字越大越先存入（如 P10 先于 P0，P-1 最后兜底）。全船自动挂载储物柜固定为 P0，将驱动器设为负值即可让船柜优先接收物品。</xe.tip.priority>
+  <xe.tip.priority>数字越大越先存入（如 +10 先于 0，-1 最后兜底）。默认船柜优先级为 0，将驱动器设为负数即可让船柜优先接收物品。</xe.tip.priority>
   <xe.drive.preset>存储偏好</xe.drive.preset>
-  <xe.drive.preset.lockersfirst>船柜优先 (P-1)</xe.drive.preset.lockersfirst>
-  <xe.drive.preset.disksfirst>磁盘优先 (P+1)</xe.drive.preset.disksfirst>
+  <xe.drive.preset.lockersfirst>船柜优先</xe.drive.preset.lockersfirst>
+  <xe.drive.preset.disksfirst>磁盘优先</xe.drive.preset.disksfirst>
   <xe.tip.drivepreset>一键设定驱动器与全船常规储物柜的存入先后顺序</xe.tip.drivepreset>
-  <xe.drive.summary.ro>‖color:gui.orange‖只读模式‖color:end‖：仅从磁盘取出，新存入物品不会进入此驱动器</xe.drive.summary.ro>
-  <xe.drive.summary.lockersfirst>‖color:gui.green‖P%1（船柜优先）‖color:end‖：全船储物柜 (P0) 先收纳，满柜后再由磁盘兜底</xe.drive.summary.lockersfirst>
-  <xe.drive.summary.disksfirst>‖color:gui.yellow‖P%1（磁盘优先）‖color:end‖：新存入物品优先写入此驱动器磁盘，其次才入船柜</xe.drive.summary.disksfirst>
-  <xe.drive.summary.default>‖color:gui.yellow‖P0 默认‖color:end‖：与船柜同优先级，但同级下磁盘优先于未设标签柜</xe.drive.summary.default>
-  <xe.bus.summary.bufferin>‖color:gui.yellow‖自动归类缓冲 (P%1)‖color:end‖：定时清扫所绑容器，转存至更高优先级磁盘或柜子</xe.bus.summary.bufferin>
-  <xe.bus.summary.pickupout>‖color:gui.green‖补给输出 (P%1)‖color:end‖：自动从全网抽料补满所绑容器的补给配额</xe.bus.summary.pickupout>
-  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖定向存储 (P%1 · %2)‖color:end‖：按过滤标签优先收纳与供应对应物资</xe.bus.summary.storagefiltered>
-  <xe.bus.summary.storage>‖color:gui.blue‖常规存储 (P%1 · %2)‖color:end‖：将所绑容器接入全网存储（按原版标签归类）</xe.bus.summary.storage>
+  <xe.drive.summary.ro>‖color:gui.orange‖仅读取模式‖color:end‖：仅从磁盘取出，新存入物品不会进入此驱动器</xe.drive.summary.ro>
+  <xe.drive.summary.lockersfirst>‖color:gui.green‖优先级 %1（船柜优先）‖color:end‖：全船储物柜先收纳，满柜后再由磁盘兜底</xe.drive.summary.lockersfirst>
+  <xe.drive.summary.disksfirst>‖color:gui.yellow‖优先级 %1（磁盘优先）‖color:end‖：新存入物品优先写入此驱动器磁盘，其次才入船柜</xe.drive.summary.disksfirst>
+  <xe.drive.summary.default>‖color:gui.yellow‖默认优先级 (0)‖color:end‖：与船柜同级，同级下磁盘优先于未设标签柜</xe.drive.summary.default>
+  <xe.bus.summary.bufferin>‖color:gui.yellow‖缓冲回收（优先 %1）‖color:end‖：定时清扫此容器，转存至更高优先级的磁盘或柜子</xe.bus.summary.bufferin>
+  <xe.bus.summary.pickupout>‖color:gui.green‖补给输出（优先 %1）‖color:end‖：自动从全网调货补满此容器的补给配额</xe.bus.summary.pickupout>
+  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖定向存储（优先 %1 · %2）‖color:end‖：按过滤标签优先收纳与供应对应物资</xe.bus.summary.storagefiltered>
+  <xe.bus.summary.storage>‖color:gui.blue‖常规存储（优先 %1 · %2）‖color:end‖：将此容器接入全网存储（按原版标签归类）</xe.bus.summary.storage>
   <xe.craft.autorefillglobal>全网 0% 耗材自动回充</xe.craft.autorefillglobal>
   <xe.state.on>已开启</xe.state.on>
   <xe.state.off>已关闭</xe.state.off>
@@ -702,4 +702,15 @@
   <xe.net.cell.emptyname>空元件槽 #%1</xe.net.cell.emptyname>
   <xe.net.priorityshort>优先级</xe.net.priorityshort>
   <xe.net.radar>雷达</xe.net.radar>
+  <xe.drive.preset.balanced>均衡</xe.drive.preset.balanced>
+  <xe.net.priorityval>优先%1</xe.net.priorityval>
+  <xe.net.badge.storage>存储</xe.net.badge.storage>
+  <xe.net.badge.filtered>分类</xe.net.badge.filtered>
+  <xe.net.badge.buffer>缓冲</xe.net.badge.buffer>
+  <xe.net.badge.pickup>补给</xe.net.badge.pickup>
+  <xe.net.badge.rw>可读写</xe.net.badge.rw>
+  <xe.net.badge.ro>仅读</xe.net.badge.ro>
+  <xe.net.badge.wo>仅写</xe.net.badge.wo>
+  <xe.net.cabcontents.nested>内含</xe.net.cabcontents.nested>
+  <xe.net.channel>频道 %1</xe.net.channel>
 </infotexts>

@@ -10,8 +10,8 @@ namespace XenoEnergistics.Network
     /// </summary>
     public sealed class DynamicLinkJournal
     {
-        public const float DefaultMaxLinkDistance = 4000f;
-        public const int DefaultMaxTargetsPerBus = 64;
+        public const float DefaultMaxLinkDistance = 6000f;
+        public const int DefaultMaxTargetsPerBus = 128;
 
         private readonly Dictionary<ushort, List<ushort>> _busToContainers = new();
         private readonly Dictionary<ushort, List<ushort>> _containerToBuses = new();
