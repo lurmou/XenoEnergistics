@@ -718,4 +718,12 @@
   <xe.net.filter.cabinets>储物柜 (%1)</xe.net.filter.cabinets>
   <xe.net.search.tip>按设备名、舱室名或标签筛选...</xe.net.search.tip>
   <xe.net.search.empty>没有匹配的驱动器或储物柜</xe.net.search.empty>
+  <xe.net.room.btn>按舱室</xe.net.room.btn>
+  <xe.net.room.btn.tip>打开整船舱室图，点击任意房间筛选对应储物柜</xe.net.room.btn.tip>
+  <xe.net.room.clear.tip>清除舱室筛选，显示全船</xe.net.room.clear.tip>
+  <xe.net.room.title>选择舱室筛选储物柜</xe.net.room.title>
+  <xe.net.room.all>全部舱室</xe.net.room.all>
+  <xe.net.room.hint>点击舱室立即筛选并自动关闭 · 亮青=含存储节点 · 金色=当前筛选</xe.net.room.hint>
+  <xe.net.room.tipnodes>%1 · %2 个存储节点</xe.net.room.tipnodes>
+  <xe.net.room.tipempty>%1 · 无已接入储物柜</xe.net.room.tipempty>
 </infotexts>

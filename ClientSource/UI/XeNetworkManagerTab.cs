@@ -106,6 +106,8 @@ namespace XenoEnergistics.UI
         private ushort selectedEntityId;
         private LeftFilterMode leftFilterMode = LeftFilterMode.All;
         private string leftSearchQuery = string.Empty;
+        private string leftRoomFilter = string.Empty;
+        private bool roomPopoverJustOpened;
         private bool suppressControlEvents;
         private bool tagClickAddsToDeny;
         private bool radarExpanded;
@@ -120,12 +122,19 @@ namespace XenoEnergistics.UI
         private GUIListBox? sourceListBox;
         private GUIButton? refreshBtn;
         private GUITextBox? leftSearchBox;
+        private GUILayoutGroup? roomFilterHost;
+        private GUIButton? roomFilterBtn;
+        private GUIButton? roomFilterClearBtn;
         private GUIButton? filterAllBtn;
         private GUIButton? filterDrivesBtn;
         private GUIButton? filterCabinetsBtn;
         private GUIButton? linkAllBtn;
         private GUIButton? unlinkAllBtn;
         private GUIButton? importAllBtn;
+
+        // Side room-picker popover (anchored beside left Room Filter button)
+        private GUIFrame? roomPickerPopover;
+        private XeSubmarineMinimapWidget? roomPickerMap;
 
         // Right header widgets
         private GUIImage? selectedIconImage;
@@ -196,6 +205,7 @@ namespace XenoEnergistics.UI
 
             BuildLeftPanel(mainRow);
             BuildRightPanel(mainRow);
+            BuildRoomPickerPopover(root);
             SyncEditorVisibility();
         }
 
@@ -237,9 +247,14 @@ namespace XenoEnergistics.UI
                 }
             };
 
-            // 2) Live search box (name / room / tags)
+            // 2) Live search box + Room map filter trigger
+            var searchRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.058f), leftCol.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.018f
+            };
             leftSearchBox = new GUITextBox(
-                new RectTransform(new Vector2(1f, 0.058f), leftCol.RectTransform),
+                new RectTransform(new Vector2(0.58f, 1f), searchRow.RectTransform),
                 string.Empty,
                 null,
                 null,
@@ -262,6 +277,42 @@ namespace XenoEnergistics.UI
                 }
                 return true;
             };
+
+            roomFilterHost = new GUILayoutGroup(new RectTransform(new Vector2(0.40f, 1f), searchRow.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.03f
+            };
+            roomFilterBtn = new GUIButton(
+                new RectTransform(new Vector2(1f, 0.96f), roomFilterHost.RectTransform),
+                TextManager.Get("xe.net.room.btn").Fallback("Room"),
+                Alignment.Center,
+                "GUIButtonSmallFreeScale")
+            {
+                ToolTip = TextManager.Get("xe.net.room.btn.tip").Fallback("Open submarine room map and click a room to filter containers"),
+                OnClicked = (_, _) =>
+                {
+                    ToggleRoomPickerPopover();
+                    return true;
+                }
+            };
+            roomFilterBtn.TextBlock.AutoScaleHorizontal = true;
+
+            roomFilterClearBtn = new GUIButton(
+                new RectTransform(new Vector2(0.86f, 0.86f), roomFilterHost.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                string.Empty,
+                Alignment.Center,
+                "GUICancelButton")
+            {
+                Visible = false,
+                ToolTip = TextManager.Get("xe.net.room.clear.tip").Fallback("Clear room filter and show all rooms"),
+                OnClicked = (_, _) =>
+                {
+                    ApplyRoomFilter(string.Empty, closePopover: true);
+                    return true;
+                }
+            };
+            SyncRoomFilterButtonVisual();
 
             // 3) Category filter bar: All / Drives / Cabinets
             var filterRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.052f), leftCol.RectTransform), isHorizontal: true, Anchor.CenterLeft)
@@ -540,6 +591,7 @@ namespace XenoEnergistics.UI
 
             minimapWidget = new XeSubmarineMinimapWidget(terminalId);
             minimapWidget.OnBeaconClicked = entityId => LocateEntityById(entityId);
+            minimapWidget.OnRoomClicked = roomName => ApplyRoomFilter(roomName, closePopover: false);
             minimapWidget.Build(detailBodyHost, 0.48f);
             minimapWidget.Visible = false;
 
@@ -555,6 +607,188 @@ namespace XenoEnergistics.UI
                 KeepSpaceForScrollBar = true,
                 Spacing = 4
             };
+        }
+
+        private void BuildRoomPickerPopover(GUIFrame root)
+        {
+            roomPickerPopover = new GUIFrame(new RectTransform(new Vector2(0.618f, 0.68f), root.RectTransform, Anchor.TopLeft), "GUIFrame")
+            {
+                Visible = false,
+                CanBeFocused = true
+            };
+            roomPickerPopover.RectTransform.RelativeOffset = new Vector2(0.368f, 0.025f);
+
+            // Solid dark matte plate inside vanilla GUIFrame bezel to prevent underlying controls from bleeding through
+            new GUIFrame(new RectTransform(new Vector2(0.984f, 0.972f), roomPickerPopover.RectTransform, Anchor.Center), null)
+            {
+                Color = new Color(11, 18, 22, 250),
+                CanBeFocused = false
+            };
+
+            var layout = new GUILayoutGroup(new RectTransform(new Vector2(0.95f, 0.93f), roomPickerPopover.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.024f
+            };
+
+            var hdr = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.105f), layout.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.02f
+            };
+            new GUITextBlock(
+                new RectTransform(new Vector2(0.61f, 1f), hdr.RectTransform),
+                TextManager.Get("xe.net.room.title").Fallback("Filter Containers by Room"),
+                HeaderAccentColor,
+                GUIStyle.SmallFont,
+                Alignment.CenterLeft)
+            {
+                AutoScaleHorizontal = true,
+                CanBeFocused = false
+            };
+            var allRoomsBtn = new GUIButton(
+                new RectTransform(new Vector2(0.27f, 0.88f), hdr.RectTransform),
+                TextManager.Get("xe.net.room.all").Fallback("All Rooms"),
+                Alignment.Center,
+                "GUIButtonSmallFreeScale")
+            {
+                OnClicked = (_, _) =>
+                {
+                    ApplyRoomFilter(string.Empty, closePopover: true);
+                    return true;
+                }
+            };
+            allRoomsBtn.TextBlock.AutoScaleHorizontal = true;
+
+            new GUIButton(
+                new RectTransform(new Vector2(0.84f, 0.84f), hdr.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                string.Empty,
+                Alignment.Center,
+                "GUICancelButton")
+            {
+                OnClicked = (_, _) =>
+                {
+                    CloseRoomPickerPopover();
+                    return true;
+                }
+            };
+
+            new GUITextBlock(
+                new RectTransform(new Vector2(1f, 0.07f), layout.RectTransform),
+                TextManager.Get("xe.net.room.hint").Fallback("Click any room to filter & auto-close · Cyan = has storage · Gold = active"),
+                DimHintColor,
+                GUIStyle.SmallFont,
+                Alignment.CenterLeft)
+            {
+                AutoScaleHorizontal = true,
+                CanBeFocused = false
+            };
+
+            var mapHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.78f), layout.RectTransform), null)
+            {
+                CanBeFocused = false
+            };
+            roomPickerMap = new XeSubmarineMinimapWidget(terminalId)
+            {
+                RoomSelectionMode = true,
+                OnRoomClicked = roomName => ApplyRoomFilter(roomName, closePopover: true)
+            };
+            roomPickerMap.Build(mapHost, 1f, showHeader: false);
+        }
+
+        private void ToggleRoomPickerPopover()
+        {
+            if (roomPickerPopover == null) { return; }
+            if (roomPickerPopover.Visible)
+            {
+                CloseRoomPickerPopover();
+            }
+            else
+            {
+                roomPickerPopover.Visible = true;
+                roomPopoverJustOpened = true;
+                UpdateMinimapBeacons();
+                SyncRoomFilterButtonVisual();
+            }
+        }
+
+        private void CloseRoomPickerPopover()
+        {
+            if (roomPickerPopover != null)
+            {
+                roomPickerPopover.Visible = false;
+            }
+            roomPopoverJustOpened = false;
+            SyncRoomFilterButtonVisual();
+        }
+
+        private void ApplyRoomFilter(string roomName, bool closePopover)
+        {
+            string normalized = (roomName ?? string.Empty).Trim();
+            if (!string.IsNullOrEmpty(normalized) &&
+                string.Equals(leftRoomFilter, normalized, StringComparison.OrdinalIgnoreCase))
+            {
+                // Clicking the already-filtered room toggles it off cleanly
+                leftRoomFilter = string.Empty;
+            }
+            else
+            {
+                leftRoomFilter = normalized;
+            }
+
+            if (roomPickerMap != null)
+            {
+                roomPickerMap.SelectedRoomName = leftRoomFilter;
+            }
+            if (minimapWidget != null)
+            {
+                minimapWidget.SelectedRoomName = leftRoomFilter;
+            }
+
+            // If user picked a room while filtered to a category with 0 entries in that room, switch to All
+            if (!string.IsNullOrEmpty(leftRoomFilter) && leftFilterMode != LeftFilterMode.All && currentDirectory.HasValue)
+            {
+                CountNodesInActiveRoom(currentDirectory.Value, out int drvCnt, out int busCnt, out _);
+                if ((leftFilterMode == LeftFilterMode.Drives && drvCnt == 0 && busCnt > 0) ||
+                    (leftFilterMode == LeftFilterMode.Cabinets && busCnt == 0 && drvCnt > 0))
+                {
+                    leftFilterMode = LeftFilterMode.All;
+                }
+            }
+
+            if (closePopover)
+            {
+                CloseRoomPickerPopover();
+            }
+            else
+            {
+                SyncRoomFilterButtonVisual();
+            }
+
+            RebuildLeftList(force: true);
+        }
+
+        private void SyncRoomFilterButtonVisual()
+        {
+            bool hasRoom = !string.IsNullOrEmpty(leftRoomFilter);
+            bool popoverOpen = roomPickerPopover?.Visible ?? false;
+
+            if (roomFilterBtn != null)
+            {
+                roomFilterBtn.Text = hasRoom
+                    ? leftRoomFilter
+                    : TextManager.Get("xe.net.room.btn").Fallback("Room");
+                roomFilterBtn.Selected = hasRoom || popoverOpen;
+                roomFilterBtn.TextColor = hasRoom
+                    ? Color.LightGoldenrodYellow
+                    : (popoverOpen ? HeaderAccentColor : GUIStyle.TextColorNormal);
+                roomFilterBtn.RectTransform.RelativeSize = new Vector2(hasRoom ? 0.78f : 1f, 0.96f);
+            }
+            if (roomFilterClearBtn != null)
+            {
+                roomFilterClearBtn.Visible = hasRoom;
+            }
+            roomFilterHost?.Recalculate();
         }
 
         private void BuildDriveEditor(GUIFrame parent)
@@ -895,6 +1129,7 @@ namespace XenoEnergistics.UI
 
         public void OnTabActivated()
         {
+            CloseRoomPickerPopover();
             if (!directoryRequested)
             {
                 RequestDirectory();
@@ -932,6 +1167,24 @@ namespace XenoEnergistics.UI
 
         public void RefreshIfNeeded()
         {
+            if (roomPickerPopover != null && roomPickerPopover.Visible)
+            {
+                if (roomPopoverJustOpened)
+                {
+                    roomPopoverJustOpened = false;
+                }
+                else if (PlayerInput.PrimaryMouseButtonClicked())
+                {
+                    Vector2 mouse = PlayerInput.MousePosition;
+                    bool insidePopover = roomPickerPopover.Rect.Contains(mouse);
+                    bool insideTrigger = roomFilterHost != null && roomFilterHost.Rect.Contains(mouse);
+                    if (!insidePopover && !insideTrigger)
+                    {
+                        CloseRoomPickerPopover();
+                    }
+                }
+            }
+
             if (XeDragDropBridge.IsDraggingValidItem)
             {
                 if (selectedKind == SourceKind.Drive && driveGhostZone != null && driveGhostZone.Visible && driveGhostZone.Rect.Width > 0)
@@ -1140,10 +1393,11 @@ namespace XenoEnergistics.UI
             var aps = dir.WirelessApIds ?? Array.Empty<ushort>();
             var bridges = dir.WirelessBridges ?? Array.Empty<XeNetWirelessBridgeEntry>();
             sb.Append('V').Append(virt.Length).Append('A').Append(aps.Length).Append('R').Append(bridges.Length)
-              .Append("|F").Append((int)leftFilterMode).Append('|').Append(leftSearchQuery);
+              .Append("|F").Append((int)leftFilterMode).Append('|').Append(leftSearchQuery).Append('|').Append(leftRoomFilter);
 
-            int otherCount = (virt.Length > 0 ? 1 : 0) + aps.Length + bridges.Length;
-            SyncLeftFilterButtons(drives.Length + buses.Length + otherCount, drives.Length, buses.Length);
+            CountNodesInActiveRoom(dir, out int roomDriveCount, out int roomBusCount, out int roomOtherCount);
+            SyncLeftFilterButtons(roomDriveCount + roomBusCount + roomOtherCount, roomDriveCount, roomBusCount);
+            SyncRoomFilterButtonVisual();
 
             string sig = sb.ToString();
             if (!force && string.Equals(sig, lastLeftListSignature, StringComparison.Ordinal))
@@ -1167,7 +1421,7 @@ namespace XenoEnergistics.UI
             bool showDrives = leftFilterMode != LeftFilterMode.Cabinets;
             bool showCabinets = leftFilterMode != LeftFilterMode.Drives;
             bool showOther = leftFilterMode == LeftFilterMode.All;
-            bool hasQuery = !string.IsNullOrEmpty(leftSearchQuery);
+            bool hasQuery = !string.IsNullOrEmpty(leftSearchQuery) || !string.IsNullOrEmpty(leftRoomFilter);
 
             // Section 1: ME Drives
             if (showDrives && drives.Length > 0)
@@ -1346,7 +1600,9 @@ namespace XenoEnergistics.UI
             // Section 3: Virtual / AP / Bridges (shown in All mode when present)
             if (showOther && (virt.Length > 0 || aps.Length > 0 || bridges.Length > 0))
             {
-                bool showVirt = virt.Length > 0 && MatchesLeftQuery(TextManager.Get("xe.ui.virtualcabs").Fallback("Auto-Mounted").Value, string.Empty, null, null);
+                bool showVirt = virt.Length > 0 &&
+                                MatchesVirtualRoomFilter(virt) &&
+                                MatchesTextQuery(TextManager.Get("xe.ui.virtualcabs").Fallback("Auto-Mounted").Value, string.Empty, null, null);
                 var matchedAps = new List<ushort>(aps.Length);
                 for (int i = 0; i < aps.Length; i++)
                 {
@@ -1513,13 +1769,71 @@ namespace XenoEnergistics.UI
             }
         }
 
-        private bool MatchesLeftQuery(string name, string room, string? allowTags, string? denyTags)
+        private bool MatchesRoomFilter(string room)
+        {
+            if (string.IsNullOrEmpty(leftRoomFilter)) { return true; }
+            return string.Equals(room, leftRoomFilter, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private bool MatchesVirtualRoomFilter(ushort[] virt)
+        {
+            if (string.IsNullOrEmpty(leftRoomFilter)) { return true; }
+            for (int i = 0; i < virt.Length; i++)
+            {
+                if (MatchesRoomFilter(GetRoomName(virt[i]))) { return true; }
+            }
+            return false;
+        }
+
+        private bool MatchesTextQuery(string name, string room, string? allowTags, string? denyTags)
         {
             if (string.IsNullOrEmpty(leftSearchQuery)) { return true; }
             return name.Contains(leftSearchQuery, StringComparison.OrdinalIgnoreCase) ||
                    room.Contains(leftSearchQuery, StringComparison.OrdinalIgnoreCase) ||
                    (!string.IsNullOrEmpty(allowTags) && allowTags.Contains(leftSearchQuery, StringComparison.OrdinalIgnoreCase)) ||
                    (!string.IsNullOrEmpty(denyTags) && denyTags.Contains(leftSearchQuery, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private bool MatchesLeftQuery(string name, string room, string? allowTags, string? denyTags)
+        {
+            return MatchesRoomFilter(room) && MatchesTextQuery(name, room, allowTags, denyTags);
+        }
+
+        private void CountNodesInActiveRoom(XeNetGridDirectorySync dir, out int driveCount, out int busCount, out int otherCount)
+        {
+            var drives = dir.Drives ?? Array.Empty<XeNetDriveDirectoryEntry>();
+            var buses = dir.Buses ?? Array.Empty<XeNetBusDirectoryEntry>();
+            var virt = dir.VirtualContainerIds ?? Array.Empty<ushort>();
+            var aps = dir.WirelessApIds ?? Array.Empty<ushort>();
+            var bridges = dir.WirelessBridges ?? Array.Empty<XeNetWirelessBridgeEntry>();
+
+            if (string.IsNullOrEmpty(leftRoomFilter))
+            {
+                driveCount = drives.Length;
+                busCount = buses.Length;
+                otherCount = (virt.Length > 0 ? 1 : 0) + aps.Length + bridges.Length;
+                return;
+            }
+
+            driveCount = 0;
+            for (int i = 0; i < drives.Length; i++)
+            {
+                if (MatchesRoomFilter(GetRoomName(drives[i].DriveId))) { driveCount++; }
+            }
+            busCount = 0;
+            for (int i = 0; i < buses.Length; i++)
+            {
+                if (MatchesRoomFilter(GetRoomName(buses[i].BusId))) { busCount++; }
+            }
+            otherCount = (virt.Length > 0 && MatchesVirtualRoomFilter(virt)) ? 1 : 0;
+            for (int i = 0; i < aps.Length; i++)
+            {
+                if (MatchesRoomFilter(GetRoomName(aps[i]))) { otherCount++; }
+            }
+            for (int i = 0; i < bridges.Length; i++)
+            {
+                if (MatchesRoomFilter(GetRoomName(bridges[i].BridgeId))) { otherCount++; }
+            }
         }
 
         private static void EnsureVanillaStyleSprites()
@@ -1679,20 +1993,24 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            // Left framed item icon well (vanilla InnerFrameDark + real ItemPrefab icon)
-            var iconWell = new GUIFrame(new RectTransform(new Vector2(0.145f, 0.94f), outer.RectTransform, Anchor.CenterLeft), "InnerFrameDark")
-            {
-                CanBeFocused = false
-            };
+            // Left frameless real item icon (matching vanilla Fabricator/Store list rows)
             var sprite = prefab?.InventoryIcon ?? prefab?.Sprite ?? fallbackSprite;
             Color spriteColor = prefab != null
                 ? (prefab.InventoryIcon != null ? prefab.InventoryIconColor : prefab.SpriteColor)
                 : HeaderAccentColor;
             if (sprite != null)
             {
-                new GUIImage(new RectTransform(new Vector2(0.80f, 0.80f), iconWell.RectTransform, Anchor.Center), sprite, scaleToFit: true)
+                new GUIImage(new RectTransform(new Vector2(0.145f, 0.90f), outer.RectTransform, Anchor.CenterLeft), sprite, scaleToFit: true)
                 {
                     Color = spriteColor,
+                    CanBeFocused = false
+                };
+            }
+            else
+            {
+                new GUIFrame(new RectTransform(new Vector2(0.145f, 0.90f), outer.RectTransform, Anchor.CenterLeft), null)
+                {
+                    Color = Color.Transparent,
                     CanBeFocused = false
                 };
             }
@@ -2613,16 +2931,20 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            var iconWell = new GUIFrame(new RectTransform(new Vector2(0.08f, 0.94f), row.RectTransform, Anchor.CenterLeft), "InnerFrameDark")
-            {
-                CanBeFocused = false
-            };
             var sprite = prefab?.InventoryIcon ?? prefab?.Sprite;
             if (sprite != null)
             {
-                new GUIImage(new RectTransform(new Vector2(0.80f, 0.80f), iconWell.RectTransform, Anchor.Center), sprite, scaleToFit: true)
+                new GUIImage(new RectTransform(new Vector2(0.08f, 0.90f), row.RectTransform, Anchor.CenterLeft), sprite, scaleToFit: true)
                 {
                     Color = prefab!.InventoryIcon != null ? prefab.InventoryIconColor : prefab.SpriteColor,
+                    CanBeFocused = false
+                };
+            }
+            else
+            {
+                new GUIFrame(new RectTransform(new Vector2(0.08f, 0.90f), row.RectTransform, Anchor.CenterLeft), null)
+                {
+                    Color = Color.Transparent,
                     CanBeFocused = false
                 };
             }
@@ -2698,16 +3020,20 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            var iconWell = new GUIFrame(new RectTransform(new Vector2(0.08f, 0.94f), row.RectTransform, Anchor.CenterLeft), "InnerFrameDark")
-            {
-                CanBeFocused = false
-            };
             var sprite = prefab?.InventoryIcon ?? prefab?.Sprite;
             if (sprite != null)
             {
-                new GUIImage(new RectTransform(new Vector2(0.80f, 0.80f), iconWell.RectTransform, Anchor.Center), sprite, scaleToFit: true)
+                new GUIImage(new RectTransform(new Vector2(0.08f, 0.90f), row.RectTransform, Anchor.CenterLeft), sprite, scaleToFit: true)
                 {
                     Color = prefab!.InventoryIcon != null ? prefab.InventoryIconColor : prefab.SpriteColor,
+                    CanBeFocused = false
+                };
+            }
+            else
+            {
+                new GUIFrame(new RectTransform(new Vector2(0.08f, 0.90f), row.RectTransform, Anchor.CenterLeft), null)
+                {
+                    Color = Color.Transparent,
                     CanBeFocused = false
                 };
             }
@@ -3067,7 +3393,9 @@ namespace XenoEnergistics.UI
 
         private void UpdateMinimapBeacons()
         {
-            if (minimapWidget == null || !minimapWidget.Visible || !currentDirectory.HasValue) { return; }
+            bool radarVisible = minimapWidget != null && minimapWidget.Visible;
+            bool pickerVisible = roomPickerPopover != null && roomPickerPopover.Visible && roomPickerMap != null;
+            if ((!radarVisible && !pickerVisible) || !currentDirectory.HasValue) { return; }
             var dir = currentDirectory.Value;
             var beacons = new List<XeMinimapBeacon>();
 
@@ -3102,7 +3430,16 @@ namespace XenoEnergistics.UI
                 }
             }
 
-            minimapWidget.SetBeacons(beacons, selectedEntityId);
+            if (radarVisible)
+            {
+                minimapWidget!.SelectedRoomName = leftRoomFilter;
+                minimapWidget.SetBeacons(beacons, selectedEntityId);
+            }
+            if (pickerVisible)
+            {
+                roomPickerMap!.SelectedRoomName = leftRoomFilter;
+                roomPickerMap.SetBeacons(beacons, selectedEntityId);
+            }
         }
 
         // Helpers
@@ -3218,9 +3555,13 @@ namespace XenoEnergistics.UI
 
         private static string GetRoomName(ushort entityId)
         {
-            if (Entity.FindEntityByID(entityId) is Item item && !item.Removed && item.CurrentHull?.DisplayName != null)
+            if (Entity.FindEntityByID(entityId) is Item item && !item.Removed)
             {
-                return item.CurrentHull.DisplayName.Value;
+                string resolved = XeSubmarineMinimapWidget.ResolveHullRoomName(item.CurrentHull);
+                if (!string.IsNullOrEmpty(resolved))
+                {
+                    return resolved;
+                }
             }
             return TextManager.Get("xe.ui.roomunknown").Fallback("Unknown Room").Value;
         }

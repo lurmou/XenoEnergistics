@@ -719,4 +719,12 @@
   <xe.net.filter.cabinets>Cabinets (%1)</xe.net.filter.cabinets>
   <xe.net.search.tip>Filter by device name, room, or tags...</xe.net.search.tip>
   <xe.net.search.empty>No matching drives or containers</xe.net.search.empty>
+  <xe.net.room.btn>Room</xe.net.room.btn>
+  <xe.net.room.btn.tip>Open submarine room map and click a room to filter containers</xe.net.room.btn.tip>
+  <xe.net.room.clear.tip>Clear room filter and show all rooms</xe.net.room.clear.tip>
+  <xe.net.room.title>Filter Containers by Room</xe.net.room.title>
+  <xe.net.room.all>All Rooms</xe.net.room.all>
+  <xe.net.room.hint>Click any room to filter &amp; auto-close · Cyan = has storage · Gold = active</xe.net.room.hint>
+  <xe.net.room.tipnodes>%1 · %2 storage node(s)</xe.net.room.tipnodes>
+  <xe.net.room.tipempty>%1 · No linked containers</xe.net.room.tipempty>
 </infotexts>
