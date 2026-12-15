@@ -681,9 +681,9 @@
   <xe.msg.subcabsunlinked>已断开 %1 个已绑定储物柜</xe.msg.subcabsunlinked>
   <xe.msg.nosubcabsfound>未找到可新接入的潜艇容器</xe.msg.nosubcabsfound>
   <xe.msg.nosubcabsunlinked>当前没有可断开的已绑定容器</xe.msg.nosubcabsunlinked>
-  <xe.net.sec.drives>—— ME 磁盘驱动器 (%1) ——</xe.net.sec.drives>
-  <xe.net.sec.cabinets>—— 已绑定储物柜 (%1) ——</xe.net.sec.cabinets>
-  <xe.net.sec.virtual>—— 其余网络节点 ——</xe.net.sec.virtual>
+  <xe.net.sec.drives>ME 磁盘驱动器</xe.net.sec.drives>
+  <xe.net.sec.cabinets>已绑定储物柜</xe.net.sec.cabinets>
+  <xe.net.sec.virtual>其余网络节点</xe.net.sec.virtual>
   <xe.net.drive.presets>存储策略</xe.net.drive.presets>
   <xe.net.tags.modeallow>点选→允许</xe.net.tags.modeallow>
   <xe.net.tags.modedeny>点选→排除</xe.net.tags.modedeny>
@@ -713,4 +713,9 @@
   <xe.net.badge.wo>仅写</xe.net.badge.wo>
   <xe.net.cabcontents.nested>内含</xe.net.cabcontents.nested>
   <xe.net.channel>频道 %1</xe.net.channel>
+  <xe.net.filter.all>全部 (%1)</xe.net.filter.all>
+  <xe.net.filter.drives>驱动器 (%1)</xe.net.filter.drives>
+  <xe.net.filter.cabinets>储物柜 (%1)</xe.net.filter.cabinets>
+  <xe.net.search.tip>按设备名、舱室名或标签筛选...</xe.net.search.tip>
+  <xe.net.search.empty>没有匹配的驱动器或储物柜</xe.net.search.empty>
 </infotexts>

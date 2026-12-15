@@ -682,9 +682,9 @@
   <xe.msg.subcabsunlinked>Unlinked %1 linked container(s)</xe.msg.subcabsunlinked>
   <xe.msg.nosubcabsfound>No new eligible submarine containers found</xe.msg.nosubcabsfound>
   <xe.msg.nosubcabsunlinked>No linked containers to unlink</xe.msg.nosubcabsunlinked>
-  <xe.net.sec.drives>-- ME Drives (%1) --</xe.net.sec.drives>
-  <xe.net.sec.cabinets>-- Linked Containers (%1) --</xe.net.sec.cabinets>
-  <xe.net.sec.virtual>-- Other Nodes --</xe.net.sec.virtual>
+  <xe.net.sec.drives>ME Drives</xe.net.sec.drives>
+  <xe.net.sec.cabinets>Linked Containers</xe.net.sec.cabinets>
+  <xe.net.sec.virtual>Other Nodes</xe.net.sec.virtual>
   <xe.net.drive.presets>Drive Policy</xe.net.drive.presets>
   <xe.net.tags.modeallow>Click-&gt;Allow</xe.net.tags.modeallow>
   <xe.net.tags.modedeny>Click-&gt;Deny</xe.net.tags.modedeny>
@@ -714,4 +714,9 @@
   <xe.net.badge.wo>Write</xe.net.badge.wo>
   <xe.net.cabcontents.nested>Inside</xe.net.cabcontents.nested>
   <xe.net.channel>CH %1</xe.net.channel>
+  <xe.net.filter.all>All (%1)</xe.net.filter.all>
+  <xe.net.filter.drives>Drives (%1)</xe.net.filter.drives>
+  <xe.net.filter.cabinets>Cabinets (%1)</xe.net.filter.cabinets>
+  <xe.net.search.tip>Filter by device name, room, or tags...</xe.net.search.tip>
+  <xe.net.search.empty>No matching drives or containers</xe.net.search.empty>
 </infotexts>
