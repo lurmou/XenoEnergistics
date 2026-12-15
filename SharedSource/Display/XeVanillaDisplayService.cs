@@ -150,7 +150,9 @@ namespace XenoEnergistics.Display
                 for (int b = 0; b < list.Count; b++)
                 {
                     var binding = list[b];
-                    if (Entity.FindEntityByID(binding.DisplayItemId) is Item disp && IsVanillaDisplay(disp))
+                    if (Entity.FindEntityByID(binding.DisplayItemId) is Item disp &&
+                        disp.Submarine == item.Submarine &&
+                        IsVanillaDisplay(disp))
                     {
                         Bindings[binding.DisplayItemId] = binding;
                     }

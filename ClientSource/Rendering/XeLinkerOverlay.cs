@@ -41,6 +41,20 @@ namespace XenoEnergistics.Rendering
 
                 if (isHub && selectedBus.GetComponent<XeControllerComponent>() is { } hub)
                 {
+                    if (net != null)
+                    {
+                        var linkedIds = net.GetLinkedContainers(selectedBusId);
+                        for (int i = 0; i < linkedIds.Count; i++)
+                        {
+                            if (Entity.FindEntityByID(linkedIds[i]) is Item linkedItem && !linkedItem.Removed)
+                            {
+                                Vector2 linkedScreen = cam.WorldToScreen(linkedItem.WorldPosition);
+                                GUI.DrawLine(spriteBatch, busScreen, linkedScreen, Color.Cyan * 0.55f, width: 2f);
+                                DrawWorldBox(spriteBatch, cam, linkedItem, Color.Cyan * 0.8f, 2f);
+                            }
+                        }
+                    }
+
                     var coupledPc = hub.ResolveCoupledPowerContainer();
                     if (coupledPc?.Item != null && !coupledPc.Item.Removed)
                     {
@@ -107,19 +121,12 @@ namespace XenoEnergistics.Rendering
             }
             else if (hoveredItem != null && !hoveredItem.Removed)
             {
-                bool isStorageBus = XeLinkerComponent.IsStorageBus(hoveredItem);
                 bool isPowerHub = XeLinkerComponent.IsController(hoveredItem);
                 bool hasContainer = hoveredItem.GetComponent<ItemContainer>() != null;
-                if (isStorageBus)
-                {
-                    DrawWorldBox(spriteBatch, cam, hoveredItem, Color.Cyan, 2.5f);
-                    string selectHint = TextManager.Get("xe.linker.selectbus").Fallback("Click Storage Bus to select").Value;
-                    GUI.DrawString(spriteBatch, cursorScreen + new Vector2(18f, 18f), selectHint, Color.Cyan, Color.Black * 0.75f, 3, GUIStyle.SmallFont);
-                }
-                else if (isPowerHub)
+                if (isPowerHub)
                 {
                     DrawWorldBox(spriteBatch, cam, hoveredItem, GUIStyle.Yellow, 2.5f);
-                    string hubHint = TextManager.Get("xe.linker.selectpowerhub").Fallback("Click Power Hub to couple Supercapacitor/Battery").Value;
+                    string hubHint = TextManager.Get("xe.linker.selectpowerhub").Fallback("Click Host Terminal to link cabinets or wireless devices").Value;
                     GUI.DrawString(spriteBatch, cursorScreen + new Vector2(18f, 18f), hubHint, GUIStyle.Yellow, Color.Black * 0.75f, 3, GUIStyle.SmallFont);
                 }
                 else if (XenoEnergistics.Display.XeVanillaDisplayService.IsVanillaDisplay(hoveredItem))
@@ -156,14 +163,9 @@ namespace XenoEnergistics.Rendering
                 return (GUIStyle.Red, TextManager.Get("xe.status.offline").Fallback("Offline").Value);
             }
 
-            if (XeLinkerComponent.IsStorageBus(target))
-            {
-                return (Color.Cyan, TextManager.Get("xe.linker.selectbus").Fallback("Click Storage Bus to select").Value);
-            }
-
             if (XeLinkerComponent.IsController(target))
             {
-                return (GUIStyle.Yellow, TextManager.Get("xe.linker.selectpowerhub").Fallback("Click Controller to couple Supercapacitor or manage wireless grid").Value);
+                return (GUIStyle.Yellow, TextManager.Get("xe.linker.selectpowerhub").Fallback("Click Host Terminal to link cabinets or wireless devices").Value);
             }
 
             if (XeLinkerComponent.IsController(selectedSource))
@@ -182,6 +184,26 @@ namespace XenoEnergistics.Rendering
                     }
                     string hubReasonKey = $"xe.linkfail.{hubReason.ToString().ToLowerInvariant()}";
                     return (GUIStyle.Red, TextManager.Get(hubReasonKey).Fallback(hubReason.ToString()).Value);
+                }
+
+                if (XeLinkerComponent.IsLinkableContainer(target))
+                {
+                    var linkedCabs = net.GetLinkedContainers(selectedSource.ID);
+                    for (int i = 0; i < linkedCabs.Count; i++)
+                    {
+                        if (linkedCabs[i] == target.ID)
+                        {
+                            return (GUIStyle.Yellow, TextManager.Get("xe.ui.linker.alreadylinked").Fallback("Linked (Click to unlink)").Value);
+                        }
+                    }
+
+                    if (net.CanLinkBusToContainer(selectedSource.ID, target.ID, out var cabReason))
+                    {
+                        return (GUIStyle.Green, TextManager.Get("xe.ui.linker.canlinkhost").Fallback("Click to link directly to Host").Value);
+                    }
+
+                    string cabReasonKey = $"xe.linkfail.{cabReason.ToString().ToLowerInvariant()}";
+                    return (GUIStyle.Red, TextManager.Get(cabReasonKey).Fallback(cabReason.ToString()).Value);
                 }
 
                 if (XenoEnergistics.Power.XeWirelessPowerGridService.IsEligibleConsumer(target))

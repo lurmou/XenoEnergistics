@@ -32,6 +32,12 @@ namespace XenoEnergistics.Storage
         private static readonly Identifier CustomInterfaceCompName = new("CustomInterface");
         private static readonly Identifier GeneticMaterialCompName = new("GeneticMaterial");
         private static readonly Identifier MemoryCompName = new("MemoryComponent");
+        private static readonly Identifier ConditionStorageCompName = new("ConditionStorage");
+        private static readonly Identifier ConditionStorageTag = new("conditionstorage");
+        private static readonly Identifier ItemIoTag = new("itemio");
+        private static readonly Identifier MaterialIoTag = new("materialio");
+        private static readonly Identifier IoStorageTag = new("iostorage");
+        private static readonly Identifier IoBoxTag = new("io_box");
         private static readonly PropertyInfo? MemoryValueProp =
             typeof(ItemComponent).Assembly.GetType("Barotrauma.Items.Components.MemoryComponent")
                 ?.GetProperty("Value", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
@@ -108,21 +114,63 @@ namespace XenoEnergistics.Storage
             }
             if (isRoot && item.HasTag(CellTag)) { return true; }
 
-            if (item.GetComponent<XeStorageBusComponent>() != null ||
-                item.GetComponent<XeDriveComponent>() != null ||
+            if (item.GetComponent<XeDriveComponent>() != null ||
                 item.GetComponent<XeControllerComponent>() != null ||
-                item.GetComponent<XeWirelessBridgeComponent>() != null ||
-                item.GetComponent<XeWirelessAccessPointComponent>() != null ||
                 item.GetComponent<XeAutoAssemblerComponent>() != null ||
                 item.GetComponent<XeTerminalComponent>() != null ||
-                item.GetComponent<XeLevelEmitterComponent>() != null ||
                 item.GetComponent<XeDisplayPanelComponent>() != null ||
                 item.GetComponent<XeEnergyCellComponent>() != null)
             {
                 return true;
             }
 
+            if (IsExternalVirtualStorageItem(item))
+            {
+                return true;
+            }
+
             return false;
+        }
+
+        public static bool IsExternalVirtualStorageSignature(bool hasConditionStorageComponent, IEnumerable<string>? tags)
+        {
+            if (hasConditionStorageComponent)
+            {
+                return true;
+            }
+
+            if (tags != null)
+            {
+                foreach (var tag in tags)
+                {
+                    if (string.IsNullOrWhiteSpace(tag)) { continue; }
+                    if (string.Equals(tag, ConditionStorageTag.Value, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(tag, ItemIoTag.Value, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(tag, MaterialIoTag.Value, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(tag, IoStorageTag.Value, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(tag, IoBoxTag.Value, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        public static bool IsExternalVirtualStorageItem(Item? item)
+        {
+            if (item == null || item.Removed)
+            {
+                return false;
+            }
+
+            return item.GetComponentByName(ConditionStorageCompName) != null ||
+                   item.HasTag(ConditionStorageTag) ||
+                   item.HasTag(ItemIoTag) ||
+                   item.HasTag(MaterialIoTag) ||
+                   item.HasTag(IoStorageTag) ||
+                   item.HasTag(IoBoxTag);
         }
 
         public static XeVaultRecord Capture(Item rootItem)

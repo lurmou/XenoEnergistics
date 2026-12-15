@@ -30,7 +30,7 @@ namespace Barotrauma.Items.Components
                 if (SelectedBusId == 0) { return null; }
                 return Entity.FindEntityByID(SelectedBusId) is Item source &&
                        !source.Removed &&
-                       (IsStorageBus(source) || IsController(source))
+                       IsController(source)
                     ? source
                     : null;
             }
@@ -65,35 +65,25 @@ namespace Barotrauma.Items.Components
             return reason;
         }
 
-        private static readonly Identifier StorageBusIdKey = "xe_storage_bus".ToIdentifier();
-        private static readonly Identifier StorageBusComponentKey = "XeStorageBusComponent".ToIdentifier();
         private static readonly Identifier TerminalIdKey = "xe_terminal".ToIdentifier();
         private static readonly Identifier TerminalComponentKey = "XeTerminalComponent".ToIdentifier();
         private static readonly Identifier DriveIdKey = "xe_drive".ToIdentifier();
         private static readonly Identifier DriveComponentKey = "XeDriveComponent".ToIdentifier();
         private static readonly Identifier AutoAssemblerIdKey = "xe_auto_assembler".ToIdentifier();
         private static readonly Identifier AutoAssemblerComponentKey = "XeAutoAssemblerComponent".ToIdentifier();
-        private static readonly Identifier WirelessApIdKey = "xe_wireless_ap".ToIdentifier();
-        private static readonly Identifier WirelessApComponentKey = "XeWirelessAccessPointComponent".ToIdentifier();
-        private static readonly Identifier WirelessBridgeIdKey = "xe_wireless_bridge".ToIdentifier();
-        private static readonly Identifier WirelessBridgeComponentKey = "XeWirelessBridgeComponent".ToIdentifier();
         private static readonly Identifier WirelessTerminalIdKey = "xe_wireless_terminal".ToIdentifier();
         private static readonly Identifier ControllerTagKey = "xe_controller".ToIdentifier();
         private static readonly Identifier ControllerComponentKey = "XeControllerComponent".ToIdentifier();
         private static readonly Identifier DisplayPanelIdKey = "xe_display_panel".ToIdentifier();
         private static readonly Identifier DisplayPanelComponentKey = "XeDisplayPanelComponent".ToIdentifier();
+        private static readonly Identifier OxygenGeneratorCompKey = "OxygenGenerator".ToIdentifier();
+        private static readonly Identifier RelocatorIdKey = "xe_relocator".ToIdentifier();
+        private static readonly Identifier PackedFixtureIdKey = "xe_packed_fixture".ToIdentifier();
 
 #if CLIENT
         public XenoEnergistics.Display.XeDisplayConfig? CopiedPanelConfig { get; set; }
         public XenoEnergistics.Display.XeVanillaDisplayBinding? CopiedVanillaBinding { get; set; }
 #endif
-
-        public static bool IsStorageBus(Item? item)
-        {
-            if (item == null || item.Removed) { return false; }
-            return item.Prefab.Identifier == StorageBusIdKey ||
-                   item.GetComponentByName(StorageBusComponentKey) != null;
-        }
 
         public static bool IsDrive(Item? item)
         {
@@ -107,20 +97,6 @@ namespace Barotrauma.Items.Components
             if (item == null || item.Removed) { return false; }
             return item.Prefab.Identifier == AutoAssemblerIdKey ||
                    item.GetComponentByName(AutoAssemblerComponentKey) != null;
-        }
-
-        public static bool IsWirelessAp(Item? item)
-        {
-            if (item == null || item.Removed) { return false; }
-            return item.Prefab.Identifier == WirelessApIdKey ||
-                   item.GetComponentByName(WirelessApComponentKey) != null;
-        }
-
-        public static bool IsWirelessBridge(Item? item)
-        {
-            if (item == null || item.Removed) { return false; }
-            return item.Prefab.Identifier == WirelessBridgeIdKey ||
-                   item.GetComponentByName(WirelessBridgeComponentKey) != null;
         }
 
         public static bool IsWirelessTerminal(Item? item)
@@ -157,7 +133,7 @@ namespace Barotrauma.Items.Components
 
         public static bool IsLinkSource(Item? item)
         {
-            return IsStorageBus(item) || IsController(item);
+            return IsController(item);
         }
 
         public static bool IsVanillaFabricator(Item? item)
@@ -181,17 +157,29 @@ namespace Barotrauma.Items.Components
         {
             if (item == null || item.Removed) { return false; }
             if (item.ParentInventory != null) { return false; }
-            if (IsStorageBus(item) || IsDrive(item) || IsAutoAssembler(item) || IsWirelessAp(item) || IsWirelessBridge(item) || IsWirelessTerminal(item) || IsController(item)) { return false; }
-            if (item.Prefab.Identifier == TerminalIdKey || item.GetComponentByName(TerminalComponentKey) != null)
+            if (IsController(item) || IsDrive(item) || IsAutoAssembler(item) || IsWirelessTerminal(item) || IsDisplayPanel(item))
+            {
+                return false;
+            }
+            if (item.Prefab.Identifier == TerminalIdKey ||
+                item.Prefab.Identifier == RelocatorIdKey ||
+                item.Prefab.Identifier == PackedFixtureIdKey ||
+                item.GetComponentByName(TerminalComponentKey) != null)
+            {
+                return false;
+            }
+            if (item.GetComponent<Fabricator>() != null ||
+                item.GetComponent<Deconstructor>() != null ||
+                item.GetComponentByName(OxygenGeneratorCompKey) != null ||
+                item.GetComponent<Reactor>() != null ||
+                item.GetComponent<PowerContainer>() != null ||
+                item.GetComponent<Turret>() != null ||
+                item.GetComponent<Pump>() != null ||
+                item.GetComponent<Engine>() != null)
             {
                 return false;
             }
             return item.GetComponent<ItemContainer>() != null;
-        }
-
-        public static Item? FindBestBusAt(Vector2 worldPos, float maxPickRadius = 48f)
-        {
-            return FindBestItemAt(worldPos, maxPickRadius, IsStorageBus);
         }
 
         public static Item? FindBestLinkSourceAt(Vector2 worldPos, float maxPickRadius = 48f)
@@ -373,20 +361,6 @@ namespace Barotrauma.Items.Components
                         return true;
                     }
 
-                    var consumer = FindBestWirelessPowerConsumerAt(worldPos);
-                    if (consumer != null)
-                    {
-                        XeCommandBus.RequestWirelessPowerAction(
-                            SelectedBusId,
-                            consumer.ID,
-                            XenoEnergistics.Power.XeWirelessPowerAction.ToggleDevice,
-                            XenoEnergistics.Power.XePowerPriorityTier.Standard,
-                            character);
-                        return true;
-                    }
-                }
-                else if (HasSelectedBus)
-                {
                     var container = FindBestContainerAt(worldPos);
                     if (container != null)
                     {
@@ -412,6 +386,18 @@ namespace Barotrauma.Items.Components
                         {
                             XeCommandBus.RequestLinkBus(SelectedBusId, container.ID, character);
                         }
+                        return true;
+                    }
+
+                    var consumer = FindBestWirelessPowerConsumerAt(worldPos);
+                    if (consumer != null)
+                    {
+                        XeCommandBus.RequestWirelessPowerAction(
+                            SelectedBusId,
+                            consumer.ID,
+                            XenoEnergistics.Power.XeWirelessPowerAction.ToggleDevice,
+                            XenoEnergistics.Power.XePowerPriorityTier.Standard,
+                            character);
                         return true;
                     }
                 }
@@ -487,12 +473,6 @@ namespace Barotrauma.Items.Components
                         return true;
                     }
 
-                    ClearSelection();
-                    return true;
-                }
-
-                if (HasSelectedBus)
-                {
                     var container = FindBestContainerAt(character.CursorWorldPosition);
                     if (container != null)
                     {

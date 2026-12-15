@@ -13,8 +13,8 @@ namespace XenoEnergistics.Display
     /// </summary>
     public static class XeDisplayClusterManager
     {
-        private const float FallbackTileW = 94f;
-        private const float FallbackTileH = 36f;
+        private const float FallbackTileW = 72f;
+        private const float FallbackTileH = 72f;
         private const float PollIntervalSeconds = 0.75f;
 
         private static readonly List<XeDisplayCluster> Clusters = new();
@@ -56,6 +56,42 @@ namespace XenoEnergistics.Display
             return cluster == null || cluster.MasterEntityId == panelId;
         }
 
+        public static List<XeDisplayTileInput> GetMountedTileInputs(int submarineId, ushort excludeEntityId = 0)
+        {
+            var panels = XeNodeRegistry.GetDisplayPanels();
+            var list = new List<XeDisplayTileInput>(panels.Count);
+            if (submarineId == 0)
+            {
+                return list;
+            }
+
+            for (int i = 0; i < panels.Count; i++)
+            {
+                var p = panels[i];
+                if (p == null || p.Removed || p.ID == excludeEntityId) { continue; }
+                if ((p.Submarine?.ID ?? 0) != submarineId) { continue; }
+                var comp = XeNodeRegistry.GetCachedDisplayPanel(p);
+                if (comp == null || !comp.IsMountedFast) { continue; }
+
+                Vector2 pos = p.Position;
+                float w = p.RectWidth > 4 ? p.RectWidth : FallbackTileW;
+                float h = p.RectHeight > 4 ? p.RectHeight : FallbackTileH;
+                list.Add(new XeDisplayTileInput
+                {
+                    EntityId = p.ID,
+                    SubmarineId = submarineId,
+                    WorldX = pos.X,
+                    WorldY = pos.Y,
+                    TileWidth = w,
+                    TileHeight = h,
+                    Standalone = comp.Standalone,
+                    MergeGroup = comp.MergeGroup
+                });
+            }
+
+            return list;
+        }
+
         public static void Tick(float deltaTime)
         {
             _pollAccum += Math.Max(0f, deltaTime);
@@ -77,6 +113,19 @@ namespace XenoEnergistics.Display
             }
         }
 
+        public static bool IsPanelMounted(Item? item)
+        {
+            if (item == null || item.Removed || item.ParentInventory != null)
+            {
+                return false;
+            }
+            if (XenoEnergistics.Network.XeNodeRegistry.GetCachedDisplayPanel(item) is { } panelComp)
+            {
+                return panelComp.IsMountedFast;
+            }
+            return item.GetComponent<Holdable>() is not { Attachable: true, Attached: false };
+        }
+
         private static bool HavePanelsMoved()
         {
             var panels = XeNodeRegistry.GetDisplayPanels();
@@ -84,12 +133,12 @@ namespace XenoEnergistics.Display
             for (int i = 0; i < panels.Count; i++)
             {
                 var p = panels[i];
-                if (p == null || p.Removed || p.ParentInventory != null) { continue; }
+                var comp = XeNodeRegistry.GetCachedDisplayPanel(p);
+                if (comp != null ? !comp.IsMountedFast : !IsPanelMounted(p)) { continue; }
                 deployedCount++;
 
-                var comp = p.GetComponent<XeDisplayPanelComponent>();
                 int subId = p.Submarine?.ID ?? 0;
-                Vector2 pos = p.WorldPosition;
+                Vector2 pos = p.Submarine != null ? p.Position : p.WorldPosition;
                 bool standalone = comp?.Standalone ?? false;
                 int group = comp?.MergeGroup ?? 0;
 
@@ -120,12 +169,11 @@ namespace XenoEnergistics.Display
             for (int i = 0; i < panels.Count; i++)
             {
                 var p = panels[i];
-                if (p == null || p.Removed || p.ParentInventory != null) { continue; }
-                var comp = p.GetComponent<XeDisplayPanelComponent>();
-                if (comp == null) { continue; }
+                var comp = XeNodeRegistry.GetCachedDisplayPanel(p);
+                if (comp == null || !comp.IsMountedFast) { continue; }
 
                 int subId = p.Submarine?.ID ?? 0;
-                Vector2 pos = p.WorldPosition;
+                Vector2 pos = p.Submarine != null ? p.Position : p.WorldPosition;
                 float w = p.RectWidth > 4 ? p.RectWidth : FallbackTileW;
                 float h = p.RectHeight > 4 ? p.RectHeight : FallbackTileH;
 

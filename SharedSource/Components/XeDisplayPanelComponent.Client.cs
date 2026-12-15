@@ -47,16 +47,21 @@ namespace Barotrauma.Items.Components
         {
             get
             {
-                if (item == null || item.Removed) { return new Vector2(96f, 40f); }
+                if (item == null || item.Removed) { return new Vector2(72f, 72f); }
                 var cluster = XeDisplayClusterManager.GetClusterForPanel(item.ID);
                 if (cluster != null && cluster.MasterEntityId == item.ID)
                 {
                     return new Vector2(
-                        Math.Max(96f, cluster.MaxWorldX - cluster.MinWorldX + 24f),
-                        Math.Max(40f, cluster.MaxWorldY - cluster.MinWorldY + 24f));
+                        Math.Max(72f, cluster.MaxWorldX - cluster.MinWorldX + 24f),
+                        Math.Max(72f, cluster.MaxWorldY - cluster.MinWorldY + 24f));
                 }
-                return new Vector2(Math.Max(96f, item.RectWidth), Math.Max(40f, item.RectHeight));
+                return new Vector2(Math.Max(72f, item.RectWidth), Math.Max(72f, item.RectHeight));
             }
+        }
+
+        protected override bool ShouldDrawHUDComponentSpecific(Character character)
+        {
+            return IsMountedFast && base.ShouldDrawHUDComponentSpecific(character);
         }
 
         partial void OnClientInit()
@@ -109,8 +114,8 @@ namespace Barotrauma.Items.Components
 
         public void Draw(SpriteBatch spriteBatch, bool editing, float itemDepth, Color? overrideColor = null)
         {
-            if (item == null || item.Removed || item.ParentInventory != null) { return; }
-            XeDisplayWorldRenderer.DrawPanel(spriteBatch, this, item, itemDepth);
+            if (!IsMountedFast) { return; }
+            XeDisplayWorldRenderer.DrawPanel(spriteBatch, this, item!, itemDepth);
         }
 
         partial void OnClientRemoved()

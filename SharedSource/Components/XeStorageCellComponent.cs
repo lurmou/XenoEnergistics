@@ -1,7 +1,12 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
 using System.Xml.Linq;
 using Barotrauma;
 using XenoEnergistics.Storage;
+#if CLIENT
+using Microsoft.Xna.Framework;
+#endif
 
 namespace Barotrauma.Items.Components
 {
@@ -81,5 +86,135 @@ namespace Barotrauma.Items.Components
             SyncPayloadFromStore(force: true);
             return base.Save(parentElement);
         }
+
+#if CLIENT
+        public override void AddTooltipInfo(ref LocalizedString name, ref LocalizedString description)
+        {
+            if (_store.IsEmpty && !string.IsNullOrEmpty(SerializedPayload))
+            {
+                _store.Configure(MaxBytes, MaxTypes, BytesPerType, IsArmoryCell);
+                _store.Deserialize(SerializedPayload);
+            }
+
+            string dimHex = XMLExtensions.ToStringHex(GUIStyle.TextColorDim);
+            if (_store.IsEmpty)
+            {
+                string emptyBadge = TextManager.Get("xe.cell.tooltip.empty").Fallback("Empty").Value;
+                name = $"{name} ‖color:{dimHex}‖[{emptyBadge}]‖color:end‖";
+
+                string capLine = TextManager.GetWithVariables(
+                    "xe.cell.tooltip.capacity",
+                    ("%1", _store.MaxTypes.ToString()),
+                    ("%2", _store.MaxBytes.ToString()))
+                    .Fallback($"Stored: 0/{_store.MaxTypes} types · 0/{_store.MaxBytes} B").Value;
+
+                description = string.IsNullOrEmpty(description?.Value)
+                    ? $"‖color:{dimHex}‖{capLine}‖color:end‖"
+                    : $"‖color:{dimHex}‖{capLine}‖color:end‖\n{description}";
+                return;
+            }
+
+            int bytePct = _store.MaxBytes > 0
+                ? Math.Clamp((int)MathF.Round(_store.UsedBytes * 100f / _store.MaxBytes), 0, 100)
+                : 0;
+            Color usageColor = bytePct >= 95
+                ? GUIStyle.Red
+                : (bytePct >= 75 ? GUIStyle.Orange : GUIStyle.Green);
+            string usageHex = XMLExtensions.ToStringHex(usageColor);
+
+            string badge = TextManager.GetWithVariables(
+                "xe.cell.tooltip.badge",
+                ("%1", _store.UsedTypes.ToString()),
+                ("%2", _store.UsedBytes.ToString()),
+                ("%3", _store.MaxBytes.ToString()))
+                .Fallback($"{_store.UsedTypes} types · {_store.UsedBytes}/{_store.MaxBytes}B").Value;
+            name = $"{name} ‖color:{usageHex}‖[{badge}]‖color:end‖";
+
+            var sb = new StringBuilder(256);
+            string summaryLine = TextManager.GetWithVariables(
+                "xe.cell.tooltip.summary",
+                ("%1", _store.UsedTypes.ToString()),
+                ("%2", _store.MaxTypes.ToString()),
+                ("%3", _store.UsedBytes.ToString()),
+                ("%4", _store.MaxBytes.ToString()),
+                ("%5", bytePct.ToString()),
+                ("%6", _store.StoredItemCount.ToString()))
+                .Fallback($"Stored: {_store.UsedTypes}/{_store.MaxTypes} types · {_store.UsedBytes}/{_store.MaxBytes} B ({bytePct}%) · {_store.StoredItemCount} items").Value;
+            sb.Append("‖color:").Append(usageHex).Append('‖').Append(summaryLine).Append("‖color:end‖");
+
+            var snapshots = _store.BuildItemSnapshots(static id =>
+                ItemPrefab.Prefabs.TryGet(id, out var p) && p != null ? Math.Max(1, p.MaxStackSize) : 1);
+
+            if (snapshots.Count > 0)
+            {
+                var grouped = new Dictionary<(Identifier Id, int Quality), int>(snapshots.Count);
+                for (int i = 0; i < snapshots.Count; i++)
+                {
+                    var snap = snapshots[i];
+                    var gk = (snap.Key.Identifier, snap.Key.Quality);
+                    grouped[gk] = grouped.GetValueOrDefault(gk) + snap.Count;
+                }
+
+                var sorted = new List<(string DisplayName, int Quality, int Count)>(grouped.Count);
+                foreach (var kv in grouped)
+                {
+                    string displayName = ItemPrefab.Prefabs.TryGet(kv.Key.Id, out var prefab) && prefab != null
+                        ? (prefab.Name?.Value ?? kv.Key.Id.Value)
+                        : kv.Key.Id.Value;
+                    sorted.Add((displayName, kv.Key.Quality, kv.Value));
+                }
+
+                sorted.Sort(static (a, b) =>
+                {
+                    int cntCmp = b.Count.CompareTo(a.Count);
+                    if (cntCmp != 0) { return cntCmp; }
+                    int nameCmp = string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase);
+                    if (nameCmp != 0) { return nameCmp; }
+                    return b.Quality.CompareTo(a.Quality);
+                });
+
+                bool expanded = PlayerInput.KeyDown(InputType.ContextualCommand) || PlayerInput.IsShiftDown();
+                int limit = expanded ? 18 : 5;
+                int shown = Math.Min(limit, sorted.Count);
+                string nameHex = XMLExtensions.ToStringHex(GUIStyle.TextColorBright);
+                string countHex = XMLExtensions.ToStringHex(Color.LightCyan);
+
+                for (int i = 0; i < shown; i++)
+                {
+                    var row = sorted[i];
+                    string qSuffix = row.Quality > 0
+                        ? $" ‖color:{GetQualityHex(row.Quality)}‖Q{row.Quality}‖color:end‖"
+                        : string.Empty;
+                    sb.Append("\n  • ‖color:").Append(nameHex).Append('‖')
+                      .Append(row.DisplayName).Append("‖color:end‖")
+                      .Append(qSuffix)
+                      .Append(" ‖color:").Append(countHex).Append("‖×").Append(row.Count).Append("‖color:end‖");
+                }
+
+                int remaining = sorted.Count - shown;
+                if (remaining > 0)
+                {
+                    string moreText = expanded
+                        ? TextManager.GetWithVariable("xe.cell.tooltip.moreexpanded", "%1", remaining.ToString())
+                            .Fallback($"  ... +{remaining} more types").Value
+                        : TextManager.GetWithVariable("xe.cell.tooltip.more", "%1", remaining.ToString())
+                            .Fallback($"  ... +{remaining} more types (hold ‖color:gui.blue‖[Shift]‖color:end‖ to expand)").Value;
+                    sb.Append("\n‖color:").Append(dimHex).Append('‖').Append(moreText).Append("‖color:end‖");
+                }
+            }
+
+            string headerBlock = sb.ToString();
+            description = string.IsNullOrEmpty(description?.Value)
+                ? headerBlock
+                : $"{headerBlock}\n{description}";
+        }
+
+        private static string GetQualityHex(int quality) => quality switch
+        {
+            1 => "#78E08F",
+            2 => "#64B5F6",
+            _ => "#FFD54F"
+        };
+#endif
     }
 }

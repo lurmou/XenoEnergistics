@@ -318,17 +318,17 @@ namespace XenoEnergistics.Tests.Storage
         [Fact]
         public void BusTagMatching_RespectsDenyOverridesAndCategories()
         {
-            var allow = XeStorageBusComponent.ParseTokens("Medical, oxygentank");
-            var deny = XeStorageBusComponent.ParseTokens("cyanide, poison");
+            var allow = XeTagFilter.ParseTokens("Medical, oxygentank");
+            var deny = XeTagFilter.ParseTokens("cyanide, poison");
 
-            Assert.True(XeStorageBusComponent.MatchesTokens(
+            Assert.True(XeTagFilter.MatchesTokens(
                 "bandage",
                 "Medical",
                 new[] { new Identifier("medical") },
                 allow,
                 deny));
 
-            Assert.True(XeStorageBusComponent.MatchesTokens(
+            Assert.True(XeTagFilter.MatchesTokens(
                 "oxygentank",
                 "Equipment",
                 new[] { new Identifier("oxygensource") },
@@ -336,7 +336,7 @@ namespace XenoEnergistics.Tests.Storage
                 deny));
 
             // Deny overrides Allow (same item has Medical category + poison tag)
-            Assert.False(XeStorageBusComponent.MatchesTokens(
+            Assert.False(XeTagFilter.MatchesTokens(
                 "cyanide",
                 "Medical, Misc",
                 new[] { new Identifier("poison") },
@@ -344,7 +344,7 @@ namespace XenoEnergistics.Tests.Storage
                 deny));
 
             // Empty allow accepts everything not denied
-            Assert.True(XeStorageBusComponent.MatchesTokens(
+            Assert.True(XeTagFilter.MatchesTokens(
                 "steel",
                 "Material",
                 Array.Empty<Identifier>(),
@@ -409,6 +409,47 @@ namespace XenoEnergistics.Tests.Storage
 
             Assert.Equal(2, snapshots.Count);
             Assert.True(snapshots[1].Snap.Header.IsDebugMode);
+        }
+
+        [Fact]
+        public void CabinetRuleCodec_RoundTripsRemapsAndDropsDefaults()
+        {
+            var rules = new Dictionary<ushort, XeBusConfig>
+            {
+                [421] = new XeBusConfig(), // default -> omitted
+                [422] = new XeBusConfig
+                {
+                    Priority = 5,
+                    Role = XeBusRole.PickupOut,
+                    AccessMode = XeAccessMode.WriteOnly,
+                    AllowTags = "oxygentank",
+                    DenyTags = "poison",
+                    EvictEmptyItems = true,
+                    AutoCraftMissing = true,
+                    StockQuota = "oxygentank:4"
+                }
+            };
+
+            string json = XeCabinetRuleCodec.Serialize(rules);
+            var parsed = XeCabinetRuleCodec.Deserialize(json);
+            Assert.Single(parsed);
+            Assert.False(parsed.ContainsKey(421));
+            Assert.Equal(5, parsed[422].Priority);
+            Assert.Equal(XeBusRole.PickupOut, parsed[422].Role);
+            Assert.Equal(XeAccessMode.WriteOnly, parsed[422].AccessMode);
+            Assert.Equal("oxygentank", parsed[422].AllowTags);
+            Assert.Equal("poison", parsed[422].DenyTags);
+            Assert.True(parsed[422].EvictEmptyItems);
+            Assert.True(parsed[422].AutoCraftMissing);
+            Assert.Equal("oxygentank:4", parsed[422].StockQuota);
+
+            string remappedJson = XeCabinetRuleCodec.RemapSerializedRules(json, oldId => oldId == 422 ? (ushort)900 : (ushort)0);
+            var remapped = XeCabinetRuleCodec.Deserialize(remappedJson);
+            Assert.Single(remapped);
+            Assert.True(remapped.ContainsKey(900));
+            Assert.Equal(5, remapped[900].Priority);
+
+            Assert.Empty(XeCabinetRuleCodec.Deserialize("{broken"));
         }
     }
 }

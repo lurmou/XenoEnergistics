@@ -18,6 +18,7 @@ namespace XenoEnergistics.Network
         private const string XeDataPrefix = "xe_data";
         private const float PowerPollIntervalSeconds = 0.2f;
         private const float TopologyDebounceSeconds = 0.12f;
+        private const double NormalMachineCacheRefreshSeconds = 15.0;
 
         private readonly SubmarineBoundaryGuard _boundaryGuard = new();
         private readonly DynamicLinkJournal _linkJournal = new();
@@ -37,6 +38,9 @@ namespace XenoEnergistics.Network
         private readonly Dictionary<int, int> _unwiredCountBySub = new();
         private readonly HashSet<ushort> _seenHubIds = new();
         private readonly List<ushort> _removedHubIdsBuffer = new();
+        private readonly List<Item> _cachedNormalFabricators = new();
+        private readonly List<Item> _cachedNormalDeconstructors = new();
+        private double _lastNormalMachineScanTime = double.NegativeInfinity;
         private List<XeGridSnapshot> _allGrids = new();
 
         private bool _topologyDirty;
@@ -52,12 +56,17 @@ namespace XenoEnergistics.Network
         public event Action<ushort>? OnGridTopologyChanged;
         public event Action<ushort, ushort, bool>? OnDynamicLinkChanged;
         public event Action<ushort, int>? OnWirelessBridgeConfigSynced;
-        public event Action<ushort, XeLevelEmitterConfig>? OnLevelEmitterConfigSynced;
         public event Action<ushort, string>? OnDisplayConfigSynced;
         public event Action<ushort, int, float, float>? OnPowerHubModeSynced;
 
         public void MarkTopologyDirty()
         {
+            _topologyDirty = true;
+        }
+
+        public void MarkNormalMachinesDirty()
+        {
+            _lastNormalMachineScanTime = double.NegativeInfinity;
             _topologyDirty = true;
         }
 
@@ -247,14 +256,14 @@ namespace XenoEnergistics.Network
                 {
                     ushort apId = grid.OnlineWirelessApIds[a];
                     var apItem = Entity.FindEntityByID(apId) as Item;
-                    var apComp = apItem != null && !apItem.Removed
-                        ? apItem.GetComponent<XeWirelessAccessPointComponent>()
+                    var apCtrl = apItem != null && !apItem.Removed
+                        ? apItem.GetComponent<XeControllerComponent>()
                         : null;
-                    if (apItem == null || apComp == null) { continue; }
+                    if (apItem == null || apCtrl == null || !apCtrl.HasWirelessApModule || apCtrl.WirelessApRange <= 0f) { continue; }
                     if (apItem.Submarine?.Info?.IsOutpost == true && apItem.Submarine.TeamID != team) { continue; }
 
                     float dist = Vector2.Distance(pos, apItem.WorldPosition);
-                    candidates.Add(new WirelessApCandidate(apId, grid.GridId, dist, apComp.WirelessRange));
+                    candidates.Add(new WirelessApCandidate(apId, grid.GridId, dist, apCtrl.WirelessApRange));
                 }
             }
 
@@ -344,8 +353,8 @@ namespace XenoEnergistics.Network
             }
 
             var bridgeItem = Entity.FindEntityByID(bridgeId) as Item;
-            var bridgeComp = bridgeItem != null && !bridgeItem.Removed ? bridgeItem.GetComponent<XeWirelessBridgeComponent>() : null;
-            if (bridgeItem == null || bridgeComp == null)
+            var bridgeCtrl = bridgeItem != null && !bridgeItem.Removed ? bridgeItem.GetComponent<XeControllerComponent>() : null;
+            if (bridgeItem == null || bridgeCtrl == null || !bridgeCtrl.HasWirelessBridgeModule)
             {
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
             }
@@ -370,50 +379,10 @@ namespace XenoEnergistics.Network
                 }
             }
 
-            bridgeComp.Channel = Math.Clamp(channel, 1, 99);
+            bridgeCtrl.BridgeChannel = Math.Clamp(channel, 1, 99);
             FlushTopologyIfDirty();
-            OnWirelessBridgeConfigSynced?.Invoke(bridgeId, bridgeComp.Channel);
+            OnWirelessBridgeConfigSynced?.Invoke(bridgeId, bridgeCtrl.BridgeChannel);
             return XeCommandResult.Ok(1, "xe.msg.bridgeupdated");
-        }
-
-        public XeCommandResult ExecuteUpdateLevelEmitterConfig(Character? actor, ushort emitterId, XeLevelEmitterConfig config)
-        {
-            if (emitterId == 0 || config == null)
-            {
-                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
-            }
-
-            var emitterItem = Entity.FindEntityByID(emitterId) as Item;
-            var emitterComp = emitterItem != null && !emitterItem.Removed ? emitterItem.GetComponent<XeLevelEmitterComponent>() : null;
-            if (emitterItem == null || emitterComp == null)
-            {
-                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
-            }
-
-            var grid = GetGridForEntity(emitterId);
-            if (actor != null)
-            {
-                if (actor.Removed || actor.IsDead || actor.IsUnconscious || actor.IsIncapacitated)
-                {
-                    return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
-                }
-
-                bool viaTerminal = XeServices.Storage != null && XeServices.Storage.CanActorAccessEntityViaTerminal(actor, emitterId);
-                if (!viaTerminal && !CanInteractWithEntity(actor, emitterId))
-                {
-                    return XeCommandResult.Fail(XeResultCode.OutOfRange, "xe.result.outofrange");
-                }
-
-                if (grid != null && !HasAdminPermission(actor, grid.GridId))
-                {
-                    return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
-                }
-            }
-
-            emitterComp.ApplyConfig(config);
-            var synced = emitterComp.GetConfig();
-            OnLevelEmitterConfigSynced?.Invoke(emitterId, synced);
-            return XeCommandResult.Ok(1, "xe.msg.emitterupdated");
         }
 
         public XeCommandResult ExecuteUpdateDisplayConfig(Character? actor, ushort panelId, XenoEnergistics.Display.XeDisplayConfig config)
@@ -439,7 +408,7 @@ namespace XenoEnergistics.Network
                 }
 
                 var grid = XenoEnergistics.Display.XeDisplayTelemetryService.ResolveGridForPanel(panelItem);
-                if (!XeDebugMode.Enabled && !CanInteractWithEntity(actor, masterId) && !CanInteractWithEntity(actor, panelId))
+                if (!XeDebugMode.Enabled && !CanInteractWithDisplayCluster(actor, masterId, panelId))
                 {
                     return XeCommandResult.Fail(XeResultCode.OutOfRange, "xe.result.outofrange");
                 }
@@ -478,7 +447,7 @@ namespace XenoEnergistics.Network
                     return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
                 }
 
-                if (!XeDebugMode.Enabled && !CanInteractWithEntity(actor, masterId) && !CanInteractWithEntity(actor, panelId))
+                if (!XeDebugMode.Enabled && !CanInteractWithDisplayCluster(actor, masterId, panelId))
                 {
                     return XeCommandResult.Fail(XeResultCode.OutOfRange, "xe.result.outofrange");
                 }
@@ -488,6 +457,28 @@ namespace XenoEnergistics.Network
             string syncedJson = XenoEnergistics.Display.XeDisplayConfigCodec.Serialize(panelComp.GetConfigSnapshot());
             OnDisplayConfigSynced?.Invoke(masterId, syncedJson);
             return XeCommandResult.Ok(1, "xe.display.msg.switchtoggled");
+        }
+
+        private bool CanInteractWithDisplayCluster(Character actor, ushort masterId, ushort panelId)
+        {
+            if (CanInteractWithEntity(actor, masterId) || CanInteractWithEntity(actor, panelId))
+            {
+                return true;
+            }
+
+            var cluster = XenoEnergistics.Display.XeDisplayClusterManager.GetClusterForPanel(masterId);
+            if (cluster != null)
+            {
+                for (int i = 0; i < cluster.MemberEntityIds.Count; i++)
+                {
+                    if (CanInteractWithEntity(actor, cluster.MemberEntityIds[i]))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         public XeCommandResult ExecuteUpdatePowerHubMode(
@@ -596,31 +587,7 @@ namespace XenoEnergistics.Network
             var busItem = Entity.FindEntityByID(busId) as Item;
             var containerItem = Entity.FindEntityByID(containerItemId) as Item;
 
-            if (busItem != null && !busItem.Removed && XeLinkerComponent.IsController(busItem))
-            {
-                if (containerItem == null || containerItem.Removed || !XeLinkerComponent.IsPowerContainer(containerItem))
-                {
-                    reason = XeLinkFailReason.InvalidEntity;
-                    return false;
-                }
-
-                if (!XeDebugMode.Enabled && !_boundaryGuard.CanLink(busItem, containerItem, out reason))
-                {
-                    return false;
-                }
-
-                float hubDist = XeDebugMode.Enabled ? 0f : Vector2.Distance(busItem.WorldPosition, containerItem.WorldPosition);
-                if (!XeDebugMode.Enabled && hubDist > DynamicLinkJournal.DefaultMaxLinkDistance)
-                {
-                    reason = XeLinkFailReason.OutOfRange;
-                    return false;
-                }
-
-                reason = XeLinkFailReason.None;
-                return true;
-            }
-
-            if (busItem == null || busItem.Removed || !XeLinkerComponent.IsStorageBus(busItem))
+            if (busItem == null || busItem.Removed || !XeLinkerComponent.IsController(busItem))
             {
                 reason = XeLinkFailReason.InvalidEntity;
                 return false;
@@ -630,6 +597,24 @@ namespace XenoEnergistics.Network
             {
                 reason = XeLinkFailReason.InvalidEntity;
                 return false;
+            }
+
+            if (XeLinkerComponent.IsPowerContainer(containerItem))
+            {
+                if (!XeDebugMode.Enabled && !_boundaryGuard.CanLink(busItem, containerItem, out reason))
+                {
+                    return false;
+                }
+
+                float hubDist = XeDebugMode.Enabled ? 0f : Vector2.Distance(busItem.WorldPosition, containerItem.WorldPosition);
+                if (!XeDebugMode.Enabled && hubDist > 500f)
+                {
+                    reason = XeLinkFailReason.OutOfRange;
+                    return false;
+                }
+
+                reason = XeLinkFailReason.None;
+                return true;
             }
 
             if (!XeLinkerComponent.IsLinkableContainer(containerItem))
@@ -660,7 +645,9 @@ namespace XenoEnergistics.Network
 
             var busItem = Entity.FindEntityByID(busId) as Item;
             var containerItem = Entity.FindEntityByID(containerItemId) as Item;
-            if (busItem != null && !busItem.Removed && busItem.GetComponent<XeControllerComponent>() is { } hub)
+            if (busItem != null && !busItem.Removed &&
+                busItem.GetComponent<XeControllerComponent>() is { } hub &&
+                XeLinkerComponent.IsPowerContainer(containerItem))
             {
                 hub.SetExplicitCoupledContainer(containerItemId);
                 _topologyDirty = true;
@@ -688,9 +675,11 @@ namespace XenoEnergistics.Network
         {
             var busItem = Entity.FindEntityByID(busId) as Item;
             var containerItem = Entity.FindEntityByID(containerItemId) as Item;
-            if (busItem != null && !busItem.Removed && busItem.GetComponent<XeControllerComponent>() is { } hub)
+            var hub = busItem != null && !busItem.Removed ? busItem.GetComponent<XeControllerComponent>() : null;
+            if (hub != null &&
+                (XeLinkerComponent.IsPowerContainer(containerItem) || hub.LinkedPowerContainerId == containerItemId))
             {
-                if (hub.LinkedPowerContainerId == 0 && (busItem.linkedTo == null || (containerItem != null && !busItem.linkedTo.Contains(containerItem))))
+                if (hub.LinkedPowerContainerId == 0 && (busItem!.linkedTo == null || (containerItem != null && !busItem.linkedTo.Contains(containerItem))))
                 {
                     return false;
                 }
@@ -701,6 +690,7 @@ namespace XenoEnergistics.Network
             }
 
             bool removed = _linkJournal.TryRemoveLink(busId, containerItemId);
+            hub?.RemoveCabinetConfig(containerItemId);
 
             if (busItem != null && containerItem != null && busItem.linkedTo.Contains(containerItem))
             {
@@ -713,6 +703,116 @@ namespace XenoEnergistics.Network
             _topologyDirty = true;
             OnDynamicLinkChanged?.Invoke(busId, containerItemId, false);
             return true;
+        }
+
+        public XeCommandResult ExecuteBulkContainerLink(Character? actor, ushort terminalId, bool linkAll)
+        {
+            if (terminalId == 0 || Item.ItemList == null)
+            {
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+            }
+
+            if (actor != null)
+            {
+                if (actor.Removed || actor.IsDead || actor.IsUnconscious || actor.IsIncapacitated)
+                {
+                    return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
+                }
+
+                if (!XeDebugMode.Enabled && !CanInteractWithEntity(actor, terminalId))
+                {
+                    return XeCommandResult.Fail(XeResultCode.OutOfRange, "xe.result.outofrange");
+                }
+            }
+
+            var grid = ResolveGridForTerminal(terminalId, actor);
+            if (grid == null || !grid.IsOnline || grid.OnlineControllerIds.Count == 0)
+            {
+                return XeCommandResult.Fail(XeResultCode.NetworkOffline, "xe.result.networkoffline");
+            }
+
+            if (actor != null && !HasAdminPermission(actor, grid.GridId))
+            {
+                return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
+            }
+
+            var hosts = new List<Item>(grid.OnlineControllerIds.Count);
+            for (int i = 0; i < grid.OnlineControllerIds.Count; i++)
+            {
+                if (Entity.FindEntityByID(grid.OnlineControllerIds[i]) is Item host &&
+                    !host.Removed &&
+                    host.GetComponent<XeControllerComponent>() != null)
+                {
+                    hosts.Add(host);
+                }
+            }
+
+            if (hosts.Count == 0)
+            {
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+            }
+
+            int changed = 0;
+            if (linkAll)
+            {
+                for (int i = 0; i < Item.ItemList.Count; i++)
+                {
+                    var cont = Item.ItemList[i];
+                    if (!IsDebugAutoMountContainer(cont)) { continue; }
+                    if (GetBusesForContainer(cont.ID).Count > 0) { continue; }
+
+                    // Pick nearest controller host with spare target capacity
+                    if (hosts.Count > 1)
+                    {
+                        var contPos = cont.WorldPosition;
+                        hosts.Sort((a, b) =>
+                            Microsoft.Xna.Framework.Vector2.DistanceSquared(a.WorldPosition, contPos)
+                                .CompareTo(Microsoft.Xna.Framework.Vector2.DistanceSquared(b.WorldPosition, contPos)));
+                    }
+
+                    for (int h = 0; h < hosts.Count; h++)
+                    {
+                        if (TryLinkBusToContainer(hosts[h].ID, cont.ID, out _))
+                        {
+                            changed++;
+                            break;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                var toUnlink = new List<ushort>();
+                for (int h = 0; h < hosts.Count; h++)
+                {
+                    toUnlink.Clear();
+                    var linked = GetLinkedContainers(hosts[h].ID);
+                    for (int c = 0; c < linked.Count; c++)
+                    {
+                        toUnlink.Add(linked[c]);
+                    }
+                    for (int c = 0; c < toUnlink.Count; c++)
+                    {
+                        ushort cabId = toUnlink[c];
+                        if (Entity.FindEntityByID(cabId) is Item cabItem && XeLinkerComponent.IsPowerContainer(cabItem))
+                        {
+                            continue;
+                        }
+                        if (TryUnlinkBusFromContainer(hosts[h].ID, cabId))
+                        {
+                            changed++;
+                        }
+                    }
+                }
+            }
+
+            if (changed > 0)
+            {
+                FlushTopologyIfDirty();
+                return XeCommandResult.Ok(changed, linkAll ? "xe.msg.subcabslinked" : "xe.msg.subcabsunlinked");
+            }
+
+            return XeCommandResult.Ok(0, linkAll ? "xe.msg.nosubcabsfound" : "xe.msg.nosubcabsunlinked");
         }
 
         public IReadOnlyList<ushort> GetLinkedContainers(ushort busId)
@@ -735,7 +835,9 @@ namespace XenoEnergistics.Network
             var busItem = Entity.FindEntityByID(busId) as Item;
             var containerItem = Entity.FindEntityByID(containerItemId) as Item;
 
-            if (busItem != null && !busItem.Removed && busItem.GetComponent<XeControllerComponent>() is { } hub)
+            var hub = busItem != null && !busItem.Removed ? busItem.GetComponent<XeControllerComponent>() : null;
+            if (hub != null &&
+                (XeLinkerComponent.IsPowerContainer(containerItem) || (!isLinked && hub.LinkedPowerContainerId == containerItemId)))
             {
                 hub.SetExplicitCoupledContainer(isLinked ? containerItemId : (ushort)0);
                 _topologyDirty = true;
@@ -758,6 +860,7 @@ namespace XenoEnergistics.Network
             else
             {
                 _linkJournal.TryRemoveLink(busId, containerItemId);
+                hub?.RemoveCabinetConfig(containerItemId);
                 if (busItem != null && containerItem != null)
                 {
                     busItem.RemoveLinked(containerItem);
@@ -839,6 +942,9 @@ namespace XenoEnergistics.Network
             _unwiredCountBySub.Clear();
             _seenHubIds.Clear();
             _removedHubIdsBuffer.Clear();
+            _cachedNormalFabricators.Clear();
+            _cachedNormalDeconstructors.Clear();
+            _lastNormalMachineScanTime = double.NegativeInfinity;
         }
 
         private void OnDockingChanged()
@@ -882,8 +988,7 @@ namespace XenoEnergistics.Network
             if (subId != 0 && _subIdsOnControllerUps.Contains(subId))
             {
                 return item.GetComponent<XeDriveComponent>() != null ||
-                       IsTerminal(item) ||
-                       XeLinkerComponent.IsStorageBus(item);
+                       IsTerminal(item);
             }
 
             return false;
@@ -897,11 +1002,7 @@ namespace XenoEnergistics.Network
             }
 
             return item.GetComponent<XeControllerComponent>() != null ||
-                   item.GetComponent<XeLevelEmitterComponent>() != null ||
                    item.GetComponent<XeDisplayPanelComponent>() != null ||
-                   item.GetComponent<XeWirelessAccessPointComponent>() != null ||
-                   item.GetComponent<XeWirelessBridgeComponent>() != null ||
-                   XeLinkerComponent.IsStorageBus(item) ||
                    IsTerminal(item) ||
                    XeLinkerComponent.IsDrive(item) ||
                    XeLinkerComponent.IsAutoAssembler(item);
@@ -1004,7 +1105,8 @@ namespace XenoEnergistics.Network
                 }
 
                 int subId = item.Submarine.ID;
-                if (item.GetComponent<XeControllerComponent>() is { } ctrl)
+                XeNodeRegistry.GetCachedPowerComponents(item, out var ctrl, out var powered);
+                if (ctrl != null)
                 {
                     _controllersBuffer.Add(ctrl);
                     if (!_hubsBySub.TryGetValue(subId, out var hubList))
@@ -1016,7 +1118,6 @@ namespace XenoEnergistics.Network
                     continue;
                 }
 
-                var powered = item.GetComponent<Powered>();
                 if (powered == null || powered.HasPower)
                 {
                     continue;
@@ -1047,10 +1148,9 @@ namespace XenoEnergistics.Network
                 int subId = kvp.Key;
                 var hubs = kvp.Value;
                 if (hubs.Count == 0) { continue; }
-                float totalWatts = _unwiredWattsBySub.TryGetValue(subId, out float w) ? w : 0f;
-                int nodeCount = _unwiredCountBySub.TryGetValue(subId, out int c) ? c : 0;
-                totalWatts += XenoEnergistics.Power.XeWirelessPowerGridService.ComputeSubmarineUnwiredDemandWatts(subId, out int shipConsumerCount);
-                nodeCount += shipConsumerCount;
+                float xeNodeWatts = _unwiredWattsBySub.TryGetValue(subId, out float w) ? w : 0f;
+                int xeNodeCount = _unwiredCountBySub.TryGetValue(subId, out int c) ? c : 0;
+                float shipWirelessWatts = XenoEnergistics.Power.XeWirelessPowerGridService.ComputeSubmarineUnwiredDemandWatts(subId, out int shipConsumerCount);
 
                 int candidateCount = 0;
                 bool hasSubEnergyPool = XenoEnergistics.Power.XeEnergyPoolService.GetSnapshot(subId).StoredWMin > 0.05f;
@@ -1069,7 +1169,7 @@ namespace XenoEnergistics.Network
                 for (int i = 0; i < hubs.Count; i++)
                 {
                     var h = hubs[i];
-                    h.UpdateWirelessSupply(deltaTime, totalWatts, nodeCount, activeDivider);
+                    h.UpdateWirelessSupply(deltaTime, xeNodeWatts, xeNodeCount, shipWirelessWatts, shipConsumerCount, activeDivider);
                     ushort hubId = h.Item.ID;
                     _seenHubIds.Add(hubId);
 
@@ -1180,7 +1280,7 @@ namespace XenoEnergistics.Network
             for (int i = 0; i < xeNodes.Count; i++)
             {
                 var item = xeNodes[i];
-                if (item == null || item.Removed || !XeLinkerComponent.IsStorageBus(item))
+                if (item == null || item.Removed || !XeLinkerComponent.IsController(item))
                 {
                     continue;
                 }
@@ -1216,6 +1316,14 @@ namespace XenoEnergistics.Network
             }
 
             StripInvalidLinks(emitDeltaEvents: Authority.IsServerAuthority);
+
+            var ctrls = XeNodeRegistry.GetControllers();
+            for (int i = 0; i < ctrls.Count; i++)
+            {
+                var cItem = ctrls[i];
+                if (cItem == null || cItem.Removed) { continue; }
+                cItem.GetComponent<XeControllerComponent>()?.PruneCabinetConfigs(_linkJournal.GetLinkedContainers(cItem.ID));
+            }
         }
 
         private void StripInvalidLinks(bool emitDeltaEvents)
@@ -1231,13 +1339,17 @@ namespace XenoEnergistics.Network
                     !busItem.Removed &&
                     containerItem != null &&
                     !containerItem.Removed &&
-                    XeLinkerComponent.IsStorageBus(busItem) &&
+                    XeLinkerComponent.IsController(busItem) &&
                     XeLinkerComponent.IsLinkableContainer(containerItem) &&
                     _boundaryGuard.CanLink(busItem, containerItem, out _);
 
                 if (valid) { continue; }
 
                 _linkJournal.TryRemoveLink(busId, containerId);
+                if (busItem != null && !busItem.Removed)
+                {
+                    busItem.GetComponent<XeControllerComponent>()?.RemoveCabinetConfig(containerId);
+                }
                 if (busItem != null && containerItem != null)
                 {
                     busItem.RemoveLinked(containerItem);
@@ -1264,123 +1376,174 @@ namespace XenoEnergistics.Network
             var autoContainers = new List<Item>();
             var normalFabricators = new List<Item>();
             var normalDeconstructors = new List<Item>();
-            var activeBridges = new List<(Item Item, XeWirelessBridgeComponent Comp)>();
+            var activeBridges = new List<(Item Item, XeControllerComponent Comp)>();
             _bridgePositions.Clear();
             int deployedXeCount = 0;
 
-            if (Item.ItemList != null)
+            void ProcessTopologyItem(Item item, bool fromNodeRegistry)
             {
-                for (int i = 0; i < Item.ItemList.Count; i++)
+                if (item == null || item.Removed || item.ParentInventory != null)
                 {
-                    var item = Item.ItemList[i];
-                    if (item == null || item.Removed) { continue; }
+                    return;
+                }
 
-                    if (IsDebugAutoMountContainer(item))
-                    {
-                        autoContainers.Add(item);
-                        if (item.Submarine != null)
-                        {
-                            subById[item.Submarine.ID] = item.Submarine;
-                        }
-                    }
-                    if (IsDebugAutoMountMachine(item, isFabricator: true))
-                    {
-                        normalFabricators.Add(item);
-                        if (item.Submarine != null)
-                        {
-                            subById[item.Submarine.ID] = item.Submarine;
-                        }
-                    }
-                    if (IsDebugAutoMountMachine(item, isFabricator: false))
-                    {
-                        normalDeconstructors.Add(item);
-                        if (item.Submarine != null)
-                        {
-                            subById[item.Submarine.ID] = item.Submarine;
-                        }
-                    }
+                XeNodeRegistry.GetCachedPowerComponents(item, out var controller, out _);
+                controller?.EnsureModulesFresh();
+                var panel = item.GetComponent<ConnectionPanel>();
+                var displayPanel = item.GetComponent<XeDisplayPanelComponent>();
+                bool isTerminal = IsTerminal(item);
+                bool isDrive = XeLinkerComponent.IsDrive(item);
+                bool isAutoAssembler = XeLinkerComponent.IsAutoAssembler(item);
+                bool isWirelessAp = controller != null && controller.HasWirelessApModule;
+                bool isWirelessBridge = controller != null && controller.HasWirelessBridgeModule;
+                bool isDisplayPanel = displayPanel != null;
+                bool isXeDevice = controller != null || isTerminal || isDrive || isAutoAssembler || isDisplayPanel;
+                bool hasXeConn = HasAnyXeConnection(panel);
+                if (!isXeDevice && !hasXeConn)
+                {
+                    return;
+                }
 
-                    // Deployed hardware only (do not mount loose/uninstalled items held in inventory/crates)
-                    if (item.ParentInventory != null)
-                    {
-                        continue;
-                    }
-
-                    var controller = item.GetComponent<XeControllerComponent>();
-                    var panel = item.GetComponent<ConnectionPanel>();
-                    var wirelessAp = item.GetComponent<XeWirelessAccessPointComponent>();
-                    var wirelessBridge = item.GetComponent<XeWirelessBridgeComponent>();
-                    var levelEmitter = item.GetComponent<XeLevelEmitterComponent>();
-                    var displayPanel = item.GetComponent<XeDisplayPanelComponent>();
-                    bool isBus = XeLinkerComponent.IsStorageBus(item);
-                    bool isTerminal = IsTerminal(item);
-                    bool isDrive = XeLinkerComponent.IsDrive(item);
-                    bool isAutoAssembler = XeLinkerComponent.IsAutoAssembler(item);
-                    bool isWirelessAp = wirelessAp != null;
-                    bool isWirelessBridge = wirelessBridge != null;
-                    bool isLevelEmitter = levelEmitter != null;
-                    bool isDisplayPanel = displayPanel != null;
-                    bool isXeDevice = controller != null || isBus || isTerminal || isDrive || isAutoAssembler || isWirelessAp || isWirelessBridge || isLevelEmitter || isDisplayPanel;
-                    bool hasXeConn = HasAnyXeConnection(panel);
-                    if (!isXeDevice && !hasXeConn)
-                    {
-                        continue;
-                    }
-
-                    if (isXeDevice)
+                if (isXeDevice)
+                {
+                    if (!fromNodeRegistry)
                     {
                         XeNodeRegistry.Register(item);
-                        if (item.Submarine == null)
-                        {
-                            TryRepairAttachedSubmarine(item);
-                        }
-                        deployedXeCount++;
-                        if (item.Submarine != null)
-                        {
-                            if (!subAutoMeshNodes.TryGetValue(item.Submarine.ID, out var subNodes))
-                            {
-                                subNodes = new List<ushort>(8);
-                                subAutoMeshNodes[item.Submarine.ID] = subNodes;
-                            }
-                            subNodes.Add(item.ID);
-                        }
                     }
-
+                    if (item.Submarine == null)
+                    {
+                        TryRepairAttachedSubmarine(item);
+                    }
+                    deployedXeCount++;
                     if (item.Submarine != null)
                     {
-                        subById[item.Submarine.ID] = item.Submarine;
+                        if (!subAutoMeshNodes.TryGetValue(item.Submarine.ID, out var subNodes))
+                        {
+                            subNodes = new List<ushort>(8);
+                            subAutoMeshNodes[item.Submarine.ID] = subNodes;
+                        }
+                        subNodes.Add(item.ID);
                     }
+                }
 
-                    bool hasPower = HasEffectivePower(item);
-                    nodes.Add(new XeNodeInput
-                    {
-                        EntityId = item.ID,
-                        IsController = controller != null,
-                        IsStorageBus = isBus,
-                        IsTerminal = isTerminal,
-                        IsDrive = isDrive,
-                        IsAutoAssembler = isAutoAssembler,
-                        IsWirelessAp = isWirelessAp,
-                        IsWirelessBridge = isWirelessBridge,
-                        IsPowerHub = controller != null,
-                        ControllerMaxBandwidth = controller?.MaxBandwidth ?? 0,
-                        AdminIdTags = controller?.AdminIdTags ?? string.Empty,
-                        CraftIdTags = controller?.CraftIdTags ?? string.Empty,
-                        HasPower = hasPower,
-                        ConditionPercentage = item.ConditionPercentage,
-                        Submarine = SubmarineBoundaryGuard.ToBoundaryInfo(item.Submarine)
-                    });
+                if (item.Submarine != null)
+                {
+                    subById[item.Submarine.ID] = item.Submarine;
+                }
 
-                    if (wirelessBridge != null && (debugMode || (hasPower && item.ConditionPercentage >= XeGridBuilder.MinConditionPercentage)))
+                bool hasPower = HasEffectivePower(item);
+                nodes.Add(new XeNodeInput
+                {
+                    EntityId = item.ID,
+                    IsController = controller != null,
+                    IsTerminal = isTerminal,
+                    IsDrive = isDrive,
+                    IsAutoAssembler = isAutoAssembler,
+                    IsWirelessAp = isWirelessAp,
+                    IsWirelessBridge = isWirelessBridge,
+                    IsPowerHub = controller != null,
+                    ControllerMaxBandwidth = controller?.EffectiveMaxBandwidth ?? 0,
+                    AdminIdTags = controller?.AdminIdTags ?? string.Empty,
+                    CraftIdTags = controller?.CraftIdTags ?? string.Empty,
+                    HasPower = hasPower,
+                    ConditionPercentage = item.ConditionPercentage,
+                    Submarine = SubmarineBoundaryGuard.ToBoundaryInfo(item.Submarine)
+                });
+
+                if (controller != null && controller.HasWirelessBridgeModule &&
+                    (debugMode || (hasPower && item.ConditionPercentage >= XeGridBuilder.MinConditionPercentage)))
+                {
+                    activeBridges.Add((item, controller));
+                    _bridgePositions[item.ID] = item.WorldPosition;
+                }
+
+                if (panel != null)
+                {
+                    CollectXeEdges(item, panel, edgeSet);
+                }
+            }
+
+            double now = Timing.TotalTime;
+            bool refreshMachines = debugMode || (now - _lastNormalMachineScanTime) >= NormalMachineCacheRefreshSeconds;
+
+            if (debugMode || refreshMachines)
+            {
+                _cachedNormalFabricators.Clear();
+                _cachedNormalDeconstructors.Clear();
+                if (Item.ItemList != null)
+                {
+                    for (int i = 0; i < Item.ItemList.Count; i++)
                     {
-                        activeBridges.Add((item, wirelessBridge));
-                        _bridgePositions[item.ID] = item.WorldPosition;
+                        var item = Item.ItemList[i];
+                        if (item == null || item.Removed) { continue; }
+
+                        if (debugMode && IsDebugAutoMountContainer(item))
+                        {
+                            autoContainers.Add(item);
+                            if (item.Submarine != null)
+                            {
+                                subById[item.Submarine.ID] = item.Submarine;
+                            }
+                        }
+                        if (IsDebugAutoMountMachine(item, isFabricator: true))
+                        {
+                            _cachedNormalFabricators.Add(item);
+                            normalFabricators.Add(item);
+                            if (item.Submarine != null)
+                            {
+                                subById[item.Submarine.ID] = item.Submarine;
+                            }
+                        }
+                        if (IsDebugAutoMountMachine(item, isFabricator: false))
+                        {
+                            _cachedNormalDeconstructors.Add(item);
+                            normalDeconstructors.Add(item);
+                            if (item.Submarine != null)
+                            {
+                                subById[item.Submarine.ID] = item.Submarine;
+                            }
+                        }
+
+                        if (debugMode)
+                        {
+                            ProcessTopologyItem(item, fromNodeRegistry: false);
+                        }
                     }
-
-                    if (panel != null)
+                }
+                _lastNormalMachineScanTime = now;
+            }
+            else
+            {
+                for (int i = _cachedNormalFabricators.Count - 1; i >= 0; i--)
+                {
+                    var m = _cachedNormalFabricators[i];
+                    if (m == null || m.Removed || m.ParentInventory != null)
                     {
-                        CollectXeEdges(item, panel, edgeSet);
+                        _cachedNormalFabricators.RemoveAt(i);
+                        continue;
                     }
+                    normalFabricators.Add(m);
+                    if (m.Submarine != null) { subById[m.Submarine.ID] = m.Submarine; }
+                }
+                for (int i = _cachedNormalDeconstructors.Count - 1; i >= 0; i--)
+                {
+                    var m = _cachedNormalDeconstructors[i];
+                    if (m == null || m.Removed || m.ParentInventory != null)
+                    {
+                        _cachedNormalDeconstructors.RemoveAt(i);
+                        continue;
+                    }
+                    normalDeconstructors.Add(m);
+                    if (m.Submarine != null) { subById[m.Submarine.ID] = m.Submarine; }
+                }
+            }
+
+            if (!debugMode)
+            {
+                var xeNodes = XeNodeRegistry.GetNodes();
+                for (int i = 0; i < xeNodes.Count; i++)
+                {
+                    ProcessTopologyItem(xeNodes[i], fromNodeRegistry: true);
                 }
             }
 
@@ -1408,8 +1571,8 @@ namespace XenoEnergistics.Network
                     for (int j = i + 1; j < activeBridges.Count; j++)
                     {
                         var (itemB, bridgeB) = activeBridges[j];
-                        if (bridgeA.Channel != bridgeB.Channel || bridgeA.Channel <= 0) { continue; }
-                        float maxRange = Math.Min(bridgeA.BridgeRange, bridgeB.BridgeRange);
+                        if (bridgeA.BridgeChannel != bridgeB.BridgeChannel || bridgeA.BridgeChannel <= 0) { continue; }
+                        float maxRange = Math.Min(bridgeA.WirelessBridgeRange, bridgeB.WirelessBridgeRange);
                         if (Vector2.Distance(itemA.WorldPosition, itemB.WorldPosition) > maxRange) { continue; }
 
                         var subB = SubmarineBoundaryGuard.ToBoundaryInfo(itemB.Submarine);
@@ -1481,9 +1644,7 @@ namespace XenoEnergistics.Network
                 getNormalAutoDeconstructors: !debugMode && normalDeconstructors.Count > 0
                     ? clusterNodes => ResolveDebugContainersForCluster(clusterNodes, normalDeconstructors, subById)
                     : null,
-                getNormalAutoContainers: !debugMode && autoContainers.Count > 0
-                    ? clusterNodes => ResolveDebugContainersForCluster(clusterNodes, autoContainers, subById)
-                    : null);
+                getNormalAutoContainers: null);
 
             _allGrids = new List<XeGridSnapshot>(buildResult.Grids);
             _gridsById = new Dictionary<ushort, XeGridSnapshot>(buildResult.GridById);
@@ -1530,6 +1691,11 @@ namespace XenoEnergistics.Network
                 item.HasTag(HiddenTag))
             {
                 return false;
+            }
+
+            if (item.HasTag(IoBoxTag) || item.HasTag(ConditionStorageTag) || HasConditionStorageComponent(item))
+            {
+                return true;
             }
 
             return item.HasTag(ContainerTag) ||
@@ -1613,6 +1779,23 @@ namespace XenoEnergistics.Network
 
         private static readonly Identifier TerminalPrefabId = "xe_terminal".ToIdentifier();
         private static readonly Identifier TerminalComponentName = "XeTerminalComponent".ToIdentifier();
+        private static readonly Identifier ConditionStorageCompTag = "ConditionStorage".ToIdentifier();
+        private static readonly Identifier ConditionStorageTag = "conditionstorage".ToIdentifier();
+        private static readonly Identifier IoBoxTag = "io_box".ToIdentifier();
+
+        private static bool HasConditionStorageComponent(Item item)
+        {
+            if (item.GetComponentByName(ConditionStorageCompTag) != null) { return true; }
+            for (int i = 0; i < item.Components.Count; i++)
+            {
+                var comp = item.Components[i];
+                if (comp != null && string.Equals(comp.GetType().Name, ConditionStorageCompTag.Value, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         private static bool IsTerminal(Item item)
         {

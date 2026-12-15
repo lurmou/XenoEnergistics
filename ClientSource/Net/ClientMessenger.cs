@@ -31,22 +31,10 @@ namespace XenoEnergistics.Net
             }
         }
 
-        public readonly struct CachedLevelEmitterState
-        {
-            public readonly XeLevelEmitterConfig Config;
-            public readonly int Version;
-
-            public CachedLevelEmitterState(XeLevelEmitterConfig config, int version)
-            {
-                Config = config;
-                Version = version;
-            }
-        }
-
         private static readonly Dictionary<ushort, CachedBusState> BusCache = new Dictionary<ushort, CachedBusState>();
         private static readonly Dictionary<ushort, XeNetGridHeader> GridHeaderCache = new Dictionary<ushort, XeNetGridHeader>();
-        private static readonly Dictionary<ushort, CachedLevelEmitterState> LevelEmitterCache = new Dictionary<ushort, CachedLevelEmitterState>();
         private static readonly Dictionary<ushort, int> DisplayConfigVersions = new Dictionary<ushort, int>();
+        private static readonly Dictionary<ushort, ulong> LastAutomationHashByTerminal = new Dictionary<ushort, ulong>();
 
         private static IGameNetwork? gameNetwork;
         private static ISimpleHookService? hookService;
@@ -83,7 +71,6 @@ namespace XenoEnergistics.Net
             gameNetwork.RegisterHandler<XeNetHeader, XeNetAutomationStateSync>(XeNetHeader.AutomationStateSync, OnAutomationStateSync);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetWirelessBridgeConfigSync>(XeNetHeader.WirelessBridgeConfigSync, OnWirelessBridgeConfigSync);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetAssemblerStateSync>(XeNetHeader.AssemblerStateSync, OnAssemblerStateSync);
-            gameNetwork.RegisterHandler<XeNetHeader, XeNetLevelEmitterConfigSync>(XeNetHeader.LevelEmitterConfigSync, OnLevelEmitterConfigSync);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetDisplayConfigSync>(XeNetHeader.DisplayConfigSync, OnDisplayConfigSync);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetDisplayTelemetrySync>(XeNetHeader.DisplayTelemetrySync, OnDisplayTelemetrySync);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetVanillaDisplayBindSync>(XeNetHeader.VanillaDisplayBindSync, OnVanillaDisplayBindSync);
@@ -106,7 +93,6 @@ namespace XenoEnergistics.Net
             XeCommandBus.ClientSendDeconstructOrder = SendDeconstructOrder;
             XeCommandBus.ClientSendCancelJob = SendCancelJob;
             XeCommandBus.ClientSendAutoRuleUpdate = SendAutoRuleUpdate;
-            XeCommandBus.ClientSendLevelEmitterConfigUpdate = SendLevelEmitterConfigUpdate;
             XeCommandBus.ClientSendFabricatorPull = SendFabricatorPull;
             XeCommandBus.ClientSendDisplayConfigUpdate = SendDisplayConfigUpdate;
             XeCommandBus.ClientSendDisplaySwitchToggle = SendDisplaySwitchToggle;
@@ -116,6 +102,7 @@ namespace XenoEnergistics.Net
             XeCommandBus.ClientSendWirelessPowerEnrollUpdate = SendWirelessPowerEnrollUpdate;
             XeCommandBus.ClientSendPackFixture = SendPackFixture;
             XeCommandBus.ClientSendDeployFixture = SendDeployFixture;
+            XeCommandBus.ClientSendHudTelemetrySubscribe = SendHudTelemetrySubscribe;
 
             try
             {
@@ -177,6 +164,7 @@ namespace XenoEnergistics.Net
                 return;
             }
 
+            LastAutomationHashByTerminal.Remove(activeId);
             XeCommandBus.SetTerminalViewing(activeId, false);
             TerminalViewModel.Instance.ClearActiveTerminal(activeId);
         }
@@ -185,12 +173,13 @@ namespace XenoEnergistics.Net
         {
             BusCache.Clear();
             GridHeaderCache.Clear();
-            LevelEmitterCache.Clear();
             DisplayConfigVersions.Clear();
+            LastAutomationHashByTerminal.Clear();
             TerminalViewModel.Instance.ResetAll();
             XeDragDropBridge.Clear();
             XeCabinetLocatorOverlay.Clear();
             XeDisplayWorldRenderer.ClearCaches();
+            XenoEnergistics.HudOverlay.XeHudOverlayController.ResetRound();
         }
 
         public static int GetDisplayConfigVersion(ushort panelId)
@@ -201,11 +190,6 @@ namespace XenoEnergistics.Net
         public static bool TryGetCachedBusConfig(ushort busId, out CachedBusState state)
         {
             return BusCache.TryGetValue(busId, out state);
-        }
-
-        public static bool TryGetCachedLevelEmitterConfig(ushort emitterId, out CachedLevelEmitterState state)
-        {
-            return LevelEmitterCache.TryGetValue(emitterId, out state);
         }
 
         public static bool TryGetCachedGridHeader(ushort gridId, out XeNetGridHeader header)
@@ -324,15 +308,19 @@ namespace XenoEnergistics.Net
             gameNetwork?.Send(XeNetHeader.WirelessBridgeConfigUpdate, update);
         }
 
-        private static void SendAutomationStateRequest(ushort terminalId)
+        private static void SendAutomationStateRequest(ushort terminalId, bool forceFull)
         {
             if (!Authority.IsClientOnly)
             {
                 return;
             }
+            ulong knownHash = forceFull
+                ? 0UL
+                : (LastAutomationHashByTerminal.TryGetValue(terminalId, out var h) ? h : 0UL);
             gameNetwork?.Send(XeNetHeader.AutomationStateRequest, new XeNetAutomationStateRequest
             {
-                TerminalId = terminalId
+                TerminalId = terminalId,
+                KnownStateHash = knownHash
             });
         }
 
@@ -374,15 +362,6 @@ namespace XenoEnergistics.Net
                 return;
             }
             gameNetwork?.Send(XeNetHeader.AutoRuleUpdateRequest, req);
-        }
-
-        private static void SendLevelEmitterConfigUpdate(XeNetLevelEmitterConfigUpdate update)
-        {
-            if (!Authority.IsClientOnly)
-            {
-                return;
-            }
-            gameNetwork?.Send(XeNetHeader.LevelEmitterConfigUpdate, update);
         }
 
         private static void SendFabricatorPull(XeNetFabricatorPullRequest req)
@@ -440,6 +419,12 @@ namespace XenoEnergistics.Net
         {
             if (!Authority.IsClientOnly) { return; }
             gameNetwork?.Send(XeNetHeader.DeployFixtureRequest, req);
+        }
+
+        private static void SendHudTelemetrySubscribe(XeNetHudTelemetrySubscribe sub)
+        {
+            if (!Authority.IsClientOnly) { return; }
+            gameNetwork?.Send(XeNetHeader.HudTelemetrySubscribe, sub);
         }
 
         private static void OnTerminalSnapshot(XeNetTerminalSnapshot packet)
@@ -537,6 +522,10 @@ namespace XenoEnergistics.Net
 
         private static void OnAutomationStateSync(XeNetAutomationStateSync packet)
         {
+            if (packet.TerminalId != 0 && packet.StateHash != 0)
+            {
+                LastAutomationHashByTerminal[packet.TerminalId] = packet.StateHash;
+            }
             XeCommandBus.NotifyAutomationState(packet);
         }
 
@@ -544,9 +533,9 @@ namespace XenoEnergistics.Net
         {
             if (Entity.FindEntityByID(packet.BridgeId) is Item item &&
                 !item.Removed &&
-                item.GetComponent<Barotrauma.Items.Components.XeWirelessBridgeComponent>() is { } bridge)
+                item.GetComponent<Barotrauma.Items.Components.XeControllerComponent>() is { } host)
             {
-                bridge.Channel = packet.Channel;
+                host.BridgeChannel = packet.Channel;
             }
         }
 
@@ -557,26 +546,6 @@ namespace XenoEnergistics.Net
                 item.GetComponent<Barotrauma.Items.Components.XeAutoAssemblerComponent>() is { } assembler)
             {
                 assembler.SetClientActive(packet.IsActive);
-            }
-        }
-
-        private static void OnLevelEmitterConfigSync(XeNetLevelEmitterConfigSync packet)
-        {
-            var cfg = new XeLevelEmitterConfig
-            {
-                TargetItemId = packet.TargetItemId ?? string.Empty,
-                Threshold = packet.Threshold,
-                OutputMode = packet.OutputMode,
-                OnlyCountUsable = packet.OnlyCountUsable
-            };
-            int nextVersion = LevelEmitterCache.TryGetValue(packet.EmitterId, out var existing) ? existing.Version + 1 : 1;
-            LevelEmitterCache[packet.EmitterId] = new CachedLevelEmitterState(cfg, nextVersion);
-
-            if (Entity.FindEntityByID(packet.EmitterId) is Item item &&
-                !item.Removed &&
-                item.GetComponent<Barotrauma.Items.Components.XeLevelEmitterComponent>() is { } emitter)
-            {
-                emitter.ApplyConfig(cfg);
             }
         }
 
@@ -682,7 +651,8 @@ namespace XenoEnergistics.Net
                 profile,
                 packet.Ema5sDemandWatts,
                 packet.Ema30sDemandWatts,
-                packet.WirelessCapacityWatts);
+                packet.WirelessCapacityWatts,
+                packet.IncludeEntries);
         }
     }
 }

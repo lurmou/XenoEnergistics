@@ -1,4 +1,5 @@
 using XenoEnergistics.Core;
+using XenoEnergistics.Display;
 using XenoEnergistics.Power;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -250,6 +251,51 @@ namespace XenoEnergistics.Tests.Power
             var tiny = XeFixtureRelocatorService.ComputeInsetRect(new Rectangle(10, 20, 8, 8), 6);
             Assert.Equal(4, tiny.Width);
             Assert.Equal(4, tiny.Height);
+        }
+
+        [Fact]
+        public void PowerContainerEligibility_AllowsSupercapacitorsAndRejectsShipBatteries()
+        {
+            Assert.True(XeWirelessPowerGridService.IsSupercapacitorIdentity("supercapacitor", hasSupercapacitorTag: false));
+            Assert.True(XeWirelessPowerGridService.IsSupercapacitorIdentity("custom_cap", hasSupercapacitorTag: true));
+            Assert.False(XeWirelessPowerGridService.IsSupercapacitorIdentity("battery", hasSupercapacitorTag: false));
+            Assert.False(XeWirelessPowerGridService.IsSupercapacitorIdentity("shuttlebattery", hasSupercapacitorTag: false));
+
+            Assert.True(XeWirelessPowerGridService.IsEligiblePowerContainer(isSupercapacitor: true));
+            Assert.False(XeWirelessPowerGridService.IsEligiblePowerContainer(isSupercapacitor: false));
+        }
+
+        [Fact]
+        public void RemapSerializedBlobs_ShiftsIdsDropsZeroAndDeduplicates()
+        {
+            string wpJson = XeWirelessPowerGridService.SerializeEntries(new[]
+            {
+                new XeWirelessPowerEntry { EntityId = 10, Tier = XePowerPriorityTier.Critical },
+                new XeWirelessPowerEntry { EntityId = 20, Tier = XePowerPriorityTier.Low },
+                new XeWirelessPowerEntry { EntityId = 30, Tier = XePowerPriorityTier.Standard }
+            });
+            string remappedWpJson = XeWirelessPowerGridService.RemapSerializedEntries(wpJson, id => id switch
+            {
+                10 => 1010,
+                20 => 0,    // dropped
+                30 => 1010, // duplicate target -> deduplicated
+                _ => 0
+            });
+            var wpResult = XeWirelessPowerGridService.DeserializeEntries(remappedWpJson);
+            Assert.Single(wpResult);
+            Assert.Equal((ushort)1010, wpResult[0].EntityId);
+            Assert.Equal(XePowerPriorityTier.Critical, wpResult[0].Tier);
+
+            string vdJson = XeVanillaDisplayCodec.SerializeList(new[]
+            {
+                new XeVanillaDisplayBinding { DisplayItemId = 55, TargetItemId = "oxygentank" },
+                new XeVanillaDisplayBinding { DisplayItemId = 77, TargetItemId = "weldingfueltank" }
+            });
+            string remappedVdJson = XeVanillaDisplayCodec.RemapSerializedBindings(vdJson, id => id == 55 ? (ushort)2055 : (ushort)0);
+            var vdResult = XeVanillaDisplayCodec.DeserializeList(remappedVdJson);
+            Assert.Single(vdResult);
+            Assert.Equal((ushort)2055, vdResult[0].DisplayItemId);
+            Assert.Equal("oxygentank", vdResult[0].TargetItemId);
         }
     }
 }

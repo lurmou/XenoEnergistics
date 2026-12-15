@@ -19,6 +19,24 @@ namespace Barotrauma.Items.Components
         private XeDisplayConfig _cachedConfig = new();
         private string _lastParsedJson = string.Empty;
         private float _signalRefreshAccum;
+        private Holdable? _hookedHoldable;
+        private bool _holdableChecked;
+
+        public bool IsMountedFast
+        {
+            get
+            {
+                if (item == null || item.Removed || item.ParentInventory != null)
+                {
+                    return false;
+                }
+                if (!_holdableChecked)
+                {
+                    HookHoldableAttachmentEvents();
+                }
+                return _hookedHoldable is not { Attachable: true, Attached: false };
+            }
+        }
 
         [Serialize("", IsPropertySaveable.Yes, description: "Serialized layout & widget configuration for this XE display panel.")]
         public string DisplayConfigJson { get; set; } = string.Empty;
@@ -61,6 +79,7 @@ namespace Barotrauma.Items.Components
             XeNodeRegistry.Register(item);
             EnsureConfigParsed();
             SyncSwitchStatesFromConfig();
+            HookHoldableAttachmentEvents();
             IsActive = true;
             XeDisplayClusterManager.MarkDirty();
             if (Authority.IsServerAuthority && item != null && !item.Removed)
@@ -75,6 +94,7 @@ namespace Barotrauma.Items.Components
             XeNodeRegistry.Register(item);
             EnsureConfigParsed();
             SyncSwitchStatesFromConfig();
+            HookHoldableAttachmentEvents();
             XeDisplayClusterManager.MarkDirty();
             if (Authority.IsServerAuthority && item != null && !item.Removed)
             {
@@ -84,6 +104,7 @@ namespace Barotrauma.Items.Components
 
         protected override void RemoveComponentSpecific()
         {
+            UnhookHoldableAttachmentEvents();
             if (item != null)
             {
                 XeNodeRegistry.Unregister(item.ID);
@@ -125,12 +146,25 @@ namespace Barotrauma.Items.Components
             DisplayConfigJson = _lastParsedJson;
 
             SyncSwitchStatesFromConfig();
-            EmitSwitchSignals();
+            EmitPanelSignals();
 
             if (clusterChanged)
             {
                 XeDisplayClusterManager.MarkDirty();
             }
+        }
+
+        public override bool Select(Character character)
+        {
+            if (!IsMountedFast)
+            {
+                return false;
+            }
+            if (character != null && _hookedHoldable is { Attachable: true, Attached: true } && _hookedHoldable.HasRequiredItems(character, addMessage: false))
+            {
+                return false;
+            }
+            return base.Select(character);
         }
 
         public bool ToggleSwitch(int channel, bool? explicitState = null)
@@ -159,14 +193,14 @@ namespace Barotrauma.Items.Components
                 DisplayConfigJson = _lastParsedJson;
             }
 
-            EmitSwitchSignals();
+            EmitPanelSignals();
             return next;
         }
 
         public override void Update(float deltaTime, Camera cam)
         {
             base.Update(deltaTime, cam);
-            if (!Authority.IsServerAuthority || item == null || item.Removed || item.ParentInventory != null)
+            if (!Authority.IsServerAuthority || !IsMountedFast)
             {
                 return;
             }
@@ -178,9 +212,47 @@ namespace Barotrauma.Items.Components
             }
             _signalRefreshAccum = 0f;
 
-            if (XeDisplayClusterManager.IsMasterPanel(item.ID))
+            if (XeDisplayClusterManager.IsMasterPanel(item!.ID))
             {
-                EmitSwitchSignals();
+                EmitPanelSignals();
+            }
+        }
+
+        private void HookHoldableAttachmentEvents()
+        {
+            _holdableChecked = true;
+            var holdable = item?.GetComponent<Holdable>();
+            if (ReferenceEquals(_hookedHoldable, holdable))
+            {
+                return;
+            }
+            UnhookHoldableAttachmentEvents();
+            _holdableChecked = true;
+            if (holdable != null)
+            {
+                holdable.OnAttached += HandleHoldableAttachmentChanged;
+                holdable.OnDeattached += HandleHoldableAttachmentChanged;
+                _hookedHoldable = holdable;
+            }
+        }
+
+        private void UnhookHoldableAttachmentEvents()
+        {
+            _holdableChecked = false;
+            if (_hookedHoldable != null)
+            {
+                _hookedHoldable.OnAttached -= HandleHoldableAttachmentChanged;
+                _hookedHoldable.OnDeattached -= HandleHoldableAttachmentChanged;
+                _hookedHoldable = null;
+            }
+        }
+
+        private void HandleHoldableAttachmentChanged()
+        {
+            XeDisplayClusterManager.MarkDirty();
+            if (Authority.IsServerAuthority && item != null && !item.Removed)
+            {
+                XeServices.Network?.MarkTopologyDirty(item.ID);
             }
         }
 
@@ -217,11 +289,53 @@ namespace Barotrauma.Items.Components
             Switch2State = s2;
         }
 
-        private void EmitSwitchSignals()
+        public static string EvaluateStockSignal(int count, int threshold, XeEmitterOutputMode mode)
+        {
+            int safeCount = Math.Max(0, count);
+            int safeThreshold = Math.Max(0, threshold);
+            return mode switch
+            {
+                XeEmitterOutputMode.BelowThreshold => safeCount < safeThreshold ? "1" : "0",
+                XeEmitterOutputMode.AboveOrEqual => safeCount >= safeThreshold ? "1" : "0",
+                XeEmitterOutputMode.ExactCount => safeCount.ToString(),
+                _ => "0"
+            };
+        }
+
+        private void EmitPanelSignals()
         {
             if (!Authority.IsServerAuthority || item == null || item.Removed) { return; }
-            item.SendSignal(Switch1State ? "1" : "0", "signal_out_1");
-            item.SendSignal(Switch2State ? "1" : "0", "signal_out_2");
+            item.SendSignal(ResolveChannelSignal(1), "signal_out_1");
+            item.SendSignal(ResolveChannelSignal(2), "signal_out_2");
+        }
+
+        private string ResolveChannelSignal(int channel)
+        {
+            for (int i = 0; i < _cachedConfig.Widgets.Count; i++)
+            {
+                var w = _cachedConfig.Widgets[i];
+                if (w == null || w.Staged || w.SignalOutputChannel != channel) { continue; }
+                bool isStockCapable = w.Type == XeDisplayWidgetType.ItemStock ||
+                                      (w.Type == XeDisplayWidgetType.ProgressBar && w.ProgressMode == XeProgressMode.ItemTarget);
+                if (!isStockCapable || string.IsNullOrWhiteSpace(w.TargetItemId)) { continue; }
+
+                var net = XeServices.Network;
+                var storage = XeServices.Storage;
+                var grid = net?.GetGridForEntity(item.ID);
+                if (grid != null && grid.IsOnline && net!.IsNodeOnline(item.ID) && storage != null)
+                {
+                    var counts = w.OnlyCountUsable
+                        ? storage.GetUsableItemCountsByIdentifier(grid.GridId)
+                        : storage.GetTotalItemCountsByIdentifier(grid.GridId);
+                    counts.TryGetValue(new Identifier(w.TargetItemId.Trim()), out int count);
+                    int threshold = w.Type == XeDisplayWidgetType.ProgressBar ? w.TargetCount : w.Threshold;
+                    return EvaluateStockSignal(count, threshold, w.SignalOutputMode);
+                }
+                return "0";
+            }
+
+            bool sw = channel == 2 ? Switch2State : Switch1State;
+            return sw ? "1" : "0";
         }
     }
 }

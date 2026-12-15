@@ -22,12 +22,16 @@ namespace XenoEnergistics.Display
         public int MergeGroup { get; init; }
         public int TilesWide { get; init; }
         public int TilesHigh { get; init; }
-        public int LogicalCols => Math.Max(2, TilesWide * 2);
+        public int LogicalCols => Math.Max(1, TilesWide);
         public int LogicalRows => Math.Max(1, TilesHigh);
         public float MinWorldX { get; init; }
         public float MaxWorldX { get; init; }
         public float MinWorldY { get; init; }
         public float MaxWorldY { get; init; }
+        public float MinRelX { get; init; }
+        public float MaxRelX { get; init; }
+        public float MinRelY { get; init; }
+        public float MaxRelY { get; init; }
         public IReadOnlyList<ushort> MemberEntityIds { get; init; } = Array.Empty<ushort>();
         public IReadOnlyDictionary<ushort, (int TileCol, int TileRow)> TileCoords { get; init; } = new Dictionary<ushort, (int, int)>();
     }
@@ -105,6 +109,10 @@ namespace XenoEnergistics.Display
                 MaxWorldX = t.WorldX + halfW,
                 MinWorldY = t.WorldY - halfH,
                 MaxWorldY = t.WorldY + halfH,
+                MinRelX = -halfW,
+                MaxRelX = halfW,
+                MinRelY = -halfH,
+                MaxRelY = halfH,
                 MemberEntityIds = new[] { t.EntityId },
                 TileCoords = new Dictionary<ushort, (int, int)> { [t.EntityId] = (0, 0) }
             };
@@ -294,6 +302,7 @@ namespace XenoEnergistics.Display
                 float maxY = float.MinValue;
                 int subId = 0;
                 int mergeGroup = 0;
+                XeDisplayTileInput masterTile = default;
 
                 for (int r = 0; r < bestH; r++)
                 {
@@ -301,6 +310,7 @@ namespace XenoEnergistics.Display
                     {
                         var key = (bestMinC + c, bestMinR + r);
                         var tile = remaining[key];
+                        if (r == 0 && c == 0) { masterTile = tile; }
                         remaining.Remove(key);
 
                         subId = tile.SubmarineId;
@@ -328,6 +338,10 @@ namespace XenoEnergistics.Display
                     MaxWorldX = maxX,
                     MinWorldY = minY,
                     MaxWorldY = maxY,
+                    MinRelX = minX - masterTile.WorldX,
+                    MaxRelX = maxX - masterTile.WorldX,
+                    MinRelY = minY - masterTile.WorldY,
+                    MaxRelY = maxY - masterTile.WorldY,
                     MemberEntityIds = members,
                     TileCoords = tileCoords
                 });

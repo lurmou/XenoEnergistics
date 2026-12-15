@@ -98,6 +98,9 @@ namespace XenoEnergistics.Core
             XeServices.Storage?.Reset();
             XeServices.Network?.Reset();
             XenoEnergistics.Network.XeNodeRegistry.Clear();
+#if SERVER
+            XenoEnergistics.Net.ServerMessenger.ClearRoundCaches();
+#endif
 #if CLIENT
             XenoEnergistics.UI.XeFabricatorBridge.Reset();
             XenoEnergistics.UI.XeWirelessHotkeyController.Reset();

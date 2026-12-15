@@ -37,7 +37,7 @@ namespace XenoEnergistics.Tests.Network
             SubBoundaryInfo? sub = null) => new()
         {
             EntityId = id,
-            IsStorageBus = true,
+            IsDrive = true,
             HasPower = hasPower,
             ConditionPercentage = condition,
             Submarine = sub ?? PlayerSub()
@@ -141,7 +141,7 @@ namespace XenoEnergistics.Tests.Network
             Assert.True(result.NodeStates[2].IsOnline);
             Assert.False(result.NodeStates[3].IsOnline);
             Assert.False(result.NodeStates[4].IsOnline);
-            Assert.Equal(new ushort[] { 2 }, grid.OnlineBusIds);
+            Assert.Equal(new ushort[] { 2 }, grid.OnlineDriveIds);
         }
 
         [Fact]
@@ -320,7 +320,7 @@ namespace XenoEnergistics.Tests.Network
 
             var playerGrid = result.GridById[1];
             Assert.Equal(new ushort[] { 1, 2 }, playerGrid.NodeEntityIds);
-            Assert.Equal(new ushort[] { 2 }, playerGrid.OnlineBusIds);
+            Assert.Equal(new ushort[] { 2 }, playerGrid.OnlineDriveIds);
             Assert.NotEqual(playerGrid.GridId, result.GridByEntityId[3].GridId);
             Assert.NotEqual(playerGrid.GridId, result.GridByEntityId[4].GridId);
         }
@@ -475,6 +475,42 @@ namespace XenoEnergistics.Tests.Network
             Assert.Equal(XeLinkFailReason.None, r1);
             Assert.True(SubmarineBoundaryGuard.CanLinkEntities(mainSub, enemySub, areSubsConnected: false, out var r2, bypassBoundary: true));
             Assert.Equal(XeLinkFailReason.None, r2);
+        }
+
+        [Fact]
+        public void XeTerminalPrefab_DoesNotAllowSideBySideContainerLinksInVanillaHud()
+        {
+            string xmlPath = System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                AppContext.BaseDirectory, "..", "..", "..", "..", "Content", "Items", "XeItems.xml"));
+            var doc = System.Xml.Linq.XDocument.Load(xmlPath);
+            var terminalEl = doc.Root?
+                .Elements("Item")
+                .FirstOrDefault(e => string.Equals((string?)e.Attribute("identifier"), "xe_terminal", StringComparison.OrdinalIgnoreCase));
+
+            Assert.NotNull(terminalEl);
+            Assert.Equal("true", (string?)terminalEl!.Attribute("linkable"));
+            string allowedLinks = ((string?)terminalEl.Attribute("allowedlinks")) ?? string.Empty;
+            var tokens = allowedLinks.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            Assert.DoesNotContain("container", tokens, StringComparer.OrdinalIgnoreCase);
+            Assert.DoesNotContain("item", tokens, StringComparer.OrdinalIgnoreCase);
+            Assert.DoesNotContain("locker", tokens, StringComparer.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public void DynamicLinkJournal_DefaultMaxTargetsPerBus_SupportsLargeSubmarineContainerCount()
+        {
+            Assert.True(DynamicLinkJournal.DefaultMaxTargetsPerBus >= 64);
+
+            var journal = new DynamicLinkJournal();
+            for (ushort cabId = 1001; cabId < 1001 + DynamicLinkJournal.DefaultMaxTargetsPerBus; cabId++)
+            {
+                Assert.True(journal.CanAddLink(10, cabId, 250f, true, XeLinkFailReason.None, out _));
+                Assert.True(journal.TryAddLink(10, cabId, out _));
+            }
+
+            Assert.Equal(DynamicLinkJournal.DefaultMaxTargetsPerBus, journal.GetLinkedContainers(10).Count);
+            Assert.False(journal.CanAddLink(10, 9999, 250f, true, XeLinkFailReason.None, out var limitReason));
+            Assert.Equal(XeLinkFailReason.MaxTargetsReached, limitReason);
         }
     }
 }

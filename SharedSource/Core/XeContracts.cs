@@ -208,25 +208,6 @@ namespace XenoEnergistics.Core
         }
     }
 
-    public sealed class XeLevelEmitterConfig
-    {
-        public string TargetItemId { get; set; } = string.Empty;
-        public int Threshold { get; set; } = 4;
-        public XeEmitterOutputMode OutputMode { get; set; } = XeEmitterOutputMode.BelowThreshold;
-        public bool OnlyCountUsable { get; set; } = true;
-
-        public XeLevelEmitterConfig Clone()
-        {
-            return new XeLevelEmitterConfig
-            {
-                TargetItemId = TargetItemId ?? string.Empty,
-                Threshold = Math.Clamp(Threshold, 0, 9999),
-                OutputMode = OutputMode,
-                OnlyCountUsable = OnlyCountUsable
-            };
-        }
-    }
-
     public sealed class XeDriveConfig
     {
         public int Priority { get; set; }
@@ -277,7 +258,6 @@ namespace XenoEnergistics.Core
         public int TotalSlots { get; set; }
         public IReadOnlyList<ushort> NodeEntityIds { get; set; } = Array.Empty<ushort>();
         public IReadOnlyList<ushort> OnlineControllerIds { get; set; } = Array.Empty<ushort>();
-        public IReadOnlyList<ushort> OnlineBusIds { get; set; } = Array.Empty<ushort>();
         public IReadOnlyList<ushort> OnlineDriveIds { get; set; } = Array.Empty<ushort>();
         public IReadOnlyList<ushort> OnlineAssemblerIds { get; set; } = Array.Empty<ushort>();
         public IReadOnlyList<ushort> OnlineFabricatorIds { get; set; } = Array.Empty<ushort>();
@@ -346,11 +326,11 @@ namespace XenoEnergistics.Core
         event Action<ushort>? OnGridTopologyChanged;
         event Action<ushort, ushort, bool>? OnDynamicLinkChanged;
         event Action<ushort, int>? OnWirelessBridgeConfigSynced;
-        event Action<ushort, XeLevelEmitterConfig>? OnLevelEmitterConfigSynced;
         event Action<ushort, string>? OnDisplayConfigSynced;
         event Action<ushort, int, float, float>? OnPowerHubModeSynced;
 
         void MarkTopologyDirty();
+        void MarkNormalMachinesDirty();
         void MarkTopologyDirty(ushort entityId);
         void TickTopology(float deltaTime);
         void FlushTopologyIfDirty();
@@ -367,7 +347,6 @@ namespace XenoEnergistics.Core
         bool HasCraftPermission(Character? actor, ushort gridId);
         XeCommandResult ExecuteUpdateControllerConfig(Character? actor, ushort controllerId, XeControllerConfig config);
         XeCommandResult ExecuteUpdateWirelessBridgeConfig(Character? actor, ushort bridgeId, int channel);
-        XeCommandResult ExecuteUpdateLevelEmitterConfig(Character? actor, ushort emitterId, XeLevelEmitterConfig config);
         XeCommandResult ExecuteUpdateDisplayConfig(Character? actor, ushort panelId, XenoEnergistics.Display.XeDisplayConfig config);
         XeCommandResult ExecuteToggleDisplaySwitch(Character? actor, ushort panelId, int channel, bool? explicitState);
         XeCommandResult ExecuteUpdatePowerHubMode(Character? actor, ushort hubId, XenoEnergistics.Power.XePowerHubMode mode, float reserveRatio = -1f, float chargeRateLimitRatio = -1f);
@@ -375,6 +354,7 @@ namespace XenoEnergistics.Core
         bool TryLinkBusToContainer(ushort busId, ushort containerItemId, out XeLinkFailReason reason);
         bool TryUnlinkBusFromContainer(ushort busId, ushort containerItemId);
         bool CanLinkBusToContainer(ushort busId, ushort containerItemId, out XeLinkFailReason reason);
+        XeCommandResult ExecuteBulkContainerLink(Character? actor, ushort terminalId, bool linkAll);
 
         IReadOnlyList<ushort> GetLinkedContainers(ushort busId);
         IReadOnlyList<ushort> GetBusesForContainer(ushort containerItemId);
@@ -452,6 +432,10 @@ namespace XenoEnergistics.Core
         Dictionary<Identifier, int> GetTotalItemCountsByIdentifier(ushort gridId);
         Dictionary<Identifier, int> GetPickupOutAutoCraftDeficits(ushort gridId);
         int CountItemsMatchingCondition(ushort gridId, Identifier identifier, float minCondition, float maxCondition);
+        Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int> CountItemsMatchingConditionsBatch(
+            ushort gridId,
+            IReadOnlyList<(Identifier Id, float MinCondition, float MaxCondition, int MinCondPermille, int MaxCondPermille)> queries,
+            IReadOnlyDictionary<Identifier, int> totalStock);
         int GetSafeDeconstructableCount(ushort gridId, XeItemKey key);
         string? LastPullFailureReason { get; }
         bool TryPullItemsForMachine(
@@ -481,6 +465,7 @@ namespace XenoEnergistics.Core
         XeNetAutomationStateSync BuildAutomationState(ushort terminalId);
         IReadOnlySet<Identifier> GetGridSupportedFabricatorIds(ushort gridId);
         int GetActiveJobCount(ushort gridId);
+        IReadOnlyList<string> GetActiveJobBriefs(ushort gridId, int maxEntries = 5);
         IReadOnlyList<string> GetActiveJobDiagnostics(ushort gridId);
         void Reset();
     }
@@ -518,12 +503,11 @@ namespace XenoEnergistics.Core
         public static Action<XeNetDriveConfigUpdate>? ClientSendDriveConfigUpdate;
         public static Action<XeNetControllerConfigUpdate>? ClientSendControllerConfigUpdate;
         public static Action<XeNetWirelessBridgeConfigUpdate>? ClientSendWirelessBridgeConfigUpdate;
-        public static Action<ushort>? ClientSendAutomationStateRequest;
+        public static Action<ushort, bool>? ClientSendAutomationStateRequest;
         public static Action<XeNetCraftOrderRequest>? ClientSendCraftOrder;
         public static Action<XeNetDeconstructOrderRequest>? ClientSendDeconstructOrder;
         public static Action<ushort, int>? ClientSendCancelJob;
         public static Action<XeNetAutoRuleUpdateRequest>? ClientSendAutoRuleUpdate;
-        public static Action<XeNetLevelEmitterConfigUpdate>? ClientSendLevelEmitterConfigUpdate;
         public static Action<XeNetFabricatorPullRequest>? ClientSendFabricatorPull;
         public static Action<XeNetDisplayConfigUpdate>? ClientSendDisplayConfigUpdate;
         public static Action<XeNetDisplaySwitchToggle>? ClientSendDisplaySwitchToggle;
@@ -533,6 +517,7 @@ namespace XenoEnergistics.Core
         public static Action<XeNetWirelessPowerEnrollUpdate>? ClientSendWirelessPowerEnrollUpdate;
         public static Action<XeNetPackFixtureRequest>? ClientSendPackFixture;
         public static Action<XeNetDeployFixtureRequest>? ClientSendDeployFixture;
+        public static Action<XeNetHudTelemetrySubscribe>? ClientSendHudTelemetrySubscribe;
 
         public static event Action<ushort, XeCommandResult>? OnCommandFeedback;
         public static event Action<XeNetGridDirectorySync>? OnGridDirectoryReady;
@@ -628,6 +613,16 @@ namespace XenoEnergistics.Core
             }
         }
 
+        public static void RequestHudTelemetrySubscribe(bool enabled, string watchedItemsCsv)
+        {
+            if (Authority.IsServerAuthority) { return; }
+            ClientSendHudTelemetrySubscribe?.Invoke(new XeNetHudTelemetrySubscribe
+            {
+                Enabled = enabled,
+                WatchedItemsCsv = watchedItemsCsv ?? string.Empty
+            });
+        }
+
         public static void RequestDisplayDirectory(ushort requestEntityId)
         {
             if (requestEntityId == 0) { return; }
@@ -697,7 +692,7 @@ namespace XenoEnergistics.Core
             return entries;
         }
 
-        public static void RequestAutomationState(ushort terminalId)
+        public static void RequestAutomationState(ushort terminalId, bool forceFull = false)
         {
             if (terminalId == 0) { return; }
             if (Authority.IsServerAuthority)
@@ -709,7 +704,7 @@ namespace XenoEnergistics.Core
             }
             else
             {
-                ClientSendAutomationStateRequest?.Invoke(terminalId);
+                ClientSendAutomationStateRequest?.Invoke(terminalId, forceFull);
             }
         }
 
@@ -813,28 +808,6 @@ namespace XenoEnergistics.Core
                     FabricatorId = fabricatorItemId,
                     RecipeHash = recipeHash,
                     Cycles = safeCycles
-                });
-            }
-        }
-
-        public static void RequestUpdateLevelEmitterConfig(ushort emitterId, XeLevelEmitterConfig config, Character? actor = null)
-        {
-            if (emitterId == 0 || config == null) { return; }
-            if (Authority.IsServerAuthority)
-            {
-                if (XeServices.Network == null) { return; }
-                var res = XeServices.Network.ExecuteUpdateLevelEmitterConfig(actor, emitterId, config);
-                NotifyFeedback(emitterId, res);
-            }
-            else
-            {
-                ClientSendLevelEmitterConfigUpdate?.Invoke(new XeNetLevelEmitterConfigUpdate
-                {
-                    EmitterId = emitterId,
-                    TargetItemId = config.TargetItemId ?? string.Empty,
-                    Threshold = Math.Clamp(config.Threshold, 0, 9999),
-                    OutputMode = config.OutputMode,
-                    OnlyCountUsable = config.OnlyCountUsable
                 });
             }
         }
@@ -1083,7 +1056,13 @@ namespace XenoEnergistics.Core
                 controllerList.Add(new XeNetControllerDirectoryEntry
                 {
                     ControllerId = ctrlId,
-                    MaxBandwidth = ctrlComp.MaxBandwidth,
+                    MaxBandwidth = ctrlComp.EffectiveMaxBandwidth,
+                    CoreTier = ctrlComp.EffectiveCoreTier,
+                    MaxWirelessWatts = ctrlComp.EffectiveMaxWirelessWatts,
+                    HasWirelessPowerModule = ctrlComp.HasWirelessPowerModule,
+                    HasWirelessApModule = ctrlComp.HasWirelessApModule,
+                    HasWirelessBridgeModule = ctrlComp.HasWirelessBridgeModule,
+                    BridgeChannel = ctrlComp.BridgeChannel,
                     AdminIdTags = ctrlComp.AdminIdTags ?? string.Empty,
                     CraftIdTags = ctrlComp.CraftIdTags ?? string.Empty,
                     RestartDelaySeconds = ctrlComp.RestartDelaySeconds
@@ -1101,49 +1080,56 @@ namespace XenoEnergistics.Core
                 bridgeArr[i] = bId;
                 var bItem = Entity.FindEntityByID(bId) as Item;
                 var bComp = bItem != null && !bItem.Removed
-                    ? bItem.GetComponent<Barotrauma.Items.Components.XeWirelessBridgeComponent>()
+                    ? bItem.GetComponent<Barotrauma.Items.Components.XeControllerComponent>()
                     : null;
                 bridgeEntryList.Add(new XeNetWirelessBridgeEntry
                 {
                     BridgeId = bId,
-                    Channel = bComp?.Channel ?? 1
+                    Channel = bComp?.BridgeChannel ?? 1
                 });
             }
 
-            var busList = new List<XeNetBusDirectoryEntry>(grid.OnlineBusIds.Count);
-            for (int i = 0; i < grid.OnlineBusIds.Count; i++)
+            var busList = new List<XeNetBusDirectoryEntry>();
+            var seenCabinets = new HashSet<ushort>();
+            for (int i = 0; i < grid.OnlineControllerIds.Count; i++)
             {
-                ushort busId = grid.OnlineBusIds[i];
-                var cfg = storage?.GetBusConfig(busId) ?? new XeBusConfig();
-                var linked = net?.GetLinkedContainers(busId);
-                ushort[] linkedArr;
-                if (linked is ushort[] direct)
-                {
-                    linkedArr = direct;
-                }
-                else if (linked != null && linked.Count > 0)
-                {
-                    linkedArr = new ushort[linked.Count];
-                    for (int j = 0; j < linked.Count; j++) linkedArr[j] = linked[j];
-                }
-                else
-                {
-                    linkedArr = Array.Empty<ushort>();
-                }
+                ushort hostId = grid.OnlineControllerIds[i];
+                var hostItem = Entity.FindEntityByID(hostId) as Item;
+                var hostCtrl = hostItem != null && !hostItem.Removed
+                    ? hostItem.GetComponent<Barotrauma.Items.Components.XeControllerComponent>()
+                    : null;
+                if (hostCtrl == null) { continue; }
 
-                busList.Add(new XeNetBusDirectoryEntry
+                var linked = net?.GetLinkedContainers(hostId);
+                if (linked == null || linked.Count == 0) { continue; }
+
+                for (int c = 0; c < linked.Count; c++)
                 {
-                    BusId = busId,
-                    Priority = cfg.Priority,
-                    Role = cfg.Role,
-                    AccessMode = cfg.AccessMode,
-                    AllowTags = cfg.AllowTags ?? string.Empty,
-                    DenyTags = cfg.DenyTags ?? string.Empty,
-                    EvictEmptyItems = cfg.EvictEmptyItems,
-                    AutoCraftMissing = cfg.AutoCraftMissing,
-                    StockQuota = cfg.StockQuota ?? string.Empty,
-                    LinkedContainerIds = linkedArr
-                });
+                    ushort cabId = linked[c];
+                    var cabItem = Entity.FindEntityByID(cabId) as Item;
+                    if (cabItem == null || cabItem.Removed ||
+                        cabItem.GetComponent<Barotrauma.Items.Components.ItemContainer>() == null ||
+                        Barotrauma.Items.Components.XeLinkerComponent.IsAutomationMachine(cabItem) ||
+                        !seenCabinets.Add(cabId))
+                    {
+                        continue;
+                    }
+
+                    var cfg = hostCtrl.GetCabinetConfig(cabId);
+                    busList.Add(new XeNetBusDirectoryEntry
+                    {
+                        BusId = cabId,
+                        Priority = cfg.Priority,
+                        Role = cfg.Role,
+                        AccessMode = cfg.AccessMode,
+                        AllowTags = cfg.AllowTags ?? string.Empty,
+                        DenyTags = cfg.DenyTags ?? string.Empty,
+                        EvictEmptyItems = cfg.EvictEmptyItems,
+                        AutoCraftMissing = cfg.AutoCraftMissing,
+                        StockQuota = cfg.StockQuota ?? string.Empty,
+                        LinkedContainerIds = new[] { cabId }
+                    });
+                }
             }
 
             var driveList = new List<XeNetDriveDirectoryEntry>(grid.OnlineDriveIds.Count);
@@ -1462,6 +1448,22 @@ namespace XenoEnergistics.Core
             }
         }
 
+        public static void RequestBulkContainerLink(ushort terminalId, bool linkAll, Character? actor = null)
+        {
+            if (terminalId == 0) { return; }
+            if (Authority.IsServerAuthority)
+            {
+                if (XeServices.Network == null) { return; }
+                var res = XeServices.Network.ExecuteBulkContainerLink(actor, terminalId, linkAll);
+                NotifyFeedback(terminalId, res);
+                NotifyGridDirectory(BuildGridDirectory(terminalId));
+            }
+            else
+            {
+                ClientSendLinkAction?.Invoke(terminalId, 0, linkAll);
+            }
+        }
+
         public static void RequestLinkBus(ushort busId, ushort containerItemId, Character? actor = null)
         {
             if (Authority.IsServerAuthority)
@@ -1525,7 +1527,6 @@ namespace XenoEnergistics.Core
             ClientSendDeconstructOrder = null;
             ClientSendCancelJob = null;
             ClientSendAutoRuleUpdate = null;
-            ClientSendLevelEmitterConfigUpdate = null;
             ClientSendFabricatorPull = null;
             ClientSendDisplayConfigUpdate = null;
             ClientSendDisplaySwitchToggle = null;
@@ -1535,6 +1536,7 @@ namespace XenoEnergistics.Core
             ClientSendWirelessPowerEnrollUpdate = null;
             ClientSendPackFixture = null;
             ClientSendDeployFixture = null;
+            ClientSendHudTelemetrySubscribe = null;
             OnCommandFeedback = null;
             OnGridDirectoryReady = null;
             OnLocateResult = null;

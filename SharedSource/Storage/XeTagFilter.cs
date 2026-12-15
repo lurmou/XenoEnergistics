@@ -1,158 +1,135 @@
 using System;
 using System.Collections.Generic;
-using XenoEnergistics;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Barotrauma;
+using Barotrauma.Items.Components;
 using XenoEnergistics.Core;
 
-namespace Barotrauma.Items.Components
+namespace XenoEnergistics.Storage
 {
+    public sealed class XeCabinetRuleEntry
+    {
+        public ushort CabinetId { get; set; }
+        public XeBusConfig Config { get; set; } = new XeBusConfig();
+    }
+
+    public static class XeCabinetRuleCodec
+    {
+        private static readonly JsonSerializerOptions JsonOptions = new()
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+            WriteIndented = false
+        };
+
+        public static string Serialize(IReadOnlyDictionary<ushort, XeBusConfig>? rules)
+        {
+            if (rules == null || rules.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            var orderedIds = new List<ushort>(rules.Keys);
+            orderedIds.Sort();
+
+            var list = new List<XeCabinetRuleEntry>(orderedIds.Count);
+            for (int i = 0; i < orderedIds.Count; i++)
+            {
+                ushort cabId = orderedIds[i];
+                if (cabId == 0) { continue; }
+                var cfg = rules[cabId];
+                if (cfg == null || IsDefaultConfig(cfg)) { continue; }
+                list.Add(new XeCabinetRuleEntry
+                {
+                    CabinetId = cabId,
+                    Config = cfg.Clone()
+                });
+            }
+
+            return list.Count == 0 ? string.Empty : JsonSerializer.Serialize(list, JsonOptions);
+        }
+
+        public static Dictionary<ushort, XeBusConfig> Deserialize(string? json)
+        {
+            var result = new Dictionary<ushort, XeBusConfig>();
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                return result;
+            }
+
+            try
+            {
+                var parsed = JsonSerializer.Deserialize<List<XeCabinetRuleEntry>>(json, JsonOptions);
+                if (parsed == null)
+                {
+                    return result;
+                }
+
+                for (int i = 0; i < parsed.Count; i++)
+                {
+                    var entry = parsed[i];
+                    if (entry == null || entry.CabinetId == 0 || entry.Config == null)
+                    {
+                        continue;
+                    }
+                    result[entry.CabinetId] = entry.Config.Clone();
+                }
+            }
+            catch
+            {
+                // Ignore corrupt/legacy JSON fragments cleanly
+            }
+
+            return result;
+        }
+
+        public static string RemapSerializedRules(string? json, Func<int, ushort> remapId)
+        {
+            if (string.IsNullOrWhiteSpace(json) || remapId == null)
+            {
+                return string.Empty;
+            }
+
+            var parsed = Deserialize(json);
+            if (parsed.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            var remapped = new Dictionary<ushort, XeBusConfig>(parsed.Count);
+            foreach (var kvp in parsed)
+            {
+                ushort mapped = remapId(kvp.Key);
+                if (mapped != 0)
+                {
+                    remapped[mapped] = kvp.Value.Clone();
+                }
+            }
+
+            return Serialize(remapped);
+        }
+
+        public static bool IsDefaultConfig(XeBusConfig? cfg)
+        {
+            if (cfg == null) { return true; }
+            return cfg.Priority == 0 &&
+                   cfg.Role == XeBusRole.Storage &&
+                   cfg.AccessMode == XeAccessMode.ReadWrite &&
+                   !cfg.EvictEmptyItems &&
+                   !cfg.AutoCraftMissing &&
+                   string.IsNullOrWhiteSpace(cfg.AllowTags) &&
+                   string.IsNullOrWhiteSpace(cfg.DenyTags) &&
+                   string.IsNullOrWhiteSpace(cfg.StockQuota);
+        }
+    }
+
     /// <summary>
-    /// Shared/server logic and persistent [Serialize] configuration for XE Storage Bus.
-    /// Bridges linked physical ItemContainers into the XE grid with priority, role, access mode, and tag filters.
+    /// Shared expression/tag filter and stock quota parser for linked cabinets and ME Drives.
     /// </summary>
-    public partial class XeStorageBusComponent : ItemComponent
+    public static class XeTagFilter
     {
         private static readonly char[] TagSeparators = { ',', ';', '\n', '\r' };
-
-        private string _allowTags = string.Empty;
-        private string _denyTags = string.Empty;
-        private string _stockQuota = string.Empty;
-        private string[]? _parsedAllowTags;
-        private string[]? _parsedDenyTags;
-        private (Identifier Identifier, int TargetCount)[]? _parsedStockQuota;
-
-        [Serialize(0, IsPropertySaveable.Yes, description: "Routing priority. Higher priority receives inserts first; lower priority is extracted first.")]
-        public int Priority { get; set; }
-
-        [Serialize(XeBusRole.Storage, IsPropertySaveable.Yes, description: "Bus role: Storage, BufferIn, or PickupOut.")]
-        public XeBusRole Role { get; set; } = XeBusRole.Storage;
-
-        [Serialize(XeAccessMode.ReadWrite, IsPropertySaveable.Yes, description: "Access mode: ReadWrite, ReadOnly, or WriteOnly.")]
-        public XeAccessMode AccessMode { get; set; } = XeAccessMode.ReadWrite;
-
-        [Serialize("", IsPropertySaveable.Yes, description: "Comma-separated allowed item identifiers, tags, or categories.")]
-        public string AllowTags
-        {
-            get => _allowTags;
-            set
-            {
-                string normalized = value ?? string.Empty;
-                if (!string.Equals(_allowTags, normalized, StringComparison.Ordinal))
-                {
-                    _allowTags = normalized;
-                    _parsedAllowTags = null;
-                }
-            }
-        }
-
-        [Serialize("", IsPropertySaveable.Yes, description: "Comma-separated denied item identifiers, tags, or categories.")]
-        public string DenyTags
-        {
-            get => _denyTags;
-            set
-            {
-                string normalized = value ?? string.Empty;
-                if (!string.Equals(_denyTags, normalized, StringComparison.Ordinal))
-                {
-                    _denyTags = normalized;
-                    _parsedDenyTags = null;
-                }
-            }
-        }
-
-        [Serialize(false, IsPropertySaveable.Yes, description: "When enabled on PICKUP_OUT, evicts 0% empty depletable items back to main grid storage.")]
-        public bool EvictEmptyItems { get; set; }
-
-        [Serialize(false, IsPropertySaveable.Yes, description: "When enabled on PICKUP_OUT with Supply Quota, automatically queues crafting for missing quota items.")]
-        public bool AutoCraftMissing { get; set; }
-
-        [Serialize("", IsPropertySaveable.Yes, description: "Optional per-item stock quota for PICKUP_OUT (e.g. oxygentank:4, weldingfueltank:2).")]
-        public string StockQuota
-        {
-            get => _stockQuota;
-            set
-            {
-                string normalized = value ?? string.Empty;
-                if (!string.Equals(_stockQuota, normalized, StringComparison.Ordinal))
-                {
-                    _stockQuota = normalized;
-                    _parsedStockQuota = null;
-                }
-            }
-        }
-
-        public XeStorageBusComponent(Item item, ContentXElement element)
-            : base(item, element)
-        {
-            OnClientInit();
-        }
-
-        partial void OnClientInit();
-        partial void OnClientRemoved();
-
-        public override void OnItemLoaded()
-        {
-            base.OnItemLoaded();
-            XenoEnergistics.Network.XeNodeRegistry.Register(item);
-            if (Authority.IsServerAuthority && !item.Removed)
-            {
-                XeServices.Network?.MarkTopologyDirty(item.ID);
-            }
-        }
-
-        public override void OnMapLoaded()
-        {
-            base.OnMapLoaded();
-            XenoEnergistics.Network.XeNodeRegistry.Register(item);
-        }
-
-        protected override void RemoveComponentSpecific()
-        {
-            if (item != null)
-            {
-                XenoEnergistics.Network.XeNodeRegistry.Unregister(item.ID);
-            }
-            OnClientRemoved();
-            if (Authority.IsServerAuthority && item != null)
-            {
-                XeServices.Network?.MarkTopologyDirty(item.ID);
-            }
-            base.RemoveComponentSpecific();
-        }
-
-        public XeBusConfig GetConfig()
-        {
-            return new XeBusConfig
-            {
-                Priority = Priority,
-                Role = Role,
-                AccessMode = AccessMode,
-                AllowTags = _allowTags,
-                DenyTags = _denyTags,
-                EvictEmptyItems = EvictEmptyItems,
-                AutoCraftMissing = AutoCraftMissing,
-                StockQuota = _stockQuota
-            };
-        }
-
-        public void ApplyConfig(XeBusConfig config)
-        {
-            if (config == null) { throw new ArgumentNullException(nameof(config)); }
-            Priority = config.Priority;
-            Role = config.Role;
-            AccessMode = config.AccessMode;
-            AllowTags = config.AllowTags ?? string.Empty;
-            DenyTags = config.DenyTags ?? string.Empty;
-            EvictEmptyItems = config.EvictEmptyItems;
-            AutoCraftMissing = config.AutoCraftMissing;
-            StockQuota = config.StockQuota ?? string.Empty;
-        }
-
-        public IReadOnlyList<(Identifier Identifier, int TargetCount)> GetParsedStockQuota()
-        {
-            return _parsedStockQuota ??= ParseStockQuota(_stockQuota);
-        }
-
-        public bool HasExplicitStockQuota => GetParsedStockQuota().Count > 0;
 
         public static (Identifier Identifier, int TargetCount)[] ParseStockQuota(string? raw)
         {
@@ -205,50 +182,86 @@ namespace Barotrauma.Items.Components
             return result;
         }
 
-        public IReadOnlyList<string> GetParsedAllowTags()
+        public static string BuildQuotaFromContainer(ItemContainer? container)
         {
-            return _parsedAllowTags ??= ParseTokens(_allowTags);
-        }
+            var inv = container?.Inventory;
+            if (inv == null) { return string.Empty; }
 
-        public IReadOnlyList<string> GetParsedDenyTags()
-        {
-            return _parsedDenyTags ??= ParseTokens(_denyTags);
-        }
+            var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var fallbackAll = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
-        public bool HasExplicitAllowTags => GetParsedAllowTags().Count > 0;
-
-        public bool MatchesItem(Item candidate)
-        {
-            if (candidate == null || candidate.Removed) { return false; }
-
-            if (string.IsNullOrWhiteSpace(_allowTags) && string.IsNullOrWhiteSpace(_denyTags))
+            foreach (var it in inv.AllItems)
             {
-                return true;
+                if (it == null || it.Removed) { continue; }
+                string id = it.Prefab.Identifier.Value;
+                fallbackAll.TryGetValue(id, out int totalAll);
+                fallbackAll[id] = totalAll + 1;
+
+                if (it.MaxCondition > 0f && it.ConditionPercentage <= 0.01f) { continue; }
+                counts.TryGetValue(id, out int totalUsable);
+                counts[id] = totalUsable + 1;
             }
 
-            return MatchesExpressions(
-                candidate.Prefab.Identifier.Value,
-                candidate.Prefab.Category.ToString(),
-                candidate.GetTags(),
-                _allowTags,
-                _denyTags);
+            var source = counts.Count > 0 ? counts : fallbackAll;
+            if (source.Count == 0) { return string.Empty; }
+
+            var orderedKeys = new List<string>(source.Keys);
+            orderedKeys.Sort(StringComparer.OrdinalIgnoreCase);
+
+            var parts = new string[orderedKeys.Count];
+            for (int i = 0; i < orderedKeys.Count; i++)
+            {
+                string key = orderedKeys[i];
+                parts[i] = $"{key}:{source[key]}";
+            }
+            return string.Join(",", parts);
         }
 
-        public bool MatchesPrefab(ItemPrefab? prefab)
+        public static string BuildQuotaFromContainers(IReadOnlyList<ushort>? containerIds)
         {
-            if (prefab == null) { return false; }
-
-            if (string.IsNullOrWhiteSpace(_allowTags) && string.IsNullOrWhiteSpace(_denyTags))
+            if (containerIds == null || containerIds.Count == 0) { return string.Empty; }
+            if (containerIds.Count == 1)
             {
-                return true;
+                return Entity.FindEntityByID(containerIds[0]) is Item single && !single.Removed
+                    ? BuildQuotaFromContainer(single.GetComponent<ItemContainer>())
+                    : string.Empty;
             }
 
-            return MatchesExpressions(
-                prefab.Identifier.Value,
-                prefab.Category.ToString(),
-                prefab.Tags,
-                _allowTags,
-                _denyTags);
+            var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var fallbackAll = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+            for (int i = 0; i < containerIds.Count; i++)
+            {
+                if (Entity.FindEntityByID(containerIds[i]) is not Item item || item.Removed) { continue; }
+                var inv = item.GetComponent<ItemContainer>()?.Inventory;
+                if (inv == null) { continue; }
+
+                foreach (var it in inv.AllItems)
+                {
+                    if (it == null || it.Removed) { continue; }
+                    string id = it.Prefab.Identifier.Value;
+                    fallbackAll.TryGetValue(id, out int totalAll);
+                    fallbackAll[id] = totalAll + 1;
+
+                    if (it.MaxCondition > 0f && it.ConditionPercentage <= 0.01f) { continue; }
+                    counts.TryGetValue(id, out int totalUsable);
+                    counts[id] = totalUsable + 1;
+                }
+            }
+
+            var source = counts.Count > 0 ? counts : fallbackAll;
+            if (source.Count == 0) { return string.Empty; }
+
+            var orderedKeys = new List<string>(source.Keys);
+            orderedKeys.Sort(StringComparer.OrdinalIgnoreCase);
+
+            var parts = new string[orderedKeys.Count];
+            for (int i = 0; i < orderedKeys.Count; i++)
+            {
+                string key = orderedKeys[i];
+                parts[i] = $"{key}:{source[key]}";
+            }
+            return string.Join(",", parts);
         }
 
         public static bool MatchesExpressions(

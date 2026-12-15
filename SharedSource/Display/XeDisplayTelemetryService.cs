@@ -19,6 +19,7 @@ namespace XenoEnergistics.Display
         public const int MaxHistorySamples = 30;
         private const float SampleIntervalSeconds = 2.0f;
         private const float FaultScanIntervalSeconds = 1.5f;
+        private const double MachineIndexRefreshIntervalSeconds = 15.0;
 
         private sealed class ItemSeriesBuffer
         {
@@ -66,10 +67,149 @@ namespace XenoEnergistics.Display
             public List<XeDisplayFaultEntry> Faults = new();
         }
 
+        private readonly struct CachedMachine
+        {
+            public readonly Item Item;
+            public readonly Reactor? Reactor;
+            public readonly Pump? Pump;
+            public readonly PowerTransfer? Junction;
+
+            public CachedMachine(Item item, Reactor? reactor, Pump? pump, PowerTransfer? junction)
+            {
+                Item = item;
+                Reactor = reactor;
+                Pump = pump;
+                Junction = junction;
+            }
+        }
+
+        private sealed class SubMachineIndex
+        {
+            public double LastScanTime = double.NegativeInfinity;
+            public readonly List<CachedMachine> Machines = new();
+            public readonly List<Item> Reactors = new();
+        }
+
         private static readonly Dictionary<(ushort GridId, string ItemId, bool UsableOnly), ItemSeriesBuffer> SeriesBuffers = new();
         private static readonly Dictionary<int, FaultCacheEntry> FaultCacheBySub = new();
+        private static readonly Dictionary<int, SubMachineIndex> MachineIndexBySub = new();
         private static readonly Dictionary<ushort, XeDisplayTelemetrySnapshot> ClientTelemetryCache = new();
+        private static XeDisplayTelemetrySnapshot? _clientHudTelemetryCache;
         private static float _sampleAccum;
+
+        private static SubMachineIndex GetOrBuildMachineIndex(Submarine sub)
+        {
+            double now = Timing.TotalTime;
+            if (!MachineIndexBySub.TryGetValue(sub.ID, out var index))
+            {
+                index = new SubMachineIndex();
+                MachineIndexBySub[sub.ID] = index;
+            }
+
+            if ((now - index.LastScanTime) >= MachineIndexRefreshIntervalSeconds)
+            {
+                index.Machines.Clear();
+                index.Reactors.Clear();
+                if (Item.ItemList != null)
+                {
+                    for (int i = 0; i < Item.ItemList.Count; i++)
+                    {
+                        var item = Item.ItemList[i];
+                        if (item == null || item.Removed || item.ParentInventory != null || item.Submarine != sub)
+                        {
+                            continue;
+                        }
+
+                        var reactor = item.GetComponent<Reactor>();
+                        if (reactor != null)
+                        {
+                            index.Reactors.Add(item);
+                        }
+
+                        // XE nodes are tracked in O(1) via XeNodeRegistry and appended separately in ScanSubmarineFaults.
+                        if (XeNodeRegistry.IsXeNodeItem(item))
+                        {
+                            continue;
+                        }
+
+                        var pump = item.GetComponent<Pump>();
+                        var junction = item.GetComponent<PowerTransfer>();
+                        var fabricator = item.GetComponent<Fabricator>();
+                        var deconstructor = item.GetComponent<Deconstructor>();
+
+                        if (reactor == null && pump == null && junction == null && fabricator == null && deconstructor == null)
+                        {
+                            continue;
+                        }
+
+                        index.Machines.Add(new CachedMachine(item, reactor, pump, junction));
+                    }
+                }
+                index.LastScanTime = now;
+            }
+            else
+            {
+                for (int i = index.Machines.Count - 1; i >= 0; i--)
+                {
+                    var it = index.Machines[i].Item;
+                    if (it == null || it.Removed || it.ParentInventory != null || it.Submarine != sub)
+                    {
+                        index.Machines.RemoveAt(i);
+                    }
+                }
+                for (int i = index.Reactors.Count - 1; i >= 0; i--)
+                {
+                    var it = index.Reactors[i];
+                    if (it == null || it.Removed || it.ParentInventory != null || it.Submarine != sub)
+                    {
+                        index.Reactors.RemoveAt(i);
+                    }
+                }
+            }
+
+            return index;
+        }
+
+        public static void OnItemRemoved(Item? item)
+        {
+            if (item == null || MachineIndexBySub.Count == 0)
+            {
+                return;
+            }
+
+            int subId = item.Submarine?.ID ?? 0;
+            if (subId != 0)
+            {
+                if (MachineIndexBySub.TryGetValue(subId, out var index))
+                {
+                    RemoveItemFromIndex(index, item);
+                }
+                return;
+            }
+
+            foreach (var kv in MachineIndexBySub)
+            {
+                RemoveItemFromIndex(kv.Value, item);
+            }
+        }
+
+        private static void RemoveItemFromIndex(SubMachineIndex index, Item item)
+        {
+            for (int i = index.Machines.Count - 1; i >= 0; i--)
+            {
+                if (ReferenceEquals(index.Machines[i].Item, item) || index.Machines[i].Item.ID == item.ID)
+                {
+                    index.Machines.RemoveAt(i);
+                }
+            }
+            for (int i = index.Reactors.Count - 1; i >= 0; i--)
+            {
+                if (ReferenceEquals(index.Reactors[i], item) || index.Reactors[i].ID == item.ID)
+                {
+                    index.Reactors.RemoveAt(i);
+                }
+            }
+        }
 
         private static readonly JsonSerializerOptions JsonOptions = new()
         {
@@ -98,13 +238,129 @@ namespace XenoEnergistics.Display
 
         public static void ApplyClientTelemetry(XeDisplayTelemetrySnapshot? snapshot)
         {
-            if (snapshot == null || snapshot.MasterPanelId == 0) { return; }
+            if (snapshot == null) { return; }
+            if (snapshot.MasterPanelId == 0)
+            {
+                _clientHudTelemetryCache = snapshot;
+                return;
+            }
             ClientTelemetryCache[snapshot.MasterPanelId] = snapshot;
         }
 
         public static XeDisplayTelemetrySnapshot? GetCachedTelemetry(ushort masterPanelId)
         {
             return ClientTelemetryCache.TryGetValue(masterPanelId, out var snap) ? snap : null;
+        }
+
+        public static XeDisplayTelemetrySnapshot? GetCachedHudTelemetry() => _clientHudTelemetryCache;
+
+        public static XeGridSnapshot? ResolveGridForSubmarine(Submarine? sub)
+        {
+            if (sub == null) { return null; }
+            var net = XeServices.Network;
+            if (net == null) { return null; }
+            var allGrids = net.GetAllGrids();
+            XeGridSnapshot? fallback = null;
+            for (int i = 0; i < allGrids.Count; i++)
+            {
+                var g = allGrids[i];
+                if (g.TeamId != CharacterTeamType.None && sub.TeamID != CharacterTeamType.None && !Character.IsOnFriendlyTeam(sub.TeamID, g.TeamId))
+                {
+                    continue;
+                }
+                if (g.ControllerId != 0 && Entity.FindEntityByID(g.ControllerId) is Item ctrl && ctrl.Submarine == sub)
+                {
+                    if (g.IsOnline) { return g; }
+                    fallback ??= g;
+                }
+            }
+            return fallback;
+        }
+
+        public static XeDisplayTelemetrySnapshot BuildSnapshotForSubmarine(Submarine? sub, IReadOnlyCollection<string>? watchedItemIds = null)
+        {
+            var net = XeServices.Network;
+            var storage = XeServices.Storage;
+            var auto = XeServices.Automation;
+            var grid = ResolveGridForSubmarine(sub);
+
+            bool online = grid != null && grid.IsOnline;
+            var cap = (online && storage != null) ? storage.GetGridCapacity(grid!.GridId) : default;
+            int activeJobs = (online && auto != null) ? auto.GetActiveJobCount(grid!.GridId) : 0;
+
+            var snap = new XeDisplayTelemetrySnapshot
+            {
+                MasterPanelId = 0,
+                GridId = grid?.GridId ?? 0,
+                GridOnline = online,
+                UsedSlots = cap.UsedSlots,
+                TotalSlots = cap.TotalSlots,
+                VirtualUsedBytes = cap.UsedBytes,
+                VirtualMaxBytes = cap.TotalBytes,
+                BandwidthUsed = grid?.BandwidthUsed ?? 0,
+                BandwidthMax = grid?.BandwidthMax ?? 0,
+                ActiveCraftJobs = activeJobs,
+                AvgTickMicros = Math.Round(net?.AverageTickMicros ?? 0.0, 1)
+            };
+
+            if (online && auto != null && activeJobs > 0)
+            {
+                var briefs = auto.GetActiveJobBriefs(grid!.GridId, 5);
+                for (int i = 0; i < briefs.Count; i++)
+                {
+                    snap.CraftSummaries.Add(briefs[i]);
+                }
+            }
+
+            int subId = sub?.ID ?? 0;
+            if (subId != 0)
+            {
+                var energySnap = XenoEnergistics.Power.XeEnergyPoolService.GetSnapshot(subId);
+                snap.EnergyStoredWMin = MathF.Round(energySnap.StoredWMin, 1);
+                snap.EnergyCapacityWMin = MathF.Round(energySnap.CapacityWMin, 1);
+                snap.EnergyNetFlowWatts = MathF.Round(Math.Abs(energySnap.EmaNetFlowWatts) > 0.5f ? energySnap.EmaNetFlowWatts : energySnap.NetFlowWatts, 1);
+                snap.EnergyEtaSeconds = float.IsFinite(energySnap.EtaSeconds) ? MathF.Round(energySnap.EtaSeconds) : 0f;
+                snap.EnergyCellCount = energySnap.MountedEnergyCellCount;
+                snap.PowerHubMode = (int)energySnap.Mode;
+                snap.EnergyReserveRatio = energySnap.ReserveRatio;
+                snap.EnergyChargeLimitRatio = energySnap.ChargeRateLimitRatio;
+
+                var wpSnap = XenoEnergistics.Power.XeWirelessPowerGridService.GetSnapshot(subId);
+                snap.WirelessDeviceCount = wpSnap.EnrolledCount;
+                snap.WirelessDemandWatts = MathF.Round(wpSnap.TotalDemandWatts, 1);
+                snap.WirelessEma5sWatts = MathF.Round(wpSnap.Ema5sDemandWatts, 1);
+                snap.WirelessEma30sWatts = MathF.Round(wpSnap.Ema30sDemandWatts, 1);
+                snap.WirelessProfile = (int)wpSnap.ActiveProfile;
+                snap.WirelessShedding = wpSnap.IsShedding;
+            }
+
+            if (watchedItemIds != null && watchedItemIds.Count > 0)
+            {
+                Dictionary<Identifier, int>? usableCounts = (online && storage != null) ? storage.GetUsableItemCountsByIdentifier(grid!.GridId) : null;
+                Dictionary<Identifier, int>? totalCounts = (online && storage != null) ? storage.GetTotalItemCountsByIdentifier(grid!.GridId) : null;
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (string rawId in watchedItemIds)
+                {
+                    if (string.IsNullOrWhiteSpace(rawId)) { continue; }
+                    string id = rawId.Trim();
+                    if (!seen.Add(id)) { continue; }
+                    var ident = new Identifier(id);
+                    int usableCount = 0;
+                    int totalCount = 0;
+                    usableCounts?.TryGetValue(ident, out usableCount);
+                    totalCounts?.TryGetValue(ident, out totalCount);
+                    snap.Items.Add(new XeDisplayItemTelemetry
+                    {
+                        ItemId = id,
+                        UsableCount = usableCount,
+                        TotalCount = totalCount
+                    });
+                }
+            }
+
+            snap.Faults = ScanSubmarineFaults(sub, 6);
+            return snap;
         }
 
         public static void RecordSample(ushort gridId, string itemId, bool usableOnly, int stock, float elapsedSeconds)
@@ -226,7 +482,7 @@ namespace XenoEnergistics.Display
 
         public static List<XeDisplayFaultEntry> ScanSubmarineFaults(Submarine? sub, int maxEntries = 8)
         {
-            if (sub == null || Item.ItemList == null)
+            if (sub == null)
             {
                 return new List<XeDisplayFaultEntry>();
             }
@@ -238,27 +494,16 @@ namespace XenoEnergistics.Display
             }
 
             var faults = new List<XeDisplayFaultEntry>();
-            for (int i = 0; i < Item.ItemList.Count; i++)
+            var index = GetOrBuildMachineIndex(sub);
+
+            static void TryAddFault(
+                List<XeDisplayFaultEntry> targetList,
+                Item item,
+                Reactor? reactor,
+                Pump? pump,
+                PowerTransfer? junction)
             {
-                var item = Item.ItemList[i];
-                if (item == null || item.Removed || item.ParentInventory != null || item.Submarine != sub)
-                {
-                    continue;
-                }
-
                 float cond = item.ConditionPercentage;
-                var reactor = item.GetComponent<Reactor>();
-                var pump = item.GetComponent<Pump>();
-                var junction = item.GetComponent<PowerTransfer>();
-                var fabricator = item.GetComponent<Fabricator>();
-                var deconstructor = item.GetComponent<Deconstructor>();
-                bool isXe = XeNodeRegistry.IsXeNodeItem(item);
-
-                if (reactor == null && pump == null && junction == null && fabricator == null && deconstructor == null && !isXe)
-                {
-                    continue;
-                }
-
                 string? reasonKey = null;
                 bool isCritical = false;
 
@@ -291,9 +536,9 @@ namespace XenoEnergistics.Display
                     reasonKey = "xe.display.fault.nopower";
                 }
 
-                if (reasonKey == null) { continue; }
+                if (reasonKey == null) { return; }
 
-                faults.Add(new XeDisplayFaultEntry
+                targetList.Add(new XeDisplayFaultEntry
                 {
                     EntityId = item.ID,
                     Name = item.Name ?? item.Prefab.Identifier.Value,
@@ -302,6 +547,23 @@ namespace XenoEnergistics.Display
                     ConditionPct = cond,
                     IsCritical = isCritical
                 });
+            }
+
+            for (int i = 0; i < index.Machines.Count; i++)
+            {
+                var m = index.Machines[i];
+                TryAddFault(faults, m.Item, m.Reactor, m.Pump, m.Junction);
+            }
+
+            var xeNodes = XeNodeRegistry.GetNodes();
+            for (int i = 0; i < xeNodes.Count; i++)
+            {
+                var xeItem = xeNodes[i];
+                if (xeItem == null || xeItem.Removed || xeItem.ParentInventory != null || xeItem.Submarine != sub)
+                {
+                    continue;
+                }
+                TryAddFault(faults, xeItem, reactor: null, pump: null, junction: null);
             }
 
             var wpFaultSnap = XenoEnergistics.Power.XeWirelessPowerGridService.GetSnapshot(sub.ID);
@@ -341,16 +603,12 @@ namespace XenoEnergistics.Display
         public static XeDisplayMachineSummary GetMachineSummary(Submarine? sub, ushort targetMachineId)
         {
             Item? target = targetMachineId != 0 ? Entity.FindEntityByID(targetMachineId) as Item : null;
-            if ((target == null || target.Removed) && sub != null && Item.ItemList != null)
+            if ((target == null || target.Removed) && sub != null)
             {
-                for (int i = 0; i < Item.ItemList.Count; i++)
+                var reactors = GetOrBuildMachineIndex(sub).Reactors;
+                if (reactors.Count > 0)
                 {
-                    var cand = Item.ItemList[i];
-                    if (cand != null && !cand.Removed && cand.Submarine == sub && cand.GetComponent<Reactor>() != null)
-                    {
-                        target = cand;
-                        break;
-                    }
+                    target = reactors[0];
                 }
             }
 
@@ -383,7 +641,7 @@ namespace XenoEnergistics.Display
                     EntityId = target.ID,
                     Name = name,
                     StatusKey = statusKey,
-                    Progress = outRatio,
+                    Progress = MathF.Round(outRatio, 2),
                     Detail = $"{reactor.Temperature:0}°C | {reactor.Load:0}/{reactor.MaxPowerOutput:0}kW",
                     IsHealthy = reactor.PowerOn && !reactor.TemperatureCritical && cond >= 50f
                 };
@@ -405,7 +663,7 @@ namespace XenoEnergistics.Display
                     EntityId = target.ID,
                     Name = name,
                     StatusKey = statusKey,
-                    Progress = prog,
+                    Progress = MathF.Round(prog, 2),
                     Detail = string.IsNullOrEmpty(activeName) ? $"{cond:0}%" : activeName,
                     IsHealthy = fab.HasPower && cond >= 50f
                 };
@@ -437,7 +695,7 @@ namespace XenoEnergistics.Display
                     EntityId = target.ID,
                     Name = name,
                     StatusKey = statusKey,
-                    Progress = Math.Clamp(Math.Abs(pump.FlowPercentage) / 100f, 0f, 1f),
+                    Progress = MathF.Round(Math.Clamp(Math.Abs(pump.FlowPercentage) / 100f, 0f, 1f), 2),
                     Detail = $"{pump.FlowPercentage:0}%",
                     IsHealthy = pump.HasPower && cond >= 50f
                 };
@@ -448,7 +706,7 @@ namespace XenoEnergistics.Display
                 EntityId = target.ID,
                 Name = name,
                 StatusKey = cond < 50f ? "xe.display.machine.damaged" : "xe.display.machine.running",
-                Progress = Math.Clamp(cond / 100f, 0f, 1f),
+                Progress = MathF.Round(Math.Clamp(cond / 100f, 0f, 1f), 2),
                 Detail = $"{cond:0}%",
                 IsHealthy = cond >= 50f
             };
@@ -477,15 +735,15 @@ namespace XenoEnergistics.Display
                 BandwidthUsed = grid?.BandwidthUsed ?? 0,
                 BandwidthMax = grid?.BandwidthMax ?? 0,
                 ActiveCraftJobs = (online && auto != null) ? auto.GetActiveJobCount(grid!.GridId) : 0,
-                AvgTickMicros = net?.AverageTickMicros ?? 0.0
+                AvgTickMicros = Math.Round(net?.AverageTickMicros ?? 0.0, 1)
             };
 
             int subId = masterItem.Submarine?.ID ?? 0;
             var energySnap = XenoEnergistics.Power.XeEnergyPoolService.GetSnapshot(subId);
-            snap.EnergyStoredWMin = energySnap.StoredWMin;
-            snap.EnergyCapacityWMin = energySnap.CapacityWMin;
-            snap.EnergyNetFlowWatts = Math.Abs(energySnap.EmaNetFlowWatts) > 0.5f ? energySnap.EmaNetFlowWatts : energySnap.NetFlowWatts;
-            snap.EnergyEtaSeconds = energySnap.EtaSeconds;
+            snap.EnergyStoredWMin = MathF.Round(energySnap.StoredWMin, 1);
+            snap.EnergyCapacityWMin = MathF.Round(energySnap.CapacityWMin, 1);
+            snap.EnergyNetFlowWatts = MathF.Round(Math.Abs(energySnap.EmaNetFlowWatts) > 0.5f ? energySnap.EmaNetFlowWatts : energySnap.NetFlowWatts, 1);
+            snap.EnergyEtaSeconds = float.IsFinite(energySnap.EtaSeconds) ? MathF.Round(energySnap.EtaSeconds) : 0f;
             snap.EnergyCellCount = energySnap.MountedEnergyCellCount;
             snap.PowerHubMode = (int)energySnap.Mode;
             snap.EnergyReserveRatio = energySnap.ReserveRatio;
@@ -493,9 +751,9 @@ namespace XenoEnergistics.Display
 
             var wpSnap = XenoEnergistics.Power.XeWirelessPowerGridService.GetSnapshot(subId);
             snap.WirelessDeviceCount = wpSnap.EnrolledCount;
-            snap.WirelessDemandWatts = wpSnap.TotalDemandWatts;
-            snap.WirelessEma5sWatts = wpSnap.Ema5sDemandWatts;
-            snap.WirelessEma30sWatts = wpSnap.Ema30sDemandWatts;
+            snap.WirelessDemandWatts = MathF.Round(wpSnap.TotalDemandWatts, 1);
+            snap.WirelessEma5sWatts = MathF.Round(wpSnap.Ema5sDemandWatts, 1);
+            snap.WirelessEma30sWatts = MathF.Round(wpSnap.Ema30sDemandWatts, 1);
             snap.WirelessProfile = (int)wpSnap.ActiveProfile;
             snap.WirelessShedding = wpSnap.IsShedding;
 
@@ -568,7 +826,7 @@ namespace XenoEnergistics.Display
                     ItemId = itemId,
                     UsableCount = usableCount,
                     TotalCount = totalCount,
-                    ThroughputPerMin = tpm,
+                    ThroughputPerMin = MathF.Round(tpm, 1),
                     History = histList
                 });
             }
@@ -585,7 +843,9 @@ namespace XenoEnergistics.Display
         {
             SeriesBuffers.Clear();
             FaultCacheBySub.Clear();
+            MachineIndexBySub.Clear();
             ClientTelemetryCache.Clear();
+            _clientHudTelemetryCache = null;
             _sampleAccum = 0f;
         }
     }

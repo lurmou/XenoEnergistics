@@ -457,7 +457,7 @@ namespace XenoEnergistics.Core
                 for (int i = 0; i < buses.Count; i++)
                 {
                     var b = buses[i];
-                    if (b != null && !b.Removed && XeLinkerComponent.IsStorageBus(b))
+                    if (b != null && !b.Removed && XeLinkerComponent.IsController(b))
                     {
                         XeServices.Network.TryUnlinkBusFromContainer(b.ID, target.ID);
                     }

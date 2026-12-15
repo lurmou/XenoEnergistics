@@ -89,7 +89,7 @@ namespace Barotrauma.Items.Components
             }
 
             uiBuilder ??= new XeTerminalUiBuilder(item.ID, TerminalViewModel.Instance);
-            uiBuilder.Build(GuiFrame, DepositTray);
+            uiBuilder.Build(GuiFrame);
 
             if (!eventsSubscribed)
             {
@@ -167,7 +167,7 @@ namespace Barotrauma.Items.Components
         {
             if (GuiFrame != null && uiBuilder != null)
             {
-                uiBuilder.Build(GuiFrame, DepositTray);
+                uiBuilder.Build(GuiFrame);
             }
         }
 

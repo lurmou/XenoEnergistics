@@ -18,8 +18,47 @@ namespace XenoEnergistics.Network
         private static readonly HashSet<ushort> TerminalIds = new();
         private static readonly List<Item> DisplayPanelItems = new();
         private static readonly HashSet<ushort> DisplayPanelIds = new();
+        private static readonly Dictionary<ushort, (XeControllerComponent? Controller, Powered? Powered)> NodeComponentsById = new();
+        private static readonly Dictionary<ushort, XeDisplayPanelComponent?> DisplayPanelCompById = new();
 
         private static bool _seededFromItemList;
+
+        public static bool IsDisplayPanel(ushort itemId) => itemId != 0 && DisplayPanelIds.Contains(itemId);
+
+        public static XeDisplayPanelComponent? GetCachedDisplayPanel(Item? item)
+        {
+            if (item == null || item.Removed)
+            {
+                return null;
+            }
+
+            if (item.ID != 0 && DisplayPanelCompById.TryGetValue(item.ID, out var cached))
+            {
+                return cached;
+            }
+
+            return item.GetComponent<XeDisplayPanelComponent>();
+        }
+
+        public static void GetCachedPowerComponents(Item item, out XeControllerComponent? controller, out Powered? powered)
+        {
+            if (item == null || item.Removed)
+            {
+                controller = null;
+                powered = null;
+                return;
+            }
+
+            if (item.ID != 0 && NodeComponentsById.TryGetValue(item.ID, out var cached))
+            {
+                controller = cached.Controller;
+                powered = cached.Powered;
+                return;
+            }
+
+            controller = item.GetComponent<XeControllerComponent>();
+            powered = item.GetComponent<Powered>();
+        }
 
         public static void Register(Item? item)
         {
@@ -40,7 +79,11 @@ namespace XenoEnergistics.Network
                 NodeList.Add(item);
             }
 
-            if (item.GetComponent<XeControllerComponent>() != null && ControllerIds.Add(id))
+            var controllerComp = item.GetComponent<XeControllerComponent>();
+            var poweredComp = item.GetComponent<Powered>();
+            NodeComponentsById[id] = (controllerComp, poweredComp);
+
+            if (controllerComp != null && ControllerIds.Add(id))
             {
                 ControllerItems.Add(item);
             }
@@ -50,9 +93,14 @@ namespace XenoEnergistics.Network
                 TerminalItems.Add(item);
             }
 
-            if (item.GetComponent<XeDisplayPanelComponent>() != null && DisplayPanelIds.Add(id))
+            var displayPanelComp = item.GetComponent<XeDisplayPanelComponent>();
+            if (displayPanelComp != null)
             {
-                DisplayPanelItems.Add(item);
+                DisplayPanelCompById[id] = displayPanelComp;
+                if (DisplayPanelIds.Add(id))
+                {
+                    DisplayPanelItems.Add(item);
+                }
             }
         }
 
@@ -62,6 +110,9 @@ namespace XenoEnergistics.Network
             {
                 return;
             }
+
+            NodeComponentsById.Remove(itemId);
+            DisplayPanelCompById.Remove(itemId);
 
             RemoveFromList(NodeList, itemId, removed);
             if (ControllerIds.Remove(itemId))
@@ -134,6 +185,8 @@ namespace XenoEnergistics.Network
             TerminalIds.Clear();
             DisplayPanelItems.Clear();
             DisplayPanelIds.Clear();
+            NodeComponentsById.Clear();
+            DisplayPanelCompById.Clear();
             _seededFromItemList = false;
         }
 
@@ -145,15 +198,10 @@ namespace XenoEnergistics.Network
             }
 
             return item.GetComponent<XeControllerComponent>() != null ||
-                   item.GetComponent<XeLevelEmitterComponent>() != null ||
                    item.GetComponent<XeDisplayPanelComponent>() != null ||
-                   item.GetComponent<XeWirelessAccessPointComponent>() != null ||
-                   item.GetComponent<XeWirelessBridgeComponent>() != null ||
-                   item.GetComponent<XeStorageBusComponent>() != null ||
                    item.GetComponent<XeTerminalComponent>() != null ||
                    item.GetComponent<XeDriveComponent>() != null ||
                    item.GetComponent<XeAutoAssemblerComponent>() != null ||
-                   XeLinkerComponent.IsStorageBus(item) ||
                    XeLinkerComponent.IsDrive(item) ||
                    XeLinkerComponent.IsAutoAssembler(item);
         }

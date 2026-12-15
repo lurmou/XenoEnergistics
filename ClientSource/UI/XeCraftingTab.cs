@@ -38,13 +38,21 @@ namespace XenoEnergistics.UI
         private GUIButton? modeCraftBtn;
         private GUIButton? modeDeconstructBtn;
         private GUIButton? modeAutoRulesBtn;
-        private GUIButton? fourthModeBtn;
-        private GUITextBox? searchBox;
+        private GUIFrame? craftSubBar;
+        private GUIFrame? deconSubBar;
+        private GUIFrame? autoRulesSubBar;
+        private GUITickBox? autoRefillTick;
+        private GUITextBox? craftSearchBox;
+        private GUITextBox? deconSearchBox;
+        private GUITextBox? autoSearchBox;
+        private GUIButton? craftableOnlyBtn;
         private GUIListBox? catalogListBox;
 
+        private GUILayoutGroup? topLayout;
         private GUITextBlock? selectedTitleLabel;
-        private GUITextBlock? qualityNoteLabel;
         private GUIListBox? detailListBox;
+        private GUILayoutGroup? qtyRow;
+        private GUIFrame? actionHost;
         private GUITextBox? qtyInputBox;
         private GUIButton? maxQtyBtn;
         private GUILayoutGroup? orderActionRow;
@@ -55,6 +63,7 @@ namespace XenoEnergistics.UI
         private GUIButton? toggleRuleBtn;
         private GUIButton? deleteRuleBtn;
         private bool updatingQtyBox;
+        private bool updatingSearchBoxes;
 
         private GUITextBlock? machinesHeaderLabel;
         private GUIListBox? machineListBox;
@@ -68,6 +77,7 @@ namespace XenoEnergistics.UI
         private Identifier selectedTargetId = Identifier.Empty;
         private XeItemKey selectedDeconstructKey;
         private int selectedRuleId;
+        private ushort selectedMachineFilterId;
         private int orderQuantity = 1;
 
         private XeNetAutomationStateSync? currentState;
@@ -85,8 +95,8 @@ namespace XenoEnergistics.UI
         private bool stateRequested;
 
         private readonly List<GUITextBlock> detailRowCache = new();
-        private readonly List<(GUIFrame Lamp, GUITextBlock Label)> machineRowCache = new();
-        private readonly List<(GUITextBlock Label, GUIProgressBar Bar)> jobRowCache = new();
+        private readonly List<(ushort EntityId, GUIFrame Frame, GUITickBox? Lamp, GUITextBlock? AllLabel)> machineRowCache = new();
+        private readonly List<(GUITextBlock TitleLabel, GUITextBlock StatusLabel, GUIProgressBar Bar, GUITextBlock PctLabel)> jobRowCache = new();
 
         public XeCraftingTab(ushort terminalId, TerminalViewModel viewModel)
         {
@@ -128,7 +138,7 @@ namespace XenoEnergistics.UI
         {
             stateRequested = true;
             nextRefreshTime = Timing.TotalTime + 0.35;
-            XeCommandBus.RequestAutomationState(terminalId);
+            XeCommandBus.RequestAutomationState(terminalId, forceFull: true);
             RefreshAll(force: true);
         }
 
@@ -144,21 +154,64 @@ namespace XenoEnergistics.UI
             RefreshAll(force: false);
         }
 
+        private GUITextBox? GetActiveSearchBox() => mode switch
+        {
+            CraftingMode.Deconstruct => deconSearchBox,
+            CraftingMode.AutoRules => autoSearchBox,
+            _ => craftSearchBox
+        };
+
+        private void SyncSearchBoxTexts(string value)
+        {
+            updatingSearchBoxes = true;
+            try
+            {
+                if (craftSearchBox != null && !string.Equals(craftSearchBox.Text, value, StringComparison.Ordinal))
+                {
+                    craftSearchBox.Text = value;
+                }
+                if (deconSearchBox != null && !string.Equals(deconSearchBox.Text, value, StringComparison.Ordinal))
+                {
+                    deconSearchBox.Text = value;
+                }
+                if (autoSearchBox != null && !string.Equals(autoSearchBox.Text, value, StringComparison.Ordinal))
+                {
+                    autoSearchBox.Text = value;
+                }
+            }
+            finally
+            {
+                updatingSearchBoxes = false;
+            }
+        }
+
+        private void SwitchCraftingMode(CraftingMode nextMode)
+        {
+            if (mode == nextMode) { return; }
+            mode = nextMode;
+            orderQuantity = 1;
+            searchQuery = string.Empty;
+            SyncSearchBoxTexts(string.Empty);
+            UpdateModeButtons();
+            RefreshAll(force: true);
+        }
+
         public void RefreshIfNeeded()
         {
             double now = Timing.TotalTime;
-            if (searchBox != null &&
-                searchBox.Rect.Contains(PlayerInput.MousePosition) &&
+            var activeSearch = GetActiveSearchBox();
+            if (activeSearch != null &&
+                activeSearch.Rect.Contains(PlayerInput.MousePosition) &&
                 PlayerInput.SecondaryMouseButtonClicked())
             {
-                if (!string.IsNullOrEmpty(searchBox.Text))
+                if (!string.IsNullOrEmpty(activeSearch.Text))
                 {
-                    searchBox.Text = string.Empty;
+                    SyncSearchBoxTexts(string.Empty);
                 }
                 searchQuery = string.Empty;
                 catalogPendingRebuild = true;
                 nextCatalogRebuildTime = 0;
-                searchBox.Select();
+                activeSearch.Select();
             }
 
             if (!stateRequested)
@@ -169,14 +222,16 @@ namespace XenoEnergistics.UI
 
             if (now >= nextRefreshTime)
             {
-                nextRefreshTime = Authority.IsServerAuthority ? now + 0.25 : now + 0.45;
                 if (Authority.IsServerAuthority && XeServices.Automation != null)
                 {
+                    nextRefreshTime = now + 0.25;
                     ApplyAutomationState(XeServices.Automation.BuildAutomationState(terminalId));
                 }
                 else
                 {
-                    XeCommandBus.RequestAutomationState(terminalId);
+                    bool hasJobs = currentState.HasValue && currentState.Value.Jobs != null && currentState.Value.Jobs.Length > 0;
+                    nextRefreshTime = now + (hasJobs ? 0.5 : 1.5);
+                    XeCommandBus.RequestAutomationState(terminalId, forceFull: false);
                 }
             }
 
@@ -236,12 +291,9 @@ namespace XenoEnergistics.UI
                 orderQuantity = 1;
             }
 
-            if (searchBox != null)
-            {
-                string targetName = viewModel.GetLocalizedName(targetId);
-                searchQuery = targetName;
-                searchBox.Text = targetName;
-            }
+            string targetName = viewModel.GetLocalizedName(targetId);
+            searchQuery = targetName;
+            SyncSearchBoxTexts(targetName);
 
             OnTabActivated();
             SyncQtyInputBoxText();
@@ -265,96 +317,122 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.012f
             };
 
-            modeCraftBtn = new GUIButton(new RectTransform(new Vector2(0.25f, 1f), modeRow.RectTransform), TextManager.Get("xe.craft.mode.craft").Fallback("Recipes"), Alignment.Center, "GUIButtonSmall")
+            modeCraftBtn = new GUIButton(new RectTransform(new Vector2(0.333f, 1f), modeRow.RectTransform), TextManager.Get("xe.craft.mode.craft").Fallback("Craft"), Alignment.Center, "GUIButtonSmall")
             {
                 Selected = mode == CraftingMode.Craft,
                 OnClicked = (_, _) =>
                 {
-                    if (mode == CraftingMode.Craft) { return true; }
-                    mode = CraftingMode.Craft;
-                    orderQuantity = 1;
-                    UpdateModeButtons();
-                    RefreshAll(force: true);
+                    SwitchCraftingMode(CraftingMode.Craft);
                     return true;
                 }
             };
             modeCraftBtn.TextBlock.AutoScaleHorizontal = true;
 
-            modeDeconstructBtn = new GUIButton(new RectTransform(new Vector2(0.25f, 1f), modeRow.RectTransform), TextManager.Get("xe.craft.mode.deconstruct").Fallback("Deconstruct"), Alignment.Center, "GUIButtonSmall")
+            modeDeconstructBtn = new GUIButton(new RectTransform(new Vector2(0.333f, 1f), modeRow.RectTransform), TextManager.Get("xe.craft.mode.deconstruct").Fallback("Deconstruct"), Alignment.Center, "GUIButtonSmall")
             {
                 Selected = mode == CraftingMode.Deconstruct,
                 OnClicked = (_, _) =>
                 {
-                    if (mode == CraftingMode.Deconstruct) { return true; }
-                    mode = CraftingMode.Deconstruct;
-                    orderQuantity = 1;
-                    UpdateModeButtons();
-                    RefreshAll(force: true);
+                    SwitchCraftingMode(CraftingMode.Deconstruct);
                     return true;
                 }
             };
             modeDeconstructBtn.TextBlock.AutoScaleHorizontal = true;
 
-            modeAutoRulesBtn = new GUIButton(new RectTransform(new Vector2(0.25f, 1f), modeRow.RectTransform), TextManager.Get("xe.craft.mode.autorules").Fallback("Auto-Stock"), Alignment.Center, "GUIButtonSmall")
+            modeAutoRulesBtn = new GUIButton(new RectTransform(new Vector2(0.334f, 1f), modeRow.RectTransform), TextManager.Get("xe.craft.mode.autorules").Fallback("Auto Rules"), Alignment.Center, "GUIButtonSmall")
             {
                 Selected = mode == CraftingMode.AutoRules,
                 OnClicked = (_, _) =>
                 {
-                    if (mode == CraftingMode.AutoRules) { return true; }
-                    mode = CraftingMode.AutoRules;
-                    orderQuantity = 1;
-                    UpdateModeButtons();
-                    RefreshAll(force: true);
+                    SwitchCraftingMode(CraftingMode.AutoRules);
                     return true;
                 }
             };
             modeAutoRulesBtn.TextBlock.AutoScaleHorizontal = true;
 
-            fourthModeBtn = new GUIButton(new RectTransform(new Vector2(0.25f, 1f), modeRow.RectTransform), TextManager.Get("xe.craft.craftableonly").Fallback("Craftable"), Alignment.Center, "GUIButtonSmall")
+            // Fixed-height sub-bar host prevents left column jitter when switching tabs
+            var subBarHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.075f), layout.RectTransform), style: null);
+
+            craftSubBar = new GUIFrame(new RectTransform(Vector2.One, subBarHost.RectTransform), style: null)
+            {
+                Visible = mode == CraftingMode.Craft
+            };
+            var craftSubRow = new GUILayoutGroup(new RectTransform(Vector2.One, craftSubBar.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.015f
+            };
+            craftSearchBox = CreateModeSearchBox(craftSubRow.RectTransform, 0.72f);
+            craftableOnlyBtn = new GUIButton(new RectTransform(new Vector2(0.28f, 1f), craftSubRow.RectTransform), TextManager.Get("xe.craft.craftableonly").Fallback("Craftable"), Alignment.Center, "GUIButtonSmall")
             {
                 Selected = craftableOnly,
-                OnClicked = (_, _) =>
+                OnClicked = (btn, _) =>
                 {
-                    if (mode == CraftingMode.Craft)
-                    {
-                        craftableOnly = !craftableOnly;
-                        if (fourthModeBtn != null) { fourthModeBtn.Selected = craftableOnly; }
-                        RefreshCatalog(force: true);
-                    }
-                    else if (mode == CraftingMode.AutoRules)
-                    {
-                        bool nextEnabled = !(currentState?.AutoRefillEmptyEnabled ?? true);
-                        XeCommandBus.RequestAutoRuleUpdate(new XeNetAutoRuleUpdateRequest
-                        {
-                            TerminalId = terminalId,
-                            Action = XeAutoRuleAction.SetAutoRefillEmpty,
-                            Enabled = nextEnabled
-                        }, Character.Controlled);
-                    }
+                    craftableOnly = !craftableOnly;
+                    btn.Selected = craftableOnly;
+                    RefreshCatalog(force: true);
                     return true;
                 }
             };
-            fourthModeBtn.TextBlock.AutoScaleHorizontal = true;
+            craftableOnlyBtn.TextBlock.AutoScaleHorizontal = true;
 
-            searchBox = new GUITextBox(new RectTransform(new Vector2(1f, 0.075f), layout.RectTransform), searchQuery, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true)
+            deconSubBar = new GUIFrame(new RectTransform(Vector2.One, subBarHost.RectTransform), style: null)
             {
-                OverflowClip = true,
-                ToolTip = TextManager.Get("xe.ui.searchtip")
+                Visible = mode == CraftingMode.Deconstruct
             };
-            searchBox.OnTextChanged += (_, text) =>
-            {
-                searchQuery = text ?? string.Empty;
-                catalogPendingRebuild = true;
-                nextCatalogRebuildTime = Timing.TotalTime + 0.12;
-                return true;
-            };
+            deconSearchBox = CreateModeSearchBox(deconSubBar.RectTransform, 1.0f);
 
-            catalogListBox = new GUIListBox(new RectTransform(new Vector2(1f, 0.85f), layout.RectTransform), isHorizontal: false)
+            autoRulesSubBar = new GUIFrame(new RectTransform(Vector2.One, subBarHost.RectTransform), style: null)
+            {
+                Visible = mode == CraftingMode.AutoRules
+            };
+            var autoSubRow = new GUILayoutGroup(new RectTransform(Vector2.One, autoRulesSubBar.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.015f
+            };
+            autoSearchBox = CreateModeSearchBox(autoSubRow.RectTransform, 0.54f);
+            var refillFrame = new GUIFrame(new RectTransform(new Vector2(0.46f, 1f), autoSubRow.RectTransform), "ListBoxElement");
+            autoRefillTick = new GUITickBox(new RectTransform(new Vector2(0.94f, 0.90f), refillFrame.RectTransform, Anchor.Center), TextManager.Get("xe.craft.autorefillshort").Fallback("0% Auto-Refill"), GUIStyle.SmallFont)
+            {
+                Selected = currentState?.AutoRefillEmptyEnabled ?? true,
+                ToolTip = TextManager.Get("xe.craft.autorefillglobal.tip"),
+                OnSelected = box =>
+                {
+                    XeCommandBus.RequestAutoRuleUpdate(new XeNetAutoRuleUpdateRequest
+                    {
+                        TerminalId = terminalId,
+                        Action = XeAutoRuleAction.SetAutoRefillEmpty,
+                        Enabled = box.Selected
+                    }, Character.Controlled);
+                    return true;
+                }
+            };
+            autoRefillTick.TextBlock.AutoScaleHorizontal = true;
+
+            catalogListBox = new GUIListBox(new RectTransform(new Vector2(1f, 0.835f), layout.RectTransform), isHorizontal: false)
             {
                 Spacing = 2,
                 PlaySoundOnSelect = true,
                 OnSelected = OnCatalogRowSelected
             };
+        }
+
+        private GUITextBox CreateModeSearchBox(RectTransform parent, float widthFrac)
+        {
+            var box = new GUITextBox(new RectTransform(new Vector2(widthFrac, 1f), parent), searchQuery, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true)
+            {
+                OverflowClip = true
+            };
+            box.OnTextChanged += (_, text) =>
+            {
+                if (updatingSearchBoxes) { return true; }
+                searchQuery = text ?? string.Empty;
+                catalogPendingRebuild = true;
+                nextCatalogRebuildTime = Timing.TotalTime + 0.12;
+                return true;
+            };
+            return box;
         }
 
         private void BuildRightInspectorAndQueueColumn(GUILayoutGroup split)
@@ -367,30 +445,25 @@ namespace XenoEnergistics.UI
 
             // Top Half: Recipe / Deconstruct Inspector + Dispatch Controls
             var topFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.43f), rightCol.RectTransform), "InnerFrameDark");
-            var topLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.95f, 0.94f), topFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopLeft)
+            topLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.95f, 0.94f), topFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.015f
             };
 
-            selectedTitleLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.12f), topLayout.RectTransform), TextManager.Get("xe.craft.selecthint").Fallback("Select a recipe or stored item on the left"), GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
+            selectedTitleLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.13f), topLayout.RectTransform), "\u2014", GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
 
-            qualityNoteLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.10f), topLayout.RectTransform), TextManager.Get("xe.craft.qualitynote").Fallback("Automated crafting: 0 skill XP | Fixed normal quality"), Color.LightGray, GUIStyle.SmallFont, Alignment.CenterLeft)
-            {
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
-            };
-
-            detailListBox = new GUIListBox(new RectTransform(new Vector2(1f, 0.44f), topLayout.RectTransform), isHorizontal: false)
+            detailListBox = new GUIListBox(new RectTransform(new Vector2(1f, 0.53f), topLayout.RectTransform), isHorizontal: false)
             {
                 Spacing = 2
             };
 
-            var qtyRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.16f), topLayout.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var qtyHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.16f), topLayout.RectTransform), style: null);
+            qtyRow = new GUILayoutGroup(new RectTransform(Vector2.One, qtyHost.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.008f
@@ -491,7 +564,7 @@ namespace XenoEnergistics.UI
             };
             maxQtyBtn.TextBlock.AutoScaleHorizontal = true;
 
-            var actionHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.18f), topLayout.RectTransform), null);
+            actionHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.18f), topLayout.RectTransform), null);
 
             orderActionRow = new GUILayoutGroup(new RectTransform(Vector2.One, actionHost.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
@@ -572,32 +645,55 @@ namespace XenoEnergistics.UI
             };
             deleteRuleBtn.TextBlock.AutoScaleHorizontal = true;
 
-            // Bottom Half: Online Machines + Job Queue
+            // Bottom Half: Unified AE2-Style Production Monitor (Left: Online Machines, Right: Job Progress)
             var bottomFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.57f), rightCol.RectTransform), "InnerFrameDark");
             var bottomLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.95f, 0.94f), bottomFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.014f
+                RelativeSpacing = 0.015f
             };
 
-            machinesHeaderLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.09f), bottomLayout.RectTransform), TextManager.GetWithVariable("xe.craft.machinesheader", "%1", "0").Fallback("Online Machines (0)"), GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
+            var monitorHeaderRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.095f), bottomLayout.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.015f
+            };
+
+            machinesHeaderLabel = new GUITextBlock(new RectTransform(new Vector2(0.38f, 1f), monitorHeaderRow.RectTransform), TextManager.GetWithVariable("xe.craft.machinesheader", "%1", "0").Fallback("Online Machines (0)"), GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
 
-            machineListBox = new GUIListBox(new RectTransform(new Vector2(1f, 0.43f), bottomLayout.RectTransform), isHorizontal: false)
-            {
-                Spacing = 2
-            };
-
-            queueHeaderLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.09f), bottomLayout.RectTransform), TextManager.GetWithVariable("xe.craft.queueheader", "%1", "0").Fallback("Active Job Queue (0)"), GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
+            queueHeaderLabel = new GUITextBlock(new RectTransform(new Vector2(0.62f, 1f), monitorHeaderRow.RectTransform), TextManager.GetWithVariable("xe.craft.queueheader", "%1", "0").Fallback("Job Progress (0)"), GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
 
-            jobListBox = new GUIListBox(new RectTransform(new Vector2(1f, 0.39f), bottomLayout.RectTransform), isHorizontal: false)
+            var monitorSplit = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.905f), bottomLayout.RectTransform), isHorizontal: true, Anchor.TopLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.015f
+            };
+
+            machineListBox = new GUIListBox(new RectTransform(new Vector2(0.38f, 1f), monitorSplit.RectTransform), isHorizontal: false)
+            {
+                Spacing = 2,
+                PlaySoundOnSelect = true,
+                OnSelected = (_, userData) =>
+                {
+                    ushort nextFilter = userData is ushort id ? id : (ushort)0;
+                    if (selectedMachineFilterId != nextFilter)
+                    {
+                        selectedMachineFilterId = nextFilter;
+                        RefreshMachinesAndJobs(force: true);
+                    }
+                    return true;
+                }
+            };
+
+            jobListBox = new GUIListBox(new RectTransform(new Vector2(0.62f, 1f), monitorSplit.RectTransform), isHorizontal: false)
             {
                 Spacing = 2
             };
@@ -748,43 +844,17 @@ namespace XenoEnergistics.UI
             if (modeCraftBtn != null) modeCraftBtn.Selected = mode == CraftingMode.Craft;
             if (modeDeconstructBtn != null) modeDeconstructBtn.Selected = mode == CraftingMode.Deconstruct;
             if (modeAutoRulesBtn != null) modeAutoRulesBtn.Selected = mode == CraftingMode.AutoRules;
-            if (fourthModeBtn != null)
+            if (craftSubBar != null) craftSubBar.Visible = mode == CraftingMode.Craft;
+            if (deconSubBar != null) deconSubBar.Visible = mode == CraftingMode.Deconstruct;
+            if (autoRulesSubBar != null) autoRulesSubBar.Visible = mode == CraftingMode.AutoRules;
+            if (autoRefillTick != null)
             {
-                fourthModeBtn.Visible = true;
-                if (mode == CraftingMode.Craft)
-                {
-                    fourthModeBtn.Enabled = true;
-                    fourthModeBtn.Text = TextManager.Get("xe.craft.craftableonly").Fallback("Craftable");
-                    fourthModeBtn.Selected = craftableOnly;
-                    fourthModeBtn.ToolTip = string.Empty;
-                }
-                else if (mode == CraftingMode.AutoRules)
-                {
-                    bool refillOn = currentState?.AutoRefillEmptyEnabled ?? true;
-                    fourthModeBtn.Enabled = true;
-                    fourthModeBtn.Selected = refillOn;
-                    fourthModeBtn.Text = refillOn
-                        ? TextManager.Get("xe.craft.autorefillshort.on").Fallback("Refill: ON")
-                        : TextManager.Get("xe.craft.autorefillshort.off").Fallback("Refill: OFF");
-                    fourthModeBtn.ToolTip = TextManager.Get("xe.craft.autorefillglobal.tip");
-                }
-                else
-                {
-                    fourthModeBtn.Enabled = false;
-                    fourthModeBtn.Selected = false;
-                    fourthModeBtn.Text = "-";
-                    fourthModeBtn.ToolTip = string.Empty;
-                }
+                bool refillOn = currentState?.AutoRefillEmptyEnabled ?? true;
+                autoRefillTick.SetSelected(refillOn, callOnSelected: false);
             }
-            if (qualityNoteLabel != null)
+            if (craftableOnlyBtn != null)
             {
-                qualityNoteLabel.Visible = true;
-                qualityNoteLabel.Text = mode switch
-                {
-                    CraftingMode.Deconstruct => TextManager.Get("xe.craft.deconstructnote").Fallback("Auto-deconstruct: sends selected items to deconstructors for raw materials"),
-                    CraftingMode.AutoRules => TextManager.Get("xe.craft.autorulenote").Fallback("Auto-rules: maintains target stock levels or recycles surplus items"),
-                    _ => TextManager.Get("xe.craft.qualitynote").Fallback("Automated crafting: 0 skill XP | Fixed normal quality")
-                };
+                craftableOnlyBtn.Selected = craftableOnly;
             }
             if (orderActionRow != null) orderActionRow.Visible = mode != CraftingMode.AutoRules;
             if (ruleActionRow != null) ruleActionRow.Visible = mode == CraftingMode.AutoRules;
@@ -1113,7 +1183,7 @@ namespace XenoEnergistics.UI
 
                 if (added == 0)
                 {
-                    new GUITextBlock(new RectTransform(new Point(rowW, rowH * 2), catalogListBox.Content.RectTransform), TextManager.Get("xe.craft.autorule.empty").Fallback("No custom rules. 0% consumables auto-refill globally when enabled above; select any recipe/item to add +Auto-Stock / +Auto-Decon."), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center, wrap: true)
+                    new GUITextBlock(new RectTransform(new Point(rowW, rowH), catalogListBox.Content.RectTransform), TextManager.Get("xe.craft.autorule.emptyshort").Fallback("No custom rules"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center)
                     {
                         CanBeFocused = false
                     };
@@ -1158,11 +1228,20 @@ namespace XenoEnergistics.UI
             return false;
         }
 
+        private void UpdateInspectorLayoutVisibility(bool showQty, bool showActions)
+        {
+            // Toggle children inside fixed-height hosts so parent Stretch layout never recalculates or jitters.
+            if (qtyRow != null) qtyRow.Visible = showQty;
+            if (orderActionRow != null) orderActionRow.Visible = showActions && mode != CraftingMode.AutoRules;
+            if (ruleActionRow != null) ruleActionRow.Visible = showActions && mode == CraftingMode.AutoRules;
+        }
+
         private void RefreshDetail(bool force)
         {
             if (detailListBox == null || selectedTitleLabel == null) { return; }
 
-            string sig = $"{(int)mode}:{selectedRecipeHash}:{selectedDeconstructKey.Identifier}:{selectedDeconstructKey.Quality}:{selectedRuleId}:{orderQuantity}:{lastCatalogViewVersion}:{conditionStockVersion}:{supportedMachineIds.Count}:{ComputeAutoRulesSignature(currentState?.AutoRules)}:{ComputeDeficitSignature(currentState?.DeficitSummary)}";
+            bool autoRefillEnabled = currentState?.AutoRefillEmptyEnabled ?? true;
+            string sig = $"{(int)mode}:{selectedRecipeHash}:{selectedDeconstructKey.Identifier}:{selectedDeconstructKey.Quality}:{selectedRuleId}:{orderQuantity}:{lastCatalogViewVersion}:{conditionStockVersion}:{supportedMachineIds.Count}:{autoRefillEnabled}:{ComputeAutoRulesSignature(currentState?.AutoRules)}:{ComputeDeficitSignature(currentState?.DeficitSummary)}";
             if (!force && string.Equals(sig, lastDetailSig, StringComparison.Ordinal))
             {
                 return;
@@ -1173,9 +1252,10 @@ namespace XenoEnergistics.UI
 
             if (mode == CraftingMode.Craft)
             {
+                UpdateInspectorLayoutVisibility(showQty: true, showActions: true);
                 if (selectedRecipeHash == 0 || !XeRecipeCatalog.TryGetSpec(selectedRecipeHash, out var spec))
                 {
-                    selectedTitleLabel.Text = TextManager.Get("xe.craft.selecthint").Fallback("Select a recipe or stored item on the left");
+                    selectedTitleLabel.Text = "\u2014";
                     if (queueOrderBtn != null) queueOrderBtn.Enabled = false;
                     if (addAutoRuleBtn != null) addAutoRuleBtn.Enabled = false;
                 }
@@ -1203,6 +1283,10 @@ namespace XenoEnergistics.UI
                     if (addAutoRuleBtn != null) addAutoRuleBtn.Enabled = true;
 
                     desiredRows.Add((TextManager.Get("xe.craft.ingredients").Fallback("Required Ingredients (Stock / Needed):"), GUIStyle.TextColorNormal));
+                    string brightHex = XMLExtensions.ToStringHex(GUIStyle.TextColorBright);
+                    string dimHex = XMLExtensions.ToStringHex(GUIStyle.TextColorDim);
+                    string greenHex = XMLExtensions.ToStringHex(GUIStyle.Green);
+                    string orangeHex = XMLExtensions.ToStringHex(GUIStyle.Orange);
                     for (int i = 0; i < spec.Ingredients.Count; i++)
                     {
                         var ing = spec.Ingredients[i];
@@ -1211,7 +1295,13 @@ namespace XenoEnergistics.UI
                         string ingName = viewModel.GetLocalizedName(ing.DefaultItem);
                         string condHint = FormatIngredientConditionHint(ing);
                         Color color = have >= need ? GUIStyle.Green : GUIStyle.Orange;
-                        desiredRows.Add(($"  {ingName}{condHint}: {have} / {need}", color));
+                        string haveHex = have >= need ? greenHex : orangeHex;
+                        string condPart = string.IsNullOrEmpty(condHint)
+                            ? string.Empty
+                            : $" ‖color:{dimHex}‖{condHint.TrimStart()}‖color:end‖";
+                        desiredRows.Add((
+                            $"  ‖color:{brightHex}‖{ingName}‖color:end‖{condPart}: ‖color:{haveHex}‖{have}‖color:end‖ ‖color:{dimHex}‖/ {need}‖color:end‖",
+                            color));
                     }
 
                     if (plan.Steps.Count > 1)
@@ -1241,11 +1331,12 @@ namespace XenoEnergistics.UI
             }
             else if (mode == CraftingMode.Deconstruct)
             {
+                UpdateInspectorLayoutVisibility(showQty: true, showActions: true);
                 if (selectedDeconstructKey.Identifier.IsEmpty ||
                     !ItemPrefab.Prefabs.TryGet(selectedDeconstructKey.Identifier, out var prefab) ||
                     prefab == null)
                 {
-                    selectedTitleLabel.Text = TextManager.Get("xe.craft.selecthint").Fallback("Select a recipe or stored item on the left");
+                    selectedTitleLabel.Text = "\u2014";
                     if (queueOrderBtn != null) queueOrderBtn.Enabled = false;
                     if (addAutoRuleBtn != null) addAutoRuleBtn.Enabled = false;
                 }
@@ -1277,6 +1368,10 @@ namespace XenoEnergistics.UI
             else
             {
                 bool hasRule = TryGetSelectedAutoRule(out var selectedRule);
+                UpdateInspectorLayoutVisibility(
+                    showQty: hasRule && selectedRule.Kind != XeAutoRuleKind.AutoRefill,
+                    showActions: hasRule);
+
                 if (saveRuleBtn != null) saveRuleBtn.Enabled = hasRule && selectedRule.Kind != XeAutoRuleKind.AutoRefill;
                 if (toggleRuleBtn != null)
                 {
@@ -1290,9 +1385,40 @@ namespace XenoEnergistics.UI
                 }
                 if (deleteRuleBtn != null) deleteRuleBtn.Enabled = hasRule;
 
+                var deficits = currentState?.DeficitSummary ?? Array.Empty<XeNetMissingMaterialSummary>();
+                string dimHex = XMLExtensions.ToStringHex(GUIStyle.TextColorDim);
+                string brightHex = XMLExtensions.ToStringHex(GUIStyle.TextColorBright);
+                string cyanHex = XMLExtensions.ToStringHex(Color.LightCyan);
                 if (!hasRule)
                 {
-                    selectedTitleLabel.Text = TextManager.Get("xe.craft.autorule.title").Fallback("Auto-Stock & Outpost Deficit Overview");
+                    selectedTitleLabel.Text = TextManager.Get("xe.craft.autorule.title").Fallback("Auto-Maintenance Overview");
+                    string refillState = autoRefillEnabled
+                        ? TextManager.Get("xe.state.on").Fallback("ON").Value
+                        : TextManager.Get("xe.state.off").Fallback("OFF").Value;
+                    Color refillClr = autoRefillEnabled ? GUIStyle.Green : GUIStyle.TextColorDim;
+                    string refillHex = XMLExtensions.ToStringHex(refillClr);
+                    desiredRows.Add((
+                        $"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorefillglobal").Fallback("Auto-Refill 0% Consumables").Value}:‖color:end‖ ‖color:{refillHex}‖{refillState}‖color:end‖",
+                        refillClr));
+
+                    int ruleCount = currentState?.AutoRules?.Length ?? 0;
+                    desiredRows.Add((
+                        TextManager.GetWithVariable("xe.craft.autorule.countsummary", "%1", $"‖color:{cyanHex}‖{ruleCount}‖color:end‖").Fallback($"Active custom rules: ‖color:{cyanHex}‖{ruleCount}‖color:end‖"),
+                        GUIStyle.TextColorNormal));
+
+                    if (deficits.Length > 0)
+                    {
+                        desiredRows.Add((TextManager.Get("xe.craft.deficitheader").Fallback("Outpost Shopping Deficit Summary:"), GUIStyle.Orange));
+                        for (int i = 0; i < deficits.Length; i++)
+                        {
+                            var d = deficits[i];
+                            desiredRows.Add(($"  {viewModel.GetLocalizedName(d.Identifier)} ‖color:{XMLExtensions.ToStringHex(GUIStyle.Yellow)}‖×{d.MissingCount}‖color:end‖", GUIStyle.Yellow));
+                        }
+                    }
+                    else
+                    {
+                        desiredRows.Add((TextManager.Get("xe.craft.nodeficit").Fallback("All active rules have sufficient base materials"), GUIStyle.Green));
+                    }
                 }
                 else
                 {
@@ -1300,36 +1426,36 @@ namespace XenoEnergistics.UI
                     string itemName = viewModel.GetLocalizedName(selectedRule.TargetIdentifier, rPrefab);
                     string kindTag = FormatAutoRuleKindTag(selectedRule.Kind);
                     var (statusText, statusColor) = FormatAutoRuleStatus(selectedRule.Status);
+                    string statusHex = XMLExtensions.ToStringHex(statusColor);
                     selectedTitleLabel.Text = $"{kindTag} · {itemName}";
 
-                    desiredRows.Add(($"{TextManager.Get("xe.craft.autorule.status").Fallback("Rule Status").Value}: {statusText}", statusColor));
+                    desiredRows.Add(($"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorule.status").Fallback("Rule Status").Value}:‖color:end‖ ‖color:{statusHex}‖{statusText}‖color:end‖", statusColor));
                     if (selectedRule.Kind == XeAutoRuleKind.MaintainStock)
                     {
-                        desiredRows.Add(($"{TextManager.Get("xe.craft.autorule.stockline").Fallback("Usable / Target / In-Flight").Value}: {selectedRule.CurrentCount} / {selectedRule.TargetCount} (+{selectedRule.InFlightCount})", GUIStyle.TextColorNormal));
+                        desiredRows.Add(($"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorule.stockline").Fallback("Usable / Target / In-Flight").Value}:‖color:end‖ ‖color:{brightHex}‖{selectedRule.CurrentCount} / {selectedRule.TargetCount}‖color:end‖ ‖color:{cyanHex}‖(+{selectedRule.InFlightCount})‖color:end‖", GUIStyle.TextColorNormal));
                     }
                     else if (selectedRule.Kind == XeAutoRuleKind.AutoRefill)
                     {
-                        desiredRows.Add(($"{TextManager.Get("xe.craft.autorule.refillline").Fallback("0% Empty / In-Flight").Value}: {selectedRule.CurrentCount} / +{selectedRule.InFlightCount}", Color.LightCyan));
+                        desiredRows.Add(($"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorule.refillline").Fallback("0% Empty / In-Flight").Value}:‖color:end‖ ‖color:{brightHex}‖{selectedRule.CurrentCount}‖color:end‖ / ‖color:{cyanHex}‖+{selectedRule.InFlightCount}‖color:end‖", Color.LightCyan));
                     }
                     else
                     {
-                        desiredRows.Add(($"{TextManager.Get("xe.craft.autorule.deconline").Fallback("Stock / Keep Target / In-Flight").Value}: {selectedRule.CurrentCount} / {selectedRule.TargetCount} / -{selectedRule.InFlightCount}", Color.LightCyan));
+                        desiredRows.Add(($"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorule.deconline").Fallback("Stock / Keep Target / In-Flight").Value}:‖color:end‖ ‖color:{brightHex}‖{selectedRule.CurrentCount} / {selectedRule.TargetCount}‖color:end‖ ‖color:{cyanHex}‖(-{selectedRule.InFlightCount})‖color:end‖", Color.LightCyan));
                     }
-                }
 
-                var deficits = currentState?.DeficitSummary ?? Array.Empty<XeNetMissingMaterialSummary>();
-                if (deficits.Length > 0)
-                {
-                    desiredRows.Add((TextManager.Get("xe.craft.deficitheader").Fallback("Outpost Shopping Deficit Summary:"), GUIStyle.Orange));
-                    for (int i = 0; i < deficits.Length; i++)
+                    if (deficits.Length > 0)
                     {
-                        var d = deficits[i];
-                        desiredRows.Add(($"  {viewModel.GetLocalizedName(d.Identifier)} x{d.MissingCount}", GUIStyle.Yellow));
+                        desiredRows.Add((TextManager.Get("xe.craft.deficitheader").Fallback("Outpost Shopping Deficit Summary:"), GUIStyle.Orange));
+                        for (int i = 0; i < deficits.Length; i++)
+                        {
+                            var d = deficits[i];
+                            desiredRows.Add(($"  {viewModel.GetLocalizedName(d.Identifier)} ‖color:{XMLExtensions.ToStringHex(GUIStyle.Yellow)}‖×{d.MissingCount}‖color:end‖", GUIStyle.Yellow));
+                        }
                     }
-                }
-                else if (hasRule)
-                {
-                    desiredRows.Add((TextManager.Get("xe.craft.nodeficit").Fallback("All active rules have sufficient base materials"), GUIStyle.Green));
+                    else
+                    {
+                        desiredRows.Add((TextManager.Get("xe.craft.nodeficit").Fallback("All active rules have sufficient base materials"), GUIStyle.Green));
+                    }
                 }
             }
 
@@ -1344,8 +1470,8 @@ namespace XenoEnergistics.UI
             {
                 var tb = detailRowCache[i];
                 var row = desiredRows[i];
-                tb.Text = row.Text;
                 tb.TextColor = row.Color;
+                tb.SetRichText(row.Text);
             }
 
             if (desiredRows.Count > detailRowCache.Count)
@@ -1371,11 +1497,13 @@ namespace XenoEnergistics.UI
 
         private GUITextBlock AddDetailHeader(int width, int height, LocalizedString text, Color color)
         {
-            return new GUITextBlock(new RectTransform(new Point(width, height), detailListBox!.Content.RectTransform), text, color, GUIStyle.SmallFont, Alignment.CenterLeft)
+            var tb = new GUITextBlock(new RectTransform(new Point(width, height), detailListBox!.Content.RectTransform), string.Empty, color, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
+            tb.SetRichText(text);
+            return tb;
         }
 
         private void RefreshMachinesAndJobs(bool force)
@@ -1388,32 +1516,62 @@ namespace XenoEnergistics.UI
             var machines = currentState?.Machines ?? Array.Empty<XeNetMachineSummary>();
             var jobs = currentState?.Jobs ?? Array.Empty<XeNetJobSummary>();
 
+            XeNetMachineSummary? selectedMachine = null;
+            if (selectedMachineFilterId != 0)
+            {
+                for (int i = 0; i < machines.Length; i++)
+                {
+                    if (machines[i].EntityId == selectedMachineFilterId)
+                    {
+                        selectedMachine = machines[i];
+                        break;
+                    }
+                }
+                if (!selectedMachine.HasValue)
+                {
+                    selectedMachineFilterId = 0;
+                }
+            }
+
+            var machineNames = BuildMachineDisplayNames(machines);
+
             machinesHeaderLabel.Text = TextManager.GetWithVariable("xe.craft.machinesheader", "%1", machines.Length.ToString())
                 .Fallback($"Online Machines ({machines.Length})");
-            queueHeaderLabel.Text = TextManager.GetWithVariable("xe.craft.queueheader", "%1", jobs.Length.ToString())
-                .Fallback($"Active Job Queue ({jobs.Length})");
 
-            string mSig = ComputeMachinesSignature(machines);
+            string mSig = $"{selectedMachineFilterId}|{ComputeMachinesSignature(machines)}";
             if (force || !string.Equals(mSig, lastMachinesSig, StringComparison.Ordinal))
             {
                 lastMachinesSig = mSig;
                 string mStructSig = ComputeMachinesStructureSignature(machines);
+                int expectedRows = machines.Length == 0 ? 0 : machines.Length + 1;
                 bool canPatchMachines =
                     machines.Length > 0 &&
-                    machineRowCache.Count == machines.Length &&
+                    machineRowCache.Count == expectedRows &&
                     machineListBox.Content.CountChildren == machineRowCache.Count &&
                     string.Equals(mStructSig, lastMachinesStructureSig, StringComparison.Ordinal);
 
                 if (canPatchMachines)
                 {
+                    var allCache = machineRowCache[0];
+                    allCache.Frame.Selected = selectedMachineFilterId == 0;
+                    if (allCache.AllLabel != null)
+                    {
+                        allCache.AllLabel.Text = TextManager.GetWithVariable("xe.craft.allmachines", "%1", machines.Length.ToString())
+                            .Fallback($"All Machines ({machines.Length})");
+                    }
+
                     for (int i = 0; i < machines.Length; i++)
                     {
-                        var (text, color, lampStyle, lampLit) = FormatMachineRow(machines[i]);
-                        var (lamp, tb) = machineRowCache[i];
-                        XeUiChromeHelper.ApplyLampFrameStyle(lamp, lampStyle);
-                        lamp.Selected = lampLit;
-                        tb.Text = text;
-                        tb.TextColor = color;
+                        var m = machines[i];
+                        var (text, color, lampStyle, lampLit) = FormatMachineRow(m, machineNames);
+                        var entry = machineRowCache[i + 1];
+                        entry.Frame.Selected = selectedMachineFilterId == m.EntityId;
+                        if (entry.Lamp != null)
+                        {
+                            XeUiChromeHelper.ApplyLampStyle(entry.Lamp, lampStyle, lampLit);
+                            entry.Lamp.Text = text;
+                            entry.Lamp.TextBlock.OverrideTextColor(color);
+                        }
                     }
                 }
                 else
@@ -1422,64 +1580,106 @@ namespace XenoEnergistics.UI
                     machineRowCache.Clear();
                     float prevScroll = machineListBox.BarScroll;
                     machineListBox.ClearChildren();
-                    int rowW = Math.Max(120, machineListBox.Content.Rect.Width);
-                    int rowH = Math.Max(22, GUI.IntScale(24f));
+                    int rowW = Math.Max(100, machineListBox.Content.Rect.Width);
+                    int rowH = Math.Max(26, GUI.IntScale(28f));
 
                     if (machines.Length == 0)
                     {
-                        new GUITextBlock(new RectTransform(new Point(rowW, rowH), machineListBox.Content.RectTransform), TextManager.Get("xe.craft.nomachines").Fallback("No assemblers, fabricators, or deconstructors online"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center, wrap: true)
+                        new GUITextBlock(new RectTransform(new Point(rowW, rowH * 2), machineListBox.Content.RectTransform), TextManager.Get("xe.craft.nomachines").Fallback("No assemblers, fabricators, or deconstructors online"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center, wrap: true)
                         {
                             CanBeFocused = false
                         };
                     }
                     else
                     {
+                        var allFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), machineListBox.Content.RectTransform), "ListBoxElement")
+                        {
+                            UserData = (ushort)0,
+                            Selected = selectedMachineFilterId == 0
+                        };
+                        var allTb = new GUITextBlock(new RectTransform(new Vector2(0.92f, 0.90f), allFrame.RectTransform, Anchor.Center), TextManager.GetWithVariable("xe.craft.allmachines", "%1", machines.Length.ToString()).Fallback($"All Machines ({machines.Length})"), Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterLeft)
+                        {
+                            AutoScaleHorizontal = true,
+                            CanBeFocused = false
+                        };
+                        machineRowCache.Add((0, allFrame, null, allTb));
+
                         for (int i = 0; i < machines.Length; i++)
                         {
-                            var (text, color, lampStyle, lampLit) = FormatMachineRow(machines[i]);
-                            var mRow = new GUILayoutGroup(new RectTransform(new Point(rowW, rowH), machineListBox.Content.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+                            var m = machines[i];
+                            var (text, color, lampStyle, lampLit) = FormatMachineRow(m, machineNames);
+                            var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), machineListBox.Content.RectTransform), "ListBoxElement")
                             {
-                                Stretch = true,
-                                RelativeSpacing = 0.015f
+                                UserData = m.EntityId,
+                                Selected = selectedMachineFilterId == m.EntityId
                             };
-                            var lamp = new GUIFrame(new RectTransform(new Vector2(0.75f, 0.75f), mRow.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), lampStyle)
+                            var lamp = new GUITickBox(new RectTransform(new Vector2(0.94f, 0.88f), rowFrame.RectTransform, Anchor.Center), text, GUIStyle.SmallFont, lampStyle)
                             {
-                                CanBeFocused = false,
-                                Selected = lampLit
-                            };
-                            var tb = new GUITextBlock(new RectTransform(new Vector2(0.92f, 1f), mRow.RectTransform), text, color, GUIStyle.SmallFont, Alignment.CenterLeft)
-                            {
-                                AutoScaleHorizontal = true,
                                 CanBeFocused = false
                             };
-                            machineRowCache.Add((lamp, tb));
+                            lamp.TextBlock.AutoScaleHorizontal = true;
+                            lamp.TextBlock.OverrideTextColor(color);
+                            XeUiChromeHelper.ApplyLampStyle(lamp, lampStyle, lampLit);
+                            machineRowCache.Add((m.EntityId, rowFrame, lamp, null));
                         }
                     }
                     machineListBox.BarScroll = prevScroll;
                 }
             }
 
-            string jSig = ComputeJobsSignature(jobs);
+            var filteredJobs = new List<XeNetJobSummary>(jobs.Length);
+            if (selectedMachineFilterId == 0)
+            {
+                filteredJobs.AddRange(jobs);
+            }
+            else
+            {
+                int activeJobId = selectedMachine?.ActiveJobId ?? 0;
+                for (int i = 0; i < jobs.Length; i++)
+                {
+                    var j = jobs[i];
+                    if (j.AssignedMachineId == selectedMachineFilterId || (activeJobId > 0 && j.JobId == activeJobId))
+                    {
+                        filteredJobs.Add(j);
+                    }
+                }
+            }
+
+            if (selectedMachineFilterId == 0)
+            {
+                queueHeaderLabel.Text = TextManager.GetWithVariable("xe.craft.queueheader", "%1", filteredJobs.Count.ToString())
+                    .Fallback($"Production Progress ({filteredJobs.Count})");
+            }
+            else
+            {
+                string mLabel = machineNames.TryGetValue(selectedMachineFilterId, out var mn) ? mn : $"#{selectedMachineFilterId}";
+                queueHeaderLabel.Text = TextManager.GetWithVariables("xe.craft.queueheader.filtered", ("%1", mLabel), ("%2", filteredJobs.Count.ToString()))
+                    .Fallback($"Progress · {mLabel} ({filteredJobs.Count})");
+            }
+
+            string jSig = $"{selectedMachineFilterId}|{ComputeJobsSignature(filteredJobs)}";
             if (force || !string.Equals(jSig, lastJobsSig, StringComparison.Ordinal))
             {
                 lastJobsSig = jSig;
-                string jStructSig = ComputeJobsStructureSignature(jobs);
+                string jStructSig = $"{selectedMachineFilterId}|{ComputeJobsStructureSignature(filteredJobs)}";
                 bool canPatchJobs =
-                    jobs.Length > 0 &&
-                    jobRowCache.Count == jobs.Length &&
+                    filteredJobs.Count > 0 &&
+                    jobRowCache.Count == filteredJobs.Count &&
                     jobListBox.Content.CountChildren == jobRowCache.Count &&
                     string.Equals(jStructSig, lastJobsStructureSig, StringComparison.Ordinal);
 
                 if (canPatchJobs)
                 {
-                    for (int i = 0; i < jobs.Length; i++)
+                    for (int i = 0; i < filteredJobs.Count; i++)
                     {
-                        var (text, color, progressRatio, barColor) = FormatJobRow(jobs[i]);
-                        var (tb, bar) = jobRowCache[i];
-                        tb.Text = text;
-                        tb.TextColor = color;
+                        var (titleText, statusText, color, progressRatio, barColor, pctText) = FormatJobRow(filteredJobs[i], machineNames);
+                        var (titleTb, statusTb, bar, pctTb) = jobRowCache[i];
+                        titleTb.Text = titleText;
+                        statusTb.Text = statusText;
+                        statusTb.TextColor = color;
                         bar.BarSize = progressRatio;
                         bar.Color = barColor;
+                        pctTb.Text = pctText;
                     }
                 }
                 else
@@ -1488,21 +1688,24 @@ namespace XenoEnergistics.UI
                     jobRowCache.Clear();
                     float prevScroll = jobListBox.BarScroll;
                     jobListBox.ClearChildren();
-                    int rowW = Math.Max(120, jobListBox.Content.Rect.Width);
-                    int rowH = Math.Max(26, GUI.IntScale(29f));
+                    int rowW = Math.Max(140, jobListBox.Content.Rect.Width);
+                    int rowH = Math.Max(34, GUI.IntScale(38f));
 
-                    if (jobs.Length == 0)
+                    if (filteredJobs.Count == 0)
                     {
-                        new GUITextBlock(new RectTransform(new Point(rowW, rowH), jobListBox.Content.RectTransform), TextManager.Get("xe.craft.nojobs").Fallback("No active automation jobs"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center)
+                        LocalizedString emptyMsg = selectedMachineFilterId == 0
+                            ? TextManager.Get("xe.craft.nojobs").Fallback("No active automation jobs")
+                            : TextManager.Get("xe.craft.nomachinejobs").Fallback("No active jobs on this machine");
+                        new GUITextBlock(new RectTransform(new Point(rowW, rowH), jobListBox.Content.RectTransform), emptyMsg, GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center)
                         {
                             CanBeFocused = false
                         };
                     }
                     else
                     {
-                        for (int i = 0; i < jobs.Length; i++)
+                        for (int i = 0; i < filteredJobs.Count; i++)
                         {
-                            var j = jobs[i];
+                            var j = filteredJobs[i];
                             var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), jobListBox.Content.RectTransform), "ListBoxElement");
                             var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.97f, 0.88f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
                             {
@@ -1510,17 +1713,45 @@ namespace XenoEnergistics.UI
                                 RelativeSpacing = 0.015f
                             };
 
-                            var (text, stateColor, progressRatio, barColor) = FormatJobRow(j);
-                            var tb = new GUITextBlock(new RectTransform(new Vector2(0.68f, 1f), rowLayout.RectTransform), text, stateColor, GUIStyle.SmallFont, Alignment.CenterLeft)
+                            if (ItemPrefab.Prefabs.TryGet(j.TargetIdentifier, out var prefab) && prefab != null)
+                            {
+                                var sprite = prefab.InventoryIcon ?? prefab.Sprite;
+                                if (sprite != null)
+                                {
+                                    new GUIImage(new RectTransform(new Vector2(0.10f, 1f), rowLayout.RectTransform), sprite, scaleToFit: true)
+                                    {
+                                        CanBeFocused = false,
+                                        Color = prefab.InventoryIcon != null ? prefab.InventoryIconColor : prefab.SpriteColor
+                                    };
+                                }
+                            }
+
+                            var (titleText, statusText, stateColor, progressRatio, barColor, pctText) = FormatJobRow(j, machineNames);
+                            var textCol = new GUILayoutGroup(new RectTransform(new Vector2(0.50f, 1f), rowLayout.RectTransform), isHorizontal: false, Anchor.CenterLeft)
+                            {
+                                Stretch = true
+                            };
+                            var titleTb = new GUITextBlock(new RectTransform(new Vector2(1f, 0.54f), textCol.RectTransform), titleText, GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
                             {
                                 AutoScaleHorizontal = true,
                                 CanBeFocused = false
                             };
-                            var bar = new GUIProgressBar(new RectTransform(new Vector2(0.22f, 0.65f), rowLayout.RectTransform, Anchor.Center), progressRatio, barColor);
-                            jobRowCache.Add((tb, bar));
+                            var statusTb = new GUITextBlock(new RectTransform(new Vector2(1f, 0.46f), textCol.RectTransform), statusText, stateColor, GUIStyle.SmallFont, Alignment.CenterLeft)
+                            {
+                                AutoScaleHorizontal = true,
+                                CanBeFocused = false
+                            };
+
+                            var bar = new GUIProgressBar(new RectTransform(new Vector2(0.28f, 0.62f), rowLayout.RectTransform, Anchor.Center), progressRatio, barColor);
+                            var pctTb = new GUITextBlock(new RectTransform(Vector2.One, bar.RectTransform, Anchor.Center), pctText, Color.White, GUIStyle.SmallFont, Alignment.Center)
+                            {
+                                AutoScaleHorizontal = true,
+                                CanBeFocused = false
+                            };
+                            jobRowCache.Add((titleTb, statusTb, bar, pctTb));
 
                             int capturedJobId = j.JobId;
-                            new GUIButton(new RectTransform(new Vector2(0.82f, 0.82f), rowLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight), Alignment.Center, "GUICancelButton")
+                            new GUIButton(new RectTransform(new Vector2(0.76f, 0.76f), rowLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight), Alignment.Center, "GUICancelButton")
                             {
                                 ToolTip = TextManager.Get("xe.craft.cancel").Fallback("Cancel"),
                                 OnClicked = (_, _) =>
@@ -1536,14 +1767,37 @@ namespace XenoEnergistics.UI
             }
         }
 
-        private (string Text, Color Color, string LampStyle, bool LampLit) FormatMachineRow(XeNetMachineSummary m)
+        private static Dictionary<ushort, string> BuildMachineDisplayNames(XeNetMachineSummary[] machines)
         {
-            string kindText = m.Kind switch
+            var totals = new Dictionary<XeMachineKind, int>();
+            for (int i = 0; i < machines.Length; i++)
             {
-                XeMachineKind.AutoAssembler => TextManager.Get("xe.machine.assembler").Fallback("Assembler").Value,
-                XeMachineKind.VanillaDeconstructor => TextManager.Get("xe.machine.deconstructor").Fallback("Deconstructor").Value,
-                _ => TextManager.Get("xe.machine.fabricator").Fallback("Fabricator").Value
-            };
+                totals[machines[i].Kind] = totals.GetValueOrDefault(machines[i].Kind) + 1;
+            }
+
+            var seen = new Dictionary<XeMachineKind, int>();
+            var names = new Dictionary<ushort, string>(machines.Length);
+            for (int i = 0; i < machines.Length; i++)
+            {
+                var m = machines[i];
+                string kindText = m.Kind switch
+                {
+                    XeMachineKind.AutoAssembler => TextManager.Get("xe.machine.assembler").Fallback("Assembler").Value,
+                    XeMachineKind.VanillaDeconstructor => TextManager.Get("xe.machine.deconstructor").Fallback("Deconstructor").Value,
+                    _ => TextManager.Get("xe.machine.fabricator").Fallback("Fabricator").Value
+                };
+                int idx = seen.GetValueOrDefault(m.Kind) + 1;
+                seen[m.Kind] = idx;
+                names[m.EntityId] = totals[m.Kind] > 1 ? $"{kindText} #{idx}" : kindText;
+            }
+            return names;
+        }
+
+        private static (string Text, Color Color, string LampStyle, bool LampLit) FormatMachineRow(
+            XeNetMachineSummary m,
+            IReadOnlyDictionary<ushort, string> machineNames)
+        {
+            string name = machineNames.TryGetValue(m.EntityId, out var dn) ? dn : $"#{m.EntityId}";
             string statusText;
             Color color;
             string lampStyle;
@@ -1557,9 +1811,7 @@ namespace XenoEnergistics.UI
             }
             else if (m.IsBusy)
             {
-                int pct = Math.Clamp((int)MathF.Round(m.Progress * 100f), 0, 100);
-                string targetName = m.ActiveTargetId.IsEmpty ? string.Empty : $" {viewModel.GetLocalizedName(m.ActiveTargetId)}";
-                statusText = $"{TextManager.Get("xe.machine.busy").Fallback("Active").Value}{targetName} {pct}%";
+                statusText = TextManager.Get("xe.machine.busy").Fallback("Active").Value;
                 color = GUIStyle.Green;
                 lampStyle = "IndicatorLightGreen";
                 lampLit = true;
@@ -1572,20 +1824,26 @@ namespace XenoEnergistics.UI
                 lampLit = false;
             }
 
-            return ($"{kindText}: {statusText}", color, lampStyle, lampLit);
+            return ($"{name} · {statusText}", color, lampStyle, lampLit);
         }
 
-        private (string Text, Color Color, float Progress, Color BarColor) FormatJobRow(XeNetJobSummary j)
+        private (string TitleText, string StatusText, Color Color, float Progress, Color BarColor, string PctText) FormatJobRow(
+            XeNetJobSummary j,
+            IReadOnlyDictionary<ushort, string> machineNames)
         {
             string autoPrefix = j.IsAutoRule
                 ? TextManager.Get("xe.craft.badge.auto").Fallback("Auto").Value + " · "
                 : string.Empty;
             string targetName = viewModel.GetLocalizedName(j.TargetIdentifier);
             string stateText = TextManager.Get(j.StatusKey).Fallback(j.State.ToString()).Value;
+            string machinePart = j.AssignedMachineId != 0 && machineNames.TryGetValue(j.AssignedMachineId, out var mn)
+                ? $" · {mn}"
+                : string.Empty;
             string workersPart = j.ActiveWorkerCount > 1 ? $" ×{j.ActiveWorkerCount}" : string.Empty;
             float progressRatio = j.TotalCycles > 0
                 ? Math.Clamp((j.CompletedCycles + Math.Clamp(j.Progress, 0f, 1f)) / j.TotalCycles, 0f, 1f)
                 : Math.Clamp(j.Progress, 0f, 1f);
+            int pct = Math.Clamp((int)MathF.Round(progressRatio * 100f), 0, 100);
             Color stateColor = j.State switch
             {
                 XeJobState.WaitingPower or XeJobState.WaitingStorage => GUIStyle.Orange,
@@ -1600,7 +1858,7 @@ namespace XenoEnergistics.UI
                 XeJobState.Running or XeJobState.Collecting => GUIStyle.ColorInventoryFull,
                 _ => GUIStyle.Blue
             };
-            return ($"{autoPrefix}{targetName} ({j.CompletedCycles}/{j.TotalCycles}) {stateText}{workersPart}", stateColor, progressRatio, barColor);
+            return ($"{autoPrefix}{targetName} ({j.CompletedCycles}/{j.TotalCycles})", $"{stateText}{machinePart}{workersPart}", stateColor, progressRatio, barColor, $"{pct}%");
         }
 
         private static string ComputeMachinesStructureSignature(XeNetMachineSummary[] machines)
@@ -1615,14 +1873,14 @@ namespace XenoEnergistics.UI
             return sb.ToString();
         }
 
-        private static string ComputeJobsStructureSignature(XeNetJobSummary[] jobs)
+        private static string ComputeJobsStructureSignature(List<XeNetJobSummary> jobs)
         {
-            if (jobs.Length == 0) { return "EMPTY"; }
-            var sb = new StringBuilder(jobs.Length * 8);
-            for (int i = 0; i < jobs.Length; i++)
+            if (jobs.Count == 0) { return "EMPTY"; }
+            var sb = new StringBuilder(jobs.Count * 8);
+            for (int i = 0; i < jobs.Count; i++)
             {
                 if (i > 0) { sb.Append(','); }
-                sb.Append(jobs[i].JobId);
+                sb.Append(jobs[i].JobId).Append(':').Append(jobs[i].TargetIdentifier.Value);
             }
             return sb.ToString();
         }
@@ -1990,15 +2248,16 @@ namespace XenoEnergistics.UI
             return sb.ToString();
         }
 
-        private static string ComputeJobsSignature(XeNetJobSummary[] jobs)
+        private static string ComputeJobsSignature(List<XeNetJobSummary> jobs)
         {
             var sb = new StringBuilder(128);
-            sb.Append(jobs.Length);
-            for (int i = 0; i < jobs.Length; i++)
+            sb.Append(jobs.Count);
+            for (int i = 0; i < jobs.Count; i++)
             {
                 var j = jobs[i];
                 int pct = Math.Clamp((int)MathF.Round(j.Progress * 100f), 0, 100);
                 sb.Append(';').Append(j.JobId).Append(':').Append((int)j.State)
+                  .Append(':').Append(j.AssignedMachineId)
                   .Append(':').Append(j.CompletedCycles).Append('/').Append(j.TotalCycles)
                   .Append(':').Append(j.ActiveWorkerCount)
                   .Append(':').Append(pct).Append(':').Append(j.StatusKey);

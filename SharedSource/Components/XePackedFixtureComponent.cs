@@ -97,6 +97,47 @@ namespace Barotrauma.Items.Components
             }
             _previewFlippedX = !_previewFlippedX;
         }
+
+        public override void AddTooltipInfo(ref LocalizedString name, ref LocalizedString description)
+        {
+            if (string.IsNullOrWhiteSpace(TargetPrefabId))
+            {
+                return;
+            }
+
+            string targetName = !string.IsNullOrWhiteSpace(TargetDisplayName)
+                ? TargetDisplayName
+                : (ItemPrefab.Prefabs.TryGet(new Identifier(TargetPrefabId), out var prefab) && prefab != null
+                    ? (prefab.Name?.Value ?? TargetPrefabId)
+                    : TargetPrefabId);
+
+            string cyanHex = XMLExtensions.ToStringHex(Color.LightCyan);
+            name = $"{name} ‖color:{cyanHex}‖[{targetName}]‖color:end‖";
+
+            int condPct = Math.Clamp((int)MathF.Round(SavedConditionPct), 0, 100);
+            Color condClr = condPct < 35 ? GUIStyle.Red : (condPct < 70 ? GUIStyle.Orange : GUIStyle.Green);
+            string condHex = XMLExtensions.ToStringHex(condClr);
+            string qSuffix = SavedQuality > 0
+                ? $" · ‖color:{GetQualityHex(SavedQuality)}‖Q{SavedQuality}‖color:end‖"
+                : string.Empty;
+            string detailLine = TextManager.GetWithVariables(
+                "xe.packed.tooltip.detail",
+                ("%1", $"‖color:{cyanHex}‖{targetName}‖color:end‖"),
+                ("%2", $"‖color:{condHex}‖{condPct}%‖color:end‖"),
+                ("%3", qSuffix))
+                .Fallback($"Packed Fixture: ‖color:{cyanHex}‖{targetName}‖color:end‖ (‖color:{condHex}‖{condPct}%‖color:end‖{qSuffix})").Value;
+
+            description = string.IsNullOrEmpty(description?.Value)
+                ? detailLine
+                : $"{detailLine}\n{description}";
+        }
+
+        private static string GetQualityHex(int quality) => quality switch
+        {
+            1 => "#78E08F",
+            2 => "#64B5F6",
+            _ => "#FFD54F"
+        };
 #endif
     }
 }

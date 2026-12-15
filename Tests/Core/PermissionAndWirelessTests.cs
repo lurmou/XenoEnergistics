@@ -53,7 +53,7 @@ namespace XenoEnergistics.Tests.Core
                 new XeNodeInput { EntityId = 2, IsWirelessBridge = true, HasPower = true, ConditionPercentage = 100f, Submarine = sub },
                 new XeNodeInput { EntityId = 3, IsWirelessBridge = true, HasPower = true, ConditionPercentage = 100f, Submarine = sub },
                 new XeNodeInput { EntityId = 4, IsWirelessAp = true, HasPower = true, ConditionPercentage = 100f, Submarine = sub },
-                new XeNodeInput { EntityId = 5, IsStorageBus = true, HasPower = true, ConditionPercentage = 100f, Submarine = sub }
+                new XeNodeInput { EntityId = 5, IsTerminal = true, HasPower = true, ConditionPercentage = 100f, Submarine = sub }
             };
 
             // Node 1-2 wired in bow, Node 3-4-5 wired in stern, Edge (2,3) added by Wireless Bridge matcher
@@ -74,7 +74,7 @@ namespace XenoEnergistics.Tests.Core
             Assert.Equal(new ushort[] { 1 }, grid.OnlineControllerIds);
             Assert.Equal(new ushort[] { 4 }, grid.OnlineWirelessApIds);
             Assert.Equal(new ushort[] { 2, 3 }, grid.OnlineWirelessBridgeIds);
-            Assert.Equal(new ushort[] { 5 }, grid.OnlineBusIds);
+            Assert.True(res.NodeStates[5].IsOnline);
         }
 
         [Fact]

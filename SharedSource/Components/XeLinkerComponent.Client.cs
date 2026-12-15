@@ -34,8 +34,10 @@ namespace Barotrauma.Items.Components
             Vector2 cursorWorld = character.CursorWorldPosition;
             Item? hovered = FindBestLinkSourceAt(cursorWorld)
                 ?? (HasSelectedController
-                    ? (FindBestWirelessPowerConsumerAt(cursorWorld) ?? FindBestPowerContainerAt(cursorWorld))
-                    : (HasSelectedBus ? FindBestContainerAt(cursorWorld) : null))
+                    ? (FindBestContainerAt(cursorWorld)
+                       ?? FindBestPowerContainerAt(cursorWorld)
+                       ?? FindBestWirelessPowerConsumerAt(cursorWorld))
+                    : null)
                 ?? FindBestDisplayTargetAt(cursorWorld)
                 ?? (character.FocusedItem != null && character.FocusedItem != item ? character.FocusedItem : null);
 

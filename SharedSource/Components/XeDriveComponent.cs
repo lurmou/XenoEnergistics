@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using XenoEnergistics;
 using XenoEnergistics.Core;
+using XenoEnergistics.Storage;
 
 namespace Barotrauma.Items.Components
 {
@@ -126,12 +127,12 @@ namespace Barotrauma.Items.Components
 
         public IReadOnlyList<string> GetParsedAllowTags()
         {
-            return _parsedAllowTags ??= XeStorageBusComponent.ParseTokens(_allowTags);
+            return _parsedAllowTags ??= XeTagFilter.ParseTokens(_allowTags);
         }
 
         public IReadOnlyList<string> GetParsedDenyTags()
         {
-            return _parsedDenyTags ??= XeStorageBusComponent.ParseTokens(_denyTags);
+            return _parsedDenyTags ??= XeTagFilter.ParseTokens(_denyTags);
         }
 
         public bool HasExplicitAllowTags => GetParsedAllowTags().Count > 0;
@@ -144,7 +145,7 @@ namespace Barotrauma.Items.Components
             var deny = GetParsedDenyTags();
             if (allow.Count == 0 && deny.Count == 0) { return true; }
 
-            return XeStorageBusComponent.MatchesTokens(
+            return XeTagFilter.MatchesTokens(
                 candidate.Prefab.Identifier.Value,
                 candidate.Prefab.Category.ToString(),
                 candidate.GetTags(),

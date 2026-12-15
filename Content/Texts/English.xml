@@ -1,16 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <infotexts language="English" nowhitespace="false" translatedname="English">
-  <entityname.xe_controller_1>XE Logistics Controller</entityname.xe_controller_1>
-  <entitydescription.xe_controller_1>Central core of the XenoEnergistics. Allocates data bandwidth and coordinates connected storage buses.</entitydescription.xe_controller_1>
-
-  <entityname.xe_terminal>XE Logistics Terminal</entityname.xe_terminal>
-  <entitydescription.xe_terminal>Connects to the XE data grid to search, extract, and deposit items across all linked storage cabinets.</entitydescription.xe_terminal>
-
-  <entityname.xe_storage_bus>XE Storage Bus</entityname.xe_storage_bus>
-  <entitydescription.xe_storage_bus>Bridges physical cabinets into the XE logistics grid with priority, role, and tag-based routing.</entitydescription.xe_storage_bus>
+  <entityname.xe_terminal>XE Logistics Host Terminal</entityname.xe_terminal>
+  <entitydescription.xe_terminal>All-in-one logistics and power hub: built-in 6-cell drive bay, core chip slot, expansion card slots, and UPS for storage, auto-crafting, and wireless power. ‖color:gui.orange‖Wire power_in directly to a main reactor junction box‖color:end‖.</entitydescription.xe_terminal>
 
   <entityname.xe_linker>XE Linker</entityname.xe_linker>
-  <entitydescription.xe_linker>Handheld configuration tool for linking or unlinking storage buses to same-team containers in-game.</entitydescription.xe_linker>
+  <entitydescription.xe_linker>Handheld configuration tool: select the Host Terminal to link cabinets, wire-free assemblers/fabricators/deconstructors, wireless consumers, backup power, or ‖color:gui.blue‖vanilla Text Displays‖color:end‖.</entitydescription.xe_linker>
+
+  <uilabel.xehostbay>Host Bay</uilabel.xehostbay>
 
   <connection.xedata>XE Data</connection.xedata>
   <connection.xedatain>XE Data In</connection.xedatain>
@@ -30,16 +26,14 @@
   <xe.ui.filter.degraded>Degraded</xe.ui.filter.degraded>
   <xe.ui.sort.count>Sort: Count</xe.ui.sort.count>
   <xe.ui.sort.name>Sort: Name</xe.ui.sort.name>
-  <xe.ui.deposittray>Deposit Tray</xe.ui.deposittray>
   <xe.ui.depositheld>Deposit Held Items</xe.ui.depositheld>
   <xe.ui.quickdeposit>Quick Deposit</xe.ui.quickdeposit>
   <xe.ui.usable>Usable</xe.ui.usable>
   <xe.ui.degraded>Degraded</xe.ui.degraded>
-  <xe.ui.quality>Quality</xe.ui.quality>
 
-  <xe.bus.title>XE Storage Bus Config</xe.bus.title>
-  <xe.bus.priority>Priority</xe.bus.priority>
-  <xe.bus.role>Bus Role</xe.bus.role>
+  <xe.bus.title>Cabinet Routing Rule</xe.bus.title>
+  <xe.bus.priority>Priority (High)</xe.bus.priority>
+  <xe.bus.role>Cabinet Role</xe.bus.role>
   <xe.bus.role.storage>Storage (STORAGE)</xe.bus.role.storage>
   <xe.bus.role.bufferin>Auto-Sort Buffer (BUFFER_IN)</xe.bus.role.bufferin>
   <xe.bus.role.pickupout>Restock Output (PICKUP_OUT)</xe.bus.role.pickupout>
@@ -53,16 +47,14 @@
   <xe.bus.apply>Apply</xe.bus.apply>
   <xe.bus.linkedcabinets>Linked Cabinets</xe.bus.linkedcabinets>
 
-  <xe.linker.selectbus>Click a storage bus to select it, then click a container to link or unlink.</xe.linker.selectbus>
-  <xe.linker.selected>Selected Bus</xe.linker.selected>
+  <xe.linker.selectbus>Click an XE Host Terminal to select it, then click a cabinet or device to link or unlink.</xe.linker.selectbus>
 
   <xe.msg.extracted>Extracted %1 item(s)</xe.msg.extracted>
   <xe.msg.deposited>Deposited %1 item(s)</xe.msg.deposited>
-  <xe.msg.traypartial>Some items could not be stored and remain safely in the deposit tray</xe.msg.traypartial>
-  <xe.msg.busupdated>Storage bus configuration updated</xe.msg.busupdated>
-  <xe.msg.autozoned>Auto-zoned storage bus tags</xe.msg.autozoned>
-  <xe.msg.linked>Linked storage bus to container</xe.msg.linked>
-  <xe.msg.unlinked>Unlinked storage bus from container</xe.msg.unlinked>
+  <xe.msg.busupdated>Cabinet rule updated</xe.msg.busupdated>
+  <xe.msg.autozoned>Auto-zoned cabinet filter tags</xe.msg.autozoned>
+  <xe.msg.linked>Linked cabinet to Host Terminal</xe.msg.linked>
+  <xe.msg.unlinked>Unlinked cabinet from Host Terminal</xe.msg.unlinked>
 
   <xe.result.unauthorized>Unauthorized or team mismatch</xe.result.unauthorized>
   <xe.result.outofrange>Target out of range</xe.result.outofrange>
@@ -90,12 +82,11 @@
   <xe.status.debug>DEBUG</xe.status.debug>
   <xe.ui.unlimited>INF</xe.ui.unlimited>
   <xe.ui.bus.nolinks>None</xe.ui.bus.nolinks>
-  <xe.ui.terminal.extracthint>LClick: x1 | RClick / Shift+LClick: Stack</xe.ui.terminal.extracthint>
   <xe.ui.linker.alreadylinked>Linked (Click to unlink)</xe.ui.linker.alreadylinked>
   <xe.ui.linker.canlink>Click to link</xe.ui.linker.canlink>
 
   <xe.tab.storage>Storage</xe.tab.storage>
-  <xe.tab.network>Drives &amp; Buses</xe.tab.network>
+  <xe.tab.network>Drives &amp; Cabinets</xe.tab.network>
   <xe.tab.powercore>Power &amp; Core</xe.tab.powercore>
   <xe.ui.view.grid>Grid</xe.ui.view.grid>
   <xe.ui.view.list>List</xe.ui.view.list>
@@ -104,22 +95,22 @@
   <xe.ui.locate>Locate</xe.ui.locate>
   <xe.ui.refresh>Refresh</xe.ui.refresh>
   <xe.ui.virtualcabs>Auto-Mounted Ship Cabinets</xe.ui.virtualcabs>
-  <xe.ui.nobuses>No storage buses in this grid</xe.ui.nobuses>
-  <xe.ui.selectbusprompt>Select a storage bus or cabinet group on the left</xe.ui.selectbusprompt>
+  <xe.ui.nobuses>No linked cabinets in this grid (link with XE Linker or use Host cells)</xe.ui.nobuses>
+  <xe.ui.selectbusprompt>Select a drive bay, module, or linked cabinet on the left</xe.ui.selectbusprompt>
   <xe.ui.roomunknown>Unknown Room</xe.ui.roomunknown>
   <xe.msg.located>Highlighted %1 cabinet(s) on HUD</xe.msg.located>
   <xe.msg.locatenotfound>No cabinet found holding this item</xe.msg.locatenotfound>
 
   <entityname.xe_drive>XE ME Drive</entityname.xe_drive>
-  <entitydescription.xe_drive>10-bay wall-mounted storage drive rack that mounts pluggable 1k–64k virtual storage cells onto the XE data grid.</entitydescription.xe_drive>
+  <entitydescription.xe_drive>Wall-mounted ‖color:gui.yellow‖10-bay‖color:end‖ drive rack supporting storage cells and alien energy disks, with ‖color:gui.green‖drive vs. locker priority presets‖color:end‖.</entitydescription.xe_drive>
   <entityname.xe_cell_1k>1k XE Storage Cell</entityname.xe_cell_1k>
-  <entitydescription.xe_cell_1k>Portable digital storage cell (1,024 bytes / up to 63 item types, 8 bytes per type).</entitydescription.xe_cell_1k>
+  <entitydescription.xe_cell_1k>Portable digital storage cell (‖color:gui.yellow‖1,024 bytes‖color:end‖ / up to ‖color:gui.yellow‖63 types‖color:end‖, 8 bytes per type).</entitydescription.xe_cell_1k>
   <entityname.xe_cell_4k>4k XE Storage Cell</entityname.xe_cell_4k>
-  <entitydescription.xe_cell_4k>Portable digital storage cell (4,096 bytes / up to 63 item types, 32 bytes per type).</entitydescription.xe_cell_4k>
+  <entitydescription.xe_cell_4k>Portable digital storage cell (‖color:gui.yellow‖4,096 bytes‖color:end‖ / up to ‖color:gui.yellow‖63 types‖color:end‖, 32 bytes per type).</entitydescription.xe_cell_4k>
   <entityname.xe_cell_16k>16k XE Storage Cell</entityname.xe_cell_16k>
-  <entitydescription.xe_cell_16k>Portable digital storage cell (16,384 bytes / up to 63 item types, 128 bytes per type).</entitydescription.xe_cell_16k>
+  <entitydescription.xe_cell_16k>Portable digital storage cell (‖color:gui.yellow‖16,384 bytes‖color:end‖ / up to ‖color:gui.yellow‖63 types‖color:end‖, 128 bytes per type).</entitydescription.xe_cell_16k>
   <entityname.xe_cell_64k>64k XE Storage Cell</entityname.xe_cell_64k>
-  <entitydescription.xe_cell_64k>Portable digital storage cell (65,536 bytes / up to 63 item types, 512 bytes per type).</entitydescription.xe_cell_64k>
+  <entitydescription.xe_cell_64k>Portable digital storage cell (‖color:gui.yellow‖65,536 bytes‖color:end‖ / up to ‖color:gui.yellow‖63 types‖color:end‖, 512 bytes per type).</entitydescription.xe_cell_64k>
 
   <xe.ui.cells>Cells</xe.ui.cells>
   <xe.ui.bytes>Bytes</xe.ui.bytes>
@@ -130,18 +121,15 @@
   <xe.result.cellcannotstoreitem>Virtual cells cannot store nested-container or restricted items</xe.result.cellcannotstoreitem>
 
   <entityname.xe_auto_assembler>XE Compact Auto-Assembler</entityname.xe_auto_assembler>
-  <entitydescription.xe_auto_assembler>Compact automated crafting unit controlled exclusively by XE Crafting Terminals. Draws only 150W while active, grants 0 XP, and always produces normal quality items.</entitydescription.xe_auto_assembler>
+  <entitydescription.xe_auto_assembler>Compact automated crafting unit controlled by XE Terminals. Draws only ‖color:gui.green‖150W‖color:end‖ while active, grants ‖color:gui.orange‖0 XP and fixed normal quality‖color:end‖.</entitydescription.xe_auto_assembler>
 
   <xe.tab.crafting>Crafting</xe.tab.crafting>
-  <xe.craft.mode.craft>Recipes</xe.craft.mode.craft>
+  <xe.craft.mode.craft>Craft</xe.craft.mode.craft>
   <xe.craft.mode.deconstruct>Deconstruct</xe.craft.mode.deconstruct>
   <xe.craft.craftableonly>Craftable</xe.craft.craftableonly>
   <xe.craft.badge.ready>Ready</xe.craft.badge.ready>
   <xe.craft.badge.subcraft>Sub-Craft</xe.craft.badge.subcraft>
   <xe.craft.badge.missing>Missing</xe.craft.badge.missing>
-  <xe.craft.tag.assembler>[ASM]</xe.craft.tag.assembler>
-  <xe.craft.tag.fabricator>[FAB]</xe.craft.tag.fabricator>
-  <xe.craft.tag.medical>[MED]</xe.craft.tag.medical>
   <xe.craft.selecthint>Select a recipe or stored item on the left to inspect and queue jobs</xe.craft.selecthint>
   <xe.craft.qualitynote>Automated crafting: 0 skill XP | Fixed normal quality</xe.craft.qualitynote>
   <xe.craft.ingredients>Required Ingredients (Stock / Needed):</xe.craft.ingredients>
@@ -150,10 +138,9 @@
   <xe.craft.outputs>Deconstruction Outputs:</xe.craft.outputs>
   <xe.craft.queuecraft>Queue Craft</xe.craft.queuecraft>
   <xe.craft.queuedeconstruct>Queue Deconstruct</xe.craft.queuedeconstruct>
-  <xe.craft.all>All</xe.craft.all>
   <xe.craft.max>Max</xe.craft.max>
   <xe.craft.machinesheader>Online Machines (%1)</xe.craft.machinesheader>
-  <xe.craft.queueheader>Active Job Queue (%1)</xe.craft.queueheader>
+  <xe.craft.queueheader>Job Progress (%1)</xe.craft.queueheader>
   <xe.craft.nojobs>No active automation jobs</xe.craft.nojobs>
   <xe.craft.nomachines>No assemblers, fabricators, or deconstructors online</xe.craft.nomachines>
   <xe.craft.cancel>Cancel</xe.craft.cancel>
@@ -172,7 +159,6 @@
   <xe.job.waitingstorage>Storage Full</xe.job.waitingstorage>
   <xe.job.waitingpower>No Power</xe.job.waitingpower>
   <xe.job.machineoccupied>Machine Not Empty</xe.job.machineoccupied>
-  <xe.job.failed>Failed</xe.job.failed>
 
   <xe.result.nocompatiblemachine>No compatible machine online in this network</xe.result.nocompatiblemachine>
   <xe.result.missingingredients>Missing required crafting materials in network storage</xe.result.missingingredients>
@@ -183,39 +169,39 @@
   <xe.msg.deconstructqueued>Deconstruction queued (%1)</xe.msg.deconstructqueued>
   <xe.msg.jobcancelled>Automation job cancelled</xe.msg.jobcancelled>
 
-  <entityname.xe_controller_2>XE Logistics Controller Mk.II</entityname.xe_controller_2>
-  <entitydescription.xe_controller_2>Expanded XE network controller providing 32 bandwidth channels (200W).</entitydescription.xe_controller_2>
-  <entityname.xe_controller_3>XE Logistics Controller Mk.III</entityname.xe_controller_3>
-  <entitydescription.xe_controller_3>High-tier XE network controller providing 64 bandwidth channels (300W).</entitydescription.xe_controller_3>
-  <entityname.xe_wireless_ap>XE Wireless Access Point</entityname.xe_wireless_ap>
-  <entitydescription.xe_wireless_ap>Wall-mounted logistics transceiver granting full XE access to handheld wireless terminals within 2,500px.</entitydescription.xe_wireless_ap>
-  <entityname.xe_wireless_bridge>XE Wireless Bridge</entityname.xe_wireless_bridge>
-  <entitydescription.xe_wireless_bridge>Pairs online bridges sharing the same channel (1–99) within range on friendly/docked submarines to merge XE wire graphs wirelessly.</entitydescription.xe_wireless_bridge>
+  <entityname.xe_core_module_2>XE Core Chip Mk.II</entityname.xe_core_module_2>
+  <entitydescription.xe_core_module_2>Host Core slot upgrade: expands network bandwidth to ‖color:gui.yellow‖32 channels‖color:end‖ and wireless power capacity to ‖color:gui.yellow‖8 kW‖color:end‖.</entitydescription.xe_core_module_2>
+  <entityname.xe_core_module_3>XE Core Chip Mk.III</entityname.xe_core_module_3>
+  <entitydescription.xe_core_module_3>Host Core slot upgrade: expands network bandwidth to ‖color:gui.yellow‖64 channels‖color:end‖ and wireless power capacity to ‖color:gui.yellow‖18 kW‖color:end‖.</entitydescription.xe_core_module_3>
+  <entityname.xe_module_wireless_power>XE Wireless Power Card</entityname.xe_module_wireless_power>
+  <entitydescription.xe_module_wireless_power>Host Expansion slot card: unlocks wireless power distribution and priority load-shedding for submarine consumers.</entitydescription.xe_module_wireless_power>
+  <entityname.xe_module_wireless_ap>XE Wireless Access Card</entityname.xe_module_wireless_ap>
+  <entitydescription.xe_module_wireless_ap>Host Expansion slot card: grants handheld wireless terminal access within ‖color:gui.yellow‖2,500px‖color:end‖ of the Host Terminal.</entitydescription.xe_module_wireless_ap>
+  <entityname.xe_module_wireless_bridge>XE Wireless Bridge Card</entityname.xe_module_wireless_bridge>
+  <entitydescription.xe_module_wireless_bridge>Host Expansion slot card: merges XE grids across same-channel (‖color:gui.yellow‖1–99‖color:end‖) Host Terminals on friendly/docked submarines.</entitydescription.xe_module_wireless_bridge>
   <entityname.xe_wireless_terminal>XE Handheld Wireless Terminal</entityname.xe_wireless_terminal>
-  <entitydescription.xe_wireless_terminal>Portable logistics terminal. Equip in hand to browse, extract, deposit, and dispatch crafting/deconstruction orders within Wireless AP range.</entitydescription.xe_wireless_terminal>
+  <entitydescription.xe_wireless_terminal>Portable logistics terminal for instant wireless grid access within Host Wireless Access Card range. Press ‖color:gui.blue‖[V]‖color:end‖ to toggle quickly.</entitydescription.xe_wireless_terminal>
 
   <xe.status.outofrange>No Signal</xe.status.outofrange>
   <xe.status.wireless>Wireless</xe.status.wireless>
-  <xe.result.outofwirelessrange>Out of range of any online XE Wireless Access Point</xe.result.outofwirelessrange>
+  <xe.result.outofwirelessrange>Out of range or Host lacks a Wireless Access Card</xe.result.outofwirelessrange>
   <xe.result.permissiondenied>Missing required ID card permission tag for this action</xe.result.permissiondenied>
-  <xe.msg.controllerupdated>Controller permission settings updated</xe.msg.controllerupdated>
+  <xe.msg.controllerupdated>Host permission settings updated</xe.msg.controllerupdated>
 
   <xe.ui.controller.admintags>Admin ID Tags</xe.ui.controller.admintags>
   <xe.ui.controller.crafttags>Craft ID Tags</xe.ui.controller.crafttags>
-  <xe.ui.controller.wirelessheader>Online Wireless Nodes (%1)</xe.ui.controller.wirelessheader>
-  <xe.ui.controller.nowireless>No wireless access points or bridges online</xe.ui.controller.nowireless>
+  <xe.ui.controller.wirelessheader>Wireless Modules (%1)</xe.ui.controller.wirelessheader>
+  <xe.ui.controller.nowireless>No wireless expansion cards slotted in Host</xe.ui.controller.nowireless>
 
   <xe.job.waitingmaterials>Waiting Materials</xe.job.waitingmaterials>
   <xe.result.itemnotempty>Item contains stored contents and cannot be consumed or deconstructed</xe.result.itemnotempty>
   <xe.craft.badge.nomachine>No Machine</xe.craft.badge.nomachine>
   <xe.msg.bridgeupdated>Wireless bridge channel updated</xe.msg.bridgeupdated>
-  <xe.ui.crafthint>Select a recipe or item on the left to queue; monitor machines &amp; jobs on the right</xe.ui.crafthint>
-  <xe.ui.networkhint>Select a drive, bus, cabinet group, or wireless node on the left to configure or locate</xe.ui.networkhint>
-  <xe.ui.powercorehint>Monitor energy pool &amp; power trends; tune power hub, restart delay &amp; wireless ship grid</xe.ui.powercorehint>
+  <xe.ui.crafthint>Select a recipe or item on the left to queue; filter machines &amp; monitor progress at bottom-right</xe.ui.crafthint>
+  <xe.ui.networkhint>Select a drive, linked cabinet, or wireless module on the left to configure or locate</xe.ui.networkhint>
+  <xe.ui.powercorehint>Energy Matrix &amp; Wireless Tips:\n· Wire Host power_in directly to a main reactor junction box (not behind a battery output)\n· Insert a Wireless Power Card into the Host Bay to power ship consumers wirelessly</xe.ui.powercorehint>
 
-  <xe.craft.mode.autorules>Auto-Stock</xe.craft.mode.autorules>
-  <xe.craft.autorefillglobal.on>[ON] Auto-Refill 0% Consumables (All Recipes)</xe.craft.autorefillglobal.on>
-  <xe.craft.autorefillglobal.off>[OFF] Auto-Refill 0% Consumables</xe.craft.autorefillglobal.off>
+  <xe.craft.mode.autorules>Auto Rules</xe.craft.mode.autorules>
   <xe.craft.autorefillglobal.tip>No per-item rule needed: automatically refills ANY 0% tank, fuel rod, or ammo box with a fabricator refill recipe (including modded items); O2 tanks and batteries cycle through powered chargers automatically.</xe.craft.autorefillglobal.tip>
   <xe.msg.autorefillon>Global 0% consumable auto-refill enabled</xe.msg.autorefillon>
   <xe.msg.autorefilloff>Global 0% consumable auto-refill disabled</xe.msg.autorefilloff>
@@ -227,14 +213,11 @@
   <xe.craft.autorule.disable>Disable Rule</xe.craft.autorule.disable>
   <xe.craft.autorule.delete>Delete</xe.craft.autorule.delete>
   <xe.craft.autorule.empty>No custom rules. 0% consumables auto-refill globally when enabled above; select a recipe/item to add +Auto-Stock or +Auto-Decon.</xe.craft.autorule.empty>
-  <xe.craft.autorule.title>Auto-Stock &amp; Outpost Deficit Summary</xe.craft.autorule.title>
+  <xe.craft.autorule.title>Auto-Maintenance Overview</xe.craft.autorule.title>
   <xe.craft.autorule.status>Rule Status</xe.craft.autorule.status>
   <xe.craft.autorule.stockline>Usable / Target / In-Flight</xe.craft.autorule.stockline>
   <xe.craft.autorule.refillline>0% Empty / In-Flight</xe.craft.autorule.refillline>
   <xe.craft.autorule.deconline>Stock / Keep Target / In-Flight</xe.craft.autorule.deconline>
-  <xe.craft.autorule.kind.maintain>[Stock]</xe.craft.autorule.kind.maintain>
-  <xe.craft.autorule.kind.refill>[Refill]</xe.craft.autorule.kind.refill>
-  <xe.craft.autorule.kind.deconstruct>[Decon]</xe.craft.autorule.kind.deconstruct>
   <xe.craft.autorule.status.satisfied>OK</xe.craft.autorule.status.satisfied>
   <xe.craft.autorule.status.active>Active</xe.craft.autorule.status.active>
   <xe.craft.autorule.status.missing>Missing</xe.craft.autorule.status.missing>
@@ -243,7 +226,6 @@
   <xe.craft.autorule.status.disabled>Disabled</xe.craft.autorule.status.disabled>
   <xe.craft.deficitheader>Outpost Shopping Deficit Summary:</xe.craft.deficitheader>
   <xe.craft.nodeficit>All active auto rules have sufficient base materials</xe.craft.nodeficit>
-  <xe.craft.tag.auto>[AUTO] </xe.craft.tag.auto>
   <xe.craft.percycle>x%1/cycle</xe.craft.percycle>
   <xe.msg.autorulesaved>Automation rules saved</xe.msg.autorulesaved>
   <xe.result.ruleconflict>Cannot enable both Auto-Stock and Auto-Deconstruct for the same item</xe.result.ruleconflict>
@@ -251,23 +233,12 @@
 
   <xe.bus.stockquota>Supply Quota</xe.bus.stockquota>
   <xe.bus.evictempty>Evict 0% Empty</xe.bus.evictempty>
-  <xe.ui.on>ON</xe.ui.on>
-  <xe.ui.off>OFF</xe.ui.off>
 
-  <entityname.xe_level_emitter>XE Level Emitter</entityname.xe_level_emitter>
-  <entitydescription.xe_level_emitter>Wall-mounted logistics circuit sensor. Compares live grid stock of a target item against a threshold and outputs 1/0 or exact item count to signal_out.</entitydescription.xe_level_emitter>
-  <xe.emitter.title>XE Level Emitter</xe.emitter.title>
-  <xe.emitter.target>Target ID</xe.emitter.target>
-  <xe.emitter.threshold>Threshold</xe.emitter.threshold>
   <xe.emitter.mode.below>&lt; Threshold (1/0)</xe.emitter.mode.below>
   <xe.emitter.mode.above>&gt;= Threshold (1/0)</xe.emitter.mode.above>
   <xe.emitter.mode.exact>Exact Count</xe.emitter.mode.exact>
   <xe.emitter.usableonly>Usable Only</xe.emitter.usableonly>
-  <xe.emitter.status>Stock: %1 | Signal Out: %2</xe.emitter.status>
-  <xe.msg.emitterupdated>Level emitter configuration updated</xe.msg.emitterupdated>
 
-  <xe.bus.autocraftmissing.on>Auto-Craft: ON</xe.bus.autocraftmissing.on>
-  <xe.bus.autocraftmissing.off>Auto-Craft: OFF</xe.bus.autocraftmissing.off>
   <xe.bus.autocraftmissing.tip>AE2 Crafting Card mode: automatically queues crafting when Supply Quota items are out of stock in the network.</xe.bus.autocraftmissing.tip>
   <xe.ui.content.all>All+Craft</xe.ui.content.all>
   <xe.ui.content.stored>Stored</xe.ui.content.stored>
@@ -277,10 +248,19 @@
   <xe.ui.searchtip>AE2 Search: space=AND | |=OR | #tag | $description | *id | RClick to clear</xe.ui.searchtip>
   <xe.craft.qtytip>Supports math (e.g. 4*6) and =N (craft missing up to N total stock); press Enter to queue</xe.craft.qtytip>
 
-  <xe.linker.selectpowerhub>Click Logistics Controller, then click a Supercapacitor/Battery or device to link wirelessly</xe.linker.selectpowerhub>
-  <xe.msg.powerhubselected>Selected Controller; click a Supercapacitor/Battery to couple or click a consumer</xe.msg.powerhubselected>
+  <xe.linker.selectpowerhub>Click Host Terminal, then click a cabinet, consumer, or Supercapacitor to link</xe.linker.selectpowerhub>
+  <xe.msg.powerhubselected>Selected Host Terminal; LMB a cabinet or consumer to link/unlink</xe.msg.powerhubselected>
   <xe.ui.linker.cancouple>Click to couple power</xe.ui.linker.cancouple>
   <xe.ui.linker.alreadycoupled>Coupled (Click to decouple)</xe.ui.linker.alreadycoupled>
+  <xe.msg.needwirelesspowercard>Slot a Wireless Power Card into the Host Bay to enroll ship consumers</xe.msg.needwirelesspowercard>
+  <xe.net.unlinkcabinet>Unlink Cabinet</xe.net.unlinkcabinet>
+  <xe.net.hostbay>Host Built-in Bay</xe.net.hostbay>
+  <xe.power.tier>Core Mk.%1</xe.power.tier>
+  <xe.power.modules.power>Power Card</xe.power.modules.power>
+  <xe.power.modules.ap>Access Card</xe.power.modules.ap>
+  <xe.power.modules.bridge>Bridge Card</xe.power.modules.bridge>
+  <xe.power.modules.powermissing>Power Card Missing (XE-only)</xe.power.modules.powermissing>
+  <xe.ui.linker.canlinkhost>Click to link directly to Host</xe.ui.linker.canlinkhost>
 
   <xe.ui.sort>Auto-Sort</xe.ui.sort>
   <xe.ui.sort.tip>Organize misplaced items across ship cabinets according to vanilla container tags &amp; categories</xe.ui.sort.tip>
@@ -294,16 +274,12 @@
   <xe.msg.nodrives>No writable ME Drive with inserted storage cells is online</xe.msg.nodrives>
   <xe.hotkey.nowireless>Carry an XE Wireless Terminal in your inventory to open with V</xe.hotkey.nowireless>
 
-  <xe.ui.freezelayout.off>Freeze: OFF</xe.ui.freezelayout.off>
-  <xe.ui.freezelayout.on>Freeze: ON</xe.ui.freezelayout.on>
   <xe.ui.freezelayout.tip>Lock grid item positions while extracting or depositing (hold Shift to lock temporarily)</xe.ui.freezelayout.tip>
-  <xe.craft.autorefillshort.on>Refill: ON</xe.craft.autorefillshort.on>
-  <xe.craft.autorefillshort.off>Refill: OFF</xe.craft.autorefillshort.off>
   <xe.craft.deconstructnote>Auto-deconstruct: sends selected items to deconstructors for raw materials</xe.craft.deconstructnote>
   <xe.craft.autorulenote>Auto-rules: maintains target stock levels or recycles surplus items</xe.craft.autorulenote>
 
   <entityname.xe_armory_cell>XE Armory Storage Cell</entityname.xe_armory_cell>
-  <entitydescription.xe_armory_cell>High-density ME cell specialized for equipment, diving suits, loaded weapons, genes, ID cards, and packed crates (up to 512 types with much lower byte overhead). Regular cells can still store these items, but Armory Cells do so far more efficiently.</entitydescription.xe_armory_cell>
+  <entitydescription.xe_armory_cell>High-density cell specialized for diving suits, loaded weapons, genes, ID cards, and packed crates (up to ‖color:gui.yellow‖512 types‖color:end‖ at minimal byte cost). Store bulk materials in standard cells.</entitydescription.xe_armory_cell>
   <xe.ui.dropstorewhole>Drop Left: Store Whole (Keep Contents)</xe.ui.dropstorewhole>
   <xe.ui.dropunpack>Drop Right: Unpack Contents into Network</xe.ui.dropunpack>
   <xe.msg.unpacked>Unpacked %1 item(s) from container(s) into network</xe.msg.unpacked>
@@ -318,9 +294,11 @@
   <xe.msg.extractedfloor>Extracted %1 item(s) at your feet</xe.msg.extractedfloor>
 
   <entityname.xe_display_panel>XE Modular Display Panel</entityname.xe_display_panel>
-  <entitydescription.xe_display_panel>Tileable wall-mounted holographic monitor. Adjacent panels on the same submarine &amp; merge group snap cleanly into a unified multi-tile display wall (or toggle Standalone). Features visual grid layout editing, item search &amp; ghost-drop marking, history/throughput charts, fault locator, and direct in-world signal switches.</entitydescription.xe_display_panel>
+  <entitydescription.xe_display_panel>Compact 1x1 modular wall monitor: hold near installed panels to snap-merge into ‖color:gui.green‖2x1, 2x2, or larger rectangular big screens‖color:end‖ with live stock/energy/crafting widgets and ‖color:gui.yellow‖2 switch or stock-level signal outputs‖color:end‖.</entitydescription.xe_display_panel>
   <connection.signalout1>Signal Out 1</connection.signalout1>
   <connection.signalout2>Signal Out 2</connection.signalout2>
+  <xe.display.sig.off>Sig: Off</xe.display.sig.off>
+  <xe.display.sig.ch>Sig Out %1</xe.display.sig.ch>
 
   <xe.display.msg.updated>Display layout saved</xe.display.msg.updated>
   <xe.display.msg.switchtoggled>Remote switch toggled</xe.display.msg.switchtoggled>
@@ -405,12 +383,13 @@
   <xe.vanilladisplay.msg.unbound>Vanilla display unbound from XE</xe.vanilladisplay.msg.unbound>
   <xe.vanilladisplay.msg.notbound>Vanilla display is not bound to XE</xe.vanilladisplay.msg.notbound>
 
-  <entityname.xe_energy_cell_1>XE Alien Energy Cell</entityname.xe_energy_cell_1>
-  <entitydescription.xe_energy_cell_1>High-density energy storage disk built from an Alien Power Cell. Insert into any ME Drive to pool submarine surplus power and discharge during deficits or blackouts.</entitydescription.xe_energy_cell_1>
-  <entityname.xe_energy_cell_2>XE High-Capacity Energy Matrix</entityname.xe_energy_cell_2>
-  <entitydescription.xe_energy_cell_2>Large alien energy matrix (10000 W·min capacity, 4.5 kW transfer rate) for ME Drives, smoothing reactor load spikes and sustaining emergency ship restarts.</entitydescription.xe_energy_cell_2>
+  <entityname.xe_energy_cell_1>XE 150kJ Alien Energy Cell</entityname.xe_energy_cell_1>
+  <entitydescription.xe_energy_cell_1>High-density alien energy disk (‖color:gui.yellow‖150 kJ‖color:end‖ capacity · ‖color:gui.yellow‖1.5 kW‖color:end‖ max transfer). Insert into any ME Drive to pool surplus power and back up deficits.</entitydescription.xe_energy_cell_1>
+  <entityname.xe_energy_cell_2>XE 600kJ Alien Energy Matrix</entityname.xe_energy_cell_2>
+  <entitydescription.xe_energy_cell_2>Large alien energy matrix disk (‖color:gui.yellow‖600 kJ‖color:end‖ capacity · ‖color:gui.yellow‖4.5 kW‖color:end‖ max transfer) for smoothing reactor spikes and sustaining emergency ship restarts.</entitydescription.xe_energy_cell_2>
 
-  <xe.status.emergencycoldstart>COLD-START (Emergency Survival Items Only)</xe.status.emergencycoldstart>
+  <xe.status.emergencycoldstart>Cold-Start</xe.status.emergencycoldstart>
+  <xe.status.emergencycoldstart.tip>Blackout Cold-Start: one-way extraction of survival supplies only (O2, welding, fuel, medical)</xe.status.emergencycoldstart.tip>
   <xe.msg.coldstartextracted>Cold-start extracted 1 emergency survival item</xe.msg.coldstartextracted>
   <xe.powerhub.msg.modeupdated>Power Hub energy mode updated</xe.powerhub.msg.modeupdated>
   <xe.powerhub.mode.xeonly>XE Only</xe.powerhub.mode.xeonly>
@@ -418,13 +397,13 @@
   <xe.powerhub.mode.fullemergency>Full Backup</xe.powerhub.mode.fullemergency>
   <xe.display.w.energy>Energy</xe.display.w.energy>
   <xe.ui.controller.restartdelay>Heavy Restart Delay</xe.ui.controller.restartdelay>
-  <xe.ui.locate.tip>LClick: Locate | RClick: Open/Manage</xe.ui.locate.tip>
   <xe.bus.tagexpr.tip>Supports comma/| (OR), &amp; (AND), ! (NOT), and parentheses</xe.bus.tagexpr.tip>
   <xe.bus.ghosttags.hint>Drop Item -&gt; Pick Tag</xe.bus.ghosttags.hint>
 
   <entityname.xe_relocator>XE Structural Relocator</entityname.xe_relocator>
-  <entitydescription.xe_relocator>Zero-override submarine refit tool. Packs empty, unwired vanilla cabinets, ammo racks, diving lockers, junction boxes, and relays into portable crates for relocation or recycling without modifying vanilla XMLs.</entitydescription.xe_relocator>
+  <entitydescription.xe_relocator>Zero-override submarine refit tool. Packs ‖color:gui.orange‖empty, unwired‖color:end‖ vanilla cabinets, ammo racks, junction boxes, and relays into portable crates without modifying vanilla XMLs.</entitydescription.xe_relocator>
   <entityname.xe_packed_fixture>XE Packed Ship Fixture</entityname.xe_packed_fixture>
+  <entitydescription.xe_packed_fixture>Contains a packed vanilla fixture (condition, quality &amp; flip preserved). Hold ‖color:gui.blue‖[RMB+LMB]‖color:end‖ to deploy on wall; press ‖color:gui.blue‖[R]‖color:end‖ to flip.</entitydescription.xe_packed_fixture>
   <entitydescription.xe_packed_fixture>Contains a packed vanilla wall cabinet or electrical fixture with preserved condition, quality, and flip state. Hold Aim and Left-Click inside a player sub to deploy on a wall, press R to flip, or Deconstruct to recycle steel.</entitydescription.xe_packed_fixture>
 
   <xe.wpower.tier.critical>CRIT</xe.wpower.tier.critical>
@@ -487,11 +466,9 @@
   <xe.power.health.criticalonly>Critical Only</xe.power.health.criticalonly>
   <xe.power.health.tip>Live Power Delivery by Priority Tier:\nCritical: %1% · Standard: %2% · Low: %3%</xe.power.health.tip>
   <xe.power.trend.title>90s Power &amp; Energy Trend</xe.power.trend.title>
-  <xe.power.trend.legend>Green:Charge%  Gold:Supply kW  Cyan:Wireless kW  Pink Dash:Reserve</xe.power.trend.legend>
-  <xe.power.trend.reserveline>Floor %1%</xe.power.trend.reserveline>
+  <xe.power.trend.legend>Left(Green): Energy Matrix %  |  Right(Gold): Reactor/Shore Supply kW  |  Right(Cyan): Wireless Load kW  |  Red: Shedding</xe.power.trend.legend>
   <xe.power.trend.empty>Collecting power telemetry...</xe.power.trend.empty>
-  <xe.power.nohub>No online XE Logistics Controller detected on this submarine</xe.power.nohub>
-  <xe.power.nocontroller>No XE Logistics Controller detected on this submarine</xe.power.nocontroller>
+  <xe.power.nocontroller>No online XE Host Terminal found on this submarine</xe.power.nocontroller>
   <xe.power.ups.active>UPS ACTIVE (%1%)</xe.power.ups.active>
   <xe.power.ups.ready>UPS Ready (%1%)</xe.power.ups.ready>
   <xe.power.ups.none>No UPS Battery</xe.power.ups.none>
@@ -501,8 +478,8 @@
   <xe.power.reactorline>Reactor Supply: %1 kW</xe.power.reactorline>
   <xe.power.dockedline>Grid/Shore: %1 kW</xe.power.dockedline>
   <xe.power.wirelesscap>Wireless: %1 / %2 kW</xe.power.wirelesscap>
-  <xe.power.dev.wiredpending>Wired (Unplug)</xe.power.dev.wiredpending>
-  <xe.power.dev.wiredpending.tip>Still wired to ship grid; unplug its power_in wire to hand power over to wireless grid.</xe.power.dev.wiredpending.tip>
+  <xe.power.dev.wiredpending>Wired Supply</xe.power.dev.wiredpending>
+  <xe.power.dev.wiredpending.tip>This device is currently powered by the vanilla wired grid (software isolation skipped due to controller coupling or loop protection).</xe.power.dev.wiredpending.tip>
   <xe.power.dev.standby>Standby</xe.power.dev.standby>
   <xe.power.status.surplus>Surplus Power</xe.power.status.surplus>
   <xe.power.status.discharging>Matrix Assisting</xe.power.status.discharging>
@@ -517,7 +494,6 @@
   <xe.perm.crew>Active Crew:</xe.perm.crew>
   <xe.perm.custom>Custom ID Tags (comma CSV):</xe.perm.custom>
   <xe.perm.summary.all>All Crew</xe.perm.summary.all>
-  <xe.bus.quicktags>Quick Categories:</xe.bus.quicktags>
   <xe.cat.medical>Medical</xe.cat.medical>
   <xe.cat.ammobox>Ammo</xe.cat.ammobox>
   <xe.cat.fuel>Fuel</xe.cat.fuel>
@@ -536,15 +512,14 @@
   <xe.tip.contentfilter>Cycle content filter: All+Craft / Stored Only / Craftable Only</xe.tip.contentfilter>
   <xe.tip.statusfilter>Filter condition: All / Usable / Degraded</xe.tip.statusfilter>
   <xe.tip.sortmode>Cycle sort mode: Count / Name</xe.tip.sortmode>
-  <xe.tip.freezelayout>Lock grid slot order while extracting (holding Shift also freezes temporarily)</xe.tip.freezelayout>
   <xe.tip.locate>Click to mark &amp; view target; HOLD LMB to temporarily pan camera</xe.tip.locate>
-  <xe.tip.matrix>Total Energy Matrix capacity and net flow (W*min = Watt-minutes). Charges from reactor surplus and assists loads based on the selected hub mode.</xe.tip.matrix>
+  <xe.tip.matrix>Total Energy Matrix capacity (kJ = kilojoules) and net flow. Charges from reactor surplus and assists loads based on the selected hub mode.</xe.tip.matrix>
   <xe.tip.powermode.onlyxe>XE Only: charge from grid surplus and power XE systems only, never back-feed reactor grid</xe.tip.powermode.onlyxe>
   <xe.tip.powermode.peakshave>Peak-Shave: charge on grid surplus and assist load spikes from Matrix cells down to Reserve %</xe.tip.powermode.peakshave>
   <xe.tip.powermode.emergency>Full Backup: ignore reserve floor and discharge maximum backup power during blackouts</xe.tip.powermode.emergency>
   <xe.tip.reserve>Minimum energy % kept reserved in Peak-Shave mode</xe.tip.reserve>
-  <xe.tip.chargecap>Max charging rate % drawn for Energy Matrix / coupled power container</xe.tip.chargecap>
-  <xe.tip.restartdelay>Delay seconds before critical wireless loads spin back up after blackout recovery</xe.tip.restartdelay>
+  <xe.tip.chargecap>Max charging rate % drawn by the Energy Matrix from the ship grid (lower reduces reactor load)</xe.tip.chargecap>
+  <xe.tip.restartdelay>Delay seconds before heavy XE nodes (drives, assemblers) resume after power recovery (core stays 0s)</xe.tip.restartdelay>
   <xe.tip.perms>Select jobs or specific crew members allowed to manage core settings and queue crafting</xe.tip.perms>
   <xe.tip.profile.normal>Normal: full regulated wireless power across Critical, Standard, and Low tiers</xe.tip.profile.normal>
   <xe.tip.profile.silent>Silent: cuts Low-priority wireless devices to save power</xe.tip.profile.silent>
@@ -552,15 +527,13 @@
   <xe.tip.profile.eco>Emergency: powers Critical tier only, shedding Standard and Low devices</xe.tip.profile.eco>
   <xe.tip.enrollall>Auto-enroll all eligible electrical consumers on this submarine</xe.tip.enrollall>
   <xe.tip.removeall>Remove all devices from wireless power management</xe.tip.removeall>
-  <xe.tip.busrole>Cycle bus role: Storage / Auto-Sort Buffer / Restock Output</xe.tip.busrole>
+  <xe.tip.busrole>Cycle cabinet role: Storage / Auto-Sort Buffer / Restock Output</xe.tip.busrole>
   <xe.tip.busaccess>Cycle access mode: RW / RO / WO</xe.tip.busaccess>
-  <xe.tip.busautozone>Scan items currently stored in linked containers and auto-generate Allow tags</xe.tip.busautozone>
+  <xe.tip.busautozone>Scan items currently stored in this cabinet and auto-generate Allow tags</xe.tip.busautozone>
 
   <xe.display.world.title>XE MONITOR</xe.display.world.title>
   <xe.display.energy.label>Matrix</xe.display.energy.label>
   <xe.display.energy.peak>PEAK</xe.display.energy.peak>
-  <xe.display.energy.chg>CHG</xe.display.energy.chg>
-  <xe.display.energy.dis>DIS</xe.display.energy.dis>
   <xe.display.mode.bar>Bar</xe.display.mode.bar>
   <xe.display.mode.del>Del</xe.display.mode.del>
   <xe.display.mode.warn>Warn</xe.display.mode.warn>
@@ -570,9 +543,18 @@
   <xe.ui.freezelayout.label>Lock Order</xe.ui.freezelayout.label>
   <xe.ui.help.storage>Terminal Shortcuts:\nLMB: Take 1 (or open Craft when out of stock)\nRMB / Shift+LMB: Take Stack\nAlt+LMB: Jump to Crafting\nAlt+RMB: Locate Container\nShift+RMB / P: Pin / Unpin\nShift+Wheel: Take x1 · Drag Item Here: Deposit</xe.ui.help.storage>
   <xe.bus.autocraftmissing.label>Auto-Craft Missing</xe.bus.autocraftmissing.label>
-  <xe.power.legend.charge>Charge%</xe.power.legend.charge>
-  <xe.power.legend.gen>Gen kW</xe.power.legend.gen>
-  <xe.power.legend.load>Wireless kW</xe.power.legend.load>
+  <xe.power.legend.charge>Charge</xe.power.legend.charge>
+  <xe.power.legend.gen>Supply</xe.power.legend.gen>
+  <xe.power.legend.load>Wireless</xe.power.legend.load>
+  <xe.header.energyflow>Net %1kW</xe.header.energyflow>
+  <xe.header.energyidle>Energy</xe.header.energyidle>
+  <xe.header.energycharge>Chg %1kW</xe.header.energycharge>
+  <xe.header.energydrain>Disch %1kW</xe.header.energydrain>
+  <xe.header.nocells>No Cells</xe.header.nocells>
+  <xe.header.energytip>Stored: %1 / %2 kJ (%3%)\nNet Rate: %4</xe.header.energytip>
+  <xe.power.axis.charge>Charge%</xe.power.axis.charge>
+  <xe.power.axis.power>Power kW</xe.power.axis.power>
+  <xe.power.axis.now>Now</xe.power.axis.now>
   <xe.craft.badge.auto>Auto</xe.craft.badge.auto>
   <xe.craft.badge.fab>Fabricator</xe.craft.badge.fab>
   <xe.craft.badge.med>Medical</xe.craft.badge.med>
@@ -580,4 +562,145 @@
   <xe.craft.badge.stock>Stock</xe.craft.badge.stock>
   <xe.craft.badge.refill>Refill</xe.craft.badge.refill>
   <xe.craft.badge.decon>Decon</xe.craft.badge.decon>
+  <xe.msg.busselected>Host Terminal selected; LMB a container to link/unlink</xe.msg.busselected>
+  <xe.msg.ok>Done</xe.msg.ok>
+  <xe.ui.close>Close</xe.ui.close>
+  <xe.ui.unknownitem>Unknown Device</xe.ui.unknownitem>
+  <xe.tip.priority>Higher numbers receive deposits first (e.g. P10 &gt; P0 &gt; P-1). Auto-mounted ship lockers stay at P0, so setting a Drive negative lets lockers fill first.</xe.tip.priority>
+  <xe.drive.preset>Strategy</xe.drive.preset>
+  <xe.drive.preset.lockersfirst>Lockers First (P-1)</xe.drive.preset.lockersfirst>
+  <xe.drive.preset.disksfirst>Disks First (P+1)</xe.drive.preset.disksfirst>
+  <xe.tip.drivepreset>One-click priority preset between ME Drive cells and auto-mounted ship lockers</xe.tip.drivepreset>
+  <xe.drive.summary.ro>‖color:gui.orange‖Read-Only‖color:end‖: extracts from cells only; new deposits skip this drive</xe.drive.summary.ro>
+  <xe.drive.summary.lockersfirst>‖color:gui.green‖P%1 (Lockers First)‖color:end‖: ship lockers (P0) fill first; disks catch overflow</xe.drive.summary.lockersfirst>
+  <xe.drive.summary.disksfirst>‖color:gui.yellow‖P%1 (Disks First)‖color:end‖: new deposits enter disks before ship lockers (P0)</xe.drive.summary.disksfirst>
+  <xe.drive.summary.default>‖color:gui.yellow‖P0 Default‖color:end‖: same tier as ship lockers, but disks outrank untagged lockers</xe.drive.summary.default>
+  <xe.bus.summary.bufferin>‖color:gui.yellow‖Buffer-In (P%1)‖color:end‖: sweeps linked cabinets into higher-priority network storage</xe.bus.summary.bufferin>
+  <xe.bus.summary.pickupout>‖color:gui.green‖Supply Out (P%1)‖color:end‖: keeps linked cabinets topped up to quota from network</xe.bus.summary.pickupout>
+  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖Filtered Storage (P%1 · %2)‖color:end‖: routes tagged items first in linked cabinets</xe.bus.summary.storagefiltered>
+  <xe.bus.summary.storage>‖color:gui.blue‖Storage (P%1 · %2)‖color:end‖: mounts linked cabinets into network storage</xe.bus.summary.storage>
+  <xe.craft.autorefillglobal>Auto-Refill 0% Consumables</xe.craft.autorefillglobal>
+  <xe.state.on>ON</xe.state.on>
+  <xe.state.off>OFF</xe.state.off>
+  <xe.craft.autorule.countsummary>Active custom rules: %1</xe.craft.autorule.countsummary>
+  <xe.craft.autorule.addhint>Tip: Select any item in Craft or Deconstruct and click +Auto-Stock / +Auto-Decon</xe.craft.autorule.addhint>
+  <xe.craft.allmachines>All Machines (%1)</xe.craft.allmachines>
+  <xe.craft.queueheader.filtered>Progress · %1 (%2)</xe.craft.queueheader.filtered>
+  <xe.craft.nomachinejobs>No active jobs on this machine</xe.craft.nomachinejobs>
+  <xe.cell.tooltip.empty>Empty</xe.cell.tooltip.empty>
+  <xe.cell.tooltip.capacity>Stored: 0/%1 types · 0/%2 B</xe.cell.tooltip.capacity>
+  <xe.cell.tooltip.badge>%1 types · %2/%3B</xe.cell.tooltip.badge>
+  <xe.cell.tooltip.summary>Stored: %1/%2 types · %3/%4 B (%5%) · %6 items</xe.cell.tooltip.summary>
+  <xe.cell.tooltip.more>  ... +%1 more types (hold ‖color:gui.blue‖[Shift]‖color:end‖ to expand)</xe.cell.tooltip.more>
+  <xe.cell.tooltip.moreexpanded>  ... +%1 more types</xe.cell.tooltip.moreexpanded>
+  <xe.ecell.tooltip.status>Charge: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖ · Max ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
+  <xe.packed.tooltip.detail>Packed Ship Fixture: %1 (%2%3)</xe.packed.tooltip.detail>
+  <xe.ui.storagecap>Storage</xe.ui.storagecap>
+  <xe.craft.autorefillshort>0% Auto-Refill</xe.craft.autorefillshort>
+  <xe.craft.autorule.emptyshort>No custom rules</xe.craft.autorule.emptyshort>
+
+  <xe.display.sizebadge>%1 (%2 tiles)</xe.display.sizebadge>
+  <xe.display.templates.btn>Templates / Copy</xe.display.templates.btn>
+  <xe.display.templates.title>Layout Templates &amp; Copy Existing Screen</xe.display.templates.title>
+  <xe.display.preview.btn>Preview</xe.display.preview.btn>
+  <xe.display.pintohud.btn>Pin -&gt; HUD</xe.display.pintohud.btn>
+  <xe.display.palette.tip>Place %1 widget on canvas</xe.display.palette.tip>
+  <xe.display.staged.lbl>Staged (%1):</xe.display.staged.lbl>
+  <xe.display.tpl.stock>Stock Matrix</xe.display.tpl.stock>
+  <xe.display.tpl.bridge>Bridge Overview</xe.display.tpl.bridge>
+  <xe.display.tpl.engineering>Engineering</xe.display.tpl.engineering>
+  <xe.display.tpl.clear>Clear All</xe.display.tpl.clear>
+  <xe.display.w.stock.short>Stock</xe.display.w.stock.short>
+  <xe.display.w.bar.short>Bar</xe.display.w.bar.short>
+  <xe.display.w.chart.short>Chart</xe.display.w.chart.short>
+  <xe.display.w.energy.short>Energy</xe.display.w.energy.short>
+  <xe.display.w.faults.short>Fault</xe.display.w.faults.short>
+  <xe.display.w.machine.short>Mach</xe.display.w.machine.short>
+  <xe.display.w.switch.short>Switch</xe.display.w.switch.short>
+  <xe.display.w.perf.short>Diag</xe.display.w.perf.short>
+  <xe.display.w.text.short>Text</xe.display.w.text.short>
+  <xe.display.mode.copy>Copy</xe.display.mode.copy>
+  <xe.display.mode.back>Screen</xe.display.mode.back>
+  <xe.display.span.fill>Fill</xe.display.span.fill>
+  <xe.display.screen.settings>Wall Screen &amp; Merge Settings</xe.display.screen.settings>
+  <xe.display.group.lbl>Merge Group</xe.display.group.lbl>
+  <xe.display.screen.summary>Current Wall Screen: %1 (%2 cells) · Staged: %3\n\nTip: Hold a 1x1 Display Panel and aim near the dashed slots around an installed panel to auto-snap &amp; merge into 2x1, 2x2, or larger rectangles.\nClick a cell or pick a palette tool on the left to add widgets.</xe.display.screen.summary>
+  <xe.display.snap.merge>Auto-Merge -&gt; %1</xe.display.snap.merge>
+  <xe.display.snap.rect>Fill dashed corner to complete rectangle</xe.display.snap.rect>
+  <xe.display.snap.standalone>Standalone mode blocks merging</xe.display.snap.standalone>
+  <xe.display.snap.groupmismatch>Group mismatch (%1 vs %2)</xe.display.snap.groupmismatch>
+  <xe.display.snap.shiftfree>Shift held: snap disabled</xe.display.snap.shiftfree>
+  <xe.display.snap.hint>Snap near dashed slot to merge (Hold Shift for free)</xe.display.snap.hint>
+  <xe.display.title.tooltip>Optional screen header title (leave blank to maximize screen area)</xe.display.title.tooltip>
+  <xe.display.interact.edit>[[use]] Edit Display</xe.display.interact.edit>
+
+  <xe.hud.btn.short>HUD</xe.hud.btn.short>
+  <xe.hud.btn.tooltip>Open Player Screen HUD Free Canvas (Alt+H)</xe.hud.btn.tooltip>
+  <xe.hud.openeditor.btn>Open Screen HUD Free Canvas (Alt+H)</xe.hud.openeditor.btn>
+  <xe.hud.pinned.toast>Pinned to screen HUD (Alt+H to arrange)</xe.hud.pinned.toast>
+  <xe.hud.editor.title>HUD Canvas</xe.hud.editor.title>
+  <xe.hud.editor.add>+ Add Card</xe.hud.editor.add>
+  <xe.hud.editor.presets>Presets</xe.hud.editor.presets>
+  <xe.hud.editor.done>Done (Esc)</xe.hud.editor.done>
+  <xe.hud.snap.on>Snap: ON</xe.hud.snap.on>
+  <xe.hud.snap.off>Snap: OFF</xe.hud.snap.off>
+  <xe.hud.vis.on>HUD: ON</xe.hud.vis.on>
+  <xe.hud.vis.off>HUD: OFF</xe.hud.vis.off>
+  <xe.hud.onlineonly.on>Online Only</xe.hud.onlineonly.on>
+  <xe.hud.onlineonly.off>Always Show</xe.hud.onlineonly.off>
+  <xe.hud.preset.compact>Top-Right Compact</xe.hud.preset.compact>
+  <xe.hud.preset.dashboard>Captain Dashboard</xe.hud.preset.dashboard>
+  <xe.hud.preset.clear>Clear All Cards</xe.hud.preset.clear>
+  <xe.hud.card.stock>Item Stock</xe.hud.card.stock>
+  <xe.hud.card.energy>XE Energy</xe.hud.card.energy>
+  <xe.hud.card.faults>Submarine Faults</xe.hud.card.faults>
+  <xe.hud.card.craft>Auto Craft</xe.hud.card.craft>
+  <xe.hud.card.network>XE Network</xe.hud.card.network>
+  <xe.hud.card.note>Text Note</xe.hud.card.note>
+  <xe.hud.opacity>Alpha</xe.hud.opacity>
+  <xe.hud.opt.header>Header</xe.hud.opt.header>
+  <xe.hud.opt.compact>Compact</xe.hud.opt.compact>
+  <xe.hud.opt.autohide>AutoHide</xe.hud.opt.autohide>
+  <xe.hud.opt.lock>Lock</xe.hud.opt.lock>
+  <xe.hud.draghint>Drag card to move (Shift: free) · Drag bottom-right corner to resize</xe.hud.draghint>
+  <xe.hud.stock.horiz>Layout: Row</xe.hud.stock.horiz>
+  <xe.hud.stock.vert>Layout: List</xe.hud.stock.vert>
+  <xe.hud.stock.empty>Add items in editor</xe.hud.stock.empty>
+  <xe.hud.craft.idle>No active craft jobs</xe.hud.craft.idle>
+  <xe.hud.autohide.tag>AUTO</xe.hud.autohide.tag>
+  <xe.hud.locked.tag>LOCK</xe.hud.locked.tag>
+  <xe.hud.safezone.crew>Vanilla Crew HUD</xe.hud.safezone.crew>
+  <xe.hud.safezone.chat>Vanilla Chat</xe.hud.safezone.chat>
+  <xe.hud.safezone.inv>Vanilla Hotbar</xe.hud.safezone.inv>
+  <xe.hud.safezone.health>Vanilla Health</xe.hud.safezone.health>
+  <xe.net.linkallcabs>Link All Containers</xe.net.linkallcabs>
+  <xe.net.linkallcabs.tip>Scan this submarine (and docked vessels) for lockers, crates, and IO boxes to link them to the network, skipping crew-locked and turret-ammo cabinets.</xe.net.linkallcabs.tip>
+  <xe.net.unlinkallcabs>Unlink All</xe.net.unlinkallcabs>
+  <xe.net.unlinkallcabs.tip>Unlink all linked storage containers from this network while keeping ME drives and power links intact.</xe.net.unlinkallcabs.tip>
+  <xe.net.unlinkshort>Unlink</xe.net.unlinkshort>
+  <xe.msg.subcabslinked>Linked %1 submarine container(s) (incl. IO boxes)</xe.msg.subcabslinked>
+  <xe.msg.subcabsunlinked>Unlinked %1 linked container(s)</xe.msg.subcabsunlinked>
+  <xe.msg.nosubcabsfound>No new eligible submarine containers found</xe.msg.nosubcabsfound>
+  <xe.msg.nosubcabsunlinked>No linked containers to unlink</xe.msg.nosubcabsunlinked>
+  <xe.net.sec.drives>-- ME Drives (%1) --</xe.net.sec.drives>
+  <xe.net.sec.cabinets>-- Linked Containers (%1) --</xe.net.sec.cabinets>
+  <xe.net.sec.virtual>-- Other Nodes --</xe.net.sec.virtual>
+  <xe.net.drive.presets>Drive Policy</xe.net.drive.presets>
+  <xe.net.tags.modeallow>Click-&gt;Allow</xe.net.tags.modeallow>
+  <xe.net.tags.modedeny>Click-&gt;Deny</xe.net.tags.modedeny>
+  <xe.net.tags.clear>Clear</xe.net.tags.clear>
+  <xe.net.tags.clear.tip>Clear both Allow and Deny tag filters</xe.net.tags.clear.tip>
+  <xe.net.applyshort>OK</xe.net.applyshort>
+  <xe.net.autozone.short>Auto-Zone</xe.net.autozone.short>
+  <xe.net.pickuphint>Tip: Switch role to Pickup Out to configure supply quotas and auto-crafting</xe.net.pickuphint>
+  <xe.net.drivecells.header>Inserted Cell Utilization (%1 / %2 slots)</xe.net.drivecells.header>
+  <xe.net.drivecells.empty>No ME storage cells inserted in this drive</xe.net.drivecells.empty>
+  <xe.net.cabcontents.header>Live Container Contents (%1 / %2 slots)</xe.net.cabcontents.header>
+  <xe.net.cabcontents.empty>(Container is currently empty)</xe.net.cabcontents.empty>
+  <xe.net.cabcontents.offline>(Container instance unavailable or unloaded)</xe.net.cabcontents.offline>
+  <xe.net.cabcontents.more>... +%1 more item type(s)</xe.net.cabcontents.more>
+  <xe.net.cabcontents.iooverflow>‖color:gui.orange‖[IO Overflow] +%1 stacked: %2‖color:end‖</xe.net.cabcontents.iooverflow>
+  <xe.net.cell.emptyname>Empty Cell Slot #%1</xe.net.cell.emptyname>
+  <xe.net.priorityshort>Priority</xe.net.priorityshort>
+  <xe.net.radar>Radar</xe.net.radar>
 </infotexts>

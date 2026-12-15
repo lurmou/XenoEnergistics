@@ -2,275 +2,74 @@
 
 <Items>
 
-  <!-- XE Logistics Controller -->
-
-  <Item name="" identifier="xe_controller_1" tags="xe_controller,xe_node" category="Electrical,Machine" description="" scale="0.5" damagedbyexplosions="true" explosiondamagemultiplier="0.2" GrabWhenSelected="true" spritecolor="130,210,255,255">
-
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,388,63,57" origin="0.5,0.5" />
-
-    <Sprite texture="Content/Items/Electricity/PowerDistributor.png" sourcerect="0,0,112,128" depth="0.8" canflipx="false" origin="0.5,0.5" />
-
-    <BrokenSprite texture="Content/Items/Electricity/PowerDistributor.png" sourcerect="128,0,112,128" depth="0.8" maxcondition="80" fadein="true" />
-
-    <BrokenSprite texture="Content/Items/Electricity/PowerDistributor.png" sourcerect="128,128,112,128" depth="0.8" maxcondition="0" />
-
-    <Body width="100" height="115" density="25" />
-
-    <Deconstruct time="15">
-
-      <Item identifier="steel" />
-
-      <Item identifier="copper" />
-
-      <Item identifier="fpgacircuit" />
-
-    </Deconstruct>
-
-    <Fabricate suitablefabricators="fabricator" requiredtime="25">
-
-      <RequiredSkill identifier="electrical" level="45" />
-
-      <RequiredItem identifier="steel" amount="2" />
-
-      <RequiredItem identifier="fpgacircuit" amount="2" />
-
-      <RequiredItem identifier="copper" amount="2" />
-
-    </Fabricate>
-
-    <Price baseprice="450" minleveldifficulty="10">
-
-      <Price storeidentifier="merchantoutpost" />
-
-      <Price storeidentifier="merchantcity" multiplier="0.9" />
-
-      <Price storeidentifier="merchantresearch" multiplier="1.15" />
-
-      <Price storeidentifier="merchantengineering" multiplier="0.9" />
-
-    </Price>
-
-    <XeControllerComponent powerconsumption="120" minvoltage="0.5" IsOn="true" canbeselected="false" MaxBandwidth="16" MaxWirelessWatts="3000" AutoCoupleRadius="140" ReserveRatio="0.15" ChargeRateLimitRatio="1.0" />
-
-    <ItemContainer capacity="1" maxstacksize="1" slotsperrow="1" canbeselected="true" hideitems="true" msg="ItemMsgInteractSelect">
-
-      <GuiFrame relativesize="0.16,0.16" minsize="170,150" anchor="Center" style="ItemUI" />
-
-      <Containable items="mobilebattery" />
-
-    </ItemContainer>
-
-    <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand,LeftHand" msg="ItemMsgDetachWrench" MsgWhenDropped="ItemMsgPickupSelect" PickingTime="5.0" aimpos="65,-10" handle1="0,0" attachable="true" AllowInGameSpriteDepthEditing="true" aimable="true">
-
-      <RequiredItem items="wrench,deattachtool" excludeditems="multitool" type="Equipped" />
-
-    </Holdable>
-
-    <ConnectionPanel selectkey="Action" canbeselected="true" msg="ItemMsgRewireScrewdriver" hudpriority="10">
-
-      <GuiFrame relativesize="0.2,0.32" minsize="400,350" maxsize="480,420" anchor="Center" style="ConnectionPanel" />
-
-      <RequiredItem identifier="screwdriver" type="Equipped" />
-
-      <input name="power_in" displayname="connection.powerin" />
-
-      <output name="power_out" displayname="connection.powerout" />
-
-      <output name="xe_data_1" displayname="connection.xedata" maxwires="8" />
-
-      <output name="xe_data_2" displayname="connection.xedata" maxwires="8" />
-
-    </ConnectionPanel>
-
-    <Repairable selectkey="Action" header="electricalrepairsheader" deteriorationspeed="0.05" mindeteriorationdelay="180" maxdeteriorationdelay="720" mindeteriorationcondition="0" RepairThreshold="80" fixDurationHighSkill="5" fixDurationLowSkill="20" msg="ItemMsgRepairScrewdriver" hudpriority="10">
-
-      <GuiFrame relativesize="0.2,0.16" minsize="400,180" maxsize="480,280" anchor="Center" relativeoffset="0.0,0.27" style="ItemUI" />
-
-      <RequiredSkill identifier="electrical" level="40" />
-
-      <RequiredItem items="screwdriver" type="Equipped" />
-
-    </Repairable>
-
-  </Item>
-
-
-
-  <!-- XE Logistics Terminal (XeTerminalComponent + 4-slot deposit tray ItemContainer) -->
-
-  <Item name="" identifier="xe_terminal" tags="smallitem,xe_terminal,xe_node" category="Electrical,Machine" description="" scale="0.5" impactsoundtag="impact_metal_light" isshootable="true" GrabWhenSelected="true" spritecolor="160,225,255,255">
-
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="384,388,64,57" origin="0.5,0.5" />
-
-    <Sprite texture="Content/Items/Electricity/signalcomp.png" depth="0.8" sourcerect="0,368,144,128" origin="0.5,0.3" canflipx="false" />
-
+  <!-- XE All-in-One Logistics Host Terminal (Controller + Terminal UI + 6-Bay Drive + Module/UPS Slots) -->
+  <Item name="" identifier="xe_terminal" tags="smallitem,xe_controller,xe_terminal,xe_drive,xe_node" category="Electrical,Machine" description="" scale="0.5" damagedbyexplosions="true" explosiondamagemultiplier="0.2" linkable="true" impactsoundtag="impact_metal_light" isshootable="true" GrabWhenSelected="true">
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="616,299,64,64" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" depth="0.8" sourcerect="666,4,144,128" origin="0.5,0.38" canflipx="false" />
+    <BrokenSprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="370,4,144,128" depth="0.8" maxcondition="80" fadein="true" />
+    <BrokenSprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="518,4,144,128" depth="0.8" maxcondition="0" />
     <Body width="120" height="75" density="20" />
-
     <Deconstruct time="12">
-
-      <Item identifier="plastic" />
-
+      <Item identifier="steel" />
       <Item identifier="copper" />
-
       <Item identifier="fpgacircuit" />
-
     </Deconstruct>
-
-    <Fabricate suitablefabricators="fabricator" requiredtime="20">
-
+    <Fabricate suitablefabricators="fabricator" requiredtime="12">
       <RequiredSkill identifier="electrical" level="40" />
-
-      <RequiredItem identifier="fpgacircuit" />
-
-      <RequiredItem identifier="tin" amount="2" />
-
-      <RequiredItem identifier="silicon" amount="2" />
-
+      <RequiredItem identifier="steel" amount="2" />
+      <RequiredItem identifier="fpgacircuit" amount="2" />
+      <RequiredItem identifier="copper" amount="2" />
     </Fabricate>
-
-    <Price baseprice="300" minleveldifficulty="5">
-
+    <Price baseprice="450" minleveldifficulty="5">
       <Price storeidentifier="merchantoutpost" />
-
       <Price storeidentifier="merchantcity" multiplier="0.9" />
-
       <Price storeidentifier="merchantresearch" multiplier="1.15" />
-
       <Price storeidentifier="merchantengineering" multiplier="0.9" />
-
     </Price>
-
-    <Powered powerconsumption="40" minvoltage="0.5" IsOn="true" canbeselected="false" />
-
+    <XeControllerComponent powerconsumption="120" minvoltage="0.5" IsOn="true" canbeselected="false" MaxBandwidth="16" MaxWirelessWatts="3000" AutoCoupleRadius="140" ReserveRatio="0.15" ChargeRateLimitRatio="1.0" />
+    <XeDriveComponent canbeselected="false" />
     <XeTerminalComponent canbeselected="true" msg="ItemMsgInteractSelect" AllowInGameEditing="false">
-
-      <GuiFrame relativesize="0.72,0.80" minsize="920,620" anchor="Center" style="ItemUI" />
-
+      <GuiFrame relativesize="0.68,0.76" minsize="900,560" anchor="Center" relativeoffset="-0.08,-0.03" style="ItemUI" />
     </XeTerminalComponent>
-
-    <ItemContainer capacity="4" slotsperrow="4" canbeselected="false" hideitems="true" drawinventory="false">
-
-      <Containable items="smallitem,mediumitem,ammobox,crate,deepdiving,lightdiving,diving,railgunammo,coilgunammo,chaingunammo,flakcannonammo,pulselaserammo" excludedidentifiers="mobilecontainer" />
-
+    <ItemContainer capacity="6" maxstacksize="1" slotsperrow="2" canbeselected="true" hideitems="true" drawinventory="true" msg="ItemMsgInteractSelect" uilabel="XeHostBay">
+      <GuiFrame relativesize="0.14,0.68" minsize="178,460" anchor="CenterRight" relativeoffset="0.015,-0.03" style="ItemUI" />
+      <Containable items="xe_storage_cell,xe_energy_cell" />
+      <SubContainer capacity="1" maxstacksize="1">
+        <SlotIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,388,63,57" origin="0.5,0.5" />
+        <Containable items="xe_core_module" />
+      </SubContainer>
+      <SubContainer capacity="3" maxstacksize="1">
+        <SlotIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,900,63,54" origin="0.5,0.5" />
+        <Containable items="xe_expansion_module" />
+      </SubContainer>
+      <SubContainer capacity="1" maxstacksize="1">
+        <SlotIcon texture="Content/UI/StatusMonitorUI.png" sourcerect="64,448,64,64" origin="0.5,0.5" />
+        <Containable items="mobilebattery" />
+      </SubContainer>
     </ItemContainer>
-
-    <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand,LeftHand" msg="ItemMsgDetachWrench" MsgWhenDropped="ItemMsgPickupSelect" PickingTime="5.0" aimpos="65,-10" handle1="0,0" attachable="true" AllowInGameSpriteDepthEditing="true" aimable="true">
-
+    <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand,LeftHand" msg="ItemMsgDetachWrench" MsgWhenDropped="ItemMsgPickupSelect" PickingTime="5.0" aimpos="65,-10" handle1="0,0" attachable="true" AllowAttachInsideDoors="false" AllowInGameFlipping="true" AllowInGameSpriteDepthEditing="true" aimable="true" DisallowAttachingOverTags="xe_node,container,reactor,engine,command,fabricator,deconstructor,medicalfabricator,researchstation">
       <RequiredItem items="wrench,deattachtool" excludeditems="multitool" type="Equipped" />
-
     </Holdable>
-
     <ConnectionPanel selectkey="Action" canbeselected="true" msg="ItemMsgRewireScrewdriver" hudpriority="10">
-
       <GuiFrame relativesize="0.2,0.32" minsize="400,350" maxsize="480,420" anchor="Center" style="ConnectionPanel" />
-
       <RequiredItem identifier="screwdriver" type="Equipped" />
-
       <input name="power_in" displayname="connection.powerin" />
-
-      <input name="xe_data_in" displayname="connection.xedatain" maxwires="4" />
-
-      <output name="xe_data_out" displayname="connection.xedataout" maxwires="4" />
-
+      <output name="power_out" displayname="connection.powerout" />
+      <output name="xe_data_1" displayname="connection.xedata" maxwires="8" />
+      <output name="xe_data_2" displayname="connection.xedata" maxwires="8" />
     </ConnectionPanel>
-
     <Repairable selectkey="Action" header="electricalrepairsheader" deteriorationspeed="0.05" mindeteriorationdelay="180" maxdeteriorationdelay="720" mindeteriorationcondition="0" RepairThreshold="80" fixDurationHighSkill="5" fixDurationLowSkill="20" msg="ItemMsgRepairScrewdriver" hudpriority="10">
-
       <GuiFrame relativesize="0.2,0.16" minsize="400,180" maxsize="480,280" anchor="Center" relativeoffset="0.0,0.27" style="ItemUI" />
-
       <RequiredSkill identifier="electrical" level="35" />
-
-      <RequiredItem identifier="screwdriver" type="Equipped" />
-
+      <RequiredItem items="screwdriver" type="Equipped" />
     </Repairable>
-
-  </Item>
-
-
-
-  <!-- XE Storage Bus (NO ItemContainer!) -->
-
-  <Item name="" identifier="xe_storage_bus" tags="smallitem,xe_storage_bus,xe_node" category="Electrical" description="" scale="0.5" linkable="true" allowedlinks="container" impactsoundtag="impact_metal_light" isshootable="true" GrabWhenSelected="true" spritecolor="120,230,190,255">
-
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,388,63,57" origin="0.5,0.5" />
-
-    <Sprite texture="Content/Items/Electricity/signalcomp.png" depth="0.8" sourcerect="64,128,32,32" origin="0.5,0.5" canflipx="false" />
-
-    <Body width="31" height="25" density="15" />
-
-    <Deconstruct time="10">
-
-      <Item identifier="fpgacircuit" />
-
-    </Deconstruct>
-
-    <Fabricate suitablefabricators="fabricator" requiredtime="10">
-
-      <RequiredSkill identifier="electrical" level="25" />
-
-      <RequiredItem identifier="fpgacircuit" />
-
-      <RequiredItem identifier="copper" />
-
-    </Fabricate>
-
-    <Price baseprice="140" minleveldifficulty="5">
-
-      <Price storeidentifier="merchantoutpost" />
-
-      <Price storeidentifier="merchantcity" multiplier="0.9" />
-
-      <Price storeidentifier="merchantresearch" multiplier="1.15" />
-
-      <Price storeidentifier="merchantengineering" multiplier="0.9" />
-
-    </Price>
-
-    <Powered powerconsumption="20" minvoltage="0.5" IsOn="true" canbeselected="false" />
-
-    <XeStorageBusComponent canbeselected="true" msg="ItemMsgInteractSelect">
-
-      <GuiFrame relativesize="0.38,0.52" minsize="460,420" anchor="Center" style="ItemUI" />
-
-    </XeStorageBusComponent>
-
-    <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand,LeftHand" msg="ItemMsgDetachWrench" MsgWhenDropped="ItemMsgPickupSelect" PickingTime="5.0" aimpos="65,-10" handle1="0,0" attachable="true" AllowInGameSpriteDepthEditing="true" aimable="true">
-
-      <RequiredItem items="wrench,deattachtool" excludeditems="multitool" type="Equipped" />
-
-    </Holdable>
-
-    <ConnectionPanel selectkey="Action" canbeselected="true" msg="ItemMsgRewireScrewdriver" hudpriority="10">
-
-      <GuiFrame relativesize="0.2,0.32" minsize="400,350" maxsize="480,420" anchor="Center" style="ConnectionPanel" />
-
-      <RequiredItem identifier="screwdriver" type="Equipped" />
-
-      <input name="power_in" displayname="connection.powerin" />
-
-      <input name="xe_data_in" displayname="connection.xedatain" maxwires="4" />
-
-      <output name="xe_data_out" displayname="connection.xedataout" maxwires="4" />
-
-    </ConnectionPanel>
-
-    <Repairable selectkey="Action" header="electricalrepairsheader" deteriorationspeed="0.05" mindeteriorationdelay="180" maxdeteriorationdelay="720" mindeteriorationcondition="0" RepairThreshold="80" fixDurationHighSkill="5" fixDurationLowSkill="20" msg="ItemMsgRepairScrewdriver" hudpriority="10">
-
-      <GuiFrame relativesize="0.2,0.16" minsize="400,180" maxsize="480,280" anchor="Center" relativeoffset="0.0,0.27" style="ItemUI" />
-
-      <RequiredSkill identifier="electrical" level="25" />
-
-      <RequiredItem identifier="screwdriver" type="Equipped" />
-
-    </Repairable>
-
   </Item>
 
 
 
   <!-- XE Linker Tool -->
 
-  <Item name="" identifier="xe_linker" tags="smallitem,tool,xe_linker" category="Equipment,Electrical" maxstacksize="1" maxstacksizecharacterinventory="1" cargocontaineridentifier="metalcrate" Scale="0.5" impactsoundtag="impact_metal_light" isshootable="true" RequireAimToUse="False" spritecolor="120,220,255,255" InventoryIconColor="120,220,255,255">
+  <Item name="" identifier="xe_linker" tags="smallitem,tool,xe_linker" category="Equipment,Electrical" maxstacksize="1" maxstacksizecharacterinventory="1" cargocontaineridentifier="metalcrate" Scale="0.5" impactsoundtag="impact_metal_light" isshootable="true" RequireAimToUse="False">
 
     <PreferredContainer primary="engcab" />
 
@@ -282,7 +81,7 @@
 
     </Deconstruct>
 
-    <Fabricate suitablefabricators="fabricator" requiredtime="10">
+    <Fabricate suitablefabricators="fabricator" requiredtime="5">
 
       <RequiredSkill identifier="electrical" level="20" />
 
@@ -302,9 +101,9 @@
 
     </Price>
 
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,0,64,64" origin="0.5,0.5" />
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="208,299,64,64" origin="0.5,0.5" />
 
-    <Sprite texture="Content/Items/Tools/tools.png" sourcerect="227,188,64,14" depth="0.55" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="498,367,64,24" depth="0.55" origin="0.5,0.5" />
 
     <Body width="60" height="14" density="25" />
 
@@ -318,11 +117,15 @@
 
   <!-- XE ME Drive (10-bay rack accepting xe_storage_cell) -->
 
-  <Item name="" identifier="xe_drive" tags="xe_drive,xe_node" category="Electrical,Machine" description="" scale="0.5" damagedbyexplosions="true" explosiondamagemultiplier="0.2" GrabWhenSelected="true" spritecolor="110,195,245,255">
+  <Item name="" identifier="xe_drive" tags="xe_drive,xe_node" category="Electrical,Machine" description="" scale="0.5" damagedbyexplosions="true" explosiondamagemultiplier="0.2" isshootable="true" GrabWhenSelected="true">
 
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,388,63,57" origin="0.5,0.5" />
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="4,299,64,64" origin="0.5,0.5" />
 
-    <Sprite texture="Content/Items/Electricity/signalcomp.png" sourcerect="604,0,118,159" depth="0.8" canflipx="false" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="248,4,118,159" depth="0.8" canflipx="false" origin="0.5,0.5" />
+
+    <BrokenSprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="4,4,118,159" depth="0.8" maxcondition="80" fadein="true" />
+
+    <BrokenSprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="126,4,118,159" depth="0.8" maxcondition="0" />
 
     <Body width="110" height="150" density="25" />
 
@@ -336,7 +139,7 @@
 
     </Deconstruct>
 
-    <Fabricate suitablefabricators="fabricator" requiredtime="22">
+    <Fabricate suitablefabricators="fabricator" requiredtime="11">
 
       <RequiredSkill identifier="electrical" level="40" />
 
@@ -372,7 +175,7 @@
 
     </ItemContainer>
 
-    <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand,LeftHand" msg="ItemMsgDetachWrench" MsgWhenDropped="ItemMsgPickupSelect" PickingTime="5.0" aimpos="65,-10" handle1="0,0" attachable="true" AllowInGameSpriteDepthEditing="true" aimable="true">
+    <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand,LeftHand" msg="ItemMsgDetachWrench" MsgWhenDropped="ItemMsgPickupSelect" PickingTime="5.0" aimpos="65,-10" handle1="0,0" attachable="true" AllowAttachInsideDoors="false" AllowInGameFlipping="true" AllowInGameSpriteDepthEditing="true" aimable="true" DisallowAttachingOverTags="xe_node,container,reactor,engine,command,fabricator,deconstructor,medicalfabricator,researchstation">
 
       <RequiredItem items="wrench,deattachtool" excludeditems="multitool" type="Equipped" />
 
@@ -408,7 +211,7 @@
 
   <!-- XE Virtual Storage Cells (1k / 4k / 16k / 64k) -->
 
-  <Item name="" identifier="xe_cell_1k" tags="smallitem,xe_storage_cell" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light" spritecolor="110,225,255,255" InventoryIconColor="110,225,255,255">
+  <Item name="" identifier="xe_cell_1k" tags="smallitem,xe_storage_cell" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light">
 
     <PreferredContainer primary="engcab" />
 
@@ -420,7 +223,7 @@
 
     </Deconstruct>
 
-    <Fabricate suitablefabricators="fabricator" requiredtime="12">
+    <Fabricate suitablefabricators="fabricator" requiredtime="6">
 
       <RequiredSkill identifier="electrical" level="25" />
 
@@ -444,9 +247,9 @@
 
     </Price>
 
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,900,63,54" origin="0.5,0.5" />
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="589,167,64,64" origin="0.5,0.5" />
 
-    <Sprite texture="Content/Items/Electricity/signalcomp.png" sourcerect="968,25,37,21" depth="0.55" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="188,367,44,28" depth="0.55" origin="0.5,0.5" />
 
     <Body width="34" height="20" density="15" />
 
@@ -458,7 +261,7 @@
 
 
 
-  <Item name="" identifier="xe_cell_4k" tags="smallitem,xe_storage_cell" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light" spritecolor="110,245,175,255" InventoryIconColor="110,245,175,255">
+  <Item name="" identifier="xe_cell_4k" tags="smallitem,xe_storage_cell" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light">
 
     <PreferredContainer primary="engcab" />
 
@@ -470,7 +273,7 @@
 
     </Deconstruct>
 
-    <Fabricate suitablefabricators="fabricator" requiredtime="18">
+    <Fabricate suitablefabricators="fabricator" requiredtime="9">
 
       <RequiredSkill identifier="electrical" level="35" />
 
@@ -494,9 +297,9 @@
 
     </Price>
 
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,900,63,54" origin="0.5,0.5" />
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="657,167,64,64" origin="0.5,0.5" />
 
-    <Sprite texture="Content/Items/Electricity/signalcomp.png" sourcerect="968,25,37,21" depth="0.55" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="236,367,44,28" depth="0.55" origin="0.5,0.5" />
 
     <Body width="34" height="20" density="15" />
 
@@ -508,7 +311,7 @@
 
 
 
-  <Item name="" identifier="xe_cell_16k" tags="smallitem,xe_storage_cell" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light" spritecolor="255,215,100,255" InventoryIconColor="255,215,100,255">
+  <Item name="" identifier="xe_cell_16k" tags="smallitem,xe_storage_cell" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light">
 
     <PreferredContainer primary="engcab" />
 
@@ -520,7 +323,7 @@
 
     </Deconstruct>
 
-    <Fabricate suitablefabricators="fabricator" requiredtime="24">
+    <Fabricate suitablefabricators="fabricator" requiredtime="12">
 
       <RequiredSkill identifier="electrical" level="45" />
 
@@ -542,9 +345,9 @@
 
     </Price>
 
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,900,63,54" origin="0.5,0.5" />
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="521,167,64,64" origin="0.5,0.5" />
 
-    <Sprite texture="Content/Items/Electricity/signalcomp.png" sourcerect="968,25,37,21" depth="0.55" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="140,367,44,28" depth="0.55" origin="0.5,0.5" />
 
     <Body width="34" height="20" density="15" />
 
@@ -556,7 +359,7 @@
 
 
 
-  <Item name="" identifier="xe_cell_64k" tags="smallitem,xe_storage_cell" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light" spritecolor="225,125,255,255" InventoryIconColor="225,125,255,255">
+  <Item name="" identifier="xe_cell_64k" tags="smallitem,xe_storage_cell" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light">
 
     <PreferredContainer primary="engcab" />
 
@@ -568,7 +371,7 @@
 
     </Deconstruct>
 
-    <Fabricate suitablefabricators="fabricator" requiredtime="30">
+    <Fabricate suitablefabricators="fabricator" requiredtime="15">
 
       <RequiredSkill identifier="electrical" level="55" />
 
@@ -588,9 +391,9 @@
 
     </Price>
 
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,900,63,54" origin="0.5,0.5" />
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="725,167,64,64" origin="0.5,0.5" />
 
-    <Sprite texture="Content/Items/Electricity/signalcomp.png" sourcerect="968,25,37,21" depth="0.55" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="284,367,44,28" depth="0.55" origin="0.5,0.5" />
 
     <Body width="34" height="20" density="15" />
 
@@ -604,7 +407,7 @@
 
   <!-- XE Armory Storage Cell (L2 stateful/nested equipment vault, up to 512 distinct equipment types) -->
 
-  <Item name="" identifier="xe_armory_cell" tags="smallitem,xe_storage_cell,xe_armory_cell" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light" spritecolor="255,145,95,255" InventoryIconColor="255,145,95,255">
+  <Item name="" identifier="xe_armory_cell" tags="smallitem,xe_storage_cell,xe_armory_cell" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light">
 
     <PreferredContainer primary="engcab" />
 
@@ -618,7 +421,7 @@
 
     </Deconstruct>
 
-    <Fabricate suitablefabricators="fabricator" requiredtime="20">
+    <Fabricate suitablefabricators="fabricator" requiredtime="10">
 
       <RequiredSkill identifier="electrical" level="40" />
 
@@ -642,9 +445,9 @@
 
     </Price>
 
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,900,63,54" origin="0.5,0.5" />
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="385,167,64,64" origin="0.5,0.5" />
 
-    <Sprite texture="Content/Items/Electricity/signalcomp.png" sourcerect="968,25,37,21" depth="0.55" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="92,367,44,28" depth="0.55" origin="0.5,0.5" />
 
     <Body width="34" height="20" density="15" />
 
@@ -655,14 +458,13 @@
   </Item>
 
   <!-- XE Alien Energy Storage Cells (charge persists natively via item.Condition) -->
-  <Item name="" identifier="xe_energy_cell_1" tags="smallitem,xe_storage_cell,xe_energy_cell" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light" spritecolor="90,255,220,255" InventoryIconColor="90,255,220,255">
+  <Item name="" identifier="xe_energy_cell_1" tags="smallitem,xe_storage_cell,xe_energy_cell" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light">
     <PreferredContainer primary="engcab" />
     <Deconstruct time="12">
-      <Item identifier="alienpowercell" />
+      <Item identifier="alienpowercell" copycondition="true" />
       <Item identifier="copper" />
-      <Item identifier="fpgacircuit" />
     </Deconstruct>
-    <Fabricate suitablefabricators="fabricator" requiredtime="22">
+    <Fabricate suitablefabricators="fabricator" requiredtime="11">
       <RequiredSkill identifier="electrical" level="42" />
       <RequiredItem identifier="alienpowercell" />
       <RequiredItem identifier="fpgacircuit" />
@@ -672,21 +474,21 @@
       <Price storeidentifier="merchantresearch" multiplier="1.15" />
       <Price storeidentifier="merchantengineering" multiplier="0.95" />
     </Price>
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,900,63,54" origin="0.5,0.5" />
-    <Sprite texture="Content/Items/Electricity/signalcomp.png" sourcerect="968,25,37,21" depth="0.55" origin="0.5,0.5" />
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="72,299,64,64" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="332,367,44,28" depth="0.55" origin="0.5,0.5" />
     <Body width="34" height="20" density="16" />
     <Holdable slots="Any,RightHand,LeftHand" aimpos="30,0" handle1="0,0" msg="ItemMsgPickUpSelect" />
     <XeEnergyCellComponent canbeselected="false" CapacityWMin="2500" MaxTransferWatts="1500" />
   </Item>
 
-  <Item name="" identifier="xe_energy_cell_2" tags="smallitem,xe_storage_cell,xe_energy_cell" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light" spritecolor="155,140,255,255" InventoryIconColor="155,140,255,255">
+  <Item name="" identifier="xe_energy_cell_2" tags="smallitem,xe_storage_cell,xe_energy_cell" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light">
     <PreferredContainer primary="engcab" />
     <Deconstruct time="16">
-      <Item identifier="alienpowercell" />
+      <Item identifier="alienpowercell" copycondition="true" />
       <Item identifier="fulgurium" />
       <Item identifier="fpgacircuit" />
     </Deconstruct>
-    <Fabricate suitablefabricators="fabricator" requiredtime="30">
+    <Fabricate suitablefabricators="fabricator" requiredtime="15">
       <RequiredSkill identifier="electrical" level="55" />
       <RequiredItem identifier="xe_energy_cell_1" />
       <RequiredItem identifier="alienpowercell" />
@@ -697,8 +499,8 @@
       <Price storeidentifier="merchantresearch" multiplier="1.1" />
       <Price storeidentifier="merchantengineering" multiplier="0.95" />
     </Price>
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,900,63,54" origin="0.5,0.5" />
-    <Sprite texture="Content/Items/Electricity/signalcomp.png" sourcerect="968,25,37,21" depth="0.55" origin="0.5,0.5" />
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="140,299,64,64" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="380,367,44,28" depth="0.55" origin="0.5,0.5" />
     <Body width="34" height="20" density="16" />
     <Holdable slots="Any,RightHand,LeftHand" aimpos="30,0" handle1="0,0" msg="ItemMsgPickUpSelect" />
     <XeEnergyCellComponent canbeselected="false" CapacityWMin="10000" MaxTransferWatts="4500" />
@@ -708,15 +510,15 @@
 
   <!-- XE Compact Auto-Assembler (non-manual network-only crafter, 0 XP, Q0 quality, 150W active) -->
 
-  <Item name="" identifier="xe_auto_assembler" tags="smallitem,xe_auto_assembler,xe_node" category="Electrical,Machine" description="" scale="0.4" damagedbyexplosions="true" explosiondamagemultiplier="0.2" GrabWhenSelected="true" spritecolor="125,220,205,255">
+  <Item name="" identifier="xe_auto_assembler" tags="smallitem,xe_auto_assembler,xe_node" category="Electrical,Machine" description="" scale="0.4" damagedbyexplosions="true" explosiondamagemultiplier="0.2" isshootable="true" GrabWhenSelected="true">
 
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,388,63,57" origin="0.5,0.5" />
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="453,167,64,64" origin="0.5,0.5" />
 
-    <Sprite texture="Content/Items/Electricity/PowerDistributor.png" sourcerect="0,0,112,128" depth="0.8" canflipx="false" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="120,167,112,128" depth="0.8" canflipx="false" origin="0.5,0.5" />
 
-    <BrokenSprite texture="Content/Items/Electricity/PowerDistributor.png" sourcerect="128,0,112,128" depth="0.8" maxcondition="80" fadein="true" />
+    <BrokenSprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="814,4,112,128" depth="0.8" maxcondition="80" fadein="true" />
 
-    <BrokenSprite texture="Content/Items/Electricity/PowerDistributor.png" sourcerect="128,128,112,128" depth="0.8" maxcondition="0" />
+    <BrokenSprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="4,167,112,128" depth="0.8" maxcondition="0" />
 
     <Body width="88" height="100" density="22" />
 
@@ -732,7 +534,7 @@
 
     </Deconstruct>
 
-    <Fabricate suitablefabricators="fabricator" requiredtime="25">
+    <Fabricate suitablefabricators="fabricator" requiredtime="12">
 
       <RequiredSkill identifier="electrical" level="45" />
 
@@ -766,7 +568,7 @@
 
     <ItemContainer capacity="6" slotsperrow="6" canbeselected="false" hideitems="true" drawinventory="false" />
 
-    <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand,LeftHand" msg="ItemMsgDetachWrench" MsgWhenDropped="ItemMsgPickupSelect" PickingTime="5.0" aimpos="65,-10" handle1="0,0" attachable="true" AllowInGameSpriteDepthEditing="true" aimable="true">
+    <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand,LeftHand" msg="ItemMsgDetachWrench" MsgWhenDropped="ItemMsgPickupSelect" PickingTime="5.0" aimpos="65,-10" handle1="0,0" attachable="true" AllowAttachInsideDoors="false" AllowInGameFlipping="true" AllowInGameSpriteDepthEditing="true" aimable="true" DisallowAttachingOverTags="xe_node,container,reactor,engine,command,fabricator,deconstructor,medicalfabricator,researchstation">
 
       <RequiredItem items="wrench,deattachtool" excludeditems="multitool" type="Equipped" />
 
@@ -800,357 +602,136 @@
 
 
 
-  <!-- XE Logistics Controller Mk.II (32 bandwidth, 200W) -->
+  <!-- XE Pluggable Core & Expansion Modules (slotted directly inside xe_terminal Host Bay) -->
 
-  <Item name="" identifier="xe_controller_2" tags="xe_controller,xe_node" category="Electrical,Machine" description="" scale="0.5" damagedbyexplosions="true" explosiondamagemultiplier="0.2" GrabWhenSelected="true" spritecolor="145,235,165,255">
-
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,388,63,57" origin="0.5,0.5" />
-
-    <Sprite texture="Content/Items/Electricity/PowerDistributor.png" sourcerect="0,0,112,128" depth="0.8" canflipx="false" origin="0.5,0.5" />
-
-    <BrokenSprite texture="Content/Items/Electricity/PowerDistributor.png" sourcerect="128,0,112,128" depth="0.8" maxcondition="80" fadein="true" />
-
-    <BrokenSprite texture="Content/Items/Electricity/PowerDistributor.png" sourcerect="128,128,112,128" depth="0.8" maxcondition="0" />
-
-    <Body width="100" height="115" density="25" />
-
-    <Deconstruct time="18">
-
-      <Item identifier="steel" />
-
+  <Item name="" identifier="xe_core_module_2" tags="smallitem,xe_core_module" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light" isshootable="true">
+    <PreferredContainer primary="engcab" />
+    <Deconstruct time="10">
       <Item identifier="fpgacircuit" amount="2" />
-
       <Item identifier="titaniumaluminiumalloy" />
-
     </Deconstruct>
-
-    <Fabricate suitablefabricators="fabricator" requiredtime="30">
-
-      <RequiredSkill identifier="electrical" level="55" />
-
-      <RequiredItem identifier="xe_controller_1" />
-
-      <RequiredItem identifier="fpgacircuit" amount="2" />
-
-      <RequiredItem identifier="titaniumaluminiumalloy" amount="2" />
-
-    </Fabricate>
-
-    <Price baseprice="850" minleveldifficulty="20">
-
-      <Price storeidentifier="merchantcity" multiplier="0.95" />
-
-      <Price storeidentifier="merchantresearch" multiplier="1.15" />
-
-      <Price storeidentifier="merchantengineering" multiplier="0.9" />
-
-    </Price>
-
-    <XeControllerComponent powerconsumption="180" minvoltage="0.5" IsOn="true" canbeselected="false" MaxBandwidth="32" MaxWirelessWatts="8000" AutoCoupleRadius="140" ReserveRatio="0.15" ChargeRateLimitRatio="1.0" />
-
-    <ItemContainer capacity="1" maxstacksize="1" slotsperrow="1" canbeselected="true" hideitems="true" msg="ItemMsgInteractSelect">
-
-      <GuiFrame relativesize="0.16,0.16" minsize="170,150" anchor="Center" style="ItemUI" />
-
-      <Containable items="mobilebattery" />
-
-    </ItemContainer>
-
-    <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand,LeftHand" msg="ItemMsgDetachWrench" MsgWhenDropped="ItemMsgPickupSelect" PickingTime="5.0" aimpos="65,-10" handle1="0,0" attachable="true" AllowInGameSpriteDepthEditing="true" aimable="true">
-
-      <RequiredItem items="wrench,deattachtool" excludeditems="multitool" type="Equipped" />
-
-    </Holdable>
-
-    <ConnectionPanel selectkey="Action" canbeselected="true" msg="ItemMsgRewireScrewdriver" hudpriority="10">
-
-      <GuiFrame relativesize="0.2,0.32" minsize="400,350" maxsize="480,420" anchor="Center" style="ConnectionPanel" />
-
-      <RequiredItem identifier="screwdriver" type="Equipped" />
-
-      <input name="power_in" displayname="connection.powerin" />
-
-      <output name="power_out" displayname="connection.powerout" />
-
-      <output name="xe_data_1" displayname="connection.xedata" maxwires="8" />
-
-      <output name="xe_data_2" displayname="connection.xedata" maxwires="8" />
-
-    </ConnectionPanel>
-
-    <Repairable selectkey="Action" header="electricalrepairsheader" deteriorationspeed="0.05" mindeteriorationdelay="180" maxdeteriorationdelay="720" mindeteriorationcondition="0" RepairThreshold="80" fixDurationHighSkill="5" fixDurationLowSkill="20" msg="ItemMsgRepairScrewdriver" hudpriority="10">
-
-      <GuiFrame relativesize="0.2,0.16" minsize="400,180" maxsize="480,280" anchor="Center" relativeoffset="0.0,0.27" style="ItemUI" />
-
+    <Fabricate suitablefabricators="fabricator" requiredtime="12">
       <RequiredSkill identifier="electrical" level="50" />
-
-      <RequiredItem items="screwdriver" type="Equipped" />
-
-    </Repairable>
-
-  </Item>
-
-
-
-  <!-- XE Logistics Controller Mk.III (64 bandwidth, 300W) -->
-
-  <Item name="" identifier="xe_controller_3" tags="xe_controller,xe_node" category="Electrical,Machine" description="" scale="0.5" damagedbyexplosions="true" explosiondamagemultiplier="0.2" GrabWhenSelected="true" spritecolor="205,155,255,255">
-
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,388,63,57" origin="0.5,0.5" />
-
-    <Sprite texture="Content/Items/Electricity/PowerDistributor.png" sourcerect="0,0,112,128" depth="0.8" canflipx="false" origin="0.5,0.5" />
-
-    <BrokenSprite texture="Content/Items/Electricity/PowerDistributor.png" sourcerect="128,0,112,128" depth="0.8" maxcondition="80" fadein="true" />
-
-    <BrokenSprite texture="Content/Items/Electricity/PowerDistributor.png" sourcerect="128,128,112,128" depth="0.8" maxcondition="0" />
-
-    <Body width="100" height="115" density="25" />
-
-    <Deconstruct time="22">
-
-      <Item identifier="steel" />
-
-      <Item identifier="fpgacircuit" amount="3" />
-
-      <Item identifier="fulgurium" />
-
-    </Deconstruct>
-
-    <Fabricate suitablefabricators="fabricator" requiredtime="36">
-
-      <RequiredSkill identifier="electrical" level="65" />
-
-      <RequiredItem identifier="xe_controller_2" />
-
-      <RequiredItem identifier="fpgacircuit" amount="3" />
-
-      <RequiredItem identifier="fulgurium" amount="2" />
-
-    </Fabricate>
-
-    <Price baseprice="1650" minleveldifficulty="35">
-
-      <Price storeidentifier="merchantresearch" multiplier="1.1" />
-
-      <Price storeidentifier="merchantengineering" multiplier="0.95" />
-
-    </Price>
-
-    <XeControllerComponent powerconsumption="250" minvoltage="0.5" IsOn="true" canbeselected="false" MaxBandwidth="64" MaxWirelessWatts="20000" AutoCoupleRadius="140" ReserveRatio="0.15" ChargeRateLimitRatio="1.0" />
-
-    <ItemContainer capacity="1" maxstacksize="1" slotsperrow="1" canbeselected="true" hideitems="true" msg="ItemMsgInteractSelect">
-
-      <GuiFrame relativesize="0.16,0.16" minsize="170,150" anchor="Center" style="ItemUI" />
-
-      <Containable items="mobilebattery" />
-
-    </ItemContainer>
-
-    <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand,LeftHand" msg="ItemMsgDetachWrench" MsgWhenDropped="ItemMsgPickupSelect" PickingTime="5.0" aimpos="65,-10" handle1="0,0" attachable="true" AllowInGameSpriteDepthEditing="true" aimable="true">
-
-      <RequiredItem items="wrench,deattachtool" excludeditems="multitool" type="Equipped" />
-
-    </Holdable>
-
-    <ConnectionPanel selectkey="Action" canbeselected="true" msg="ItemMsgRewireScrewdriver" hudpriority="10">
-
-      <GuiFrame relativesize="0.2,0.32" minsize="400,350" maxsize="480,420" anchor="Center" style="ConnectionPanel" />
-
-      <RequiredItem identifier="screwdriver" type="Equipped" />
-
-      <input name="power_in" displayname="connection.powerin" />
-
-      <output name="power_out" displayname="connection.powerout" />
-
-      <output name="xe_data_1" displayname="connection.xedata" maxwires="8" />
-
-      <output name="xe_data_2" displayname="connection.xedata" maxwires="8" />
-
-    </ConnectionPanel>
-
-    <Repairable selectkey="Action" header="electricalrepairsheader" deteriorationspeed="0.05" mindeteriorationdelay="180" maxdeteriorationdelay="720" mindeteriorationcondition="0" RepairThreshold="80" fixDurationHighSkill="5" fixDurationLowSkill="20" msg="ItemMsgRepairScrewdriver" hudpriority="10">
-
-      <GuiFrame relativesize="0.2,0.16" minsize="400,180" maxsize="480,280" anchor="Center" relativeoffset="0.0,0.27" style="ItemUI" />
-
-      <RequiredSkill identifier="electrical" level="60" />
-
-      <RequiredItem items="screwdriver" type="Equipped" />
-
-    </Repairable>
-
-  </Item>
-
-
-
-  <!-- XE Wireless Access Point (2500px range, 80W) -->
-
-  <Item name="" identifier="xe_wireless_ap" tags="smallitem,xe_wireless_ap,xe_node" category="Electrical,Machine" description="" scale="0.45" damagedbyexplosions="true" explosiondamagemultiplier="0.2" GrabWhenSelected="true" spritecolor="115,215,255,255">
-
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="384,388,64,57" origin="0.5,0.5" />
-
-    <Sprite texture="Content/Items/Electricity/signalcomp.png" sourcerect="192,256,64,64" depth="0.8" canflipx="false" origin="0.5,0.5" />
-
-    <Body width="56" height="56" density="18" />
-
-    <Deconstruct time="12">
-
-      <Item identifier="copper" />
-
-      <Item identifier="fpgacircuit" />
-
-    </Deconstruct>
-
-    <Fabricate suitablefabricators="fabricator" requiredtime="20">
-
-      <RequiredSkill identifier="electrical" level="45" />
-
+      <RequiredItem identifier="fpgacircuit" amount="2" />
+      <RequiredItem identifier="titaniumaluminiumalloy" amount="2" />
       <RequiredItem identifier="steel" />
-
-      <RequiredItem identifier="fpgacircuit" amount="2" />
-
-      <RequiredItem identifier="wificomponent" />
-
-      <RequiredItem identifier="copper" amount="2" />
-
     </Fabricate>
-
-    <Price baseprice="420" minleveldifficulty="10">
-
-      <Price storeidentifier="merchantoutpost" />
-
-      <Price storeidentifier="merchantcity" multiplier="0.9" />
-
+    <Price baseprice="520" minleveldifficulty="20">
+      <Price storeidentifier="merchantcity" multiplier="0.95" />
       <Price storeidentifier="merchantresearch" multiplier="1.15" />
-
       <Price storeidentifier="merchantengineering" multiplier="0.9" />
-
     </Price>
-
-    <Powered powerconsumption="80" minvoltage="0.5" IsOn="true" canbeselected="false" />
-
-    <XeWirelessAccessPointComponent canbeselected="false" WirelessRange="2500" />
-
-    <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand,LeftHand" msg="ItemMsgDetachWrench" MsgWhenDropped="ItemMsgPickupSelect" PickingTime="5.0" aimpos="65,-10" handle1="0,0" attachable="true" AllowInGameSpriteDepthEditing="true" aimable="true">
-
-      <RequiredItem items="wrench,deattachtool" excludeditems="multitool" type="Equipped" />
-
-    </Holdable>
-
-    <ConnectionPanel selectkey="Action" canbeselected="true" msg="ItemMsgRewireScrewdriver" hudpriority="10">
-
-      <GuiFrame relativesize="0.2,0.32" minsize="400,350" maxsize="480,420" anchor="Center" style="ConnectionPanel" />
-
-      <RequiredItem identifier="screwdriver" type="Equipped" />
-
-      <input name="power_in" displayname="connection.powerin" />
-
-      <input name="xe_data_in" displayname="connection.xedatain" maxwires="4" />
-
-      <output name="xe_data_out" displayname="connection.xedataout" maxwires="4" />
-
-    </ConnectionPanel>
-
-    <Repairable selectkey="Action" header="electricalrepairsheader" deteriorationspeed="0.05" mindeteriorationdelay="180" maxdeteriorationdelay="720" mindeteriorationcondition="0" RepairThreshold="80" fixDurationHighSkill="5" fixDurationLowSkill="20" msg="ItemMsgRepairScrewdriver" hudpriority="10">
-
-      <GuiFrame relativesize="0.2,0.16" minsize="400,180" maxsize="480,280" anchor="Center" relativeoffset="0.0,0.27" style="ItemUI" />
-
-      <RequiredSkill identifier="electrical" level="40" />
-
-      <RequiredItem items="screwdriver" type="Equipped" />
-
-    </Repairable>
-
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="793,167,64,64" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="871,299,40,34" depth="0.55" origin="0.5,0.5" />
+    <Body width="34" height="20" density="15" />
+    <Holdable slots="Any,RightHand,LeftHand" aimpos="30,0" handle1="0,0" msg="ItemMsgPickUpSelect" />
   </Item>
 
-
-
-  <!-- XE Wireless Bridge (Channel 1-99, 3000px range, 50W) -->
-
-  <Item name="" identifier="xe_wireless_bridge" tags="smallitem,xe_wireless_bridge,xe_node" category="Electrical,Machine" description="" scale="0.45" damagedbyexplosions="true" explosiondamagemultiplier="0.2" GrabWhenSelected="true" spritecolor="255,205,120,255">
-
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,388,63,57" origin="0.5,0.5" />
-
-    <Sprite texture="Content/Items/Electricity/signalcomp.png" sourcerect="192,256,64,64" depth="0.8" canflipx="false" origin="0.5,0.5" />
-
-    <Body width="56" height="56" density="18" />
-
-    <Deconstruct time="12">
-
-      <Item identifier="copper" />
-
-      <Item identifier="fpgacircuit" />
-
+  <Item name="" identifier="xe_core_module_3" tags="smallitem,xe_core_module" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light" isshootable="true">
+    <PreferredContainer primary="engcab" />
+    <Deconstruct time="14">
+      <Item identifier="fpgacircuit" amount="3" />
+      <Item identifier="fulgurium" />
     </Deconstruct>
-
-    <Fabricate suitablefabricators="fabricator" requiredtime="20">
-
-      <RequiredSkill identifier="electrical" level="45" />
-
-      <RequiredItem identifier="fpgacircuit" amount="2" />
-
-      <RequiredItem identifier="wificomponent" />
-
-      <RequiredItem identifier="titaniumaluminiumalloy" />
-
+    <Fabricate suitablefabricators="fabricator" requiredtime="15">
+      <RequiredSkill identifier="electrical" level="65" />
+      <RequiredItem identifier="xe_core_module_2" />
+      <RequiredItem identifier="fpgacircuit" amount="3" />
+      <RequiredItem identifier="fulgurium" amount="2" />
     </Fabricate>
-
-    <Price baseprice="380" minleveldifficulty="12">
-
-      <Price storeidentifier="merchantcity" multiplier="0.95" />
-
-      <Price storeidentifier="merchantresearch" multiplier="1.15" />
-
-      <Price storeidentifier="merchantengineering" multiplier="0.9" />
-
+    <Price baseprice="1150" minleveldifficulty="35">
+      <Price storeidentifier="merchantresearch" multiplier="1.1" />
+      <Price storeidentifier="merchantengineering" multiplier="0.95" />
     </Price>
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="861,167,64,64" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="915,299,40,34" depth="0.55" origin="0.5,0.5" />
+    <Body width="34" height="20" density="15" />
+    <Holdable slots="Any,RightHand,LeftHand" aimpos="30,0" handle1="0,0" msg="ItemMsgPickUpSelect" />
+  </Item>
 
-    <Powered powerconsumption="50" minvoltage="0.5" IsOn="true" canbeselected="false" />
-
-    <XeWirelessBridgeComponent canbeselected="false" Channel="1" BridgeRange="3000" />
-
-    <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand,LeftHand" msg="ItemMsgDetachWrench" MsgWhenDropped="ItemMsgPickupSelect" PickingTime="5.0" aimpos="65,-10" handle1="0,0" attachable="true" AllowInGameSpriteDepthEditing="true" aimable="true">
-
-      <RequiredItem items="wrench,deattachtool" excludeditems="multitool" type="Equipped" />
-
-    </Holdable>
-
-    <ConnectionPanel selectkey="Action" canbeselected="true" msg="ItemMsgRewireScrewdriver" hudpriority="10">
-
-      <GuiFrame relativesize="0.2,0.32" minsize="400,350" maxsize="480,420" anchor="Center" style="ConnectionPanel" />
-
-      <RequiredItem identifier="screwdriver" type="Equipped" />
-
-      <input name="power_in" displayname="connection.powerin" />
-
-      <input name="xe_data_in" displayname="connection.xedatain" maxwires="4" />
-
-      <output name="xe_data_out" displayname="connection.xedataout" maxwires="4" />
-
-    </ConnectionPanel>
-
-    <Repairable selectkey="Action" header="electricalrepairsheader" deteriorationspeed="0.05" mindeteriorationdelay="180" maxdeteriorationdelay="720" mindeteriorationcondition="0" RepairThreshold="80" fixDurationHighSkill="5" fixDurationLowSkill="20" msg="ItemMsgRepairScrewdriver" hudpriority="10">
-
-      <GuiFrame relativesize="0.2,0.16" minsize="400,180" maxsize="480,280" anchor="Center" relativeoffset="0.0,0.27" style="ItemUI" />
-
+  <Item name="" identifier="xe_module_wireless_power" tags="smallitem,xe_expansion_module" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light" isshootable="true">
+    <PreferredContainer primary="engcab" />
+    <Deconstruct time="10">
+      <Item identifier="fpgacircuit" />
+      <Item identifier="copper" />
+    </Deconstruct>
+    <Fabricate suitablefabricators="fabricator" requiredtime="10">
       <RequiredSkill identifier="electrical" level="40" />
+      <RequiredItem identifier="fpgacircuit" amount="2" />
+      <RequiredItem identifier="wificomponent" />
+      <RequiredItem identifier="copper" amount="2" />
+      <RequiredItem identifier="steel" />
+    </Fabricate>
+    <Price baseprice="420" minleveldifficulty="10">
+      <Price storeidentifier="merchantoutpost" />
+      <Price storeidentifier="merchantcity" multiplier="0.9" />
+      <Price storeidentifier="merchantresearch" multiplier="1.15" />
+      <Price storeidentifier="merchantengineering" multiplier="0.9" />
+    </Price>
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="412,299,64,64" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="48,367,40,34" depth="0.55" origin="0.5,0.5" />
+    <Body width="34" height="20" density="15" />
+    <Holdable slots="Any,RightHand,LeftHand" aimpos="30,0" handle1="0,0" msg="ItemMsgPickUpSelect" />
+  </Item>
 
-      <RequiredItem items="screwdriver" type="Equipped" />
+  <Item name="" identifier="xe_module_wireless_ap" tags="smallitem,xe_expansion_module" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light" isshootable="true">
+    <PreferredContainer primary="engcab" />
+    <Deconstruct time="8">
+      <Item identifier="copper" />
+      <Item identifier="fpgacircuit" />
+    </Deconstruct>
+    <Fabricate suitablefabricators="fabricator" requiredtime="8">
+      <RequiredSkill identifier="electrical" level="35" />
+      <RequiredItem identifier="fpgacircuit" />
+      <RequiredItem identifier="wificomponent" />
+      <RequiredItem identifier="copper" amount="2" />
+    </Fabricate>
+    <Price baseprice="320" minleveldifficulty="8">
+      <Price storeidentifier="merchantoutpost" />
+      <Price storeidentifier="merchantcity" multiplier="0.9" />
+      <Price storeidentifier="merchantresearch" multiplier="1.15" />
+      <Price storeidentifier="merchantengineering" multiplier="0.9" />
+    </Price>
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="276,299,64,64" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="959,299,40,34" depth="0.55" origin="0.5,0.5" />
+    <Body width="34" height="20" density="15" />
+    <Holdable slots="Any,RightHand,LeftHand" aimpos="30,0" handle1="0,0" msg="ItemMsgPickUpSelect" />
+  </Item>
 
-    </Repairable>
-
+  <Item name="" identifier="xe_module_wireless_bridge" tags="smallitem,xe_expansion_module" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light" isshootable="true">
+    <PreferredContainer primary="engcab" />
+    <Deconstruct time="10">
+      <Item identifier="copper" />
+      <Item identifier="fpgacircuit" />
+    </Deconstruct>
+    <Fabricate suitablefabricators="fabricator" requiredtime="10">
+      <RequiredSkill identifier="electrical" level="45" />
+      <RequiredItem identifier="fpgacircuit" amount="2" />
+      <RequiredItem identifier="wificomponent" />
+      <RequiredItem identifier="titaniumaluminiumalloy" />
+    </Fabricate>
+    <Price baseprice="360" minleveldifficulty="12">
+      <Price storeidentifier="merchantcity" multiplier="0.95" />
+      <Price storeidentifier="merchantresearch" multiplier="1.15" />
+      <Price storeidentifier="merchantengineering" multiplier="0.9" />
+    </Price>
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="344,299,64,64" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="4,367,40,34" depth="0.55" origin="0.5,0.5" />
+    <Body width="34" height="20" density="15" />
+    <Holdable slots="Any,RightHand,LeftHand" aimpos="30,0" handle1="0,0" msg="ItemMsgPickUpSelect" />
   </Item>
 
 
 
   <!-- XE Handheld Wireless Logistics Terminal -->
 
-  <Item name="" identifier="xe_wireless_terminal" tags="smallitem,xe_wireless_terminal" category="Equipment,Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" cargocontaineridentifier="metalcrate" scale="0.3" impactsoundtag="impact_metal_light" isshootable="true" spritecolor="145,230,255,255" InventoryIconColor="145,230,255,255">
+  <Item name="" identifier="xe_wireless_terminal" tags="smallitem,xe_wireless_terminal" category="Equipment,Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" cargocontaineridentifier="metalcrate" scale="0.3" impactsoundtag="impact_metal_light" isshootable="true">
 
     <PreferredContainer primary="engcab" />
 
     <Deconstruct time="15">
 
-      <Item identifier="plastic" />
+      <Item identifier="tin" />
 
       <Item identifier="copper" />
 
@@ -1158,7 +739,7 @@
 
     </Deconstruct>
 
-    <Fabricate suitablefabricators="fabricator" requiredtime="24">
+    <Fabricate suitablefabricators="fabricator" requiredtime="12">
 
       <RequiredSkill identifier="electrical" level="45" />
 
@@ -1170,7 +751,7 @@
 
     </Fabricate>
 
-    <Price baseprice="480" minleveldifficulty="10">
+    <Price baseprice="560" minleveldifficulty="10">
 
       <Price storeidentifier="merchantoutpost" />
 
@@ -1182,9 +763,9 @@
 
     </Price>
 
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas2.png" sourcerect="323,193,60,61" origin="0.5,0.5" />
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="684,299,64,64" origin="0.5,0.5" />
 
-    <Sprite texture="Content/Items/Electricity/signalcomp.png" sourcerect="149,371,69,93" depth="0.55" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="236,167,69,93" depth="0.55" origin="0.5,0.5" />
 
     <Body width="60" height="90" density="15" />
 
@@ -1200,95 +781,15 @@
 
 
 
-  <!-- XE Level Emitter -->
-
-  <Item name="" identifier="xe_level_emitter" tags="smallitem,xe_level_emitter,xe_node" category="Electrical" description="" scale="0.45" impactsoundtag="impact_metal_light" isshootable="true" GrabWhenSelected="true" spritecolor="155,255,190,255">
-
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,388,63,57" origin="0.5,0.5" />
-
-    <Sprite texture="Content/Items/Electricity/signalcomp.png" depth="0.8" sourcerect="192,160,32,32" origin="0.5,0.5" canflipx="false" />
-
-    <Body width="31" height="28" density="15" />
-
-    <Deconstruct time="8">
-
-      <Item identifier="fpgacircuit" />
-
-    </Deconstruct>
-
-    <Fabricate suitablefabricators="fabricator" requiredtime="10">
-
-      <RequiredSkill identifier="electrical" level="30" />
-
-      <RequiredItem identifier="fpgacircuit" />
-
-      <RequiredItem identifier="copper" />
-
-    </Fabricate>
-
-    <Price baseprice="160" minleveldifficulty="5">
-
-      <Price storeidentifier="merchantoutpost" />
-
-      <Price storeidentifier="merchantcity" multiplier="0.9" />
-
-      <Price storeidentifier="merchantresearch" multiplier="1.15" />
-
-      <Price storeidentifier="merchantengineering" multiplier="0.9" />
-
-    </Price>
-
-    <Powered powerconsumption="10" minvoltage="0.5" IsOn="true" canbeselected="false" />
-
-    <XeLevelEmitterComponent canbeselected="true" msg="ItemMsgInteractSelect">
-
-      <GuiFrame relativesize="0.30,0.38" minsize="420,330" anchor="Center" style="ItemUI" />
-
-    </XeLevelEmitterComponent>
-
-    <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand,LeftHand" msg="ItemMsgDetachWrench" MsgWhenDropped="ItemMsgPickupSelect" PickingTime="5.0" aimpos="65,-10" handle1="0,0" attachable="true" AllowInGameSpriteDepthEditing="true" aimable="true">
-
-      <RequiredItem items="wrench,deattachtool" excludeditems="multitool" type="Equipped" />
-
-    </Holdable>
-
-    <ConnectionPanel selectkey="Action" canbeselected="true" msg="ItemMsgRewireScrewdriver" hudpriority="10">
-
-      <GuiFrame relativesize="0.2,0.32" minsize="400,350" maxsize="480,420" anchor="Center" style="ConnectionPanel" />
-
-      <RequiredItem identifier="screwdriver" type="Equipped" />
-
-      <input name="power_in" displayname="connection.powerin" />
-
-      <input name="xe_data_in" displayname="connection.xedatain" maxwires="4" />
-
-      <output name="signal_out" displayname="connection.signalout" maxwires="4" />
-
-    </ConnectionPanel>
-
-    <Repairable selectkey="Action" header="electricalrepairsheader" deteriorationspeed="0.05" mindeteriorationdelay="180" maxdeteriorationdelay="720" mindeteriorationcondition="0" RepairThreshold="80" fixDurationHighSkill="5" fixDurationLowSkill="20" msg="ItemMsgRepairScrewdriver" hudpriority="10">
-
-      <GuiFrame relativesize="0.2,0.16" minsize="400,180" maxsize="480,280" anchor="Center" relativeoffset="0.0,0.27" style="ItemUI" />
-
-      <RequiredSkill identifier="electrical" level="30" />
-
-      <RequiredItem items="screwdriver" type="Equipped" />
-
-    </Repairable>
-
-  </Item>
-
-
-
   <!-- XE Modular Wall Display Panel -->
 
-  <Item name="" identifier="xe_display_panel" tags="smallitem,xe_display_panel,xe_node" category="Electrical" description="" scale="1.10" impactsoundtag="impact_metal_light" isshootable="true" GrabWhenSelected="true" AllowRotatingInEditor="false" spritecolor="110,205,235,255">
+  <Item name="" identifier="xe_display_panel" tags="smallitem,xe_display_panel,xe_node" category="Electrical" description="" scale="1.0" impactsoundtag="impact_metal_light" isshootable="true" GrabWhenSelected="true" AllowRotatingInEditor="false">
 
-    <InventoryIcon texture="Content/Items/Labels/labels.png" sourcerect="0,0,126,48" origin="0.5,0.5" />
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="929,167,64,64" origin="0.5,0.5" />
 
-    <Sprite texture="Content/Items/Labels/labels.png" depth="0.82" sourcerect="0,0,126,48" origin="0.5,0.5" canflipx="false" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" depth="0.82" sourcerect="309,167,72,72" origin="0.5,0.5" canflipx="false" />
 
-    <Body width="120" height="44" density="18" />
+    <Body width="68" height="68" density="18" />
 
     <Deconstruct time="10">
 
@@ -1298,7 +799,7 @@
 
     </Deconstruct>
 
-    <Fabricate suitablefabricators="fabricator" requiredtime="15">
+    <Fabricate suitablefabricators="fabricator" requiredtime="8">
 
       <RequiredSkill identifier="electrical" level="35" />
 
@@ -1324,13 +825,13 @@
 
     <Powered powerconsumption="15" minvoltage="0.5" IsOn="true" canbeselected="false" />
 
-    <XeDisplayPanelComponent canbeselected="true" msg="ItemMsgInteractSelect">
+    <XeDisplayPanelComponent selectkey="Use" canbeselected="true" msg="xe.display.interact.edit">
 
       <GuiFrame relativesize="0.74,0.80" minsize="820,540" maxsize="1240,820" anchor="Center" style="ItemUI" />
 
     </XeDisplayPanelComponent>
 
-    <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand,LeftHand" msg="ItemMsgDetachWrench" MsgWhenDropped="ItemMsgPickupSelect" PickingTime="4.0" aimpos="65,-10" handle1="0,0" attachable="true" AllowInGameSpriteDepthEditing="true" aimable="true">
+    <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand,LeftHand" msg="ItemMsgDetachWrench" MsgWhenDropped="ItemMsgPickupSelect" PickingTime="4.0" aimpos="65,-10" handle1="0,0" attachable="true" AllowAttachInsideDoors="false" AllowInGameSpriteDepthEditing="true" aimable="true" DisallowAttachingOverTags="xe_controller,xe_terminal,xe_drive,xe_auto_assembler,container,reactor,engine,command,fabricator,deconstructor,medicalfabricator,researchstation">
 
       <RequiredItem items="wrench,deattachtool" excludeditems="multitool" type="Equipped" />
 
@@ -1367,15 +868,15 @@
   </Item>
 
   <!-- XE Structural Relocator Tool (Stage D2: Pack empty/unwired vanilla cabinets & junction boxes) -->
-  <Item name="" identifier="xe_relocator" tags="smallitem,xe_relocator" category="Equipment,Electrical" description="" scale="0.45" damagedbyexplosions="false" isshootable="true" RequireAimToUse="False" spritecolor="90,230,255,255">
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="896,256,64,64" origin="0.5,0.5" />
-    <Sprite texture="Content/Items/Tools/tools.png" sourcerect="201,46,66,18" depth="0.55" origin="0.5,0.5" />
+  <Item name="" identifier="xe_relocator" tags="smallitem,xe_relocator" category="Equipment,Electrical" description="" scale="0.45" damagedbyexplosions="false" isshootable="true" RequireAimToUse="False">
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="548,299,64,64" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="428,367,66,26" depth="0.55" origin="0.5,0.5" />
     <Body width="62" height="16" density="18" />
     <Deconstruct time="6">
       <Item identifier="steel" />
       <Item identifier="copper" />
     </Deconstruct>
-    <Fabricate suitablefabricators="fabricator" requiredtime="12">
+    <Fabricate suitablefabricators="fabricator" requiredtime="6">
       <RequiredSkill identifier="electrical" level="25" />
       <RequiredItem identifier="wrench" />
       <RequiredItem identifier="fpgacircuit" />
@@ -1390,13 +891,10 @@
   </Item>
 
   <!-- XE Packed Fixture Crate (Stage D2: Carries serialized vanilla cabinet / junction box metadata) -->
-  <Item name="" identifier="xe_packed_fixture" tags="crate,xe_packed_fixture" category="Equipment,Misc" description="" scale="0.45" damagedbyexplosions="false" isshootable="true" RequireAimToUse="True" spritecolor="110,225,255,255" impactsoundtag="impact_metal_heavy">
-    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="64,640,128,128" origin="0.5,0.5" />
-    <Sprite texture="Content/Items/Containers/crates.png" sourcerect="0,0,115,62" depth="0.54" origin="0.5,0.5" />
+  <Item name="" identifier="xe_packed_fixture" tags="crate,xe_packed_fixture" category="Equipment,Misc" description="" scale="0.45" damagedbyexplosions="false" isshootable="true" RequireAimToUse="True" impactsoundtag="impact_metal_heavy">
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="480,299,64,64" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="752,299,115,62" depth="0.54" origin="0.5,0.5" />
     <Body width="110" height="58" density="22" />
-    <Deconstruct time="4">
-      <Item identifier="steel" amount="2" />
-    </Deconstruct>
     <Holdable slots="RightHand+LeftHand" holdpos="45,-25" aimpos="65,-10" handle1="-25,10" handle2="25,10" aimable="true" msg="ItemMsgPickUpSelect" />
     <XePackedFixtureComponent canbeselected="false" />
   </Item>

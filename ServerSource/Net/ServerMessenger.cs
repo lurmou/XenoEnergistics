@@ -17,6 +17,21 @@ namespace XenoEnergistics.Net
     /// </summary>
     public static class ServerMessenger
     {
+        private sealed class HudSubEntry
+        {
+            public string WatchedCsv = string.Empty;
+            public readonly List<string> Items = new();
+            public string LastJson = string.Empty;
+            public double LastSentTime;
+        }
+
+        private static readonly Dictionary<ushort, (string Json, double LastSentTime)> LastDisplayTelemetryByMaster = new();
+        private static readonly Dictionary<ulong, HudSubEntry> HudSubscribers = new();
+        private static readonly HashSet<ushort> ActiveDisplayMasterIdsBuffer = new();
+        private static readonly List<ushort> PruneMasterIdsBuffer = new();
+        private static readonly Dictionary<(ulong ClientKey, int Bucket), double> LastClientActionTime = new();
+        private const double DisplayTelemetryHeartbeatSeconds = 15.0;
+
         private static IGameNetwork? gameNetwork;
         private static ISimpleHookService? hookService;
         private static PluginClientJoinedRoundDelegate? clientJoinedHook;
@@ -50,7 +65,6 @@ namespace XenoEnergistics.Net
             network.RegisterHandler<XeNetHeader, XeNetControllerConfigUpdate>(XeNetHeader.ControllerConfigUpdate, OnControllerConfigUpdate);
             network.RegisterHandler<XeNetHeader, XeNetWirelessBridgeConfigUpdate>(XeNetHeader.WirelessBridgeConfigUpdate, OnWirelessBridgeConfigUpdate);
             network.RegisterHandler<XeNetHeader, XeNetAutoRuleUpdateRequest>(XeNetHeader.AutoRuleUpdateRequest, OnAutoRuleUpdateRequest);
-            network.RegisterHandler<XeNetHeader, XeNetLevelEmitterConfigUpdate>(XeNetHeader.LevelEmitterConfigUpdate, OnLevelEmitterConfigUpdate);
             network.RegisterHandler<XeNetHeader, XeNetFabricatorPullRequest>(XeNetHeader.FabricatorPullRequest, OnFabricatorPullRequest);
             network.RegisterHandler<XeNetHeader, XeNetDisplayConfigUpdate>(XeNetHeader.DisplayConfigUpdate, OnDisplayConfigUpdate);
             network.RegisterHandler<XeNetHeader, XeNetDisplaySwitchToggle>(XeNetHeader.DisplaySwitchToggle, OnDisplaySwitchToggle);
@@ -60,6 +74,7 @@ namespace XenoEnergistics.Net
             network.RegisterHandler<XeNetHeader, XeNetWirelessPowerEnrollUpdate>(XeNetHeader.WirelessPowerEnrollUpdate, OnWirelessPowerEnrollUpdate);
             network.RegisterHandler<XeNetHeader, XeNetPackFixtureRequest>(XeNetHeader.PackFixtureRequest, OnPackFixtureRequest);
             network.RegisterHandler<XeNetHeader, XeNetDeployFixtureRequest>(XeNetHeader.DeployFixtureRequest, OnDeployFixtureRequest);
+            network.RegisterHandler<XeNetHeader, XeNetHudTelemetrySubscribe>(XeNetHeader.HudTelemetrySubscribe, OnHudTelemetrySubscribe);
 
             clientJoinedHook = OnClientJoinedRound;
             clientDisconnectedHook = OnClientDisconnected;
@@ -85,14 +100,12 @@ namespace XenoEnergistics.Net
                 {
                     boundNetwork.OnDynamicLinkChanged -= OnDynamicLinkChanged;
                     boundNetwork.OnWirelessBridgeConfigSynced -= OnWirelessBridgeConfigSynced;
-                    boundNetwork.OnLevelEmitterConfigSynced -= OnLevelEmitterConfigSynced;
                     boundNetwork.OnDisplayConfigSynced -= OnDisplayConfigSynced;
                     boundNetwork.OnPowerHubModeSynced -= OnPowerHubModeSynced;
                 }
                 boundNetwork = net;
                 boundNetwork.OnDynamicLinkChanged += OnDynamicLinkChanged;
                 boundNetwork.OnWirelessBridgeConfigSynced += OnWirelessBridgeConfigSynced;
-                boundNetwork.OnLevelEmitterConfigSynced += OnLevelEmitterConfigSynced;
                 boundNetwork.OnDisplayConfigSynced += OnDisplayConfigSynced;
                 boundNetwork.OnPowerHubModeSynced += OnPowerHubModeSynced;
             }
@@ -143,7 +156,6 @@ namespace XenoEnergistics.Net
             {
                 boundNetwork.OnDynamicLinkChanged -= OnDynamicLinkChanged;
                 boundNetwork.OnWirelessBridgeConfigSynced -= OnWirelessBridgeConfigSynced;
-                boundNetwork.OnLevelEmitterConfigSynced -= OnLevelEmitterConfigSynced;
                 boundNetwork.OnDisplayConfigSynced -= OnDisplayConfigSynced;
                 boundNetwork.OnPowerHubModeSynced -= OnPowerHubModeSynced;
                 boundNetwork = null;
@@ -166,9 +178,19 @@ namespace XenoEnergistics.Net
             clientJoinedHook = null;
             clientDisconnectedHook = null;
             postUpdateHook = null;
-            telemetryBroadcastAccum = 0f;
+            ClearRoundCaches();
             hookService = null;
             gameNetwork = null;
+        }
+
+        public static void ClearRoundCaches()
+        {
+            telemetryBroadcastAccum = 0f;
+            LastDisplayTelemetryByMaster.Clear();
+            HudSubscribers.Clear();
+            ActiveDisplayMasterIdsBuffer.Clear();
+            PruneMasterIdsBuffer.Clear();
+            LastClientActionTime.Clear();
         }
 
         private static void OnClientJoinedRound(Client client)
@@ -193,77 +215,102 @@ namespace XenoEnergistics.Net
                 });
             }
 
-            if (Item.ItemList != null)
+            var nodes = XenoEnergistics.Network.XeNodeRegistry.GetNodes();
+            for (int i = 0; i < nodes.Count; i++)
             {
-                for (int i = 0; i < Item.ItemList.Count; i++)
+                var item = nodes[i];
+                if (item == null || item.Removed) { continue; }
+
+                var host = item.GetComponent<XeControllerComponent>();
+                if (host != null)
                 {
-                    var item = Item.ItemList[i];
-                    if (item == null || item.Removed) { continue; }
-
-                    var bus = item.GetComponent<XeStorageBusComponent>();
-                    if (bus != null)
-                    {
-                        var cfg = bus.GetConfig();
-                        var busLinks = XeServices.Network?.GetLinkedContainers(item.ID) ?? Array.Empty<ushort>();
-                        gameNetwork.SendToClient(client, XeNetHeader.BusConfigSync, new XeNetBusConfigSync
-                        {
-                            BusId = item.ID,
-                            Priority = cfg.Priority,
-                            Role = cfg.Role,
-                            AccessMode = cfg.AccessMode,
-                            AllowTags = cfg.AllowTags ?? string.Empty,
-                            DenyTags = cfg.DenyTags ?? string.Empty,
-                            EvictEmptyItems = cfg.EvictEmptyItems,
-                            AutoCraftMissing = cfg.AutoCraftMissing,
-                            StockQuota = cfg.StockQuota ?? string.Empty,
-                            LinkedContainerIds = busLinks is ushort[] arr ? arr : busLinks.ToArray()
-                        });
-                    }
-
-                    var bridge = item.GetComponent<XeWirelessBridgeComponent>();
-                    if (bridge != null)
+                    if (host.BridgeChannel != 0)
                     {
                         gameNetwork.SendToClient(client, XeNetHeader.WirelessBridgeConfigSync, new XeNetWirelessBridgeConfigSync
                         {
                             BridgeId = item.ID,
-                            Channel = bridge.Channel
+                            Channel = host.BridgeChannel
                         });
                     }
 
-                    var emitter = item.GetComponent<XeLevelEmitterComponent>();
-                    if (emitter != null)
+                    var hostLinks = XeServices.Network?.GetLinkedContainers(item.ID);
+                    if (hostLinks != null)
                     {
-                        var eCfg = emitter.GetConfig();
-                        gameNetwork.SendToClient(client, XeNetHeader.LevelEmitterConfigSync, new XeNetLevelEmitterConfigSync
+                        for (int c = 0; c < hostLinks.Count; c++)
                         {
-                            EmitterId = item.ID,
-                            TargetItemId = eCfg.TargetItemId,
-                            Threshold = eCfg.Threshold,
-                            OutputMode = eCfg.OutputMode,
-                            OnlyCountUsable = eCfg.OnlyCountUsable
-                        });
+                            ushort cabId = hostLinks[c];
+                            var cfg = host.GetCabinetConfig(cabId);
+                            gameNetwork.SendToClient(client, XeNetHeader.BusConfigSync, new XeNetBusConfigSync
+                            {
+                                BusId = cabId,
+                                Priority = cfg.Priority,
+                                Role = cfg.Role,
+                                AccessMode = cfg.AccessMode,
+                                AllowTags = cfg.AllowTags ?? string.Empty,
+                                DenyTags = cfg.DenyTags ?? string.Empty,
+                                EvictEmptyItems = cfg.EvictEmptyItems,
+                                AutoCraftMissing = cfg.AutoCraftMissing,
+                                StockQuota = cfg.StockQuota ?? string.Empty,
+                                LinkedContainerIds = new[] { cabId }
+                            });
+                        }
                     }
 
-                    var assembler = item.GetComponent<XeAutoAssemblerComponent>();
-                    if (assembler != null && assembler.IsActive)
+                    if (item.ParentInventory == null)
                     {
-                        gameNetwork.SendToClient(client, XeNetHeader.AssemblerStateSync, new XeNetAssemblerStateSync
+                        gameNetwork.SendToClient(client, XeNetHeader.PowerHubModeSync, new XeNetPowerHubModeSync
                         {
-                            EntityId = item.ID,
-                            IsActive = true
-                        });
-                    }
-
-                    var displayPanel = item.GetComponent<XeDisplayPanelComponent>();
-                    if (displayPanel != null)
-                    {
-                        gameNetwork.SendToClient(client, XeNetHeader.DisplayConfigSync, new XeNetDisplayConfigSync
-                        {
-                            PanelId = item.ID,
-                            ConfigJson = XeDisplayConfigCodec.Serialize(displayPanel.GetConfigSnapshot())
+                            HubId = item.ID,
+                            Mode = (int)host.HubMode,
+                            ReserveRatio = host.ReserveRatio,
+                            ChargeRateLimitRatio = host.ChargeRateLimitRatio
                         });
                     }
                 }
+
+                var assembler = item.GetComponent<XeAutoAssemblerComponent>();
+                if (assembler != null && assembler.IsActive)
+                {
+                    gameNetwork.SendToClient(client, XeNetHeader.AssemblerStateSync, new XeNetAssemblerStateSync
+                    {
+                        EntityId = item.ID,
+                        IsActive = true
+                    });
+                }
+
+                var displayPanel = XenoEnergistics.Network.XeNodeRegistry.GetCachedDisplayPanel(item);
+                if (displayPanel != null)
+                {
+                    gameNetwork.SendToClient(client, XeNetHeader.DisplayConfigSync, new XeNetDisplayConfigSync
+                    {
+                        PanelId = item.ID,
+                        ConfigJson = XeDisplayConfigCodec.Serialize(displayPanel.GetConfigSnapshot())
+                    });
+                }
+            }
+
+            var clusters = XeDisplayClusterManager.GetAllClusters();
+            for (int i = 0; i < clusters.Count; i++)
+            {
+                var c = clusters[i];
+                if (Entity.FindEntityByID(c.MasterEntityId) is not Item masterItem || masterItem.Removed) { continue; }
+                string telemetryJson;
+                if (LastDisplayTelemetryByMaster.TryGetValue(c.MasterEntityId, out var cachedTelemetry))
+                {
+                    telemetryJson = cachedTelemetry.Json;
+                }
+                else
+                {
+                    var snap = XeDisplayTelemetryService.BuildSnapshotForMasterPanel(masterItem);
+                    telemetryJson = XeDisplayTelemetryService.SerializeTelemetry(snap);
+                    LastDisplayTelemetryByMaster[c.MasterEntityId] = (telemetryJson, Timing.TotalTime);
+                }
+
+                gameNetwork.SendToClient(client, XeNetHeader.DisplayTelemetrySync, new XeNetDisplayTelemetrySync
+                {
+                    MasterPanelId = c.MasterEntityId,
+                    TelemetryJson = telemetryJson
+                });
             }
 
             var vanillaBindings = XeVanillaDisplayService.GetAllBindingsSnapshot();
@@ -278,22 +325,6 @@ namespace XenoEnergistics.Net
                 });
             }
 
-            var powerHubs = XenoEnergistics.Network.XeNodeRegistry.GetControllers();
-            for (int i = 0; i < powerHubs.Count; i++)
-            {
-                var h = powerHubs[i];
-                if (h != null && !h.Removed && h.ParentInventory == null && h.GetComponent<XeControllerComponent>() is { } hc)
-                {
-                    gameNetwork.SendToClient(client, XeNetHeader.PowerHubModeSync, new XeNetPowerHubModeSync
-                    {
-                        HubId = h.ID,
-                        Mode = (int)hc.HubMode,
-                        ReserveRatio = hc.ReserveRatio,
-                        ChargeRateLimitRatio = hc.ChargeRateLimitRatio
-                    });
-                }
-            }
-
             if (Submarine.Loaded != null)
             {
                 foreach (var sub in Submarine.Loaded)
@@ -303,7 +334,7 @@ namespace XenoEnergistics.Net
                     var profile = XenoEnergistics.Power.XeWirelessPowerGridService.GetProfile(sub.ID);
                     if (enrolled.Count > 0 || profile != XenoEnergistics.Power.XePowerGridProfile.Normal)
                     {
-                        gameNetwork.SendToClient(client, XeNetHeader.WirelessPowerStateSync, BuildWirelessPowerSyncPacket(sub.ID));
+                        gameNetwork.SendToClient(client, XeNetHeader.WirelessPowerStateSync, BuildWirelessPowerSyncPacket(sub.ID, includeEntries: true));
                     }
                 }
             }
@@ -312,7 +343,26 @@ namespace XenoEnergistics.Net
         private static void OnClientDisconnected(Client client)
         {
             if (client == null) { return; }
-            XeServices.Storage?.RemoveViewer(Authority.GetClientKey(client));
+            ulong key = Authority.GetClientKey(client);
+            XeServices.Storage?.RemoveViewer(key);
+            HudSubscribers.Remove(key);
+            for (int b = 1; b <= 6; b++)
+            {
+                LastClientActionTime.Remove((key, b));
+            }
+        }
+
+        private static bool AllowClientRequest(Client client, int bucket, double cooldownSeconds)
+        {
+            ulong key = Authority.GetClientKey(client);
+            double now = Timing.TotalTime;
+            var cacheKey = (key, bucket);
+            if (LastClientActionTime.TryGetValue(cacheKey, out double last) && (now - last) < cooldownSeconds)
+            {
+                return false;
+            }
+            LastClientActionTime[cacheKey] = now;
+            return true;
         }
 
         private static bool TryValidateActor(Client? client, ushort entityId, out Character? actor, out XeCommandResult failResult)
@@ -357,6 +407,14 @@ namespace XenoEnergistics.Net
         private static void OnTerminalAction(XeNetTerminalAction data, Client client)
         {
             if (client == null || XeServices.Storage == null) { return; }
+            if ((data.ActionType == XeTerminalActionType.QuickDeposit ||
+                 data.ActionType == XeTerminalActionType.SortContainers ||
+                 data.ActionType == XeTerminalActionType.ImportCabinetsToDrives ||
+                 data.ActionType == XeTerminalActionType.UnpackContainers) &&
+                !AllowClientRequest(client, 1, 0.25))
+            {
+                return;
+            }
             if (!TryValidateActor(client, data.TerminalId, out var actor, out var fail))
             {
                 SendFeedback(client, data.TerminalId, fail);
@@ -414,6 +472,7 @@ namespace XenoEnergistics.Net
         private static void OnBusAutoZone(XeNetBusAutoZone data, Client client)
         {
             if (client == null || XeServices.Storage == null) { return; }
+            if (!AllowClientRequest(client, 5, 0.25)) { return; }
             if (!TryValidateActor(client, data.BusId, out var actor, out var fail))
             {
                 if (client.Character == null || !XeServices.Storage.CanActorAccessBusViaTerminal(client.Character, data.BusId))
@@ -463,6 +522,10 @@ namespace XenoEnergistics.Net
             }
 
             var sync = XeServices.Automation.BuildAutomationState(data.TerminalId);
+            if (data.KnownStateHash != 0 && sync.StateHash == data.KnownStateHash)
+            {
+                return;
+            }
             gameNetwork.SendToClient(client, XeNetHeader.AutomationStateSync, sync);
         }
 
@@ -554,26 +617,6 @@ namespace XenoEnergistics.Net
             gameNetwork.SendToClient(client, XeNetHeader.AutomationStateSync, XeServices.Automation.BuildAutomationState(data.TerminalId));
         }
 
-        private static void OnLevelEmitterConfigUpdate(XeNetLevelEmitterConfigUpdate data, Client client)
-        {
-            if (client == null || XeServices.Network == null) { return; }
-            if (!TryValidateActor(client, data.EmitterId, out var actor, out var fail))
-            {
-                SendFeedback(client, data.EmitterId, fail);
-                return;
-            }
-
-            var cfg = new XeLevelEmitterConfig
-            {
-                TargetItemId = data.TargetItemId ?? string.Empty,
-                Threshold = data.Threshold,
-                OutputMode = data.OutputMode,
-                OnlyCountUsable = data.OnlyCountUsable
-            };
-            var result = XeServices.Network.ExecuteUpdateLevelEmitterConfig(actor, data.EmitterId, cfg);
-            SendFeedback(client, data.EmitterId, result);
-        }
-
         private static void OnFabricatorPullRequest(XeNetFabricatorPullRequest data, Client client)
         {
             if (client == null || XeServices.Storage == null) { return; }
@@ -594,6 +637,7 @@ namespace XenoEnergistics.Net
         private static void OnGridDirectoryRequest(XeNetGridDirectoryRequest data, Client client)
         {
             if (client == null || gameNetwork == null) { return; }
+            if (!AllowClientRequest(client, 2, 0.15)) { return; }
             if (!TryValidateActor(client, data.TerminalId, out _, out var fail))
             {
                 SendFeedback(client, data.TerminalId, fail);
@@ -607,6 +651,7 @@ namespace XenoEnergistics.Net
         private static void OnLocateItemRequest(XeNetLocateItemRequest data, Client client)
         {
             if (client == null || gameNetwork == null || XeServices.Network == null || XeServices.Storage == null) { return; }
+            if (!AllowClientRequest(client, 4, 0.15)) { return; }
             if (!TryValidateActor(client, data.TerminalId, out var actor, out var fail))
             {
                 SendFeedback(client, data.TerminalId, fail);
@@ -636,6 +681,18 @@ namespace XenoEnergistics.Net
             if (!TryValidateActor(client, data.BusId, out var actor, out var fail))
             {
                 SendFeedback(client, data.BusId, fail);
+                return;
+            }
+
+            if (data.ContainerItemId == 0)
+            {
+                if (!AllowClientRequest(client, 7, 0.35)) { return; }
+                var bulkRes = XeServices.Network.ExecuteBulkContainerLink(actor, data.BusId, data.IsLink);
+                SendFeedback(client, data.BusId, bulkRes);
+                if (gameNetwork != null)
+                {
+                    gameNetwork.SendToClient(client, XeNetHeader.GridDirectorySync, XeCommandBus.BuildGridDirectory(data.BusId));
+                }
                 return;
             }
 
@@ -713,18 +770,6 @@ namespace XenoEnergistics.Net
             });
         }
 
-        private static void OnLevelEmitterConfigSynced(ushort emitterId, XeLevelEmitterConfig config)
-        {
-            gameNetwork?.Broadcast(XeNetHeader.LevelEmitterConfigSync, new XeNetLevelEmitterConfigSync
-            {
-                EmitterId = emitterId,
-                TargetItemId = config.TargetItemId ?? string.Empty,
-                Threshold = config.Threshold,
-                OutputMode = config.OutputMode,
-                OnlyCountUsable = config.OnlyCountUsable
-            });
-        }
-
         private static void OnAssemblerActiveChanged(ushort entityId, bool isActive)
         {
             gameNetwork?.Broadcast(XeNetHeader.AssemblerStateSync, new XeNetAssemblerStateSync
@@ -779,6 +824,7 @@ namespace XenoEnergistics.Net
         private static void OnDisplayDirectoryRequest(XeNetDisplayDirectoryRequest data, Client client)
         {
             if (client == null || gameNetwork == null) { return; }
+            if (!AllowClientRequest(client, 3, 0.15)) { return; }
             var entries = XeCommandBus.BuildDisplayDirectory(data.RequestEntityId);
             string json = System.Text.Json.JsonSerializer.Serialize(
                 entries,
@@ -845,20 +891,29 @@ namespace XenoEnergistics.Net
             SendFeedback(client, data.SourceEntityId != 0 ? data.SourceEntityId : data.TargetEntityId, res);
         }
 
-        private static void OnWirelessPowerStateSynced(int submarineId)
+        private static void OnWirelessPowerStateSynced(int submarineId, bool includeEntries)
         {
             if (gameNetwork == null || submarineId == 0) { return; }
-            gameNetwork.Broadcast(XeNetHeader.WirelessPowerStateSync, BuildWirelessPowerSyncPacket(submarineId));
+            gameNetwork.Broadcast(XeNetHeader.WirelessPowerStateSync, BuildWirelessPowerSyncPacket(submarineId, includeEntries));
         }
 
-        private static XeNetWirelessPowerStateSync BuildWirelessPowerSyncPacket(int submarineId)
+        private static XeNetWirelessPowerStateSync BuildWirelessPowerSyncPacket(int submarineId, bool includeEntries)
         {
-            var enrolled = XenoEnergistics.Power.XeWirelessPowerGridService.GetEnrolledForSubmarine(submarineId);
+            string entriesJson = string.Empty;
+            if (includeEntries)
+            {
+                var enrolled = XenoEnergistics.Power.XeWirelessPowerGridService.GetEnrolledForSubmarine(submarineId);
+                if (enrolled.Count > 0)
+                {
+                    entriesJson = XenoEnergistics.Power.XeWirelessPowerGridService.SerializeEntries(enrolled);
+                }
+            }
             var snap = XenoEnergistics.Power.XeWirelessPowerGridService.GetSnapshot(submarineId);
             return new XeNetWirelessPowerStateSync
             {
                 SubmarineId = submarineId,
-                EntriesJson = enrolled.Count == 0 ? string.Empty : XenoEnergistics.Power.XeWirelessPowerGridService.SerializeEntries(enrolled),
+                IncludeEntries = includeEntries,
+                EntriesJson = entriesJson,
                 Tier0Voltage = snap.Tier0Voltage,
                 Tier1Voltage = snap.Tier1Voltage,
                 Tier2Voltage = snap.Tier2Voltage,
@@ -889,6 +944,37 @@ namespace XenoEnergistics.Net
             SendFeedback(client, data.PackedItemId, res);
         }
 
+        private static void OnHudTelemetrySubscribe(XeNetHudTelemetrySubscribe data, Client client)
+        {
+            if (client == null) { return; }
+            ulong key = Authority.GetClientKey(client);
+            if (!data.Enabled)
+            {
+                HudSubscribers.Remove(key);
+                return;
+            }
+
+            if (!AllowClientRequest(client, bucket: 6, cooldownSeconds: 0.25)) { return; }
+
+            var entry = new HudSubEntry();
+            string rawCsv = data.WatchedItemsCsv ?? string.Empty;
+            if (rawCsv.Length > 1024) { rawCsv = rawCsv[..1024]; }
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(rawCsv))
+            {
+                string[] parts = rawCsv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                for (int i = 0; i < parts.Length && entry.Items.Count < 24; i++)
+                {
+                    if (parts[i].Length > 0 && seen.Add(parts[i]))
+                    {
+                        entry.Items.Add(parts[i]);
+                    }
+                }
+            }
+            entry.WatchedCsv = string.Join(",", entry.Items);
+            HudSubscribers[key] = entry;
+        }
+
         private static void OnVanillaDisplayBindSyncedHandler(ushort displayItemId, bool bound, XeVanillaDisplayBinding? binding)
         {
             gameNetwork?.Broadcast(XeNetHeader.VanillaDisplayBindSync, new XeNetVanillaDisplayBindSync
@@ -909,18 +995,82 @@ namespace XenoEnergistics.Net
             if (telemetryBroadcastAccum < 1.0f) { return; }
             telemetryBroadcastAccum = 0f;
 
+            double now = Timing.TotalTime;
+            ActiveDisplayMasterIdsBuffer.Clear();
+
             var clusters = XeDisplayClusterManager.GetAllClusters();
             for (int i = 0; i < clusters.Count; i++)
             {
                 var c = clusters[i];
                 if (Entity.FindEntityByID(c.MasterEntityId) is not Item masterItem || masterItem.Removed) { continue; }
+                ActiveDisplayMasterIdsBuffer.Add(c.MasterEntityId);
                 var snap = XeDisplayTelemetryService.BuildSnapshotForMasterPanel(masterItem);
                 string json = XeDisplayTelemetryService.SerializeTelemetry(snap);
+
+                if (LastDisplayTelemetryByMaster.TryGetValue(c.MasterEntityId, out var prev) &&
+                    string.Equals(prev.Json, json, StringComparison.Ordinal) &&
+                    (now - prev.LastSentTime) < DisplayTelemetryHeartbeatSeconds)
+                {
+                    continue;
+                }
+
+                LastDisplayTelemetryByMaster[c.MasterEntityId] = (json, now);
                 gameNetwork.Broadcast(XeNetHeader.DisplayTelemetrySync, new XeNetDisplayTelemetrySync
                 {
                     MasterPanelId = c.MasterEntityId,
                     TelemetryJson = json
                 });
+            }
+
+            if (LastDisplayTelemetryByMaster.Count > ActiveDisplayMasterIdsBuffer.Count)
+            {
+                PruneMasterIdsBuffer.Clear();
+                foreach (var masterId in LastDisplayTelemetryByMaster.Keys)
+                {
+                    if (!ActiveDisplayMasterIdsBuffer.Contains(masterId))
+                    {
+                        PruneMasterIdsBuffer.Add(masterId);
+                    }
+                }
+                for (int i = 0; i < PruneMasterIdsBuffer.Count; i++)
+                {
+                    LastDisplayTelemetryByMaster.Remove(PruneMasterIdsBuffer[i]);
+                }
+                PruneMasterIdsBuffer.Clear();
+            }
+
+            if (HudSubscribers.Count > 0)
+            {
+                Dictionary<(int SubId, string Csv), string>? subSnapshotCache = null;
+                foreach (var kv in HudSubscribers)
+                {
+                    Client? client = FindClient(kv.Key);
+                    var sub = client?.Character?.Submarine;
+                    if (client == null || sub == null) { continue; }
+
+                    var subKey = (sub.ID, kv.Value.WatchedCsv);
+                    subSnapshotCache ??= new Dictionary<(int SubId, string Csv), string>();
+                    if (!subSnapshotCache.TryGetValue(subKey, out string? hudJson))
+                    {
+                        var hudSnap = XeDisplayTelemetryService.BuildSnapshotForSubmarine(sub, kv.Value.Items);
+                        hudJson = XeDisplayTelemetryService.SerializeTelemetry(hudSnap);
+                        subSnapshotCache[subKey] = hudJson;
+                    }
+
+                    if (string.Equals(kv.Value.LastJson, hudJson, StringComparison.Ordinal) &&
+                        (now - kv.Value.LastSentTime) < DisplayTelemetryHeartbeatSeconds)
+                    {
+                        continue;
+                    }
+
+                    kv.Value.LastJson = hudJson;
+                    kv.Value.LastSentTime = now;
+                    gameNetwork.SendToClient(client, XeNetHeader.DisplayTelemetrySync, new XeNetDisplayTelemetrySync
+                    {
+                        MasterPanelId = 0,
+                        TelemetryJson = hudJson
+                    });
+                }
             }
         }
 

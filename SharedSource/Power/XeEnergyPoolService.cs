@@ -121,6 +121,62 @@ namespace XenoEnergistics.Power
             return default;
         }
 
+        public static float ComputeAdaptiveChargeWatts(
+            float currentChargeWatts,
+            float gridVoltage,
+            float rawPowerWatts,
+            float rawLoadWatts,
+            float storedWMin,
+            float capacityWMin,
+            float maxChargeWatts,
+            bool isDischarging,
+            float tickSeconds = 1f / 60f)
+        {
+            if (isDischarging || capacityWMin <= 0.01f || storedWMin >= capacityWMin - 0.05f || maxChargeWatts <= 0.5f || rawPowerWatts < 0.5f)
+            {
+                return 0f;
+            }
+
+            float maxToFull = Math.Max(0f, (capacityWMin - storedWMin) * 60f / Math.Max(0.001f, tickSeconds));
+            float capW = Math.Min(maxChargeWatts, maxToFull);
+            if (capW <= 0.5f)
+            {
+                return 0f;
+            }
+
+            float cur = Math.Clamp(currentChargeWatts, 0f, capW);
+
+            // Immediate surplus absorption when raw power clearly exceeds raw load
+            if (rawPowerWatts > Math.Max(1f, rawLoadWatts) * SurplusChargeRatio)
+            {
+                float surplus = Math.Min(capW, Math.Max(0f, rawPowerWatts - rawLoadWatts));
+                return Math.Max(cur, surplus);
+            }
+
+            // Severe sag abort: yield immediately so PeakShave/FullEmergency can discharge on next tick
+            if (gridVoltage < 0.88f)
+            {
+                return 0f;
+            }
+
+            // Mild sag backoff: ramp down fast to preserve reactor headroom
+            if (gridVoltage < 0.94f)
+            {
+                float stepDown = Math.Max(40f, capW * 0.08f);
+                return Math.Max(0f, cur - stepDown);
+            }
+
+            // Steady hold deadband: lock onto exact reactor/outpost headroom without oscillation
+            if (gridVoltage < 0.99f)
+            {
+                return cur;
+            }
+
+            // Healthy steady grid / docked outpost (>= 0.99V): ramp up smoothly toward capW
+            float stepUp = Math.Max(15f, capW * 0.02f);
+            return Math.Min(capW, cur + stepUp);
+        }
+
         public static float UpdateEma(float current, float sample, float deltaTimeSeconds, float tauSeconds, bool seeded)
         {
             if (!seeded || tauSeconds <= 0.01f)
@@ -136,12 +192,12 @@ namespace XenoEnergistics.Power
         public static float ComputeEtaSeconds(float storedWMin, float capacityWMin, float netFlowWatts)
         {
             if (capacityWMin <= 0.01f) { return 0f; }
-            if (netFlowWatts > 1f)
+            if (netFlowWatts > 15f)
             {
                 float remaining = Math.Max(0f, capacityWMin - storedWMin);
                 return (remaining / netFlowWatts) * 60f;
             }
-            if (netFlowWatts < -1f)
+            if (netFlowWatts < -15f)
             {
                 float avail = Math.Max(0f, storedWMin);
                 return -(avail / Math.Abs(netFlowWatts)) * 60f;
@@ -242,29 +298,75 @@ namespace XenoEnergistics.Power
             {
                 pool.LastNetFlowWatts = 0f;
                 pool.EmaNetFlowWatts = UpdateEma(pool.EmaNetFlowWatts, 0f, 1f / 60f, EmaFlowTauSeconds, pool.EmaSeeded);
-                if (Math.Abs(pool.EmaNetFlowWatts) < 0.25f)
+                if (Math.Abs(pool.EmaNetFlowWatts) < 5f)
                 {
                     pool.EmaNetFlowWatts = 0f;
                 }
             }
         }
 
+        public static bool CanSupplyShipWirelessFromPool(
+            float storedWMin,
+            float capacityWMin,
+            XePowerHubMode mode,
+            float reserveRatio = DefaultXeReserveRatio)
+        {
+            if (capacityWMin <= 0.01f || mode == XePowerHubMode.XeOnly)
+            {
+                return false;
+            }
+            float floor = ComputeAllowedEmergencyFloorWMin(capacityWMin, mode, reserveRatio, forShipWireless: true);
+            return storedWMin > floor + 0.05f;
+        }
+
+        public static float ComputeAllowedEmergencyFloorWMin(
+            float capacityWMin,
+            XePowerHubMode mode,
+            float reserveRatio = DefaultXeReserveRatio,
+            bool forShipWireless = true)
+        {
+            if (capacityWMin <= 0.01f)
+            {
+                return 0f;
+            }
+            if (!forShipWireless)
+            {
+                return 0f;
+            }
+            if (mode == XePowerHubMode.XeOnly)
+            {
+                return capacityWMin;
+            }
+            if (mode == XePowerHubMode.PeakShave)
+            {
+                return capacityWMin * Math.Clamp(reserveRatio, 0f, 0.90f);
+            }
+            return 0f;
+        }
+
         public static bool TryDrawEmergencyWatts(int submarineId, float watts, float deltaTimeSeconds)
+        {
+            return TryDrawWattsAboveFloor(submarineId, watts, deltaTimeSeconds, 0f);
+        }
+
+        public static bool TryDrawWattsAboveFloor(int submarineId, float watts, float deltaTimeSeconds, float floorWMin)
         {
             if (submarineId == 0 || watts <= 0f || deltaTimeSeconds <= 0f) { return false; }
             EnsureFresh();
-            if (!PoolsBySub.TryGetValue(submarineId, out var pool) || pool.TotalStoredWMin <= 0.05f)
+            if (!PoolsBySub.TryGetValue(submarineId, out var pool) || pool.TotalCapacityWMin <= 0.01f)
             {
                 return false;
             }
 
+            float safeFloor = Math.Clamp(floorWMin, 0f, pool.TotalCapacityWMin);
+            float avail = pool.TotalStoredWMin - safeFloor;
             float drainWMin = watts * (deltaTimeSeconds / 60f);
-            if (pool.TotalStoredWMin < drainWMin * 0.25f)
+            if (avail <= 0.05f || avail < drainWMin * 0.25f)
             {
                 return false;
             }
 
-            pool.TotalStoredWMin = Math.Max(0f, pool.TotalStoredWMin - drainWMin);
+            pool.TotalStoredWMin = Math.Max(safeFloor, pool.TotalStoredWMin - drainWMin);
             pool.LastNetFlowWatts = -watts;
             pool.EmaNetFlowWatts = UpdateEma(pool.EmaNetFlowWatts, -watts, deltaTimeSeconds, EmaFlowTauSeconds, pool.EmaSeeded);
             pool.EmaSeeded = true;

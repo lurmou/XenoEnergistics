@@ -34,8 +34,6 @@ namespace XenoEnergistics.Protocol
         WirelessBridgeConfigSync = 25,
         AssemblerStateSync = 26,
         AutoRuleUpdateRequest = 27,
-        LevelEmitterConfigUpdate = 28,
-        LevelEmitterConfigSync = 29,
         FabricatorPullRequest = 30,
         DisplayConfigUpdate = 31,
         DisplayConfigSync = 32,
@@ -50,7 +48,8 @@ namespace XenoEnergistics.Protocol
         WirelessPowerEnrollUpdate = 41,
         WirelessPowerStateSync = 42,
         PackFixtureRequest = 43,
-        DeployFixtureRequest = 44
+        DeployFixtureRequest = 44,
+        HudTelemetrySubscribe = 45
     }
 
     public enum XeTerminalActionType
@@ -467,6 +466,24 @@ namespace XenoEnergistics.Protocol
         public int MaxBandwidth;
 
         [NetworkSerialize]
+        public int CoreTier;
+
+        [NetworkSerialize]
+        public float MaxWirelessWatts;
+
+        [NetworkSerialize]
+        public bool HasWirelessPowerModule;
+
+        [NetworkSerialize]
+        public bool HasWirelessApModule;
+
+        [NetworkSerialize]
+        public bool HasWirelessBridgeModule;
+
+        [NetworkSerialize]
+        public int BridgeChannel;
+
+        [NetworkSerialize]
         public string AdminIdTags;
 
         [NetworkSerialize]
@@ -590,6 +607,9 @@ namespace XenoEnergistics.Protocol
     {
         [NetworkSerialize]
         public ushort TerminalId;
+
+        [NetworkSerialize]
+        public ulong KnownStateHash;
     }
 
     [NetworkSerialize]
@@ -800,44 +820,6 @@ namespace XenoEnergistics.Protocol
     }
 
     [NetworkSerialize]
-    public struct XeNetLevelEmitterConfigUpdate : INetSerializableStruct
-    {
-        [NetworkSerialize]
-        public ushort EmitterId;
-
-        [NetworkSerialize]
-        public string TargetItemId;
-
-        [NetworkSerialize]
-        public int Threshold;
-
-        [NetworkSerialize]
-        public XeEmitterOutputMode OutputMode;
-
-        [NetworkSerialize]
-        public bool OnlyCountUsable;
-    }
-
-    [NetworkSerialize]
-    public struct XeNetLevelEmitterConfigSync : INetSerializableStruct
-    {
-        [NetworkSerialize]
-        public ushort EmitterId;
-
-        [NetworkSerialize]
-        public string TargetItemId;
-
-        [NetworkSerialize]
-        public int Threshold;
-
-        [NetworkSerialize]
-        public XeEmitterOutputMode OutputMode;
-
-        [NetworkSerialize]
-        public bool OnlyCountUsable;
-    }
-
-    [NetworkSerialize]
     public struct XeNetAutomationStateSync : INetSerializableStruct
     {
         [NetworkSerialize]
@@ -863,6 +845,9 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public bool AutoRefillEmptyEnabled;
+
+        [NetworkSerialize]
+        public ulong StateHash;
     }
 
     [NetworkSerialize]
@@ -1025,6 +1010,9 @@ namespace XenoEnergistics.Protocol
         public int SubmarineId;
 
         [NetworkSerialize]
+        public bool IncludeEntries;
+
+        [NetworkSerialize]
         public string EntriesJson;
 
         [NetworkSerialize]
@@ -1088,5 +1076,15 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public bool FlippedX;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetHudTelemetrySubscribe : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public bool Enabled;
+
+        [NetworkSerialize]
+        public string WatchedItemsCsv;
     }
 }

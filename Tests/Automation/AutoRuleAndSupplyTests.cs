@@ -3,7 +3,9 @@ using Barotrauma;
 using Barotrauma.Items.Components;
 using XenoEnergistics.Automation;
 using XenoEnergistics.Core;
+using XenoEnergistics.Display;
 using XenoEnergistics.Network;
+using XenoEnergistics.Storage;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -123,7 +125,7 @@ namespace XenoEnergistics.Tests.Automation
         [Fact]
         public void StorageBus_ParseStockQuota_ParsesDeduplicatesAndFiltersInvalid()
         {
-            var parsed = XeStorageBusComponent.ParseStockQuota("oxygentank:4; weldingfueltank = 2, badpair, steel:0, Copper:-3, oxygentank:6");
+            var parsed = XeTagFilter.ParseStockQuota("oxygentank:4; weldingfueltank = 2, badpair, steel:0, Copper:-3, oxygentank:6");
             Assert.Equal(2, parsed.Length);
             Assert.Equal(new Identifier("oxygentank"), parsed[0].Identifier);
             Assert.Equal(6, parsed[0].TargetCount);
@@ -132,16 +134,51 @@ namespace XenoEnergistics.Tests.Automation
         }
 
         [Fact]
-        public void LevelEmitter_EvaluateSignal_HandlesAllThreeModes()
+        public void DisplayPanel_EvaluateStockSignal_AndConfigSerialization_WorkCorrectly()
         {
-            Assert.Equal("1", XeLevelEmitterComponent.EvaluateSignal(3, 4, XeEmitterOutputMode.BelowThreshold));
-            Assert.Equal("0", XeLevelEmitterComponent.EvaluateSignal(4, 4, XeEmitterOutputMode.BelowThreshold));
+            Assert.Equal("1", XeDisplayPanelComponent.EvaluateStockSignal(3, 4, XeEmitterOutputMode.BelowThreshold));
+            Assert.Equal("0", XeDisplayPanelComponent.EvaluateStockSignal(4, 4, XeEmitterOutputMode.BelowThreshold));
 
-            Assert.Equal("0", XeLevelEmitterComponent.EvaluateSignal(3, 4, XeEmitterOutputMode.AboveOrEqual));
-            Assert.Equal("1", XeLevelEmitterComponent.EvaluateSignal(4, 4, XeEmitterOutputMode.AboveOrEqual));
+            Assert.Equal("0", XeDisplayPanelComponent.EvaluateStockSignal(3, 4, XeEmitterOutputMode.AboveOrEqual));
+            Assert.Equal("1", XeDisplayPanelComponent.EvaluateStockSignal(4, 4, XeEmitterOutputMode.AboveOrEqual));
 
-            Assert.Equal("17", XeLevelEmitterComponent.EvaluateSignal(17, 4, XeEmitterOutputMode.ExactCount));
-            Assert.Equal("0", XeLevelEmitterComponent.EvaluateSignal(-5, 4, XeEmitterOutputMode.ExactCount));
+            Assert.Equal("17", XeDisplayPanelComponent.EvaluateStockSignal(17, 4, XeEmitterOutputMode.ExactCount));
+            Assert.Equal("0", XeDisplayPanelComponent.EvaluateStockSignal(-5, 4, XeEmitterOutputMode.ExactCount));
+
+            var cfg = new XeDisplayConfig
+            {
+                DisplayName = "Ammo Monitor",
+                Widgets = new List<XeDisplayWidgetConfig>
+                {
+                    new()
+                    {
+                        Id = "sig1",
+                        Type = XeDisplayWidgetType.ItemStock,
+                        TargetItemId = "coilgunammobox",
+                        Threshold = 3,
+                        SignalOutputChannel = 2,
+                        SignalOutputMode = XeEmitterOutputMode.BelowThreshold
+                    },
+                    new()
+                    {
+                        Id = "sigclamp",
+                        Type = XeDisplayWidgetType.ProgressBar,
+                        ProgressMode = XeProgressMode.ItemTarget,
+                        TargetItemId = "fuelrod",
+                        TargetCount = 6,
+                        SignalOutputChannel = 99,
+                        SignalOutputMode = XeEmitterOutputMode.ExactCount
+                    }
+                }
+            };
+
+            string json = XeDisplayConfigCodec.Serialize(cfg);
+            var parsed = XeDisplayConfigCodec.Deserialize(json);
+            Assert.Equal(2, parsed.Widgets.Count);
+            Assert.Equal(2, parsed.Widgets[0].SignalOutputChannel);
+            Assert.Equal(XeEmitterOutputMode.BelowThreshold, parsed.Widgets[0].SignalOutputMode);
+            Assert.Equal(2, parsed.Widgets[1].SignalOutputChannel);
+            Assert.Equal(XeEmitterOutputMode.ExactCount, parsed.Widgets[1].SignalOutputMode);
         }
 
         [Fact]
@@ -279,10 +316,10 @@ namespace XenoEnergistics.Tests.Automation
         }
 
         [Fact]
-        public void GridBuilder_NormalAutoContainers_MountsWhenBusOnline_AndSkipsWhenNoBus()
+        public void GridBuilder_DirectHostLinks_AndNormalAutoContainers_FollowControllerPresence()
         {
             var sub = new SubBoundaryInfo(1, CharacterTeamType.Team1, false);
-            var nodesWithBus = new[]
+            var onlineNodes = new[]
             {
                 new XeNodeInput
                 {
@@ -296,7 +333,7 @@ namespace XenoEnergistics.Tests.Automation
                 new XeNodeInput
                 {
                     EntityId = 12,
-                    IsStorageBus = true,
+                    IsTerminal = true,
                     HasPower = true,
                     ConditionPercentage = 100f,
                     Submarine = sub
@@ -305,24 +342,32 @@ namespace XenoEnergistics.Tests.Automation
             var edges = new[] { new XeEdgeInput(10, 12) };
 
             var journal = new DynamicLinkJournal();
-            journal.TryAddLink(12, 300, out _);
+            journal.TryAddLink(10, 300, out _);
 
-            var withBusResult = XeGridBuilder.Build(
-                nodesWithBus,
+            var withHostResult = XeGridBuilder.Build(
+                onlineNodes,
                 edges,
                 static (_, a, b) => a?.SubId == b?.SubId,
                 journal,
                 debugUnconditional: false,
                 getNormalAutoContainers: static _ => new ushort[] { 300, 301, 302 });
 
-            Assert.Single(withBusResult.Grids);
-            var grid = withBusResult.Grids[0];
+            Assert.Single(withHostResult.Grids);
+            var grid = withHostResult.Grids[0];
             Assert.Equal(3, grid.LinkedCabinetCount);
             Assert.Equal(new ushort[] { 300, 301, 302 }, grid.LinkedContainerIds);
 
-            var nodesWithoutBus = new[]
+            var offlineNodes = new[]
             {
-                nodesWithBus[0],
+                new XeNodeInput
+                {
+                    EntityId = 10,
+                    IsController = true,
+                    ControllerMaxBandwidth = 16,
+                    HasPower = false,
+                    ConditionPercentage = 100f,
+                    Submarine = sub
+                },
                 new XeNodeInput
                 {
                     EntityId = 13,
@@ -332,16 +377,16 @@ namespace XenoEnergistics.Tests.Automation
                     Submarine = sub
                 }
             };
-            var noBusResult = XeGridBuilder.Build(
-                nodesWithoutBus,
+            var offlineResult = XeGridBuilder.Build(
+                offlineNodes,
                 new[] { new XeEdgeInput(10, 13) },
                 static (_, a, b) => a?.SubId == b?.SubId,
                 journal,
                 debugUnconditional: false,
                 getNormalAutoContainers: static _ => new ushort[] { 301, 302 });
 
-            Assert.Empty(noBusResult.Grids[0].LinkedContainerIds);
-            Assert.Equal(0, noBusResult.Grids[0].LinkedCabinetCount);
+            Assert.Empty(offlineResult.Grids[0].LinkedContainerIds);
+            Assert.Equal(0, offlineResult.Grids[0].LinkedCabinetCount);
         }
 
         [Fact]

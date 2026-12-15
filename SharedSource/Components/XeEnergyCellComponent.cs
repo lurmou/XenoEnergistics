@@ -1,6 +1,9 @@
 using System;
 using Barotrauma;
 using XenoEnergistics.Power;
+#if CLIENT
+using Microsoft.Xna.Framework;
+#endif
 
 namespace Barotrauma.Items.Components
 {
@@ -58,5 +61,35 @@ namespace Barotrauma.Items.Components
             XeEnergyPoolService.MarkDirty();
             base.RemoveComponentSpecific();
         }
+
+#if CLIENT
+        public override void AddTooltipInfo(ref LocalizedString name, ref LocalizedString description)
+        {
+            int pct = Math.Clamp((int)MathF.Round(ChargeRatio * 100f), 0, 100);
+            Color clr = pct < 20
+                ? GUIStyle.Red
+                : (pct < 40 ? GUIStyle.Orange : GUIStyle.Green);
+            string hex = XMLExtensions.ToStringHex(clr);
+            string cyanHex = XMLExtensions.ToStringHex(Color.LightCyan);
+            float storedKj = StoredWMin * 0.06f;
+            float capKj = Math.Max(0f, CapacityWMin) * 0.06f;
+
+            name = $"{name} ‖color:{hex}‖[{pct}%]‖color:end‖";
+
+            string statusLine = TextManager.GetWithVariables(
+                "xe.ecell.tooltip.status",
+                ("%1", storedKj.ToString("0")),
+                ("%2", capKj.ToString("0")),
+                ("%3", $"{pct}%"),
+                ("%4", (MaxTransferWatts / 1000f).ToString("0.0")),
+                ("%5", hex),
+                ("%6", cyanHex))
+                .Fallback($"Charge: ‖color:{hex}‖{storedKj:0} / {capKj:0} kJ ({pct}%)‖color:end‖ · Max ‖color:{cyanHex}‖{MaxTransferWatts / 1000f:0.0} kW‖color:end‖").Value;
+
+            description = string.IsNullOrEmpty(description?.Value)
+                ? statusLine
+                : $"{statusLine}\n{description}";
+        }
+#endif
     }
 }

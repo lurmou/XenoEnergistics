@@ -32,11 +32,13 @@ namespace XenoEnergistics.Automation
         private readonly List<XeAutomationJob> _jobs = new();
         private readonly Dictionary<int, float> _retryCooldowns = new();
         private readonly Dictionary<ushort, List<XeAutoRule>> _debugRulesByGrid = new();
+        private readonly Dictionary<ushort, int> _debugRuleRevByGrid = new();
         private readonly Dictionary<ushort, bool> _debugAutoRefillEmptyByGrid = new();
-        private readonly Dictionary<(ushort GridId, int RuleId), (float Remaining, float Delay)> _autoRuleBackoff = new();
-        private readonly Dictionary<(ushort GridId, Identifier Id, int SourceKind), (float Remaining, float Delay)> _dynamicAutoBackoff = new();
+        private readonly Dictionary<(ushort GridId, int RuleId), (double RetryAfter, float Delay)> _autoRuleBackoff = new();
+        private readonly Dictionary<(ushort GridId, Identifier Id, int SourceKind), (double RetryAfter, float Delay)> _dynamicAutoBackoff = new();
         private readonly Dictionary<(ushort GridId, int RuleId), (XeAutoRuleStatus Status, List<XeMissingMaterial> Missing)> _autoRuleEval = new();
         private readonly Dictionary<ushort, List<XeMissingMaterial>> _dynamicAutoDeficits = new();
+        private readonly Dictionary<ushort, (int InvVersion, string RulesSig, bool AutoRefillEmpty, bool HasDecon, int ActiveTotal, int ActiveAuto, int FabCount, double NextWakeTime)> _lastSweepSigByGrid = new();
 
         private int _nextJobId = 1;
         private int _nextGroupId = 1;
@@ -65,11 +67,13 @@ namespace XenoEnergistics.Automation
             _jobs.Clear();
             _retryCooldowns.Clear();
             _debugRulesByGrid.Clear();
+            _debugRuleRevByGrid.Clear();
             _debugAutoRefillEmptyByGrid.Clear();
             _autoRuleBackoff.Clear();
             _dynamicAutoBackoff.Clear();
             _autoRuleEval.Clear();
             _dynamicAutoDeficits.Clear();
+            _lastSweepSigByGrid.Clear();
             _nextJobId = 1;
             _nextGroupId = 1;
             _dispatchAccum = 0f;
@@ -113,6 +117,24 @@ namespace XenoEnergistics.Automation
                 if (_jobs[i].GridId == gridId) { count++; }
             }
             return count;
+        }
+
+        public IReadOnlyList<string> GetActiveJobBriefs(ushort gridId, int maxEntries = 5)
+        {
+            if (gridId == 0 || _jobs.Count == 0 || maxEntries <= 0) { return Array.Empty<string>(); }
+            var list = new List<string>(Math.Min(maxEntries, _jobs.Count));
+            for (int i = 0; i < _jobs.Count && list.Count < maxEntries; i++)
+            {
+                var j = _jobs[i];
+                if (j.GridId != gridId) { continue; }
+                string name = ItemPrefab.Prefabs != null && ItemPrefab.Prefabs.TryGet(j.TargetIdentifier, out var prefab) && !string.IsNullOrWhiteSpace(prefab.Name?.Value)
+                    ? prefab.Name.Value
+                    : j.TargetIdentifier.Value;
+                int pct = (int)MathF.Round(Math.Clamp(j.Progress, 0f, 1f) * 100f);
+                string tag = j.TotalCycles > 1 ? $"{j.CompletedCycles}/{j.TotalCycles}" : $"{pct}%";
+                list.Add($"{name} ({tag})");
+            }
+            return list;
         }
 
         public IReadOnlyList<string> GetActiveJobDiagnostics(ushort gridId)
@@ -506,7 +528,7 @@ namespace XenoEnergistics.Automation
             var grid = net?.ResolveGridForTerminal(terminalId);
             if (grid == null || !grid.IsOnline)
             {
-                return new XeNetAutomationStateSync
+                var offlineSync = new XeNetAutomationStateSync
                 {
                     TerminalId = terminalId,
                     GridId = grid?.GridId ?? 0,
@@ -516,6 +538,8 @@ namespace XenoEnergistics.Automation
                     AutoRules = Array.Empty<XeNetAutoRuleEntry>(),
                     DeficitSummary = Array.Empty<XeNetMissingMaterialSummary>()
                 };
+                offlineSync.StateHash = ComputeAutomationStateHash(offlineSync);
+                return offlineSync;
             }
 
             var workerByMachine = new Dictionary<ushort, (XeAutomationJob Job, XeMachineWorker Worker)>();
@@ -646,7 +670,7 @@ namespace XenoEnergistics.Automation
             var autoRuleEntries = BuildAutoRuleEntries(grid, storage, usableStock);
             var deficitSummary = BuildDeficitSummary(grid.GridId, autoRuleEntries);
 
-            return new XeNetAutomationStateSync
+            var sync = new XeNetAutomationStateSync
             {
                 TerminalId = terminalId,
                 GridId = grid.GridId,
@@ -659,6 +683,132 @@ namespace XenoEnergistics.Automation
                 DeficitSummary = deficitSummary,
                 AutoRefillEmptyEnabled = GetAutoRefillEmptyEnabled(grid)
             };
+            sync.StateHash = ComputeAutomationStateHash(sync);
+            return sync;
+        }
+
+        public static ulong ComputeAutomationStateHash(in XeNetAutomationStateSync state)
+        {
+            const ulong fnvOffset = 14695981039346656037UL;
+            const ulong fnvPrime = 1099511628211UL;
+
+            static ulong MixByte(ulong h, byte b) => (h ^ b) * fnvPrime;
+            static ulong MixInt(ulong h, int v)
+            {
+                uint u = unchecked((uint)v);
+                h = MixByte(h, (byte)(u & 0xFF));
+                h = MixByte(h, (byte)((u >> 8) & 0xFF));
+                h = MixByte(h, (byte)((u >> 16) & 0xFF));
+                return MixByte(h, (byte)((u >> 24) & 0xFF));
+            }
+            static ulong MixStr(ulong h, string? s)
+            {
+                if (string.IsNullOrEmpty(s))
+                {
+                    return MixByte(h, 0);
+                }
+                h = MixInt(h, s.Length);
+                for (int i = 0; i < s.Length; i++)
+                {
+                    char c = s[i];
+                    h = MixByte(h, (byte)(c & 0xFF));
+                    h = MixByte(h, (byte)((c >> 8) & 0xFF));
+                }
+                return h;
+            }
+
+            ulong h = fnvOffset;
+            h = MixInt(h, state.GridId);
+            h = MixByte(h, state.AutoRefillEmptyEnabled ? (byte)1 : (byte)0);
+
+            var machines = state.Machines;
+            h = MixInt(h, machines?.Length ?? 0);
+            if (machines != null)
+            {
+                for (int i = 0; i < machines.Length; i++)
+                {
+                    ref readonly var m = ref machines[i];
+                    h = MixInt(h, m.EntityId);
+                    h = MixStr(h, m.PrefabId.Value);
+                    h = MixInt(h, (int)m.Kind);
+                    h = MixByte(h, m.HasPower ? (byte)1 : (byte)0);
+                    h = MixByte(h, m.IsBusy ? (byte)1 : (byte)0);
+                    h = MixInt(h, m.ActiveJobId);
+                    h = MixInt(h, (int)MathF.Round(m.Progress * 100f));
+                    h = MixStr(h, m.ActiveTargetId.Value);
+                    h = MixStr(h, m.SupportedFabricators);
+                }
+            }
+
+            var jobs = state.Jobs;
+            h = MixInt(h, jobs?.Length ?? 0);
+            if (jobs != null)
+            {
+                for (int i = 0; i < jobs.Length; i++)
+                {
+                    ref readonly var j = ref jobs[i];
+                    h = MixInt(h, j.JobId);
+                    h = MixInt(h, (int)j.Kind);
+                    h = MixInt(h, (int)j.State);
+                    h = MixStr(h, j.TargetIdentifier.Value);
+                    h = MixInt(h, j.TargetQuality);
+                    h = MixInt(h, j.CompletedCycles);
+                    h = MixInt(h, j.TotalCycles);
+                    h = MixInt(h, j.AssignedMachineId);
+                    h = MixInt(h, (int)MathF.Round(j.Progress * 100f));
+                    h = MixInt(h, j.ActiveWorkerCount);
+                    h = MixByte(h, j.IsAutoRule ? (byte)1 : (byte)0);
+                    h = MixStr(h, j.StatusKey);
+                }
+            }
+
+            var conds = state.ConditionStocks;
+            h = MixInt(h, conds?.Length ?? 0);
+            if (conds != null)
+            {
+                for (int i = 0; i < conds.Length; i++)
+                {
+                    ref readonly var c = ref conds[i];
+                    h = MixStr(h, c.Identifier.Value);
+                    h = MixInt(h, c.MinCondPermille);
+                    h = MixInt(h, c.MaxCondPermille);
+                    h = MixInt(h, c.Count);
+                }
+            }
+
+            var rules = state.AutoRules;
+            h = MixInt(h, rules?.Length ?? 0);
+            if (rules != null)
+            {
+                for (int i = 0; i < rules.Length; i++)
+                {
+                    ref readonly var r = ref rules[i];
+                    h = MixInt(h, r.RuleId);
+                    h = MixInt(h, (int)r.Kind);
+                    h = MixStr(h, r.TargetIdentifier.Value);
+                    h = MixInt(h, unchecked((int)r.RecipeHash));
+                    h = MixInt(h, r.TargetCount);
+                    h = MixInt(h, r.TriggerBelow);
+                    h = MixByte(h, r.Enabled ? (byte)1 : (byte)0);
+                    h = MixInt(h, r.CurrentCount);
+                    h = MixInt(h, r.InFlightCount);
+                    h = MixInt(h, (int)r.Status);
+                }
+            }
+
+            var deficits = state.DeficitSummary;
+            h = MixInt(h, deficits?.Length ?? 0);
+            if (deficits != null)
+            {
+                for (int i = 0; i < deficits.Length; i++)
+                {
+                    ref readonly var d = ref deficits[i];
+                    h = MixStr(h, d.Identifier.Value);
+                    h = MixInt(h, d.MissingCount);
+                }
+            }
+
+            return h == 0UL ? 1UL : h;
         }
 
         public void FlushTick(float deltaTime)
@@ -667,8 +817,6 @@ namespace XenoEnergistics.Automation
             {
                 return;
             }
-
-            TickAutoRuleBackoffs(deltaTime);
 
             _orphanSweepAccum += Math.Max(0f, deltaTime);
             if (_orphanSweepAccum >= OrphanSweepIntervalSeconds)
@@ -1635,30 +1783,20 @@ namespace XenoEnergistics.Automation
             IReadOnlyDictionary<Identifier, int> totalStock,
             List<XeNetConditionStockEntry>? wireEntries = null)
         {
-            var result = new Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int>();
             var queries = XeRecipeCatalog.GetConditionalIngredientQueries();
-            for (int i = 0; i < queries.Count; i++)
+            var result = storage.CountItemsMatchingConditionsBatch(gridId, queries, totalStock);
+            if (wireEntries != null && result.Count > 0)
             {
-                var q = queries[i];
-                if (!totalStock.TryGetValue(q.Id, out int totalCount) || totalCount <= 0)
+                foreach (var kvp in result)
                 {
-                    continue;
+                    wireEntries.Add(new XeNetConditionStockEntry
+                    {
+                        Identifier = kvp.Key.Id,
+                        MinCondPermille = kvp.Key.MinCondPermille,
+                        MaxCondPermille = kvp.Key.MaxCondPermille,
+                        Count = kvp.Value
+                    });
                 }
-
-                int eligible = storage.CountItemsMatchingCondition(gridId, q.Id, q.MinCondition, q.MaxCondition);
-                if (eligible <= 0)
-                {
-                    continue;
-                }
-
-                result[(q.Id, q.MinCondPermille, q.MaxCondPermille)] = eligible;
-                wireEntries?.Add(new XeNetConditionStockEntry
-                {
-                    Identifier = q.Id,
-                    MinCondPermille = q.MinCondPermille,
-                    MaxCondPermille = q.MaxCondPermille,
-                    Count = eligible
-                });
             }
             return result;
         }
@@ -1806,8 +1944,9 @@ namespace XenoEnergistics.Automation
 
         private void RemoveJobAt(int index)
         {
-            int id = _jobs[index].JobId;
-            _retryCooldowns.Remove(id);
+            var job = _jobs[index];
+            _retryCooldowns.Remove(job.JobId);
+            _lastSweepSigByGrid.Remove(job.GridId);
             _jobs.RemoveAt(index);
         }
 
@@ -2125,6 +2264,7 @@ namespace XenoEnergistics.Automation
 
         private void SetAutoRefillEmptyEnabled(XeGridSnapshot grid, bool enabled)
         {
+            _lastSweepSigByGrid.Remove(grid.GridId);
             if (grid.ControllerId != 0 &&
                 Entity.FindEntityByID(grid.ControllerId) is Item ctrlItem &&
                 !ctrlItem.Removed &&
@@ -2135,6 +2275,21 @@ namespace XenoEnergistics.Automation
             }
 
             _debugAutoRefillEmptyByGrid[grid.GridId] = enabled;
+        }
+
+        private string GetRawRulesSignature(XeGridSnapshot grid)
+        {
+            if (grid.ControllerId != 0 &&
+                Entity.FindEntityByID(grid.ControllerId) is Item ctrlItem &&
+                !ctrlItem.Removed &&
+                ctrlItem.GetComponent<XeControllerComponent>() is { } ctrl)
+            {
+                return ctrl.AutoRulesBlob ?? string.Empty;
+            }
+
+            return _debugRuleRevByGrid.TryGetValue(grid.GridId, out int rev)
+                ? $"dbg:{rev}"
+                : "dbg:0";
         }
 
         private List<XeAutoRule> LoadRulesForGrid(XeGridSnapshot grid)
@@ -2154,6 +2309,7 @@ namespace XenoEnergistics.Automation
 
         private void SaveRulesForGrid(XeGridSnapshot grid, List<XeAutoRule> rules)
         {
+            _lastSweepSigByGrid.Remove(grid.GridId);
             if (grid.ControllerId != 0 &&
                 Entity.FindEntityByID(grid.ControllerId) is Item ctrlItem &&
                 !ctrlItem.Removed &&
@@ -2164,6 +2320,7 @@ namespace XenoEnergistics.Automation
             }
 
             _debugRulesByGrid[grid.GridId] = new List<XeAutoRule>(rules);
+            _debugRuleRevByGrid[grid.GridId] = _debugRuleRevByGrid.TryGetValue(grid.GridId, out int prev) ? prev + 1 : 1;
         }
 
         private void CancelQueuedAutoRuleJobs(ushort gridId, int ruleId)
@@ -2174,33 +2331,6 @@ namespace XenoEnergistics.Automation
                 if (j.GridId == gridId && j.IsAutoRuleJob && j.AutoRuleId == ruleId && !j.HasActiveWorkers)
                 {
                     RemoveJobAt(i);
-                }
-            }
-        }
-
-        private void TickAutoRuleBackoffs(float deltaTime)
-        {
-            if (_autoRuleBackoff.Count > 0)
-            {
-                var keys = new List<(ushort, int)>(_autoRuleBackoff.Keys);
-                for (int i = 0; i < keys.Count; i++)
-                {
-                    var k = keys[i];
-                    var entry = _autoRuleBackoff[k];
-                    float rem = entry.Remaining - deltaTime;
-                    _autoRuleBackoff[k] = (Math.Max(0f, rem), entry.Delay);
-                }
-            }
-
-            if (_dynamicAutoBackoff.Count > 0)
-            {
-                var dKeys = new List<(ushort, Identifier, int)>(_dynamicAutoBackoff.Keys);
-                for (int i = 0; i < dKeys.Count; i++)
-                {
-                    var k = dKeys[i];
-                    var entry = _dynamicAutoBackoff[k];
-                    float rem = entry.Remaining - deltaTime;
-                    _dynamicAutoBackoff[k] = (Math.Max(0f, rem), entry.Delay);
                 }
             }
         }
@@ -2217,7 +2347,7 @@ namespace XenoEnergistics.Automation
                     _ => 30f
                 };
             }
-            _dynamicAutoBackoff[key] = (nextDelay, nextDelay);
+            _dynamicAutoBackoff[key] = (Timing.TotalTime + nextDelay, nextDelay);
         }
 
         private void ApplyRuleBackoff(ushort gridId, int ruleId)
@@ -2232,7 +2362,7 @@ namespace XenoEnergistics.Automation
                     _ => 30f
                 };
             }
-            _autoRuleBackoff[(gridId, ruleId)] = (nextDelay, nextDelay);
+            _autoRuleBackoff[(gridId, ruleId)] = (Timing.TotalTime + nextDelay, nextDelay);
         }
 
         private void SweepAutoRules()
@@ -2241,6 +2371,7 @@ namespace XenoEnergistics.Automation
             var storage = XeServices.Storage;
             if (net == null || storage == null) { return; }
 
+            double now = Timing.TotalTime;
             var grids = net.GetAllGrids();
             var recipesByTarget = XeRecipeCatalog.GetSpecsByTarget();
             bool IsUnlocked(XeRecipeSpec s) =>
@@ -2252,18 +2383,17 @@ namespace XenoEnergistics.Automation
             for (int g = 0; g < grids.Count; g++)
             {
                 var grid = grids[g];
-                if (!grid.IsOnline) { continue; }
+                if (!grid.IsOnline)
+                {
+                    _lastSweepSigByGrid.Remove(grid.GridId);
+                    continue;
+                }
 
-                _dynamicAutoDeficits.Remove(grid.GridId);
-
-                var rules = LoadRulesForGrid(grid);
+                int invVer = storage.GetGridInventoryVersion(grid.GridId);
+                string rulesSig = GetRawRulesSignature(grid);
                 bool autoRefillEmpty = GetAutoRefillEmptyEnabled(grid);
-
-                var usableStock = storage.GetUsableItemCountsByIdentifier(grid.GridId);
-                var totalStock = storage.GetTotalItemCountsByIdentifier(grid.GridId);
-                var conditionStock = BuildConditionStockMap(grid.GridId, storage, totalStock);
-                var supportedTypes = GetGridSupportedFabricatorIds(grid.GridId);
                 bool hasPoweredDecon = HasPoweredDeconstructor(grid);
+                int fabCount = grid.OnlineAssemblerIds.Count + grid.OnlineFabricatorIds.Count + grid.OnlineDeconstructorIds.Count;
 
                 int activeTotal = 0;
                 int activeAuto = 0;
@@ -2275,6 +2405,27 @@ namespace XenoEnergistics.Automation
                         if (_jobs[i].IsAutoRuleJob) { activeAuto++; }
                     }
                 }
+
+                if (_lastSweepSigByGrid.TryGetValue(grid.GridId, out var prevSig) &&
+                    prevSig.InvVersion == invVer &&
+                    string.Equals(prevSig.RulesSig, rulesSig, StringComparison.Ordinal) &&
+                    prevSig.AutoRefillEmpty == autoRefillEmpty &&
+                    prevSig.HasDecon == hasPoweredDecon &&
+                    prevSig.ActiveTotal == activeTotal &&
+                    prevSig.ActiveAuto == activeAuto &&
+                    prevSig.FabCount == fabCount &&
+                    now < prevSig.NextWakeTime)
+                {
+                    continue;
+                }
+
+                _dynamicAutoDeficits.Remove(grid.GridId);
+
+                var rules = LoadRulesForGrid(grid);
+                var usableStock = storage.GetUsableItemCountsByIdentifier(grid.GridId);
+                var totalStock = storage.GetTotalItemCountsByIdentifier(grid.GridId);
+                var conditionStock = BuildConditionStockMap(grid.GridId, storage, totalStock);
+                var supportedTypes = GetGridSupportedFabricatorIds(grid.GridId);
 
                 var explicitAutoRefillTargets = new HashSet<Identifier>();
                 var explicitAutoDeconTargets = new HashSet<Identifier>();
@@ -2304,7 +2455,7 @@ namespace XenoEnergistics.Automation
                     }
 
                     int inFlight = GetInFlightCountForRule(grid.GridId, rule);
-                    bool backedOff = _autoRuleBackoff.TryGetValue(evalKey, out var bInfo) && bInfo.Remaining > 0f;
+                    bool backedOff = _autoRuleBackoff.TryGetValue(evalKey, out var bInfo) && now < bInfo.RetryAfter;
 
                     if (rule.Kind == XeAutoRuleKind.MaintainStock)
                     {
@@ -2514,7 +2665,7 @@ namespace XenoEnergistics.Automation
                             continue;
                         }
 
-                        bool backedOff = _dynamicAutoBackoff.TryGetValue((grid.GridId, id, 1), out var db) && db.Remaining > 0f;
+                        bool backedOff = _dynamicAutoBackoff.TryGetValue((grid.GridId, id, 1), out var db) && now < db.RetryAfter;
                         if (inFlight > 0 || backedOff || activeAuto >= MaxAutoRuleJobsPerGrid || activeTotal + plan.Steps.Count > MaxActiveJobsPerGrid)
                         {
                             continue;
@@ -2568,7 +2719,7 @@ namespace XenoEnergistics.Automation
                             continue;
                         }
 
-                        bool backedOff = _dynamicAutoBackoff.TryGetValue((grid.GridId, id, 2), out var db) && db.Remaining > 0f;
+                        bool backedOff = _dynamicAutoBackoff.TryGetValue((grid.GridId, id, 2), out var db) && now < db.RetryAfter;
                         if (inFlight > 0 || backedOff || activeAuto >= MaxAutoRuleJobsPerGrid || activeTotal + plan.Steps.Count > MaxActiveJobsPerGrid)
                         {
                             continue;
@@ -2581,6 +2732,30 @@ namespace XenoEnergistics.Automation
                         _dispatchAccum = DispatchIntervalSeconds;
                     }
                 }
+
+                double nextWake = double.PositiveInfinity;
+                foreach (var kvp in _autoRuleBackoff)
+                {
+                    if (kvp.Key.GridId == grid.GridId && kvp.Value.RetryAfter > now && kvp.Value.RetryAfter < nextWake)
+                    {
+                        nextWake = kvp.Value.RetryAfter;
+                    }
+                }
+                foreach (var kvp in _dynamicAutoBackoff)
+                {
+                    if (kvp.Key.GridId == grid.GridId && kvp.Value.RetryAfter > now && kvp.Value.RetryAfter < nextWake)
+                    {
+                        nextWake = kvp.Value.RetryAfter;
+                    }
+                }
+                if (activeTotal > 0 ||
+                    busDeficits.Count > 0 ||
+                    (_dynamicAutoDeficits.TryGetValue(grid.GridId, out var remDeficits) && remDeficits.Count > 0))
+                {
+                    nextWake = Math.Min(nextWake, now + 10.0);
+                }
+
+                _lastSweepSigByGrid[grid.GridId] = (invVer, rulesSig, autoRefillEmpty, hasPoweredDecon, activeTotal, activeAuto, fabCount, nextWake);
             }
         }
 

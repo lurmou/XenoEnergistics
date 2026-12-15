@@ -5,6 +5,7 @@ using XenoEnergistics;
 using XenoEnergistics.Core;
 using XenoEnergistics.Network;
 using XenoEnergistics.Power;
+using XenoEnergistics.Storage;
 using Microsoft.Xna.Framework;
 
 namespace Barotrauma.Items.Components
@@ -18,23 +19,45 @@ namespace Barotrauma.Items.Components
     }
 
     /// <summary>
-    /// Unified XE Logistics &amp; Energy Core Controller (Mk.I / Mk.II / Mk.III):
-    /// - Provides data network bandwidth capacity along xe_data wire graphs
+    /// All-in-One XE Logistics &amp; Energy Core Host Controller:
+    /// - Provides data network bandwidth capacity along xe_data wire graphs (scales with slotted Core Chip)
     /// - Dual-pin grid tie (power_in + Battery-priority power_out) for Energy Matrix peak shaving &amp; blackout backup
-    /// - Supplies wireless power to unwired XE nodes and enrolled ship consumers (capped by MaxWirelessWatts)
+    /// - Supplies wireless power to unwired XE nodes and (with Wireless Power Card) enrolled ship consumers
+    /// - Hosts slotted Wireless AP &amp; Wireless Bridge expansion modules
     /// - Supports 1-slot emergency UPS battery (any mobilebattery) + staggered heavy-node recovery (0..30s)
-    /// - Persists ID card / crew permissions, automation rules, vanilla display bindings, and wireless power enrollments.
+    /// - Persists ID card / crew permissions, automation rules, vanilla display bindings, wireless power enrollments,
+    ///   and per-cabinet routing rules.
     /// </summary>
     public sealed class XeControllerComponent : Powered
     {
         private const float PhysicsTickStep = 1f / 60f;
+        private const double AutoCoupleCacheRefreshSeconds = 5.0;
+        private const double ModuleFallbackRefreshSeconds = 1.0;
         private static readonly Identifier MobileBatteryTag = new("mobilebattery");
+        private static readonly Identifier HostBayChangedListenerId = new("XE_Controller_BayChanged");
+        private static readonly Identifier CoreModule2Id = new("xe_core_module_2");
+        private static readonly Identifier CoreModule3Id = new("xe_core_module_3");
+        private static readonly Identifier WirelessPowerModuleId = new("xe_module_wireless_power");
+        private static readonly Identifier WirelessApModuleId = new("xe_module_wireless_ap");
+        private static readonly Identifier WirelessBridgeModuleId = new("xe_module_wireless_bridge");
 
         private float _recoveryElapsed;
         private bool _wasMainPowered = true;
         private float _desiredChargeWatts;
         private float _appliedChargeWatts;
         private float _appliedDischargeWatts;
+        private int _bridgeChannel = 1;
+        private string _cabinetRulesBlob = string.Empty;
+        private Dictionary<ushort, XeBusConfig>? _cabinetRules;
+        private int _installedCoreTier = 1;
+        private bool _hasWirelessPowerModule;
+        private bool _hasWirelessApModule;
+        private bool _hasWirelessBridgeModule;
+        private PowerContainer? _cachedAutoCoupledPc;
+        private double _lastAutoCoupleScanTime = double.NegativeInfinity;
+        private ItemContainer? _cachedHostBayContainer;
+        private bool _modulesDirty = true;
+        private double _lastModuleRefreshTime = double.NegativeInfinity;
 
         [Serialize(16, IsPropertySaveable.Yes, description: "Maximum number of XE nodes supported by this controller."), Editable(1, 256)]
         public int MaxBandwidth { get; set; } = 16;
@@ -81,16 +104,70 @@ namespace Barotrauma.Items.Components
         [Serialize(5f, IsPropertySaveable.Yes, description: "Delay (0-30s) before heavy XE nodes resume after power loss recovery (core stays 0s)."), Editable(0f, 30f)]
         public float RestartDelaySeconds { get; set; } = 5f;
 
+        [Serialize(1, IsPropertySaveable.Yes, description: "Wireless bridge channel (1-99) when Wireless Bridge module is installed."), Editable(1, 99)]
+        public int BridgeChannel
+        {
+            get => _bridgeChannel;
+            set
+            {
+                int clamped = Math.Clamp(value, 1, 99);
+                if (_bridgeChannel != clamped)
+                {
+                    _bridgeChannel = clamped;
+                    if (Authority.IsServerAuthority && item != null && !item.Removed && _hasWirelessBridgeModule)
+                    {
+                        XeServices.Network?.MarkTopologyDirty(item.ID);
+                    }
+                }
+            }
+        }
+
+        [Serialize("", IsPropertySaveable.Yes, description: "Serialized per-cabinet XE routing rules.")]
+        public string CabinetRulesBlob
+        {
+            get => _cabinetRulesBlob;
+            set
+            {
+                string normalized = value ?? string.Empty;
+                if (!string.Equals(_cabinetRulesBlob, normalized, StringComparison.Ordinal))
+                {
+                    _cabinetRulesBlob = normalized;
+                    _cabinetRules = null;
+                }
+            }
+        }
+
         protected override PowerPriority Priority => PowerPriority.Battery;
+
+        public int EffectiveCoreTier => _installedCoreTier;
+        public int EffectiveMaxBandwidth => ComputeEffectiveTierSpecs(_installedCoreTier, MaxBandwidth, MaxWirelessWatts).MaxBandwidth;
+        public float EffectiveMaxWirelessWatts => ComputeEffectiveTierSpecs(_installedCoreTier, MaxBandwidth, MaxWirelessWatts).MaxWirelessWatts;
+        public bool HasWirelessPowerModule => _hasWirelessPowerModule;
+        public bool HasWirelessApModule => _hasWirelessApModule;
+        public bool HasWirelessBridgeModule => _hasWirelessBridgeModule;
+        public float WirelessApRange => _hasWirelessApModule ? 2500f : 0f;
+        public float WirelessBridgeRange => _hasWirelessBridgeModule ? 3000f : 0f;
+        public bool IsWirelessPowerUnlocked => _hasWirelessPowerModule || XeDebugMode.Enabled;
 
         public bool IsOnEmergencyUps { get; private set; }
         public bool CanRunHeavyNodes { get; private set; } = true;
         public XePowerHubSource ActiveSource { get; private set; }
         public float WirelessLoadWatts { get; private set; }
+        public float ShipWirelessLoadWatts { get; private set; }
+        public bool IsSupplyingShipWireless { get; private set; }
         public int SuppliedNodeCount { get; private set; }
         public ushort CoupledContainerId { get; private set; }
         public float CoupledChargeRatio { get; private set; }
         public float EffectiveWirelessVoltage { get; private set; }
+
+        public Connection? PowerInConn => powerIn;
+        public float DesiredChargeWatts => _desiredChargeWatts;
+        public float AppliedChargeWatts => _appliedChargeWatts;
+        public float AppliedDischargeWatts => _appliedDischargeWatts;
+
+        public override bool HasPower =>
+            base.HasPower ||
+            (!HasWiredPowerInput && HasPowerBusWire && PowerBusConn?.Grid != null && PowerBusConn.Grid.Voltage >= MinVoltage);
 
         public bool IsHealthy =>
             item != null &&
@@ -109,6 +186,21 @@ namespace Barotrauma.Items.Components
             IsActive = true;
         }
 
+        public static (int MaxBandwidth, float MaxWirelessWatts) ComputeEffectiveTierSpecs(
+            int coreTier,
+            int baseBandwidth,
+            float baseWirelessWatts)
+        {
+            int safeBaseBw = Math.Max(1, baseBandwidth);
+            float safeBaseW = Math.Max(500f, baseWirelessWatts);
+            return coreTier switch
+            {
+                >= 3 => (Math.Max(safeBaseBw, 64), Math.Max(safeBaseW, 18000f)),
+                2 => (Math.Max(safeBaseBw, 32), Math.Max(safeBaseW, 8000f)),
+                _ => (safeBaseBw, safeBaseW)
+            };
+        }
+
         public static float ComputeChargeDrainKwMin(float watts, float deltaTimeSeconds)
         {
             return (Math.Max(0f, watts) / 1000f) * (Math.Max(0f, deltaTimeSeconds) / 60f);
@@ -121,6 +213,17 @@ namespace Barotrauma.Items.Components
             return (currentCharge / capacity) > safeReserve;
         }
 
+        public static float ComputeBrownoutAssistWatts(float totalLoadWatts, float gridVoltage, float maxTransferWatts)
+        {
+            if (gridVoltage >= 0.85f || totalLoadWatts <= 0.1f || maxTransferWatts <= 0.1f)
+            {
+                return 0f;
+            }
+            float clampedV = Math.Clamp(gridVoltage, 0f, 1f);
+            float deficit = totalLoadWatts * (1.0f - clampedV);
+            return Math.Min(deficit, maxTransferWatts);
+        }
+
         public static float ComputeRemainingAfterDrain(float currentCharge, float capacity, float reserveRatio, float drainKwMin)
         {
             float safeCapacity = Math.Max(0f, capacity);
@@ -129,12 +232,49 @@ namespace Barotrauma.Items.Components
             return Math.Max(floorCharge, remaining);
         }
 
+        public override void Load(ContentXElement componentElement, bool usePrefabValues, IdRemap idRemap, bool isItemSwap)
+        {
+            base.Load(componentElement, usePrefabValues, idRemap, isItemSwap);
+            _cabinetRules = null;
+            if (idRemap == null || ReferenceEquals(idRemap, IdRemap.DiscardId))
+            {
+                return;
+            }
+            if (LinkedPowerContainerId > 0 && LinkedPowerContainerId <= ushort.MaxValue)
+            {
+                LinkedPowerContainerId = idRemap.GetOffsetId(LinkedPowerContainerId);
+            }
+            if (!string.IsNullOrWhiteSpace(WirelessPowerDevicesBlob))
+            {
+                WirelessPowerDevicesBlob = XeWirelessPowerGridService.RemapSerializedEntries(
+                    WirelessPowerDevicesBlob,
+                    id => idRemap.GetOffsetId(id));
+            }
+            if (!string.IsNullOrWhiteSpace(VanillaDisplayBindingsBlob))
+            {
+                VanillaDisplayBindingsBlob = XenoEnergistics.Display.XeVanillaDisplayCodec.RemapSerializedBindings(
+                    VanillaDisplayBindingsBlob,
+                    id => idRemap.GetOffsetId(id));
+            }
+            if (!string.IsNullOrWhiteSpace(_cabinetRulesBlob))
+            {
+                _cabinetRulesBlob = XeCabinetRuleCodec.RemapSerializedRules(
+                    _cabinetRulesBlob,
+                    id => idRemap.GetOffsetId(id));
+                _cabinetRules = null;
+            }
+        }
+
         public override void OnItemLoaded()
         {
             base.OnItemLoaded();
             XeNodeRegistry.Register(item);
             IsActive = true;
             currPowerConsumption = PowerConsumption;
+            _cachedHostBayContainer = item?.GetComponent<ItemContainer>();
+            _cachedHostBayContainer?.OnContainedItemsChanged.RegisterOverwriteExisting(HostBayChangedListenerId, OnHostBayChanged);
+            _modulesDirty = true;
+            RefreshInstalledModules();
             if (item?.Submarine != null)
             {
                 XeWirelessPowerGridService.MarkSubmarineEnrolledConnectionsDirty(item.Submarine.ID);
@@ -150,6 +290,7 @@ namespace Barotrauma.Items.Components
             base.OnMapLoaded();
             XeNodeRegistry.Register(item);
             IsActive = true;
+            RefreshInstalledModules();
             if (item?.Submarine != null)
             {
                 XeWirelessPowerGridService.MarkSubmarineEnrolledConnectionsDirty(item.Submarine.ID);
@@ -163,6 +304,11 @@ namespace Barotrauma.Items.Components
         protected override void RemoveComponentSpecific()
         {
             int subId = item?.Submarine?.ID ?? 0;
+            (_cachedHostBayContainer ?? item?.GetComponent<ItemContainer>())?.OnContainedItemsChanged.TryDeregister(HostBayChangedListenerId);
+            _cachedHostBayContainer = null;
+            _cachedAutoCoupledPc = null;
+            _lastAutoCoupleScanTime = double.NegativeInfinity;
+            _modulesDirty = true;
             if (item != null)
             {
                 XeNodeRegistry.Unregister(item.ID);
@@ -172,7 +318,9 @@ namespace Barotrauma.Items.Components
                 XeWirelessPowerGridService.MarkSubmarineEnrolledConnectionsDirty(subId);
             }
             ActiveSource = XePowerHubSource.None;
+            IsSupplyingShipWireless = false;
             WirelessLoadWatts = 0f;
+            ShipWirelessLoadWatts = 0f;
             SuppliedNodeCount = 0;
             EffectiveWirelessVoltage = 0f;
             _desiredChargeWatts = 0f;
@@ -183,6 +331,151 @@ namespace Barotrauma.Items.Components
                 XeServices.Network?.MarkTopologyDirty(item.ID);
             }
             base.RemoveComponentSpecific();
+        }
+
+        public void EnsureModulesFresh()
+        {
+            if (_modulesDirty || (Timing.TotalTime - _lastModuleRefreshTime) >= ModuleFallbackRefreshSeconds)
+            {
+                RefreshInstalledModules();
+            }
+        }
+
+        public void RefreshInstalledModules()
+        {
+            int tier = 1;
+            bool wp = false;
+            bool ap = false;
+            bool bridge = false;
+
+            _cachedHostBayContainer ??= item?.GetComponent<ItemContainer>();
+            var inv = _cachedHostBayContainer?.Inventory;
+            if (inv != null)
+            {
+                for (int slot = 0; slot < inv.Capacity; slot++)
+                {
+                    foreach (var it in inv.GetItemsAt(slot))
+                    {
+                        if (it == null || it.Removed) { continue; }
+                        Identifier id = it.Prefab.Identifier;
+                        if (id == CoreModule3Id)
+                        {
+                            tier = Math.Max(tier, 3);
+                        }
+                        else if (id == CoreModule2Id)
+                        {
+                            tier = Math.Max(tier, 2);
+                        }
+                        else if (id == WirelessPowerModuleId)
+                        {
+                            wp = true;
+                        }
+                        else if (id == WirelessApModuleId)
+                        {
+                            ap = true;
+                        }
+                        else if (id == WirelessBridgeModuleId)
+                        {
+                            bridge = true;
+                        }
+                    }
+                }
+            }
+
+            _installedCoreTier = tier;
+            _hasWirelessPowerModule = wp;
+            _hasWirelessApModule = ap;
+            _hasWirelessBridgeModule = bridge;
+            _modulesDirty = false;
+            _lastModuleRefreshTime = Timing.TotalTime;
+        }
+
+        private void OnHostBayChanged(ItemContainer container)
+        {
+            _modulesDirty = true;
+            RefreshInstalledModules();
+            if (item?.Submarine != null)
+            {
+                XeWirelessPowerGridService.MarkSubmarineEnrolledConnectionsDirty(item.Submarine.ID);
+            }
+            if (Authority.IsServerAuthority && item != null && !item.Removed)
+            {
+                XeServices.Network?.MarkTopologyDirty(item.ID);
+            }
+        }
+
+        private Dictionary<ushort, XeBusConfig> EnsureCabinetRules()
+        {
+            return _cabinetRules ??= XeCabinetRuleCodec.Deserialize(_cabinetRulesBlob);
+        }
+
+        public XeBusConfig GetCabinetConfig(ushort cabinetId)
+        {
+            if (cabinetId != 0 && EnsureCabinetRules().TryGetValue(cabinetId, out var cfg) && cfg != null)
+            {
+                return cfg.Clone();
+            }
+            return new XeBusConfig();
+        }
+
+        public void SetCabinetConfig(ushort cabinetId, XeBusConfig config)
+        {
+            if (cabinetId == 0 || config == null) { return; }
+            var rules = EnsureCabinetRules();
+            if (XeCabinetRuleCodec.IsDefaultConfig(config))
+            {
+                rules.Remove(cabinetId);
+            }
+            else
+            {
+                rules[cabinetId] = config.Clone();
+            }
+            _cabinetRulesBlob = XeCabinetRuleCodec.Serialize(rules);
+            if (Authority.IsServerAuthority && item != null && !item.Removed)
+            {
+                XeServices.Network?.MarkTopologyDirty(item.ID);
+            }
+        }
+
+        public bool RemoveCabinetConfig(ushort cabinetId)
+        {
+            if (cabinetId == 0) { return false; }
+            var rules = EnsureCabinetRules();
+            if (!rules.Remove(cabinetId)) { return false; }
+            _cabinetRulesBlob = XeCabinetRuleCodec.Serialize(rules);
+            if (Authority.IsServerAuthority && item != null && !item.Removed)
+            {
+                XeServices.Network?.MarkTopologyDirty(item.ID);
+            }
+            return true;
+        }
+
+        public void PruneCabinetConfigs(IReadOnlyCollection<ushort>? validCabinetIds)
+        {
+            var rules = EnsureCabinetRules();
+            if (rules.Count == 0) { return; }
+
+            var validSet = validCabinetIds as HashSet<ushort>;
+            if (validSet == null && validCabinetIds != null)
+            {
+                validSet = new HashSet<ushort>(validCabinetIds);
+            }
+
+            List<ushort>? toRemove = null;
+            foreach (var cabId in rules.Keys)
+            {
+                if (validSet == null || !validSet.Contains(cabId))
+                {
+                    toRemove ??= new List<ushort>();
+                    toRemove.Add(cabId);
+                }
+            }
+            if (toRemove == null || toRemove.Count == 0) { return; }
+            for (int i = 0; i < toRemove.Count; i++)
+            {
+                rules.Remove(toRemove[i]);
+            }
+            _cabinetRulesBlob = XeCabinetRuleCodec.Serialize(rules);
         }
 
         public float GetExternalGridInputWatts()
@@ -314,9 +607,11 @@ namespace Barotrauma.Items.Components
                 _appliedDischargeWatts = 0f;
             }
 
+            var chargeGrid = HasWiredPowerInput ? powerIn?.Grid : conn.Grid;
+            var dischargeGrid = HasPowerBusWire ? PowerBusConn?.Grid : null;
+
             if (Authority.IsServerAuthority)
             {
-                var chargeGrid = HasWiredPowerInput ? powerIn?.Grid : conn.Grid;
                 if (_appliedChargeWatts > 0.5f && chargeGrid != null && chargeGrid.Voltage >= MinVoltage)
                 {
                     XeEnergyPoolService.ApplyEnergyDeltaWatts(subId, _appliedChargeWatts * Math.Clamp(chargeGrid.Voltage, 0.5f, 1.2f), PhysicsTickStep);
@@ -327,23 +622,36 @@ namespace Barotrauma.Items.Components
                 }
             }
 
-            // Re-evaluate raw ship supply & demand (stripping our own contribution to avoid oscillation)
-            float rawPower = Math.Max(0f, conn.Grid.Power - _appliedDischargeWatts);
-            float rawLoad = Math.Max(0f, conn.Grid.Load - _appliedChargeWatts);
-            float chargeLimitWatts = snap.MaxTransferWatts * Math.Clamp(ChargeRateLimitRatio, 0.10f, 1.0f);
-            float safeReserve = Math.Clamp(ReserveRatio, 0f, 0.80f);
-            var decision = XeEnergyPoolService.ComputeBidirectionalDispatch(
-                rawPower,
-                rawLoad,
-                snap.StoredWMin,
-                snap.CapacityWMin,
-                chargeLimitWatts,
-                snap.MaxTransferWatts,
-                HubMode,
-                safeReserve);
+            if (dischargeGrid != null &&
+                !ReferenceEquals(dischargeGrid, chargeGrid) &&
+                dischargeGrid.Voltage < 0.92f &&
+                HubMode != XePowerHubMode.XeOnly)
+            {
+                _desiredChargeWatts = 0f;
+            }
+            else
+            {
+                bool sameGrid = chargeGrid != null && ReferenceEquals(chargeGrid, dischargeGrid);
+                float rawChargePower = chargeGrid != null
+                    ? Math.Max(0f, chargeGrid.Power - (sameGrid ? _appliedDischargeWatts : 0f))
+                    : 0f;
+                float rawChargeLoad = chargeGrid != null
+                    ? Math.Max(0f, chargeGrid.Load - _appliedChargeWatts)
+                    : 0f;
+                float chargeLimitWatts = snap.MaxTransferWatts * Math.Clamp(ChargeRateLimitRatio, 0.10f, 1.0f);
+                _desiredChargeWatts = XeEnergyPoolService.ComputeAdaptiveChargeWatts(
+                    _desiredChargeWatts,
+                    chargeGrid?.Voltage ?? 0f,
+                    rawChargePower,
+                    rawChargeLoad,
+                    snap.StoredWMin,
+                    snap.CapacityWMin,
+                    chargeLimitWatts,
+                    _appliedDischargeWatts > 0.5f,
+                    PhysicsTickStep);
+            }
 
-            _desiredChargeWatts = decision.ChargeWatts;
-            if (Authority.IsServerAuthority && decision.ChargeWatts <= 0.5f && _appliedDischargeWatts <= 0.5f)
+            if (Authority.IsServerAuthority && _appliedChargeWatts <= 0.5f && _appliedDischargeWatts <= 0.5f && _desiredChargeWatts <= 0.5f)
             {
                 XeEnergyPoolService.ClearNetFlow(subId);
             }
@@ -378,33 +686,71 @@ namespace Barotrauma.Items.Components
                 }
             }
 
-            if (Item.ItemList == null || AutoCoupleRadius <= 1f)
+            if (AutoCoupleRadius <= 1f)
             {
                 return null;
             }
 
-            float bestDistSq = AutoCoupleRadius * AutoCoupleRadius;
-            PowerContainer? best = null;
-            for (int i = 0; i < Item.ItemList.Count; i++)
+            float maxDistSq = AutoCoupleRadius * AutoCoupleRadius;
+            double now = Timing.TotalTime;
+            if ((now - _lastAutoCoupleScanTime) < AutoCoupleCacheRefreshSeconds)
             {
-                var candidate = Item.ItemList[i];
-                var pc = TryAsValidContainer(candidate);
-                if (pc == null) { continue; }
-
-                float distSq = Vector2.DistanceSquared(item.WorldPosition, candidate!.WorldPosition);
-                if (distSq <= bestDistSq)
+                if (_cachedAutoCoupledPc != null)
                 {
-                    bestDistSq = distSq;
-                    best = pc;
+                    var cachedItem = _cachedAutoCoupledPc.Item;
+                    if (TryAsValidContainer(cachedItem) != null &&
+                        Vector2.DistanceSquared(item.WorldPosition, cachedItem!.WorldPosition) <= maxDistSq)
+                    {
+                        return _cachedAutoCoupledPc;
+                    }
+                    _cachedAutoCoupledPc = null;
+                }
+                else
+                {
+                    return null;
                 }
             }
 
+            if (Item.ItemList == null)
+            {
+                return null;
+            }
+
+            float bestDistSq = maxDistSq;
+            PowerContainer? best = null;
+            var hostSub = item.Submarine;
+            var hostPos = item.WorldPosition;
+            for (int i = 0; i < Item.ItemList.Count; i++)
+            {
+                var candidate = Item.ItemList[i];
+                if (candidate == null || candidate.Removed || candidate.ParentInventory != null || candidate.Submarine != hostSub)
+                {
+                    continue;
+                }
+
+                float distSq = Vector2.DistanceSquared(hostPos, candidate.WorldPosition);
+                if (distSq > bestDistSq)
+                {
+                    continue;
+                }
+
+                var pc = TryAsValidContainer(candidate);
+                if (pc == null) { continue; }
+
+                bestDistSq = distSq;
+                best = pc;
+            }
+
+            _cachedAutoCoupledPc = best;
+            _lastAutoCoupleScanTime = now;
             return best;
         }
 
         public void SetExplicitCoupledContainer(ushort containerId)
         {
             LinkedPowerContainerId = containerId;
+            _cachedAutoCoupledPc = null;
+            _lastAutoCoupleScanTime = double.NegativeInfinity;
             if (item == null || item.Removed) { return; }
 
             if (item.linkedTo != null)
@@ -429,12 +775,20 @@ namespace Barotrauma.Items.Components
             }
         }
 
-        public void UpdateWirelessSupply(float deltaTime, float totalUnwiredWatts, int unwiredNodeCount, int activeHubCount)
+        public void UpdateWirelessSupply(
+            float deltaTime,
+            float unwiredXeWatts,
+            int unwiredXeNodeCount,
+            float shipWirelessWatts,
+            int shipConsumerCount,
+            int activeHubCount)
         {
             if (!IsHealthy)
             {
                 ActiveSource = XePowerHubSource.None;
+                IsSupplyingShipWireless = false;
                 WirelessLoadWatts = 0f;
+                ShipWirelessLoadWatts = 0f;
                 SuppliedNodeCount = 0;
                 CoupledContainerId = 0;
                 CoupledChargeRatio = 0f;
@@ -442,9 +796,12 @@ namespace Barotrauma.Items.Components
                 return;
             }
 
-            float shareWatts = Math.Max(0f, totalUnwiredWatts) / Math.Max(1, activeHubCount);
-            WirelessLoadWatts = shareWatts;
-            SuppliedNodeCount = Math.Max(0, unwiredNodeCount);
+            EnsureModulesFresh();
+            int div = Math.Max(1, activeHubCount);
+            float xeShareW = Math.Max(0f, unwiredXeWatts) / div;
+            bool wirelessPowerUnlocked = IsWirelessPowerUnlocked;
+            float shipShareW = wirelessPowerUnlocked ? Math.Max(0f, shipWirelessWatts) / div : 0f;
+            int effectiveShipConsumers = wirelessPowerUnlocked ? shipConsumerCount : 0;
 
             var pc = ResolveCoupledPowerContainer();
             CoupledContainerId = pc?.Item?.ID ?? 0;
@@ -452,35 +809,88 @@ namespace Barotrauma.Items.Components
                 ? Math.Clamp(pc.Charge / pc.Capacity, 0f, 1f)
                 : 0f;
 
-            bool wireOnline = (HasWiredPowerInput && HasPower) ||
+            bool wireOnline = (HasWiredPowerInput && base.HasPower) ||
                               (HasPowerBusWire && PowerBusConn?.Grid != null && PowerBusConn.Grid.Voltage >= MinVoltage);
 
             // Priority 1: Wired grid power (power_in or power_out connection)
             if (wireOnline)
             {
-                float v = HasWiredPowerInput && HasPower
+                float v = HasWiredPowerInput && base.HasPower
                     ? Voltage
                     : (PowerBusConn?.Grid?.Voltage ?? 1f);
+                float effectiveV = Math.Clamp(v, 0.5f, 2.0f);
+                if (effectiveV < 0.85f && item?.Submarine != null && HubMode != XePowerHubMode.XeOnly)
+                {
+                    int subId = item.Submarine.ID;
+                    var poolSnap = XeEnergyPoolService.GetSnapshot(subId);
+                    float totalLoadW = Math.Max(0f, PowerConsumption) + xeShareW + shipShareW;
+                    float assistW = ComputeBrownoutAssistWatts(totalLoadW, effectiveV, poolSnap.MaxTransferWatts);
+                    if (assistW > 1f && XeEnergyPoolService.CanSupplyShipWirelessFromPool(poolSnap.StoredWMin, poolSnap.CapacityWMin, HubMode, ReserveRatio))
+                    {
+                        float floor = XeEnergyPoolService.ComputeAllowedEmergencyFloorWMin(poolSnap.CapacityWMin, HubMode, ReserveRatio, forShipWireless: true);
+                        if (XeEnergyPoolService.TryDrawWattsAboveFloor(subId, assistW, deltaTime, floor))
+                        {
+                            effectiveV = totalLoadW > 0.1f
+                                ? Math.Clamp((totalLoadW * effectiveV + assistW) / totalLoadW, effectiveV, 1.0f)
+                                : 1.0f;
+                        }
+                    }
+                }
                 ActiveSource = XePowerHubSource.GridWire;
-                EffectiveWirelessVoltage = Math.Clamp(v, 0.5f, 2.0f);
+                IsSupplyingShipWireless = wirelessPowerUnlocked;
+                WirelessLoadWatts = xeShareW + shipShareW;
+                ShipWirelessLoadWatts = shipShareW;
+                SuppliedNodeCount = Math.Max(0, unwiredXeNodeCount + effectiveShipConsumers);
+                EffectiveWirelessVoltage = effectiveV;
                 TouchRepairableIfLoaded();
                 return;
             }
 
-            // Priority 2: XE Energy Cells in Drives on the same submarine
-            float totalDrawWatts = Math.Max(0f, PowerConsumption) + shareWatts;
-            if (item?.Submarine != null && XeEnergyPoolService.TryDrawEmergencyWatts(item.Submarine.ID, totalDrawWatts, deltaTime))
+            // Priority 2: XE Energy Cells in Drives on the same submarine (strictly obey HubMode & ReserveRatio for ship wireless)
+            if (item?.Submarine != null)
             {
-                ActiveSource = XePowerHubSource.EnergyPool;
-                EffectiveWirelessVoltage = 1.0f;
-                TouchRepairableIfLoaded();
-                return;
+                int subId = item.Submarine.ID;
+                var poolSnap = XeEnergyPoolService.GetSnapshot(subId);
+                float selfAndXeWatts = Math.Max(0f, PowerConsumption) + xeShareW;
+
+                if (wirelessPowerUnlocked &&
+                    shipShareW > 0.01f &&
+                    XeEnergyPoolService.CanSupplyShipWirelessFromPool(poolSnap.StoredWMin, poolSnap.CapacityWMin, HubMode, ReserveRatio))
+                {
+                    float floor = XeEnergyPoolService.ComputeAllowedEmergencyFloorWMin(poolSnap.CapacityWMin, HubMode, ReserveRatio, forShipWireless: true);
+                    if (XeEnergyPoolService.TryDrawWattsAboveFloor(subId, selfAndXeWatts + shipShareW, deltaTime, floor))
+                    {
+                        ActiveSource = XePowerHubSource.EnergyPool;
+                        IsSupplyingShipWireless = true;
+                        WirelessLoadWatts = xeShareW + shipShareW;
+                        ShipWirelessLoadWatts = shipShareW;
+                        SuppliedNodeCount = Math.Max(0, unwiredXeNodeCount + effectiveShipConsumers);
+                        EffectiveWirelessVoltage = 1.0f;
+                        TouchRepairableIfLoaded();
+                        return;
+                    }
+                }
+
+                // XE-only survival draw (applies in XeOnly mode, when PeakShave hits ReserveRatio floor, or when no ship wireless load)
+                if (XeEnergyPoolService.TryDrawWattsAboveFloor(subId, selfAndXeWatts, deltaTime, 0f))
+                {
+                    ActiveSource = XePowerHubSource.EnergyPool;
+                    IsSupplyingShipWireless = false;
+                    WirelessLoadWatts = xeShareW;
+                    ShipWirelessLoadWatts = 0f;
+                    SuppliedNodeCount = Math.Max(0, unwiredXeNodeCount);
+                    EffectiveWirelessVoltage = 1.0f;
+                    TouchRepairableIfLoaded();
+                    return;
+                }
             }
 
             // Priority 3: Coupled vanilla Supercapacitor or Battery (zero-wire or UPS backup)
             if (pc != null && CanDrawFromPowerContainer(pc.Charge, pc.Capacity, ReserveRatio))
             {
-                float drain = ComputeChargeDrainKwMin(totalDrawWatts, deltaTime);
+                bool allowShip = wirelessPowerUnlocked && HubMode != XePowerHubMode.XeOnly;
+                float drawW = Math.Max(0f, PowerConsumption) + xeShareW + (allowShip ? shipShareW : 0f);
+                float drain = ComputeChargeDrainKwMin(drawW, deltaTime);
                 if (drain > 0f)
                 {
                     pc.Charge = ComputeRemainingAfterDrain(pc.Charge, pc.Capacity, ReserveRatio, drain);
@@ -490,12 +900,20 @@ namespace Barotrauma.Items.Components
                 }
 
                 ActiveSource = XePowerHubSource.PowerContainer;
+                IsSupplyingShipWireless = allowShip;
+                WirelessLoadWatts = xeShareW + (allowShip ? shipShareW : 0f);
+                ShipWirelessLoadWatts = allowShip ? shipShareW : 0f;
+                SuppliedNodeCount = Math.Max(0, unwiredXeNodeCount + (allowShip ? effectiveShipConsumers : 0));
                 EffectiveWirelessVoltage = 1.0f;
                 TouchRepairableIfLoaded();
                 return;
             }
 
             ActiveSource = XePowerHubSource.None;
+            IsSupplyingShipWireless = false;
+            WirelessLoadWatts = 0f;
+            ShipWirelessLoadWatts = 0f;
+            SuppliedNodeCount = 0;
             EffectiveWirelessVoltage = 0f;
         }
 

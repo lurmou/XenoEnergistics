@@ -2,6 +2,7 @@ using Barotrauma;
 using Barotrauma.Items.Components;
 using XenoEnergistics.Core;
 using XenoEnergistics.Power;
+using XenoEnergistics.Storage;
 using Xunit;
 
 namespace XenoEnergistics.Tests.Power
@@ -78,17 +79,17 @@ namespace XenoEnergistics.Tests.Power
 
             // Boolean AND + NOT + parentheses
             const string expr = "(smallitem & medical) & !poison";
-            Assert.True(XeStorageBusComponent.MatchesExpression(expr, "antibleeding1", "Medical", bandageTags));
-            Assert.False(XeStorageBusComponent.MatchesExpression(expr, "morbusine", "Medical", medTags));
+            Assert.True(XeTagFilter.MatchesExpression(expr, "antibleeding1", "Medical", bandageTags));
+            Assert.False(XeTagFilter.MatchesExpression(expr, "morbusine", "Medical", medTags));
 
             // OR with comma & pipe backward compatibility
             const string legacyList = "uraniumrod, thoriumrod | fuelrod";
-            Assert.True(XeStorageBusComponent.MatchesExpression(legacyList, "thoriumrod", "Fuel", null));
-            Assert.False(XeStorageBusComponent.MatchesExpression(legacyList, "batterycell", "Electrical", null));
+            Assert.True(XeTagFilter.MatchesExpression(legacyList, "thoriumrod", "Fuel", null));
+            Assert.False(XeTagFilter.MatchesExpression(legacyList, "batterycell", "Electrical", null));
 
             // Deny negations / Allow+Deny combined
-            Assert.False(XeStorageBusComponent.MatchesExpressions("morbusine", "Medical", medTags, "medical", "poison"));
-            Assert.True(XeStorageBusComponent.MatchesExpressions("antibleeding1", "Medical", bandageTags, "medical", "poison"));
+            Assert.False(XeTagFilter.MatchesExpressions("morbusine", "Medical", medTags, "medical", "poison"));
+            Assert.True(XeTagFilter.MatchesExpressions("antibleeding1", "Medical", bandageTags, "medical", "poison"));
         }
 
         [Fact]
@@ -138,6 +139,104 @@ namespace XenoEnergistics.Tests.Power
             Assert.False(chg2);
             Assert.Equal(31, m2);
             Assert.Equal(34, s2);
+        }
+
+        [Fact]
+        public void EmergencyFloorAndShipWirelessGate_EnforceHubModeAndReserveRatio()
+        {
+            const float cap = 2500f;
+            const float reserve = 0.20f; // 500 W*min floor
+
+            // XeOnly never allows ship wireless draw regardless of stored charge, and floor is full cap
+            Assert.False(XeEnergyPoolService.CanSupplyShipWirelessFromPool(2500f, cap, XePowerHubMode.XeOnly, reserve));
+            Assert.Equal(cap, XeEnergyPoolService.ComputeAllowedEmergencyFloorWMin(cap, XePowerHubMode.XeOnly, reserve, forShipWireless: true), 1);
+
+            // PeakShave allows ship wireless only strictly above reserve floor
+            Assert.True(XeEnergyPoolService.CanSupplyShipWirelessFromPool(600f, cap, XePowerHubMode.PeakShave, reserve));
+            Assert.False(XeEnergyPoolService.CanSupplyShipWirelessFromPool(500f, cap, XePowerHubMode.PeakShave, reserve));
+            Assert.False(XeEnergyPoolService.CanSupplyShipWirelessFromPool(450f, cap, XePowerHubMode.PeakShave, reserve));
+            Assert.Equal(500f, XeEnergyPoolService.ComputeAllowedEmergencyFloorWMin(cap, XePowerHubMode.PeakShave, reserve, forShipWireless: true), 1);
+
+            // FullEmergency allows ship wireless down to 0%
+            Assert.True(XeEnergyPoolService.CanSupplyShipWirelessFromPool(10f, cap, XePowerHubMode.FullEmergency, reserve));
+            Assert.Equal(0f, XeEnergyPoolService.ComputeAllowedEmergencyFloorWMin(cap, XePowerHubMode.FullEmergency, reserve, forShipWireless: true), 1);
+
+            // XE-own survival draw always goes down to 0% even in XeOnly or PeakShave
+            Assert.Equal(0f, XeEnergyPoolService.ComputeAllowedEmergencyFloorWMin(cap, XePowerHubMode.XeOnly, reserve, forShipWireless: false), 1);
+            Assert.Equal(0f, XeEnergyPoolService.ComputeAllowedEmergencyFloorWMin(cap, XePowerHubMode.PeakShave, reserve, forShipWireless: false), 1);
+        }
+
+        [Fact]
+        public void ComputeBrownoutAssistAndEtaNoiseCutoff_BehaveAsExpected()
+        {
+            // No assist needed at or above 0.85V
+            Assert.Equal(0f, XeControllerComponent.ComputeBrownoutAssistWatts(1650f, 0.85f, 6000f), 1);
+            Assert.Equal(0f, XeControllerComponent.ComputeBrownoutAssistWatts(1650f, 1.00f, 6000f), 1);
+
+            // Deficit at 0.56V: 1650 * (1 - 0.56) = 726W
+            Assert.Equal(726f, XeControllerComponent.ComputeBrownoutAssistWatts(1650f, 0.56f, 6000f), 1);
+
+            // Capped by maxTransferWatts
+            Assert.Equal(500f, XeControllerComponent.ComputeBrownoutAssistWatts(1650f, 0.56f, 500f), 1);
+
+            // Small < 15W EMA tails return 0 ETA instead of bogus 599m59s
+            Assert.Equal(0f, XeEnergyPoolService.ComputeEtaSeconds(storedWMin: 10162f, capacityWMin: 12500f, netFlowWatts: -10f), 1);
+            Assert.Equal(0f, XeEnergyPoolService.ComputeEtaSeconds(storedWMin: 10162f, capacityWMin: 12500f, netFlowWatts: 14f), 1);
+        }
+
+        [Fact]
+        public void ComputeAdaptiveChargeWatts_HandlesOutpostSteadyHoldAndSag()
+        {
+            const float cap = 2500f;
+            const float maxChg = 1500f;
+
+            // Steady docked outpost (1.00V, Power == Load): smoothly ramps up charge from 0
+            float ramped = XeEnergyPoolService.ComputeAdaptiveChargeWatts(
+                currentChargeWatts: 0f, gridVoltage: 1.00f,
+                rawPowerWatts: 1000f, rawLoadWatts: 1000f,
+                storedWMin: 500f, capacityWMin: cap, maxChargeWatts: maxChg, isDischarging: false);
+            Assert.True(ramped > 0f && ramped <= maxChg);
+
+            // Hold deadband (0.94V <= V < 0.99V): maintains steady charge without oscillation
+            float held = XeEnergyPoolService.ComputeAdaptiveChargeWatts(
+                currentChargeWatts: 820f, gridVoltage: 0.96f,
+                rawPowerWatts: 1800f, rawLoadWatts: 1800f,
+                storedWMin: 500f, capacityWMin: cap, maxChargeWatts: maxChg, isDischarging: false);
+            Assert.Equal(820f, held, 1);
+
+            // Mild sag (0.88V <= V < 0.94V): steps down smoothly
+            float backedOff = XeEnergyPoolService.ComputeAdaptiveChargeWatts(
+                currentChargeWatts: 820f, gridVoltage: 0.90f,
+                rawPowerWatts: 1620f, rawLoadWatts: 1800f,
+                storedWMin: 500f, capacityWMin: cap, maxChargeWatts: maxChg, isDischarging: false);
+            Assert.True(backedOff >= 0f && backedOff < 820f);
+
+            // Severe sag (< 0.88V): aborts immediately to 0W so discharge can take over
+            float aborted = XeEnergyPoolService.ComputeAdaptiveChargeWatts(
+                currentChargeWatts: 820f, gridVoltage: 0.85f,
+                rawPowerWatts: 1500f, rawLoadWatts: 1800f,
+                storedWMin: 500f, capacityWMin: cap, maxChargeWatts: maxChg, isDischarging: false);
+            Assert.Equal(0f, aborted, 1);
+
+            // Discharging or full -> always 0W
+            Assert.Equal(0f, XeEnergyPoolService.ComputeAdaptiveChargeWatts(500f, 1.0f, 2000f, 1000f, 500f, cap, maxChg, isDischarging: true), 1);
+            Assert.Equal(0f, XeEnergyPoolService.ComputeAdaptiveChargeWatts(500f, 1.0f, 2000f, 1000f, cap, cap, maxChg, isDischarging: false), 1);
+        }
+
+        [Fact]
+        public void ControllerEffectiveTierSpecs_ScalesBandwidthAndWirelessCapByCoreChip()
+        {
+            var t1 = Barotrauma.Items.Components.XeControllerComponent.ComputeEffectiveTierSpecs(1, 16, 3000f);
+            Assert.Equal(16, t1.MaxBandwidth);
+            Assert.Equal(3000f, t1.MaxWirelessWatts);
+
+            var t2 = Barotrauma.Items.Components.XeControllerComponent.ComputeEffectiveTierSpecs(2, 16, 3000f);
+            Assert.Equal(32, t2.MaxBandwidth);
+            Assert.Equal(8000f, t2.MaxWirelessWatts);
+
+            var t3 = Barotrauma.Items.Components.XeControllerComponent.ComputeEffectiveTierSpecs(3, 16, 3000f);
+            Assert.Equal(64, t3.MaxBandwidth);
+            Assert.Equal(18000f, t3.MaxWirelessWatts);
         }
     }
 }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Barotrauma;
+using XenoEnergistics.Core;
 
 namespace XenoEnergistics.Display
 {
@@ -57,13 +58,15 @@ namespace XenoEnergistics.Display
         public bool Staged { get; set; }
         public string TargetItemId { get; set; } = string.Empty;
         public bool OnlyCountUsable { get; set; } = true;
-        public int Threshold { get; set; } = 4;
+        public int Threshold { get; set; } = 0;
         public int TargetCount { get; set; } = 12;
         public XeChartMode ChartMode { get; set; } = XeChartMode.StockHistory;
         public XeProgressMode ProgressMode { get; set; } = XeProgressMode.ItemTarget;
         public ushort TargetMachineId { get; set; }
         public int SwitchChannel { get; set; } = 1;
         public bool SwitchState { get; set; }
+        public int SignalOutputChannel { get; set; } = 0;
+        public XeEmitterOutputMode SignalOutputMode { get; set; } = XeEmitterOutputMode.BelowThreshold;
         public string Text { get; set; } = string.Empty;
         public int ColorPreset { get; set; }
         public int TextSize { get; set; } = 1;
@@ -88,6 +91,8 @@ namespace XenoEnergistics.Display
                 TargetMachineId = TargetMachineId,
                 SwitchChannel = SwitchChannel == 2 ? 2 : 1,
                 SwitchState = SwitchState,
+                SignalOutputChannel = Math.Clamp(SignalOutputChannel, 0, 2),
+                SignalOutputMode = Enum.IsDefined(typeof(XeEmitterOutputMode), SignalOutputMode) ? SignalOutputMode : XeEmitterOutputMode.BelowThreshold,
                 Text = Text ?? string.Empty,
                 ColorPreset = Math.Clamp(ColorPreset, 0, 4),
                 TextSize = Math.Clamp(TextSize, 0, 2)
@@ -196,6 +201,10 @@ namespace XenoEnergistics.Display
                     normalized.ProgressMode = Enum.IsDefined(typeof(XeProgressMode), normalized.ProgressMode)
                         ? normalized.ProgressMode
                         : XeProgressMode.ItemTarget;
+                    normalized.SignalOutputChannel = Math.Clamp(normalized.SignalOutputChannel, 0, 2);
+                    normalized.SignalOutputMode = Enum.IsDefined(typeof(XeEmitterOutputMode), normalized.SignalOutputMode)
+                        ? normalized.SignalOutputMode
+                        : XeEmitterOutputMode.BelowThreshold;
                     normalized.Col = Math.Max(0, normalized.Col);
                     normalized.Row = Math.Max(0, normalized.Row);
                     normalized.TargetItemId = (normalized.TargetItemId ?? string.Empty).Trim();
@@ -500,6 +509,37 @@ namespace XenoEnergistics.Display
             return list.Count == 0 ? string.Empty : JsonSerializer.Serialize(list, JsonOptions);
         }
 
+        public static string RemapSerializedBindings(string? json, Func<int, ushort> remapId)
+        {
+            if (string.IsNullOrWhiteSpace(json) || remapId == null)
+            {
+                return string.Empty;
+            }
+            var parsed = DeserializeList(json);
+            if (parsed.Count == 0)
+            {
+                return string.Empty;
+            }
+            var seen = new HashSet<ushort>();
+            var remapped = new List<XeVanillaDisplayBinding>(parsed.Count);
+            for (int i = 0; i < parsed.Count; i++)
+            {
+                var b = parsed[i];
+                if (b == null || b.DisplayItemId == 0 || string.IsNullOrWhiteSpace(b.TargetItemId))
+                {
+                    continue;
+                }
+                ushort mapped = remapId(b.DisplayItemId);
+                if (mapped != 0 && seen.Add(mapped))
+                {
+                    var clone = b.Clone();
+                    clone.DisplayItemId = mapped;
+                    remapped.Add(clone);
+                }
+            }
+            return remapped.Count == 0 ? string.Empty : SerializeList(remapped);
+        }
+
         public static List<XeVanillaDisplayBinding> DeserializeList(string? json)
         {
             if (string.IsNullOrWhiteSpace(json)) { return new List<XeVanillaDisplayBinding>(); }
@@ -651,5 +691,6 @@ namespace XenoEnergistics.Display
         public List<XeDisplayItemTelemetry> Items { get; set; } = new();
         public List<XeDisplayMachineSummary> Machines { get; set; } = new();
         public List<XeDisplayFaultEntry> Faults { get; set; } = new();
+        public List<string> CraftSummaries { get; set; } = new();
     }
 }

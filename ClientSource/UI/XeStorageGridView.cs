@@ -29,7 +29,7 @@ namespace XenoEnergistics.UI
         private double nextScrollExtractTime;
         private int hoveredIndex = -1;
         private Rectangle hoveredCellRect;
-        private LocalizedString currentTooltip = string.Empty;
+        private RichString currentTooltip = RichString.Rich(string.Empty);
         private bool hasTooltip;
         private XeItemKey lastTooltipKey;
         private int lastTooltipUsable = -1;
@@ -50,7 +50,7 @@ namespace XenoEnergistics.UI
             lastSyncedBarScroll = 0f;
             hoveredIndex = -1;
             hoveredCellRect = Rectangle.Empty;
-            currentTooltip = string.Empty;
+            currentTooltip = RichString.Rich(string.Empty);
             hasTooltip = false;
             lastTooltipKey = default;
             lastTooltipUsable = -1;
@@ -315,7 +315,7 @@ namespace XenoEnergistics.UI
                     lastTooltipDegraded = -1;
                     lastTooltipCraftable = false;
                     lastTooltipInProgress = false;
-                    currentTooltip = string.Empty;
+                    currentTooltip = RichString.Rich(string.Empty);
                     hasTooltip = false;
                 }
                 return;
@@ -341,35 +341,46 @@ namespace XenoEnergistics.UI
 
             ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out ItemPrefab? prefab);
             string name = viewModel.GetLocalizedName(entry.Key.Identifier, prefab);
+            string titleHex = entry.Key.Quality > 0
+                ? XMLExtensions.ToStringHex(GUIStyle.GetQualityColor(entry.Key.Quality))
+                : "#ffffff";
             string qText = entry.Key.Quality > 0 ? $" [Q{entry.Key.Quality}]" : string.Empty;
-            string usableLabel = TextManager.Get("xe.ui.usable").Fallback("Usable").Value;
-            string degradedLabel = TextManager.Get("xe.ui.degraded").Fallback("Degraded").Value;
-            string hint = TextManager.Get("xe.ui.gridhint").Fallback("LMB: x1/Craft | RMB/Shift+LMB: Stack | Alt+LMB: Craft | Alt+RMB: Locate | Shift+RMB / P: Pin | Shift+Wheel: x1").Value;
+            string headerLine = $"‖color:{titleHex}‖{name}{qText}‖color:end‖";
 
-            string counts = $"{usableLabel}: {entry.UsableCount}";
+            var statusParts = new List<string>(2);
             if (entry.DegradedCount > 0)
             {
-                counts += $"  ·  {degradedLabel}: {entry.DegradedCount}";
-            }
-            if (item.IsCraftable)
-            {
-                string craftBadge = TextManager.Get("xe.ui.badge.craft").Fallback("Craft").Value;
-                counts += $"  ·  {craftBadge}";
+                string degradedLabel = TextManager.Get("xe.ui.degraded").Fallback("Degraded").Value;
+                statusParts.Add($"‖color:#ffd255‖{degradedLabel}: {entry.DegradedCount}‖color:end‖");
             }
             if (item.IsInProgress)
             {
-                counts += $"  ·  {TextManager.Get("xe.craft.autorule.status.active").Fallback("Active").Value}";
+                string activeLabel = TextManager.Get("xe.craft.autorule.status.active").Fallback("Crafting").Value;
+                statusParts.Add($"‖color:#66e099‖{activeLabel}‖color:end‖");
             }
-
-            string desc = prefab?.Description?.Value ?? string.Empty;
-            if (desc.Length > 110)
+            else if (entry.UsableCount <= 0 && entry.DegradedCount <= 0 && item.IsCraftable)
             {
-                desc = desc.Substring(0, 107) + "...";
+                string craftBadge = TextManager.Get("xe.ui.badge.craft").Fallback("Craft").Value;
+                statusParts.Add($"‖color:#7fd8ff‖{craftBadge}‖color:end‖");
             }
 
-            currentTooltip = string.IsNullOrWhiteSpace(desc)
-                ? $"{name}{qText}\n{counts}\n{hint}"
-                : $"{name}{qText}\n{counts}\n{desc}\n{hint}";
+            string desc = prefab?.Description?.Value?.Trim() ?? string.Empty;
+            if (desc.Length > 180 && !desc.Contains('\u2016'))
+            {
+                desc = desc.Substring(0, 177) + "...";
+            }
+
+            var lines = new List<string>(3) { headerLine };
+            if (statusParts.Count > 0)
+            {
+                lines.Add(string.Join("  ·  ", statusParts));
+            }
+            if (!string.IsNullOrWhiteSpace(desc))
+            {
+                lines.Add(desc);
+            }
+
+            currentTooltip = RichString.Rich(string.Join("\n", lines));
             hasTooltip = true;
         }
 

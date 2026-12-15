@@ -9,7 +9,6 @@ namespace XenoEnergistics.Network
     {
         public ushort EntityId { get; init; }
         public bool IsController { get; init; }
-        public bool IsStorageBus { get; init; }
         public bool IsTerminal { get; init; }
         public bool IsDrive { get; init; }
         public bool IsAutoAssembler { get; init; }
@@ -356,7 +355,6 @@ namespace XenoEnergistics.Network
 
             var nodeIds = new ushort[componentNodes.Count];
             var onlineControllerIds = new List<ushort>();
-            var onlineBusIds = new List<ushort>();
             var onlineDriveIds = new List<ushort>();
             var onlineAssemblerIds = new List<ushort>();
             var onlineWirelessApIds = new List<ushort>();
@@ -393,10 +391,6 @@ namespace XenoEnergistics.Network
                         if (!string.IsNullOrWhiteSpace(n.AdminIdTags)) { adminTagList.Add(n.AdminIdTags); }
                         if (!string.IsNullOrWhiteSpace(n.CraftIdTags)) { craftTagList.Add(n.CraftIdTags); }
                     }
-                    if (n.IsStorageBus)
-                    {
-                        onlineBusIds.Add(n.EntityId);
-                    }
                     if (n.IsDrive)
                     {
                         onlineDriveIds.Add(n.EntityId);
@@ -428,9 +422,9 @@ namespace XenoEnergistics.Network
             var onlineDeconstructors = new List<ushort>();
             if (linkJournal != null)
             {
-                for (int i = 0; i < onlineBusIds.Count; i++)
+                for (int i = 0; i < onlineControllerIds.Count; i++)
                 {
-                    var targets = linkJournal.GetLinkedContainers(onlineBusIds[i]);
+                    var targets = linkJournal.GetLinkedContainers(onlineControllerIds[i]);
                     for (int j = 0; j < targets.Count; j++)
                     {
                         ushort targetId = targets[j];
@@ -494,7 +488,7 @@ namespace XenoEnergistics.Network
                 onlineFabricators.Sort();
                 onlineDeconstructors.Sort();
 
-                if (onlineBusIds.Count > 0 && getNormalAutoContainers != null)
+                if (onlineControllerIds.Count > 0 && getNormalAutoContainers != null)
                 {
                     var autoContainers = getNormalAutoContainers(componentNodes);
                     if (autoContainers != null)
@@ -541,7 +535,6 @@ namespace XenoEnergistics.Network
                 TotalSlots = totalSlots,
                 NodeEntityIds = nodeIds,
                 OnlineControllerIds = onlineControllerIds.ToArray(),
-                OnlineBusIds = onlineBusIds.ToArray(),
                 OnlineDriveIds = onlineDriveIds.ToArray(),
                 OnlineAssemblerIds = onlineAssemblerIds.ToArray(),
                 OnlineFabricatorIds = onlineFabricators.ToArray(),
@@ -625,7 +618,6 @@ namespace XenoEnergistics.Network
                 int nonControllerCount = 0;
                 var nodeIds = new ushort[clusterNodes.Count];
                 var onlineControllerIds = new List<ushort>();
-                var onlineBusIds = new List<ushort>();
                 var onlineDriveIds = new List<ushort>();
                 var onlineAssemblerIds = new List<ushort>();
                 var onlineWirelessApIds = new List<ushort>();
@@ -649,10 +641,6 @@ namespace XenoEnergistics.Network
                     else
                     {
                         nonControllerCount++;
-                    }
-                    if (n.IsStorageBus)
-                    {
-                        onlineBusIds.Add(n.EntityId);
                     }
                     if (n.IsDrive)
                     {
@@ -703,9 +691,9 @@ namespace XenoEnergistics.Network
 
                 if (linkJournal != null)
                 {
-                    for (int i = 0; i < onlineBusIds.Count; i++)
+                    for (int i = 0; i < onlineControllerIds.Count; i++)
                     {
-                        var targets = linkJournal.GetLinkedContainers(onlineBusIds[i]);
+                        var targets = linkJournal.GetLinkedContainers(onlineControllerIds[i]);
                         for (int j = 0; j < targets.Count; j++)
                         {
                             ushort targetId = targets[j];
@@ -809,7 +797,6 @@ namespace XenoEnergistics.Network
                     TotalSlots = totalSlots,
                     NodeEntityIds = nodeIds,
                     OnlineControllerIds = onlineControllerIds.ToArray(),
-                    OnlineBusIds = onlineBusIds.ToArray(),
                     OnlineDriveIds = onlineDriveIds.ToArray(),
                     OnlineAssemblerIds = onlineAssemblerIds.ToArray(),
                     OnlineFabricatorIds = onlineFabricators.ToArray(),

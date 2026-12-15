@@ -87,6 +87,7 @@ namespace XenoEnergistics.UI
         private GUITextBox? customPermBox;
 
         // Wireless Power Grid UI
+        private GUIFrame? wirelessLampHoverHost;
         private GUITickBox? wirelessLamp;
         private GUITextBlock? wirelessEmaLabel;
         private GUIButton? profNormalBtn;
@@ -601,17 +602,19 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.04f
             };
 
-            wirelessLamp = new GUITickBox(new RectTransform(new Vector2(1f, 0.18f), topBox.RectTransform), string.Empty, GUIStyle.SmallFont, "IndicatorLightGreen")
+            wirelessLampHoverHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.18f), topBox.RectTransform), style: null)
             {
+                Color = Color.Transparent,
+                OutlineColor = Color.Transparent,
                 CanBeFocused = true,
-                Selected = true,
-                OnSelected = box =>
-                {
-                    box.SetSelected(true, callOnSelected: false);
-                    return true;
-                }
+                HoverCursor = CursorState.Default
+            };
+            wirelessLamp = new GUITickBox(new RectTransform(Vector2.One, wirelessLampHoverHost.RectTransform, Anchor.CenterLeft), string.Empty, GUIStyle.SmallFont, "IndicatorLightGreen")
+            {
+                Selected = true
             };
             wirelessLamp.TextBlock.AutoScaleHorizontal = true;
+            XeUiChromeHelper.MakeReadOnlyLamp(wirelessLamp);
 
             wirelessEmaLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.16f), topBox.RectTransform), string.Empty, GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
@@ -697,7 +700,7 @@ namespace XenoEnergistics.UI
                 {
                     etaText = TextManager.Get("xe.power.matrix.balanced").Fallback("Standby").Value;
                 }
-                else if (XeEnergyPoolService.DecomposeEta(poolSnap.EtaSeconds, out bool isCharging, out int etaMin, out int etaSec))
+                else if (Math.Abs(flowW) >= 20f && XeEnergyPoolService.DecomposeEta(poolSnap.EtaSeconds, out bool isCharging, out int etaMin, out int etaSec))
                 {
                     string durStr = etaMin > 0
                         ? TextManager.GetWithVariables("xe.power.dur.ms", ("%1", etaMin.ToString()), ("%2", $"{etaSec:D2}"))
@@ -720,28 +723,50 @@ namespace XenoEnergistics.UI
                 }
                 string cellStr = TextManager.GetWithVariable("xe.power.cellcount", "%1", poolSnap.MountedEnergyCellCount.ToString())
                     .Fallback($"{poolSnap.MountedEnergyCellCount} cell(s)").Value;
-                matrixSummaryLabel.Text = $"{poolSnap.StoredWMin:0}/{poolSnap.CapacityWMin:0} W*min ({pct:0}%) · {etaText} · {cellStr}";
+                float storedKj = poolSnap.StoredWMin * 0.06f;
+                float capKj = poolSnap.CapacityWMin * 0.06f;
                 float resRatio = Math.Clamp(poolSnap.ReserveRatio, 0f, 0.80f);
-                bool matrixLow = poolSnap.CapacityWMin > 0.01f && (poolSnap.ChargeRatio < Math.Max(0.16f, resRatio) || wpSnap.IsShedding);
-                matrixSummaryLabel.TextColor = poolSnap.CapacityWMin <= 0.01f
+                bool matrixLow = poolSnap.CapacityWMin > 0.01f && poolSnap.ChargeRatio < Math.Max(0.16f, resRatio);
+                bool matrixMid = poolSnap.CapacityWMin > 0.01f && !matrixLow && poolSnap.ChargeRatio < 0.35f;
+                Color chargeClr = poolSnap.CapacityWMin <= 0.01f
                     ? GUIStyle.TextColorDim
-                    : (matrixLow ? GUIStyle.Red : (poolSnap.ChargeRatio < 0.35f || flowW < -5f ? GUIStyle.Orange : GUIStyle.Green));
+                    : (matrixLow ? GUIStyle.Red : (matrixMid ? GUIStyle.Orange : GUIStyle.Green));
+                Color etaClr = flowW > 20f
+                    ? Color.LightCyan
+                    : (flowW < -20f ? GUIStyle.Orange : GUIStyle.TextColorNormal);
+                string chargeHex = XMLExtensions.ToStringHex(chargeClr);
+                string etaHex = XMLExtensions.ToStringHex(etaClr);
+                string dimHex = XMLExtensions.ToStringHex(GUIStyle.TextColorDim);
+
+                matrixSummaryLabel.TextColor = chargeClr;
+                if (poolSnap.CapacityWMin > 0.01f)
+                {
+                    matrixSummaryLabel.SetRichText(
+                        $"‖color:{chargeHex}‖{storedKj:0}/{capKj:0} kJ ({pct:0}%)‖color:end‖ · ‖color:{etaHex}‖{etaText}‖color:end‖ · ‖color:{dimHex}‖{cellStr}‖color:end‖");
+                }
+                else
+                {
+                    matrixSummaryLabel.SetRichText(
+                        $"‖color:{dimHex}‖{etaText} · {cellStr}‖color:end‖");
+                }
             }
 
             if (matrixBar != null)
             {
                 float ratio = poolSnap.CapacityWMin > 0.01f ? Math.Clamp(poolSnap.ChargeRatio, 0f, 1f) : 0f;
                 float resRatio = Math.Clamp(poolSnap.ReserveRatio, 0f, 0.80f);
-                float flowW = Math.Abs(poolSnap.EmaNetFlowWatts) > 0.5f ? poolSnap.EmaNetFlowWatts : poolSnap.NetFlowWatts;
-                bool lowWarn = poolSnap.CapacityWMin > 0.01f && (ratio < Math.Max(0.16f, resRatio) || wpSnap.IsShedding);
+                bool lowWarn = poolSnap.CapacityWMin > 0.01f && ratio < Math.Max(0.16f, resRatio);
+                bool midWarn = poolSnap.CapacityWMin > 0.01f && !lowWarn && ratio < 0.35f;
                 matrixBar.BarSize = ratio;
                 matrixBar.Color = lowWarn
                     ? GUIStyle.Red
-                    : (ratio < 0.35f || flowW < -5f ? GUIStyle.Orange : GUIStyle.ColorInventoryFull);
+                    : (midWarn ? GUIStyle.Orange : GUIStyle.ColorInventoryFull);
                 if (matrixBarLabel != null)
                 {
+                    float storedKj = poolSnap.StoredWMin * 0.06f;
+                    float capKj = poolSnap.CapacityWMin * 0.06f;
                     matrixBarLabel.Text = poolSnap.CapacityWMin > 0.01f
-                        ? $"{poolSnap.StoredWMin:0} / {poolSnap.CapacityWMin:0} W*min ({ratio * 100f:0.0}%)"
+                        ? $"{storedKj:0} / {capKj:0} kJ ({ratio * 100f:0.0}%)"
                         : TextManager.Get("xe.header.energyempty").Fallback("Energy: No Cells").Value;
                     matrixBarLabel.TextColor = poolSnap.CapacityWMin > 0.01f ? Color.White : GUIStyle.TextColorDim;
                 }
@@ -800,8 +825,11 @@ namespace XenoEnergistics.UI
                 string lampStyle;
                 if (wpSnap.EnrolledCount == 0)
                 {
-                    healthText = TextManager.Get("xe.power.health.empty").Fallback("No Devices").Value;
-                    healthColor = GUIStyle.TextColorDim;
+                    bool wirelessUnlocked = ctrl == null || ctrl.IsWirelessPowerUnlocked;
+                    healthText = wirelessUnlocked
+                        ? TextManager.Get("xe.power.health.empty").Fallback("No Devices").Value
+                        : TextManager.Get("xe.power.modules.powermissing").Fallback("Power Card Missing (XE-only)").Value;
+                    healthColor = wirelessUnlocked ? GUIStyle.TextColorDim : GUIStyle.Orange;
                     lampStyle = "IndicatorLightYellow";
                 }
                 else if (wpSnap.Tier0Voltage <= 0.05f && wpSnap.TotalDemandWatts > 1f)
@@ -844,12 +872,15 @@ namespace XenoEnergistics.UI
                 XeUiChromeHelper.ApplyLampStyle(wirelessLamp, lampStyle, wpSnap.EnrolledCount > 0);
                 wirelessLamp.Text = $"{summary} · {profName}";
                 wirelessLamp.TextBlock.OverrideTextColor(healthColor);
-                wirelessLamp.ToolTip = TextManager.GetWithVariables(
-                    "xe.power.health.tip",
-                    ("%1", $"{wpSnap.Tier0Voltage * 100f:0}"),
-                    ("%2", $"{wpSnap.Tier1Voltage * 100f:0}"),
-                    ("%3", $"{wpSnap.Tier2Voltage * 100f:0}"))
-                    .Fallback($"Tier Power Delivery:\nCritical: {wpSnap.Tier0Voltage * 100f:0}% · Standard: {wpSnap.Tier1Voltage * 100f:0}% · Low: {wpSnap.Tier2Voltage * 100f:0}%");
+                if (wirelessLampHoverHost != null)
+                {
+                    wirelessLampHoverHost.ToolTip = TextManager.GetWithVariables(
+                        "xe.power.health.tip",
+                        ("%1", $"{wpSnap.Tier0Voltage * 100f:0}"),
+                        ("%2", $"{wpSnap.Tier1Voltage * 100f:0}"),
+                        ("%3", $"{wpSnap.Tier2Voltage * 100f:0}"))
+                        .Fallback($"Tier Power Delivery:\nCritical: {wpSnap.Tier0Voltage * 100f:0}% · Standard: {wpSnap.Tier1Voltage * 100f:0}% · Low: {wpSnap.Tier2Voltage * 100f:0}%");
+                }
             }
 
             if (wirelessEmaLabel != null)
@@ -897,17 +928,34 @@ namespace XenoEnergistics.UI
             ushort ctrlId = ctrl.Item.ID;
             if (ctrlTitleLabel != null)
             {
-                ctrlTitleLabel.Text = $"{ctrl.Item.Name} ({GetRoomName(ctrlId)})";
+                string tierText = TextManager.GetWithVariable("xe.power.tier", "%1", ctrl.EffectiveCoreTier.ToString())
+                    .Fallback($"Core Mk.{ctrl.EffectiveCoreTier}").Value;
+                var modules = new System.Collections.Generic.List<string>(3);
+                if (ctrl.HasWirelessPowerModule) { modules.Add(TextManager.Get("xe.power.modules.power").Fallback("Power Card").Value); }
+                if (ctrl.HasWirelessApModule) { modules.Add(TextManager.Get("xe.power.modules.ap").Fallback("Access Card").Value); }
+                if (ctrl.HasWirelessBridgeModule) { modules.Add(TextManager.Get("xe.power.modules.bridge").Fallback("Bridge Card").Value); }
+                string modBadge = modules.Count > 0 ? $" · {string.Join("/", modules)}" : string.Empty;
+                ctrlTitleLabel.Text = $"{tierText} ({GetRoomName(ctrlId)}){modBadge}";
                 ctrlTitleLabel.TextColor = Color.LightGoldenrodYellow;
             }
 
             if (ctrlWirelessCapLabel != null)
             {
-                float capKw = (wpSnap.WirelessCapacityWatts > 0f ? wpSnap.WirelessCapacityWatts : ctrl.MaxWirelessWatts) / 1000f;
-                float loadKw = wpSnap.TotalDemandWatts / 1000f;
-                ctrlWirelessCapLabel.Text = TextManager.GetWithVariables("xe.power.wirelesscap", ("%1", $"{loadKw:0.0}"), ("%2", $"{capKw:0.0}"))
-                    .Fallback($"Wireless: {loadKw:0.0}/{capKw:0.0} kW").Value;
-                ctrlWirelessCapLabel.TextColor = (capKw > 0f && loadKw > capKw) ? GUIStyle.Orange : Color.LightCyan;
+                if (!ctrl.IsWirelessPowerUnlocked)
+                {
+                    ctrlWirelessCapLabel.Text = TextManager.Get("xe.power.modules.powermissing").Fallback("Power Card Missing (XE-only)").Value;
+                    ctrlWirelessCapLabel.TextColor = GUIStyle.Orange;
+                    ctrlWirelessCapLabel.ToolTip = TextManager.Get("xe.msg.needwirelesspowercard");
+                }
+                else
+                {
+                    float capKw = (wpSnap.WirelessCapacityWatts > 0f ? wpSnap.WirelessCapacityWatts : ctrl.EffectiveMaxWirelessWatts) / 1000f;
+                    float loadKw = wpSnap.TotalDemandWatts / 1000f;
+                    ctrlWirelessCapLabel.Text = TextManager.GetWithVariables("xe.power.wirelesscap", ("%1", $"{loadKw:0.0}"), ("%2", $"{capKw:0.0}"))
+                        .Fallback($"Wireless: {loadKw:0.0}/{capKw:0.0} kW").Value;
+                    ctrlWirelessCapLabel.TextColor = (capKw > 0f && loadKw > capKw) ? GUIStyle.Orange : Color.LightCyan;
+                    ctrlWirelessCapLabel.ToolTip = string.Empty;
+                }
             }
 
             if (ctrlUpsLabel != null)
@@ -1332,9 +1380,14 @@ namespace XenoEnergistics.UI
             if (r.Width <= 40 || r.Height <= 8) { return; }
 
             var font = GUIStyle.SmallFont;
-            string l1 = TextManager.Get("xe.power.legend.charge").Fallback("Charge%").Value;
-            string l2 = TextManager.Get("xe.power.legend.gen").Fallback("Gen kW").Value;
-            string l3 = TextManager.Get("xe.power.legend.load").Fallback("Wireless kW").Value;
+            string chargeBase = TextManager.Get("xe.power.legend.charge").Fallback("Charge").Value;
+            string genBase = TextManager.Get("xe.power.legend.gen").Fallback("Supply").Value;
+            string loadBase = TextManager.Get("xe.power.legend.load").Fallback("Wireless").Value;
+
+            bool hasLatest = XePowerTrendHistory.TryGetLatest(GetTerminalSubmarineId(), out var latest);
+            string l1 = hasLatest ? $"{chargeBase} {latest.EnergyRatio * 100f:0}%" : chargeBase;
+            string l2 = hasLatest ? $"{genBase} {latest.ReactorOutputWatts / 1000f:0.0}kW" : genBase;
+            string l3 = hasLatest ? $"{loadBase} {latest.WirelessLoadWatts / 1000f:0.0}kW" : loadBase;
 
             Color c1 = new(85, 235, 155, 255);
             Color c2 = new(255, 210, 85, 255);
@@ -1347,7 +1400,7 @@ namespace XenoEnergistics.UI
             float w2 = font.MeasureString(l2).X;
             float w3 = font.MeasureString(l3).X;
             float totalW = (swatchW + gapAfterSwatch) * 3f + w1 + w2 + w3 + gapBetween * 2f;
-            float scale = totalW > r.Width ? Math.Max(0.65f, r.Width / totalW) : 1f;
+            float scale = totalW > r.Width ? Math.Max(0.60f, r.Width / totalW) : 1f;
             float x = Math.Max(r.X, r.Right - totalW * scale);
             float cy = r.Y + r.Height * 0.5f;
 
@@ -1373,12 +1426,20 @@ namespace XenoEnergistics.UI
 
             GUI.DrawRectangle(sb, new Vector2(outer.X, outer.Y), new Vector2(outer.Width, outer.Height), new Color(8, 13, 19, 245), isFilled: true);
 
-            float padL = 34f;
+            float padL = 36f;
             float padR = 44f;
-            float padT = 18f;
-            float padB = 10f;
+            float padT = 22f;
+            float padB = 18f;
             Vector2 plotPos = new Vector2(outer.X + padL, outer.Y + padT);
             Vector2 plotSize = new Vector2(Math.Max(24f, outer.Width - padL - padR), Math.Max(24f, outer.Height - padT - padB));
+
+            var font = GUIStyle.SmallFont;
+            const float axisTitleScale = 0.85f;
+            string leftAxisTitle = TextManager.Get("xe.power.axis.charge").Fallback("Charge%").Value;
+            string rightAxisTitle = TextManager.Get("xe.power.axis.power").Fallback("Power kW").Value;
+            font.DrawString(sb, leftAxisTitle, new Vector2(outer.X + 3f, outer.Y + 2f), new Color(110, 225, 165, 235), 0f, Vector2.Zero, axisTitleScale, SpriteEffects.None, 0f);
+            float rightTitleW = font.MeasureString(rightAxisTitle).X * axisTitleScale;
+            font.DrawString(sb, rightAxisTitle, new Vector2(Math.Max(plotPos.X, outer.Right - rightTitleW - 3f), outer.Y + 2f), new Color(255, 210, 90, 235), 0f, Vector2.Zero, axisTitleScale, SpriteEffects.None, 0f);
 
             for (int g = 0; g <= 4; g++)
             {
@@ -1388,9 +1449,18 @@ namespace XenoEnergistics.UI
             }
             GUI.DrawRectangle(sb, plotPos, plotSize, new Color(75, 100, 120, 180), isFilled: false);
 
-            GUI.DrawString(sb, new Vector2(outer.X + 3f, plotPos.Y - 4f), "100%", new Color(110, 225, 165, 220), font: GUIStyle.SmallFont);
-            GUI.DrawString(sb, new Vector2(outer.X + 6f, plotPos.Y + plotSize.Y * 0.5f - 7f), "50%", GUIStyle.TextColorDim, font: GUIStyle.SmallFont);
-            GUI.DrawString(sb, new Vector2(outer.X + 10f, plotPos.Y + plotSize.Y - 12f), "0%", GUIStyle.TextColorDim, font: GUIStyle.SmallFont);
+            GUI.DrawString(sb, new Vector2(outer.X + 3f, plotPos.Y - 4f), "100%", new Color(110, 225, 165, 220), font: font);
+            GUI.DrawString(sb, new Vector2(outer.X + 6f, plotPos.Y + plotSize.Y * 0.5f - 7f), "50%", GUIStyle.TextColorDim, font: font);
+            GUI.DrawString(sb, new Vector2(outer.X + 10f, plotPos.Y + plotSize.Y - 12f), "0%", GUIStyle.TextColorDim, font: font);
+
+            float xLblY = plotPos.Y + plotSize.Y + 2f;
+            const float xTickScale = 0.85f;
+            string nowLabel = TextManager.Get("xe.power.axis.now").Fallback("Now").Value;
+            font.DrawString(sb, "-90s", new Vector2(plotPos.X, xLblY), GUIStyle.TextColorDim, 0f, Vector2.Zero, xTickScale, SpriteEffects.None, 0f);
+            float midW = font.MeasureString("-45s").X * xTickScale;
+            font.DrawString(sb, "-45s", new Vector2(plotPos.X + (plotSize.X - midW) * 0.5f, xLblY), GUIStyle.TextColorDim, 0f, Vector2.Zero, xTickScale, SpriteEffects.None, 0f);
+            float nowW = font.MeasureString(nowLabel).X * xTickScale;
+            font.DrawString(sb, nowLabel, new Vector2(plotPos.X + plotSize.X - nowW, xLblY), GUIStyle.TextColorDim, 0f, Vector2.Zero, xTickScale, SpriteEffects.None, 0f);
 
             int subId = GetTerminalSubmarineId();
             int count = XePowerTrendHistory.CopySamples(subId, trendBuffer);
@@ -1475,7 +1545,9 @@ namespace XenoEnergistics.UI
 
                 int secAgo = count - 1 - idx;
                 string readout = $"[-{secAgo}s] E:{hs.EnergyRatio * 100f:0}%  G:{hs.ReactorOutputWatts / 1000f:0.0}kW  W:{hs.WirelessLoadWatts / 1000f:0.0}kW  {hs.NetFlowWatts / 1000f:+0.0;-0.0;0.0}kW";
-                GUI.DrawString(sb, new Vector2(plotPos.X + 4f, outer.Y + 2f), readout, Color.WhiteSmoke, new Color(8, 14, 20, 230), 2, GUIStyle.SmallFont);
+                float rW = font.MeasureString(readout).X;
+                float rx = plotPos.X + Math.Max(0f, (plotSize.X - rW) * 0.5f);
+                GUI.DrawString(sb, new Vector2(rx, outer.Y + 2f), readout, Color.WhiteSmoke, new Color(8, 14, 20, 235), 2, font);
             }
         }
 
@@ -1702,6 +1774,8 @@ namespace XenoEnergistics.UI
             TerminalViewModel.Instance.SetFeedback(terminalId, XeCommandResult.Ok(ids.Count, "xe.msg.located"));
         }
 
+        private static readonly Identifier MobileBatteryTag = new("mobilebattery");
+
         private static Item? FindControllerBattery(Item controllerItem)
         {
             var inv = controllerItem.GetComponent<ItemContainer>()?.Inventory;
@@ -1710,7 +1784,7 @@ namespace XenoEnergistics.UI
             {
                 foreach (var it in inv.GetItemsAt(i))
                 {
-                    if (it != null && !it.Removed) { return it; }
+                    if (it != null && !it.Removed && it.HasTag(MobileBatteryTag)) { return it; }
                 }
             }
             return null;

@@ -19,9 +19,11 @@ namespace XenoEnergistics.UI
 
         private GUITextBox? _searchBox;
         private GUIFrame? _ghostDropSlot;
-        private GUITextBlock? _ghostSlotLabel;
+        private GUIImage? _selectedIcon;
         private GUITextBlock? _selectedLabel;
+        private GUITextBlock? _selectedStockLabel;
         private GUIListBox? _resultsList;
+        private readonly Dictionary<string, int> _cachedStocks = new(StringComparer.OrdinalIgnoreCase);
         private string _selectedItemId = string.Empty;
         private string _lastQuery = "\u0001";
 
@@ -41,15 +43,26 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.02f
             };
 
-            // Row 1: Current selected + Ghost Drop slot
-            var topRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.20f), container.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            // Row 1: Current selected item card (icon + name + live stock badge, also accepts drag-and-drop marking)
+            _ghostDropSlot = new GUIFrame(new RectTransform(new Vector2(1f, 0.13f), container.RectTransform), style: "InnerFrameDark")
+            {
+                OutlineColor = new Color(65, 130, 150, 175)
+            };
+
+            var selLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.86f), _ghostDropSlot.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.02f
             };
 
+            _selectedIcon = new GUIImage(new RectTransform(new Vector2(0.11f, 1f), selLayout.RectTransform), (Sprite?)null, scaleToFit: true)
+            {
+                CanBeFocused = false,
+                Visible = false
+            };
+
             _selectedLabel = new GUITextBlock(
-                new RectTransform(new Vector2(0.56f, 1f), topRow.RectTransform),
+                new RectTransform(new Vector2(0.65f, 1f), selLayout.RectTransform),
                 FormatSelectedText(_selectedItemId),
                 GUIStyle.TextColorBright,
                 GUIStyle.SmallFont,
@@ -59,42 +72,25 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            _ghostDropSlot = new GUIFrame(new RectTransform(new Vector2(0.44f, 1f), topRow.RectTransform), style: "InnerFrame")
-            {
-                Color = new Color(25, 55, 72, 210),
-                OutlineColor = Color.Cyan * 0.75f
-            };
-            _ghostSlotLabel = new GUITextBlock(
-                new RectTransform(new Vector2(0.94f, 0.90f), _ghostDropSlot.RectTransform, Anchor.Center),
-                TextManager.Get("xe.display.picker.ghostdrop").Fallback("Drop Item Here to Mark"),
-                Color.LightCyan,
+            _selectedStockLabel = new GUITextBlock(
+                new RectTransform(new Vector2(0.20f, 1f), selLayout.RectTransform),
+                string.Empty,
+                new Color(135, 240, 200, 255),
                 GUIStyle.SmallFont,
-                Alignment.Center)
+                Alignment.CenterRight)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
 
-            // Row 2: Search input
-            var searchRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.16f), container.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            // Row 2: Full-width search input (matches Terminal & Crafting tabs)
+            var searchRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.11f), container.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
-                Stretch = true,
-                RelativeSpacing = 0.02f
-            };
-
-            new GUITextBlock(
-                new RectTransform(new Vector2(0.22f, 1f), searchRow.RectTransform),
-                TextManager.Get("xe.display.picker.search").Fallback("Search"),
-                GUIStyle.TextColorNormal,
-                GUIStyle.SmallFont,
-                Alignment.CenterLeft)
-            {
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
+                Stretch = true
             };
 
             _searchBox = new GUITextBox(
-                new RectTransform(new Vector2(0.78f, 1f), searchRow.RectTransform),
+                new RectTransform(Vector2.One, searchRow.RectTransform),
                 string.Empty,
                 null,
                 null,
@@ -104,7 +100,8 @@ namespace XenoEnergistics.UI
                 null,
                 createClearButton: true)
             {
-                OverflowClip = true
+                OverflowClip = true,
+                ToolTip = TextManager.Get("xe.display.picker.search")
             };
             _searchBox.OnTextChanged += (_, text) =>
             {
@@ -112,15 +109,18 @@ namespace XenoEnergistics.UI
                 return true;
             };
 
-            // Row 3: Matching items list (online grid stock first, then catalog)
-            _resultsList = new GUIListBox(new RectTransform(new Vector2(1f, 0.60f), container.RectTransform), isHorizontal: false)
+            // Row 3: Matching items list reusing Terminal ListBoxElement rows (icon + name + right count/id)
+            _resultsList = new GUIListBox(new RectTransform(new Vector2(1f, 0.72f), container.RectTransform), isHorizontal: false)
             {
                 ScrollBarVisible = true,
+                Spacing = 2,
                 OnSelected = (component, userData) =>
                 {
                     if (userData is string id && !string.IsNullOrWhiteSpace(id))
                     {
                         SetSelectedItem(id, invokeCallback: true);
+                        _lastQuery = "\u0001";
+                        RefreshResults(_searchBox?.Text ?? string.Empty);
                     }
                     return true;
                 }
@@ -133,10 +133,7 @@ namespace XenoEnergistics.UI
         public void SetSelectedItem(string itemId, bool invokeCallback = false)
         {
             _selectedItemId = (itemId ?? string.Empty).Trim();
-            if (_selectedLabel != null)
-            {
-                _selectedLabel.Text = FormatSelectedText(_selectedItemId);
-            }
+            UpdateSelectedCard(isGhostHover: false);
             if (invokeCallback && !string.IsNullOrEmpty(_selectedItemId))
             {
                 _onItemSelected(_selectedItemId);
@@ -160,20 +157,57 @@ namespace XenoEnergistics.UI
                 bool hover = XeDragDropBridge.IsMouseOverActiveGhostZone();
                 _ghostDropSlot.Color = hover ? new Color(35, 115, 130, 235) : new Color(25, 65, 85, 220);
                 _ghostDropSlot.OutlineColor = hover ? GUIStyle.Green : Color.Cyan;
-                if (_ghostSlotLabel != null)
-                {
-                    _ghostSlotLabel.Text = hover
-                        ? TextManager.Get("xe.display.picker.ghostrelease").Fallback("Release to Mark ID")
-                        : TextManager.Get("xe.display.picker.ghostdrop").Fallback("Drop Item Here to Mark");
-                }
+                UpdateSelectedCard(isGhostHover: hover);
             }
             else
             {
-                _ghostDropSlot.Color = new Color(22, 36, 48, 200);
-                _ghostDropSlot.OutlineColor = Color.Cyan * 0.55f;
-                if (_ghostSlotLabel != null)
+                _ghostDropSlot.Color = Color.White;
+                _ghostDropSlot.OutlineColor = new Color(65, 130, 150, 175);
+                UpdateSelectedCard(isGhostHover: false);
+            }
+        }
+
+        private void UpdateSelectedCard(bool isGhostHover)
+        {
+            if (_selectedLabel != null)
+            {
+                string expected = isGhostHover
+                    ? TextManager.Get("xe.display.picker.ghostrelease").Fallback("Release to Mark ID").Value
+                    : FormatSelectedText(_selectedItemId);
+                if (_selectedLabel.Text != expected)
                 {
-                    _ghostSlotLabel.Text = TextManager.Get("xe.display.picker.ghostdrop").Fallback("Drop Item Here to Mark");
+                    _selectedLabel.Text = expected;
+                }
+            }
+
+            ItemPrefab? prefab = null;
+            if (!string.IsNullOrWhiteSpace(_selectedItemId) && ItemPrefab.Prefabs != null)
+            {
+                ItemPrefab.Prefabs.TryGet(new Identifier(_selectedItemId), out prefab);
+            }
+
+            if (_selectedIcon != null)
+            {
+                Sprite? sp = prefab?.InventoryIcon ?? prefab?.Sprite;
+                _selectedIcon.Sprite = sp;
+                _selectedIcon.Visible = sp != null;
+                if (prefab != null)
+                {
+                    _selectedIcon.Color = prefab.InventoryIcon != null ? prefab.InventoryIconColor : prefab.SpriteColor;
+                }
+            }
+
+            if (_selectedStockLabel != null)
+            {
+                if (!string.IsNullOrWhiteSpace(_selectedItemId) && _cachedStocks.TryGetValue(_selectedItemId, out int cnt) && cnt > 0)
+                {
+                    _selectedStockLabel.Text = $"x{cnt}";
+                    _selectedStockLabel.Visible = true;
+                }
+                else
+                {
+                    _selectedStockLabel.Text = string.Empty;
+                    _selectedStockLabel.Visible = false;
                 }
             }
         }
@@ -191,6 +225,13 @@ namespace XenoEnergistics.UI
 
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var gridStocks = CollectOnlineGridStock();
+            _cachedStocks.Clear();
+            foreach (var kv in gridStocks)
+            {
+                _cachedStocks[kv.Key] = kv.Value;
+            }
+            UpdateSelectedCard(isGhostHover: false);
+
             var stockEntries = new List<(string Id, string Name, int Count)>();
 
             foreach (var kv in gridStocks)
@@ -208,13 +249,13 @@ namespace XenoEnergistics.UI
 
             int added = 0;
             int rowWidth = Math.Max(160, _resultsList.Content.Rect.Width - 18);
-            const int rowH = 24;
+            int rowH = Math.Max(26, GUI.IntScale(28f));
 
             for (int i = 0; i < stockEntries.Count && added < 20; i++)
             {
                 var e = stockEntries[i];
                 if (!seen.Add(e.Id)) { continue; }
-                AddRow($"{e.Name}  [{e.Count}]", e.Id, isStock: true, rowWidth, rowH);
+                AddRow(e.Name, $"x{e.Count}", e.Id, isStock: true, rowWidth, rowH);
                 added++;
             }
 
@@ -229,7 +270,7 @@ namespace XenoEnergistics.UI
                     string name = prefab.Name?.Value ?? id;
                     if (!Matches(query, id, name)) { continue; }
                     seen.Add(id);
-                    AddRow($"{name}  ({id})", id, isStock: false, rowWidth, rowH);
+                    AddRow(name, id, id, isStock: false, rowWidth, rowH);
                     added++;
                     if (added >= 35) { break; }
                 }
@@ -249,23 +290,27 @@ namespace XenoEnergistics.UI
             }
         }
 
-        private void AddRow(string text, string itemId, bool isStock, int rowWidth, int rowH)
+        private void AddRow(string displayName, string rightText, string itemId, bool isStock, int rowWidth, int rowH)
         {
             if (_resultsList == null) { return; }
-            var tb = new GUITextBlock(
-                new RectTransform(new Point(rowWidth, rowH), _resultsList.Content.RectTransform),
-                text,
-                isStock ? new Color(135, 240, 200, 255) : GUIStyle.TextColorNormal,
-                GUIStyle.SmallFont,
-                Alignment.CenterLeft)
-            {
-                UserData = itemId,
-                AutoScaleHorizontal = true
-            };
-            if (string.Equals(_selectedItemId, itemId, StringComparison.OrdinalIgnoreCase))
-            {
-                tb.TextColor = GUIStyle.Yellow;
-            }
+            ItemPrefab? prefab = null;
+            ItemPrefab.Prefabs?.TryGet(new Identifier(itemId), out prefab);
+            bool isSel = string.Equals(_selectedItemId, itemId, StringComparison.OrdinalIgnoreCase);
+            Color primaryColor = isSel
+                ? GUIStyle.Yellow
+                : (isStock ? GUIStyle.TextColorBright : GUIStyle.TextColorNormal);
+            Color rightColor = isStock ? new Color(120, 235, 185, 255) : GUIStyle.TextColorDim;
+            XeUiChromeHelper.CreateItemRow(
+                _resultsList.Content.RectTransform,
+                rowWidth,
+                rowH,
+                prefab,
+                displayName,
+                primaryColor,
+                rightText,
+                rightColor,
+                itemId,
+                selected: isSel);
         }
 
         private Dictionary<string, int> CollectOnlineGridStock()

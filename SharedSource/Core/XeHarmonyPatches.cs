@@ -5,8 +5,12 @@ using Barotrauma;
 using Barotrauma.Items.Components;
 using Barotrauma.Plugins;
 using HarmonyLib;
+using Microsoft.Xna.Framework;
+using XenoEnergistics.Display;
+using XenoEnergistics.Network;
 #if CLIENT
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 #endif
 
 namespace XenoEnergistics.Core
@@ -18,6 +22,7 @@ namespace XenoEnergistics.Core
     {
         private static Harmony? harmony;
         private static bool patched;
+        private static Func<Holdable, Character, bool, Vector2>? _holdableGetAttachPosDelegate;
 #if CLIENT
         private static bool _quickUseEnumResolved;
         private static object? _quickUseNone;
@@ -95,6 +100,24 @@ namespace XenoEnergistics.Core
             if (updateGrids != null)
             {
                 harmony.Patch(updateGrids, postfix: updateGridsPostfix);
+            }
+
+            var getAttachPos = AccessTools.Method(typeof(Holdable), "GetAttachPosition", new[] { typeof(Character), typeof(bool) });
+            var getAttachPosPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnHoldableGetAttachPositionPostfix));
+            if (getAttachPos != null)
+            {
+                _holdableGetAttachPosDelegate = (Func<Holdable, Character, bool, Vector2>)Delegate.CreateDelegate(
+                    typeof(Func<Holdable, Character, bool, Vector2>),
+                    getAttachPos);
+                harmony.Patch(getAttachPos, postfix: getAttachPosPostfix);
+            }
+
+            var canBeAttached = typeof(Holdable).GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                .FirstOrDefault(m => m.Name == "CanBeAttached" && m.GetParameters().Length == 3);
+            var canBeAttachedPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnHoldableCanBeAttachedPostfix));
+            if (canBeAttached != null)
+            {
+                harmony.Patch(canBeAttached, postfix: canBeAttachedPostfix);
             }
 
 #if CLIENT
@@ -229,10 +252,13 @@ namespace XenoEnergistics.Core
         private static void OnItemRemovedPostfix(Item __instance)
         {
             if (__instance == null) { return; }
+            bool wasDisplayPanel = XenoEnergistics.Network.XeNodeRegistry.IsDisplayPanel(__instance.ID);
             XenoEnergistics.Network.XeNodeRegistry.Unregister(__instance.ID);
             XenoEnergistics.Display.XeVanillaDisplayService.OnItemRemoved(__instance);
+            XenoEnergistics.Display.XeDisplayTelemetryService.OnItemRemoved(__instance);
             XenoEnergistics.Power.XeWirelessPowerGridService.OnItemRemoved(__instance);
-            if (__instance.GetComponent<XeDisplayPanelComponent>() != null)
+            XenoEnergistics.Power.XePowerTrendHistory.OnItemRemoved(__instance);
+            if (wasDisplayPanel)
             {
                 XenoEnergistics.Display.XeDisplayClusterManager.MarkDirty();
             }
@@ -265,6 +291,79 @@ namespace XenoEnergistics.Core
             XenoEnergistics.Power.XeWirelessPowerGridService.StripIsolatedOrphanGrids();
         }
 
+        private static void OnHoldableGetAttachPositionPostfix(Holdable __instance, Character user, bool useWorldCoordinates, ref Vector2 __result)
+        {
+            Item? item = __instance?.Item;
+            if (item == null || item.Removed || !XeNodeRegistry.IsDisplayPanel(item.ID))
+            {
+                return;
+            }
+
+            if (user?.Submarine == null)
+            {
+                return;
+            }
+
+            var comp = XeNodeRegistry.GetCachedDisplayPanel(item);
+            if (comp == null || comp.Standalone)
+            {
+                return;
+            }
+
+#if CLIENT
+            // In singleplayer allow holding Shift to bypass automatic magnetic alignment when deliberately placing a gap
+            if (!Authority.IsClientOnly &&
+                user == Character.Controlled &&
+                (PlayerInput.KeyDown(Keys.LeftShift) || PlayerInput.KeyDown(Keys.RightShift)))
+            {
+                return;
+            }
+#endif
+
+            Submarine sub = user.Submarine;
+            Vector2 localCandidate = useWorldCoordinates ? (__result - sub.Position) : __result;
+            float tileW = item.RectWidth > 4 ? item.RectWidth : XeDisplaySnapSolver.DefaultTileSizePx;
+            float tileH = item.RectHeight > 4 ? item.RectHeight : XeDisplaySnapSolver.DefaultTileSizePx;
+
+            var existing = XeDisplayClusterManager.GetMountedTileInputs(sub.ID, item.ID);
+            var eval = XeDisplaySnapSolver.EvaluatePlacementSnap(
+                existing,
+                sub.ID,
+                localCandidate,
+                tileW,
+                tileH,
+                comp.MergeGroup,
+                comp.Standalone);
+
+            if (eval.Status == XeDisplaySnapStatus.WillMerge || eval.Status == XeDisplaySnapStatus.NeedsRectCompletion)
+            {
+                __result = useWorldCoordinates ? (eval.SnappedLocalPos + sub.Position) : eval.SnappedLocalPos;
+            }
+        }
+
+        private static void OnHoldableCanBeAttachedPostfix(Holdable __instance, Character user, ref bool __result)
+        {
+            if (!__result || __instance?.Item == null || __instance.Item.Removed || user?.Submarine == null)
+            {
+                return;
+            }
+
+            Item item = __instance.Item;
+            if (!XeNodeRegistry.IsDisplayPanel(item.ID) || _holdableGetAttachPosDelegate == null)
+            {
+                return;
+            }
+
+            Vector2 localPos = _holdableGetAttachPosDelegate(__instance, user, false);
+            float tileW = item.RectWidth > 4 ? item.RectWidth : XeDisplaySnapSolver.DefaultTileSizePx;
+            float tileH = item.RectHeight > 4 ? item.RectHeight : XeDisplaySnapSolver.DefaultTileSizePx;
+            var existing = XeDisplayClusterManager.GetMountedTileInputs(user.Submarine.ID, item.ID);
+            if (XeDisplaySnapSolver.HasInteriorOverlap(existing, user.Submarine.ID, localPos, tileW, tileH))
+            {
+                __result = false;
+            }
+        }
+
         private static bool OnAiGetItemHandlePotentialItemsPrefix(AIObjectiveGetItem __instance, float deltaTime)
         {
             return XenoEnergistics.AI.XeAiRequisitionBridge.OnHandlePotentialItemsPrefix(__instance, deltaTime);
@@ -280,6 +379,7 @@ namespace XenoEnergistics.Core
         {
             XenoEnergistics.UI.XeWirelessHotkeyController.HandleUpdate(deltaTime, character, cam);
             XenoEnergistics.UI.XeVanillaDisplayUiBuilder.HandleUpdate(deltaTime, character);
+            XenoEnergistics.HudOverlay.XeHudOverlayController.HandleUpdate(deltaTime, character);
             XenoEnergistics.Rendering.XeDisplayWorldRenderer.HandleWorldClick(character, cam);
         }
 
@@ -287,10 +387,13 @@ namespace XenoEnergistics.Core
         {
             XenoEnergistics.UI.XeWirelessHotkeyController.HandleAddToGUIUpdateList(character);
             XenoEnergistics.UI.XeVanillaDisplayUiBuilder.HandleAddToGUIUpdateList(character);
+            XenoEnergistics.HudOverlay.XeHudOverlayController.HandleAddToGUIUpdateList(character);
         }
 
         private static void OnCharacterHudDrawPostfix(SpriteBatch spriteBatch, Character character, Camera cam)
         {
+            XenoEnergistics.HudOverlay.XeHudOverlayController.HandleDraw(spriteBatch, character);
+            XenoEnergistics.Rendering.XeDisplayPlacementOverlay.DrawForHeldDisplay(spriteBatch, character);
             XenoEnergistics.Rendering.XeCabinetLocatorOverlay.Draw(spriteBatch, character, cam);
             XenoEnergistics.UI.XeWirelessHotkeyController.HandleDraw(spriteBatch, character, cam);
             XenoEnergistics.UI.XeVanillaDisplayUiBuilder.HandleDraw(spriteBatch);
