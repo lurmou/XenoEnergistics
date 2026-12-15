@@ -85,6 +85,7 @@ namespace Barotrauma.Items.Components
             ushort masterId = XeDisplayClusterManager.ResolveMasterPanelId(item.ID);
             if (uiBuilder == null || uiBuilder.PanelId != masterId)
             {
+                uiBuilder?.Cleanup();
                 uiBuilder = new XeDisplayEditorUiBuilder(masterId);
             }
             uiBuilder.Build(GuiFrame);
@@ -98,18 +99,28 @@ namespace Barotrauma.Items.Components
             GameScreen?.RegisterResolutionChangeEvent(resolutionEventId, HandleResolutionChanged);
         }
 
+        partial void OnClientSelected()
+        {
+            EnsureBuilderMatchesClusterMaster();
+            uiBuilder?.SyncConfigFromMaster();
+        }
+
         public override void UpdateHUDComponentSpecific(Character character, float deltaTime, Camera cam)
         {
-            if (item != null)
-            {
-                ushort masterId = XeDisplayClusterManager.ResolveMasterPanelId(item.ID);
-                if (uiBuilder != null && uiBuilder.PanelId != masterId && GuiFrame != null)
-                {
-                    uiBuilder = new XeDisplayEditorUiBuilder(masterId);
-                    uiBuilder.Build(GuiFrame);
-                }
-            }
+            EnsureBuilderMatchesClusterMaster();
             uiBuilder?.SyncFromState();
+        }
+
+        private void EnsureBuilderMatchesClusterMaster()
+        {
+            if (item == null) { return; }
+            ushort masterId = XeDisplayClusterManager.ResolveMasterPanelId(item.ID);
+            if (uiBuilder != null && uiBuilder.PanelId != masterId && GuiFrame != null)
+            {
+                uiBuilder.Cleanup();
+                uiBuilder = new XeDisplayEditorUiBuilder(masterId);
+                uiBuilder.Build(GuiFrame);
+            }
         }
 
         public void Draw(SpriteBatch spriteBatch, bool editing, float itemDepth, Color? overrideColor = null)

@@ -43,6 +43,7 @@ namespace XenoEnergistics.UI
         private XeDisplayWidgetType _activeToolType = XeDisplayWidgetType.ItemStock;
         private bool _previewOnly;
         private int _lastSeenVersion = -1;
+        private int _lastSeenCompRevision = -1;
         private int _gridCols = 1;
         private int _gridRows = 1;
         private int _tilesWide = 1;
@@ -79,6 +80,7 @@ namespace XenoEnergistics.UI
         private XeItemPickerHelper? _activePicker;
         private double _feedbackUntil;
         private bool _isEditingTitle;
+        private bool _suppressTitleEvents;
         private bool _subscribedDirectory;
 
         public XeDisplayEditorUiBuilder(ushort panelId)
@@ -119,6 +121,7 @@ namespace XenoEnergistics.UI
             };
             _titleBox.OnTextChanged += (_, text) =>
             {
+                if (_suppressTitleEvents) { return true; }
                 _isEditingTitle = true;
                 _working.DisplayName = text ?? string.Empty;
                 return true;
@@ -323,26 +326,45 @@ namespace XenoEnergistics.UI
                 }
             }
 
+            SyncConfigFromMaster();
+            _activePicker?.UpdateTick();
+        }
+
+        /// <summary>
+        /// Synchronizes this editor instance with the cluster master panel's latest authoritative config
+        /// and cluster dimensions, without polling keyboard hotkeys. Safe to call on panel selection (frame 0)
+        /// as well as every HUD update tick so merged left/right panels always stay in sync.
+        /// </summary>
+        public void SyncConfigFromMaster()
+        {
             int prevCols = _gridCols;
             int prevRows = _gridRows;
             ResolveClusterDimensions();
-            if (prevCols != _gridCols || prevRows != _gridRows)
-            {
-                RebuildAllViews();
-            }
+            bool dimensionsChanged = prevCols != _gridCols || prevRows != _gridRows;
 
-            if (Authority.IsClientOnly)
+            int curCompRev = GetCurrentComponentRevision();
+            int curNetVer = Authority.IsClientOnly ? ClientMessenger.GetDisplayConfigVersion(PanelId) : _lastSeenVersion;
+            bool configChanged = curCompRev != _lastSeenCompRevision ||
+                                 (Authority.IsClientOnly && curNetVer != _lastSeenVersion);
+
+            if (configChanged)
             {
-                int curVer = ClientMessenger.GetDisplayConfigVersion(PanelId);
-                if (curVer != _lastSeenVersion)
+                string beforeJson = XeDisplayConfigCodec.Serialize(_working);
+                LoadInitialConfig();
+                string afterJson = XeDisplayConfigCodec.Serialize(_working);
+                if (!string.Equals(beforeJson, afterJson, StringComparison.Ordinal))
                 {
-                    _lastSeenVersion = curVer;
-                    LoadInitialConfig();
+                    _isEditingTitle = false;
+                    _undoStack.Clear();
                     RebuildAllViews();
+                    return;
                 }
             }
 
-            _activePicker?.UpdateTick();
+            if (dimensionsChanged)
+            {
+                RebuildAllViews();
+            }
         }
 
         public void SetFeedback(XeCommandResult result)
@@ -367,7 +389,24 @@ namespace XenoEnergistics.UI
                 item.GetComponent<XeDisplayPanelComponent>() is { } comp)
             {
                 _working = comp.GetConfigSnapshot();
+                _lastSeenCompRevision = comp.ConfigRevision;
             }
+            _lastSeenVersion = ClientMessenger.GetDisplayConfigVersion(PanelId);
+            if (!string.IsNullOrEmpty(_selectedWidgetId) && FindSelectedWidget() == null)
+            {
+                _selectedWidgetId = string.Empty;
+            }
+        }
+
+        private int GetCurrentComponentRevision()
+        {
+            if (Entity.FindEntityByID(PanelId) is Item item &&
+                !item.Removed &&
+                item.GetComponent<XeDisplayPanelComponent>() is { } comp)
+            {
+                return comp.ConfigRevision;
+            }
+            return _lastSeenCompRevision;
         }
 
         private void ResolveClusterDimensions()
@@ -397,7 +436,12 @@ namespace XenoEnergistics.UI
             {
                 XeDisplayLayoutHelper.ClampLayoutToGrid(_working, _gridCols, _gridRows);
                 XeCommandBus.RequestUpdateDisplayConfig(PanelId, _working.Clone(), Character.Controlled);
+                if (!Authority.IsClientOnly)
+                {
+                    _lastSeenCompRevision = GetCurrentComponentRevision();
+                }
             }
+            ResolveClusterDimensions();
             RebuildAllViews();
         }
 
@@ -408,6 +452,11 @@ namespace XenoEnergistics.UI
             _working = prev;
             XeDisplayLayoutHelper.ClampLayoutToGrid(_working, _gridCols, _gridRows);
             XeCommandBus.RequestUpdateDisplayConfig(PanelId, _working.Clone(), Character.Controlled);
+            if (!Authority.IsClientOnly)
+            {
+                _lastSeenCompRevision = GetCurrentComponentRevision();
+            }
+            ResolveClusterDimensions();
             RebuildAllViews();
         }
 
@@ -418,6 +467,11 @@ namespace XenoEnergistics.UI
             _working = next;
             XeDisplayLayoutHelper.ClampLayoutToGrid(_working, _gridCols, _gridRows);
             XeCommandBus.RequestUpdateDisplayConfig(PanelId, _working.Clone(), Character.Controlled);
+            if (!Authority.IsClientOnly)
+            {
+                _lastSeenCompRevision = GetCurrentComponentRevision();
+            }
+            ResolveClusterDimensions();
             RebuildAllViews();
         }
 
@@ -599,7 +653,15 @@ namespace XenoEnergistics.UI
         {
             if (!_isEditingTitle && _titleBox != null && _titleBox.Text != (_working.DisplayName ?? string.Empty))
             {
-                _titleBox.Text = _working.DisplayName ?? string.Empty;
+                _suppressTitleEvents = true;
+                try
+                {
+                    _titleBox.Text = _working.DisplayName ?? string.Empty;
+                }
+                finally
+                {
+                    _suppressTitleEvents = false;
+                }
             }
             if (_sizeBadge != null)
             {

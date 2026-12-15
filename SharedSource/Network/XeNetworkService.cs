@@ -419,9 +419,35 @@ namespace XenoEnergistics.Network
                 }
             }
 
+            var clusterBefore = XenoEnergistics.Display.XeDisplayClusterManager.GetClusterForPanel(masterId);
+            bool oldStandalone = panelComp.Standalone;
+            int oldMergeGroup = Math.Clamp(panelComp.MergeGroup, 0, 3);
+
             panelComp.ApplyConfig(config);
             string syncedJson = XenoEnergistics.Display.XeDisplayConfigCodec.Serialize(panelComp.GetConfigSnapshot());
             OnDisplayConfigSynced?.Invoke(masterId, syncedJson);
+
+            bool clusterPolicyChanged = panelComp.Standalone != oldStandalone || panelComp.MergeGroup != oldMergeGroup;
+            if (clusterPolicyChanged && clusterBefore != null && clusterBefore.MemberEntityIds.Count > 1)
+            {
+                for (int i = 0; i < clusterBefore.MemberEntityIds.Count; i++)
+                {
+                    ushort memberId = clusterBefore.MemberEntityIds[i];
+                    if (memberId == masterId) { continue; }
+                    if (Entity.FindEntityByID(memberId) is not Item memberItem || memberItem.Removed) { continue; }
+                    var memberComp = memberItem.GetComponent<XeDisplayPanelComponent>();
+                    if (memberComp == null) { continue; }
+
+                    var memberCfg = memberComp.GetConfigSnapshot();
+                    memberCfg.Standalone = panelComp.Standalone;
+                    memberCfg.MergeGroup = panelComp.MergeGroup;
+                    memberComp.ApplyConfig(memberCfg);
+
+                    string memberJson = XenoEnergistics.Display.XeDisplayConfigCodec.Serialize(memberComp.GetConfigSnapshot());
+                    OnDisplayConfigSynced?.Invoke(memberId, memberJson);
+                }
+            }
+
             return XeCommandResult.Ok(1, "xe.display.msg.updated");
         }
 

@@ -134,7 +134,7 @@ cd XenoEnergistics
 # 方式 B：克隆在其他目录时，显式指定游戏根目录
 ./build.ps1 -BarotraumaDir "D:\SteamLibrary\steamapps\common\Barotrauma"
 ```
-构建将输出 `bin/Client/XenoEnergistics.Client.dll`、`bin/Server/XenoEnergistics.Server.dll` 并执行 `XenoEnergistics.Tests` 全部 `124` 项单元测试。完成后在《潜渊症》模组列表启用 **XenoEnergistics** 即可。
+构建将输出 `bin/Client/XenoEnergistics.Client.dll`、`bin/Server/XenoEnergistics.Server.dll` 并执行 `XenoEnergistics.Tests` 全部 `126` 项单元测试。完成后在《潜渊症》模组列表启用 **XenoEnergistics** 即可。
 
 ---
 

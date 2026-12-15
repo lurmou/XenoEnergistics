@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using Barotrauma.Items.Components;
 using Microsoft.Xna.Framework;
 using XenoEnergistics.Automation;
 using XenoEnergistics.Display;
@@ -418,6 +420,92 @@ namespace XenoEnergistics.Tests.Display
             Assert.True(XeDisplaySnapSolver.HasInteriorOverlap(existing, 1, new Vector2(100f, 200f), 72f, 72f));
             Assert.True(XeDisplaySnapSolver.HasInteriorOverlap(existing, 1, new Vector2(140f, 230f), 72f, 72f));
             Assert.False(XeDisplaySnapSolver.HasInteriorOverlap(existing, 2, new Vector2(100f, 200f), 72f, 72f));
+        }
+
+        [Fact]
+        public void DisplayPanelComponent_IncrementsConfigRevisionOnApplyToggleAndJsonReload()
+        {
+            var panel = (XeDisplayPanelComponent)RuntimeHelpers.GetUninitializedObject(typeof(XeDisplayPanelComponent));
+            Assert.Equal(0, panel.ConfigRevision);
+
+            var cfg = new XeDisplayConfig
+            {
+                DisplayName = "Bridge Monitor",
+                MergeGroup = 1,
+                Standalone = false,
+                Widgets = new List<XeDisplayWidgetConfig>
+                {
+                    new()
+                    {
+                        Id = "sw1",
+                        Type = XeDisplayWidgetType.RemoteSwitch,
+                        Col = 0,
+                        Row = 0,
+                        SwitchChannel = 1,
+                        SwitchState = false
+                    }
+                }
+            };
+
+            panel.ApplyConfig(cfg);
+            Assert.Equal(1, panel.ConfigRevision);
+            var snap1 = panel.GetConfigSnapshot();
+            Assert.Equal("Bridge Monitor", snap1.DisplayName);
+            Assert.Equal(1, snap1.MergeGroup);
+            Assert.False(snap1.Standalone);
+
+            // Reading snapshot again without changes must not bump ConfigRevision.
+            _ = panel.GetConfigSnapshot();
+            Assert.Equal(1, panel.ConfigRevision);
+
+            // Toggling remote switch must bump ConfigRevision and update widget state.
+            Assert.True(panel.ToggleSwitch(1));
+            Assert.Equal(2, panel.ConfigRevision);
+            Assert.True(panel.GetConfigSnapshot().Widgets[0].SwitchState);
+
+            // Clearing title to empty must propagate cleanly without sticking to previous DisplayName.
+            var clearedTitle = panel.GetConfigSnapshot();
+            clearedTitle.DisplayName = string.Empty;
+            panel.ApplyConfig(clearedTitle);
+            Assert.Equal(3, panel.ConfigRevision);
+            Assert.Equal(string.Empty, panel.GetConfigSnapshot().DisplayName);
+
+            // External DisplayConfigJson replacement (e.g. save load) must parse and bump ConfigRevision.
+            var externalCfg = new XeDisplayConfig
+            {
+                DisplayName = "Armory",
+                MergeGroup = 1,
+                Standalone = false
+            };
+            panel.DisplayName = "Armory";
+            panel.DisplayConfigJson = XeDisplayConfigCodec.Serialize(externalCfg);
+            var snapAfterJson = panel.GetConfigSnapshot();
+            Assert.Equal(4, panel.ConfigRevision);
+            Assert.Equal("Armory", snapAfterJson.DisplayName);
+        }
+
+        [Fact]
+        public void ClusterSolver_PropagatedMergeGroupAndStandaloneKeepOrSplit2x1Cleanly()
+        {
+            // Both left & right tiles updated together to MergeGroup=2 stay merged as 2x1 with left master.
+            var movedGroup = XeDisplayClusterSolver.Solve(new[]
+            {
+                MakeTile(10, 100f, 200f, standalone: false, group: 2),
+                MakeTile(11, 172f, 200f, standalone: false, group: 2)
+            });
+            var merged = Assert.Single(movedGroup);
+            Assert.Equal((ushort)10, merged.MasterEntityId);
+            Assert.Equal(2, merged.TilesWide);
+            Assert.Equal(2, merged.MemberEntityIds.Count);
+
+            // Both left & right tiles switched to Standalone=true split symmetrically into two 1x1 panels.
+            var splitStandalone = XeDisplayClusterSolver.Solve(new[]
+            {
+                MakeTile(10, 100f, 200f, standalone: true, group: 2),
+                MakeTile(11, 172f, 200f, standalone: true, group: 2)
+            });
+            Assert.Equal(2, splitStandalone.Count);
+            Assert.All(splitStandalone, c => Assert.Single(c.MemberEntityIds));
         }
     }
 }

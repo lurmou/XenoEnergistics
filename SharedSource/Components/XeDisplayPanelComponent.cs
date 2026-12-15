@@ -61,6 +61,7 @@ namespace Barotrauma.Items.Components
 
         public bool Switch1State { get; private set; }
         public bool Switch2State { get; private set; }
+        public int ConfigRevision { get; private set; }
 
         public XeDisplayPanelComponent(Item item, ContentXElement element)
             : base(item, element)
@@ -71,6 +72,7 @@ namespace Barotrauma.Items.Components
         }
 
         partial void OnClientInit();
+        partial void OnClientSelected();
         partial void OnClientRemoved();
 
         public override void OnItemLoaded()
@@ -144,6 +146,7 @@ namespace Barotrauma.Items.Components
             _cachedConfig = normalized;
             _lastParsedJson = XeDisplayConfigCodec.Serialize(normalized);
             DisplayConfigJson = _lastParsedJson;
+            ConfigRevision++;
 
             SyncSwitchStatesFromConfig();
             EmitPanelSignals();
@@ -164,7 +167,12 @@ namespace Barotrauma.Items.Components
             {
                 return false;
             }
-            return base.Select(character);
+            bool selected = base.Select(character);
+            if (selected)
+            {
+                OnClientSelected();
+            }
+            return selected;
         }
 
         public bool ToggleSwitch(int channel, bool? explicitState = null)
@@ -192,6 +200,7 @@ namespace Barotrauma.Items.Components
                 _lastParsedJson = XeDisplayConfigCodec.Serialize(_cachedConfig);
                 DisplayConfigJson = _lastParsedJson;
             }
+            ConfigRevision++;
 
             EmitPanelSignals();
             return next;
@@ -272,6 +281,7 @@ namespace Barotrauma.Items.Components
             }
             _cachedConfig.Standalone = Standalone;
             _cachedConfig.MergeGroup = Math.Clamp(MergeGroup, 0, 3);
+            ConfigRevision++;
         }
 
         private void SyncSwitchStatesFromConfig()
