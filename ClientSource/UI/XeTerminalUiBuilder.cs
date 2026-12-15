@@ -273,6 +273,7 @@ namespace XenoEnergistics.UI
 
         public void Build(GUIFrame rootFrame)
         {
+            networkManagerTab.Cleanup();
             XeUiChromeHelper.ClearContentPreservingDragHandle(rootFrame);
             categoryButtons.Clear();
             filteredGridItems.Clear();
@@ -305,6 +306,11 @@ namespace XenoEnergistics.UI
 
             SwitchTab(viewModel.ActiveTab);
             Refresh(force: true);
+        }
+
+        public void Cleanup()
+        {
+            networkManagerTab.Cleanup();
         }
 
         public void ApplyGridDirectory(XeNetGridDirectorySync directory)

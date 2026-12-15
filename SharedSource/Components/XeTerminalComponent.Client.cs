@@ -160,6 +160,7 @@ namespace Barotrauma.Items.Components
                 TerminalViewModel.Instance.ClearActiveTerminal(item.ID);
             }
 
+            uiBuilder?.Cleanup();
             uiBuilder = null;
         }
 

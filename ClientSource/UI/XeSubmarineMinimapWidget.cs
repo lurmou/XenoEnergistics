@@ -1,7 +1,9 @@
 #if CLIENT
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using Barotrauma;
+using Barotrauma.Items.Components;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using XenoEnergistics.Rendering;
@@ -17,38 +19,38 @@ namespace XenoEnergistics.UI
     }
 
     /// <summary>
-    /// Interactive submarine hull blueprint radar widget for the Storage &amp; Buses tab.
-    /// Renders hull geometry and storage/node beacons; supports hover tooltip, click HUD highlight,
-    /// and Hold-to-Pan camera focus onto any beacon.
+    /// Submarine room blueprint widget built directly on vanilla <see cref="MiniMap.CreateMiniMap"/>
+    /// (native ScanLines / ScanLinesSeamless merged hull polygons, door bars, and optional BlueprintEffect
+    /// submarine shell baking), extended with XE storage node beacons and click-to-filter room selection.
     /// </summary>
     public sealed class XeSubmarineMinimapWidget
     {
-        private readonly struct DrawnHullInfo
-        {
-            public readonly Rectangle Rect;
-            public readonly string RoomName;
-            public readonly int NodeCount;
-
-            public DrawnHullInfo(Rectangle rect, string roomName, int nodeCount)
-            {
-                Rect = rect;
-                RoomName = roomName;
-                NodeCount = nodeCount;
-            }
-        }
+        private static readonly Color BlueprintTint = new(65, 165, 220, 255);
+        private static readonly Color DoorIndicatorColor = new(148, 224, 179, 200);
+        private static readonly Color FilteredRoomFill = new(245, 205, 95, 215);
+        private static readonly Color FilteredRoomBorder = new(255, 228, 120, 255);
+        private static readonly Color ActiveNodeRoomBorder = new(115, 228, 238, 240);
 
         private readonly ushort terminalId;
         private readonly List<XeMinimapBeacon> beacons = new();
         private readonly List<(Rectangle HitRect, XeMinimapBeacon Beacon)> drawnBeacons = new();
-        private readonly List<DrawnHullInfo> drawnHulls = new();
         private readonly Dictionary<string, int> roomNodeCounts = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Rectangle> roomPrimaryRects = new(StringComparer.OrdinalIgnoreCase);
 
         private GUIFrame? containerFrame;
-        private GUICustomComponent? canvas;
+        private GUIFrame? mapViewport;
+        private GUIFrame? miniMapHost;
+        private GUIFrame? miniMapFrame;
+        private ImmutableDictionary<MapEntity, MiniMapGUIComponent>? miniMapElements;
+        private RenderTarget2D? blueprintTexture;
+
+        private ushort builtSubId;
+        private Point builtViewportSize;
+        private int builtHullCount;
+        private bool rebuildRequested = true;
+
         private ushort selectedEntityId;
         private ushort pressedEntityId;
-        private string pressedLabel = string.Empty;
         private string hoveredRoomName = string.Empty;
 
         public Action<ushort>? OnBeaconClicked { get; set; }
@@ -64,6 +66,11 @@ namespace XenoEnergistics.UI
                 if (containerFrame != null)
                 {
                     containerFrame.Visible = value;
+                    if (value)
+                    {
+                        EnsureVanillaMiniMapBuilt();
+                        SyncHullVisualStates();
+                    }
                 }
             }
         }
@@ -92,6 +99,14 @@ namespace XenoEnergistics.UI
 
         public GUIFrame Build(GUIComponent parent, float heightRatio, bool showHeader = true)
         {
+            DisposeBlueprintTexture();
+            miniMapFrame = null;
+            miniMapElements = null;
+            builtSubId = 0;
+            builtViewportSize = Point.Zero;
+            builtHullCount = 0;
+            rebuildRequested = true;
+
             containerFrame = new GUIFrame(new RectTransform(new Vector2(1f, heightRatio), parent.RectTransform), "InnerFrameDark");
             var layout = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.94f), containerFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopLeft)
             {
@@ -108,9 +123,27 @@ namespace XenoEnergistics.UI
                 };
             }
 
-            canvas = new GUICustomComponent(new RectTransform(new Vector2(1f, showHeader ? 0.83f : 1f), layout.RectTransform), Draw, Update)
+            mapViewport = new GUIFrame(new RectTransform(new Vector2(1f, showHeader ? 0.83f : 1f), layout.RectTransform), null)
             {
-                CanBeFocused = true
+                CanBeFocused = false
+            };
+
+            // Layer 0: Dark sonar backdrop + vanilla BlueprintEffect baked submarine silhouette
+            new GUICustomComponent(new RectTransform(Vector2.One, mapViewport.RectTransform, Anchor.Center), DrawBackdropAndBlueprint, UpdateInteraction)
+            {
+                CanBeFocused = false
+            };
+
+            // Layer 1: Genuine vanilla MiniMap.CreateMiniMap(...) ScanLines rooms & doors
+            miniMapHost = new GUIFrame(new RectTransform(Vector2.One, mapViewport.RectTransform, Anchor.Center), null)
+            {
+                CanBeFocused = false
+            };
+
+            // Layer 2: Foreground XE storage node beacons, terminal marker, and room labels
+            new GUICustomComponent(new RectTransform(Vector2.One, mapViewport.RectTransform, Anchor.Center), DrawForegroundOverlay)
+            {
+                CanBeFocused = false
             };
 
             return containerFrame;
@@ -130,165 +163,257 @@ namespace XenoEnergistics.UI
                 }
             }
             selectedEntityId = selectedId;
-        }
 
-        private void Update(float deltaTime, GUICustomComponent component)
-        {
-            if (component == null || !component.Visible)
+            if (Visible)
             {
-                hoveredRoomName = string.Empty;
-                return;
-            }
-
-            Vector2 mouse = PlayerInput.MousePosition;
-            if (!component.Rect.Contains(mouse))
-            {
-                hoveredRoomName = string.Empty;
-                component.ToolTip = string.Empty;
-                if (PlayerInput.PrimaryMouseButtonReleased())
-                {
-                    pressedEntityId = 0;
-                    pressedLabel = string.Empty;
-                }
-                return;
-            }
-
-            // Resolve hovered room from drawn hull polygons
-            string hitRoom = string.Empty;
-            int hitRoomNodes = 0;
-            for (int i = drawnHulls.Count - 1; i >= 0; i--)
-            {
-                var h = drawnHulls[i];
-                if (h.Rect.Contains(mouse))
-                {
-                    hitRoom = h.RoomName;
-                    hitRoomNodes = h.NodeCount;
-                    break;
-                }
-            }
-            hoveredRoomName = hitRoom;
-
-            // In RoomSelectionMode (side room-picker popover), clicking anywhere in a room filters to that room
-            if (RoomSelectionMode)
-            {
-                if (!string.IsNullOrEmpty(hitRoom))
-                {
-                    component.ToolTip = FormatRoomTooltip(hitRoom, hitRoomNodes);
-                    if (PlayerInput.PrimaryMouseButtonClicked())
-                    {
-                        OnRoomClicked?.Invoke(hitRoom);
-                    }
-                }
-                else
-                {
-                    component.ToolTip = string.Empty;
-                }
-                return;
-            }
-
-            // Embedded radar mode: prioritize clicking a specific node beacon, fallback to clicking a room
-            XeMinimapBeacon? hovered = null;
-            float bestDistSq = 16f * 16f;
-            for (int i = 0; i < drawnBeacons.Count; i++)
-            {
-                var (r, b) = drawnBeacons[i];
-                float dx = mouse.X - r.Center.X;
-                float dy = mouse.Y - r.Center.Y;
-                float d2 = dx * dx + dy * dy;
-                if (d2 <= bestDistSq)
-                {
-                    bestDistSq = d2;
-                    hovered = b;
-                }
-            }
-
-            if (hovered.HasValue)
-            {
-                var b = hovered.Value;
-                component.ToolTip = b.Label;
-
-                if (PlayerInput.PrimaryMouseButtonDown())
-                {
-                    pressedEntityId = b.EntityId;
-                    pressedLabel = b.Label;
-                    XeCabinetLocatorOverlay.BeginHoldPan(b.EntityId, b.Label);
-                }
-                else if (PlayerInput.PrimaryMouseButtonClicked() || (pressedEntityId == b.EntityId && PlayerInput.PrimaryMouseButtonReleased()))
-                {
-                    selectedEntityId = b.EntityId;
-                    XeCabinetLocatorOverlay.Highlight(new[] { b.EntityId }, b.Label);
-                    TerminalViewModel.Instance.SetFeedback(terminalId, Core.XeCommandResult.Ok(1, "xe.msg.located"));
-                    OnBeaconClicked?.Invoke(b.EntityId);
-                    pressedEntityId = 0;
-                    pressedLabel = string.Empty;
-                }
-            }
-            else
-            {
-                if (PlayerInput.PrimaryMouseButtonReleased())
-                {
-                    pressedEntityId = 0;
-                    pressedLabel = string.Empty;
-                }
-
-                if (!string.IsNullOrEmpty(hitRoom))
-                {
-                    component.ToolTip = FormatRoomTooltip(hitRoom, hitRoomNodes);
-                    if (PlayerInput.PrimaryMouseButtonClicked())
-                    {
-                        OnRoomClicked?.Invoke(hitRoom);
-                    }
-                }
-                else
-                {
-                    component.ToolTip = string.Empty;
-                }
+                EnsureVanillaMiniMapBuilt();
+                SyncHullVisualStates();
             }
         }
 
-        private static string FormatRoomTooltip(string roomName, int nodeCount)
+        public void Cleanup()
         {
-            if (nodeCount > 0)
-            {
-                return TextManager.GetWithVariables("xe.net.room.tipnodes", ("%1", roomName), ("%2", nodeCount.ToString()))
-                    .Fallback($"{roomName} · {nodeCount} storage node(s)").Value;
-            }
-            return TextManager.GetWithVariable("xe.net.room.tipempty", "%1", roomName)
-                .Fallback($"{roomName} · No linked containers").Value;
-        }
-
-        private void Draw(SpriteBatch sb, GUICustomComponent component)
-        {
+            DisposeBlueprintTexture();
+            miniMapHost?.ClearChildren();
+            miniMapFrame = null;
+            miniMapElements = null;
             drawnBeacons.Clear();
-            drawnHulls.Clear();
             roomNodeCounts.Clear();
             roomPrimaryRects.Clear();
+            builtSubId = 0;
+            builtViewportSize = Point.Zero;
+            builtHullCount = 0;
+            rebuildRequested = true;
+        }
 
-            var rect = component.Rect;
-            if (rect.Width <= 20 || rect.Height <= 20) { return; }
+        private void DisposeBlueprintTexture()
+        {
+            if (blueprintTexture != null)
+            {
+                if (!blueprintTexture.IsDisposed)
+                {
+                    blueprintTexture.Dispose();
+                }
+                blueprintTexture = null;
+            }
+        }
 
-            GUI.DrawRectangle(sb, new Vector2(rect.X, rect.Y), new Vector2(rect.Width, rect.Height), new Color(7, 13, 20, 245), isFilled: true);
-            GUI.DrawRectangle(sb, new Vector2(rect.X, rect.Y), new Vector2(rect.Width, rect.Height), new Color(48, 80, 102, 200), isFilled: false);
+        private Submarine? ResolveSubmarine(out Item? termItem)
+        {
+            termItem = Entity.FindEntityByID(terminalId) as Item;
+            return termItem != null && !termItem.Removed ? termItem.Submarine : null;
+        }
 
-            var termItem = Entity.FindEntityByID(terminalId) as Item;
-            Submarine? sub = termItem?.Submarine;
+        private void EnsureVanillaMiniMapBuilt()
+        {
+            if (mapViewport == null || miniMapHost == null) { return; }
+            var vpRect = mapViewport.Rect;
+            if (vpRect.Width <= 20 || vpRect.Height <= 20) { return; }
+
+            var sub = ResolveSubmarine(out _);
             if (sub == null)
             {
-                DrawCenteredEmpty(sb, rect);
+                if (miniMapFrame != null)
+                {
+                    Cleanup();
+                }
                 return;
             }
 
-            var hulls = sub.GetHulls(alsoFromConnectedSubs: false);
-            if (hulls == null || hulls.Count == 0)
+            int hullCount = Hull.HullList.Count;
+            bool needsRebuild = rebuildRequested ||
+                                miniMapFrame == null ||
+                                builtSubId != sub.ID ||
+                                builtViewportSize != vpRect.Size ||
+                                builtHullCount != hullCount;
+            if (!needsRebuild)
             {
-                DrawCenteredEmpty(sb, rect);
                 return;
             }
 
-            // Count storage nodes per localized room name
+            rebuildRequested = false;
+            builtSubId = sub.ID;
+            builtViewportSize = vpRect.Size;
+            builtHullCount = hullCount;
+
+            DisposeBlueprintTexture();
+            miniMapHost.ClearChildren();
+            miniMapFrame = null;
+            miniMapElements = null;
+
+            // Collect vanilla status-monitor doors for authentic submarine bulkhead landmarks
+            var doorItems = new List<MapEntity>();
+            if (Item.ItemList != null)
+            {
+                for (int i = 0; i < Item.ItemList.Count; i++)
+                {
+                    var it = Item.ItemList[i];
+                    if (it == null || it.Removed || it.IsHidden || it.NonInteractable) { continue; }
+                    if (it.Prefab == null || !it.Prefab.ShowInStatusMonitor) { continue; }
+                    if (!sub.IsEntityFoundOnThisSub(it, includingConnectedSubs: true)) { continue; }
+                    if (it.GetComponent<Door>() != null)
+                    {
+                        doorItems.Add(it);
+                    }
+                }
+            }
+
+            try
+            {
+                miniMapFrame = MiniMap.CreateMiniMap(
+                    sub,
+                    miniMapHost,
+                    MiniMapSettings.Default,
+                    doorItems.Count > 0 ? doorItems : null,
+                    out var elements);
+                miniMapElements = elements;
+            }
+            catch
+            {
+                miniMapFrame = null;
+                miniMapElements = null;
+                return;
+            }
+
+            // Decorate vanilla Door points-of-interest with vanilla ScanLines door bars (non-blocking)
+            if (miniMapElements != null)
+            {
+                foreach (var kv in miniMapElements)
+                {
+                    if (kv.Key is Item doorItem && doorItem.GetComponent<Door>() != null)
+                    {
+                        Point size = kv.Value.BorderComponent.Rect.Size;
+                        size.X = Math.Max(size.X, 6);
+                        size.Y = Math.Max(size.Y, 6);
+                        float thickness = Math.Min(2f, Math.Min(size.X, size.Y) / 8f);
+                        new GUIFrame(new RectTransform(size, kv.Value.RectComponent.RectTransform, Anchor.Center), "ScanLines", DoorIndicatorColor)
+                        {
+                            OutlineColor = DoorIndicatorColor,
+                            OutlineThickness = thickness,
+                            CanBeFocused = false
+                        };
+                    }
+                }
+            }
+
+            TryBakeSubmarineBlueprint(sub);
+            SyncHullVisualStates();
+        }
+
+        private void TryBakeSubmarineBlueprint(Submarine sub)
+        {
+            if (miniMapFrame == null ||
+                GameMain.Instance?.GraphicsDevice == null ||
+                GameMain.GameScreen?.BlueprintEffect == null ||
+                MapEntity.MapEntityList == null)
+            {
+                return;
+            }
+
+            Rectangle container = miniMapFrame.Rect;
+            if (container.Width <= 16 || container.Height <= 16) { return; }
+
+            var subEntities = new List<MapEntity>();
+            for (int i = 0; i < MapEntity.MapEntityList.Count; i++)
+            {
+                var me = MapEntity.MapEntityList[i];
+                if (me == null || me.IsHidden) { continue; }
+                if (!sub.IsEntityFoundOnThisSub(me, includingConnectedSubs: true)) { continue; }
+                if (me is Structure st && !st.IsPlatform && st.Sprite != null)
+                {
+                    subEntities.Add(st);
+                }
+                else if (me is Item it && !it.Removed && it.Sprite != null && it.ParentInventory == null && it.GetComponent<Pickable>() == null)
+                {
+                    subEntities.Add(it);
+                }
+            }
+
+            if (subEntities.Count == 0) { return; }
+            subEntities.Sort((a, b) => b.SpriteDepth.CompareTo(a.SpriteDepth));
+
+            Rectangle dockedBorders = sub.GetDockedBorders(allowDifferentTeam: false);
+            if (dockedBorders.Width <= 0 || dockedBorders.Height <= 0) { return; }
+            dockedBorders.Location += sub.WorldPosition.ToPoint();
+
+            const int inflate = 48;
+            int rtW = Math.Clamp(container.Width + inflate * 2, 32, 2048);
+            int rtH = Math.Clamp(container.Height + inflate * 2, 32, 2048);
+            var gd = GameMain.Instance.GraphicsDevice;
+            var prevTargets = gd.GetRenderTargets();
+            RenderTarget2D? rt = null;
+            try
+            {
+                rt = new RenderTarget2D(gd, rtW, rtH, mipMap: false, SurfaceFormat.Color, DepthFormat.None);
+                using var sb = new SpriteBatch(gd);
+                gd.SetRenderTarget(rt);
+                gd.Clear(Color.Transparent);
+                sb.Begin(SpriteSortMode.Deferred, null, GUI.SamplerState, null, GameMain.ScissorTestEnable);
+
+                RectangleF borderF = dockedBorders;
+                RectangleF frameF = new RectangleF(0f, 0f, container.Width, container.Height);
+
+                for (int i = 0; i < subEntities.Count; i++)
+                {
+                    var me = subEntities[i];
+                    var rel = new RelativeEntityRect(borderF, me.WorldRect);
+                    Vector2 loc = rel.PositionRelativeTo(frameF, skipOffset: true);
+                    Vector2 size = rel.SizeRelativeTo(frameF);
+                    if (size.X <= 0.5f || size.Y <= 0.5f) { continue; }
+
+                    if (me is Structure s && s.Sprite != null)
+                    {
+                        var sp = s.Sprite;
+                        Vector2 texOffset = s.TextureOffset;
+                        texOffset = new Vector2(
+                            MathUtils.PositiveModulo(-texOffset.X, sp.SourceRect.Width * s.TextureScale.X * s.Scale),
+                            MathUtils.PositiveModulo(-texOffset.Y, sp.SourceRect.Height * s.TextureScale.Y * s.Scale));
+                        Vector2 ratio = new Vector2(size.X / Math.Max(1f, s.Rect.Width), size.Y / Math.Max(1f, s.Rect.Height));
+                        sp.DrawTiled(
+                            sb,
+                            loc + size * 0.5f + new Vector2(inflate, inflate),
+                            size,
+                            rotation: MathHelper.ToRadians(s.Rotation),
+                            origin: size * 0.5f,
+                            color: s.SpriteColor,
+                            startOffset: texOffset * ratio,
+                            textureScale: s.TextureScale * s.Scale * ratio,
+                            depth: s.SpriteDepth,
+                            spriteEffects: sp.effects ^ s.SpriteEffects);
+                    }
+                    else if (me is Item item && item.Sprite != null)
+                    {
+                        var sp = item.Sprite;
+                        Vector2 scale = new Vector2(size.X / Math.Max(1f, sp.size.X), size.Y / Math.Max(1f, sp.size.Y));
+                        Vector2 originOffset = new Vector2(sp.Origin.X * scale.X, sp.Origin.Y * scale.Y);
+                        sp.Draw(sb, loc + originOffset + new Vector2(inflate, inflate), item.SpriteColor, sp.Origin, item.RotationRad, scale, item.SpriteEffects);
+                    }
+                }
+
+                sb.End();
+                blueprintTexture = rt;
+                rt = null;
+            }
+            catch
+            {
+                rt?.Dispose();
+            }
+            finally
+            {
+                gd.SetRenderTargets(prevTargets);
+            }
+        }
+
+        private void RecountNodesPerRoom(Submarine sub)
+        {
+            roomNodeCounts.Clear();
             for (int i = 0; i < beacons.Count; i++)
             {
-                if (Entity.FindEntityByID(beacons[i].EntityId) is not Item bItem || bItem.Removed || bItem.Submarine != sub)
+                if (Entity.FindEntityByID(beacons[i].EntityId) is not Item bItem || bItem.Removed)
+                {
+                    continue;
+                }
+                if (!sub.IsEntityFoundOnThisSub(bItem, includingConnectedSubs: true))
                 {
                     continue;
                 }
@@ -299,142 +424,258 @@ namespace XenoEnergistics.UI
                     roomNodeCounts[rn] = prev + 1;
                 }
             }
+        }
 
-            float minX = float.MaxValue;
-            float maxX = float.MinValue;
-            float minY = float.MaxValue;
-            float maxY = float.MinValue;
-            for (int i = 0; i < hulls.Count; i++)
+        private void SyncHullVisualStates()
+        {
+            if (miniMapElements == null || mapViewport == null) { return; }
+            var sub = ResolveSubmarine(out _);
+            if (sub == null) { return; }
+
+            RecountNodesPerRoom(sub);
+            Vector2 mouse = PlayerInput.MousePosition;
+            bool mouseInViewport = mapViewport.Rect.Contains(mouse);
+
+            // Resolve hovered room from vanilla MiniMap hull components
+            hoveredRoomName = string.Empty;
+            if (mouseInViewport)
             {
-                var h = hulls[i];
-                if (h == null) { continue; }
-                Rectangle r = h.Rect; // Submarine-local Y-up (Y is top, Y - Height is bottom)
-                if (r.X < minX) { minX = r.X; }
-                if (r.Right > maxX) { maxX = r.Right; }
-                float bottomY = r.Y - r.Height;
-                if (bottomY < minY) { minY = bottomY; }
-                if (r.Y > maxY) { maxY = r.Y; }
+                foreach (var kv in miniMapElements)
+                {
+                    if (kv.Key is not Hull hull) { continue; }
+                    var rc = kv.Value.RectComponent;
+                    if (!rc.Visible) { continue; }
+                    if (GUI.MouseOn == rc || rc.Rect.Contains(mouse))
+                    {
+                        hoveredRoomName = ResolveHullRoomName(hull);
+                        break;
+                    }
+                }
             }
 
-            if (maxX <= minX || maxY <= minY)
+            // Apply vanilla ScanLines fill + polygon outline colors per room state
+            foreach (var kv in miniMapElements)
+            {
+                if (kv.Key is not Hull hull) { continue; }
+                var (rectComp, borderComp) = kv.Value;
+                if (!rectComp.Visible) { continue; }
+
+                string rn = ResolveHullRoomName(hull);
+                roomNodeCounts.TryGetValue(rn, out int cnt);
+                bool isFiltered = !string.IsNullOrEmpty(SelectedRoomName) &&
+                                  !string.IsNullOrEmpty(rn) &&
+                                  string.Equals(rn, SelectedRoomName, StringComparison.OrdinalIgnoreCase);
+                bool isHovered = !string.IsNullOrEmpty(hoveredRoomName) &&
+                                 !string.IsNullOrEmpty(rn) &&
+                                 string.Equals(rn, hoveredRoomName, StringComparison.OrdinalIgnoreCase);
+
+                if (isFiltered)
+                {
+                    rectComp.Color = FilteredRoomFill;
+                    borderComp.OutlineColor = FilteredRoomBorder;
+                }
+                else if (isHovered)
+                {
+                    rectComp.Color = Color.Lerp(MiniMap.MiniMapBaseColor, Color.White, 0.45f);
+                    borderComp.OutlineColor = Color.White;
+                }
+                else if (cnt > 0)
+                {
+                    rectComp.Color = MiniMap.MiniMapBaseColor * 0.92f;
+                    borderComp.OutlineColor = ActiveNodeRoomBorder;
+                }
+                else
+                {
+                    rectComp.Color = MiniMap.MiniMapBaseColor * 0.30f;
+                    borderComp.OutlineColor = MiniMap.MiniMapBaseColor * 0.48f;
+                }
+
+                rectComp.ToolTip = !string.IsNullOrEmpty(rn) ? FormatRoomTooltip(rn, cnt) : string.Empty;
+            }
+        }
+
+        private void UpdateInteraction(float deltaTime, GUICustomComponent component)
+        {
+            if (containerFrame == null || !containerFrame.Visible || mapViewport == null)
+            {
+                hoveredRoomName = string.Empty;
+                return;
+            }
+
+            EnsureVanillaMiniMapBuilt();
+            SyncHullVisualStates();
+
+            Vector2 mouse = PlayerInput.MousePosition;
+            if (!mapViewport.Rect.Contains(mouse))
+            {
+                if (PlayerInput.PrimaryMouseButtonReleased())
+                {
+                    pressedEntityId = 0;
+                }
+                return;
+            }
+
+            if (RoomSelectionMode)
+            {
+                if (!string.IsNullOrEmpty(hoveredRoomName) && PlayerInput.PrimaryMouseButtonClicked())
+                {
+                    OnRoomClicked?.Invoke(hoveredRoomName);
+                }
+                return;
+            }
+
+            // Embedded radar mode: prioritize clicking a node beacon, fallback to clicking a room
+            XeMinimapBeacon? hoveredBeacon = null;
+            float bestDistSq = 16f * 16f;
+            for (int i = 0; i < drawnBeacons.Count; i++)
+            {
+                var (r, b) = drawnBeacons[i];
+                float dx = mouse.X - r.Center.X;
+                float dy = mouse.Y - r.Center.Y;
+                float d2 = dx * dx + dy * dy;
+                if (d2 <= bestDistSq)
+                {
+                    bestDistSq = d2;
+                    hoveredBeacon = b;
+                }
+            }
+
+            if (hoveredBeacon.HasValue)
+            {
+                var b = hoveredBeacon.Value;
+                if (PlayerInput.PrimaryMouseButtonDown())
+                {
+                    pressedEntityId = b.EntityId;
+                    XeCabinetLocatorOverlay.BeginHoldPan(b.EntityId, b.Label);
+                }
+                else if (PlayerInput.PrimaryMouseButtonClicked() || (pressedEntityId == b.EntityId && PlayerInput.PrimaryMouseButtonReleased()))
+                {
+                    selectedEntityId = b.EntityId;
+                    XeCabinetLocatorOverlay.Highlight(new[] { b.EntityId }, b.Label);
+                    TerminalViewModel.Instance.SetFeedback(terminalId, Core.XeCommandResult.Ok(1, "xe.msg.located"));
+                    OnBeaconClicked?.Invoke(b.EntityId);
+                    pressedEntityId = 0;
+                }
+            }
+            else
+            {
+                if (PlayerInput.PrimaryMouseButtonReleased())
+                {
+                    pressedEntityId = 0;
+                }
+
+                if (!string.IsNullOrEmpty(hoveredRoomName) && PlayerInput.PrimaryMouseButtonClicked())
+                {
+                    OnRoomClicked?.Invoke(hoveredRoomName);
+                }
+            }
+        }
+
+        private void DrawBackdropAndBlueprint(SpriteBatch sb, GUICustomComponent component)
+        {
+            var rect = component.Rect;
+            if (rect.Width <= 20 || rect.Height <= 20) { return; }
+
+            GUI.DrawRectangle(sb, new Vector2(rect.X, rect.Y), new Vector2(rect.Width, rect.Height), new Color(7, 13, 20, 245), isFilled: true);
+            GUI.DrawRectangle(sb, new Vector2(rect.X, rect.Y), new Vector2(rect.Width, rect.Height), new Color(48, 80, 102, 200), isFilled: false);
+
+            EnsureVanillaMiniMapBuilt();
+
+            if (blueprintTexture != null &&
+                !blueprintTexture.IsDisposed &&
+                miniMapFrame != null &&
+                GameMain.GameScreen?.BlueprintEffect != null)
+            {
+                Rectangle prevScissor = sb.GraphicsDevice.ScissorRectangle;
+                sb.End();
+                try
+                {
+                    var fx = GameMain.GameScreen.BlueprintEffect;
+                    fx.Parameters["width"]?.SetValue((float)blueprintTexture.Width);
+                    fx.Parameters["height"]?.SetValue((float)blueprintTexture.Height);
+
+                    sb.Begin(
+                        sortMode: SpriteSortMode.Deferred,
+                        blendState: BlendState.NonPremultiplied,
+                        samplerState: GUI.SamplerState,
+                        depthStencilState: null,
+                        rasterizerState: GameMain.ScissorTestEnable,
+                        effect: fx);
+                    sb.GraphicsDevice.ScissorRectangle = rect;
+                    Vector2 origin = new Vector2(blueprintTexture.Width * 0.5f, blueprintTexture.Height * 0.5f);
+                    sb.Draw(blueprintTexture, miniMapFrame.Center, null, BlueprintTint * 0.22f, 0f, origin, 1f, SpriteEffects.None, 0f);
+                    sb.End();
+                }
+                finally
+                {
+                    sb.GraphicsDevice.ScissorRectangle = prevScissor;
+                    sb.Begin(SpriteSortMode.Deferred, null, GUI.SamplerState, null, GameMain.ScissorTestEnable);
+                }
+            }
+        }
+
+        private void DrawForegroundOverlay(SpriteBatch sb, GUICustomComponent component)
+        {
+            drawnBeacons.Clear();
+            roomPrimaryRects.Clear();
+
+            var rect = component.Rect;
+            if (rect.Width <= 20 || rect.Height <= 20) { return; }
+
+            var sub = ResolveSubmarine(out var termItem);
+            if (sub == null || miniMapFrame == null || miniMapElements == null || miniMapElements.Count == 0)
             {
                 DrawCenteredEmpty(sb, rect);
                 return;
             }
 
-            const float pad = 12f;
-            float availW = Math.Max(10f, rect.Width - pad * 2f);
-            float availH = Math.Max(10f, rect.Height - pad * 2f);
-            float scale = Math.Min(availW / (maxX - minX), availH / (maxY - minY));
-            float drawW = (maxX - minX) * scale;
-            float drawH = (maxY - minY) * scale;
-            float originX = rect.X + (rect.Width - drawW) * 0.5f;
-            float originY = rect.Y + (rect.Height - drawH) * 0.5f;
+            RecountNodesPerRoom(sub);
 
-            Vector2 ToScreen(Vector2 localPos)
+            RectangleF worldBorders = sub.GetDockedBorders(allowDifferentTeam: false);
+            worldBorders.Location += sub.WorldPosition;
+            RectangleF mapRectF = miniMapFrame.Rect;
+
+            Vector2 ProjectEntityCenter(MapEntity entity)
             {
-                float sx = originX + (localPos.X - minX) * scale;
-                float sy = originY + (maxY - localPos.Y) * scale;
-                return new Vector2(sx, sy);
+                var rel = new RelativeEntityRect(worldBorders, entity.WorldRect);
+                Vector2 local = rel.PositionRelativeTo(mapRectF, skipOffset: true) + rel.SizeRelativeTo(mapRectF) * 0.5f;
+                return new Vector2(miniMapFrame.Rect.X + local.X, miniMapFrame.Rect.Y + local.Y);
             }
 
-            Vector2 mouse = PlayerInput.MousePosition;
-            string currentHover = string.Empty;
-
-            // Project all hulls first so multi-hull rooms highlight as one unified room
-            for (int i = 0; i < hulls.Count; i++)
+            // Draw terminal "you are here" indicator using vanilla YouAreHereCircle sprite when available
+            if (termItem != null && !termItem.Removed && sub.IsEntityFoundOnThisSub(termItem, includingConnectedSubs: true))
             {
-                var h = hulls[i];
-                if (h == null) { continue; }
-                Rectangle hr = h.Rect;
-                Vector2 tl = ToScreen(new Vector2(hr.X, hr.Y));
-                Vector2 br = ToScreen(new Vector2(hr.Right, hr.Y - hr.Height));
-                var box = new Rectangle((int)tl.X, (int)tl.Y, Math.Max(2, (int)(br.X - tl.X)), Math.Max(2, (int)(br.Y - tl.Y)));
-                string rn = ResolveHullRoomName(h);
-                roomNodeCounts.TryGetValue(rn, out int nodeCount);
-                drawnHulls.Add(new DrawnHullInfo(box, rn, nodeCount));
-
-                if (!string.IsNullOrEmpty(rn))
+                Vector2 tp = ProjectEntityCenter(termItem);
+                Sprite? hereSprite = GUIStyle.YouAreHereCircle.Value?.Sprite;
+                if (hereSprite != null && hereSprite.size.X > 0.1f)
                 {
-                    if (!roomPrimaryRects.TryGetValue(rn, out var bestRect) ||
-                        (long)box.Width * box.Height > (long)bestRect.Width * bestRect.Height)
-                    {
-                        roomPrimaryRects[rn] = box;
-                    }
-                    if (rect.Contains(mouse) && box.Contains(mouse))
-                    {
-                        currentHover = rn;
-                    }
-                }
-            }
-
-            if (string.IsNullOrEmpty(currentHover))
-            {
-                currentHover = hoveredRoomName;
-            }
-
-            // Draw hull blueprint rooms
-            for (int i = 0; i < drawnHulls.Count; i++)
-            {
-                var h = drawnHulls[i];
-                bool isFilteredRoom = !string.IsNullOrEmpty(SelectedRoomName) &&
-                                      !string.IsNullOrEmpty(h.RoomName) &&
-                                      string.Equals(h.RoomName, SelectedRoomName, StringComparison.OrdinalIgnoreCase);
-                bool isHoveredRoom = !string.IsNullOrEmpty(currentHover) &&
-                                     !string.IsNullOrEmpty(h.RoomName) &&
-                                     string.Equals(h.RoomName, currentHover, StringComparison.OrdinalIgnoreCase);
-                bool hasNodes = h.NodeCount > 0;
-
-                Color fill;
-                Color border;
-                float thickness = 1f;
-                if (isFilteredRoom)
-                {
-                    fill = new Color(40, 88, 92, 225);
-                    border = new Color(245, 205, 95, 245);
-                    thickness = 2f;
-                }
-                else if (isHoveredRoom)
-                {
-                    fill = new Color(34, 78, 98, 220);
-                    border = new Color(135, 225, 240, 240);
-                    thickness = 1.5f;
-                }
-                else if (hasNodes)
-                {
-                    fill = new Color(24, 56, 70, 210);
-                    border = new Color(85, 168, 195, 210);
+                    float targetPx = Math.Clamp(rect.Width / 46f, 10f, 16f);
+                    float scale = targetPx / hereSprite.size.X;
+                    hereSprite.Draw(sb, tp, GUIStyle.Red * 0.85f, hereSprite.Origin, 0f, scale);
                 }
                 else
                 {
-                    fill = new Color(13, 24, 32, 185);
-                    border = new Color(44, 78, 96, 150);
+                    GUI.DrawRectangle(sb, new Rectangle((int)tp.X - 4, (int)tp.Y - 4, 8, 8), Color.White, isFilled: false, thickness: 1.5f);
                 }
-
-                GUI.DrawRectangle(sb, h.Rect, fill, isFilled: true);
-                GUI.DrawRectangle(sb, h.Rect, border, isFilled: false, thickness: thickness);
             }
 
-            // Draw terminal position marker
-            if (termItem != null && !termItem.Removed && termItem.Submarine == sub)
-            {
-                Vector2 tp = ToScreen(termItem.Position);
-                var tr = new Rectangle((int)tp.X - 4, (int)tp.Y - 4, 8, 8);
-                GUI.DrawRectangle(sb, tr, Color.White, isFilled: false, thickness: 1.5f);
-            }
-
-            // Draw storage / bus / node beacons
+            // Draw XE storage / drive beacons on top of vanilla ScanLines rooms
             float pulse = 0.65f + 0.35f * MathF.Sin((float)Timing.TotalTime * 5f);
+            Vector2 mouse = PlayerInput.MousePosition;
 
             for (int i = 0; i < beacons.Count; i++)
             {
                 var b = beacons[i];
-                if (Entity.FindEntityByID(b.EntityId) is not Item item || item.Removed || item.Submarine != sub)
+                if (Entity.FindEntityByID(b.EntityId) is not Item item || item.Removed)
+                {
+                    continue;
+                }
+                if (!sub.IsEntityFoundOnThisSub(item, includingConnectedSubs: true))
                 {
                     continue;
                 }
 
-                Vector2 sp = ToScreen(item.Position);
+                Vector2 sp = ProjectEntityCenter(item);
                 bool isSel = b.EntityId == selectedEntityId;
                 int size = isSel ? 9 : 7;
                 var box = new Rectangle((int)(sp.X - size * 0.5f), (int)(sp.Y - size * 0.5f), size, size);
@@ -450,7 +691,22 @@ namespace XenoEnergistics.UI
                 drawnBeacons.Add((box, b));
             }
 
-            // Draw clean room name labels on rooms large enough to fit comfortably
+            // Pick largest visible hull rect per localized room name for clean, non-overlapping labels
+            foreach (var kv in miniMapElements)
+            {
+                if (kv.Key is not Hull hull) { continue; }
+                var rc = kv.Value.RectComponent;
+                if (!rc.Visible) { continue; }
+                string rn = ResolveHullRoomName(hull);
+                if (string.IsNullOrEmpty(rn)) { continue; }
+                Rectangle r = rc.Rect;
+                if (!roomPrimaryRects.TryGetValue(rn, out var best) ||
+                    (long)r.Width * r.Height > (long)best.Width * best.Height)
+                {
+                    roomPrimaryRects[rn] = r;
+                }
+            }
+
             foreach (var kv in roomPrimaryRects)
             {
                 string rn = kv.Key;
@@ -467,18 +723,29 @@ namespace XenoEnergistics.UI
                 }
                 if (sz.X > r.Width - 6 || sz.Y > r.Height - 4) { continue; }
 
-                bool isFilteredRoom = !string.IsNullOrEmpty(SelectedRoomName) &&
-                                      string.Equals(rn, SelectedRoomName, StringComparison.OrdinalIgnoreCase);
-                bool isHoveredRoom = !string.IsNullOrEmpty(currentHover) &&
-                                     string.Equals(rn, currentHover, StringComparison.OrdinalIgnoreCase);
-                Color textColor = isFilteredRoom
+                bool isFiltered = !string.IsNullOrEmpty(SelectedRoomName) &&
+                                  string.Equals(rn, SelectedRoomName, StringComparison.OrdinalIgnoreCase);
+                bool isHovered = !string.IsNullOrEmpty(hoveredRoomName) &&
+                                 string.Equals(rn, hoveredRoomName, StringComparison.OrdinalIgnoreCase);
+                Color textColor = isFiltered
                     ? Color.LightGoldenrodYellow
-                    : (isHoveredRoom ? Color.White : (cnt > 0 ? new Color(190, 232, 240, 230) : new Color(120, 150, 165, 175)));
+                    : (isHovered ? Color.White : (cnt > 0 ? new Color(210, 244, 248, 240) : new Color(135, 165, 178, 185)));
 
                 Vector2 pos = new Vector2(r.Center.X - sz.X * 0.5f, r.Y + 4f);
-                GUI.DrawString(sb, pos + Vector2.One, label, new Color(0, 0, 0, 180), font: GUIStyle.SmallFont);
+                GUI.DrawString(sb, pos + Vector2.One, label, new Color(0, 0, 0, 200), font: GUIStyle.SmallFont);
                 GUI.DrawString(sb, pos, label, textColor, font: GUIStyle.SmallFont);
             }
+        }
+
+        private static string FormatRoomTooltip(string roomName, int nodeCount)
+        {
+            if (nodeCount > 0)
+            {
+                return TextManager.GetWithVariables("xe.net.room.tipnodes", ("%1", roomName), ("%2", nodeCount.ToString()))
+                    .Fallback($"{roomName} · {nodeCount} storage node(s)").Value;
+            }
+            return TextManager.GetWithVariable("xe.net.room.tipempty", "%1", roomName)
+                .Fallback($"{roomName} · No linked containers").Value;
         }
 
         private static void DrawCenteredEmpty(SpriteBatch sb, Rectangle rect)

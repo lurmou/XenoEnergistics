@@ -1138,6 +1138,12 @@ namespace XenoEnergistics.UI
             nextLiveDetailsPollTime = 0.0;
         }
 
+        public void Cleanup()
+        {
+            minimapWidget?.Cleanup();
+            roomPickerMap?.Cleanup();
+        }
+
         public void ApplyDirectory(XeNetGridDirectorySync directory)
         {
             currentDirectory = directory;
