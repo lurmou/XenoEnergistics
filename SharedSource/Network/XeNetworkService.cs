@@ -485,8 +485,9 @@ namespace XenoEnergistics.Network
             return XeCommandResult.Ok(1, "xe.display.msg.switchtoggled");
         }
 
-        private bool CanInteractWithDisplayCluster(Character actor, ushort masterId, ushort panelId)
+        public bool CanInteractWithDisplayCluster(Character? actor, ushort masterId, ushort panelId)
         {
+            if (actor == null) { return false; }
             if (CanInteractWithEntity(actor, masterId) || CanInteractWithEntity(actor, panelId))
             {
                 return true;

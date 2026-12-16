@@ -228,7 +228,7 @@ namespace XenoEnergistics.UI
                     CanBeFocused = false
                 };
             }
-            XeUiChromeHelper.FlushLayout(_cloneList);
+            XeUiChromeHelper.FlushListBox(_cloneList, 0f);
         }
 
         private static void BuildFrame()
@@ -281,6 +281,7 @@ namespace XenoEnergistics.UI
                         _cloneOverlay.Visible = !_cloneOverlay.Visible;
                         if (_cloneOverlay.Visible)
                         {
+                            XeUiChromeHelper.FlushLayout(_cloneOverlay, commitVisible: true);
                             XeCommandBus.RequestDisplayDirectory(_activeDisplayId);
                         }
                     }

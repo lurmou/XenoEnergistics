@@ -364,6 +364,7 @@ namespace XenoEnergistics.Core
         void ApplyRemoteFullLinkSync(IReadOnlyList<(ushort BusId, ushort ContainerItemId)> links);
 
         bool CanInteractWithEntity(Character? character, ushort entityId);
+        bool CanInteractWithDisplayCluster(Character? actor, ushort masterId, ushort panelId);
         double AverageTickMicros { get; }
 
         void Reset();

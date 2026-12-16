@@ -1,6 +1,7 @@
 #if CLIENT
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Barotrauma;
 using Barotrauma.Items.Components;
 using XenoEnergistics.Core;
@@ -185,16 +186,96 @@ namespace XenoEnergistics.UI
             return rowFrame;
         }
 
+        private static readonly Action? GuiRefreshUpdateListDelegate = CreateGuiRefreshDelegate();
+        private static readonly Action<GUIImage>? GuiImageRecalculateScaleDelegate = CreateGuiImageRecalcDelegate();
+        private static readonly FieldInfo? GuiImageScaleToFitField = typeof(GUIImage).GetField("scaleToFit", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static bool pendingUpdateListFlush;
+
+        private static Action? CreateGuiRefreshDelegate()
+        {
+            try
+            {
+                var m = typeof(GUI).GetMethod("RefreshUpdateList", BindingFlags.Static | BindingFlags.NonPublic);
+                return m != null ? (Action)Delegate.CreateDelegate(typeof(Action), m) : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static Action<GUIImage>? CreateGuiImageRecalcDelegate()
+        {
+            try
+            {
+                var m = typeof(GUIImage).GetMethod("RecalculateScale", BindingFlags.Instance | BindingFlags.NonPublic);
+                return m != null ? (Action<GUIImage>)Delegate.CreateDelegate(typeof(Action<GUIImage>), m) : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         /// <summary>
-        /// Synchronously runs two layout passes (RectTransform + nested GUILayoutGroup + GUIListBox)
-        /// immediately after rebuilding dynamic list rows so GUIImage scaleToFit and text bounds
-        /// are finalized before Frame 0 draws (eliminates the 1-frame blank-icon flicker on clicks).
+        /// Enqueues a newly-shown or newly-rebuilt visible component subtree into GUI.additions and
+        /// marks the update list for a safe post-GUI.Update flush so Frame 0 draws without a 1-frame blank gap.
         /// </summary>
-        public static void FlushLayout(GUIComponent? root)
+        public static void CommitVisibleNow(GUIComponent? root)
+        {
+            if (root == null || !root.Visible) { return; }
+            root.AddToGUIUpdateList();
+            pendingUpdateListFlush = true;
+        }
+
+        /// <summary>
+        /// Invoked from GUI.Update Harmony Postfix (after GUI.updateList enumeration ends) so newly shown
+        /// tabs, drawers, and rebuilt inspector subtrees enter GUI.updateList before the same frame draws.
+        /// </summary>
+        public static void FlushPendingUpdateList()
+        {
+            if (!pendingUpdateListFlush) { return; }
+            pendingUpdateListFlush = false;
+            try
+            {
+                GuiRefreshUpdateListDelegate?.Invoke();
+            }
+            catch
+            {
+                // Ignore if engine state is tearing down
+            }
+        }
+
+        /// <summary>
+        /// Synchronously runs two layout passes (RectTransform + nested GUILayoutGroup + GUIListBox),
+        /// synchronously ensures lazy-loaded GUIImage sprites are ready &amp; scaled, and optionally commits
+        /// the visible subtree to GUI.updateList for same-frame rendering without a 1-frame blank flicker.
+        /// </summary>
+        public static void FlushLayout(GUIComponent? root, bool commitVisible = false)
         {
             if (root == null) { return; }
             FlushLayoutPass(root);
             FlushLayoutPass(root);
+            if (commitVisible && root.Visible)
+            {
+                CommitVisibleNow(root);
+            }
+        }
+
+        /// <summary>
+        /// Finalizes a rebuilt GUIListBox with its preserved scroll position BEFORE Frame 0 renders:
+        /// calculates child sizes, updates scrollbar size, applies targetScroll, and repositions children
+        /// so scrolled lists never flash at scroll=0 on Frame 0 before snapping back on Frame 1.
+        /// </summary>
+        public static void FlushListBox(GUIListBox? listBox, float targetScroll)
+        {
+            if (listBox == null) { return; }
+            FlushLayoutPass(listBox);
+            listBox.UpdateScrollBarSize();
+            listBox.BarScroll = targetScroll;
+            FlushLayoutPass(listBox);
+            listBox.BarScroll = targetScroll;
+            listBox.RecalculateChildren();
         }
 
         private static void FlushLayoutPass(GUIComponent comp)
@@ -209,12 +290,35 @@ namespace XenoEnergistics.UI
             {
                 lg.Recalculate();
             }
+            else if (comp is GUIImage img)
+            {
+                PrewarmGuiImage(img);
+            }
 
             foreach (var child in comp.Children)
             {
                 if (child != null)
                 {
                     FlushLayoutPass(child);
+                }
+            }
+        }
+
+        private static void PrewarmGuiImage(GUIImage img)
+        {
+            img.LoadAsynchronously = false;
+            var sp = img.Sprite;
+            if (sp == null) { return; }
+            if (sp.LazyLoad)
+            {
+                sp.EnsureLazyLoaded();
+            }
+            if (GuiImageRecalculateScaleDelegate != null && GuiImageScaleToFitField != null)
+            {
+                object? modeObj = GuiImageScaleToFitField.GetValue(img);
+                if (modeObj is GUIImage.ScalingMode mode && mode != GUIImage.ScalingMode.None)
+                {
+                    GuiImageRecalculateScaleDelegate(img);
                 }
             }
         }
@@ -791,23 +895,34 @@ namespace XenoEnergistics.UI
             if (footerDepositHeldBtn != null) footerDepositHeldBtn.Visible = showStorageFooter;
             if (footerQuickDepositBtn != null) footerQuickDepositBtn.Visible = showStorageFooter;
 
-            if (tab == TerminalTab.Crafting)
+            if (tab == TerminalTab.Storage)
+            {
+                XeUiChromeHelper.FlushLayout(storageTabRoot, commitVisible: true);
+            }
+            else if (tab == TerminalTab.Crafting)
             {
                 XeDragDropBridge.Clear();
                 craftingTab.OnTabActivated();
-                XeUiChromeHelper.FlushLayout(craftingTabRoot);
+                XeUiChromeHelper.FlushLayout(craftingTabRoot, commitVisible: true);
             }
             else if (tab == TerminalTab.Network)
             {
                 XeDragDropBridge.Clear();
                 networkManagerTab.OnTabActivated();
-                XeUiChromeHelper.FlushLayout(networkTabRoot);
+                XeUiChromeHelper.FlushLayout(networkTabRoot, commitVisible: true);
             }
             else if (tab == TerminalTab.PowerCore)
             {
                 XeDragDropBridge.Clear();
                 powerCoreTab.OnTabActivated();
-                XeUiChromeHelper.FlushLayout(powerCoreTabRoot);
+                XeUiChromeHelper.FlushLayout(powerCoreTabRoot, commitVisible: true);
+            }
+
+            if (showStorageFooter)
+            {
+                XeUiChromeHelper.CommitVisibleNow(footerSortBtn);
+                XeUiChromeHelper.CommitVisibleNow(footerDepositHeldBtn);
+                XeUiChromeHelper.CommitVisibleNow(footerQuickDepositBtn);
             }
 
             RefreshFeedbackBanner();

@@ -365,6 +365,29 @@ namespace XenoEnergistics.Net
             return true;
         }
 
+        private static bool TryValidateDisplayClusterActor(Client? client, ushort panelId, out Character? actor, out XeCommandResult failResult)
+        {
+            actor = client?.Character;
+            if (actor == null || actor.Removed || actor.IsDead || actor.IsIncapacitated)
+            {
+                failResult = XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
+                return false;
+            }
+
+            if (XeServices.Network != null && !XeDebugMode.Enabled)
+            {
+                ushort masterId = XeDisplayClusterManager.ResolveMasterPanelId(panelId);
+                if (!XeServices.Network.CanInteractWithDisplayCluster(actor, masterId, panelId))
+                {
+                    failResult = XeCommandResult.Fail(XeResultCode.OutOfRange, "xe.result.outofrange");
+                    return false;
+                }
+            }
+
+            failResult = default;
+            return true;
+        }
+
         private static bool TryValidateActor(Client? client, ushort entityId, out Character? actor, out XeCommandResult failResult)
         {
             actor = client?.Character;
@@ -783,7 +806,7 @@ namespace XenoEnergistics.Net
         private static void OnDisplayConfigUpdate(XeNetDisplayConfigUpdate data, Client client)
         {
             if (client == null || XeServices.Network == null) { return; }
-            if (!TryValidateActor(client, data.PanelId, out var actor, out var fail))
+            if (!TryValidateDisplayClusterActor(client, data.PanelId, out var actor, out var fail))
             {
                 SendFeedback(client, data.PanelId, fail);
                 return;
@@ -797,7 +820,7 @@ namespace XenoEnergistics.Net
         private static void OnDisplaySwitchToggle(XeNetDisplaySwitchToggle data, Client client)
         {
             if (client == null || XeServices.Network == null) { return; }
-            if (!TryValidateActor(client, data.MasterPanelId, out var actor, out var fail))
+            if (!TryValidateDisplayClusterActor(client, data.MasterPanelId, out var actor, out var fail))
             {
                 SendFeedback(client, data.MasterPanelId, fail);
                 return;

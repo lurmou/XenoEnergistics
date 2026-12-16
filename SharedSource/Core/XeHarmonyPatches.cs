@@ -207,6 +207,13 @@ namespace XenoEnergistics.Core
             {
                 harmony.Patch(moveCamera, prefix: moveCameraPrefix);
             }
+
+            var guiUpdate = AccessTools.Method(typeof(GUI), nameof(GUI.Update), new[] { typeof(float) });
+            var guiUpdatePostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnGuiUpdatePostfix));
+            if (guiUpdate != null)
+            {
+                harmony.Patch(guiUpdate, postfix: guiUpdatePostfix);
+            }
 #endif
         }
 
@@ -575,6 +582,11 @@ namespace XenoEnergistics.Core
                 __instance.OffsetAmount = 0f;
                 allowInput = false;
             }
+        }
+
+        private static void OnGuiUpdatePostfix()
+        {
+            XenoEnergistics.UI.XeUiChromeHelper.FlushPendingUpdateList();
         }
 #endif
     }

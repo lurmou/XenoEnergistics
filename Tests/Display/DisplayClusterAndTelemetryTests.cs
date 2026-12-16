@@ -507,5 +507,34 @@ namespace XenoEnergistics.Tests.Display
             Assert.Equal(2, splitStandalone.Count);
             Assert.All(splitStandalone, c => Assert.Single(c.MemberEntityIds));
         }
+
+        [Fact]
+        public void DisplaySyncGuard_IgnoresOwnEchoAndStaleInFlightEcho_AdoptsGenuineRemoteEdit()
+        {
+            var guard = new XeDisplaySyncGuard(maxPending: 8, ttlSeconds: 4.0);
+            string cfgAddWidget = "{\"Widgets\":[{\"Id\":\"w1\",\"TargetItemId\":\"\"}]}";
+            string cfgPickedNonShipItem = "{\"Widgets\":[{\"Id\":\"w1\",\"TargetItemId\":\"fulguriumfuelrod\"}]}";
+            string cfgRemoteOtherPlayer = "{\"Widgets\":[{\"Id\":\"w2\",\"TargetItemId\":\"oxygentank\"}]}";
+
+            // 1. Client adds widget (#1) and receives exact echo while typing search query -> must ignore without replacing _working!
+            guard.RecordLocalCommit(cfgAddWidget, 10.0);
+            Assert.Equal(XeDisplaySyncDecision.IgnoreLocalEcho, guard.EvaluateIncomingSync(cfgAddWidget, cfgAddWidget, 10.08));
+            Assert.Equal(0, guard.PendingCount);
+
+            // 2. Client rapidly sends #1 then #2; stale server echo for #1 arrives after #2 -> must NOT roll back #2!
+            guard.RecordLocalCommit(cfgAddWidget, 20.0);
+            guard.RecordLocalCommit(cfgPickedNonShipItem, 20.15);
+            Assert.Equal(XeDisplaySyncDecision.IgnoreLocalEcho, guard.EvaluateIncomingSync(cfgPickedNonShipItem, cfgAddWidget, 20.20));
+            Assert.Equal(1, guard.PendingCount);
+            Assert.Equal(XeDisplaySyncDecision.IgnoreLocalEcho, guard.EvaluateIncomingSync(cfgPickedNonShipItem, cfgPickedNonShipItem, 20.30));
+            Assert.Equal(0, guard.PendingCount);
+
+            // 3. Another player changes the display remotely -> must adopt remote snapshot.
+            Assert.Equal(XeDisplaySyncDecision.AdoptRemote, guard.EvaluateIncomingSync(cfgPickedNonShipItem, cfgRemoteOtherPlayer, 21.0));
+
+            // 4. After TTL expires, an old commit is no longer treated as in-flight local echo.
+            guard.RecordLocalCommit(cfgAddWidget, 30.0);
+            Assert.Equal(XeDisplaySyncDecision.AdoptRemote, guard.EvaluateIncomingSync(cfgPickedNonShipItem, cfgAddWidget, 35.0));
+        }
     }
 }

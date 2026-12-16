@@ -693,4 +693,82 @@ namespace XenoEnergistics.Display
         public List<XeDisplayFaultEntry> Faults { get; set; } = new();
         public List<string> CraftSummaries { get; set; } = new();
     }
+
+    public enum XeDisplaySyncDecision
+    {
+        IgnoreLocalEcho = 0,
+        AdoptRemote = 1
+    }
+
+    /// <summary>
+    /// Tracks recently committed local display config payloads so client editors do not
+    /// overwrite their live working model (or roll back rapid consecutive edits) when the
+    /// server broadcasts back an echo of their own update in multiplayer.
+    /// </summary>
+    public sealed class XeDisplaySyncGuard
+    {
+        private readonly List<(string Json, double Timestamp)> _pending = new();
+        private readonly int _maxPending;
+        private readonly double _ttlSeconds;
+
+        public XeDisplaySyncGuard(int maxPending = 16, double ttlSeconds = 4.0)
+        {
+            _maxPending = Math.Max(1, maxPending);
+            _ttlSeconds = Math.Max(0.25, ttlSeconds);
+        }
+
+        public int PendingCount => _pending.Count;
+
+        public void RecordLocalCommit(string serializedJson, double nowSeconds)
+        {
+            PruneExpired(nowSeconds);
+            string normalized = serializedJson ?? string.Empty;
+            _pending.Add((normalized, nowSeconds));
+            while (_pending.Count > _maxPending)
+            {
+                _pending.RemoveAt(0);
+            }
+        }
+
+        public XeDisplaySyncDecision EvaluateIncomingSync(string currentWorkingJson, string incomingJson, double nowSeconds)
+        {
+            PruneExpired(nowSeconds);
+            string cur = currentWorkingJson ?? string.Empty;
+            string inc = incomingJson ?? string.Empty;
+
+            if (string.Equals(cur, inc, StringComparison.Ordinal))
+            {
+                _pending.Clear();
+                return XeDisplaySyncDecision.IgnoreLocalEcho;
+            }
+
+            for (int i = 0; i < _pending.Count; i++)
+            {
+                if (string.Equals(_pending[i].Json, inc, StringComparison.Ordinal))
+                {
+                    _pending.RemoveRange(0, i + 1);
+                    return XeDisplaySyncDecision.IgnoreLocalEcho;
+                }
+            }
+
+            _pending.Clear();
+            return XeDisplaySyncDecision.AdoptRemote;
+        }
+
+        public void Clear()
+        {
+            _pending.Clear();
+        }
+
+        private void PruneExpired(double nowSeconds)
+        {
+            for (int i = _pending.Count - 1; i >= 0; i--)
+            {
+                if (nowSeconds - _pending[i].Timestamp > _ttlSeconds || nowSeconds < _pending[i].Timestamp - 1.0)
+                {
+                    _pending.RemoveAt(i);
+                }
+            }
+        }
+    }
 }

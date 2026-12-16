@@ -108,6 +108,18 @@ namespace XenoEnergistics.UI
         private GUIButton? roomFilterClearBtn;
         private GUIFrame? roomPickerPopover;
         private XeSubmarineMinimapWidget? roomPickerMap;
+        private sealed class DeviceRowRefs
+        {
+            public ushort EntityId;
+            public GUITickBox Lamp = null!;
+            public GUITextBlock TitleBlock = null!;
+            public GUITextBlock SubBlock = null!;
+            public GUIButton TierBtn = null!;
+            public XePowerPriorityTier CurrentTier;
+        }
+
+        private readonly List<DeviceRowRefs> deviceRowCache = new();
+        private string lastDeviceStructureSignature = string.Empty;
         private GUIListBox? deviceListBox;
         private GUITextBlock? emptyDeviceLabel;
 
@@ -121,8 +133,10 @@ namespace XenoEnergistics.UI
             Cleanup();
             root.ClearChildren();
             locateButtons.Clear();
+            deviceRowCache.Clear();
             jobChipTicks.Clear();
             lastDeviceListSignature = string.Empty;
+            lastDeviceStructureSignature = string.Empty;
             lastCrewSignature = string.Empty;
             activePermSlot = 0;
             roomPopoverJustOpened = false;
@@ -944,6 +958,7 @@ namespace XenoEnergistics.UI
                 roomPopoverJustOpened = true;
                 UpdateRoomPickerBeacons(GetTerminalSubmarineId());
                 SyncRoomFilterButtonVisual();
+                XeUiChromeHelper.FlushLayout(roomPickerPopover, commitVisible: true);
             }
         }
 
@@ -1424,6 +1439,7 @@ namespace XenoEnergistics.UI
             lastCrewSignature = string.Empty;
             RebuildCrewChipsIfChanged();
             SyncPermissionPickerButtons(skipTextbox: false);
+            XeUiChromeHelper.FlushLayout(permOverlayBackdrop, commitVisible: true);
         }
 
         private void ClosePermissionPicker()
@@ -1546,7 +1562,7 @@ namespace XenoEnergistics.UI
                 };
                 cTick.TextBlock.AutoScaleHorizontal = true;
             }
-            XeUiChromeHelper.FlushLayout(crewListBox);
+            XeUiChromeHelper.FlushListBox(crewListBox, 0f);
         }
 
         private void SyncPermissionPickerButtons(bool skipTextbox = false)
@@ -1624,25 +1640,30 @@ namespace XenoEnergistics.UI
                 filtered.Add((entry, dev, roomName, kw, unwired));
             }
 
-            // Sort: actively powered wireless (>0kW unwired) > standby unwired > still wired directly
+            // Stable sort: unwired (wireless active/standby) > still wired directly, then tier, then EntityId.
+            // Keeps rows stationary even when pumps/engines toggle on and off so hover & clicks never jump.
             filtered.Sort((a, b) =>
             {
-                int Rank((XeWirelessPowerEntry Entry, Item? DevItem, string RoomName, float Kw, bool Unwired) r)
-                    => r.Unwired ? (r.Kw > 0.01f ? 0 : 1) : 2;
-                int cmp = Rank(a).CompareTo(Rank(b));
-                if (cmp != 0) { return cmp; }
+                int unwiredCmp = (a.Unwired ? 0 : 1).CompareTo(b.Unwired ? 0 : 1);
+                if (unwiredCmp != 0) { return unwiredCmp; }
                 int tierCmp = ((int)a.Entry.Tier).CompareTo((int)b.Entry.Tier);
                 if (tierCmp != 0) { return tierCmp; }
                 return a.Entry.EntityId.CompareTo(b.Entry.EntityId);
             });
 
+            int rowW = Math.Max(180, deviceListBox.Content.Rect.Width - 2);
+            var structSb = new StringBuilder(filtered.Count * 10 + 32);
+            structSb.Append(subId).Append('|').Append(tierFilter)
+                    .Append('|').Append(deviceSearchQuery)
+                    .Append('|').Append(deviceRoomFilter)
+                    .Append('|').Append(rowW).Append('|');
+
             var sigSb = new StringBuilder(filtered.Count * 16 + 32);
-            sigSb.Append(subId).Append('|').Append(tierFilter)
-                 .Append('|').Append(deviceSearchQuery)
-                 .Append('|').Append(deviceRoomFilter).Append('|');
+            sigSb.Append(structSb);
             for (int i = 0; i < filtered.Count; i++)
             {
                 var r = filtered[i];
+                structSb.Append(r.Entry.EntityId).Append(':').Append((int)r.Entry.Tier).Append(';');
                 sigSb.Append(r.Entry.EntityId).Append(':').Append((int)r.Entry.Tier)
                      .Append(':').Append(r.Kw.ToString("0.0"))
                      .Append(':').Append(r.Unwired ? 'U' : 'W').Append(';');
@@ -1652,16 +1673,41 @@ namespace XenoEnergistics.UI
             if (string.Equals(sig, lastDeviceListSignature, StringComparison.Ordinal)) { return; }
             lastDeviceListSignature = sig;
 
-            float prevScroll = deviceListBox.BarScroll;
-            deviceListBox.ClearChildren();
-            locateButtons.Clear();
             if (emptyDeviceLabel != null)
             {
                 emptyDeviceLabel.Visible = filtered.Count == 0;
             }
+
+            string structSig = structSb.ToString();
+            if (string.Equals(structSig, lastDeviceStructureSignature, StringComparison.Ordinal) &&
+                deviceRowCache.Count == filtered.Count)
+            {
+                for (int i = 0; i < filtered.Count; i++)
+                {
+                    var (entry, _, room, kw, unwired) = filtered[i];
+                    var row = deviceRowCache[i];
+                    ResolveDeviceRowVisuals(entry, room, kw, unwired, out string statusText, out Color nameColor, out Color subColor, out LocalizedString? rowTooltip, out string lampStyle, out bool lampLit, out string tierLbl, out Color tierClr);
+                    row.CurrentTier = entry.Tier;
+                    XeUiChromeHelper.ApplyLampStyle(row.Lamp, lampStyle, lampLit);
+                    row.TitleBlock.TextColor = nameColor;
+                    row.SubBlock.Text = $"{room} · {statusText}";
+                    row.SubBlock.TextColor = subColor;
+                    row.TitleBlock.ToolTip = rowTooltip ?? string.Empty;
+                    row.SubBlock.ToolTip = rowTooltip ?? string.Empty;
+                    row.Lamp.ToolTip = rowTooltip ?? string.Empty;
+                    row.TierBtn.Text = tierLbl;
+                    row.TierBtn.TextColor = tierClr;
+                }
+                return;
+            }
+
+            lastDeviceStructureSignature = structSig;
+            float prevScroll = deviceListBox.BarScroll;
+            deviceListBox.ClearChildren();
+            deviceRowCache.Clear();
+            locateButtons.Clear();
             if (filtered.Count == 0) { return; }
 
-            int rowW = Math.Max(180, deviceListBox.Content.Rect.Width - 2);
             int rowH = Math.Max(36, GUI.IntScale(38f));
             for (int i = 0; i < filtered.Count; i++)
             {
@@ -1671,34 +1717,7 @@ namespace XenoEnergistics.UI
                     ? devItem.Name
                     : TextManager.Get("xe.ui.unknownitem").Fallback("Device").Value;
 
-                string statusText;
-                Color nameColor;
-                Color subColor;
-                LocalizedString? rowTooltip = null;
-                if (!unwired)
-                {
-                    statusText = TextManager.Get("xe.power.dev.wiredpending").Fallback("Wired (Unplug)").Value;
-                    nameColor = GUIStyle.Orange;
-                    subColor = GUIStyle.Orange;
-                    rowTooltip = TextManager.Get("xe.power.dev.wiredpending.tip");
-                }
-                else if (kw > 0.01f)
-                {
-                    statusText = $"{kw:0.0}kW";
-                    nameColor = entry.Tier switch
-                    {
-                        XePowerPriorityTier.Critical => GUIStyle.Yellow,
-                        XePowerPriorityTier.Low => new Color(130, 180, 255, 255),
-                        _ => Color.LightCyan
-                    };
-                    subColor = GUIStyle.TextColorDim;
-                }
-                else
-                {
-                    statusText = TextManager.Get("xe.power.dev.standby").Fallback("Standby").Value;
-                    nameColor = GUIStyle.TextColorNormal;
-                    subColor = GUIStyle.TextColorDim;
-                }
+                ResolveDeviceRowVisuals(entry, room, kw, unwired, out string statusText, out Color nameColor, out Color subColor, out LocalizedString? rowTooltip, out string devLampStyle, out bool lampLit, out string tierLbl, out Color tierClr);
 
                 var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), deviceListBox.Content.RectTransform), "ListBoxElement")
                 {
@@ -1710,12 +1729,9 @@ namespace XenoEnergistics.UI
                     RelativeSpacing = 0.014f
                 };
 
-                string devLampStyle = !unwired
-                    ? "IndicatorLightYellow"
-                    : (kw > 0.01f ? "IndicatorLightGreen" : "IndicatorLightYellow");
                 var devLamp = new GUITickBox(new RectTransform(new Vector2(0.56f, 0.56f), rowLayout.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), string.Empty, GUIStyle.SmallFont, devLampStyle)
                 {
-                    Selected = !unwired || kw > 0.01f
+                    Selected = lampLit
                 };
                 XeUiChromeHelper.MakeReadOnlyLamp(devLamp);
 
@@ -1754,30 +1770,29 @@ namespace XenoEnergistics.UI
                     devLamp.ToolTip = rowTooltip;
                 }
 
-                Color tierClr = entry.Tier switch
+                var rowRefs = new DeviceRowRefs
                 {
-                    XePowerPriorityTier.Critical => GUIStyle.Yellow,
-                    XePowerPriorityTier.Low => GUIStyle.Blue,
-                    _ => GUIStyle.TextColorBright
+                    EntityId = devId,
+                    Lamp = devLamp,
+                    TitleBlock = titleBlock,
+                    SubBlock = subBlock,
+                    CurrentTier = entry.Tier
                 };
-                string tierLbl = entry.Tier switch
-                {
-                    XePowerPriorityTier.Critical => TextManager.Get("xe.wpower.tier.critical").Fallback("CRIT").Value,
-                    XePowerPriorityTier.Low => TextManager.Get("xe.wpower.tier.low").Fallback("LOW").Value,
-                    _ => TextManager.Get("xe.wpower.tier.standard").Fallback("STD").Value
-                };
+
                 var tierBtn = new GUIButton(new RectTransform(new Vector2(0.16f, 0.84f), rowLayout.RectTransform), tierLbl, Alignment.Center, "GUIButtonSmallFreeScale")
                 {
                     TextColor = tierClr,
                     OnClicked = (_, _) =>
                     {
-                        var next = (XePowerPriorityTier)(((int)entry.Tier + 1) % 3);
+                        var next = (XePowerPriorityTier)(((int)rowRefs.CurrentTier + 1) % 3);
                         XeCommandBus.RequestWirelessPowerAction(ResolveCommandSourceEntityId(), devId, XeWirelessPowerAction.CycleTier, next, Character.Controlled, terminalId);
                         lastDeviceListSignature = string.Empty;
                         return true;
                     }
                 };
                 tierBtn.TextBlock.AutoScaleHorizontal = true;
+                rowRefs.TierBtn = tierBtn;
+                deviceRowCache.Add(rowRefs);
 
                 var locateBtn = new GUIButton(new RectTransform(new Vector2(0.17f, 0.84f), rowLayout.RectTransform), TextManager.Get("xe.ui.locate").Fallback("Locate"), Alignment.Center, "GUIButtonSmallFreeScale")
                 {
@@ -1796,15 +1811,74 @@ namespace XenoEnergistics.UI
                 {
                     OnClicked = (_, _) =>
                     {
-                        XeCommandBus.RequestWirelessPowerAction(ResolveCommandSourceEntityId(), devId, XeWirelessPowerAction.UnenrollDevice, entry.Tier, Character.Controlled, terminalId);
+                        XeCommandBus.RequestWirelessPowerAction(ResolveCommandSourceEntityId(), devId, XeWirelessPowerAction.UnenrollDevice, rowRefs.CurrentTier, Character.Controlled, terminalId);
                         lastDeviceListSignature = string.Empty;
                         return true;
                     }
                 };
             }
 
-            XeUiChromeHelper.FlushLayout(deviceListBox);
-            deviceListBox.BarScroll = prevScroll;
+            XeUiChromeHelper.FlushListBox(deviceListBox, prevScroll);
+        }
+
+        private static void ResolveDeviceRowVisuals(
+            XeWirelessPowerEntry entry,
+            string room,
+            float kw,
+            bool unwired,
+            out string statusText,
+            out Color nameColor,
+            out Color subColor,
+            out LocalizedString? rowTooltip,
+            out string lampStyle,
+            out bool lampLit,
+            out string tierLbl,
+            out Color tierClr)
+        {
+            rowTooltip = null;
+            if (!unwired)
+            {
+                statusText = TextManager.Get("xe.power.dev.wiredpending").Fallback("Wired (Unplug)").Value;
+                nameColor = GUIStyle.Orange;
+                subColor = GUIStyle.Orange;
+                rowTooltip = TextManager.Get("xe.power.dev.wiredpending.tip");
+                lampStyle = "IndicatorLightYellow";
+                lampLit = true;
+            }
+            else if (kw > 0.01f)
+            {
+                statusText = $"{kw:0.0}kW";
+                nameColor = entry.Tier switch
+                {
+                    XePowerPriorityTier.Critical => GUIStyle.Yellow,
+                    XePowerPriorityTier.Low => new Color(130, 180, 255, 255),
+                    _ => Color.LightCyan
+                };
+                subColor = GUIStyle.TextColorDim;
+                lampStyle = "IndicatorLightGreen";
+                lampLit = true;
+            }
+            else
+            {
+                statusText = TextManager.Get("xe.power.dev.standby").Fallback("Standby").Value;
+                nameColor = GUIStyle.TextColorNormal;
+                subColor = GUIStyle.TextColorDim;
+                lampStyle = "IndicatorLightYellow";
+                lampLit = false;
+            }
+
+            tierClr = entry.Tier switch
+            {
+                XePowerPriorityTier.Critical => GUIStyle.Yellow,
+                XePowerPriorityTier.Low => GUIStyle.Blue,
+                _ => GUIStyle.TextColorBright
+            };
+            tierLbl = entry.Tier switch
+            {
+                XePowerPriorityTier.Critical => TextManager.Get("xe.wpower.tier.critical").Fallback("CRIT").Value,
+                XePowerPriorityTier.Low => TextManager.Get("xe.wpower.tier.low").Fallback("LOW").Value,
+                _ => TextManager.Get("xe.wpower.tier.standard").Fallback("STD").Value
+            };
         }
 
         private void DrawTrendLegend(SpriteBatch sb, GUICustomComponent component)

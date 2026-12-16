@@ -38,8 +38,11 @@ namespace XenoEnergistics.UI
         public ushort PanelId { get; }
 
         private readonly XeDisplayUndoStack _undoStack = new(20);
+        private readonly XeDisplaySyncGuard _syncGuard = new();
         private XeDisplayConfig _working = new();
         private string _selectedWidgetId = string.Empty;
+        private string _savedPickerQuery = string.Empty;
+        private float _savedPickerScroll;
         private XeDisplayWidgetType _activeToolType = XeDisplayWidgetType.ItemStock;
         private bool _previewOnly;
         private int _lastSeenVersion = -1;
@@ -93,6 +96,7 @@ namespace XenoEnergistics.UI
             XeUiChromeHelper.ClearContentPreservingDragHandle(rootFrame);
             _activePicker = null;
             _paletteButtons.Clear();
+            _syncGuard.Clear();
 
             LoadInitialConfig();
             ResolveClusterDimensions();
@@ -362,15 +366,33 @@ namespace XenoEnergistics.UI
 
             if (configChanged)
             {
-                string beforeJson = XeDisplayConfigCodec.Serialize(_working);
-                LoadInitialConfig();
-                string afterJson = XeDisplayConfigCodec.Serialize(_working);
-                if (!string.Equals(beforeJson, afterJson, StringComparison.Ordinal))
+                XeDisplayConfig? incoming = ReadCurrentComponentConfig(out int latestCompRev);
+                int latestNetVer = ClientMessenger.GetDisplayConfigVersion(PanelId);
+                if (incoming != null)
                 {
-                    _isEditingTitle = false;
-                    _undoStack.Clear();
-                    RebuildAllViews();
-                    return;
+                    string beforeJson = XeDisplayConfigCodec.Serialize(_working);
+                    string incomingJson = XeDisplayConfigCodec.Serialize(incoming);
+                    var decision = _syncGuard.EvaluateIncomingSync(beforeJson, incomingJson, Timing.TotalTime);
+                    _lastSeenCompRevision = latestCompRev;
+                    _lastSeenVersion = latestNetVer;
+
+                    if (decision == XeDisplaySyncDecision.AdoptRemote)
+                    {
+                        _working = incoming;
+                        if (!string.IsNullOrEmpty(_selectedWidgetId) && FindSelectedWidget() == null)
+                        {
+                            _selectedWidgetId = string.Empty;
+                        }
+                        _isEditingTitle = false;
+                        _undoStack.Clear();
+                        RebuildAllViews();
+                        return;
+                    }
+                }
+                else
+                {
+                    _lastSeenCompRevision = latestCompRev;
+                    _lastSeenVersion = latestNetVer;
                 }
             }
 
@@ -386,6 +408,31 @@ namespace XenoEnergistics.UI
             _feedbackLabel.Text = TerminalViewModel.FormatFeedback(result);
             _feedbackLabel.TextColor = result.Success ? GUIStyle.Green : GUIStyle.Red;
             _feedbackUntil = Timing.TotalTime + 3.5;
+
+            if (Authority.IsClientOnly &&
+                !result.Success &&
+                (result.Code == XeResultCode.Unauthorized ||
+                 result.Code == XeResultCode.PermissionDenied ||
+                 result.Code == XeResultCode.OutOfRange ||
+                 result.Code == XeResultCode.CharacterIncapacitated))
+            {
+                _syncGuard.Clear();
+                LoadInitialConfig();
+                RebuildAllViews();
+            }
+        }
+
+        private XeDisplayConfig? ReadCurrentComponentConfig(out int compRevision)
+        {
+            if (Entity.FindEntityByID(PanelId) is Item item &&
+                !item.Removed &&
+                item.GetComponent<XeDisplayPanelComponent>() is { } comp)
+            {
+                compRevision = comp.ConfigRevision;
+                return comp.GetConfigSnapshot();
+            }
+            compRevision = _lastSeenCompRevision;
+            return null;
         }
 
         private void CommitTitleBox(string? text)
@@ -441,13 +488,17 @@ namespace XenoEnergistics.UI
             }
         }
 
-        private void CommitEdit(Action<XeDisplayConfig> mutator, bool clampAndSave = true)
+        private void CommitEdit(Action<XeDisplayConfig> mutator, bool clampAndSave = true, bool rebuildInspector = true)
         {
             _undoStack.PushSnapshot(_working);
             mutator(_working);
             if (clampAndSave)
             {
                 XeDisplayLayoutHelper.ClampLayoutToGrid(_working, _gridCols, _gridRows);
+                if (Authority.IsClientOnly)
+                {
+                    _syncGuard.RecordLocalCommit(XeDisplayConfigCodec.Serialize(_working), Timing.TotalTime);
+                }
                 XeCommandBus.RequestUpdateDisplayConfig(PanelId, _working.Clone(), Character.Controlled);
                 if (!Authority.IsClientOnly)
                 {
@@ -455,7 +506,16 @@ namespace XenoEnergistics.UI
                 }
             }
             ResolveClusterDimensions();
-            RebuildAllViews();
+            if (rebuildInspector)
+            {
+                RebuildAllViews();
+            }
+            else
+            {
+                RefreshToolbarLabels();
+                RebuildCanvas();
+                RebuildStagedTray();
+            }
         }
 
         private void PerformUndo()
@@ -464,6 +524,10 @@ namespace XenoEnergistics.UI
             if (prev == null) { return; }
             _working = prev;
             XeDisplayLayoutHelper.ClampLayoutToGrid(_working, _gridCols, _gridRows);
+            if (Authority.IsClientOnly)
+            {
+                _syncGuard.RecordLocalCommit(XeDisplayConfigCodec.Serialize(_working), Timing.TotalTime);
+            }
             XeCommandBus.RequestUpdateDisplayConfig(PanelId, _working.Clone(), Character.Controlled);
             if (!Authority.IsClientOnly)
             {
@@ -479,6 +543,10 @@ namespace XenoEnergistics.UI
             if (next == null) { return; }
             _working = next;
             XeDisplayLayoutHelper.ClampLayoutToGrid(_working, _gridCols, _gridRows);
+            if (Authority.IsClientOnly)
+            {
+                _syncGuard.RecordLocalCommit(XeDisplayConfigCodec.Serialize(_working), Timing.TotalTime);
+            }
             XeCommandBus.RequestUpdateDisplayConfig(PanelId, _working.Clone(), Character.Controlled);
             if (!Authority.IsClientOnly)
             {
@@ -543,6 +611,7 @@ namespace XenoEnergistics.UI
             _templatesOverlay.Visible = !_templatesOverlay.Visible;
             if (_templatesOverlay.Visible)
             {
+                XeUiChromeHelper.FlushLayout(_templatesOverlay, commitVisible: true);
                 XeCommandBus.RequestDisplayDirectory(PanelId);
             }
         }
@@ -559,6 +628,7 @@ namespace XenoEnergistics.UI
                 {
                     CanBeFocused = false
                 };
+                XeUiChromeHelper.FlushListBox(_cloneList, 0f);
                 return;
             }
 
@@ -621,7 +691,7 @@ namespace XenoEnergistics.UI
                     CanBeFocused = false
                 };
             }
-            XeUiChromeHelper.FlushLayout(_cloneList);
+            XeUiChromeHelper.FlushListBox(_cloneList, 0f);
         }
 
         private void ApplyClonedDirectoryEntry(XeDisplayDirectoryEntry entry)
@@ -786,6 +856,7 @@ namespace XenoEnergistics.UI
             for (int i = 0; i < maxChips; i++)
             {
                 XeDisplayWidgetConfig item = staged[i];
+                string stagedId = item.Id;
                 string lbl = $"+ {GetWidgetTypeDisplayName(item.Type)}";
                 var chip = new GUIButton(new RectTransform(new Vector2(chipW, 1f), _stagedTrayRow.RectTransform), lbl, Alignment.Center, "GUIButtonSmall")
                 {
@@ -794,14 +865,16 @@ namespace XenoEnergistics.UI
                     {
                         if (XeDisplayLayoutHelper.TryFindFirstEmptyCell(_working, _gridCols, _gridRows, 1, 1, out int c, out int r))
                         {
-                            CommitEdit(_ =>
+                            CommitEdit(cfg =>
                             {
-                                item.Col = c;
-                                item.Row = r;
-                                item.ColSpan = 1;
-                                item.RowSpan = 1;
-                                item.Staged = false;
-                                _selectedWidgetId = item.Id;
+                                var target = FindWidgetById(cfg, stagedId);
+                                if (target == null) { return; }
+                                target.Col = c;
+                                target.Row = r;
+                                target.ColSpan = 1;
+                                target.RowSpan = 1;
+                                target.Staged = false;
+                                _selectedWidgetId = target.Id;
                             });
                         }
                         else
@@ -813,6 +886,7 @@ namespace XenoEnergistics.UI
                 };
                 chip.TextBlock.AutoScaleHorizontal = true;
             }
+            XeUiChromeHelper.FlushLayout(_stagedTrayFrame, commitVisible: true);
         }
 
         private void RebuildCanvas()
@@ -1293,6 +1367,11 @@ namespace XenoEnergistics.UI
         private void RebuildInspector()
         {
             if (_inspectorHost == null) { return; }
+            if (_activePicker != null)
+            {
+                _savedPickerQuery = _activePicker.CurrentQuery;
+                _savedPickerScroll = _activePicker.CurrentScroll;
+            }
             _inspectorHost.ClearChildren();
             _activePicker = null;
 
@@ -1302,6 +1381,8 @@ namespace XenoEnergistics.UI
                 BuildScreenMergeInspector();
                 return;
             }
+
+            string widgetId = w.Id;
 
             // Row 1: Widget Type dropdown + Copy + Screen Back + Delete
             var hdrRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.075f), _inspectorHost.RectTransform), isHorizontal: true, Anchor.CenterLeft)
@@ -1317,9 +1398,14 @@ namespace XenoEnergistics.UI
             typeDrop.SelectItem(w.Type);
             typeDrop.OnSelected = (_, userData) =>
             {
-                if (userData is XeDisplayWidgetType nt && nt != w.Type)
+                var cur = FindWidgetById(_working, widgetId);
+                if (cur != null && userData is XeDisplayWidgetType nt && nt != cur.Type)
                 {
-                    CommitEdit(_ => w.Type = nt);
+                    CommitEdit(cfg =>
+                    {
+                        var target = FindWidgetById(cfg, widgetId);
+                        if (target != null) { target.Type = nt; }
+                    });
                 }
                 return true;
             };
@@ -1330,7 +1416,9 @@ namespace XenoEnergistics.UI
                 {
                     CommitEdit(cfg =>
                     {
-                        var dup = w.Clone(preserveId: false);
+                        var target = FindWidgetById(cfg, widgetId);
+                        if (target == null) { return; }
+                        var dup = target.Clone(preserveId: false);
                         dup.Col = c;
                         dup.Row = r;
                         dup.ColSpan = 1;
@@ -1359,7 +1447,8 @@ namespace XenoEnergistics.UI
                 {
                     CommitEdit(cfg =>
                     {
-                        cfg.Widgets.Remove(w);
+                        var target = FindWidgetById(cfg, widgetId);
+                        if (target != null) { cfg.Widgets.Remove(target); }
                         _selectedWidgetId = string.Empty;
                     });
                     return true;
@@ -1375,16 +1464,26 @@ namespace XenoEnergistics.UI
             };
             MakeSmallBtn(spanRow, 0.13f, "W-", () =>
             {
-                if (w.ColSpan > 1)
+                var cur = FindWidgetById(_working, widgetId);
+                if (cur != null && cur.ColSpan > 1)
                 {
-                    CommitEdit(_ => w.ColSpan = Math.Max(1, w.ColSpan - 1));
+                    CommitEdit(cfg =>
+                    {
+                        var target = FindWidgetById(cfg, widgetId);
+                        if (target != null) { target.ColSpan = Math.Max(1, target.ColSpan - 1); }
+                    });
                 }
             }, false);
             MakeSmallBtn(spanRow, 0.13f, "W+", () =>
             {
-                if (XeDisplayLayoutHelper.CanPlace(_working, _gridCols, _gridRows, w.Id, w.Col, w.Row, w.ColSpan + 1, w.RowSpan))
+                var cur = FindWidgetById(_working, widgetId);
+                if (cur != null && XeDisplayLayoutHelper.CanPlace(_working, _gridCols, _gridRows, cur.Id, cur.Col, cur.Row, cur.ColSpan + 1, cur.RowSpan))
                 {
-                    CommitEdit(_ => w.ColSpan++);
+                    CommitEdit(cfg =>
+                    {
+                        var target = FindWidgetById(cfg, widgetId);
+                        if (target != null) { target.ColSpan++; }
+                    });
                 }
                 else
                 {
@@ -1398,16 +1497,26 @@ namespace XenoEnergistics.UI
             };
             MakeSmallBtn(spanRow, 0.13f, "H-", () =>
             {
-                if (w.RowSpan > 1)
+                var cur = FindWidgetById(_working, widgetId);
+                if (cur != null && cur.RowSpan > 1)
                 {
-                    CommitEdit(_ => w.RowSpan = Math.Max(1, w.RowSpan - 1));
+                    CommitEdit(cfg =>
+                    {
+                        var target = FindWidgetById(cfg, widgetId);
+                        if (target != null) { target.RowSpan = Math.Max(1, target.RowSpan - 1); }
+                    });
                 }
             }, false);
             MakeSmallBtn(spanRow, 0.13f, "H+", () =>
             {
-                if (XeDisplayLayoutHelper.CanPlace(_working, _gridCols, _gridRows, w.Id, w.Col, w.Row, w.ColSpan, w.RowSpan + 1))
+                var cur = FindWidgetById(_working, widgetId);
+                if (cur != null && XeDisplayLayoutHelper.CanPlace(_working, _gridCols, _gridRows, cur.Id, cur.Col, cur.Row, cur.ColSpan, cur.RowSpan + 1))
                 {
-                    CommitEdit(_ => w.RowSpan++);
+                    CommitEdit(cfg =>
+                    {
+                        var target = FindWidgetById(cfg, widgetId);
+                        if (target != null) { target.RowSpan++; }
+                    });
                 }
                 else
                 {
@@ -1416,9 +1525,18 @@ namespace XenoEnergistics.UI
             }, false);
             MakeSmallBtn(spanRow, 0.25f, TextManager.Get("xe.display.span.fill").Fallback("Fill").Value, () =>
             {
-                if (XeDisplayTemplateHelper.TryExpandToMax(_working, w, _gridCols, _gridRows))
+                var probeCfg = _working.Clone();
+                var probeTarget = FindWidgetById(probeCfg, widgetId);
+                if (probeTarget != null && XeDisplayTemplateHelper.TryExpandToMax(probeCfg, probeTarget, _gridCols, _gridRows))
                 {
-                    CommitEdit(_ => { });
+                    CommitEdit(cfg =>
+                    {
+                        var target = FindWidgetById(cfg, widgetId);
+                        if (target != null)
+                        {
+                            XeDisplayTemplateHelper.TryExpandToMax(cfg, target, _gridCols, _gridRows);
+                        }
+                    });
                 }
             }, false);
 
@@ -1432,15 +1550,15 @@ namespace XenoEnergistics.UI
                     if (w.Type == XeDisplayWidgetType.ProgressBar)
                     {
                         var pmRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.068f), _inspectorHost.RectTransform), isHorizontal: true, Anchor.CenterLeft) { Stretch = true, RelativeSpacing = 0.01f };
-                        MakeSmallBtn(pmRow, 0.34f, TextManager.Get("xe.display.pm.item").Fallback("Item Goal").Value, () => CommitEdit(_ => w.ProgressMode = XeProgressMode.ItemTarget), w.ProgressMode == XeProgressMode.ItemTarget);
-                        MakeSmallBtn(pmRow, 0.33f, TextManager.Get("xe.display.pm.slots").Fallback("Grid Slots").Value, () => CommitEdit(_ => w.ProgressMode = XeProgressMode.GridSlotUsage), w.ProgressMode == XeProgressMode.GridSlotUsage);
-                        MakeSmallBtn(pmRow, 0.33f, TextManager.Get("xe.display.pm.cells").Fallback("Cell Bytes").Value, () => CommitEdit(_ => w.ProgressMode = XeProgressMode.VirtualDriveUsage), w.ProgressMode == XeProgressMode.VirtualDriveUsage);
+                        MakeSmallBtn(pmRow, 0.34f, TextManager.Get("xe.display.pm.item").Fallback("Item Goal").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.ProgressMode = XeProgressMode.ItemTarget; }), w.ProgressMode == XeProgressMode.ItemTarget);
+                        MakeSmallBtn(pmRow, 0.33f, TextManager.Get("xe.display.pm.slots").Fallback("Grid Slots").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.ProgressMode = XeProgressMode.GridSlotUsage; }), w.ProgressMode == XeProgressMode.GridSlotUsage);
+                        MakeSmallBtn(pmRow, 0.33f, TextManager.Get("xe.display.pm.cells").Fallback("Cell Bytes").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.ProgressMode = XeProgressMode.VirtualDriveUsage; }), w.ProgressMode == XeProgressMode.VirtualDriveUsage);
                     }
                     else if (w.Type == XeDisplayWidgetType.StockChart)
                     {
                         var cmRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.068f), _inspectorHost.RectTransform), isHorizontal: true, Anchor.CenterLeft) { Stretch = true, RelativeSpacing = 0.02f };
-                        MakeSmallBtn(cmRow, 0.50f, TextManager.Get("xe.display.cm.history").Fallback("Stock History").Value, () => CommitEdit(_ => w.ChartMode = XeChartMode.StockHistory), w.ChartMode == XeChartMode.StockHistory);
-                        MakeSmallBtn(cmRow, 0.50f, TextManager.Get("xe.display.cm.throughput").Fallback("Throughput /min").Value, () => CommitEdit(_ => w.ChartMode = XeChartMode.ThroughputPerMin), w.ChartMode == XeChartMode.ThroughputPerMin);
+                        MakeSmallBtn(cmRow, 0.50f, TextManager.Get("xe.display.cm.history").Fallback("Stock History").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.ChartMode = XeChartMode.StockHistory; }), w.ChartMode == XeChartMode.StockHistory);
+                        MakeSmallBtn(cmRow, 0.50f, TextManager.Get("xe.display.cm.throughput").Fallback("Throughput /min").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.ChartMode = XeChartMode.ThroughputPerMin; }), w.ChartMode == XeChartMode.ThroughputPerMin);
                     }
 
                     bool needsItemPicker = w.Type != XeDisplayWidgetType.ProgressBar || w.ProgressMode == XeProgressMode.ItemTarget;
@@ -1453,15 +1571,24 @@ namespace XenoEnergistics.UI
                             : 0.62f;
                         _activePicker = new XeItemPickerHelper(PanelId, id =>
                         {
-                            CommitEdit(_ => w.TargetItemId = id);
+                            if (_activePicker != null)
+                            {
+                                _savedPickerQuery = _activePicker.CurrentQuery;
+                                _savedPickerScroll = _activePicker.CurrentScroll;
+                            }
+                            CommitEdit(cfg =>
+                            {
+                                var target = FindWidgetById(cfg, widgetId);
+                                if (target != null) { target.TargetItemId = id; }
+                            }, clampAndSave: true, rebuildInspector: false);
                         });
-                        _activePicker.Build(_inspectorHost, pickerHeight, w.TargetItemId);
+                        _activePicker.Build(_inspectorHost, pickerHeight, w.TargetItemId, _savedPickerQuery, _savedPickerScroll);
 
                         var optFrame = new GUIFrame(new RectTransform(new Vector2(1f, supportsSignalOut ? 0.21f : 0.095f), _inspectorHost.RectTransform), "InnerFrameDark");
                         var optCol = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.86f), optFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopCenter) { Stretch = true, RelativeSpacing = 0.08f };
                         var optRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, supportsSignalOut ? 0.46f : 1f), optCol.RectTransform), isHorizontal: true, Anchor.CenterLeft) { Stretch = true, RelativeSpacing = 0.01f };
                         MakeSmallBtn(optRow, 0.26f, w.OnlyCountUsable ? TextManager.Get("xe.emitter.usableonly").Fallback("Usable").Value : TextManager.Get("xe.display.allitems").Fallback("All").Value,
-                            () => CommitEdit(_ => w.OnlyCountUsable = !w.OnlyCountUsable), w.OnlyCountUsable);
+                            () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.OnlyCountUsable = !target.OnlyCountUsable; }), w.OnlyCountUsable);
 
                         bool isTargetGoal = w.Type == XeDisplayWidgetType.ProgressBar;
                         int val = isTargetGoal ? w.TargetCount : w.Threshold;
@@ -1473,10 +1600,10 @@ namespace XenoEnergistics.UI
                             AutoScaleHorizontal = true,
                             CanBeFocused = false
                         };
-                        MakeSmallBtn(optRow, 0.13f, "-10", () => CommitEdit(_ => { if (isTargetGoal) w.TargetCount = Math.Max(1, w.TargetCount - 10); else w.Threshold = Math.Max(0, w.Threshold - 10); }), false);
-                        MakeSmallBtn(optRow, 0.12f, "-1", () => CommitEdit(_ => { if (isTargetGoal) w.TargetCount = Math.Max(1, w.TargetCount - 1); else w.Threshold = Math.Max(0, w.Threshold - 1); }), false);
-                        MakeSmallBtn(optRow, 0.12f, "+1", () => CommitEdit(_ => { if (isTargetGoal) w.TargetCount += 1; else w.Threshold += 1; }), false);
-                        MakeSmallBtn(optRow, 0.14f, "+10", () => CommitEdit(_ => { if (isTargetGoal) w.TargetCount += 10; else w.Threshold += 10; }), false);
+                        MakeSmallBtn(optRow, 0.13f, "-10", () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target == null) return; if (isTargetGoal) target.TargetCount = Math.Max(1, target.TargetCount - 10); else target.Threshold = Math.Max(0, target.Threshold - 10); }), false);
+                        MakeSmallBtn(optRow, 0.12f, "-1", () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target == null) return; if (isTargetGoal) target.TargetCount = Math.Max(1, target.TargetCount - 1); else target.Threshold = Math.Max(0, target.Threshold - 1); }), false);
+                        MakeSmallBtn(optRow, 0.12f, "+1", () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target == null) return; if (isTargetGoal) target.TargetCount += 1; else target.Threshold += 1; }), false);
+                        MakeSmallBtn(optRow, 0.14f, "+10", () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target == null) return; if (isTargetGoal) target.TargetCount += 10; else target.Threshold += 10; }), false);
 
                         if (supportsSignalOut)
                         {
@@ -1486,13 +1613,15 @@ namespace XenoEnergistics.UI
                                 : TextManager.Get("xe.display.sig.off").Fallback("Sig: Off").Value;
                             MakeSmallBtn(sigRow, 0.28f, sigChLabel, () => CommitEdit(cfg =>
                             {
-                                int next = (w.SignalOutputChannel + 1) % 3;
-                                w.SignalOutputChannel = next;
+                                var target = FindWidgetById(cfg, widgetId);
+                                if (target == null) { return; }
+                                int next = (target.SignalOutputChannel + 1) % 3;
+                                target.SignalOutputChannel = next;
                                 if (next > 0)
                                 {
                                     for (int i = 0; i < cfg.Widgets.Count; i++)
                                     {
-                                        if (!ReferenceEquals(cfg.Widgets[i], w) && cfg.Widgets[i].SignalOutputChannel == next)
+                                        if (!ReferenceEquals(cfg.Widgets[i], target) && cfg.Widgets[i].SignalOutputChannel == next)
                                         {
                                             cfg.Widgets[i].SignalOutputChannel = 0;
                                         }
@@ -1503,11 +1632,11 @@ namespace XenoEnergistics.UI
                             if (w.SignalOutputChannel > 0)
                             {
                                 MakeSmallBtn(sigRow, 0.24f, TextManager.Get("xe.emitter.mode.below").Fallback("< Warn").Value,
-                                    () => CommitEdit(_ => w.SignalOutputMode = XeEmitterOutputMode.BelowThreshold), w.SignalOutputMode == XeEmitterOutputMode.BelowThreshold);
+                                    () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.SignalOutputMode = XeEmitterOutputMode.BelowThreshold; }), w.SignalOutputMode == XeEmitterOutputMode.BelowThreshold);
                                 MakeSmallBtn(sigRow, 0.24f, TextManager.Get("xe.emitter.mode.above").Fallback(">= Warn").Value,
-                                    () => CommitEdit(_ => w.SignalOutputMode = XeEmitterOutputMode.AboveOrEqual), w.SignalOutputMode == XeEmitterOutputMode.AboveOrEqual);
+                                    () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.SignalOutputMode = XeEmitterOutputMode.AboveOrEqual; }), w.SignalOutputMode == XeEmitterOutputMode.AboveOrEqual);
                                 MakeSmallBtn(sigRow, 0.24f, TextManager.Get("xe.emitter.mode.exact").Fallback("Count").Value,
-                                    () => CommitEdit(_ => w.SignalOutputMode = XeEmitterOutputMode.ExactCount), w.SignalOutputMode == XeEmitterOutputMode.ExactCount);
+                                    () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.SignalOutputMode = XeEmitterOutputMode.ExactCount; }), w.SignalOutputMode == XeEmitterOutputMode.ExactCount);
                             }
                         }
                     }
@@ -1525,7 +1654,7 @@ namespace XenoEnergistics.UI
                         {
                             if (userData is ushort mId)
                             {
-                                CommitEdit(_ => w.TargetMachineId = mId);
+                                CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.TargetMachineId = mId; });
                             }
                             return true;
                         }
@@ -1694,11 +1823,13 @@ namespace XenoEnergistics.UI
                 case XeDisplayWidgetType.RemoteSwitch:
                 {
                     var chRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.08f), _inspectorHost.RectTransform), isHorizontal: true, Anchor.CenterLeft) { Stretch = true, RelativeSpacing = 0.02f };
-                    MakeSmallBtn(chRow, 0.34f, TextManager.GetWithVariable("xe.display.sig.ch", "%1", "1").Fallback("Signal Out 1").Value, () => CommitEdit(_ => w.SwitchChannel = 1), w.SwitchChannel != 2);
-                    MakeSmallBtn(chRow, 0.34f, TextManager.GetWithVariable("xe.display.sig.ch", "%1", "2").Fallback("Signal Out 2").Value, () => CommitEdit(_ => w.SwitchChannel = 2), w.SwitchChannel == 2);
+                    MakeSmallBtn(chRow, 0.34f, TextManager.GetWithVariable("xe.display.sig.ch", "%1", "1").Fallback("Signal Out 1").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.SwitchChannel = 1; }), w.SwitchChannel != 2);
+                    MakeSmallBtn(chRow, 0.34f, TextManager.GetWithVariable("xe.display.sig.ch", "%1", "2").Fallback("Signal Out 2").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.SwitchChannel = 2; }), w.SwitchChannel == 2);
                     MakeSmallBtn(chRow, 0.32f, w.SwitchState ? "STATE: ON" : "STATE: OFF", () =>
                     {
-                        XeCommandBus.RequestToggleDisplaySwitch(PanelId, w.SwitchChannel, null, Character.Controlled);
+                        var cur = FindWidgetById(_working, widgetId);
+                        int ch = cur != null ? cur.SwitchChannel : 1;
+                        XeCommandBus.RequestToggleDisplaySwitch(PanelId, ch, null, Character.Controlled);
                         if (!Authority.IsClientOnly)
                         {
                             LoadInitialConfig();
@@ -1707,13 +1838,14 @@ namespace XenoEnergistics.UI
                     }, w.SwitchState);
 
                     var lblBox = new GUITextBox(new RectTransform(new Vector2(1f, 0.09f), _inspectorHost.RectTransform), w.Text ?? string.Empty, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true);
-                    lblBox.OnEnterPressed += (_, txt) => { CommitEdit(_ => w.Text = txt ?? string.Empty); return true; };
+                    lblBox.OnEnterPressed += (_, txt) => { CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.Text = txt ?? string.Empty; }); return true; };
                     lblBox.OnDeselected += (_, _) =>
                     {
+                        var cur = FindWidgetById(_working, widgetId);
                         string next = lblBox.Text ?? string.Empty;
-                        if (!string.Equals(next, w.Text ?? string.Empty, StringComparison.Ordinal))
+                        if (cur != null && !string.Equals(next, cur.Text ?? string.Empty, StringComparison.Ordinal))
                         {
-                            CommitEdit(_ => w.Text = next);
+                            CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.Text = next; });
                         }
                     };
                     break;
@@ -1721,21 +1853,22 @@ namespace XenoEnergistics.UI
                 case XeDisplayWidgetType.TextLabel:
                 {
                     var txtBox = new GUITextBox(new RectTransform(new Vector2(1f, 0.09f), _inspectorHost.RectTransform), w.Text ?? string.Empty, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true);
-                    txtBox.OnEnterPressed += (_, txt) => { CommitEdit(_ => w.Text = txt ?? string.Empty); return true; };
+                    txtBox.OnEnterPressed += (_, txt) => { CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.Text = txt ?? string.Empty; }); return true; };
                     txtBox.OnDeselected += (_, _) =>
                     {
+                        var cur = FindWidgetById(_working, widgetId);
                         string next = txtBox.Text ?? string.Empty;
-                        if (!string.Equals(next, w.Text ?? string.Empty, StringComparison.Ordinal))
+                        if (cur != null && !string.Equals(next, cur.Text ?? string.Empty, StringComparison.Ordinal))
                         {
-                            CommitEdit(_ => w.Text = next);
+                            CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.Text = next; });
                         }
                     };
 
                     var styleRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.08f), _inspectorHost.RectTransform), isHorizontal: true, Anchor.CenterLeft) { Stretch = true, RelativeSpacing = 0.015f };
                     string[] clrNames = { "Cyan", "White", "Green", "Amber", "Red" };
-                    MakeSmallBtn(styleRow, 0.50f, $"Color: {clrNames[Math.Clamp(w.ColorPreset, 0, 4)]}", () => CommitEdit(_ => w.ColorPreset = (w.ColorPreset + 1) % 5), false);
+                    MakeSmallBtn(styleRow, 0.50f, $"Color: {clrNames[Math.Clamp(w.ColorPreset, 0, 4)]}", () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.ColorPreset = (target.ColorPreset + 1) % 5; }), false);
                     string[] szNames = { "Small", "Normal", "Large" };
-                    MakeSmallBtn(styleRow, 0.50f, $"Size: {szNames[Math.Clamp(w.TextSize, 0, 2)]}", () => CommitEdit(_ => w.TextSize = (w.TextSize + 1) % 3), false);
+                    MakeSmallBtn(styleRow, 0.50f, $"Size: {szNames[Math.Clamp(w.TextSize, 0, 2)]}", () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.TextSize = (target.TextSize + 1) % 3; }), false);
                     break;
                 }
                 case XeDisplayWidgetType.NetworkPerf:
@@ -1808,7 +1941,7 @@ namespace XenoEnergistics.UI
                     break;
                 }
             }
-            XeUiChromeHelper.FlushLayout(_inspectorHost);
+            XeUiChromeHelper.FlushLayout(_inspectorHost, commitVisible: true);
         }
 
         private void BuildScreenMergeInspector()
@@ -1904,6 +2037,20 @@ namespace XenoEnergistics.UI
                 }
             };
             hudEditorBtn.TextBlock.AutoScaleHorizontal = true;
+            XeUiChromeHelper.FlushLayout(_inspectorHost, commitVisible: true);
+        }
+
+        private static XeDisplayWidgetConfig? FindWidgetById(XeDisplayConfig cfg, string widgetId)
+        {
+            if (cfg?.Widgets == null || string.IsNullOrEmpty(widgetId)) { return null; }
+            for (int i = 0; i < cfg.Widgets.Count; i++)
+            {
+                if (string.Equals(cfg.Widgets[i].Id, widgetId, StringComparison.Ordinal))
+                {
+                    return cfg.Widgets[i];
+                }
+            }
+            return null;
         }
 
         private XeDisplayTelemetrySnapshot? ResolveSnapshot()

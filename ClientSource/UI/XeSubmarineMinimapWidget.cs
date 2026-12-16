@@ -72,6 +72,7 @@ namespace XenoEnergistics.UI
                     {
                         EnsureVanillaMiniMapBuilt();
                         SyncHullVisualStates();
+                        XeUiChromeHelper.FlushLayout(containerFrame, commitVisible: true);
                     }
                 }
             }
@@ -300,6 +301,7 @@ namespace XenoEnergistics.UI
 
             TryBakeSubmarineBlueprint(sub);
             SyncHullVisualStates();
+            XeUiChromeHelper.FlushLayout(miniMapHost, commitVisible: containerFrame?.Visible ?? false);
         }
 
         private void TryBakeSubmarineBlueprint(Submarine sub)

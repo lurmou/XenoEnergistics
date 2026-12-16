@@ -33,7 +33,10 @@ namespace XenoEnergistics.UI
             _onItemSelected = onItemSelected ?? throw new ArgumentNullException(nameof(onItemSelected));
         }
 
-        public void Build(GUILayoutGroup parent, float heightRatio, string initialItemId)
+        public string CurrentQuery => _searchBox?.Text ?? string.Empty;
+        public float CurrentScroll => _resultsList?.BarScroll ?? 0f;
+
+        public void Build(GUILayoutGroup parent, float heightRatio, string initialItemId, string? initialQuery = null, float initialScroll = 0f)
         {
             _selectedItemId = (initialItemId ?? string.Empty).Trim();
 
@@ -89,9 +92,10 @@ namespace XenoEnergistics.UI
                 Stretch = true
             };
 
+            string seedQuery = initialQuery ?? string.Empty;
             _searchBox = new GUITextBox(
                 new RectTransform(Vector2.One, searchRow.RectTransform),
-                string.Empty,
+                seedQuery,
                 null,
                 null,
                 Alignment.Left,
@@ -105,7 +109,7 @@ namespace XenoEnergistics.UI
             };
             _searchBox.OnTextChanged += (_, text) =>
             {
-                RefreshResults(text ?? string.Empty);
+                RefreshResults(text ?? string.Empty, preserveScroll: 0f);
                 return true;
             };
 
@@ -118,16 +122,17 @@ namespace XenoEnergistics.UI
                 {
                     if (userData is string id && !string.IsNullOrWhiteSpace(id))
                     {
+                        float prevScroll = _resultsList?.BarScroll ?? 0f;
                         SetSelectedItem(id, invokeCallback: true);
                         _lastQuery = "\u0001";
-                        RefreshResults(_searchBox?.Text ?? string.Empty);
+                        RefreshResults(_searchBox?.Text ?? string.Empty, prevScroll);
                     }
                     return true;
                 }
             };
 
             _lastQuery = "\u0001";
-            RefreshResults(_searchBox.Text ?? string.Empty);
+            RefreshResults(seedQuery, Math.Clamp(initialScroll, 0f, 1f));
         }
 
         public int GetCachedStock(string itemId)
@@ -218,7 +223,7 @@ namespace XenoEnergistics.UI
             }
         }
 
-        public void RefreshResults(string rawQuery)
+        public void RefreshResults(string rawQuery, float preserveScroll = 0f)
         {
             if (_resultsList == null) { return; }
             string query = (rawQuery ?? string.Empty).Trim();
@@ -294,7 +299,7 @@ namespace XenoEnergistics.UI
                     CanBeFocused = false
                 };
             }
-            XeUiChromeHelper.FlushLayout(_resultsList);
+            XeUiChromeHelper.FlushListBox(_resultsList, Math.Clamp(preserveScroll, 0f, 1f));
         }
 
         private void AddRow(string displayName, string rightText, string itemId, bool isStock, int rowWidth, int rowH)

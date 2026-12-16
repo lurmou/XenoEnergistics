@@ -5,8 +5,10 @@ using Barotrauma;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using XenoEnergistics.Core;
 using XenoEnergistics.Display;
 using XenoEnergistics.Rendering;
+using XenoEnergistics.UI;
 
 namespace XenoEnergistics.HudOverlay
 {
@@ -48,6 +50,8 @@ namespace XenoEnergistics.HudOverlay
         private GUIListBox? _itemPickList;
         private string _selectedStockRuleIndexId = string.Empty;
         private int _selectedRuleIdx;
+        private string _savedItemSearchQuery = string.Empty;
+        private float _savedItemPickerScroll;
         private string _lastSearchQuery = "\0";
         private double _nextSearchTime;
         private int _lastScreenW;
@@ -371,6 +375,14 @@ namespace XenoEnergistics.HudOverlay
         private void RebuildInspector()
         {
             if (_rootFrame == null) { return; }
+            if (_itemSearchBox != null)
+            {
+                _savedItemSearchQuery = _itemSearchBox.Text ?? string.Empty;
+            }
+            if (_itemPickList != null)
+            {
+                _savedItemPickerScroll = _itemPickList.BarScroll;
+            }
             if (_inspectorFrame != null)
             {
                 _inspectorFrame.RectTransform.Parent = null;
@@ -488,6 +500,7 @@ namespace XenoEnergistics.HudOverlay
                     Alignment.TopLeft,
                     wrap: true) { CanBeFocused = false };
             }
+            XeUiChromeHelper.FlushLayout(_inspectorFrame, commitVisible: true);
         }
 
         private void BuildStockListControls(GUILayoutGroup col, XeHudCardConfig card, int rw)
@@ -607,8 +620,13 @@ namespace XenoEnergistics.HudOverlay
             }
 
             // Search box + add item list
-            _itemSearchBox = new GUITextBox(new RectTransform(new Point(rw, 24), col.RectTransform), string.Empty, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true);
-            _itemSearchBox.OnTextChanged += (_, _) => { _nextSearchTime = Timing.TotalTime + 0.08; return true; };
+            _itemSearchBox = new GUITextBox(new RectTransform(new Point(rw, 24), col.RectTransform), _savedItemSearchQuery, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true);
+            _itemSearchBox.OnTextChanged += (_, txt) =>
+            {
+                _savedItemSearchQuery = txt ?? string.Empty;
+                _nextSearchTime = Timing.TotalTime + 0.08;
+                return true;
+            };
 
             _itemPickList = new GUIListBox(new RectTransform(new Point(rw, 96), col.RectTransform), isHorizontal: false)
             {
@@ -617,6 +635,8 @@ namespace XenoEnergistics.HudOverlay
                 {
                     if (ud is string pickedId && !string.IsNullOrWhiteSpace(pickedId) && card.StockItems.Count < 8)
                     {
+                        _savedItemSearchQuery = _itemSearchBox?.Text ?? _savedItemSearchQuery;
+                        _savedItemPickerScroll = _itemPickList?.BarScroll ?? _savedItemPickerScroll;
                         for (int k = 0; k < card.StockItems.Count; k++)
                         {
                             if (string.Equals(card.StockItems[k].ItemId, pickedId, StringComparison.OrdinalIgnoreCase))
@@ -635,10 +655,10 @@ namespace XenoEnergistics.HudOverlay
                 }
             };
             _lastSearchQuery = "\0";
-            PopulateItemPickerList(string.Empty);
+            PopulateItemPickerList(_savedItemSearchQuery.Trim(), _savedItemPickerScroll);
         }
 
-        private void PopulateItemPickerList(string query)
+        private void PopulateItemPickerList(string query, float preserveScroll = 0f)
         {
             if (_itemPickList == null) { return; }
             _lastSearchQuery = query;
@@ -652,8 +672,7 @@ namespace XenoEnergistics.HudOverlay
                 string id = prefab.Identifier.Value;
                 string name = prefab.Name?.Value ?? id;
                 if (string.IsNullOrEmpty(query) ||
-                    name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                    id.Contains(query, StringComparison.OrdinalIgnoreCase))
+                    XeSearchMatcher.Matches(query, name, id))
                 {
                     results.Add((id, name));
                     if (results.Count >= 40) { break; }
@@ -670,6 +689,7 @@ namespace XenoEnergistics.HudOverlay
                     AutoScaleHorizontal = true
                 };
             }
+            XeUiChromeHelper.FlushListBox(_itemPickList, Math.Clamp(preserveScroll, 0f, 1f));
         }
 
         private void UpdateBackdrop(float deltaTime, GUICustomComponent component)
