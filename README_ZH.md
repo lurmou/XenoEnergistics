@@ -12,7 +12,7 @@
 - **100% 真实原件守恒**：无论是物理接入的船柜，还是写入虚拟 ME 磁盘（`1k / 4k / 16k / 64k / Armory`）的物品，均通过内存状态序列化（`XeVaultSerializer`，内存级 GZip + Base64）无损保留耐久、品质、内含子物品及元件数据，绝不按类型凭空刷物。
 - **第三方存储模组兼容**：通过 `XeConditionStorageBridge` 原生兼容 **Item IO Framework / IO 箱**（`<ConditionStorage />`），支持直接读取、提取与存入溢流存储盒，无需把 IO 箱内物资吸干转存。
 - **单人 / 联机一致架构**：明确划分 `XenoEnergistics.Client.dll` 与 `XenoEnergistics.Server.dll`，全部联机同步走《潜渊症》原生 `IPluginGameNetwork` 并由服务端权威裁决、差量推包；`XenoEnergistics.Server.dll` 经过 TypeRef 静态审计，零 UI/图形/输入等客户端类型泄漏。
-- **完整中英双语同步**：`Content/Texts/ChineseSimplified.xml` 与 `Content/Texts/English.xml` 保持 `659` 条词条 100% 成对对齐（`KEY_DIFF = 0`）。
+- **完整中英双语同步**：`Content/Texts/ChineseSimplified.xml` 与 `Content/Texts/English.xml` 保持 `693` 条词条 100% 成对对齐（`KEY_DIFF = 0`）。
 
 ---
 
@@ -135,11 +135,13 @@ cd XenoEnergistics
 # 方式 B：克隆在其他目录时，显式指定游戏根目录
 ./build.ps1 -BarotraumaDir "D:\SteamLibrary\steamapps\common\Barotrauma"
 ```
-构建将输出 `bin/Client/XenoEnergistics.Client.dll`、`bin/Server/XenoEnergistics.Server.dll` 并执行 `XenoEnergistics.Tests` 全部 `126` 项单元测试。完成后在《潜渊症》模组列表启用 **XenoEnergistics** 即可。
+构建将输出 `bin/Client/XenoEnergistics.Client.dll`、`bin/Server/XenoEnergistics.Server.dll` 并执行 `XenoEnergistics.Tests` 全部 `127` 项单元测试。完成后在《潜渊症》模组列表启用 **XenoEnergistics** 即可。
 
 ---
 
-## 常用测试控制台指令（游戏内按 `F3`）
+## 快速体验与测试控制台指令（游戏内按 `F3`）
+
+单人模式下可直接输入生效（无需 `enablecheats`）；联机模式下需要服务器管理员 `ManageRound` 或 `ConsoleCommands` 权限。
 
 | 指令 | 说明 |
 |---|---|

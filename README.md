@@ -12,7 +12,7 @@
 - **100% Real Item Conservation**: Items stored in physical linked cabinets or virtual ME drive cells (`1k / 4k / 16k / 64k / Armory`) retain their real Barotrauma prefab, stack/condition/quality state, contained sub-items, and serialized component metadata (`XeVaultSerializer`, GZip + Base64 in memory).
 - **Third-Party Storage Compatibility**: Compatible with **Item IO Framework / IO Boxes** (`<ConditionStorage />`) via `XeConditionStorageBridge`—reads, extracts from, and deposits into IO overflow boxes directly without draining their contents out of the box.
 - **Singleplayer & Multiplayer Parity**: Clean Client/Server split (`XenoEnergistics.Client.dll` + `XenoEnergistics.Server.dll`) over Barotrauma's `IPluginGameNetwork` with server-authoritative mutation, compressed delta/snapshot sync, and server-only TypeRef isolation (`0` UI/Graphics/Input client types leaked into `XenoEnergistics.Server.dll`).
-- **Full Localization Parity**: `659` paired English (`Content/Texts/English.xml`) and Simplified Chinese (`Content/Texts/ChineseSimplified.xml`) string keys (`KEY_DIFF = 0`).
+- **Full Localization Parity**: `693` paired English (`Content/Texts/English.xml`) and Simplified Chinese (`Content/Texts/ChineseSimplified.xml`) string keys (`KEY_DIFF = 0`).
 
 ---
 
@@ -135,11 +135,13 @@ cd XenoEnergistics
 # Option B: Cloned elsewhere, pass your Barotrauma install folder
 ./build.ps1 -BarotraumaDir "D:\SteamLibrary\steamapps\common\Barotrauma"
 ```
-This compiles `bin/Client/XenoEnergistics.Client.dll`, `bin/Server/XenoEnergistics.Server.dll`, and runs the full `XenoEnergistics.Tests` xUnit suite (`126` tests). Enable **XenoEnergistics** in Barotrauma's Mods menu after building.
+This compiles `bin/Client/XenoEnergistics.Client.dll`, `bin/Server/XenoEnergistics.Server.dll`, and runs the full `XenoEnergistics.Tests` xUnit suite (`127` tests). Enable **XenoEnergistics** in Barotrauma's Mods menu after building.
 
 ---
 
-## Developer / Testing Console Commands (`F3`)
+## Quick-Start & Testing Console Commands (`F3`)
+
+Works directly in singleplayer (`enablecheats` not required); in multiplayer, requires server admin `ManageRound` or `ConsoleCommands` permission.
 
 | Command | Description |
 |---|---|
