@@ -17,7 +17,7 @@ namespace XenoEnergistics.UI
     /// <summary>
     /// Dedicated terminal tab ("Power &amp; Core") combining:
     /// - Energy Matrix gauge &amp; drive-containing-cell locator (Click + Hold-to-Pan)
-    /// - Native 90s 3-curve GTO oscilloscope trend graph with status headline
+    /// - Native 90s 3-curve oscilloscope trend graph with status headline
     /// - Unified Core &amp; Wireless Power Card (Mk tier, wireless load/cap, UPS, mode/reserve/charge/delay, visual Crew &amp; Job permissions)
     /// - Filterable Wireless Ship Power Grid device manager with wired-pending detection &amp; Hold-to-Pan locate
     /// </summary>
@@ -285,7 +285,7 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            // 2) Native 90s 3-Curve GTO Trend Chart (0.34)
+            // 2) Native 90s 3-Curve Trend Chart (0.34)
             var trendFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.34f), leftCol.RectTransform), "InnerFrameDark");
             var trendCol = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.94f), trendFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopLeft)
             {

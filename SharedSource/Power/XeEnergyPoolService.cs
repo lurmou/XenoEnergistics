@@ -44,7 +44,7 @@ namespace XenoEnergistics.Power
 
     /// <summary>
     /// O(1) aggregated XE energy storage pool per submarine backed by XeEnergyCellComponent drives.
-    /// Uses GTO-inspired hysteresis deadband (no self-charge oscillation), strict mode control,
+    /// Uses hysteresis deadband (no self-charge oscillation), strict mode control,
     /// EMA flow smoothing, and 1.0s batched writeback to physical item.Condition.
     /// </summary>
     public static class XeEnergyPoolService
