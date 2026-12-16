@@ -13,6 +13,9 @@ obj/
 *.userosscache
 *.sln.docstates
 
+# Local AI agent tooling
+.agents/
+
 # Debug & cache artifacts
 *.pdb
 *.cache

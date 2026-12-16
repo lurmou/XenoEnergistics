@@ -22,7 +22,7 @@
 - **主机终端合一**：`xe_terminal` 集成了网络核心控制器、交互终端、内置驱动器槽位、核心升级槽（`xe_core_module_2` / `xe_core_module_3`）、功能扩展槽（`xe_module_wireless_power` / `xe_module_wireless_ap` / `xe_module_wireless_bridge`）与 `mobilebattery` 应急备电槽，大幅精简布线与墙面占用。
 - **顶栏常驻监控**：显示网络在线状态（在线 / 未通电 / 带宽不足 / 无信号 / 应急冷启动）、存储槽位与字节条、**全页签常驻能源池电量条**（电量 %、平滑净充放 kW 与琥珀色保留底线刻度），以及一键打开 `HUD` 自由画布按钮。
 - **4 个职责分明的一级页签**：
-  1. **存储终端**：虚拟化零闪烁网格/列表视图（`XeStorageGridView`）、PinIn 风格全拼/首字母/多音字/混拼检索、AE2 布尔标签表达式（`&`、`|`、`!` 与括号）+ 拖放幽灵标签选择器、右上角 `*` 置顶、拖拽/双击/双手直存、`Shift+滚轮` 单件微操提取及提取时按 `Shift` 冻结布局。
+  1. **存储终端**：虚拟化零闪烁网格/列表视图（`XeStorageGridView`）、全拼/首字母/多音字/混拼中文检索、布尔标签表达式（`&`、`|`、`!` 与括号）+ 拖放幽灵标签选择器、右上角 `*` 置顶、拖拽/双击/双手直存、`Shift+滚轮` 单件微操提取及提取时按 `Ctrl` 冻结布局。
   2. **自动制造**：配方检索、自动装配机与原版加工台/分解机队列联动，以及 `MaintainStock / AutoRefill / AutoDeconstruct` 自动化库存规则。
   3. **磁盘与储物柜**：支持「**一键接入容器 / 全部断开**」（自动扫描当前潜艇与对接艇上的储物柜与 IO 箱，跳过防拿取与炮塔供弹柜）、差量无闪烁刷新与**服务端同步容器实时内容**（含 IO 溢流盒与潜水服/工具箱等嵌套物品明细）、优先级、访问模式（可读写 / 仅读取 / 仅写入）、柜体角色（常规存储 / 缓冲回收 / 补给输出）、分类快捷标签片、配额补货、空罐回收、缺料自动制造、自动分区、全船吸入磁盘、交互式**全船空间雷达微缩图**与按住定位镜头平移，以及无线网桥频道配置。
   4. **能源与核心**：独立的电力与核心控制驾驶舱（详见下文）。
@@ -68,7 +68,7 @@
    - `SharedSource/Storage/XeVaultSerializer.cs` 仅操作纯内存 `MemoryStream` + `GZipStream` 流。
 3. **零原生非托管代码与外部进程调用**：没有任何 `DllImport`、`LibraryImport`、`Marshal`、`unsafe` 指针或 `Process.Start` / 命令行执行代码。
 4. **零隐私采集与遥测**：绝不读取 SteamID、IP 地址、硬件指纹或任何个人标识。`Authority.GetClientKey` 仅读取当前回合内存态的 `Client.SessionId` 整数用于管理联机界面的订阅状态。
-5. **完整 Harmony 补丁清单（`SharedSource/Core/XeHarmonyPatches.cs` — 共 `21` 处方法注入 / `22` 个钩子）**：
+5. **完整 Harmony 补丁清单（`SharedSource/Core/XeHarmonyPatches.cs` — 共 `22` 处方法注入 / `23` 个钩子）**：
 
 | # | 注入目标 | 类型 | 生效端 | 用途说明 |
 |---|---|---|---|---|
@@ -93,6 +93,7 @@
 | 19 | `CharacterInventory.GetQuickUseAction` | Prefix + Postfix | 客户端 | 防止手持 XE 墙面监控屏准备安装时误触发打开编辑界面 |
 | 20 | `Item.TryInteract` | Prefix | 客户端 | 手持连接器/搬迁钳点击世界容器时拦截默认开柜，执行绑定或拆装 |
 | 21 | `Camera.MoveCamera` | Prefix | 客户端 | 支持在终端中按住定位按钮平移镜头聚焦到对应储物柜或设备 |
+| 22 | `GUI.Update` | Postfix | 客户端 | 当帧提交新显示的 XE 页签、抽屉与重建属性栏到 `GUI.updateList`，消除切换 1 帧闪烁 |
 
 ### 独立复核命令
 任何玩家或安全审计者均可直接运行以下命令独立核验上述声明：

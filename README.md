@@ -22,7 +22,7 @@
 - **Unified Host Hardware**: `xe_terminal` combines the network controller, terminal interface, built-in ME drive bay, core tier upgrade slot (`xe_core_module_2` / `xe_core_module_3`), modular expansion slots (`xe_module_wireless_power`, `xe_module_wireless_ap`, `xe_module_wireless_bridge`), and an integrated `mobilebattery` emergency UPS slot into one compact wall unit.
 - **Persistent Header Telemetry**: Live network status (`Online / No Power / No Bandwidth / No Signal / Emergency Cold-Start`), slot & byte capacity bar, **Energy Pool gauge** (charge %, net flow kW, amber reserve floor), and one-click `HUD` editor shortcut.
 - **4 Dedicated Tabs**:
-  1. **Storage**: Virtualized zero-flicker Grid/List view (`XeStorageGridView`), English & PinIn full/initials/polyphone Chinese Pinyin search, AE2-style boolean tag expressions (`&`, `|`, `!`, parentheses) + Ghost Tag Picker, manual item pinning (`*`), direct drag-and-drop, double-click & both-hands deposit, `Shift+Scroll` single-item extraction, and `Shift`-freeze layout.
+  1. **Storage**: Virtualized zero-flicker Grid/List view (`XeStorageGridView`), English & PinIn-style full/initials/polyphone Chinese Pinyin search, boolean tag expressions (`&`, `|`, `!`, parentheses) + Ghost Tag Picker, manual item pinning (`*`), direct drag-and-drop, double-click & both-hands deposit, `Shift+Scroll` single-item extraction, and `Ctrl`-freeze layout.
   2. **Crafting**: Recipe search & queue management for `xe_auto_assembler` and vanilla `Fabricator` / `Deconstructor` bridges, plus automated rules (`MaintainStock`, `AutoRefill`, `AutoDeconstruct`).
   3. **Drives & Containers**: One-click **Link All Containers / Unlink All** for the entire submarine (and docked vessels, skipping crew-locked & turret-ammo cabinets), zero-flicker differential refresh with **server-synced live container contents** (including IO box overflow & nested sub-container preview), Priority, Access Mode (`Read/Write`, `Read-Only`, `Write-Only`), Role (`Storage`, `Auto-Sort`, `Restock`), category quick-tag chips, supply quotas (`From Cab` + `Auto-Craft Missing` + `Evict 0% Empty`), Auto-Zone, full-sub `Import -> Drives`, interactive **Submarine Spatial Radar** minimap with **Hold-to-Pan** camera locate, and Wireless Bridge channel tuning.
   4. **Power & Core**: Dedicated energy & ship power cockpit (detailed below).
@@ -68,7 +68,7 @@ Because Barotrauma C# plugins execute with full .NET runtime capabilities, this 
    - `SharedSource/Storage/XeVaultSerializer.cs` operates purely on in-memory `MemoryStream` + `GZipStream` buffers.
 3. **Zero Native P/Invoke, Unsafe Code, or Process Spawning**: Zero occurrences of `DllImport`, `LibraryImport`, `Marshal`, `unsafe`, `Process.Start`, or shell invocations.
 4. **Zero Personal Identifiers or Telemetry**: No SteamID, IP address, hardware ID, OS username, or analytics collection. `Authority.GetClientKey` uses only Barotrauma's ephemeral per-session `Client.SessionId` integer (`ushort/ulong`) solely to manage UI snapshot subscriptions.
-5. **Complete Harmony Patch Inventory (`SharedSource/Core/XeHarmonyPatches.cs` — `21` patched methods / `22` hooks)**:
+5. **Complete Harmony Patch Inventory (`SharedSource/Core/XeHarmonyPatches.cs` — `22` patched methods / `23` hooks)**:
 
 | # | Target | Type | Scope | Purpose |
 |---|---|---|---|---|
@@ -93,6 +93,7 @@ Because Barotrauma C# plugins execute with full .NET runtime capabilities, this 
 | 19 | `CharacterInventory.GetQuickUseAction` | Prefix + Postfix | Client | Guard quick-use interactions when equipping/attaching XE wall display panels |
 | 20 | `Item.TryInteract` | Prefix | Client | Route `xe_linker` / `xe_relocator` world clicks without opening target cabinets |
 | 21 | `Camera.MoveCamera` | Prefix | Client | Support Hold-to-Pan camera focus onto located cabinets/devices |
+| 22 | `GUI.Update` | Postfix | Client | Commit newly shown XE tabs, drawers, and rebuilt inspectors into `GUI.updateList` before Frame 0 draws (zero-flicker UI) |
 
 ### Independent Verification Commands
 Anyone auditing or building from source can verify these guarantees directly:

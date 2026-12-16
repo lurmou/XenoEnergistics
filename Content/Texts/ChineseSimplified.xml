@@ -239,7 +239,7 @@
   <xe.emitter.mode.exact>输出数量</xe.emitter.mode.exact>
   <xe.emitter.usableonly>仅统计可用</xe.emitter.usableonly>
 
-  <xe.bus.autocraftmissing.tip>AE2 合成卡模式：当补给配额（Supply Quota）所需物品在网内库存不足时，自动向制造台下单生产并补入容器。</xe.bus.autocraftmissing.tip>
+  <xe.bus.autocraftmissing.tip>缺料自动制造：当补给配额（Supply Quota）所需物品在网内库存不足时，自动向制造台下单生产并补入容器。</xe.bus.autocraftmissing.tip>
   <xe.ui.content.all>库存+可造</xe.ui.content.all>
   <xe.ui.content.stored>仅库存</xe.ui.content.stored>
   <xe.ui.content.craftable>仅可造</xe.ui.content.craftable>
