@@ -144,10 +144,19 @@ namespace XenoEnergistics.UI
         private GUIButton? headerAutoZoneBtn;
         private GUIButton? headerUnlinkBtn;
 
-        // Right config card widgets
+        // Right config drawer & details widgets
+        private bool configDrawerExpanded;
+        private GUILayoutGroup? rightColLayout;
+        private GUIFrame? configDrawerFrame;
         private GUITextBlock? emptyPromptLabel;
         private GUILayoutGroup? activeConfigCol;
+        private GUIFrame? configSummaryStrip;
         private GUITextBlock? configSummaryLabel;
+        private GUIButton? configDrawerToggleBtn;
+        private GUIFrame? configEditorHost;
+        private GUIFrame? detailSectionFrame;
+        private GUILayoutGroup? detailSectionCol;
+        private GUIFrame? detailSectionBodyHost;
 
         // Drive editor group
         private GUILayoutGroup? driveConfigGroup;
@@ -411,11 +420,12 @@ namespace XenoEnergistics.UI
 
         private void BuildRightPanel(GUILayoutGroup mainRow)
         {
-            var rightCol = new GUILayoutGroup(new RectTransform(new Vector2(0.625f, 1f), mainRow.RectTransform), isHorizontal: false, Anchor.TopLeft)
+            rightColLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.625f, 1f), mainRow.RectTransform), isHorizontal: false, Anchor.TopLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.014f
             };
+            var rightCol = rightColLayout;
 
             // 1) Top selected entity header bar (0.068f)
             var hdrFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.068f), rightCol.RectTransform), "InnerFrameDark");
@@ -519,62 +529,86 @@ namespace XenoEnergistics.UI
             };
             headerUnlinkBtn.TextBlock.AutoScaleHorizontal = true;
 
-            // 2) Inspector rule configuration card (0.415f)
-            var configFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.415f), rightCol.RectTransform), "InnerFrameDark");
+            // 2) Collapsible inspector rule configuration drawer (default collapsed: 0.072f -> expands to 0.425f)
+            configDrawerFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.072f), rightCol.RectTransform), "InnerFrameDark");
 
             emptyPromptLabel = new GUITextBlock(
-                new RectTransform(new Vector2(0.90f, 0.80f), configFrame.RectTransform, Anchor.Center),
+                new RectTransform(new Vector2(0.94f, 0.84f), configDrawerFrame.RectTransform, Anchor.Center),
                 TextManager.Get("xe.ui.selectbusprompt").Fallback("Select an ME Drive or Linked Container on the left to configure."),
                 DimHintColor,
                 GUIStyle.SmallFont,
                 Alignment.Center,
-                wrap: true)
+                wrap: false)
             {
+                AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
 
-            activeConfigCol = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.93f), configFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopLeft)
+            activeConfigCol = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.82f), configDrawerFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.02f,
                 Visible = false
             };
 
-            var summaryStrip = new GUIFrame(new RectTransform(new Vector2(1f, 0.125f), activeConfigCol.RectTransform), null)
+            configSummaryStrip = new GUIFrame(new RectTransform(new Vector2(1f, 1f), activeConfigCol.RectTransform), null)
             {
                 Color = new Color(14, 24, 28, 190),
                 OutlineColor = new Color(55, 95, 108, 140),
                 CanBeFocused = false
             };
+            var summaryRow = new GUILayoutGroup(new RectTransform(new Vector2(0.98f, 0.90f), configSummaryStrip.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.015f
+            };
             configSummaryLabel = new GUITextBlock(
-                new RectTransform(new Vector2(0.97f, 0.92f), summaryStrip.RectTransform, Anchor.Center),
+                new RectTransform(new Vector2(0.77f, 1f), summaryRow.RectTransform),
                 string.Empty,
                 GUIStyle.TextColorBright,
                 GUIStyle.SmallFont,
                 Alignment.CenterLeft)
             {
+                Padding = new Vector4(4, 0, 4, 0),
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-
-            var editorHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.855f), activeConfigCol.RectTransform), null)
+            configDrawerToggleBtn = new GUIButton(
+                new RectTransform(new Vector2(0.215f, 0.92f), summaryRow.RectTransform),
+                TextManager.Get("xe.net.drawer.expand").Fallback("Rules ▼"),
+                Alignment.Center,
+                "GUIButtonSmallFreeScale")
             {
-                CanBeFocused = false
+                ToolTip = TextManager.Get("xe.net.drawer.tip").Fallback("Expand or collapse priority, access mode, and tag filter rules"),
+                OnClicked = (_, _) =>
+                {
+                    ToggleConfigDrawer();
+                    return true;
+                }
             };
-            BuildDriveEditor(editorHost);
-            BuildBusEditor(editorHost);
-            BuildBridgeEditor(editorHost);
+            configDrawerToggleBtn.TextBlock.Padding = new Vector4(4, 0, 4, 0);
+            configDrawerToggleBtn.TextBlock.AutoScaleHorizontal = true;
 
-            // 3) Bottom detail gauge / live contents card (0.489f)
-            var detailFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.489f), rightCol.RectTransform), "InnerFrameDark");
-            var detailCol = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.94f), detailFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopLeft)
+            configEditorHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.85f), activeConfigCol.RectTransform), null)
+            {
+                CanBeFocused = false,
+                Visible = false,
+                IgnoreLayoutGroups = true
+            };
+            BuildDriveEditor(configEditorHost);
+            BuildBusEditor(configEditorHost);
+            BuildBridgeEditor(configEditorHost);
+
+            // 3) Bottom detail gauge / live contents card (0.832f when drawer collapsed, 0.479f when expanded)
+            detailSectionFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.832f), rightCol.RectTransform), "InnerFrameDark");
+            detailSectionCol = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.95f), detailSectionFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.018f
+                RelativeSpacing = 0.014f
             };
 
             detailsHeaderLabel = new GUITextBlock(
-                new RectTransform(new Vector2(1f, 0.095f), detailCol.RectTransform),
+                new RectTransform(new Vector2(1f, 0.056f), detailSectionCol.RectTransform),
                 TextManager.Get("xe.ui.networkhint").Fallback("Real-Time Storage Details"),
                 HeaderAccentColor,
                 GUIStyle.SmallFont,
@@ -584,7 +618,7 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            var detailBodyHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.885f), detailCol.RectTransform), null)
+            detailSectionBodyHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.926f), detailSectionCol.RectTransform), null)
             {
                 CanBeFocused = false
             };
@@ -592,10 +626,10 @@ namespace XenoEnergistics.UI
             minimapWidget = new XeSubmarineMinimapWidget(terminalId);
             minimapWidget.OnBeaconClicked = entityId => LocateEntityById(entityId);
             minimapWidget.OnRoomClicked = roomName => ApplyRoomFilter(roomName, closePopover: false);
-            minimapWidget.Build(detailBodyHost, 0.48f);
+            minimapWidget.Build(detailSectionBodyHost, 0.48f);
             minimapWidget.Visible = false;
 
-            var detailListHost = new GUIFrame(new RectTransform(Vector2.One, detailBodyHost.RectTransform, Anchor.BottomCenter), null)
+            var detailListHost = new GUIFrame(new RectTransform(Vector2.One, detailSectionBodyHost.RectTransform, Anchor.BottomCenter), null)
             {
                 Color = new Color(10, 16, 20, 160),
                 CanBeFocused = false
@@ -1191,7 +1225,7 @@ namespace XenoEnergistics.UI
                 }
             }
 
-            if (XeDragDropBridge.IsDraggingValidItem)
+            if (XeDragDropBridge.IsDraggingValidItem && configDrawerExpanded && configEditorHost != null && configEditorHost.Visible)
             {
                 if (selectedKind == SourceKind.Drive && driveGhostZone != null && driveGhostZone.Visible && driveGhostZone.Rect.Width > 0)
                 {
@@ -1739,7 +1773,7 @@ namespace XenoEnergistics.UI
             {
                 sourceListBox.Select(toSelect, GUIListBox.Force.Yes);
             }
-            sourceListBox.UpdateScrollBarSize();
+            XeUiChromeHelper.FlushLayout(sourceListBox);
             sourceListBox.BarScroll = prevScroll;
         }
 
@@ -2309,7 +2343,72 @@ namespace XenoEnergistics.UI
             if (headerUnlinkBtn != null) { headerUnlinkBtn.Visible = selectedKind == SourceKind.Bus; }
 
             SyncHeaderActionsLayout(canLocate);
+            SyncConfigDrawerLayout();
             SyncBottomDetailsLayout();
+        }
+
+        private void ToggleConfigDrawer()
+        {
+            configDrawerExpanded = !configDrawerExpanded;
+            SyncConfigDrawerLayout();
+            lastDetailsSignature = string.Empty;
+            RebuildDetailsPane(force: true);
+        }
+
+        private void SyncConfigDrawerLayout()
+        {
+            bool canEditRules = selectedKind == SourceKind.Drive ||
+                                selectedKind == SourceKind.Bus ||
+                                selectedKind == SourceKind.WirelessBridge;
+            bool expanded = canEditRules && configDrawerExpanded;
+
+            if (configDrawerToggleBtn != null)
+            {
+                configDrawerToggleBtn.Visible = canEditRules;
+                configDrawerToggleBtn.IgnoreLayoutGroups = !canEditRules;
+                configDrawerToggleBtn.Selected = expanded;
+                configDrawerToggleBtn.Text = expanded
+                    ? TextManager.Get("xe.net.drawer.collapse").Fallback("Hide ▲")
+                    : TextManager.Get("xe.net.drawer.expand").Fallback("Rules ▼");
+                Color btnClr = expanded ? HeaderAccentColor : GUIStyle.TextColorNormal;
+                configDrawerToggleBtn.TextColor = btnClr;
+                configDrawerToggleBtn.TextBlock.OverrideTextColor(btnClr);
+            }
+            if (configSummaryLabel != null)
+            {
+                configSummaryLabel.RectTransform.RelativeSize = new Vector2(canEditRules ? 0.77f : 1f, 1f);
+            }
+            if (configDrawerFrame != null)
+            {
+                configDrawerFrame.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.425f : 0.072f);
+            }
+            if (activeConfigCol != null)
+            {
+                activeConfigCol.RectTransform.RelativeSize = expanded ? new Vector2(0.96f, 0.93f) : new Vector2(0.96f, 0.80f);
+            }
+            if (configSummaryStrip != null)
+            {
+                configSummaryStrip.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.13f : 1f);
+            }
+            if (configEditorHost != null)
+            {
+                configEditorHost.Visible = expanded;
+                configEditorHost.IgnoreLayoutGroups = !expanded;
+            }
+            if (detailSectionFrame != null)
+            {
+                detailSectionFrame.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.479f : 0.832f);
+            }
+            if (detailsHeaderLabel != null)
+            {
+                detailsHeaderLabel.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.095f : 0.056f);
+            }
+            if (detailSectionBodyHost != null)
+            {
+                detailSectionBodyHost.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.885f : 0.926f);
+            }
+
+            XeUiChromeHelper.FlushLayout(rightColLayout);
         }
 
         private void SyncHeaderActionsLayout(bool canLocate)
@@ -2365,7 +2464,12 @@ namespace XenoEnergistics.UI
                 host.RectTransform.RelativeSize = showMinimap
                     ? new Vector2(1f, 0.50f)
                     : Vector2.One;
-                host.RectTransform.RecalculateChildren(true);
+                XeUiChromeHelper.FlushLayout(detailSectionFrame);
+                if (force)
+                {
+                    lastDetailsSignature = string.Empty;
+                    RebuildDetailsPane(force: true);
+                }
             }
         }
 
@@ -2918,14 +3022,14 @@ namespace XenoEnergistics.UI
                 };
             }
 
-            detailsListBox.UpdateScrollBarSize();
+            XeUiChromeHelper.FlushLayout(detailsListBox);
             detailsListBox.BarScroll = prevScroll;
         }
 
         private void AddStorageCellGaugeRow(int slotNum, string cellName, ItemPrefab? prefab, XeNetCellSummary sum, int width)
         {
             if (detailsListBox == null) { return; }
-            var card = new GUIFrame(new RectTransform(new Point(width, 46), detailsListBox.Content.RectTransform), "ListBoxElement")
+            var card = new GUIFrame(new RectTransform(new Point(width, 46), detailsListBox.Content.RectTransform) { MinSize = new Point(0, 46), MaxSize = new Point(int.MaxValue, 46) }, "ListBoxElement")
             {
                 CanBeFocused = false
             };
@@ -3014,7 +3118,7 @@ namespace XenoEnergistics.UI
         private void AddEnergyCellGaugeRow(int slotNum, string cellName, ItemPrefab? prefab, float chargeRatio, float storedWMin, float capWMin, int width)
         {
             if (detailsListBox == null) { return; }
-            var card = new GUIFrame(new RectTransform(new Point(width, 46), detailsListBox.Content.RectTransform), "ListBoxElement")
+            var card = new GUIFrame(new RectTransform(new Point(width, 46), detailsListBox.Content.RectTransform) { MinSize = new Point(0, 46), MaxSize = new Point(int.MaxValue, 46) }, "ListBoxElement")
             {
                 CanBeFocused = false
             };
@@ -3162,7 +3266,7 @@ namespace XenoEnergistics.UI
                 {
                     CanBeFocused = false
                 };
-                detailsListBox.UpdateScrollBarSize();
+                XeUiChromeHelper.FlushLayout(detailsListBox);
                 detailsListBox.BarScroll = 0f;
                 return;
             }
@@ -3178,7 +3282,7 @@ namespace XenoEnergistics.UI
                 {
                     CanBeFocused = false
                 };
-                detailsListBox.UpdateScrollBarSize();
+                XeUiChromeHelper.FlushLayout(detailsListBox);
                 detailsListBox.BarScroll = 0f;
                 return;
             }
@@ -3276,7 +3380,7 @@ namespace XenoEnergistics.UI
                 };
             }
 
-            detailsListBox.UpdateScrollBarSize();
+            XeUiChromeHelper.FlushLayout(detailsListBox);
             detailsListBox.BarScroll = prevScroll;
         }
 
@@ -3393,7 +3497,7 @@ namespace XenoEnergistics.UI
                 XeCabinetLocatorOverlay.AttachHoldPan(locBtn, () => cabId, () => label);
             }
 
-            detailsListBox.UpdateScrollBarSize();
+            XeUiChromeHelper.FlushLayout(detailsListBox);
             detailsListBox.BarScroll = prevScroll;
         }
 

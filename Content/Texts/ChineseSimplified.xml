@@ -274,7 +274,7 @@
   <xe.msg.nodrives>当前网络没有可用的可写 ME 驱动器或存储元件</xe.msg.nodrives>
   <xe.hotkey.nowireless>背包或身上未携带 XE 无线终端（按 V 快速开启）</xe.hotkey.nowireless>
 
-  <xe.ui.freezelayout.tip>锁定存储网格排布，存取物品时图标位置不再跳动（也可按住 Shift 临时锁定）</xe.ui.freezelayout.tip>
+  <xe.ui.freezelayout.tip>锁定存储网格排布，存取物品时图标位置不再跳动（也可按住 Ctrl 临时锁定）</xe.ui.freezelayout.tip>
   <xe.craft.deconstructnote>自动拆解：将网内选定物品送入分解机回收原料</xe.craft.deconstructnote>
   <xe.craft.autorulenote>自动维护：按目标水位维持库存或拆解超额物资</xe.craft.autorulenote>
 
@@ -736,4 +736,7 @@
   <xe.vanilladisplay.preview.none>选择物品后预览实机显示效果</xe.vanilladisplay.preview.none>
   <xe.display.faults.min>最低</xe.display.faults.min>
   <xe.perm.crew.empty>当前无在舰船员</xe.perm.crew.empty>
+  <xe.net.drawer.expand>配置规则 ▼</xe.net.drawer.expand>
+  <xe.net.drawer.collapse>收起规则 ▲</xe.net.drawer.collapse>
+  <xe.net.drawer.tip>展开或收起优先级、读写权限与标签过滤规则</xe.net.drawer.tip>
 </infotexts>

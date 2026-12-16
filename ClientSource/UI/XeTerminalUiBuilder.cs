@@ -184,6 +184,40 @@ namespace XenoEnergistics.UI
 
             return rowFrame;
         }
+
+        /// <summary>
+        /// Synchronously runs two layout passes (RectTransform + nested GUILayoutGroup + GUIListBox)
+        /// immediately after rebuilding dynamic list rows so GUIImage scaleToFit and text bounds
+        /// are finalized before Frame 0 draws (eliminates the 1-frame blank-icon flicker on clicks).
+        /// </summary>
+        public static void FlushLayout(GUIComponent? root)
+        {
+            if (root == null) { return; }
+            FlushLayoutPass(root);
+            FlushLayoutPass(root);
+        }
+
+        private static void FlushLayoutPass(GUIComponent comp)
+        {
+            comp.RectTransform.RecalculateChildren(true);
+            if (comp is GUIListBox lb)
+            {
+                lb.RecalculateChildren();
+                lb.UpdateScrollBarSize();
+            }
+            else if (comp is GUILayoutGroup lg)
+            {
+                lg.Recalculate();
+            }
+
+            foreach (var child in comp.Children)
+            {
+                if (child != null)
+                {
+                    FlushLayoutPass(child);
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -761,16 +795,19 @@ namespace XenoEnergistics.UI
             {
                 XeDragDropBridge.Clear();
                 craftingTab.OnTabActivated();
+                XeUiChromeHelper.FlushLayout(craftingTabRoot);
             }
             else if (tab == TerminalTab.Network)
             {
                 XeDragDropBridge.Clear();
                 networkManagerTab.OnTabActivated();
+                XeUiChromeHelper.FlushLayout(networkTabRoot);
             }
             else if (tab == TerminalTab.PowerCore)
             {
                 XeDragDropBridge.Clear();
                 powerCoreTab.OnTabActivated();
+                XeUiChromeHelper.FlushLayout(powerCoreTabRoot);
             }
 
             RefreshFeedbackBanner();
@@ -861,7 +898,7 @@ namespace XenoEnergistics.UI
             }
 
             bool isFrozen = viewModel.ActiveTab == TerminalTab.Storage &&
-                            (viewModel.IsLayoutFrozen || PlayerInput.IsShiftDown()) &&
+                            (viewModel.IsLayoutFrozen || PlayerInput.IsCtrlDown()) &&
                             filteredGridItems.Count > 0;
             if (wasShiftFrozen && !isFrozen)
             {

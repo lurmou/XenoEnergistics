@@ -621,6 +621,7 @@ namespace XenoEnergistics.UI
                     CanBeFocused = false
                 };
             }
+            XeUiChromeHelper.FlushLayout(_cloneList);
         }
 
         private void ApplyClonedDirectoryEntry(XeDisplayDirectoryEntry entry)
@@ -1807,6 +1808,7 @@ namespace XenoEnergistics.UI
                     break;
                 }
             }
+            XeUiChromeHelper.FlushLayout(_inspectorHost);
         }
 
         private void BuildScreenMergeInspector()

@@ -228,6 +228,7 @@ namespace XenoEnergistics.UI
                     CanBeFocused = false
                 };
             }
+            XeUiChromeHelper.FlushLayout(_cloneList);
         }
 
         private static void BuildFrame()

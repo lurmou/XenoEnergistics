@@ -1546,6 +1546,7 @@ namespace XenoEnergistics.UI
                 };
                 cTick.TextBlock.AutoScaleHorizontal = true;
             }
+            XeUiChromeHelper.FlushLayout(crewListBox);
         }
 
         private void SyncPermissionPickerButtons(bool skipTextbox = false)
@@ -1802,6 +1803,7 @@ namespace XenoEnergistics.UI
                 };
             }
 
+            XeUiChromeHelper.FlushLayout(deviceListBox);
             deviceListBox.BarScroll = prevScroll;
         }
 

@@ -33,17 +33,23 @@
     </XeTerminalComponent>
     <ItemContainer capacity="6" maxstacksize="1" slotsperrow="2" canbeselected="true" hideitems="true" drawinventory="true" msg="ItemMsgInteractSelect" uilabel="XeHostBay">
       <GuiFrame relativesize="0.14,0.68" minsize="178,460" anchor="CenterRight" relativeoffset="0.015,-0.03" style="ItemUI" />
+      <SlotIcon slotindex="0" texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="4,432,64,64" origin="0.5,0.5" />
+      <SlotIcon slotindex="1" texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="4,432,64,64" origin="0.5,0.5" />
+      <SlotIcon slotindex="2" texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="4,432,64,64" origin="0.5,0.5" />
+      <SlotIcon slotindex="3" texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="4,432,64,64" origin="0.5,0.5" />
+      <SlotIcon slotindex="4" texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="4,432,64,64" origin="0.5,0.5" />
+      <SlotIcon slotindex="5" texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="4,432,64,64" origin="0.5,0.5" />
       <Containable items="xe_storage_cell,xe_energy_cell" />
       <SubContainer capacity="1" maxstacksize="1">
-        <SlotIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,388,63,57" origin="0.5,0.5" />
+        <SlotIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="72,432,64,64" origin="0.5,0.5" />
         <Containable items="xe_core_module" />
       </SubContainer>
       <SubContainer capacity="3" maxstacksize="1">
-        <SlotIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="512,900,63,54" origin="0.5,0.5" />
+        <SlotIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="140,432,64,64" origin="0.5,0.5" />
         <Containable items="xe_expansion_module" />
       </SubContainer>
       <SubContainer capacity="1" maxstacksize="1">
-        <SlotIcon texture="Content/UI/StatusMonitorUI.png" sourcerect="64,448,64,64" origin="0.5,0.5" />
+        <SlotIcon texture="Content/UI/StatusMonitorUI.png" sourcerect="128,448,64,64" origin="0.5,0.5" />
         <Containable items="mobilebattery" />
       </SubContainer>
     </ItemContainer>
@@ -170,6 +176,8 @@
     <ItemContainer capacity="10" slotsperrow="2" canbeselected="true" hideitems="true" msg="ItemMsgInteractSelect">
 
       <GuiFrame relativesize="0.22,0.38" minsize="240,340" anchor="Center" style="ItemUI" />
+
+      <SlotIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="4,432,64,64" origin="0.5,0.5" />
 
       <Containable items="xe_storage_cell" />
 

@@ -429,7 +429,7 @@ namespace XenoEnergistics.UI
                 DrawList(spriteBatch, rect);
             }
 
-            if (items.Count > 0 && (viewModel.IsLayoutFrozen || PlayerInput.IsShiftDown()))
+            if (items.Count > 0 && (viewModel.IsLayoutFrozen || PlayerInput.IsCtrlDown()))
             {
                 string lockText = TextManager.Get("xe.ui.shiftlocked").Fallback("LAYOUT LOCKED").Value;
                 Vector2 lockSize = GUIStyle.SmallFont.MeasureString(lockText);

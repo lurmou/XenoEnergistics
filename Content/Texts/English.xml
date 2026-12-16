@@ -274,7 +274,7 @@
   <xe.msg.nodrives>No writable ME Drive with inserted storage cells is online</xe.msg.nodrives>
   <xe.hotkey.nowireless>Carry an XE Wireless Terminal in your inventory to open with V</xe.hotkey.nowireless>
 
-  <xe.ui.freezelayout.tip>Lock grid item positions while extracting or depositing (hold Shift to lock temporarily)</xe.ui.freezelayout.tip>
+  <xe.ui.freezelayout.tip>Lock grid item positions while extracting or depositing (hold Ctrl to lock temporarily)</xe.ui.freezelayout.tip>
   <xe.craft.deconstructnote>Auto-deconstruct: sends selected items to deconstructors for raw materials</xe.craft.deconstructnote>
   <xe.craft.autorulenote>Auto-rules: maintains target stock levels or recycles surplus items</xe.craft.autorulenote>
 
@@ -737,4 +737,7 @@
   <xe.vanilladisplay.preview.none>Select an item to preview display readout</xe.vanilladisplay.preview.none>
   <xe.display.faults.min>MIN</xe.display.faults.min>
   <xe.perm.crew.empty>No active crew aboard</xe.perm.crew.empty>
+  <xe.net.drawer.expand>Edit Rules</xe.net.drawer.expand>
+  <xe.net.drawer.collapse>Hide Rules</xe.net.drawer.collapse>
+  <xe.net.drawer.tip>Expand or collapse priority, access mode, and tag filter rules</xe.net.drawer.tip>
 </infotexts>

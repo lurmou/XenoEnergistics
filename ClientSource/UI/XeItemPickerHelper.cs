@@ -294,6 +294,7 @@ namespace XenoEnergistics.UI
                     CanBeFocused = false
                 };
             }
+            XeUiChromeHelper.FlushLayout(_resultsList);
         }
 
         private void AddRow(string displayName, string rightText, string itemId, bool isStock, int rowWidth, int rowH)

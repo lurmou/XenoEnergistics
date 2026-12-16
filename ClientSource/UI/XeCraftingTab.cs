@@ -1245,6 +1245,7 @@ namespace XenoEnergistics.UI
                 }
             }
 
+            XeUiChromeHelper.FlushLayout(catalogListBox);
             catalogListBox.BarScroll = prevScroll;
         }
 
@@ -1634,7 +1635,7 @@ namespace XenoEnergistics.UI
                 }
             }
 
-            detailListBox.UpdateScrollBarSize();
+            XeUiChromeHelper.FlushLayout(detailListBox);
             detailListBox.BarScroll = prevScroll;
         }
 
@@ -1944,6 +1945,7 @@ namespace XenoEnergistics.UI
                             machineRowCache.Add((m.EntityId, rowFrame, lamp, titleTb, statusTb));
                         }
                     }
+                    XeUiChromeHelper.FlushLayout(machineListBox);
                     machineListBox.BarScroll = prevScroll;
                 }
             }
@@ -2100,6 +2102,7 @@ namespace XenoEnergistics.UI
                             jobRowCache.Add((titleTb, statusTb, bar, pctTb));
                         }
                     }
+                    XeUiChromeHelper.FlushLayout(jobListBox);
                     jobListBox.BarScroll = prevScroll;
                 }
             }
