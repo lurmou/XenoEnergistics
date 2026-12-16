@@ -21,6 +21,8 @@ namespace XenoEnergistics.Storage
     public static class XeVaultSerializer
     {
         private const int MaxContainerNestingDepth = 2;
+        private const int MaxDecompressedXmlBytes = 4 * 1024 * 1024;
+        private const int MaxRestoreRecursionDepth = MaxContainerNestingDepth + 2;
 
         private static readonly Identifier CellTag = new("xe_storage_cell");
         private static readonly Identifier ArtifactTag = new("alienartifact");
@@ -232,11 +234,12 @@ namespace XenoEnergistics.Storage
             if (string.IsNullOrWhiteSpace(xml)) { return null; }
 
             var rootNode = XElement.Parse(xml, LoadOptions.None);
-            return RestoreNode(rootNode, targetSubmarine, fallbackWorldPos);
+            return RestoreNode(rootNode, targetSubmarine, fallbackWorldPos, depth: 0);
         }
 
-        private static Item? RestoreNode(XElement vaultNode, Submarine? targetSubmarine, Vector2 fallbackWorldPos)
+        private static Item? RestoreNode(XElement vaultNode, Submarine? targetSubmarine, Vector2 fallbackWorldPos, int depth)
         {
+            if (depth > MaxRestoreRecursionDepth) { return null; }
             var itemEl = vaultNode.Element("Item");
             if (itemEl == null) { return null; }
 
@@ -264,7 +267,7 @@ namespace XenoEnergistics.Storage
                 if (childVault == null) { continue; }
 
                 int slot = subWrapper.GetAttributeInt("slot", -1);
-                Item? childItem = RestoreNode(childVault, targetSubmarine, fallbackWorldPos);
+                Item? childItem = RestoreNode(childVault, targetSubmarine, fallbackWorldPos, depth + 1);
                 if (childItem == null || childItem.Removed) { continue; }
 
                 if (targetOwnInv != null)
@@ -318,7 +321,18 @@ namespace XenoEnergistics.Storage
             using var inMs = new MemoryStream(compressed);
             using var gzip = new GZipStream(inMs, CompressionMode.Decompress);
             using var outMs = new MemoryStream();
-            gzip.CopyTo(outMs);
+            byte[] buffer = new byte[8192];
+            int totalRead = 0;
+            int read;
+            while ((read = gzip.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                totalRead += read;
+                if (totalRead > MaxDecompressedXmlBytes)
+                {
+                    throw new InvalidDataException($"Vault payload exceeds maximum allowed size of {MaxDecompressedXmlBytes} bytes.");
+                }
+                outMs.Write(buffer, 0, read);
+            }
             return Encoding.UTF8.GetString(outMs.ToArray());
         }
     }
