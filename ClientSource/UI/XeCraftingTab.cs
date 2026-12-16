@@ -571,16 +571,7 @@ namespace XenoEnergistics.UI
 
             detailListBox = new GUIListBox(new RectTransform(new Vector2(1f, 0.720f), topLayout.RectTransform), isHorizontal: false)
             {
-                Spacing = 3,
-                OnSelected = (_, userData) =>
-                {
-                    if (userData is Identifier jumpId && !jumpId.IsEmpty)
-                    {
-                        JumpToCraftRecipe(jumpId);
-                        return true;
-                    }
-                    return false;
-                }
+                Spacing = 5
             };
 
             var qtyHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.080f), topLayout.RectTransform), style: null);
@@ -1475,7 +1466,8 @@ namespace XenoEnergistics.UI
             if (detailListBox == null || selectedTitleLabel == null) { return; }
 
             bool autoRefillEnabled = currentState?.AutoRefillEmptyEnabled ?? true;
-            string sig = $"{(int)mode}:{selectedRecipeHash}:{selectedDeconstructKey.Identifier}:{selectedDeconstructKey.Quality}:{selectedRuleId}:{orderQuantity}:{lastCatalogViewVersion}:{conditionStockVersion}:{supportedMachineIds.Count}:{autoRefillEnabled}:{ComputeAutoRulesSignature(currentState?.AutoRules)}:{ComputeDeficitSignature(currentState?.DeficitSummary)}";
+            int detailContentW = Math.Max(180, detailListBox.Content.Rect.Width - 2);
+            string sig = $"{(int)mode}:{selectedRecipeHash}:{selectedDeconstructKey.Identifier}:{selectedDeconstructKey.Quality}:{selectedRuleId}:{orderQuantity}:{lastCatalogViewVersion}:{conditionStockVersion}:{supportedMachineIds.Count}:{autoRefillEnabled}:{detailContentW}:{ComputeAutoRulesSignature(currentState?.AutoRules)}:{ComputeDeficitSignature(currentState?.DeficitSummary)}";
             if (!force && string.Equals(sig, lastDetailSig, StringComparison.Ordinal))
             {
                 return;
@@ -1550,15 +1542,30 @@ namespace XenoEnergistics.UI
                             Identifier.Empty,
                             TextManager.Get("xe.craft.substeps").Fallback("Auto Sub-Crafting Steps:"),
                             Color.Cyan));
+                        var mergedStepOrder = new List<Identifier>(plan.Steps.Count - 1);
+                        var mergedStepQty = new Dictionary<Identifier, int>(plan.Steps.Count - 1);
                         for (int i = 0; i < plan.Steps.Count - 1; i++)
                         {
                             var st = plan.Steps[i];
+                            if (mergedStepQty.TryGetValue(st.TargetIdentifier, out int prevQty))
+                            {
+                                mergedStepQty[st.TargetIdentifier] = prevQty + st.TotalOutputAmount;
+                            }
+                            else
+                            {
+                                mergedStepOrder.Add(st.TargetIdentifier);
+                                mergedStepQty[st.TargetIdentifier] = st.TotalOutputAmount;
+                            }
+                        }
+                        for (int i = 0; i < mergedStepOrder.Count; i++)
+                        {
+                            var stepId = mergedStepOrder[i];
                             desiredRows.Add(new DetailRowSpec(
                                 DetailRowKind.ItemCard,
-                                st.TargetIdentifier,
-                                viewModel.GetLocalizedName(st.TargetIdentifier),
+                                stepId,
+                                viewModel.GetLocalizedName(stepId),
                                 Color.LightCyan,
-                                $"×{st.TotalOutputAmount}",
+                                $"×{mergedStepQty[stepId]}",
                                 Color.Cyan,
                                 jumpToRecipe: true));
                         }
@@ -1621,16 +1628,31 @@ namespace XenoEnergistics.UI
                         Identifier.Empty,
                         TextManager.Get("xe.craft.outputs").Fallback("Deconstruction Outputs:"),
                         new Color(135, 220, 235)));
+                    int deconBatch = Math.Clamp(orderQuantity, 1, Math.Max(1, stockCount));
+                    var mergedOutOrder = new List<Identifier>();
+                    var mergedOutQty = new Dictionary<Identifier, int>();
                     foreach (var outItem in prefab.DeconstructItems)
                     {
-                        string outName = viewModel.GetLocalizedName(outItem.ItemIdentifier);
-                        int totalOut = outItem.Amount * Math.Clamp(orderQuantity, 1, Math.Max(1, stockCount));
+                        int addOut = outItem.Amount * deconBatch;
+                        if (mergedOutQty.TryGetValue(outItem.ItemIdentifier, out int prevOut))
+                        {
+                            mergedOutQty[outItem.ItemIdentifier] = prevOut + addOut;
+                        }
+                        else
+                        {
+                            mergedOutOrder.Add(outItem.ItemIdentifier);
+                            mergedOutQty[outItem.ItemIdentifier] = addOut;
+                        }
+                    }
+                    for (int i = 0; i < mergedOutOrder.Count; i++)
+                    {
+                        var outId = mergedOutOrder[i];
                         desiredRows.Add(new DetailRowSpec(
                             DetailRowKind.ItemCard,
-                            outItem.ItemIdentifier,
-                            outName,
+                            outId,
+                            viewModel.GetLocalizedName(outId),
                             GUIStyle.TextColorBright,
-                            $"×{totalOut}",
+                            $"×{mergedOutQty[outId]}",
                             Color.LightCyan));
                     }
 
@@ -1791,25 +1813,38 @@ namespace XenoEnergistics.UI
 
             float prevScroll = detailListBox.BarScroll;
             detailListBox.ClearChildren();
-            int rowW = Math.Max(140, detailListBox.Content.Rect.Width - 6);
+            int rowW = detailContentW;
             int headerH = Math.Max(20, GUI.IntScale(22f));
-            int cardH = Math.Max(28, GUI.IntScale(30f));
+            int tileH = Math.Max(42, GUI.IntScale(44f));
             int textH = Math.Max(22, GUI.IntScale(24f));
+            int cols = rowW >= 580 ? 3 : 2;
 
-            for (int i = 0; i < desiredRows.Count; i++)
+            for (int i = 0; i < desiredRows.Count; )
             {
                 var r = desiredRows[i];
-                switch (r.Kind)
+                if (r.Kind == DetailRowKind.ItemCard)
                 {
-                    case DetailRowKind.SectionHeader:
-                        AddDetailSectionHeader(rowW, headerH, r.LeftText, r.LeftColor);
-                        break;
-                    case DetailRowKind.ItemCard:
-                        AddDetailItemCard(rowW, cardH, r);
-                        break;
-                    default:
-                        AddDetailTextLine(rowW, textH, r.LeftText, r.LeftColor);
-                        break;
+                    int groupEnd = i + 1;
+                    while (groupEnd < desiredRows.Count && desiredRows[groupEnd].Kind == DetailRowKind.ItemCard)
+                    {
+                        groupEnd++;
+                    }
+                    for (int rowStart = i; rowStart < groupEnd; rowStart += cols)
+                    {
+                        int count = Math.Min(cols, groupEnd - rowStart);
+                        AddDetailItemCardRow(rowW, tileH, cols, desiredRows, rowStart, count);
+                    }
+                    i = groupEnd;
+                }
+                else if (r.Kind == DetailRowKind.SectionHeader)
+                {
+                    AddDetailSectionHeader(rowW, headerH, r.LeftText, r.LeftColor);
+                    i++;
+                }
+                else
+                {
+                    AddDetailTextLine(rowW, textH, r.LeftText, r.LeftColor);
+                    i++;
                 }
             }
 
@@ -1898,53 +1933,105 @@ namespace XenoEnergistics.UI
             };
         }
 
-        private void AddDetailItemCard(int width, int height, DetailRowSpec spec)
+        private void AddDetailItemCardRow(
+            int rowW,
+            int tileH,
+            int cols,
+            List<DetailRowSpec> specs,
+            int startIdx,
+            int count)
         {
-            var rowFrame = new GUIFrame(new RectTransform(new Point(width, height), detailListBox!.Content.RectTransform), "ListBoxElement")
+            int gap = Math.Max(4, GUI.IntScale(5f));
+            int tileW = Math.Max(100, (rowW - gap * (cols - 1)) / cols);
+
+            var rowHost = new GUIFrame(new RectTransform(new Point(rowW, tileH), detailListBox!.Content.RectTransform), style: null)
             {
-                Color = new Color(210, 235, 240, 118),
-                CanBeFocused = spec.JumpToRecipe,
-                UserData = spec.JumpToRecipe ? spec.ItemId : null
-            };
-            var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.86f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
-            {
-                Stretch = true,
-                RelativeSpacing = 0.018f,
-                CanBeFocused = false
+                CanBeFocused = false,
+                UserData = null
             };
 
-            ItemPrefab? prefab = !spec.ItemId.IsEmpty && ItemPrefab.Prefabs.TryGet(spec.ItemId, out var p) ? p : null;
-            var sprite = prefab?.InventoryIcon ?? prefab?.Sprite;
-            if (sprite != null)
+            for (int c = 0; c < count; c++)
             {
-                new GUIImage(new RectTransform(new Vector2(0.085f, 0.92f), rowLayout.RectTransform, Anchor.CenterLeft), sprite, scaleToFit: true)
+                var spec = specs[startIdx + c];
+                var tileRect = new RectTransform(new Point(tileW, tileH), rowHost.RectTransform, Anchor.TopLeft)
                 {
-                    Color = prefab!.InventoryIcon != null ? prefab.InventoryIconColor : prefab.SpriteColor,
+                    AbsoluteOffset = new Point(c * (tileW + gap), 0)
+                };
+
+                string tipText = string.IsNullOrEmpty(spec.RightText)
+                    ? spec.LeftText.Value
+                    : $"{spec.LeftText.Value} ({spec.RightText})";
+
+                GUIComponent tile;
+                if (spec.JumpToRecipe && !spec.ItemId.IsEmpty)
+                {
+                    Identifier capturedId = spec.ItemId;
+                    tile = new GUIButton(tileRect, string.Empty, Alignment.Center, "ListBoxElement")
+                    {
+                        Color = new Color(210, 235, 240, 128),
+                        HoverColor = new Color(120, 200, 220, 195),
+                        PressedColor = new Color(85, 165, 185, 225),
+                        ToolTip = tipText,
+                        OnClicked = (_, _) =>
+                        {
+                            JumpToCraftRecipe(capturedId);
+                            return true;
+                        }
+                    };
+                }
+                else
+                {
+                    var staticColor = new Color(210, 235, 240, 108);
+                    tile = new GUIFrame(tileRect, "ListBoxElement")
+                    {
+                        Color = staticColor,
+                        HoverColor = staticColor,
+                        SelectedColor = staticColor,
+                        CanBeFocused = true,
+                        ToolTip = tipText,
+                        UserData = null
+                    };
+                }
+
+                var inner = new GUILayoutGroup(new RectTransform(new Vector2(0.92f, 0.82f), tile.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
+                {
+                    Stretch = true,
+                    RelativeSpacing = 0.045f,
+                    CanBeFocused = false
+                };
+
+                ItemPrefab? prefab = !spec.ItemId.IsEmpty && ItemPrefab.Prefabs.TryGet(spec.ItemId, out var p) ? p : null;
+                var sprite = prefab?.InventoryIcon ?? prefab?.Sprite;
+                if (sprite != null)
+                {
+                    new GUIImage(new RectTransform(new Vector2(0.88f, 0.88f), inner.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), sprite, scaleToFit: true)
+                    {
+                        Color = prefab!.InventoryIcon != null ? prefab.InventoryIconColor : prefab.SpriteColor,
+                        CanBeFocused = false
+                    };
+                }
+
+                var textStack = new GUILayoutGroup(new RectTransform(new Vector2(sprite != null ? 0.76f : 1f, 1f), inner.RectTransform), isHorizontal: false, Anchor.TopLeft)
+                {
+                    Stretch = true,
+                    RelativeSpacing = 0.04f,
+                    CanBeFocused = false
+                };
+
+                new GUITextBlock(new RectTransform(new Vector2(1f, 0.54f), textStack.RectTransform), spec.LeftText, spec.LeftColor, GUIStyle.SmallFont, Alignment.CenterLeft)
+                {
+                    Padding = Vector4.Zero,
+                    AutoScaleHorizontal = true,
+                    CanBeFocused = false
+                };
+
+                new GUITextBlock(new RectTransform(new Vector2(1f, 0.42f), textStack.RectTransform), spec.RightText, spec.RightColor, GUIStyle.SmallFont, Alignment.CenterLeft)
+                {
+                    Padding = Vector4.Zero,
+                    AutoScaleHorizontal = true,
                     CanBeFocused = false
                 };
             }
-            else
-            {
-                new GUIFrame(new RectTransform(new Vector2(0.085f, 0.92f), rowLayout.RectTransform, Anchor.CenterLeft), null)
-                {
-                    Color = Color.Transparent,
-                    CanBeFocused = false
-                };
-            }
-
-            new GUITextBlock(new RectTransform(new Vector2(0.625f, 1f), rowLayout.RectTransform), spec.LeftText, spec.LeftColor, GUIStyle.SmallFont, Alignment.CenterLeft)
-            {
-                Padding = Vector4.Zero,
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
-            };
-
-            new GUITextBlock(new RectTransform(new Vector2(0.25f, 1f), rowLayout.RectTransform), spec.RightText, spec.RightColor, GUIStyle.SmallFont, Alignment.CenterRight)
-            {
-                Padding = Vector4.Zero,
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
-            };
         }
 
         private GUITextBlock AddDetailTextLine(int width, int height, LocalizedString text, Color color)
