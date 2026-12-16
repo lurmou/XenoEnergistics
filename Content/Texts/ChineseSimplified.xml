@@ -586,6 +586,14 @@
   <xe.craft.allmachines>全部机器 (%1)</xe.craft.allmachines>
   <xe.craft.queueheader.filtered>任务进度 · %1 (%2)</xe.craft.queueheader.filtered>
   <xe.craft.nomachinejobs>该机器当前无关联任务</xe.craft.nomachinejobs>
+  <xe.craft.monitor.btn>队列 (%1)</xe.craft.monitor.btn>
+  <xe.craft.monitor.title>生产监控 · 在线机器 %1 · 运行中任务 %2</xe.craft.monitor.title>
+  <xe.craft.monitor.back>返回制造</xe.craft.monitor.back>
+  <xe.craft.monitor.strip.idle>在线机器 %1 · 无运行任务</xe.craft.monitor.strip.idle>
+  <xe.craft.monitor.strip.nomachines>未连接在线生产设备</xe.craft.monitor.strip.nomachines>
+  <xe.craft.monitor.strip.tipheader>在线机器: %1（运转 %2 / 空闲 %3）</xe.craft.monitor.strip.tipheader>
+  <xe.craft.monitor.strip.tiphint>点击打开完整生产监控</xe.craft.monitor.strip.tiphint>
+  <xe.craft.monitor.strip.tipmore>... 另有 %1 项任务</xe.craft.monitor.strip.tipmore>
   <xe.cell.tooltip.empty>空盘</xe.cell.tooltip.empty>
   <xe.cell.tooltip.capacity>已存: 0/%1 种 · 0/%2 B</xe.cell.tooltip.capacity>
   <xe.cell.tooltip.badge>%1 种 · %2/%3B</xe.cell.tooltip.badge>

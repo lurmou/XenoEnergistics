@@ -587,6 +587,14 @@
   <xe.craft.allmachines>All Machines (%1)</xe.craft.allmachines>
   <xe.craft.queueheader.filtered>Progress · %1 (%2)</xe.craft.queueheader.filtered>
   <xe.craft.nomachinejobs>No active jobs on this machine</xe.craft.nomachinejobs>
+  <xe.craft.monitor.btn>Queue (%1)</xe.craft.monitor.btn>
+  <xe.craft.monitor.title>Production Monitor · %1 Machines · %2 Jobs</xe.craft.monitor.title>
+  <xe.craft.monitor.back>Back to Craft</xe.craft.monitor.back>
+  <xe.craft.monitor.strip.idle>%1 Machines Online · Idle</xe.craft.monitor.strip.idle>
+  <xe.craft.monitor.strip.nomachines>No Production Machines Online</xe.craft.monitor.strip.nomachines>
+  <xe.craft.monitor.strip.tipheader>Machines Online: %1 (%2 Active / %3 Idle)</xe.craft.monitor.strip.tipheader>
+  <xe.craft.monitor.strip.tiphint>Click to open full Production Monitor</xe.craft.monitor.strip.tiphint>
+  <xe.craft.monitor.strip.tipmore>... and %1 more jobs</xe.craft.monitor.strip.tipmore>
   <xe.cell.tooltip.empty>Empty</xe.cell.tooltip.empty>
   <xe.cell.tooltip.capacity>Stored: 0/%1 types · 0/%2 B</xe.cell.tooltip.capacity>
   <xe.cell.tooltip.badge>%1 types · %2/%3B</xe.cell.tooltip.badge>
