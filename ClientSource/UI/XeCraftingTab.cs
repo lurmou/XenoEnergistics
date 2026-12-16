@@ -1900,7 +1900,7 @@ namespace XenoEnergistics.UI
                                 Selected = selectedMachineFilterId == m.EntityId,
                                 ToolTip = $"{titleText} · {subText}"
                             };
-                            var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.94f, 0.86f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
+                            var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.94f, 0.80f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
                             {
                                 Stretch = true,
                                 RelativeSpacing = 0.025f,
@@ -1924,7 +1924,7 @@ namespace XenoEnergistics.UI
                                 };
                             }
 
-                            var textCol = new GUILayoutGroup(new RectTransform(new Vector2(mSprite != null ? 0.68f : 0.85f, 1f), rowLayout.RectTransform), isHorizontal: false, Anchor.CenterLeft)
+                            var textCol = new GUILayoutGroup(new RectTransform(new Vector2(mSprite != null ? 0.68f : 0.85f, 1f), rowLayout.RectTransform), isHorizontal: false, Anchor.TopLeft)
                             {
                                 Stretch = true,
                                 CanBeFocused = false
@@ -2009,8 +2009,8 @@ namespace XenoEnergistics.UI
                     jobRowCache.Clear();
                     float prevScroll = jobListBox.BarScroll;
                     jobListBox.ClearChildren();
-                    int rowW = Math.Max(140, jobListBox.Content.Rect.Width);
-                    int rowH = Math.Max(34, GUI.IntScale(38f));
+                    int rowW = Math.Max(140, jobListBox.Content.Rect.Width - 2);
+                    int rowH = Math.Max(42, GUI.IntScale(44f));
 
                     if (filteredJobs.Count == 0)
                     {
@@ -2027,11 +2027,14 @@ namespace XenoEnergistics.UI
                         for (int i = 0; i < filteredJobs.Count; i++)
                         {
                             var j = filteredJobs[i];
-                            var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), jobListBox.Content.RectTransform), "ListBoxElement");
-                            var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.97f, 0.88f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
+                            var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), jobListBox.Content.RectTransform), "ListBoxElement")
+                            {
+                                Color = new Color(210, 235, 240, 120)
+                            };
+                            var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.965f, 0.80f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
                             {
                                 Stretch = true,
-                                RelativeSpacing = 0.015f
+                                RelativeSpacing = 0.02f
                             };
 
                             if (ItemPrefab.Prefabs.TryGet(j.TargetIdentifier, out var prefab) && prefab != null)
@@ -2039,7 +2042,7 @@ namespace XenoEnergistics.UI
                                 var sprite = prefab.InventoryIcon ?? prefab.Sprite;
                                 if (sprite != null)
                                 {
-                                    new GUIImage(new RectTransform(new Vector2(0.10f, 1f), rowLayout.RectTransform), sprite, scaleToFit: true)
+                                    new GUIImage(new RectTransform(new Vector2(0.84f, 0.84f), rowLayout.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), sprite, scaleToFit: true)
                                     {
                                         CanBeFocused = false,
                                         Color = prefab.InventoryIcon != null ? prefab.InventoryIconColor : prefab.SpriteColor
@@ -2048,31 +2051,25 @@ namespace XenoEnergistics.UI
                             }
 
                             var (titleText, statusText, stateColor, progressRatio, barColor, pctText) = FormatJobRow(j, machineNames);
-                            var textCol = new GUILayoutGroup(new RectTransform(new Vector2(0.50f, 1f), rowLayout.RectTransform), isHorizontal: false, Anchor.CenterLeft)
+                            var rightStack = new GUILayoutGroup(new RectTransform(new Vector2(0.86f, 1f), rowLayout.RectTransform), isHorizontal: false, Anchor.TopLeft)
                             {
-                                Stretch = true
-                            };
-                            var titleTb = new GUITextBlock(new RectTransform(new Vector2(1f, 0.54f), textCol.RectTransform), titleText, GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
-                            {
-                                AutoScaleHorizontal = true,
-                                CanBeFocused = false
-                            };
-                            var statusTb = new GUITextBlock(new RectTransform(new Vector2(1f, 0.46f), textCol.RectTransform), statusText, stateColor, GUIStyle.SmallFont, Alignment.CenterLeft)
-                            {
-                                AutoScaleHorizontal = true,
-                                CanBeFocused = false
+                                Stretch = true,
+                                RelativeSpacing = 0.08f
                             };
 
-                            var bar = new GUIProgressBar(new RectTransform(new Vector2(0.28f, 0.62f), rowLayout.RectTransform, Anchor.Center), progressRatio, barColor);
-                            var pctTb = new GUITextBlock(new RectTransform(Vector2.One, bar.RectTransform, Anchor.Center), pctText, Color.White, GUIStyle.SmallFont, Alignment.Center)
+                            var topLine = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.50f), rightStack.RectTransform), isHorizontal: true, Anchor.CenterLeft)
                             {
+                                Stretch = true,
+                                RelativeSpacing = 0.02f
+                            };
+                            var titleTb = new GUITextBlock(new RectTransform(new Vector2(0.88f, 1f), topLine.RectTransform), titleText, GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
+                            {
+                                Padding = Vector4.Zero,
                                 AutoScaleHorizontal = true,
                                 CanBeFocused = false
                             };
-                            jobRowCache.Add((titleTb, statusTb, bar, pctTb));
-
                             int capturedJobId = j.JobId;
-                            new GUIButton(new RectTransform(new Vector2(0.76f, 0.76f), rowLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight), Alignment.Center, "GUICancelButton")
+                            new GUIButton(new RectTransform(new Vector2(0.92f, 0.92f), topLine.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight), Alignment.Center, "GUICancelButton")
                             {
                                 ToolTip = TextManager.Get("xe.craft.cancel").Fallback("Cancel"),
                                 OnClicked = (_, _) =>
@@ -2081,6 +2078,26 @@ namespace XenoEnergistics.UI
                                     return true;
                                 }
                             };
+
+                            var bottomLine = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.44f), rightStack.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+                            {
+                                Stretch = true,
+                                RelativeSpacing = 0.02f
+                            };
+                            var statusTb = new GUITextBlock(new RectTransform(new Vector2(0.54f, 1f), bottomLine.RectTransform), statusText, stateColor, GUIStyle.SmallFont, Alignment.CenterLeft)
+                            {
+                                Padding = Vector4.Zero,
+                                AutoScaleHorizontal = true,
+                                CanBeFocused = false
+                            };
+                            var bar = new GUIProgressBar(new RectTransform(new Vector2(0.44f, 0.88f), bottomLine.RectTransform, Anchor.CenterRight), progressRatio, barColor);
+                            var pctTb = new GUITextBlock(new RectTransform(Vector2.One, bar.RectTransform, Anchor.Center), pctText, Color.White, GUIStyle.SmallFont, Alignment.Center)
+                            {
+                                Padding = Vector4.Zero,
+                                AutoScaleHorizontal = true,
+                                CanBeFocused = false
+                            };
+                            jobRowCache.Add((titleTb, statusTb, bar, pctTb));
                         }
                     }
                     jobListBox.BarScroll = prevScroll;
@@ -2161,7 +2178,7 @@ namespace XenoEnergistics.UI
             else
             {
                 statusText = TextManager.Get("xe.machine.idle").Fallback("Idle").Value;
-                color = GUIStyle.TextColorDim;
+                color = new Color(156, 174, 180, 255);
                 lampStyle = "IndicatorLightGreen";
                 lampLit = false;
             }

@@ -520,12 +520,20 @@ namespace XenoEnergistics.UI
             btn.TextBlock.AutoScaleHorizontal = true;
         }
 
+        private static void ApplyFormatButtonVisual(GUIButton? btn, bool active)
+        {
+            if (btn == null) { return; }
+            btn.Selected = active;
+            btn.TextColor = active ? Color.LightCyan : GUIStyle.TextColorNormal;
+            btn.TextBlock.OverrideTextColor(active ? Color.LightCyan : GUIStyle.TextColorNormal);
+        }
+
         private static void RefreshControls()
         {
             if (_thresholdLabel != null) _thresholdLabel.Text = _working.LowThreshold.ToString();
-            if (_formatCountBtn != null) _formatCountBtn.Selected = _working.Format == XeVanillaDisplayFormat.CountOnly;
-            if (_formatNameCountBtn != null) _formatNameCountBtn.Selected = _working.Format == XeVanillaDisplayFormat.NameAndCount;
-            if (_formatAlertBtn != null) _formatAlertBtn.Selected = _working.Format == XeVanillaDisplayFormat.CompactAlert;
+            ApplyFormatButtonVisual(_formatCountBtn, _working.Format == XeVanillaDisplayFormat.CountOnly);
+            ApplyFormatButtonVisual(_formatNameCountBtn, _working.Format == XeVanillaDisplayFormat.NameAndCount);
+            ApplyFormatButtonVisual(_formatAlertBtn, _working.Format == XeVanillaDisplayFormat.CompactAlert);
             if (_usableTick != null)
             {
                 _usableTick.SetSelected(_working.OnlyCountUsable, callOnSelected: false);

@@ -518,8 +518,7 @@ namespace XenoEnergistics.Rendering
                     {
                         float wellSz = MathF.Min(innerSize.Y - 2f, innerSize.X * 0.30f);
                         Vector2 wellPos = new Vector2(innerPos.X, innerPos.Y + (innerSize.Y - wellSz) * 0.5f);
-                        XeDisplayChrome.DrawCellPanel(sb, wellPos, new Vector2(wellSz, wellSz), TrackBg, borderClr * 0.55f, depth + 0.001f);
-                        DrawItemIcon(sb, w.TargetItemId, wellPos + new Vector2(wellSz * 0.5f), wellSz * 0.80f, online, depth + 0.0004f);
+                        DrawItemIcon(sb, w.TargetItemId, wellPos + new Vector2(wellSz * 0.5f), wellSz * 0.86f, online, depth + 0.0004f);
 
                         float numW = MathF.Min(innerSize.X * 0.32f, 60f);
                         Vector2 numPos = new Vector2(innerPos.X + innerSize.X - numW, innerPos.Y);
@@ -567,8 +566,7 @@ namespace XenoEnergistics.Rendering
                         float wellSz = Math.Clamp(MathF.Min(heroH * 0.44f, innerSize.X * 0.38f), 42f, 92f);
                         float wellX = innerPos.X + (innerSize.X - wellSz) * 0.5f;
                         float wellY = heroTop + heroH * 0.04f;
-                        XeDisplayChrome.DrawCellPanel(sb, new Vector2(wellX, wellY), new Vector2(wellSz, wellSz), TrackBg, borderClr * 0.55f, depth + 0.001f);
-                        DrawItemIcon(sb, w.TargetItemId, new Vector2(wellX + wellSz * 0.5f, wellY + wellSz * 0.5f), wellSz * 0.78f, online, depth + 0.0004f);
+                        DrawItemIcon(sb, w.TargetItemId, new Vector2(wellX + wellSz * 0.5f, wellY + wellSz * 0.5f), wellSz * 0.84f, online, depth + 0.0004f);
 
                         float numY = wellY + wellSz + MathF.Max(6f, heroH * 0.04f);
                         float numH = MathF.Max(28f, heroH * 0.34f);
@@ -775,9 +773,10 @@ namespace XenoEnergistics.Rendering
                                 Vector2 sumSize = new Vector2(listSize.X, summaryH);
                                 XeDisplayChrome.DrawRect(sb, sumPos, new Vector2(sumSize.X, 1f), borderClr * 0.45f, depth + 0.0005f);
 
-                                const float lblW = 28f;
+                                const float lblW = 30f;
                                 const float pctW = 38f;
-                                DrawFittedText(sb, "MIN", sumPos + new Vector2(4f, 2f), new Vector2(lblW, sumSize.Y - 2f), TextMuted, depth, maxScale: 0.72f, Alignment.CenterLeft);
+                                string minLbl = TextManager.Get("xe.display.faults.min").Fallback("MIN").Value;
+                                DrawFittedText(sb, minLbl, sumPos + new Vector2(4f, 2f), new Vector2(lblW, sumSize.Y - 2f), TextMuted, depth, maxScale: 0.74f, Alignment.CenterLeft);
                                 float meterX = sumPos.X + lblW + 6f;
                                 float meterW = MathF.Max(16f, sumSize.X - lblW - pctW - 14f);
                                 XeDisplayChrome.DrawVanillaBar(sb, new Vector2(meterX, sumPos.Y + 2f + (sumSize.Y - 11f) * 0.5f), new Vector2(meterW, 9f), minCond / 100f, hdrAccent, TrackBg, borderClr, depth);

@@ -87,6 +87,7 @@ namespace XenoEnergistics.UI
         private GUITickBox? permOpenAllTick;
         private readonly List<(string JobId, GUITickBox Tick)> jobChipTicks = new();
         private GUIListBox? crewListBox;
+        private GUITextBlock? crewEmptyLabel;
         private GUITextBox? customPermBox;
 
         // Wireless Power Grid UI
@@ -309,27 +310,18 @@ namespace XenoEnergistics.UI
             var ctrlCol = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.94f), ctrlFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.035f
+                RelativeSpacing = 0.022f
             };
 
-            // Header: Controller Mk.I/II/III (Room) | Wireless X/Y kW | UPS | Locate
-            var ctrlHdr = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.14f), ctrlCol.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            // Header Row 1: Controller Mk.I/II/III (Room) · Modules | Locate
+            var ctrlHdr = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.125f), ctrlCol.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.012f
+                RelativeSpacing = 0.015f
             };
-            ctrlTitleLabel = new GUITextBlock(new RectTransform(new Vector2(0.42f, 1f), ctrlHdr.RectTransform), TextManager.Get("xe.power.nocontroller").Fallback("No Controller"), Color.LightGoldenrodYellow, GUIStyle.SmallFont, Alignment.CenterLeft)
+            ctrlTitleLabel = new GUITextBlock(new RectTransform(new Vector2(0.82f, 1f), ctrlHdr.RectTransform), TextManager.Get("xe.power.nocontroller").Fallback("No Controller"), Color.LightGoldenrodYellow, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
-            };
-            ctrlWirelessCapLabel = new GUITextBlock(new RectTransform(new Vector2(0.24f, 1f), ctrlHdr.RectTransform), string.Empty, Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterRight)
-            {
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
-            };
-            ctrlUpsLabel = new GUITextBlock(new RectTransform(new Vector2(0.18f, 1f), ctrlHdr.RectTransform), string.Empty, GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.CenterRight)
-            {
+                Padding = Vector4.Zero,
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
@@ -357,10 +349,29 @@ namespace XenoEnergistics.UI
                     return ctrl?.Item != null ? $"{ctrl.Item.Name} ({GetRoomName(ctrl.Item.ID)})" : string.Empty;
                 });
 
-            var coreBody = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.84f), ctrlCol.RectTransform), isHorizontal: false, Anchor.TopLeft)
+            // Header Row 2: Wireless Capacity | UPS Battery Status
+            var ctrlSubHdr = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.105f), ctrlCol.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.045f
+                RelativeSpacing = 0.015f
+            };
+            ctrlWirelessCapLabel = new GUITextBlock(new RectTransform(new Vector2(0.58f, 1f), ctrlSubHdr.RectTransform), string.Empty, Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterLeft)
+            {
+                Padding = Vector4.Zero,
+                AutoScaleHorizontal = true,
+                CanBeFocused = false
+            };
+            ctrlUpsLabel = new GUITextBlock(new RectTransform(new Vector2(0.40f, 1f), ctrlSubHdr.RectTransform), string.Empty, new Color(165, 182, 188, 255), GUIStyle.SmallFont, Alignment.CenterRight)
+            {
+                Padding = Vector4.Zero,
+                AutoScaleHorizontal = true,
+                CanBeFocused = false
+            };
+
+            var coreBody = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.74f), ctrlCol.RectTransform), isHorizontal: false, Anchor.TopLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.04f
             };
 
             // Row A: Energy Modes
@@ -604,6 +615,17 @@ namespace XenoEnergistics.UI
             {
                 ScrollBarVisible = true,
                 Spacing = 3
+            };
+            crewEmptyLabel = new GUITextBlock(
+                new RectTransform(new Vector2(0.90f, 0.40f), crewListHost.RectTransform, Anchor.Center),
+                TextManager.Get("xe.perm.crew.empty").Fallback("No active crew aboard"),
+                new Color(156, 174, 180, 255),
+                GUIStyle.SmallFont,
+                Alignment.Center)
+            {
+                AutoScaleHorizontal = true,
+                CanBeFocused = false,
+                Visible = false
             };
 
             // Custom ID tag textbox + Apply
@@ -1296,7 +1318,7 @@ namespace XenoEnergistics.UI
                 if (bat == null)
                 {
                     ctrlUpsLabel.Text = TextManager.Get("xe.power.ups.none").Fallback("No UPS Battery").Value;
-                    ctrlUpsLabel.TextColor = GUIStyle.TextColorDim;
+                    ctrlUpsLabel.TextColor = new Color(165, 182, 188, 255);
                 }
                 else
                 {
@@ -1346,12 +1368,12 @@ namespace XenoEnergistics.UI
             if (adminPermSummaryLabel != null)
             {
                 adminPermSummaryLabel.Text = FormatPermissionSummary(workingAdminTags);
-                adminPermSummaryLabel.TextColor = string.IsNullOrWhiteSpace(workingAdminTags) ? GUIStyle.TextColorDim : Color.LightCyan;
+                adminPermSummaryLabel.TextColor = string.IsNullOrWhiteSpace(workingAdminTags) ? new Color(162, 178, 184, 255) : Color.LightCyan;
             }
             if (craftPermSummaryLabel != null)
             {
                 craftPermSummaryLabel.Text = FormatPermissionSummary(workingCraftTags);
-                craftPermSummaryLabel.TextColor = string.IsNullOrWhiteSpace(workingCraftTags) ? GUIStyle.TextColorDim : Color.LightCyan;
+                craftPermSummaryLabel.TextColor = string.IsNullOrWhiteSpace(workingCraftTags) ? new Color(162, 178, 184, 255) : Color.LightCyan;
             }
 
             if (activePermSlot != 0)
@@ -1466,17 +1488,17 @@ namespace XenoEnergistics.UI
             {
                 sb.Append(crew[i].Name).Append(':').Append(crew[i].Info?.Job?.Prefab?.Identifier.Value ?? string.Empty).Append('|');
             }
-            string sig = sb.ToString();
+            string sig = crew.Count == 0 ? "__EMPTY__" : sb.ToString();
             if (string.Equals(sig, lastCrewSignature, StringComparison.Ordinal)) { return; }
             lastCrewSignature = sig;
 
             crewListBox.ClearChildren();
+            if (crewEmptyLabel != null)
+            {
+                crewEmptyLabel.Visible = crew.Count == 0;
+            }
             if (crew.Count == 0)
             {
-                new GUITextBlock(new RectTransform(new Point(Math.Max(120, crewListBox.Content.Rect.Width), 26), crewListBox.Content.RectTransform), TextManager.Get("xe.ui.bus.nolinks").Fallback("None"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.CenterLeft)
-                {
-                    CanBeFocused = false
-                };
                 return;
             }
 
@@ -1681,7 +1703,7 @@ namespace XenoEnergistics.UI
                 {
                     Color = new Color(210, 235, 240, 120)
                 };
-                var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.965f, 0.86f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
+                var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.965f, 0.80f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
                 {
                     Stretch = true,
                     RelativeSpacing = 0.014f
@@ -1702,14 +1724,14 @@ namespace XenoEnergistics.UI
                     Color spriteClr = devItem!.Prefab.InventoryIcon != null
                         ? devItem.Prefab.InventoryIconColor
                         : devItem.Prefab.SpriteColor;
-                    new GUIImage(new RectTransform(new Vector2(0.80f, 0.80f), rowLayout.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), devSprite, scaleToFit: true)
+                    new GUIImage(new RectTransform(new Vector2(0.84f, 0.84f), rowLayout.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), devSprite, scaleToFit: true)
                     {
                         Color = spriteClr,
                         CanBeFocused = false
                     };
                 }
 
-                var infoCol = new GUILayoutGroup(new RectTransform(new Vector2(0.44f, 1f), rowLayout.RectTransform), isHorizontal: false, Anchor.CenterLeft)
+                var infoCol = new GUILayoutGroup(new RectTransform(new Vector2(0.44f, 1f), rowLayout.RectTransform), isHorizontal: false, Anchor.TopLeft)
                 {
                     Stretch = true,
                     RelativeSpacing = 0.02f

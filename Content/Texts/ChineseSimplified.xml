@@ -734,4 +734,6 @@
   <xe.power.room.tipempty>%1 · 无已接入无线设备</xe.power.room.tipempty>
   <xe.vanilladisplay.preview>实机预览</xe.vanilladisplay.preview>
   <xe.vanilladisplay.preview.none>选择物品后预览实机显示效果</xe.vanilladisplay.preview.none>
+  <xe.display.faults.min>最低</xe.display.faults.min>
+  <xe.perm.crew.empty>当前无在舰船员</xe.perm.crew.empty>
 </infotexts>

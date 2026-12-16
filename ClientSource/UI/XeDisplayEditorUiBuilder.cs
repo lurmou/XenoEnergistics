@@ -59,7 +59,6 @@ namespace XenoEnergistics.UI
         private int _dragPreviewSpanH;
         private int _pressedEmptyCol = -1;
         private int _pressedEmptyRow = -1;
-        private string _pressedDeleteWidgetId = string.Empty;
         private GUICustomComponent? _canvasView;
 
         private GUIFrame? _rootFrame;
@@ -885,8 +884,7 @@ namespace XenoEnergistics.UI
             return new Rectangle((int)x, (int)y, (int)width, (int)height);
         }
 
-        private static Rectangle GetWidgetDeleteRect(Rectangle box) => new(box.Right - 18, box.Y + 2, 16, 16);
-        private static Rectangle GetWidgetResizeGripRect(Rectangle box) => new(box.Right - 18, box.Bottom - 18, 20, 20);
+        private static Rectangle GetWidgetResizeGripRect(Rectangle box) => new(box.Right - 14, box.Bottom - 14, 16, 16);
 
         private void UpdateCanvas(float deltaTime, GUICustomComponent component)
         {
@@ -925,13 +923,6 @@ namespace XenoEnergistics.UI
                         _pressedEmptyRow = -1;
                         Rectangle hitRect = GetWidgetCanvasRect(bezelRect, padX, topY, cellW, cellH, hit);
 
-                        if (!_previewOnly && string.Equals(_selectedWidgetId, hit.Id, StringComparison.Ordinal) &&
-                            GetWidgetDeleteRect(hitRect).Contains(mouse))
-                        {
-                            _pressedDeleteWidgetId = hit.Id;
-                            return;
-                        }
-
                         bool selectionChanged = !string.Equals(_selectedWidgetId, hit.Id, StringComparison.Ordinal);
                         _selectedWidgetId = hit.Id;
 
@@ -957,25 +948,6 @@ namespace XenoEnergistics.UI
                 }
                 else if (PlayerInput.PrimaryMouseButtonReleased())
                 {
-                    if (!string.IsNullOrEmpty(_pressedDeleteWidgetId))
-                    {
-                        string delId = _pressedDeleteWidgetId;
-                        _pressedDeleteWidgetId = string.Empty;
-                        if (FindWidgetById(delId) is { } toDel)
-                        {
-                            Rectangle delRect = GetWidgetCanvasRect(bezelRect, padX, topY, cellW, cellH, toDel);
-                            if (GetWidgetDeleteRect(delRect).Contains(mouse))
-                            {
-                                CommitEdit(cfg =>
-                                {
-                                    cfg.Widgets.Remove(toDel);
-                                    _selectedWidgetId = string.Empty;
-                                });
-                            }
-                        }
-                        return;
-                    }
-
                     if (_pressedEmptyCol >= 0 && _pressedEmptyRow >= 0)
                     {
                         int c = _pressedEmptyCol;
@@ -1228,31 +1200,14 @@ namespace XenoEnergistics.UI
                     {
                         XeDisplayChrome.DrawRectBorder(sb, new Vector2(box.X, box.Y), new Vector2(box.Width, box.Height), borderClr * 0.90f, 1f, 0.044f);
                     }
-
-                    string sizeTag = $"{w.ColSpan}x{w.RowSpan}";
-                    Vector2 tSize = GUIStyle.SmallFont.MeasureString(sizeTag);
-                    float tagW = tSize.X + 10f;
-                    float tagH = tSize.Y + 4f;
-                    float tagX = Math.Max(box.X + 4f, box.Right - tagW - 22f);
-                    float tagY = Math.Max(box.Y + 2f, box.Bottom - tagH - 4f);
-                    Color tagClr = isSel ? new Color(236, 186, 72, 255) : accentClr;
-                    XeDisplayChrome.DrawFlatBadge(sb, new Vector2(tagX, tagY), new Vector2(tagW, tagH), new Color(12, 17, 17, 235), tagClr * 0.85f, 0.042f);
-                    GUIStyle.SmallFont.DrawString(sb, sizeTag, new Vector2(tagX + (tagW - tSize.X) * 0.5f, tagY + (tagH - tSize.Y) * 0.5f), tagClr);
                 }
 
                 if (isSel)
                 {
-                    Rectangle delRect = GetWidgetDeleteRect(box);
-                    bool delHot = delRect.Contains(mouse);
-                    XeDisplayChrome.DrawFlatBadge(sb, new Vector2(delRect.X, delRect.Y), new Vector2(delRect.Width, delRect.Height), delHot ? new Color(135, 36, 36, 240) : new Color(16, 20, 20, 230), delHot ? GUIStyle.Red : borderClr, 0.041f);
-                    Vector2 xSz = GUIStyle.SmallFont.MeasureString("x");
-                    GUIStyle.SmallFont.DrawString(sb, "x", new Vector2(delRect.Center.X - xSz.X * 0.5f, delRect.Center.Y - xSz.Y * 0.55f), delHot ? Color.White : GUIStyle.Red);
-
                     bool gripHot = GetWidgetResizeGripRect(box).Contains(mouse);
-                    Color gripClr = gripHot ? Color.Cyan : new Color(236, 186, 72, 235);
-                    GUI.DrawLine(sb, new Vector2(box.Right - 14, box.Bottom - 2), new Vector2(box.Right - 2, box.Bottom - 14), gripClr, width: 2.2f);
-                    GUI.DrawLine(sb, new Vector2(box.Right - 9, box.Bottom - 2), new Vector2(box.Right - 2, box.Bottom - 9), gripClr, width: 2.2f);
-                    GUI.DrawLine(sb, new Vector2(box.Right - 4, box.Bottom - 2), new Vector2(box.Right - 2, box.Bottom - 4), gripClr, width: 2.0f);
+                    Color gripClr = gripHot ? Color.Cyan : new Color(236, 186, 72, 220);
+                    GUI.DrawLine(sb, new Vector2(box.Right - 9, box.Bottom - 2), new Vector2(box.Right - 2, box.Bottom - 9), gripClr, width: 1.8f);
+                    GUI.DrawLine(sb, new Vector2(box.Right - 5, box.Bottom - 2), new Vector2(box.Right - 2, box.Bottom - 5), gripClr, width: 1.8f);
                 }
             }
 

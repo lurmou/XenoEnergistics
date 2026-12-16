@@ -735,4 +735,6 @@
   <xe.power.room.tipempty>%1 · No enrolled wireless devices</xe.power.room.tipempty>
   <xe.vanilladisplay.preview>Live Preview</xe.vanilladisplay.preview>
   <xe.vanilladisplay.preview.none>Select an item to preview display readout</xe.vanilladisplay.preview.none>
+  <xe.display.faults.min>MIN</xe.display.faults.min>
+  <xe.perm.crew.empty>No active crew aboard</xe.perm.crew.empty>
 </infotexts>

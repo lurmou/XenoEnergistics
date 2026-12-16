@@ -40,7 +40,7 @@ namespace XenoEnergistics.UI
             var container = new GUILayoutGroup(new RectTransform(new Vector2(1f, heightRatio), parent.RectTransform), isHorizontal: false, Anchor.TopCenter)
             {
                 Stretch = true,
-                RelativeSpacing = 0.02f
+                RelativeSpacing = 0.036f
             };
 
             // Row 1: Current selected item card (icon + name + live stock badge, also accepts drag-and-drop marking)

@@ -516,8 +516,9 @@ namespace XenoEnergistics.UI
                     ? GUIStyle.Orange * 0.9f
                     : (item.IsPinned
                         ? new Color(169, 212, 187, 200)
-                        : (entry.Key.Quality > 0 ? GUIStyle.GetQualityColor(entry.Key.Quality) * 0.85f : new Color(58, 76, 68, 210))));
-            GUI.DrawRectangle(spriteBatch, cellRect, border, isFilled: false, thickness: isHovered || item.IsPinned ? 2f : 1f);
+                        : (entry.Key.Quality > 0 ? GUIStyle.GetQualityColor(entry.Key.Quality) * 0.95f : new Color(58, 76, 68, 210))));
+            float borderThickness = (isHovered || item.IsPinned) ? 2f : (entry.Key.Quality > 0 ? 1.5f : 1f);
+            GUI.DrawRectangle(spriteBatch, cellRect, border, isFilled: false, thickness: borderThickness);
 
             ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out ItemPrefab? prefab);
             Sprite? icon = prefab?.InventoryIcon ?? prefab?.Sprite;
@@ -540,16 +541,6 @@ namespace XenoEnergistics.UI
                 float scale = Math.Min(maxIcon / icon.size.X, maxIcon / icon.size.Y);
                 Vector2 center = new Vector2(cellRect.Center.X, cellRect.Center.Y - 2f);
                 icon.Draw(spriteBatch, center, iconColor, icon.Origin, rotate: 0f, scale: scale);
-            }
-
-            if (entry.Key.Quality > 0)
-            {
-                DrawQualityStars(
-                    spriteBatch,
-                    entry.Key.Quality,
-                    new Vector2(cellRect.X + 8f, cellRect.Y + 8f),
-                    targetSize: 9.5f,
-                    spacing: 9f);
             }
 
             bool manuallyPinned = viewModel.IsManuallyPinned(entry.Key.Identifier);
@@ -659,16 +650,6 @@ namespace XenoEnergistics.UI
             }
             GUIStyle.SmallFont.DrawString(spriteBatch, displayName, new Vector2(nameX, textY), GUIStyle.TextColorNormal);
 
-            if (entry.Key.Quality > 0)
-            {
-                DrawQualityStars(
-                    spriteBatch,
-                    entry.Key.Quality,
-                    new Vector2(rowRect.Right - GUI.IntScale(168f), rowRect.Center.Y),
-                    targetSize: 11f,
-                    spacing: 11f);
-            }
-
             bool rowPinned = viewModel.IsManuallyPinned(entry.Key.Identifier);
             if (rowPinned)
             {
@@ -676,38 +657,57 @@ namespace XenoEnergistics.UI
             }
 
             float rightEdge = rowRect.Right - 22;
+            float countLeftEdge;
             if (entry.TotalCount == 0 && item.IsCraftable)
             {
                 string craftBadge = TextManager.Get("xe.ui.badge.craft").Fallback("Craft").Value;
                 Vector2 cSize = GUIStyle.SmallFont.MeasureString(craftBadge);
-                GUIStyle.SmallFont.DrawString(spriteBatch, craftBadge, new Vector2(rightEdge - cSize.X, textY), item.IsInProgress ? Color.Gold : Color.Cyan);
-                return;
+                countLeftEdge = rightEdge - cSize.X;
+                GUIStyle.SmallFont.DrawString(spriteBatch, craftBadge, new Vector2(countLeftEdge, textY), item.IsInProgress ? Color.Gold : Color.Cyan);
+            }
+            else
+            {
+                string countStr = $"x{entry.UsableCount}";
+                Vector2 countSize = GUIStyle.SmallFont.MeasureString(countStr);
+                if (entry.DegradedCount > 0)
+                {
+                    string degStr = $"(~{entry.DegradedCount})";
+                    Vector2 degSize = GUIStyle.SmallFont.MeasureString(degStr);
+                    GUIStyle.SmallFont.DrawString(spriteBatch, degStr, new Vector2(rightEdge - degSize.X, textY), GUIStyle.Orange);
+                    rightEdge -= degSize.X + 8;
+                }
+                countLeftEdge = rightEdge - countSize.X;
+                GUIStyle.SmallFont.DrawString(spriteBatch, countStr, new Vector2(countLeftEdge, textY), GUIStyle.TextColorBright);
             }
 
-            string countStr = $"x{entry.UsableCount}";
-            Vector2 countSize = GUIStyle.SmallFont.MeasureString(countStr);
-            if (entry.DegradedCount > 0)
+            if (entry.Key.Quality > 0)
             {
-                string degStr = $"(~{entry.DegradedCount})";
-                Vector2 degSize = GUIStyle.SmallFont.MeasureString(degStr);
-                GUIStyle.SmallFont.DrawString(spriteBatch, degStr, new Vector2(rightEdge - degSize.X, textY), GUIStyle.Orange);
-                rightEdge -= degSize.X + 8;
+                string qualityTag = GetLocalizedQualityTag(entry.Key.Quality);
+                if (!string.IsNullOrEmpty(qualityTag))
+                {
+                    float qX = nameX + GUIStyle.SmallFont.MeasureString(displayName).X + 4f;
+                    float qW = GUIStyle.SmallFont.MeasureString(qualityTag).X;
+                    if (qX + qW < countLeftEdge - 8f)
+                    {
+                        GUIStyle.SmallFont.DrawString(spriteBatch, qualityTag, new Vector2(qX, textY), GUIStyle.GetQualityColor(entry.Key.Quality));
+                    }
+                }
             }
-            GUIStyle.SmallFont.DrawString(spriteBatch, countStr, new Vector2(rightEdge - countSize.X, textY), GUIStyle.TextColorBright);
+        }
+
+        private static string GetLocalizedQualityTag(int quality)
+        {
+            int q = Math.Clamp(quality, 1, 3);
+            string raw = TextManager.GetWithVariable($"itemname.quality{q}", "[itemname]", string.Empty).Value;
+            if (string.IsNullOrWhiteSpace(raw) || raw.StartsWith("itemname.quality", StringComparison.OrdinalIgnoreCase))
+            {
+                return string.Empty;
+            }
+            return RichString.Rich(raw).SanitizedValue.Trim();
         }
 
         private static Sprite? _starSprite;
         private static bool _starSpriteResolved;
-
-        private static void DrawQualityStars(SpriteBatch sb, int quality, Vector2 firstCenter, float targetSize, float spacing)
-        {
-            int count = Math.Clamp(quality, 1, 3);
-            Color starColor = GUIStyle.GetQualityColor(count);
-            for (int i = 0; i < count; i++)
-            {
-                DrawTintedStar(sb, new Vector2(firstCenter.X + i * spacing, firstCenter.Y), targetSize, starColor);
-            }
-        }
 
         private static void DrawPinStar(SpriteBatch sb, Vector2 center, float targetSize)
         {

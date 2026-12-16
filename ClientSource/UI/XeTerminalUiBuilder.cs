@@ -430,6 +430,7 @@ namespace XenoEnergistics.UI
             slotsBar = new GUIProgressBar(new RectTransform(new Vector2(0.37f, 0.72f), slotRow.RectTransform, Anchor.Center), 0f, GUIStyle.Green);
             slotsBarLabel = new GUITextBlock(new RectTransform(Vector2.One, slotsBar.RectTransform, Anchor.Center), string.Empty, Color.White, GUIStyle.SmallFont, Alignment.Center)
             {
+                Shadow = true,
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
@@ -443,6 +444,7 @@ namespace XenoEnergistics.UI
             energyBar = new GUIProgressBar(new RectTransform(new Vector2(0.37f, 0.72f), slotRow.RectTransform, Anchor.Center), 0f, GUIStyle.ColorInventoryFull);
             energyBarLabel = new GUITextBlock(new RectTransform(Vector2.One, energyBar.RectTransform, Anchor.Center), string.Empty, Color.White, GUIStyle.SmallFont, Alignment.Center)
             {
+                Shadow = true,
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
@@ -952,7 +954,7 @@ namespace XenoEnergistics.UI
                 if (h.MountedCellCount > 0)
                 {
                     string cellFmt = TextManager.Get("xe.ui.cells").Fallback("Cells").Value;
-                    cabinetLabel.Text = $"{cabFmt}:{h.LinkedCabinetCount}  {cellFmt}:{h.MountedCellCount}";
+                    cabinetLabel.Text = $"{cabFmt}: {h.LinkedCabinetCount}  ·  {cellFmt}: {h.MountedCellCount}";
                 }
                 else
                 {

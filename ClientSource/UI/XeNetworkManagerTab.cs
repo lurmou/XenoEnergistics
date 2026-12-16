@@ -806,21 +806,21 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.006f
             };
-            CreateRowLabel(row1, 0.11f, "xe.net.drive.presets", "Policy");
+            CreateRowLabel(row1, 0.095f, "xe.net.drive.presets", "Policy");
 
-            driveLockersFirstBtn = CreateCompactButton(row1, 0.15f, "xe.drive.preset.lockersfirst", "Lockers First", () =>
+            driveLockersFirstBtn = CreateCompactButton(row1, 0.145f, "xe.drive.preset.lockersfirst", "Lockers First", () =>
             {
                 workingDrive.Priority = -1;
                 workingDrive.AccessMode = XeAccessMode.ReadWrite;
                 CommitDriveConfig();
             });
-            driveBalancedBtn = CreateCompactButton(row1, 0.10f, "xe.drive.preset.balanced", "Balanced", () =>
+            driveBalancedBtn = CreateCompactButton(row1, 0.12f, "xe.drive.preset.balanced", "Balanced", () =>
             {
                 workingDrive.Priority = 0;
                 workingDrive.AccessMode = XeAccessMode.ReadWrite;
                 CommitDriveConfig();
             });
-            driveDisksFirstBtn = CreateCompactButton(row1, 0.15f, "xe.drive.preset.disksfirst", "Disks First", () =>
+            driveDisksFirstBtn = CreateCompactButton(row1, 0.145f, "xe.drive.preset.disksfirst", "Disks First", () =>
             {
                 workingDrive.Priority = 1;
                 workingDrive.AccessMode = XeAccessMode.ReadWrite;
@@ -855,15 +855,15 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.008f
             };
-            CreateRowLabel(row3, 0.09f, "xe.bus.allowtags", "Allow");
-            driveAllowBox = CreateAutoCommitTextBox(row3, 0.33f, "xe.bus.tagexpr.tip", text =>
+            CreateRowLabel(row3, 0.115f, "xe.bus.allowtags", "Allow");
+            driveAllowBox = CreateAutoCommitTextBox(row3, 0.31f, "xe.bus.tagexpr.tip", text =>
             {
                 if (suppressControlEvents) { return; }
                 workingDrive.AllowTags = text;
                 CommitDriveConfig();
             });
-            CreateRowLabel(row3, 0.09f, "xe.bus.denytags", "Deny");
-            driveDenyBox = CreateAutoCommitTextBox(row3, 0.33f, "xe.bus.tagexpr.tip", text =>
+            CreateRowLabel(row3, 0.115f, "xe.bus.denytags", "Deny");
+            driveDenyBox = CreateAutoCommitTextBox(row3, 0.31f, "xe.bus.tagexpr.tip", text =>
             {
                 if (suppressControlEvents) { return; }
                 workingDrive.DenyTags = text;
@@ -944,15 +944,15 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.008f
             };
-            CreateRowLabel(row4, 0.09f, "xe.bus.allowtags", "Allow");
-            busAllowBox = CreateAutoCommitTextBox(row4, 0.33f, "xe.bus.tagexpr.tip", text =>
+            CreateRowLabel(row4, 0.115f, "xe.bus.allowtags", "Allow");
+            busAllowBox = CreateAutoCommitTextBox(row4, 0.31f, "xe.bus.tagexpr.tip", text =>
             {
                 if (suppressControlEvents) { return; }
                 workingBus.AllowTags = text;
                 CommitBusConfig();
             });
-            CreateRowLabel(row4, 0.09f, "xe.bus.denytags", "Deny");
-            busDenyBox = CreateAutoCommitTextBox(row4, 0.33f, "xe.bus.tagexpr.tip", text =>
+            CreateRowLabel(row4, 0.115f, "xe.bus.denytags", "Deny");
+            busDenyBox = CreateAutoCommitTextBox(row4, 0.31f, "xe.bus.tagexpr.tip", text =>
             {
                 if (suppressControlEvents) { return; }
                 workingBus.DenyTags = text;
@@ -1984,7 +1984,7 @@ namespace XenoEnergistics.UI
         {
             EnsureVanillaStyleSprites();
 
-            var rowFrame = new GUIFrame(new RectTransform(new Point(width, 56), sourceListBox!.Content.RectTransform), "ListBoxElement")
+            var rowFrame = new GUIFrame(new RectTransform(new Point(width, 58), sourceListBox!.Content.RectTransform), "ListBoxElement")
             {
                 Color = new Color(210, 235, 240, 125),
                 UserData = sel,
@@ -1992,7 +1992,7 @@ namespace XenoEnergistics.UI
                 ToolTip = tooltip
             };
 
-            var outer = new GUILayoutGroup(new RectTransform(new Vector2(0.94f, 0.84f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
+            var outer = new GUILayoutGroup(new RectTransform(new Vector2(0.94f, 0.78f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.028f,
@@ -2006,7 +2006,7 @@ namespace XenoEnergistics.UI
                 : HeaderAccentColor;
             if (sprite != null)
             {
-                new GUIImage(new RectTransform(new Vector2(0.145f, 0.90f), outer.RectTransform, Anchor.CenterLeft), sprite, scaleToFit: true)
+                new GUIImage(new RectTransform(new Vector2(0.145f, 0.92f), outer.RectTransform, Anchor.CenterLeft), sprite, scaleToFit: true)
                 {
                     Color = spriteColor,
                     CanBeFocused = false
@@ -2014,18 +2014,18 @@ namespace XenoEnergistics.UI
             }
             else
             {
-                new GUIFrame(new RectTransform(new Vector2(0.145f, 0.90f), outer.RectTransform, Anchor.CenterLeft), null)
+                new GUIFrame(new RectTransform(new Vector2(0.145f, 0.92f), outer.RectTransform, Anchor.CenterLeft), null)
                 {
                     Color = Color.Transparent,
                     CanBeFocused = false
                 };
             }
 
-            // Right two-row information column
-            var infoCol = new GUILayoutGroup(new RectTransform(new Vector2(0.825f, 0.96f), outer.RectTransform), isHorizontal: false, Anchor.CenterLeft)
+            // Right two-row information column (TopLeft childAnchor so rows stay symmetrically centered inside outer)
+            var infoCol = new GUILayoutGroup(new RectTransform(new Vector2(0.825f, 1f), outer.RectTransform), isHorizontal: false, Anchor.TopLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.06f,
+                RelativeSpacing = 0.08f,
                 CanBeFocused = false
             };
 
@@ -2091,7 +2091,7 @@ namespace XenoEnergistics.UI
             }
 
             // Bottom row: Room subtitle + vanilla GUIProgressBar utilization gauge + count
-            var botRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.46f), infoCol.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var botRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.44f), infoCol.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.024f,
@@ -2107,7 +2107,7 @@ namespace XenoEnergistics.UI
                     AutoScaleHorizontal = true,
                     CanBeFocused = false
                 };
-                new GUIProgressBar(new RectTransform(new Vector2(0.40f, 0.68f), botRow.RectTransform, Anchor.CenterLeft), ratio, GetUtilizationColor(ratio))
+                new GUIProgressBar(new RectTransform(new Vector2(0.40f, 0.62f), botRow.RectTransform, Anchor.CenterLeft), ratio, GetUtilizationColor(ratio))
                 {
                     CanBeFocused = false
                 };
@@ -3710,6 +3710,7 @@ namespace XenoEnergistics.UI
                 GUIStyle.SmallFont,
                 Alignment.CenterLeft)
             {
+                Padding = new Vector4(2, 0, 2, 0),
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
@@ -3726,6 +3727,7 @@ namespace XenoEnergistics.UI
                     return true;
                 }
             };
+            btn.TextBlock.Padding = new Vector4(3, 0, 3, 0);
             btn.TextBlock.AutoScaleHorizontal = true;
             return btn;
         }
