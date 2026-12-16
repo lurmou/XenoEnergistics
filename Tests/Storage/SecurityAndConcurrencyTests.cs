@@ -200,5 +200,39 @@ namespace XenoEnergistics.Tests.Storage
             Assert.True(playerPicked.IsIgnoredByAi);
             Assert.Equal(100f, playerPicked.ConditionPercentage, precision: 1);
         }
+
+        [Fact]
+        public void VaultRestore_RejectsOversizedGzipPayload_AndEnforcesRecursionDepthLimit()
+        {
+            // 1. GZip decompression cap (MaxDecompressedXmlBytes = 4 MiB)
+            string oversizedPayload = GzipBase64(new string('A', (4 * 1024 * 1024) + 1024));
+            var key = new XeItemKey(new Identifier("wrench"), 0);
+            var oversizedRecord = new XeVaultRecord(key, conditionPercentage: 100f, subItemCount: 0, payloadBase64: oversizedPayload);
+
+            Assert.Throws<InvalidDataException>(() =>
+                XeVaultSerializer.Restore(oversizedRecord, targetSubmarine: null, fallbackWorldPos: Microsoft.Xna.Framework.Vector2.Zero));
+
+            // Also verify TryInspectPayloadMetadata / ExtractSubItemCounts handle oversized GZip payloads gracefully (return false / null)
+            Assert.False(XeVaultSerializer.TryInspectPayloadMetadata(oversizedPayload, key.Identifier, out _, out _));
+            Assert.Null(XeVaultSerializer.ExtractSubItemCounts(oversizedPayload));
+
+            // 2. Recursion depth guard (MaxRestoreRecursionDepth = MaxContainerNestingDepth + 2 = 4)
+            var restoreNode = typeof(XeVaultSerializer).GetMethod(
+                "RestoreNode",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.NotNull(restoreNode);
+
+            var validNode = System.Xml.Linq.XElement.Parse("<V><Item identifier=\"wrench\" /></V>");
+            object? tooDeep = restoreNode!.Invoke(null, new object?[]
+            {
+                validNode,
+                null,
+                Microsoft.Xna.Framework.Vector2.Zero,
+                null,
+                -1,
+                5
+            });
+            Assert.Null(tooDeep);
+        }
     }
 }
