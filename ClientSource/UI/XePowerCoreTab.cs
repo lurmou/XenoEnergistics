@@ -42,6 +42,9 @@ namespace XenoEnergistics.UI
         private bool directoryRequested;
         private double nextLiveRefreshTime;
         private int tierFilter = -1; // -1=All, 0=Critical, 1=Standard, 2=Low
+        private string deviceSearchQuery = string.Empty;
+        private string deviceRoomFilter = string.Empty;
+        private bool roomPopoverJustOpened;
         private bool isEditingTags;
         private ushort loadedCtrlId;
         private float workingRestartDelay = 5f;
@@ -98,6 +101,12 @@ namespace XenoEnergistics.UI
         private GUIButton? filterCritBtn;
         private GUIButton? filterStdBtn;
         private GUIButton? filterLowBtn;
+        private GUITextBox? deviceSearchBox;
+        private GUILayoutGroup? roomFilterHost;
+        private GUIButton? roomFilterBtn;
+        private GUIButton? roomFilterClearBtn;
+        private GUIFrame? roomPickerPopover;
+        private XeSubmarineMinimapWidget? roomPickerMap;
         private GUIListBox? deviceListBox;
         private GUITextBlock? emptyDeviceLabel;
 
@@ -108,12 +117,14 @@ namespace XenoEnergistics.UI
 
         public void Build(GUIFrame root)
         {
+            Cleanup();
             root.ClearChildren();
             locateButtons.Clear();
             jobChipTicks.Clear();
             lastDeviceListSignature = string.Empty;
             lastCrewSignature = string.Empty;
             activePermSlot = 0;
+            roomPopoverJustOpened = false;
             nextLiveRefreshTime = 0;
 
             var split = new GUILayoutGroup(new RectTransform(Vector2.One, root.RectTransform), isHorizontal: true, Anchor.TopLeft)
@@ -124,12 +135,21 @@ namespace XenoEnergistics.UI
 
             BuildLeftColumn(split);
             BuildRightColumn(split);
+            BuildRoomPickerPopover(root);
             BuildPermissionModalOverlay(root);
+        }
+
+        public void Cleanup()
+        {
+            roomPickerMap?.Cleanup();
+            roomPickerMap = null;
+            roomPickerPopover = null;
         }
 
         public void OnTabActivated()
         {
             ClosePermissionPicker();
+            CloseRoomPickerPopover();
             directoryRequested = true;
             nextLiveRefreshTime = 0;
             lastDeviceListSignature = string.Empty;
@@ -146,6 +166,24 @@ namespace XenoEnergistics.UI
 
         public void RefreshIfNeeded()
         {
+            if (roomPickerPopover != null && roomPickerPopover.Visible)
+            {
+                if (roomPopoverJustOpened)
+                {
+                    roomPopoverJustOpened = false;
+                }
+                else if (PlayerInput.PrimaryMouseButtonClicked() || PlayerInput.SecondaryMouseButtonClicked())
+                {
+                    Vector2 mouse = PlayerInput.MousePosition;
+                    bool insidePopover = roomPickerPopover.Rect.Contains(mouse);
+                    bool insideButton = roomFilterHost != null && roomFilterHost.Rect.Contains(mouse);
+                    if (!insidePopover && !insideButton)
+                    {
+                        CloseRoomPickerPopover();
+                    }
+                }
+            }
+
             if (PlayerInput.SecondaryMouseButtonClicked())
             {
                 Vector2 mousePos = PlayerInput.MousePosition;
@@ -455,6 +493,13 @@ namespace XenoEnergistics.UI
             {
                 CanBeFocused = true
             };
+            // Solid dark matte backing plate inside vanilla GUIFrame bezel so underlying graphs do not bleed through
+            new GUIFrame(new RectTransform(new Vector2(0.984f, 0.972f), modal.RectTransform, Anchor.Center), null)
+            {
+                Color = new Color(11, 18, 22, 250),
+                CanBeFocused = false
+            };
+
             var pickerCol = new GUILayoutGroup(new RectTransform(new Vector2(0.94f, 0.92f), modal.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopLeft)
             {
                 Stretch = true,
@@ -467,7 +512,7 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.015f
             };
-            permPickerTitleLabel = new GUITextBlock(new RectTransform(new Vector2(0.46f, 1f), hdr.RectTransform), string.Empty, Color.LightGoldenrodYellow, GUIStyle.SubHeadingFont, Alignment.CenterLeft)
+            permPickerTitleLabel = new GUITextBlock(new RectTransform(new Vector2(0.54f, 1f), hdr.RectTransform), string.Empty, Color.LightGoldenrodYellow, GUIStyle.SubHeadingFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
@@ -482,28 +527,28 @@ namespace XenoEnergistics.UI
                 }
             };
             permOpenAllTick.TextBlock.AutoScaleHorizontal = true;
-            var closePickerBtn = new GUIButton(new RectTransform(new Vector2(0.18f, 1f), hdr.RectTransform), TextManager.Get("xe.perm.close").Fallback("Close"), Alignment.Center, "GUIButtonSmall")
+            new GUIButton(new RectTransform(new Vector2(0.84f, 0.84f), hdr.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight), string.Empty, Alignment.Center, "GUICancelButton")
             {
+                ToolTip = TextManager.Get("xe.perm.close").Fallback("Close"),
                 OnClicked = (_, _) =>
                 {
                     ClosePermissionPicker();
                     return true;
                 }
             };
-            closePickerBtn.TextBlock.AutoScaleHorizontal = true;
 
-            // Job chips (2 rows x 3 cols)
+            // Job chips (2 rows x 3 cols) with genuine vanilla JobPrefab icons
             new GUITextBlock(new RectTransform(new Vector2(1f, 0.065f), pickerCol.RectTransform) { MinSize = new Point(0, 20) }, TextManager.Get("xe.perm.jobs").Fallback("By Job:"), GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            var jobRow1 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.09f), pickerCol.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var jobRow1 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.095f), pickerCol.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.015f
             };
-            var jobRow2 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.09f), pickerCol.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var jobRow2 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.095f), pickerCol.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.015f
@@ -513,7 +558,29 @@ namespace XenoEnergistics.UI
                 string jobId = VanillaJobIds[i];
                 LocalizedString jobLabel = TextManager.Get("jobname." + jobId).Fallback(jobId);
                 var targetRow = i < 3 ? jobRow1 : jobRow2;
-                var jTick = new GUITickBox(new RectTransform(new Vector2(1f / 3f, 1f), targetRow.RectTransform), jobLabel, GUIStyle.SmallFont)
+                var chipCard = new GUIFrame(new RectTransform(new Vector2(1f / 3f, 1f), targetRow.RectTransform), "ListBoxElement")
+                {
+                    Color = new Color(210, 235, 240, 110),
+                    CanBeFocused = false
+                };
+                var chipLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.92f, 0.84f), chipCard.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
+                {
+                    Stretch = true,
+                    RelativeSpacing = 0.04f
+                };
+                if (JobPrefab.Prefabs.TryGet(new Identifier(jobId), out var jobPrefab))
+                {
+                    var jobSprite = jobPrefab.Icon ?? jobPrefab.IconSmall;
+                    if (jobSprite != null)
+                    {
+                        new GUIImage(new RectTransform(new Vector2(0.82f, 0.82f), chipLayout.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), jobSprite, scaleToFit: true)
+                        {
+                            Color = jobPrefab.UIColor,
+                            CanBeFocused = false
+                        };
+                    }
+                }
+                var jTick = new GUITickBox(new RectTransform(new Vector2(0.80f, 1f), chipLayout.RectTransform), jobLabel, GUIStyle.SmallFont)
                 {
                     OnSelected = _ =>
                     {
@@ -593,16 +660,16 @@ namespace XenoEnergistics.UI
             var rightCol = new GUILayoutGroup(new RectTransform(new Vector2(0.95f, 0.96f), rightFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.012f
+                RelativeSpacing = 0.010f
             };
 
-            var topBox = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.28f), rightCol.RectTransform), isHorizontal: false, Anchor.TopLeft)
+            var topBox = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.34f), rightCol.RectTransform), isHorizontal: false, Anchor.TopLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.04f
+                RelativeSpacing = 0.03f
             };
 
-            wirelessLampHoverHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.18f), topBox.RectTransform), style: null)
+            wirelessLampHoverHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.15f), topBox.RectTransform), style: null)
             {
                 Color = Color.Transparent,
                 OutlineColor = Color.Transparent,
@@ -616,13 +683,13 @@ namespace XenoEnergistics.UI
             wirelessLamp.TextBlock.AutoScaleHorizontal = true;
             XeUiChromeHelper.MakeReadOnlyLamp(wirelessLamp);
 
-            wirelessEmaLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.16f), topBox.RectTransform), string.Empty, GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
+            wirelessEmaLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.13f), topBox.RectTransform), string.Empty, GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
 
-            var profRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.21f), topBox.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var profRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.165f), topBox.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.012f
@@ -632,7 +699,7 @@ namespace XenoEnergistics.UI
             profCombatBtn = MakeProfileBtn(profRow, XePowerGridProfile.Combat, "xe.wpower.profile.combat", "Combat", "xe.tip.profile.combat");
             profEcoBtn = MakeProfileBtn(profRow, XePowerGridProfile.EmergencyBattery, "xe.wpower.profile.eco", "Eco", "xe.tip.profile.eco");
 
-            var bulkRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.21f), topBox.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var bulkRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.165f), topBox.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.02f
@@ -661,7 +728,7 @@ namespace XenoEnergistics.UI
             };
             clearAllBtn.TextBlock.AutoScaleHorizontal = true;
 
-            var filterRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.20f), topBox.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var filterRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.16f), topBox.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.012f
@@ -671,16 +738,281 @@ namespace XenoEnergistics.UI
             filterStdBtn = MakeTierFilterBtn(filterRow, 1, "xe.wpower.tier.standard", "STD");
             filterLowBtn = MakeTierFilterBtn(filterRow, 2, "xe.wpower.tier.low", "LOW");
 
-            var listHolder = new GUIFrame(new RectTransform(new Vector2(1f, 0.72f), rightCol.RectTransform), "InnerFrameDark");
+            var searchRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.18f), topBox.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.016f
+            };
+            deviceSearchBox = new GUITextBox(
+                new RectTransform(new Vector2(0.60f, 1f), searchRow.RectTransform),
+                deviceSearchQuery,
+                null,
+                null,
+                Alignment.Left,
+                wrap: false,
+                "",
+                null,
+                createClearButton: true)
+            {
+                OverflowClip = true,
+                ToolTip = TextManager.Get("xe.power.search.tip").Fallback("Filter wireless devices by name or room...")
+            };
+            deviceSearchBox.OnTextChanged += (_, text) =>
+            {
+                string next = (text ?? string.Empty).Trim();
+                if (!string.Equals(next, deviceSearchQuery, StringComparison.Ordinal))
+                {
+                    deviceSearchQuery = next;
+                    lastDeviceListSignature = string.Empty;
+                    RefreshLive(forceSyncControls: false);
+                }
+                return true;
+            };
+
+            roomFilterHost = new GUILayoutGroup(new RectTransform(new Vector2(0.38f, 1f), searchRow.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.03f
+            };
+            roomFilterBtn = new GUIButton(
+                new RectTransform(new Vector2(1f, 0.96f), roomFilterHost.RectTransform),
+                TextManager.Get("xe.net.room.btn").Fallback("By Room"),
+                Alignment.Center,
+                "GUIButtonSmallFreeScale")
+            {
+                ToolTip = TextManager.Get("xe.power.room.btn.tip").Fallback("Open submarine room map and click a room to filter wireless devices"),
+                OnClicked = (_, _) =>
+                {
+                    ToggleRoomPickerPopover();
+                    return true;
+                }
+            };
+            roomFilterBtn.TextBlock.AutoScaleHorizontal = true;
+
+            roomFilterClearBtn = new GUIButton(
+                new RectTransform(new Vector2(0.84f, 0.84f), roomFilterHost.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                string.Empty,
+                Alignment.Center,
+                "GUICancelButton")
+            {
+                Visible = false,
+                ToolTip = TextManager.Get("xe.net.room.clear.tip").Fallback("Clear room filter and show all rooms"),
+                OnClicked = (_, _) =>
+                {
+                    ApplyRoomFilter(string.Empty, closePopover: true);
+                    return true;
+                }
+            };
+            SyncRoomFilterButtonVisual();
+
+            var listHolder = new GUIFrame(new RectTransform(new Vector2(1f, 0.65f), rightCol.RectTransform), "InnerFrameDark");
             deviceListBox = new GUIListBox(new RectTransform(new Vector2(0.98f, 0.96f), listHolder.RectTransform, Anchor.Center), isHorizontal: false)
             {
-                Spacing = 2
+                ScrollBarVisible = true,
+                KeepSpaceForScrollBar = true,
+                Spacing = 3
             };
             emptyDeviceLabel = new GUITextBlock(new RectTransform(new Vector2(0.9f, 0.4f), listHolder.RectTransform, Anchor.Center), TextManager.Get("xe.ui.bus.nolinks").Fallback("None"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center, wrap: true)
             {
                 CanBeFocused = false,
                 Visible = false
             };
+        }
+
+        private void BuildRoomPickerPopover(GUIFrame root)
+        {
+            roomPickerPopover = new GUIFrame(new RectTransform(new Vector2(0.545f, 0.68f), root.RectTransform, Anchor.TopLeft), "GUIFrame")
+            {
+                Visible = false,
+                CanBeFocused = true
+            };
+            roomPickerPopover.RectTransform.RelativeOffset = new Vector2(0.008f, 0.06f);
+
+            // Solid dark matte backing plate inside vanilla GUIFrame bezel to prevent underlying graphs from bleeding through
+            new GUIFrame(new RectTransform(new Vector2(0.984f, 0.972f), roomPickerPopover.RectTransform, Anchor.Center), null)
+            {
+                Color = new Color(11, 18, 22, 250),
+                CanBeFocused = false
+            };
+
+            var layout = new GUILayoutGroup(new RectTransform(new Vector2(0.95f, 0.93f), roomPickerPopover.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.024f
+            };
+
+            var hdr = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.105f), layout.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.02f
+            };
+            new GUITextBlock(
+                new RectTransform(new Vector2(0.61f, 1f), hdr.RectTransform),
+                TextManager.Get("xe.power.room.title").Fallback("Filter Wireless Devices by Room"),
+                Color.LightCyan,
+                GUIStyle.SmallFont,
+                Alignment.CenterLeft)
+            {
+                AutoScaleHorizontal = true,
+                CanBeFocused = false
+            };
+            var allRoomsBtn = new GUIButton(
+                new RectTransform(new Vector2(0.27f, 0.88f), hdr.RectTransform),
+                TextManager.Get("xe.net.room.all").Fallback("All Rooms"),
+                Alignment.Center,
+                "GUIButtonSmallFreeScale")
+            {
+                OnClicked = (_, _) =>
+                {
+                    ApplyRoomFilter(string.Empty, closePopover: true);
+                    return true;
+                }
+            };
+            allRoomsBtn.TextBlock.AutoScaleHorizontal = true;
+
+            new GUIButton(
+                new RectTransform(new Vector2(0.84f, 0.84f), hdr.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                string.Empty,
+                Alignment.Center,
+                "GUICancelButton")
+            {
+                OnClicked = (_, _) =>
+                {
+                    CloseRoomPickerPopover();
+                    return true;
+                }
+            };
+
+            new GUITextBlock(
+                new RectTransform(new Vector2(1f, 0.07f), layout.RectTransform),
+                TextManager.Get("xe.power.room.hint").Fallback("Click any room to filter & auto-close · Cyan = has devices · Gold = active"),
+                GUIStyle.TextColorDim,
+                GUIStyle.SmallFont,
+                Alignment.CenterLeft)
+            {
+                AutoScaleHorizontal = true,
+                CanBeFocused = false
+            };
+
+            var mapHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.78f), layout.RectTransform), null)
+            {
+                CanBeFocused = false
+            };
+            roomPickerMap = new XeSubmarineMinimapWidget(terminalId)
+            {
+                RoomSelectionMode = true,
+                TooltipWithNodesKey = "xe.power.room.tipnodes",
+                TooltipEmptyKey = "xe.power.room.tipempty",
+                OnRoomClicked = roomName => ApplyRoomFilter(roomName, closePopover: true)
+            };
+            roomPickerMap.Build(mapHost, 1f, showHeader: false);
+        }
+
+        private void ToggleRoomPickerPopover()
+        {
+            if (roomPickerPopover == null) { return; }
+            if (roomPickerPopover.Visible)
+            {
+                CloseRoomPickerPopover();
+            }
+            else
+            {
+                ClosePermissionPicker();
+                roomPickerPopover.Visible = true;
+                roomPopoverJustOpened = true;
+                UpdateRoomPickerBeacons(GetTerminalSubmarineId());
+                SyncRoomFilterButtonVisual();
+            }
+        }
+
+        private void CloseRoomPickerPopover()
+        {
+            if (roomPickerPopover != null)
+            {
+                roomPickerPopover.Visible = false;
+            }
+            roomPopoverJustOpened = false;
+            SyncRoomFilterButtonVisual();
+        }
+
+        private void ApplyRoomFilter(string roomName, bool closePopover)
+        {
+            string normalized = (roomName ?? string.Empty).Trim();
+            if (!string.IsNullOrEmpty(normalized) &&
+                string.Equals(deviceRoomFilter, normalized, StringComparison.OrdinalIgnoreCase))
+            {
+                deviceRoomFilter = string.Empty;
+            }
+            else
+            {
+                deviceRoomFilter = normalized;
+            }
+
+            if (roomPickerMap != null)
+            {
+                roomPickerMap.SelectedRoomName = deviceRoomFilter;
+            }
+
+            if (closePopover)
+            {
+                CloseRoomPickerPopover();
+            }
+            else
+            {
+                SyncRoomFilterButtonVisual();
+            }
+
+            lastDeviceListSignature = string.Empty;
+            RefreshLive(forceSyncControls: false);
+        }
+
+        private void SyncRoomFilterButtonVisual()
+        {
+            bool hasRoom = !string.IsNullOrEmpty(deviceRoomFilter);
+            bool popoverOpen = roomPickerPopover?.Visible ?? false;
+
+            if (roomFilterBtn != null)
+            {
+                roomFilterBtn.Text = hasRoom
+                    ? deviceRoomFilter
+                    : TextManager.Get("xe.net.room.btn").Fallback("By Room");
+                roomFilterBtn.Selected = hasRoom || popoverOpen;
+                roomFilterBtn.TextColor = hasRoom
+                    ? Color.LightGoldenrodYellow
+                    : (popoverOpen ? Color.LightCyan : GUIStyle.TextColorNormal);
+                roomFilterBtn.RectTransform.RelativeSize = new Vector2(hasRoom ? 0.78f : 1f, 0.96f);
+            }
+            if (roomFilterClearBtn != null)
+            {
+                roomFilterClearBtn.Visible = hasRoom;
+            }
+        }
+
+        private void UpdateRoomPickerBeacons(int subId)
+        {
+            if (roomPickerPopover == null || !roomPickerPopover.Visible || roomPickerMap == null) { return; }
+            var enrolled = XeWirelessPowerGridService.GetEnrolledForSubmarine(subId);
+            var beacons = new List<XeMinimapBeacon>(enrolled.Count);
+            for (int i = 0; i < enrolled.Count; i++)
+            {
+                var entry = enrolled[i];
+                var dev = Entity.FindEntityByID(entry.EntityId) as Item;
+                if (dev == null || dev.Removed) { continue; }
+                bool unwired = XeWirelessPowerGridService.HasUnwiredSupply(dev);
+                float kw = XeWirelessPowerGridService.GetItemInstantWatts(dev) / 1000f;
+                Color beaconClr = !unwired
+                    ? GUIStyle.Orange
+                    : (kw > 0.01f ? Color.LightCyan : GUIStyle.TextColorDim);
+                beacons.Add(new XeMinimapBeacon
+                {
+                    EntityId = entry.EntityId,
+                    Color = beaconClr,
+                    Label = dev.Name,
+                    FillRatio = kw > 0.01f ? 1f : 0.25f
+                });
+            }
+            roomPickerMap.SelectedRoomName = deviceRoomFilter;
+            roomPickerMap.SetBeacons(beacons, 0);
         }
 
         private void RefreshLive(bool forceSyncControls)
@@ -1057,6 +1389,7 @@ namespace XenoEnergistics.UI
 
         private void OpenPermissionPicker(int slot)
         {
+            CloseRoomPickerPopover();
             activePermSlot = slot;
             isEditingTags = false;
             if (permOverlayBackdrop != null) { permOverlayBackdrop.Visible = true; }
@@ -1147,17 +1480,39 @@ namespace XenoEnergistics.UI
                 return;
             }
 
-            int rowH = Math.Max(26, GUI.IntScale(28f));
+            int rowH = Math.Max(30, GUI.IntScale(32f));
             for (int i = 0; i < crew.Count; i++)
             {
                 var member = crew[i];
                 string charToken = XePermissionGuard.FormatCharacterToken(member.Name);
-                string jobId = member.Info?.Job?.Prefab?.Identifier.Value ?? string.Empty;
+                var jobPrefab = member.Info?.Job?.Prefab;
+                string jobId = jobPrefab?.Identifier.Value ?? string.Empty;
                 string jobName = string.IsNullOrWhiteSpace(jobId)
                     ? string.Empty
                     : TextManager.Get("jobname." + jobId.ToLowerInvariant()).Fallback(jobId).Value;
                 string baseLabel = string.IsNullOrWhiteSpace(jobName) ? member.Name : $"{member.Name} ({jobName})";
-                var cTick = new GUITickBox(new RectTransform(new Point(Math.Max(140, crewListBox.Content.Rect.Width), rowH), crewListBox.Content.RectTransform), baseLabel, GUIStyle.SmallFont)
+
+                var crewRow = new GUIFrame(new RectTransform(new Point(Math.Max(140, crewListBox.Content.Rect.Width), rowH), crewListBox.Content.RectTransform), "ListBoxElement")
+                {
+                    Color = new Color(210, 235, 240, 110),
+                    UserData = charToken,
+                    CanBeFocused = false
+                };
+                var crewLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.84f), crewRow.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
+                {
+                    Stretch = true,
+                    RelativeSpacing = 0.025f
+                };
+                var jobSprite = jobPrefab?.Icon ?? jobPrefab?.IconSmall;
+                if (jobSprite != null)
+                {
+                    new GUIImage(new RectTransform(new Vector2(0.82f, 0.82f), crewLayout.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), jobSprite, scaleToFit: true)
+                    {
+                        Color = jobPrefab!.UIColor,
+                        CanBeFocused = false
+                    };
+                }
+                var cTick = new GUITickBox(new RectTransform(new Vector2(0.90f, 1f), crewLayout.RectTransform), baseLabel, GUIStyle.SmallFont)
                 {
                     UserData = charToken,
                     OnSelected = _ =>
@@ -1194,7 +1549,9 @@ namespace XenoEnergistics.UI
             {
                 foreach (var child in crewListBox.Content.Children)
                 {
-                    if (child is GUITickBox cTick && cTick.UserData is string charToken)
+                    GUITickBox? cTick = child as GUITickBox
+                        ?? child.FindChild(c => c is GUITickBox, recursive: true) as GUITickBox;
+                    if (cTick != null && cTick.UserData is string charToken)
                     {
                         bool selected = parsed.Any(t => string.Equals(t, charToken, StringComparison.OrdinalIgnoreCase));
                         cTick.SetSelected(selected, callOnSelected: false);
@@ -1212,24 +1569,42 @@ namespace XenoEnergistics.UI
         private void RebuildDeviceListIfChanged(int subId, XeSubPowerGridSnapshot wpSnap)
         {
             if (deviceListBox == null) { return; }
+            UpdateRoomPickerBeacons(subId);
 
             var enrolled = XeWirelessPowerGridService.GetEnrolledForSubmarine(subId);
-            var filtered = new List<(XeWirelessPowerEntry Entry, Item? DevItem, float Kw, bool Unwired)>(enrolled.Count);
+            var filtered = new List<(XeWirelessPowerEntry Entry, Item? DevItem, string RoomName, float Kw, bool Unwired)>(enrolled.Count);
+
+            bool hasQuery = !string.IsNullOrEmpty(deviceSearchQuery);
+            bool hasRoomFilter = !string.IsNullOrEmpty(deviceRoomFilter);
 
             for (int i = 0; i < enrolled.Count; i++)
             {
                 var entry = enrolled[i];
                 if (tierFilter >= 0 && (int)entry.Tier != tierFilter) { continue; }
                 var dev = Entity.FindEntityByID(entry.EntityId) as Item;
+                string roomName = GetRoomName(entry.EntityId);
+                if (hasRoomFilter && !string.Equals(roomName, deviceRoomFilter, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                if (hasQuery)
+                {
+                    string name = dev != null && !dev.Removed ? dev.Name : string.Empty;
+                    string idStr = dev?.Prefab?.Identifier.Value ?? string.Empty;
+                    bool matches = name.Contains(deviceSearchQuery, StringComparison.OrdinalIgnoreCase)
+                        || roomName.Contains(deviceSearchQuery, StringComparison.OrdinalIgnoreCase)
+                        || idStr.Contains(deviceSearchQuery, StringComparison.OrdinalIgnoreCase);
+                    if (!matches) { continue; }
+                }
                 float kw = XeWirelessPowerGridService.GetItemInstantWatts(dev) / 1000f;
                 bool unwired = XeWirelessPowerGridService.HasUnwiredSupply(dev);
-                filtered.Add((entry, dev, kw, unwired));
+                filtered.Add((entry, dev, roomName, kw, unwired));
             }
 
             // Sort: actively powered wireless (>0kW unwired) > standby unwired > still wired directly
             filtered.Sort((a, b) =>
             {
-                int Rank((XeWirelessPowerEntry Entry, Item? DevItem, float Kw, bool Unwired) r)
+                int Rank((XeWirelessPowerEntry Entry, Item? DevItem, string RoomName, float Kw, bool Unwired) r)
                     => r.Unwired ? (r.Kw > 0.01f ? 0 : 1) : 2;
                 int cmp = Rank(a).CompareTo(Rank(b));
                 if (cmp != 0) { return cmp; }
@@ -1238,8 +1613,10 @@ namespace XenoEnergistics.UI
                 return a.Entry.EntityId.CompareTo(b.Entry.EntityId);
             });
 
-            var sigSb = new StringBuilder(filtered.Count * 16);
-            sigSb.Append(subId).Append('|').Append(tierFilter).Append('|');
+            var sigSb = new StringBuilder(filtered.Count * 16 + 32);
+            sigSb.Append(subId).Append('|').Append(tierFilter)
+                 .Append('|').Append(deviceSearchQuery)
+                 .Append('|').Append(deviceRoomFilter).Append('|');
             for (int i = 0; i < filtered.Count; i++)
             {
                 var r = filtered[i];
@@ -1261,23 +1638,25 @@ namespace XenoEnergistics.UI
             }
             if (filtered.Count == 0) { return; }
 
-            int rowH = Math.Max(28, GUI.IntScale(31f));
+            int rowW = Math.Max(180, deviceListBox.Content.Rect.Width - 2);
+            int rowH = Math.Max(36, GUI.IntScale(38f));
             for (int i = 0; i < filtered.Count; i++)
             {
-                var (entry, devItem, kw, unwired) = filtered[i];
+                var (entry, devItem, room, kw, unwired) = filtered[i];
                 ushort devId = entry.EntityId;
-                string room = GetRoomName(devId);
                 string devName = devItem != null && !devItem.Removed
                     ? devItem.Name
                     : TextManager.Get("xe.ui.unknownitem").Fallback("Device").Value;
 
                 string statusText;
                 Color nameColor;
+                Color subColor;
                 LocalizedString? rowTooltip = null;
                 if (!unwired)
                 {
                     statusText = TextManager.Get("xe.power.dev.wiredpending").Fallback("Wired (Unplug)").Value;
                     nameColor = GUIStyle.Orange;
+                    subColor = GUIStyle.Orange;
                     rowTooltip = TextManager.Get("xe.power.dev.wiredpending.tip");
                 }
                 else if (kw > 0.01f)
@@ -1289,28 +1668,68 @@ namespace XenoEnergistics.UI
                         XePowerPriorityTier.Low => new Color(130, 180, 255, 255),
                         _ => Color.LightCyan
                     };
+                    subColor = GUIStyle.TextColorDim;
                 }
                 else
                 {
                     statusText = TextManager.Get("xe.power.dev.standby").Fallback("Standby").Value;
-                    nameColor = GUIStyle.TextColorDim;
+                    nameColor = GUIStyle.TextColorNormal;
+                    subColor = GUIStyle.TextColorDim;
                 }
 
-                var rowFrame = new GUIFrame(new RectTransform(new Point(deviceListBox.Content.Rect.Width, rowH), deviceListBox.Content.RectTransform), "ListBoxElement");
-                var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.86f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
+                var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), deviceListBox.Content.RectTransform), "ListBoxElement")
+                {
+                    Color = new Color(210, 235, 240, 120)
+                };
+                var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.965f, 0.86f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
                 {
                     Stretch = true,
-                    RelativeSpacing = 0.012f
+                    RelativeSpacing = 0.014f
                 };
 
                 string devLampStyle = !unwired
                     ? "IndicatorLightYellow"
                     : (kw > 0.01f ? "IndicatorLightGreen" : "IndicatorLightYellow");
-                var devLamp = new GUIFrame(new RectTransform(new Vector2(0.75f, 0.75f), rowLayout.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), devLampStyle)
+                var devLamp = new GUITickBox(new RectTransform(new Vector2(0.56f, 0.56f), rowLayout.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), string.Empty, GUIStyle.SmallFont, devLampStyle)
                 {
-                    CanBeFocused = false,
                     Selected = !unwired || kw > 0.01f
                 };
+                XeUiChromeHelper.MakeReadOnlyLamp(devLamp);
+
+                var devSprite = devItem?.Prefab?.InventoryIcon ?? devItem?.Prefab?.Sprite;
+                if (devSprite != null)
+                {
+                    Color spriteClr = devItem!.Prefab.InventoryIcon != null
+                        ? devItem.Prefab.InventoryIconColor
+                        : devItem.Prefab.SpriteColor;
+                    new GUIImage(new RectTransform(new Vector2(0.80f, 0.80f), rowLayout.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), devSprite, scaleToFit: true)
+                    {
+                        Color = spriteClr,
+                        CanBeFocused = false
+                    };
+                }
+
+                var infoCol = new GUILayoutGroup(new RectTransform(new Vector2(0.44f, 1f), rowLayout.RectTransform), isHorizontal: false, Anchor.CenterLeft)
+                {
+                    Stretch = true,
+                    RelativeSpacing = 0.02f
+                };
+                var titleBlock = new GUITextBlock(new RectTransform(new Vector2(1f, 0.54f), infoCol.RectTransform), devName, nameColor, GUIStyle.SmallFont, Alignment.CenterLeft)
+                {
+                    Padding = Vector4.Zero,
+                    AutoScaleHorizontal = true
+                };
+                var subBlock = new GUITextBlock(new RectTransform(new Vector2(1f, 0.44f), infoCol.RectTransform), $"{room} · {statusText}", subColor, GUIStyle.SmallFont, Alignment.CenterLeft)
+                {
+                    Padding = Vector4.Zero,
+                    AutoScaleHorizontal = true
+                };
+                if (rowTooltip != null)
+                {
+                    titleBlock.ToolTip = rowTooltip;
+                    subBlock.ToolTip = rowTooltip;
+                    devLamp.ToolTip = rowTooltip;
+                }
 
                 Color tierClr = entry.Tier switch
                 {
@@ -1318,23 +1737,13 @@ namespace XenoEnergistics.UI
                     XePowerPriorityTier.Low => GUIStyle.Blue,
                     _ => GUIStyle.TextColorBright
                 };
-                var labelBlock = new GUITextBlock(new RectTransform(new Vector2(0.50f, 1f), rowLayout.RectTransform), $"{room} · {devName} ({statusText})", nameColor, GUIStyle.SmallFont, Alignment.CenterLeft)
-                {
-                    AutoScaleHorizontal = true
-                };
-                if (rowTooltip != null)
-                {
-                    labelBlock.ToolTip = rowTooltip;
-                    devLamp.ToolTip = rowTooltip;
-                }
-
                 string tierLbl = entry.Tier switch
                 {
                     XePowerPriorityTier.Critical => TextManager.Get("xe.wpower.tier.critical").Fallback("CRIT").Value,
                     XePowerPriorityTier.Low => TextManager.Get("xe.wpower.tier.low").Fallback("LOW").Value,
                     _ => TextManager.Get("xe.wpower.tier.standard").Fallback("STD").Value
                 };
-                var tierBtn = new GUIButton(new RectTransform(new Vector2(0.18f, 1f), rowLayout.RectTransform), tierLbl, Alignment.Center, "GUIButtonSmall")
+                var tierBtn = new GUIButton(new RectTransform(new Vector2(0.16f, 0.84f), rowLayout.RectTransform), tierLbl, Alignment.Center, "GUIButtonSmallFreeScale")
                 {
                     TextColor = tierClr,
                     OnClicked = (_, _) =>
@@ -1347,7 +1756,7 @@ namespace XenoEnergistics.UI
                 };
                 tierBtn.TextBlock.AutoScaleHorizontal = true;
 
-                var locateBtn = new GUIButton(new RectTransform(new Vector2(0.19f, 1f), rowLayout.RectTransform), TextManager.Get("xe.ui.locate").Fallback("Locate"), Alignment.Center, "GUIButtonSmall")
+                var locateBtn = new GUIButton(new RectTransform(new Vector2(0.17f, 0.84f), rowLayout.RectTransform), TextManager.Get("xe.ui.locate").Fallback("Locate"), Alignment.Center, "GUIButtonSmallFreeScale")
                 {
                     ToolTip = TextManager.Get("xe.tip.locate"),
                     OnClicked = (_, _) =>
@@ -1360,7 +1769,7 @@ namespace XenoEnergistics.UI
                 XeCabinetLocatorOverlay.AttachHoldPan(locateBtn, () => devId, () => $"{devName} ({room})");
                 locateButtons.Add((locateBtn, devId));
 
-                new GUIButton(new RectTransform(new Vector2(0.82f, 0.82f), rowLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight), Alignment.Center, "GUICancelButton")
+                new GUIButton(new RectTransform(new Vector2(0.68f, 0.68f), rowLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight), Alignment.Center, "GUICancelButton")
                 {
                     OnClicked = (_, _) =>
                     {
@@ -1817,9 +2226,13 @@ namespace XenoEnergistics.UI
 
         private static string GetRoomName(ushort entityId)
         {
-            if (Entity.FindEntityByID(entityId) is Item item && !item.Removed && item.CurrentHull?.DisplayName != null)
+            if (Entity.FindEntityByID(entityId) is Item item && !item.Removed && item.CurrentHull != null)
             {
-                return item.CurrentHull.DisplayName.Value;
+                string resolved = XeSubmarineMinimapWidget.ResolveHullRoomName(item.CurrentHull);
+                if (!string.IsNullOrWhiteSpace(resolved))
+                {
+                    return resolved;
+                }
             }
             return TextManager.Get("xe.ui.roomunknown").Fallback("Unknown Room").Value;
         }

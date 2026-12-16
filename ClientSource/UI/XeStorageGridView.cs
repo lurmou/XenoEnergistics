@@ -344,8 +344,10 @@ namespace XenoEnergistics.UI
             string titleHex = entry.Key.Quality > 0
                 ? XMLExtensions.ToStringHex(GUIStyle.GetQualityColor(entry.Key.Quality))
                 : "#ffffff";
-            string qText = entry.Key.Quality > 0 ? $" [Q{entry.Key.Quality}]" : string.Empty;
-            string headerLine = $"‖color:{titleHex}‖{name}{qText}‖color:end‖";
+            string headerLine = entry.Key.Quality > 0
+                ? TextManager.GetWithVariable($"itemname.quality{Math.Clamp(entry.Key.Quality, 1, 3)}", "[itemname]", name)
+                    .Fallback($"‖color:{titleHex}‖{name}‖color:end‖").Value
+                : $"‖color:{titleHex}‖{name}‖color:end‖";
 
             var statusParts = new List<string>(2);
             if (entry.DegradedCount > 0)
@@ -542,9 +544,12 @@ namespace XenoEnergistics.UI
 
             if (entry.Key.Quality > 0)
             {
-                string qStr = $"Q{entry.Key.Quality}";
-                Color qColor = GUIStyle.GetQualityColor(entry.Key.Quality);
-                GUIStyle.SmallFont.DrawString(spriteBatch, qStr, new Vector2(cellRect.X + 4, cellRect.Y + 2), qColor);
+                DrawQualityStars(
+                    spriteBatch,
+                    entry.Key.Quality,
+                    new Vector2(cellRect.X + 8f, cellRect.Y + 8f),
+                    targetSize: 9.5f,
+                    spacing: 9f);
             }
 
             bool manuallyPinned = viewModel.IsManuallyPinned(entry.Key.Identifier);
@@ -656,9 +661,12 @@ namespace XenoEnergistics.UI
 
             if (entry.Key.Quality > 0)
             {
-                string qualityStr = $"Q{entry.Key.Quality}";
-                Color qualityColor = GUIStyle.GetQualityColor(entry.Key.Quality);
-                GUIStyle.SmallFont.DrawString(spriteBatch, qualityStr, new Vector2(rowRect.Right - GUI.IntScale(170f), textY), qualityColor);
+                DrawQualityStars(
+                    spriteBatch,
+                    entry.Key.Quality,
+                    new Vector2(rowRect.Right - GUI.IntScale(168f), rowRect.Center.Y),
+                    targetSize: 11f,
+                    spacing: 11f);
             }
 
             bool rowPinned = viewModel.IsManuallyPinned(entry.Key.Identifier);
@@ -691,7 +699,22 @@ namespace XenoEnergistics.UI
         private static Sprite? _starSprite;
         private static bool _starSpriteResolved;
 
+        private static void DrawQualityStars(SpriteBatch sb, int quality, Vector2 firstCenter, float targetSize, float spacing)
+        {
+            int count = Math.Clamp(quality, 1, 3);
+            Color starColor = GUIStyle.GetQualityColor(count);
+            for (int i = 0; i < count; i++)
+            {
+                DrawTintedStar(sb, new Vector2(firstCenter.X + i * spacing, firstCenter.Y), targetSize, starColor);
+            }
+        }
+
         private static void DrawPinStar(SpriteBatch sb, Vector2 center, float targetSize)
+        {
+            DrawTintedStar(sb, center, targetSize, Color.Gold);
+        }
+
+        private static void DrawTintedStar(SpriteBatch sb, Vector2 center, float targetSize, Color tint)
         {
             if (!_starSpriteResolved)
             {
@@ -703,7 +726,7 @@ namespace XenoEnergistics.UI
             {
                 float scale = targetSize / Math.Max(_starSprite.size.X, _starSprite.size.Y);
                 _starSprite.Draw(sb, center + new Vector2(1f, 1f), Color.Black * 0.75f, _starSprite.Origin, 0f, scale);
-                _starSprite.Draw(sb, center, Color.Gold, _starSprite.Origin, 0f, scale);
+                _starSprite.Draw(sb, center, tint, _starSprite.Origin, 0f, scale);
                 return;
             }
 
@@ -711,7 +734,7 @@ namespace XenoEnergistics.UI
             Vector2 sz = font.MeasureString("★");
             Vector2 pos = new Vector2(center.X - sz.X * 0.5f, center.Y - sz.Y * 0.5f);
             font.DrawString(sb, "★", pos + new Vector2(1f, 1f), Color.Black * 0.8f);
-            font.DrawString(sb, "★", pos, Color.Gold);
+            font.DrawString(sb, "★", pos, tint);
         }
     }
 }

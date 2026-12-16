@@ -57,6 +57,8 @@ namespace XenoEnergistics.UI
         public Action<string>? OnRoomClicked { get; set; }
         public bool RoomSelectionMode { get; set; }
         public string SelectedRoomName { get; set; } = string.Empty;
+        public string TooltipWithNodesKey { get; set; } = "xe.net.room.tipnodes";
+        public string TooltipEmptyKey { get; set; } = "xe.net.room.tipempty";
 
         public bool Visible
         {
@@ -737,15 +739,15 @@ namespace XenoEnergistics.UI
             }
         }
 
-        private static string FormatRoomTooltip(string roomName, int nodeCount)
+        private string FormatRoomTooltip(string roomName, int nodeCount)
         {
             if (nodeCount > 0)
             {
-                return TextManager.GetWithVariables("xe.net.room.tipnodes", ("%1", roomName), ("%2", nodeCount.ToString()))
-                    .Fallback($"{roomName} · {nodeCount} storage node(s)").Value;
+                return TextManager.GetWithVariables(TooltipWithNodesKey, ("%1", roomName), ("%2", nodeCount.ToString()))
+                    .Fallback($"{roomName} · {nodeCount}").Value;
             }
-            return TextManager.GetWithVariable("xe.net.room.tipempty", "%1", roomName)
-                .Fallback($"{roomName} · No linked containers").Value;
+            return TextManager.GetWithVariable(TooltipEmptyKey, "%1", roomName)
+                .Fallback($"{roomName} · 0").Value;
         }
 
         private static void DrawCenteredEmpty(SpriteBatch sb, Rectangle rect)

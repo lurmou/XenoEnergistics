@@ -727,4 +727,12 @@
   <xe.net.room.hint>Click any room to filter &amp; auto-close · Cyan = has storage · Gold = active</xe.net.room.hint>
   <xe.net.room.tipnodes>%1 · %2 storage node(s)</xe.net.room.tipnodes>
   <xe.net.room.tipempty>%1 · No linked containers</xe.net.room.tipempty>
+  <xe.power.search.tip>Filter wireless devices by name or room...</xe.power.search.tip>
+  <xe.power.room.btn.tip>Open submarine room map and click a room to filter wireless devices</xe.power.room.btn.tip>
+  <xe.power.room.title>Filter Wireless Devices by Room</xe.power.room.title>
+  <xe.power.room.hint>Click any room to filter &amp; auto-close · Cyan = has devices · Gold = active</xe.power.room.hint>
+  <xe.power.room.tipnodes>%1 · %2 wireless device(s)</xe.power.room.tipnodes>
+  <xe.power.room.tipempty>%1 · No enrolled wireless devices</xe.power.room.tipempty>
+  <xe.vanilladisplay.preview>Live Preview</xe.vanilladisplay.preview>
+  <xe.vanilladisplay.preview.none>Select an item to preview display readout</xe.vanilladisplay.preview.none>
 </infotexts>

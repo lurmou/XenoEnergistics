@@ -21,6 +21,7 @@ namespace XenoEnergistics.UI
         private static XeVanillaDisplayBinding _working = new();
         private static XeItemPickerHelper? _picker;
         private static GUITextBox? _customLabelBox;
+        private static GUITextBlock? _previewTextBlock;
         private static GUITextBlock? _thresholdLabel;
         private static GUIButton? _formatCountBtn;
         private static GUIButton? _formatNameCountBtn;
@@ -65,6 +66,7 @@ namespace XenoEnergistics.UI
             _cloneOverlay = null;
             _cloneList = null;
             _picker = null;
+            _previewTextBlock = null;
             _feedbackUntil = 0;
             if (_subscribed)
             {
@@ -154,7 +156,8 @@ namespace XenoEnergistics.UI
         {
             if (!IsOpen || reqId != _activeDisplayId || _cloneList == null) { return; }
             _cloneList.ClearChildren();
-            int rowW = Math.Max(180, _cloneList.Content.Rect.Width - 18);
+            int rowW = Math.Max(180, _cloneList.Content.Rect.Width - 2);
+            int rowH = Math.Max(30, GUI.IntScale(32f));
 
             int added = 0;
             for (int i = 0; i < entries.Count; i++)
@@ -164,11 +167,19 @@ namespace XenoEnergistics.UI
                 {
                     var b = XeVanillaDisplayCodec.DeserializeBinding(entry.PayloadJson);
                     if (string.IsNullOrWhiteSpace(b.TargetItemId)) { continue; }
-                    new GUITextBlock(new RectTransform(new Point(rowW, 24), _cloneList.Content.RectTransform), entry.Label, Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterLeft)
-                    {
-                        UserData = b,
-                        AutoScaleHorizontal = true
-                    };
+                    ItemPrefab? targetPrefab = null;
+                    ItemPrefab.Prefabs?.TryGet(new Identifier(b.TargetItemId), out targetPrefab);
+                    var row = XeUiChromeHelper.CreateItemRow(
+                        _cloneList.Content.RectTransform,
+                        rowW,
+                        rowH,
+                        targetPrefab,
+                        entry.Label,
+                        Color.LightCyan,
+                        targetPrefab?.Name?.Value ?? b.TargetItemId,
+                        GUIStyle.TextColorDim,
+                        b);
+                    row.Color = new Color(210, 235, 240, 120);
                     added++;
                 }
                 else
@@ -186,12 +197,20 @@ namespace XenoEnergistics.UI
                             LowThreshold = wg.Threshold,
                             Format = XeVanillaDisplayFormat.NameAndCount
                         };
-                        string text = $"{entry.Label} -> {wg.TargetItemId}";
-                        new GUITextBlock(new RectTransform(new Point(rowW, 24), _cloneList.Content.RectTransform), text, GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
-                        {
-                            UserData = derived,
-                            AutoScaleHorizontal = true
-                        };
+                        ItemPrefab? targetPrefab = null;
+                        ItemPrefab.Prefabs?.TryGet(new Identifier(wg.TargetItemId), out targetPrefab);
+                        string itemName = targetPrefab?.Name?.Value ?? wg.TargetItemId;
+                        var row = XeUiChromeHelper.CreateItemRow(
+                            _cloneList.Content.RectTransform,
+                            rowW,
+                            rowH,
+                            targetPrefab,
+                            entry.Label,
+                            GUIStyle.TextColorBright,
+                            itemName,
+                            GUIStyle.TextColorDim,
+                            derived);
+                        row.Color = new Color(210, 235, 240, 120);
                         added++;
                     }
                 }
@@ -216,21 +235,27 @@ namespace XenoEnergistics.UI
             _lastGraphicsW = GameMain.GraphicsWidth;
             _lastGraphicsH = GameMain.GraphicsHeight;
 
-            int w = Math.Clamp((int)(_lastGraphicsW * 0.36f), 460, 620);
-            int h = Math.Clamp((int)(_lastGraphicsH * 0.56f), 430, 580);
+            int w = Math.Clamp((int)(_lastGraphicsW * 0.37f), 470, 640);
+            int h = Math.Clamp((int)(_lastGraphicsH * 0.62f), 470, 620);
             _rootFrame = new GUIFrame(new RectTransform(new Point(w, h), GUI.Canvas, Anchor.Center), style: "GUIFrame")
             {
                 CanBeFocused = true
+            };
+            // Solid dark matte backing plate inside vanilla GUIFrame bezel so world/HUD text does not bleed through
+            new GUIFrame(new RectTransform(new Vector2(0.984f, 0.972f), _rootFrame.RectTransform, Anchor.Center), null)
+            {
+                Color = new Color(11, 18, 22, 250),
+                CanBeFocused = false
             };
 
             var outer = new GUILayoutGroup(new RectTransform(new Vector2(0.94f, 0.94f), _rootFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopCenter)
             {
                 Stretch = true,
-                RelativeSpacing = 0.015f
+                RelativeSpacing = 0.014f
             };
 
             // Header bar
-            var headerRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.08f), outer.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var headerRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.075f), outer.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.02f
@@ -268,15 +293,49 @@ namespace XenoEnergistics.UI
                 OnClicked = (_, _) => { ClosePopup(); return true; }
             };
 
+            // Live Vanilla DigitalFrameDark Preview Bar
+            var previewRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.115f), outer.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.02f
+            };
+            new GUITextBlock(
+                new RectTransform(new Vector2(0.24f, 1f), previewRow.RectTransform),
+                TextManager.Get("xe.vanilladisplay.preview").Fallback("Live Preview"),
+                GUIStyle.TextColorNormal,
+                GUIStyle.SmallFont,
+                Alignment.CenterLeft)
+            {
+                AutoScaleHorizontal = true,
+                CanBeFocused = false
+            };
+            var digitalScreen = new GUIFrame(new RectTransform(new Vector2(0.76f, 0.96f), previewRow.RectTransform), "DigitalFrameDark")
+            {
+                Color = new Color(40, 56, 52, 255),
+                CanBeFocused = false
+            };
+            _previewTextBlock = new GUITextBlock(
+                new RectTransform(new Vector2(0.92f, 0.86f), digitalScreen.RectTransform, Anchor.Center),
+                "--",
+                new Color(135, 240, 215, 255),
+                GUIStyle.SubHeadingFont,
+                Alignment.Center)
+            {
+                Padding = new Vector4(4, 0, 4, 0),
+                AutoScaleHorizontal = true,
+                CanBeFocused = false
+            };
+
             // Item picker (Search + Ghost Drop)
             _picker = new XeItemPickerHelper(_activeDisplayId, itemId =>
             {
                 _working.TargetItemId = itemId;
+                RefreshControls();
             });
-            _picker.Build(outer, 0.44f, _working.TargetItemId);
+            _picker.Build(outer, 0.38f, _working.TargetItemId);
 
             // Custom label row
-            var lblRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.08f), outer.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var lblRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.072f), outer.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.02f
@@ -293,11 +352,12 @@ namespace XenoEnergistics.UI
             _customLabelBox.OnTextChanged += (_, txt) =>
             {
                 _working.CustomLabel = txt ?? string.Empty;
+                RefreshPreview();
                 return true;
             };
 
             // Format row
-            var fmtRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.08f), outer.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var fmtRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.072f), outer.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.015f
@@ -317,7 +377,7 @@ namespace XenoEnergistics.UI
             _usableTick.TextBlock.AutoScaleHorizontal = true;
 
             // Threshold row
-            var thrRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.08f), outer.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var thrRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.072f), outer.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.015f
@@ -337,7 +397,7 @@ namespace XenoEnergistics.UI
             MakeDeltaBtn(thrRow, 0.13f, "+10", 10);
 
             // Action row
-            var actRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.09f), outer.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var actRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.082f), outer.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.02f
@@ -370,25 +430,34 @@ namespace XenoEnergistics.UI
             };
             doneBtn.TextBlock.AutoScaleHorizontal = true;
 
-            _feedbackLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.06f), outer.RectTransform), string.Empty, GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.CenterLeft)
+            _feedbackLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.052f), outer.RectTransform), string.Empty, GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
 
-            // Inline Clone-From-Existing overlay (initially hidden)
-            _cloneOverlay = new GUIFrame(new RectTransform(new Vector2(0.88f, 0.62f), _rootFrame.RectTransform, Anchor.Center), style: "GUIFrame")
+            // Inline Clone-From-Existing overlay (initially hidden, solid dark matte backing)
+            _cloneOverlay = new GUIFrame(new RectTransform(new Vector2(0.88f, 0.64f), _rootFrame.RectTransform, Anchor.Center), style: "GUIFrame")
             {
                 Visible = false,
                 CanBeFocused = true
+            };
+            new GUIFrame(new RectTransform(new Vector2(0.984f, 0.972f), _cloneOverlay.RectTransform, Anchor.Center), null)
+            {
+                Color = new Color(11, 18, 22, 250),
+                CanBeFocused = false
             };
             var cloneLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.92f, 0.90f), _cloneOverlay.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopCenter)
             {
                 Stretch = true,
                 RelativeSpacing = 0.03f
             };
-            var cloneHeader = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.14f), cloneLayout.RectTransform), isHorizontal: true, Anchor.CenterLeft);
-            new GUITextBlock(new RectTransform(new Vector2(0.82f, 1f), cloneHeader.RectTransform), TextManager.Get("xe.display.clone.title").Fallback("Select Existing Screen to Copy"), Color.Cyan, GUIStyle.SmallFont, Alignment.CenterLeft)
+            var cloneHeader = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.14f), cloneLayout.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.02f
+            };
+            new GUITextBlock(new RectTransform(new Vector2(0.88f, 1f), cloneHeader.RectTransform), TextManager.Get("xe.display.clone.title").Fallback("Select Existing Screen to Copy"), Color.Cyan, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
@@ -398,9 +467,12 @@ namespace XenoEnergistics.UI
                 OnClicked = (_, _) => { if (_cloneOverlay != null) _cloneOverlay.Visible = false; return true; }
             };
 
-            _cloneList = new GUIListBox(new RectTransform(new Vector2(1f, 0.82f), cloneLayout.RectTransform), isHorizontal: false)
+            var cloneHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.82f), cloneLayout.RectTransform), "InnerFrameDark");
+            _cloneList = new GUIListBox(new RectTransform(new Vector2(0.98f, 0.96f), cloneHost.RectTransform, Anchor.Center), isHorizontal: false)
             {
                 ScrollBarVisible = true,
+                KeepSpaceForScrollBar = true,
+                Spacing = 3,
                 OnSelected = (_, userData) =>
                 {
                     if (userData is XeVanillaDisplayBinding b)
@@ -458,6 +530,60 @@ namespace XenoEnergistics.UI
             {
                 _usableTick.SetSelected(_working.OnlyCountUsable, callOnSelected: false);
             }
+            RefreshPreview();
+        }
+
+        private static readonly Identifier NumberDisplayPrefabId = new("numberdisplay");
+
+        private static void RefreshPreview()
+        {
+            if (_previewTextBlock == null) { return; }
+
+            if (string.IsNullOrWhiteSpace(_working.TargetItemId))
+            {
+                _previewTextBlock.Font = GUIStyle.SmallFont;
+                _previewTextBlock.Text = TextManager.Get("xe.vanilladisplay.preview.none").Fallback("Select an item to preview readout");
+                _previewTextBlock.TextColor = GUIStyle.TextColorDim;
+                return;
+            }
+
+            string targetId = _working.TargetItemId.Trim();
+            string resolvedName = targetId;
+            if (ItemPrefab.Prefabs != null &&
+                ItemPrefab.Prefabs.TryGet(new Identifier(targetId), out var prefab) &&
+                !string.IsNullOrWhiteSpace(prefab.Name?.Value))
+            {
+                resolvedName = prefab.Name.Value;
+            }
+
+            int count = _picker?.GetCachedStock(targetId) ?? 0;
+            bool isNumberDisplay = Entity.FindEntityByID(_activeDisplayId) is Item dispItem &&
+                                   dispItem.Prefab?.Identifier == NumberDisplayPrefabId;
+            string formatted = XeVanillaDisplayCodec.FormatDisplayText(_working, resolvedName, count, gridOnline: true, isCompactNumberDisplay: isNumberDisplay);
+            int alertLevel = XeVanillaDisplayCodec.EvaluateAlertLevel(count, _working.LowThreshold, gridOnline: true);
+
+            _previewTextBlock.Font = IsSevenSegmentSafe(formatted) && GUIStyle.DigitalFont != null
+                ? GUIStyle.DigitalFont
+                : (GUIStyle.SubHeadingFont ?? GUIStyle.Font);
+            _previewTextBlock.Text = string.IsNullOrEmpty(formatted) ? "--" : formatted;
+            _previewTextBlock.TextColor = alertLevel switch
+            {
+                1 => GUIStyle.Red,
+                2 => GUIStyle.Orange,
+                _ => new Color(135, 240, 215, 255)
+            };
+        }
+
+        private static bool IsSevenSegmentSafe(string? text)
+        {
+            if (string.IsNullOrEmpty(text)) { return false; }
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                bool ok = (c >= '0' && c <= '9') || c == '-' || c == '.' || c == ':' || c == ' ' || c == '/' || c == '%' || c == '!';
+                if (!ok) { return false; }
+            }
+            return true;
         }
     }
 }

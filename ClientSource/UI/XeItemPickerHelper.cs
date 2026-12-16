@@ -130,6 +130,12 @@ namespace XenoEnergistics.UI
             RefreshResults(_searchBox.Text ?? string.Empty);
         }
 
+        public int GetCachedStock(string itemId)
+        {
+            if (string.IsNullOrWhiteSpace(itemId)) { return 0; }
+            return _cachedStocks.TryGetValue(itemId.Trim(), out int cnt) ? cnt : 0;
+        }
+
         public void SetSelectedItem(string itemId, bool invokeCallback = false)
         {
             _selectedItemId = (itemId ?? string.Empty).Trim();

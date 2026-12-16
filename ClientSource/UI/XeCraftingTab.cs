@@ -49,6 +49,7 @@ namespace XenoEnergistics.UI
         private GUIListBox? catalogListBox;
 
         private GUILayoutGroup? topLayout;
+        private GUIImage? selectedItemIcon;
         private GUITextBlock? selectedTitleLabel;
         private GUIListBox? detailListBox;
         private GUILayoutGroup? qtyRow;
@@ -94,8 +95,43 @@ namespace XenoEnergistics.UI
         private string lastJobsStructureSig = string.Empty;
         private bool stateRequested;
 
-        private readonly List<GUITextBlock> detailRowCache = new();
-        private readonly List<(ushort EntityId, GUIFrame Frame, GUITickBox? Lamp, GUITextBlock? AllLabel)> machineRowCache = new();
+        private enum DetailRowKind
+        {
+            SectionHeader,
+            ItemCard,
+            TextLine
+        }
+
+        private readonly struct DetailRowSpec
+        {
+            public readonly DetailRowKind Kind;
+            public readonly Identifier ItemId;
+            public readonly LocalizedString LeftText;
+            public readonly Color LeftColor;
+            public readonly string RightText;
+            public readonly Color RightColor;
+            public readonly bool JumpToRecipe;
+
+            public DetailRowSpec(
+                DetailRowKind kind,
+                Identifier itemId,
+                LocalizedString leftText,
+                Color leftColor,
+                string rightText = "",
+                Color? rightColor = null,
+                bool jumpToRecipe = false)
+            {
+                Kind = kind;
+                ItemId = itemId;
+                LeftText = leftText;
+                LeftColor = leftColor;
+                RightText = rightText;
+                RightColor = rightColor ?? leftColor;
+                JumpToRecipe = jumpToRecipe;
+            }
+        }
+
+        private readonly List<(ushort EntityId, GUIFrame Frame, GUITickBox? Lamp, GUITextBlock? TitleLabel, GUITextBlock? StatusLabel)> machineRowCache = new();
         private readonly List<(GUITextBlock TitleLabel, GUITextBlock StatusLabel, GUIProgressBar Bar, GUITextBlock PctLabel)> jobRowCache = new();
 
         public XeCraftingTab(ushort terminalId, TerminalViewModel viewModel)
@@ -116,7 +152,6 @@ namespace XenoEnergistics.UI
             lastMachinesStructureSig = string.Empty;
             lastJobsSig = string.Empty;
             lastJobsStructureSig = string.Empty;
-            detailRowCache.Clear();
             machineRowCache.Clear();
             jobRowCache.Clear();
             stateRequested = false;
@@ -451,15 +486,35 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.015f
             };
 
-            selectedTitleLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.13f), topLayout.RectTransform), "\u2014", GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
+            var selHdrRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.13f), topLayout.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
+                Stretch = true,
+                RelativeSpacing = 0.014f
+            };
+            selectedItemIcon = new GUIImage(new RectTransform(new Vector2(0.065f, 0.92f), selHdrRow.RectTransform, Anchor.CenterLeft), (Sprite?)null, scaleToFit: true)
+            {
+                CanBeFocused = false,
+                Visible = false
+            };
+            selectedTitleLabel = new GUITextBlock(new RectTransform(new Vector2(0.92f, 1f), selHdrRow.RectTransform), "\u2014", GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
+            {
+                Padding = new Vector4(2, 0, 4, 0),
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
 
             detailListBox = new GUIListBox(new RectTransform(new Vector2(1f, 0.53f), topLayout.RectTransform), isHorizontal: false)
             {
-                Spacing = 2
+                Spacing = 3,
+                OnSelected = (_, userData) =>
+                {
+                    if (userData is Identifier jumpId && !jumpId.IsEmpty)
+                    {
+                        JumpToCraftRecipe(jumpId);
+                        return true;
+                    }
+                    return false;
+                }
             };
 
             var qtyHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.16f), topLayout.RectTransform), style: null);
@@ -1248,7 +1303,8 @@ namespace XenoEnergistics.UI
             }
             lastDetailSig = sig;
 
-            var desiredRows = new List<(LocalizedString Text, Color Color)>(12);
+            var desiredRows = new List<DetailRowSpec>(12);
+            ItemPrefab? headerPrefab = null;
 
             if (mode == CraftingMode.Craft)
             {
@@ -1261,7 +1317,8 @@ namespace XenoEnergistics.UI
                 }
                 else
                 {
-                    string itemName = GetRecipeDisplayName(spec, null);
+                    ItemPrefab.Prefabs.TryGet(spec.TargetIdentifier, out headerPrefab);
+                    string itemName = GetRecipeDisplayName(spec, headerPrefab);
                     int cycles = (int)Math.Ceiling((double)Math.Max(1, orderQuantity) / spec.OutputAmount);
                     int produced = cycles * spec.OutputAmount;
                     string perCyclePart = spec.OutputAmount > 1
@@ -1282,11 +1339,11 @@ namespace XenoEnergistics.UI
                     if (queueOrderBtn != null) queueOrderBtn.Enabled = plan.CanCraft && hasMachine;
                     if (addAutoRuleBtn != null) addAutoRuleBtn.Enabled = true;
 
-                    desiredRows.Add((TextManager.Get("xe.craft.ingredients").Fallback("Required Ingredients (Stock / Needed):"), GUIStyle.TextColorNormal));
-                    string brightHex = XMLExtensions.ToStringHex(GUIStyle.TextColorBright);
-                    string dimHex = XMLExtensions.ToStringHex(GUIStyle.TextColorDim);
-                    string greenHex = XMLExtensions.ToStringHex(GUIStyle.Green);
-                    string orangeHex = XMLExtensions.ToStringHex(GUIStyle.Orange);
+                    desiredRows.Add(new DetailRowSpec(
+                        DetailRowKind.SectionHeader,
+                        Identifier.Empty,
+                        TextManager.Get("xe.craft.ingredients").Fallback("Required Ingredients (Stock / Needed):"),
+                        new Color(135, 220, 235)));
                     for (int i = 0; i < spec.Ingredients.Count; i++)
                     {
                         var ing = spec.Ingredients[i];
@@ -1294,37 +1351,65 @@ namespace XenoEnergistics.UI
                         int have = GetDisplayedIngredientCount(ing);
                         string ingName = viewModel.GetLocalizedName(ing.DefaultItem);
                         string condHint = FormatIngredientConditionHint(ing);
-                        Color color = have >= need ? GUIStyle.Green : GUIStyle.Orange;
-                        string haveHex = have >= need ? greenHex : orangeHex;
-                        string condPart = string.IsNullOrEmpty(condHint)
-                            ? string.Empty
-                            : $" ‖color:{dimHex}‖{condHint.TrimStart()}‖color:end‖";
-                        desiredRows.Add((
-                            $"  ‖color:{brightHex}‖{ingName}‖color:end‖{condPart}: ‖color:{haveHex}‖{have}‖color:end‖ ‖color:{dimHex}‖/ {need}‖color:end‖",
-                            color));
+                        string leftLabel = string.IsNullOrEmpty(condHint) ? ingName : $"{ingName} {condHint.TrimStart()}";
+                        bool enough = have >= need;
+                        bool canJump = HasCraftableRecipeForItem(ing.DefaultItem) && ing.DefaultItem != spec.TargetIdentifier;
+                        desiredRows.Add(new DetailRowSpec(
+                            DetailRowKind.ItemCard,
+                            ing.DefaultItem,
+                            leftLabel,
+                            enough ? GUIStyle.TextColorBright : GUIStyle.TextColorNormal,
+                            $"{have} / {need}",
+                            enough ? GUIStyle.Green : GUIStyle.Orange,
+                            jumpToRecipe: canJump));
                     }
 
                     if (plan.Steps.Count > 1)
                     {
-                        desiredRows.Add((TextManager.Get("xe.craft.substeps").Fallback("Auto Sub-Crafting Steps:"), Color.Cyan));
+                        desiredRows.Add(new DetailRowSpec(
+                            DetailRowKind.SectionHeader,
+                            Identifier.Empty,
+                            TextManager.Get("xe.craft.substeps").Fallback("Auto Sub-Crafting Steps:"),
+                            Color.Cyan));
                         for (int i = 0; i < plan.Steps.Count - 1; i++)
                         {
                             var st = plan.Steps[i];
-                            desiredRows.Add(($"  {viewModel.GetLocalizedName(st.TargetIdentifier)} x{st.TotalOutputAmount}", Color.LightCyan));
+                            desiredRows.Add(new DetailRowSpec(
+                                DetailRowKind.ItemCard,
+                                st.TargetIdentifier,
+                                viewModel.GetLocalizedName(st.TargetIdentifier),
+                                Color.LightCyan,
+                                $"×{st.TotalOutputAmount}",
+                                Color.Cyan,
+                                jumpToRecipe: true));
                         }
                     }
 
                     if (!hasMachine)
                     {
-                        desiredRows.Add((TextManager.Get("xe.result.nocompatiblemachine").Fallback("No compatible machine online"), GUIStyle.Red));
+                        desiredRows.Add(new DetailRowSpec(
+                            DetailRowKind.TextLine,
+                            Identifier.Empty,
+                            TextManager.Get("xe.result.nocompatiblemachine").Fallback("No compatible machine online"),
+                            GUIStyle.Red));
                     }
                     else if (plan.Missing.Count > 0)
                     {
-                        desiredRows.Add((TextManager.Get("xe.craft.missing").Fallback("Missing Base Materials:"), GUIStyle.Red));
+                        desiredRows.Add(new DetailRowSpec(
+                            DetailRowKind.SectionHeader,
+                            Identifier.Empty,
+                            TextManager.Get("xe.craft.missing").Fallback("Missing Base Materials:"),
+                            GUIStyle.Red));
                         for (int i = 0; i < plan.Missing.Count; i++)
                         {
                             var m = plan.Missing[i];
-                            desiredRows.Add(($"  {viewModel.GetLocalizedName(m.Identifier)} x{m.MissingCount}", GUIStyle.Red));
+                            desiredRows.Add(new DetailRowSpec(
+                                DetailRowKind.ItemCard,
+                                m.Identifier,
+                                viewModel.GetLocalizedName(m.Identifier),
+                                GUIStyle.TextColorNormal,
+                                $"×{m.MissingCount}",
+                                GUIStyle.Red));
                         }
                     }
                 }
@@ -1342,6 +1427,7 @@ namespace XenoEnergistics.UI
                 }
                 else
                 {
+                    headerPrefab = prefab;
                     int stockCount = GetSelectedDeconstructStock();
                     string itemName = viewModel.GetLocalizedName(selectedDeconstructKey.Identifier, prefab);
                     string qSuffix = selectedDeconstructKey.Quality > 0 ? $" Q{selectedDeconstructKey.Quality}" : string.Empty;
@@ -1351,17 +1437,31 @@ namespace XenoEnergistics.UI
                     if (queueOrderBtn != null) queueOrderBtn.Enabled = hasDecon && stockCount > 0;
                     if (addAutoRuleBtn != null) addAutoRuleBtn.Enabled = true;
 
-                    desiredRows.Add((TextManager.Get("xe.craft.outputs").Fallback("Deconstruction Outputs:"), GUIStyle.TextColorNormal));
+                    desiredRows.Add(new DetailRowSpec(
+                        DetailRowKind.SectionHeader,
+                        Identifier.Empty,
+                        TextManager.Get("xe.craft.outputs").Fallback("Deconstruction Outputs:"),
+                        new Color(135, 220, 235)));
                     foreach (var outItem in prefab.DeconstructItems)
                     {
                         string outName = viewModel.GetLocalizedName(outItem.ItemIdentifier);
                         int totalOut = outItem.Amount * Math.Clamp(orderQuantity, 1, Math.Max(1, stockCount));
-                        desiredRows.Add(($"  {outName} x{totalOut}", Color.LightCyan));
+                        desiredRows.Add(new DetailRowSpec(
+                            DetailRowKind.ItemCard,
+                            outItem.ItemIdentifier,
+                            outName,
+                            GUIStyle.TextColorBright,
+                            $"×{totalOut}",
+                            Color.LightCyan));
                     }
 
                     if (!hasDecon)
                     {
-                        desiredRows.Add((TextManager.Get("xe.result.nocompatiblemachine").Fallback("No deconstructor online"), GUIStyle.Red));
+                        desiredRows.Add(new DetailRowSpec(
+                            DetailRowKind.TextLine,
+                            Identifier.Empty,
+                            TextManager.Get("xe.result.nocompatiblemachine").Fallback("No deconstructor online"),
+                            GUIStyle.Red));
                     }
                 }
             }
@@ -1397,110 +1497,285 @@ namespace XenoEnergistics.UI
                         : TextManager.Get("xe.state.off").Fallback("OFF").Value;
                     Color refillClr = autoRefillEnabled ? GUIStyle.Green : GUIStyle.TextColorDim;
                     string refillHex = XMLExtensions.ToStringHex(refillClr);
-                    desiredRows.Add((
+                    desiredRows.Add(new DetailRowSpec(
+                        DetailRowKind.TextLine,
+                        Identifier.Empty,
                         $"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorefillglobal").Fallback("Auto-Refill 0% Consumables").Value}:‖color:end‖ ‖color:{refillHex}‖{refillState}‖color:end‖",
                         refillClr));
 
                     int ruleCount = currentState?.AutoRules?.Length ?? 0;
-                    desiredRows.Add((
+                    desiredRows.Add(new DetailRowSpec(
+                        DetailRowKind.TextLine,
+                        Identifier.Empty,
                         TextManager.GetWithVariable("xe.craft.autorule.countsummary", "%1", $"‖color:{cyanHex}‖{ruleCount}‖color:end‖").Fallback($"Active custom rules: ‖color:{cyanHex}‖{ruleCount}‖color:end‖"),
                         GUIStyle.TextColorNormal));
 
                     if (deficits.Length > 0)
                     {
-                        desiredRows.Add((TextManager.Get("xe.craft.deficitheader").Fallback("Outpost Shopping Deficit Summary:"), GUIStyle.Orange));
+                        desiredRows.Add(new DetailRowSpec(
+                            DetailRowKind.SectionHeader,
+                            Identifier.Empty,
+                            TextManager.Get("xe.craft.deficitheader").Fallback("Outpost Shopping Deficit Summary:"),
+                            GUIStyle.Orange));
                         for (int i = 0; i < deficits.Length; i++)
                         {
                             var d = deficits[i];
-                            desiredRows.Add(($"  {viewModel.GetLocalizedName(d.Identifier)} ‖color:{XMLExtensions.ToStringHex(GUIStyle.Yellow)}‖×{d.MissingCount}‖color:end‖", GUIStyle.Yellow));
+                            desiredRows.Add(new DetailRowSpec(
+                                DetailRowKind.ItemCard,
+                                d.Identifier,
+                                viewModel.GetLocalizedName(d.Identifier),
+                                GUIStyle.TextColorBright,
+                                $"×{d.MissingCount}",
+                                GUIStyle.Yellow));
                         }
                     }
                     else
                     {
-                        desiredRows.Add((TextManager.Get("xe.craft.nodeficit").Fallback("All active rules have sufficient base materials"), GUIStyle.Green));
+                        desiredRows.Add(new DetailRowSpec(
+                            DetailRowKind.TextLine,
+                            Identifier.Empty,
+                            TextManager.Get("xe.craft.nodeficit").Fallback("All active rules have sufficient base materials"),
+                            GUIStyle.Green));
                     }
                 }
                 else
                 {
                     ItemPrefab.Prefabs.TryGet(selectedRule.TargetIdentifier, out var rPrefab);
+                    headerPrefab = rPrefab;
                     string itemName = viewModel.GetLocalizedName(selectedRule.TargetIdentifier, rPrefab);
                     string kindTag = FormatAutoRuleKindTag(selectedRule.Kind);
                     var (statusText, statusColor) = FormatAutoRuleStatus(selectedRule.Status);
                     string statusHex = XMLExtensions.ToStringHex(statusColor);
                     selectedTitleLabel.Text = $"{kindTag} · {itemName}";
 
-                    desiredRows.Add(($"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorule.status").Fallback("Rule Status").Value}:‖color:end‖ ‖color:{statusHex}‖{statusText}‖color:end‖", statusColor));
+                    desiredRows.Add(new DetailRowSpec(
+                        DetailRowKind.TextLine,
+                        Identifier.Empty,
+                        $"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorule.status").Fallback("Rule Status").Value}:‖color:end‖ ‖color:{statusHex}‖{statusText}‖color:end‖",
+                        statusColor));
                     if (selectedRule.Kind == XeAutoRuleKind.MaintainStock)
                     {
-                        desiredRows.Add(($"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorule.stockline").Fallback("Usable / Target / In-Flight").Value}:‖color:end‖ ‖color:{brightHex}‖{selectedRule.CurrentCount} / {selectedRule.TargetCount}‖color:end‖ ‖color:{cyanHex}‖(+{selectedRule.InFlightCount})‖color:end‖", GUIStyle.TextColorNormal));
+                        desiredRows.Add(new DetailRowSpec(
+                            DetailRowKind.TextLine,
+                            Identifier.Empty,
+                            $"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorule.stockline").Fallback("Usable / Target / In-Flight").Value}:‖color:end‖ ‖color:{brightHex}‖{selectedRule.CurrentCount} / {selectedRule.TargetCount}‖color:end‖ ‖color:{cyanHex}‖(+{selectedRule.InFlightCount})‖color:end‖",
+                            GUIStyle.TextColorNormal));
                     }
                     else if (selectedRule.Kind == XeAutoRuleKind.AutoRefill)
                     {
-                        desiredRows.Add(($"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorule.refillline").Fallback("0% Empty / In-Flight").Value}:‖color:end‖ ‖color:{brightHex}‖{selectedRule.CurrentCount}‖color:end‖ / ‖color:{cyanHex}‖+{selectedRule.InFlightCount}‖color:end‖", Color.LightCyan));
+                        desiredRows.Add(new DetailRowSpec(
+                            DetailRowKind.TextLine,
+                            Identifier.Empty,
+                            $"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorule.refillline").Fallback("0% Empty / In-Flight").Value}:‖color:end‖ ‖color:{brightHex}‖{selectedRule.CurrentCount}‖color:end‖ / ‖color:{cyanHex}‖+{selectedRule.InFlightCount}‖color:end‖",
+                            Color.LightCyan));
                     }
                     else
                     {
-                        desiredRows.Add(($"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorule.deconline").Fallback("Stock / Keep Target / In-Flight").Value}:‖color:end‖ ‖color:{brightHex}‖{selectedRule.CurrentCount} / {selectedRule.TargetCount}‖color:end‖ ‖color:{cyanHex}‖(-{selectedRule.InFlightCount})‖color:end‖", Color.LightCyan));
+                        desiredRows.Add(new DetailRowSpec(
+                            DetailRowKind.TextLine,
+                            Identifier.Empty,
+                            $"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorule.deconline").Fallback("Stock / Keep Target / In-Flight").Value}:‖color:end‖ ‖color:{brightHex}‖{selectedRule.CurrentCount} / {selectedRule.TargetCount}‖color:end‖ ‖color:{cyanHex}‖(-{selectedRule.InFlightCount})‖color:end‖",
+                            Color.LightCyan));
                     }
 
                     if (deficits.Length > 0)
                     {
-                        desiredRows.Add((TextManager.Get("xe.craft.deficitheader").Fallback("Outpost Shopping Deficit Summary:"), GUIStyle.Orange));
+                        desiredRows.Add(new DetailRowSpec(
+                            DetailRowKind.SectionHeader,
+                            Identifier.Empty,
+                            TextManager.Get("xe.craft.deficitheader").Fallback("Outpost Shopping Deficit Summary:"),
+                            GUIStyle.Orange));
                         for (int i = 0; i < deficits.Length; i++)
                         {
                             var d = deficits[i];
-                            desiredRows.Add(($"  {viewModel.GetLocalizedName(d.Identifier)} ‖color:{XMLExtensions.ToStringHex(GUIStyle.Yellow)}‖×{d.MissingCount}‖color:end‖", GUIStyle.Yellow));
+                            desiredRows.Add(new DetailRowSpec(
+                                DetailRowKind.ItemCard,
+                                d.Identifier,
+                                viewModel.GetLocalizedName(d.Identifier),
+                                GUIStyle.TextColorBright,
+                                $"×{d.MissingCount}",
+                                GUIStyle.Yellow));
                         }
                     }
                     else
                     {
-                        desiredRows.Add((TextManager.Get("xe.craft.nodeficit").Fallback("All active rules have sufficient base materials"), GUIStyle.Green));
+                        desiredRows.Add(new DetailRowSpec(
+                            DetailRowKind.TextLine,
+                            Identifier.Empty,
+                            TextManager.Get("xe.craft.nodeficit").Fallback("All active rules have sufficient base materials"),
+                            GUIStyle.Green));
                     }
                 }
             }
 
-            if (detailListBox.Content.CountChildren != detailRowCache.Count)
+            SetSelectedHeaderIcon(headerPrefab);
+
+            float prevScroll = detailListBox.BarScroll;
+            detailListBox.ClearChildren();
+            int rowW = Math.Max(140, detailListBox.Content.Rect.Width - 6);
+            int headerH = Math.Max(20, GUI.IntScale(22f));
+            int cardH = Math.Max(28, GUI.IntScale(30f));
+            int textH = Math.Max(22, GUI.IntScale(24f));
+
+            for (int i = 0; i < desiredRows.Count; i++)
             {
-                detailRowCache.Clear();
-                detailListBox.ClearChildren();
+                var r = desiredRows[i];
+                switch (r.Kind)
+                {
+                    case DetailRowKind.SectionHeader:
+                        AddDetailSectionHeader(rowW, headerH, r.LeftText, r.LeftColor);
+                        break;
+                    case DetailRowKind.ItemCard:
+                        AddDetailItemCard(rowW, cardH, r);
+                        break;
+                    default:
+                        AddDetailTextLine(rowW, textH, r.LeftText, r.LeftColor);
+                        break;
+                }
             }
 
-            int commonCount = Math.Min(detailRowCache.Count, desiredRows.Count);
-            for (int i = 0; i < commonCount; i++)
-            {
-                var tb = detailRowCache[i];
-                var row = desiredRows[i];
-                tb.TextColor = row.Color;
-                tb.SetRichText(row.Text);
-            }
-
-            if (desiredRows.Count > detailRowCache.Count)
-            {
-                int rowW = Math.Max(120, detailListBox.Content.Rect.Width);
-                int rowH = Math.Max(22, GUI.IntScale(24f));
-                for (int i = detailRowCache.Count; i < desiredRows.Count; i++)
-                {
-                    detailRowCache.Add(AddDetailHeader(rowW, rowH, desiredRows[i].Text, desiredRows[i].Color));
-                }
-                detailListBox.UpdateScrollBarSize();
-            }
-            else if (detailRowCache.Count > desiredRows.Count)
-            {
-                for (int i = detailRowCache.Count - 1; i >= desiredRows.Count; i--)
-                {
-                    detailListBox.Content.RemoveChild(detailRowCache[i]);
-                    detailRowCache.RemoveAt(i);
-                }
-                detailListBox.UpdateScrollBarSize();
-            }
+            detailListBox.UpdateScrollBarSize();
+            detailListBox.BarScroll = prevScroll;
         }
 
-        private GUITextBlock AddDetailHeader(int width, int height, LocalizedString text, Color color)
+        private void SetSelectedHeaderIcon(ItemPrefab? prefab)
+        {
+            if (selectedItemIcon == null) { return; }
+            var sprite = prefab?.InventoryIcon ?? prefab?.Sprite;
+            selectedItemIcon.Sprite = sprite;
+            selectedItemIcon.Color = prefab != null
+                ? (prefab.InventoryIcon != null ? prefab.InventoryIconColor : prefab.SpriteColor)
+                : Color.White;
+            selectedItemIcon.Visible = sprite != null;
+            selectedItemIcon.IgnoreLayoutGroups = sprite == null;
+            (selectedItemIcon.Parent as GUILayoutGroup)?.Recalculate();
+        }
+
+        private bool HasCraftableRecipeForItem(Identifier itemId)
+        {
+            if (itemId.IsEmpty) { return false; }
+            var specs = XeRecipeCatalog.GetSpecsForTarget(itemId);
+            for (int i = 0; i < specs.Count; i++)
+            {
+                var s = specs[i];
+                if (!s.HideForNonTraitors && s.RequiredMoney <= 0 && IsSpecUnlocked(s))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void JumpToCraftRecipe(Identifier itemId)
+        {
+            if (itemId.IsEmpty) { return; }
+            var specs = XeRecipeCatalog.GetSpecsForTarget(itemId);
+            XeRecipeSpec? chosen = null;
+            for (int i = 0; i < specs.Count; i++)
+            {
+                var s = specs[i];
+                if (s.HideForNonTraitors || s.RequiredMoney > 0 || !IsSpecUnlocked(s)) { continue; }
+                if (!XeCraftingPlanner.IsRecycleOrSelfReferencingRecipe(s))
+                {
+                    chosen = s;
+                    break;
+                }
+                chosen ??= s;
+            }
+            if (chosen == null) { return; }
+            mode = CraftingMode.Craft;
+            selectedRecipeHash = chosen.RecipeHash;
+            selectedTargetId = chosen.TargetIdentifier;
+            orderQuantity = Math.Max(1, chosen.OutputAmount);
+            SyncQtyInputBoxText();
+            RefreshCatalog(force: true);
+            RefreshDetail(force: true);
+        }
+
+        private void AddDetailSectionHeader(int width, int height, LocalizedString text, Color color)
+        {
+            var bar = new GUIFrame(new RectTransform(new Point(width, height), detailListBox!.Content.RectTransform), null)
+            {
+                Color = new Color(16, 28, 34, 145),
+                CanBeFocused = false,
+                UserData = null
+            };
+            var row = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.90f), bar.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.02f,
+                CanBeFocused = false
+            };
+            new GUITextBlock(new RectTransform(new Vector2(0.62f, 1f), row.RectTransform), text, color, GUIStyle.SmallFont, Alignment.CenterLeft)
+            {
+                Padding = Vector4.Zero,
+                AutoScaleHorizontal = true,
+                CanBeFocused = false
+            };
+            new GUIFrame(new RectTransform(new Vector2(0.36f, 0.14f), row.RectTransform, Anchor.CenterLeft), "HorizontalLine")
+            {
+                Color = color * 0.65f,
+                CanBeFocused = false
+            };
+        }
+
+        private void AddDetailItemCard(int width, int height, DetailRowSpec spec)
+        {
+            var rowFrame = new GUIFrame(new RectTransform(new Point(width, height), detailListBox!.Content.RectTransform), "ListBoxElement")
+            {
+                Color = new Color(210, 235, 240, 118),
+                CanBeFocused = spec.JumpToRecipe,
+                UserData = spec.JumpToRecipe ? spec.ItemId : null
+            };
+            var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.86f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.018f,
+                CanBeFocused = false
+            };
+
+            ItemPrefab? prefab = !spec.ItemId.IsEmpty && ItemPrefab.Prefabs.TryGet(spec.ItemId, out var p) ? p : null;
+            var sprite = prefab?.InventoryIcon ?? prefab?.Sprite;
+            if (sprite != null)
+            {
+                new GUIImage(new RectTransform(new Vector2(0.085f, 0.92f), rowLayout.RectTransform, Anchor.CenterLeft), sprite, scaleToFit: true)
+                {
+                    Color = prefab!.InventoryIcon != null ? prefab.InventoryIconColor : prefab.SpriteColor,
+                    CanBeFocused = false
+                };
+            }
+            else
+            {
+                new GUIFrame(new RectTransform(new Vector2(0.085f, 0.92f), rowLayout.RectTransform, Anchor.CenterLeft), null)
+                {
+                    Color = Color.Transparent,
+                    CanBeFocused = false
+                };
+            }
+
+            new GUITextBlock(new RectTransform(new Vector2(0.625f, 1f), rowLayout.RectTransform), spec.LeftText, spec.LeftColor, GUIStyle.SmallFont, Alignment.CenterLeft)
+            {
+                Padding = Vector4.Zero,
+                AutoScaleHorizontal = true,
+                CanBeFocused = false
+            };
+
+            new GUITextBlock(new RectTransform(new Vector2(0.25f, 1f), rowLayout.RectTransform), spec.RightText, spec.RightColor, GUIStyle.SmallFont, Alignment.CenterRight)
+            {
+                Padding = Vector4.Zero,
+                AutoScaleHorizontal = true,
+                CanBeFocused = false
+            };
+        }
+
+        private GUITextBlock AddDetailTextLine(int width, int height, LocalizedString text, Color color)
         {
             var tb = new GUITextBlock(new RectTransform(new Point(width, height), detailListBox!.Content.RectTransform), string.Empty, color, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
+                Padding = new Vector4(4, 0, 4, 0),
                 AutoScaleHorizontal = true,
-                CanBeFocused = false
+                CanBeFocused = false,
+                UserData = null
             };
             tb.SetRichText(text);
             return tb;
@@ -1554,23 +1829,30 @@ namespace XenoEnergistics.UI
                 {
                     var allCache = machineRowCache[0];
                     allCache.Frame.Selected = selectedMachineFilterId == 0;
-                    if (allCache.AllLabel != null)
+                    if (allCache.TitleLabel != null)
                     {
-                        allCache.AllLabel.Text = TextManager.GetWithVariable("xe.craft.allmachines", "%1", machines.Length.ToString())
+                        allCache.TitleLabel.Text = TextManager.GetWithVariable("xe.craft.allmachines", "%1", machines.Length.ToString())
                             .Fallback($"All Machines ({machines.Length})");
                     }
 
                     for (int i = 0; i < machines.Length; i++)
                     {
                         var m = machines[i];
-                        var (text, color, lampStyle, lampLit) = FormatMachineRow(m, machineNames);
+                        var (titleText, subText, color, lampStyle, lampLit) = FormatMachineRow(m, machineNames);
                         var entry = machineRowCache[i + 1];
                         entry.Frame.Selected = selectedMachineFilterId == m.EntityId;
                         if (entry.Lamp != null)
                         {
                             XeUiChromeHelper.ApplyLampStyle(entry.Lamp, lampStyle, lampLit);
-                            entry.Lamp.Text = text;
-                            entry.Lamp.TextBlock.OverrideTextColor(color);
+                        }
+                        if (entry.TitleLabel != null)
+                        {
+                            entry.TitleLabel.Text = titleText;
+                        }
+                        if (entry.StatusLabel != null)
+                        {
+                            entry.StatusLabel.Text = subText;
+                            entry.StatusLabel.TextColor = color;
                         }
                     }
                 }
@@ -1580,47 +1862,86 @@ namespace XenoEnergistics.UI
                     machineRowCache.Clear();
                     float prevScroll = machineListBox.BarScroll;
                     machineListBox.ClearChildren();
-                    int rowW = Math.Max(100, machineListBox.Content.Rect.Width);
-                    int rowH = Math.Max(26, GUI.IntScale(28f));
+                    int rowW = Math.Max(100, machineListBox.Content.Rect.Width - 6);
+                    int allRowH = Math.Max(26, GUI.IntScale(28f));
+                    int rowH = Math.Max(36, GUI.IntScale(38f));
 
                     if (machines.Length == 0)
                     {
-                        new GUITextBlock(new RectTransform(new Point(rowW, rowH * 2), machineListBox.Content.RectTransform), TextManager.Get("xe.craft.nomachines").Fallback("No assemblers, fabricators, or deconstructors online"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center, wrap: true)
+                        new GUITextBlock(new RectTransform(new Point(rowW, allRowH * 2), machineListBox.Content.RectTransform), TextManager.Get("xe.craft.nomachines").Fallback("No assemblers, fabricators, or deconstructors online"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center, wrap: true)
                         {
                             CanBeFocused = false
                         };
                     }
                     else
                     {
-                        var allFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), machineListBox.Content.RectTransform), "ListBoxElement")
+                        var allFrame = new GUIFrame(new RectTransform(new Point(rowW, allRowH), machineListBox.Content.RectTransform), "ListBoxElement")
                         {
+                            Color = new Color(210, 235, 240, 120),
                             UserData = (ushort)0,
                             Selected = selectedMachineFilterId == 0
                         };
                         var allTb = new GUITextBlock(new RectTransform(new Vector2(0.92f, 0.90f), allFrame.RectTransform, Anchor.Center), TextManager.GetWithVariable("xe.craft.allmachines", "%1", machines.Length.ToString()).Fallback($"All Machines ({machines.Length})"), Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterLeft)
                         {
+                            Padding = Vector4.Zero,
                             AutoScaleHorizontal = true,
                             CanBeFocused = false
                         };
-                        machineRowCache.Add((0, allFrame, null, allTb));
+                        machineRowCache.Add((0, allFrame, null, allTb, null));
 
                         for (int i = 0; i < machines.Length; i++)
                         {
                             var m = machines[i];
-                            var (text, color, lampStyle, lampLit) = FormatMachineRow(m, machineNames);
+                            var (titleText, subText, color, lampStyle, lampLit) = FormatMachineRow(m, machineNames);
                             var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), machineListBox.Content.RectTransform), "ListBoxElement")
                             {
+                                Color = new Color(210, 235, 240, 120),
                                 UserData = m.EntityId,
-                                Selected = selectedMachineFilterId == m.EntityId
+                                Selected = selectedMachineFilterId == m.EntityId,
+                                ToolTip = $"{titleText} · {subText}"
                             };
-                            var lamp = new GUITickBox(new RectTransform(new Vector2(0.94f, 0.88f), rowFrame.RectTransform, Anchor.Center), text, GUIStyle.SmallFont, lampStyle)
+                            var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.94f, 0.86f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
+                            {
+                                Stretch = true,
+                                RelativeSpacing = 0.025f,
+                                CanBeFocused = false
+                            };
+
+                            var lamp = new GUITickBox(new RectTransform(new Vector2(0.11f, 0.68f), rowLayout.RectTransform, Anchor.CenterLeft), string.Empty, GUIStyle.SmallFont, lampStyle)
                             {
                                 CanBeFocused = false
                             };
-                            lamp.TextBlock.AutoScaleHorizontal = true;
-                            lamp.TextBlock.OverrideTextColor(color);
                             XeUiChromeHelper.ApplyLampStyle(lamp, lampStyle, lampLit);
-                            machineRowCache.Add((m.EntityId, rowFrame, lamp, null));
+
+                            var mPrefab = ResolveMachinePrefab(m);
+                            var mSprite = mPrefab?.InventoryIcon ?? mPrefab?.Sprite;
+                            if (mSprite != null)
+                            {
+                                new GUIImage(new RectTransform(new Vector2(0.16f, 0.90f), rowLayout.RectTransform, Anchor.CenterLeft), mSprite, scaleToFit: true)
+                                {
+                                    Color = mPrefab!.InventoryIcon != null ? mPrefab.InventoryIconColor : mPrefab.SpriteColor,
+                                    CanBeFocused = false
+                                };
+                            }
+
+                            var textCol = new GUILayoutGroup(new RectTransform(new Vector2(mSprite != null ? 0.68f : 0.85f, 1f), rowLayout.RectTransform), isHorizontal: false, Anchor.CenterLeft)
+                            {
+                                Stretch = true,
+                                CanBeFocused = false
+                            };
+                            var titleTb = new GUITextBlock(new RectTransform(new Vector2(1f, 0.54f), textCol.RectTransform), titleText, GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
+                            {
+                                Padding = Vector4.Zero,
+                                AutoScaleHorizontal = true,
+                                CanBeFocused = false
+                            };
+                            var statusTb = new GUITextBlock(new RectTransform(new Vector2(1f, 0.46f), textCol.RectTransform), subText, color, GUIStyle.SmallFont, Alignment.CenterLeft)
+                            {
+                                Padding = Vector4.Zero,
+                                AutoScaleHorizontal = true,
+                                CanBeFocused = false
+                            };
+                            machineRowCache.Add((m.EntityId, rowFrame, lamp, titleTb, statusTb));
                         }
                     }
                     machineListBox.BarScroll = prevScroll;
@@ -1793,11 +2114,32 @@ namespace XenoEnergistics.UI
             return names;
         }
 
-        private static (string Text, Color Color, string LampStyle, bool LampLit) FormatMachineRow(
+        private static ItemPrefab? ResolveMachinePrefab(XeNetMachineSummary m)
+        {
+            if (m.EntityId != 0 && Entity.FindEntityByID(m.EntityId) is Item item && !item.Removed && item.Prefab != null)
+            {
+                return item.Prefab;
+            }
+            string fallbackId = m.Kind switch
+            {
+                XeMachineKind.AutoAssembler => "xe_auto_assembler",
+                XeMachineKind.VanillaDeconstructor => "deconstructor",
+                _ => "fabricator"
+            };
+            return ItemPrefab.Prefabs.TryGet(new Identifier(fallbackId), out var prefab) ? prefab : null;
+        }
+
+        private static (string Title, string SubText, Color Color, string LampStyle, bool LampLit) FormatMachineRow(
             XeNetMachineSummary m,
             IReadOnlyDictionary<ushort, string> machineNames)
         {
             string name = machineNames.TryGetValue(m.EntityId, out var dn) ? dn : $"#{m.EntityId}";
+            string room = string.Empty;
+            if (m.EntityId != 0 && Entity.FindEntityByID(m.EntityId) is Item item && !item.Removed)
+            {
+                room = XeSubmarineMinimapWidget.ResolveHullRoomName(item.CurrentHull);
+            }
+
             string statusText;
             Color color;
             string lampStyle;
@@ -1819,12 +2161,13 @@ namespace XenoEnergistics.UI
             else
             {
                 statusText = TextManager.Get("xe.machine.idle").Fallback("Idle").Value;
-                color = GUIStyle.TextColorNormal;
+                color = GUIStyle.TextColorDim;
                 lampStyle = "IndicatorLightGreen";
                 lampLit = false;
             }
 
-            return ($"{name} · {statusText}", color, lampStyle, lampLit);
+            string subText = string.IsNullOrEmpty(room) ? statusText : $"{room} · {statusText}";
+            return (name, subText, color, lampStyle, lampLit);
         }
 
         private (string TitleText, string StatusText, Color Color, float Progress, Color BarColor, string PctText) FormatJobRow(

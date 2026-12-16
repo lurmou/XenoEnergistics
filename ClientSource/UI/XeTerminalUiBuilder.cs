@@ -240,9 +240,9 @@ namespace XenoEnergistics.UI
         private GUIFrame? powerCoreTabRoot;
 
         private GUITextBox? searchBox;
-        private GUIButton? contentFilterButton;
+        private GUIDropDown? contentFilterDropDown;
         private GUIButton? viewModeButton;
-        private GUIButton? statusFilterButton;
+        private GUIDropDown? statusFilterDropDown;
         private GUIButton? sortButton;
         private GUITickBox? freezeLayoutTick;
         private GUITextBlock? feedbackBanner;
@@ -274,6 +274,7 @@ namespace XenoEnergistics.UI
         public void Build(GUIFrame rootFrame)
         {
             networkManagerTab.Cleanup();
+            powerCoreTab.Cleanup();
             XeUiChromeHelper.ClearContentPreservingDragHandle(rootFrame);
             categoryButtons.Clear();
             filteredGridItems.Clear();
@@ -311,6 +312,7 @@ namespace XenoEnergistics.UI
         public void Cleanup()
         {
             networkManagerTab.Cleanup();
+            powerCoreTab.Cleanup();
         }
 
         public void ApplyGridDirectory(XeNetGridDirectorySync directory)
@@ -541,7 +543,7 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.01f
             };
 
-            searchBox = new GUITextBox(new RectTransform(new Vector2(0.34f, 1f), searchRow.RectTransform), viewModel.SearchQuery, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true)
+            searchBox = new GUITextBox(new RectTransform(new Vector2(0.32f, 1f), searchRow.RectTransform), viewModel.SearchQuery, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true)
             {
                 OverflowClip = true,
                 ToolTip = TextManager.Get("xe.ui.searchtip")
@@ -554,51 +556,45 @@ namespace XenoEnergistics.UI
                 return true;
             };
 
-            contentFilterButton = new GUIButton(new RectTransform(new Vector2(0.19f, 1f), searchRow.RectTransform), GetContentFilterText(), Alignment.Center, "GUIButtonSmall")
+            contentFilterDropDown = new GUIDropDown(new RectTransform(new Vector2(0.22f, 1f), searchRow.RectTransform), elementCount: 3)
             {
-                ToolTip = TextManager.Get("xe.tip.contentfilter"),
-                OnClicked = (_, _) =>
+                ToolTip = TextManager.Get("xe.tip.contentfilter")
+            };
+            contentFilterDropDown.AddItem(TextManager.Get("xe.ui.content.all").Fallback("All+Craft"), TerminalContentFilter.StoredAndCraftable);
+            contentFilterDropDown.AddItem(TextManager.Get("xe.ui.content.stored").Fallback("Stored"), TerminalContentFilter.StoredOnly);
+            contentFilterDropDown.AddItem(TextManager.Get("xe.ui.content.craftable").Fallback("Craftable"), TerminalContentFilter.CraftableOnly);
+            contentFilterDropDown.SelectItem(viewModel.ContentFilter);
+            contentFilterDropDown.OnSelected = (_, userData) =>
+            {
+                if (userData is TerminalContentFilter next && next != viewModel.ContentFilter)
                 {
-                    viewModel.ContentFilter = viewModel.ContentFilter switch
-                    {
-                        TerminalContentFilter.StoredAndCraftable => TerminalContentFilter.StoredOnly,
-                        TerminalContentFilter.StoredOnly => TerminalContentFilter.CraftableOnly,
-                        _ => TerminalContentFilter.StoredAndCraftable
-                    };
-                    if (contentFilterButton != null)
-                    {
-                        contentFilterButton.Text = GetContentFilterText();
-                    }
+                    viewModel.ContentFilter = next;
                     storageGridView.ResetScroll();
                     filterDirty = true;
-                    return true;
                 }
+                return true;
             };
-            contentFilterButton.TextBlock.AutoScaleHorizontal = true;
 
-            statusFilterButton = new GUIButton(new RectTransform(new Vector2(0.15f, 1f), searchRow.RectTransform), GetStatusFilterText(), Alignment.Center, "GUIButtonSmall")
+            statusFilterDropDown = new GUIDropDown(new RectTransform(new Vector2(0.17f, 1f), searchRow.RectTransform), elementCount: 3)
             {
-                ToolTip = TextManager.Get("xe.tip.statusfilter"),
-                OnClicked = (_, _) =>
+                ToolTip = TextManager.Get("xe.tip.statusfilter")
+            };
+            statusFilterDropDown.AddItem(TextManager.Get("xe.ui.filter.all").Fallback("All"), TerminalStatusFilter.All);
+            statusFilterDropDown.AddItem(TextManager.Get("xe.ui.filter.usable").Fallback("Usable"), TerminalStatusFilter.UsableOnly);
+            statusFilterDropDown.AddItem(TextManager.Get("xe.ui.filter.degraded").Fallback("Degraded"), TerminalStatusFilter.DegradedOnly);
+            statusFilterDropDown.SelectItem(viewModel.StatusFilter);
+            statusFilterDropDown.OnSelected = (_, userData) =>
+            {
+                if (userData is TerminalStatusFilter next && next != viewModel.StatusFilter)
                 {
-                    viewModel.StatusFilter = viewModel.StatusFilter switch
-                    {
-                        TerminalStatusFilter.All => TerminalStatusFilter.UsableOnly,
-                        TerminalStatusFilter.UsableOnly => TerminalStatusFilter.DegradedOnly,
-                        _ => TerminalStatusFilter.All
-                    };
-                    if (statusFilterButton != null)
-                    {
-                        statusFilterButton.Text = GetStatusFilterText();
-                    }
+                    viewModel.StatusFilter = next;
                     storageGridView.ResetScroll();
                     filterDirty = true;
-                    return true;
                 }
+                return true;
             };
-            statusFilterButton.TextBlock.AutoScaleHorizontal = true;
 
-            sortButton = new GUIButton(new RectTransform(new Vector2(0.18f, 1f), searchRow.RectTransform), GetSortButtonText(), Alignment.Center, "GUIButtonSmall")
+            sortButton = new GUIButton(new RectTransform(new Vector2(0.16f, 1f), searchRow.RectTransform), GetSortButtonText(), Alignment.Center, "GUIButtonSmall")
             {
                 ToolTip = TextManager.Get("xe.tip.sortmode"),
                 OnClicked = (_, _) =>
@@ -617,7 +613,7 @@ namespace XenoEnergistics.UI
             };
             sortButton.TextBlock.AutoScaleHorizontal = true;
 
-            viewModeButton = new GUIButton(new RectTransform(new Vector2(0.14f, 1f), searchRow.RectTransform), GetViewModeText(), Alignment.Center, "GUIButtonSmall")
+            viewModeButton = new GUIButton(new RectTransform(new Vector2(0.11f, 1f), searchRow.RectTransform), GetViewModeText(), Alignment.Center, "GUIButtonSmall")
             {
                 ToolTip = TextManager.Get("xe.tip.viewmode"),
                 OnClicked = (_, _) =>
@@ -1160,31 +1156,11 @@ namespace XenoEnergistics.UI
             }
         }
 
-        private string GetContentFilterText()
-        {
-            return viewModel.ContentFilter switch
-            {
-                TerminalContentFilter.StoredOnly => TextManager.Get("xe.ui.content.stored").Fallback("Stored").Value,
-                TerminalContentFilter.CraftableOnly => TextManager.Get("xe.ui.content.craftable").Fallback("Craftable").Value,
-                _ => TextManager.Get("xe.ui.content.all").Fallback("All+Craft").Value
-            };
-        }
-
         private string GetViewModeText()
         {
             return viewModel.ViewMode == TerminalViewMode.Grid
                 ? TextManager.Get("xe.ui.view.grid").Fallback("Grid").Value
                 : TextManager.Get("xe.ui.view.list").Fallback("List").Value;
-        }
-
-        private string GetStatusFilterText()
-        {
-            return viewModel.StatusFilter switch
-            {
-                TerminalStatusFilter.UsableOnly => TextManager.Get("xe.ui.filter.usable").Fallback("Usable").Value,
-                TerminalStatusFilter.DegradedOnly => TextManager.Get("xe.ui.filter.degraded").Fallback("Degraded").Value,
-                _ => TextManager.Get("xe.ui.filter.all").Fallback("All").Value
-            };
         }
 
         private string GetSortButtonText()

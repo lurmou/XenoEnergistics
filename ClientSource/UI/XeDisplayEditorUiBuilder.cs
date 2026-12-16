@@ -232,13 +232,24 @@ namespace XenoEnergistics.UI
                 Visible = false,
                 CanBeFocused = true
             };
+            // Solid dark matte backing plate inside vanilla GUIFrame bezel so underlying canvas/inspector do not bleed through
+            new GUIFrame(new RectTransform(new Vector2(0.984f, 0.972f), _templatesOverlay.RectTransform, Anchor.Center), null)
+            {
+                Color = new Color(11, 18, 22, 250),
+                CanBeFocused = false
+            };
+
             var layout = new GUILayoutGroup(new RectTransform(new Vector2(0.93f, 0.91f), _templatesOverlay.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopCenter)
             {
                 Stretch = true,
                 RelativeSpacing = 0.025f
             };
-            var hdr = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.10f), layout.RectTransform), isHorizontal: true, Anchor.CenterLeft);
-            new GUITextBlock(new RectTransform(new Vector2(0.86f, 1f), hdr.RectTransform), TextManager.Get("xe.display.templates.title").Fallback("Layout Templates & Copy Existing Screen"), new Color(126, 214, 198, 255), GUIStyle.SubHeadingFont, Alignment.CenterLeft)
+            var hdr = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.10f), layout.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.02f
+            };
+            new GUITextBlock(new RectTransform(new Vector2(0.90f, 1f), hdr.RectTransform), TextManager.Get("xe.display.templates.title").Fallback("Layout Templates & Copy Existing Screen"), new Color(126, 214, 198, 255), GUIStyle.SubHeadingFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
@@ -276,9 +287,12 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            _cloneList = new GUIListBox(new RectTransform(new Vector2(1f, 0.69f), layout.RectTransform), isHorizontal: false)
+            var cloneHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.68f), layout.RectTransform), "InnerFrameDark");
+            _cloneList = new GUIListBox(new RectTransform(new Vector2(0.98f, 0.96f), cloneHost.RectTransform, Anchor.Center), isHorizontal: false)
             {
                 ScrollBarVisible = true,
+                KeepSpaceForScrollBar = true,
+                Spacing = 3,
                 OnSelected = (_, userData) =>
                 {
                     if (userData is XeDisplayDirectoryEntry entry)
@@ -549,13 +563,63 @@ namespace XenoEnergistics.UI
                 return;
             }
 
+            ItemPrefab? panelPrefab = null;
+            ItemPrefab? vanillaDispPrefab = null;
+            if (ItemPrefab.Prefabs != null)
+            {
+                ItemPrefab.Prefabs.TryGet(new Identifier("xe_display_panel"), out panelPrefab);
+                ItemPrefab.Prefabs.TryGet(new Identifier("textdisplay"), out vanillaDispPrefab);
+            }
+
+            int rowH = Math.Max(34, GUI.IntScale(36f));
             for (int i = 0; i < entries.Count; i++)
             {
                 var e = entries[i];
-                new GUITextBlock(new RectTransform(new Point(rowW, 26), _cloneList.Content.RectTransform), $"{e.Label}  [{e.Summary}]", e.IsVanillaDisplay ? Color.LightCyan : GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
+                var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), _cloneList.Content.RectTransform), "ListBoxElement")
                 {
-                    UserData = e,
-                    AutoScaleHorizontal = true
+                    Color = new Color(210, 235, 240, 120),
+                    UserData = e
+                };
+                var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.84f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
+                {
+                    Stretch = true,
+                    RelativeSpacing = 0.02f
+                };
+
+                var iconPrefab = e.IsVanillaDisplay ? vanillaDispPrefab : panelPrefab;
+                var sprite = iconPrefab?.InventoryIcon ?? iconPrefab?.Sprite;
+                if (sprite != null)
+                {
+                    Color spClr = iconPrefab!.InventoryIcon != null ? iconPrefab.InventoryIconColor : iconPrefab.SpriteColor;
+                    new GUIImage(new RectTransform(new Vector2(0.84f, 0.84f), rowLayout.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), sprite, scaleToFit: true)
+                    {
+                        Color = spClr,
+                        CanBeFocused = false
+                    };
+                }
+
+                new GUITextBlock(
+                    new RectTransform(new Vector2(0.56f, 1f), rowLayout.RectTransform),
+                    e.Label,
+                    e.IsVanillaDisplay ? Color.LightCyan : GUIStyle.TextColorBright,
+                    GUIStyle.SmallFont,
+                    Alignment.CenterLeft)
+                {
+                    Padding = Vector4.Zero,
+                    AutoScaleHorizontal = true,
+                    CanBeFocused = false
+                };
+
+                new GUITextBlock(
+                    new RectTransform(new Vector2(0.32f, 1f), rowLayout.RectTransform),
+                    e.Summary ?? string.Empty,
+                    GUIStyle.TextColorDim,
+                    GUIStyle.SmallFont,
+                    Alignment.CenterRight)
+                {
+                    Padding = Vector4.Zero,
+                    AutoScaleHorizontal = true,
+                    CanBeFocused = false
                 };
             }
         }
@@ -1495,9 +1559,12 @@ namespace XenoEnergistics.UI
                 }
                 case XeDisplayWidgetType.MachineStatus:
                 {
-                    var mList = new GUIListBox(new RectTransform(new Vector2(1f, 0.74f), _inspectorHost.RectTransform), isHorizontal: false)
+                    var mHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.74f), _inspectorHost.RectTransform), "InnerFrameDark");
+                    var mList = new GUIListBox(new RectTransform(new Vector2(0.98f, 0.96f), mHost.RectTransform, Anchor.Center), isHorizontal: false)
                     {
                         ScrollBarVisible = true,
+                        KeepSpaceForScrollBar = true,
+                        Spacing = 3,
                         OnSelected = (_, userData) =>
                         {
                             if (userData is ushort mId)
@@ -1507,12 +1574,24 @@ namespace XenoEnergistics.UI
                             return true;
                         }
                     };
-                    int rw = Math.Max(160, mList.Content.Rect.Width - 18);
-                    new GUITextBlock(new RectTransform(new Point(rw, 24), mList.Content.RectTransform), TextManager.Get("xe.display.machine.autoreactor").Fallback("Auto Primary Reactor (#0)"), w.TargetMachineId == 0 ? GUIStyle.Yellow : Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterLeft)
-                    {
-                        UserData = (ushort)0,
-                        AutoScaleHorizontal = true
-                    };
+                    int rw = Math.Max(160, mList.Content.Rect.Width - 2);
+                    int rh = Math.Max(32, GUI.IntScale(34f));
+
+                    ItemPrefab? reactorPrefab = null;
+                    ItemPrefab.Prefabs?.TryGet(new Identifier("reactor1"), out reactorPrefab);
+                    var autoRow = XeUiChromeHelper.CreateItemRow(
+                        mList.Content.RectTransform,
+                        rw,
+                        rh,
+                        reactorPrefab,
+                        TextManager.Get("xe.display.machine.autoreactor").Fallback("Auto Primary Reactor (#0)").Value,
+                        w.TargetMachineId == 0 ? GUIStyle.Yellow : Color.LightCyan,
+                        "#0",
+                        GUIStyle.TextColorDim,
+                        (ushort)0,
+                        selected: w.TargetMachineId == 0);
+                    autoRow.Color = new Color(210, 235, 240, 120);
+
                     var panelItem = Entity.FindEntityByID(PanelId) as Item;
                     var sub = panelItem?.Submarine;
                     if (Item.ItemList != null)
@@ -1528,22 +1607,32 @@ namespace XenoEnergistics.UI
                             {
                                 continue;
                             }
-                            string room = cand.CurrentHull?.DisplayName?.Value ?? string.Empty;
-                            string label = string.IsNullOrEmpty(room) ? cand.Name : $"{cand.Name} [{room}]";
-                            new GUITextBlock(new RectTransform(new Point(rw, 24), mList.Content.RectTransform), label, w.TargetMachineId == cand.ID ? GUIStyle.Yellow : GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
-                            {
-                                UserData = cand.ID,
-                                AutoScaleHorizontal = true
-                            };
+                            string room = XeSubmarineMinimapWidget.ResolveHullRoomName(cand.CurrentHull);
+                            bool isSel = w.TargetMachineId == cand.ID;
+                            var mRow = XeUiChromeHelper.CreateItemRow(
+                                mList.Content.RectTransform,
+                                rw,
+                                rh,
+                                cand.Prefab,
+                                cand.Name,
+                                isSel ? GUIStyle.Yellow : GUIStyle.TextColorBright,
+                                room,
+                                GUIStyle.TextColorDim,
+                                cand.ID,
+                                selected: isSel);
+                            mRow.Color = new Color(210, 235, 240, 120);
                         }
                     }
                     break;
                 }
                 case XeDisplayWidgetType.FaultList:
                 {
-                    var fList = new GUIListBox(new RectTransform(new Vector2(1f, 0.74f), _inspectorHost.RectTransform), isHorizontal: false)
+                    var fHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.74f), _inspectorHost.RectTransform), "InnerFrameDark");
+                    var fList = new GUIListBox(new RectTransform(new Vector2(0.98f, 0.96f), fHost.RectTransform, Anchor.Center), isHorizontal: false)
                     {
                         ScrollBarVisible = true,
+                        KeepSpaceForScrollBar = true,
+                        Spacing = 3,
                         OnSelected = (_, userData) =>
                         {
                             if (userData is XeDisplayFaultEntry f && f.EntityId != 0)
@@ -1556,25 +1645,91 @@ namespace XenoEnergistics.UI
                     var panelItem = Entity.FindEntityByID(PanelId) as Item;
                     var snap = ResolveSnapshot();
                     var faults = snap?.Faults ?? XeDisplayTelemetryService.ScanSubmarineFaults(panelItem?.Submarine, 8);
-                    int rw = Math.Max(160, fList.Content.Rect.Width - 18);
+                    int rw = Math.Max(160, fList.Content.Rect.Width - 2);
                     if (faults.Count == 0)
                     {
-                        new GUITextBlock(new RectTransform(new Point(rw, 26), fList.Content.RectTransform), TextManager.Get("xe.display.faults.none").Fallback("All submarine systems healthy"), GUIStyle.Green, GUIStyle.SmallFont, Alignment.Center)
+                        new GUITextBlock(new RectTransform(new Point(rw, 28), fList.Content.RectTransform), TextManager.Get("xe.display.faults.none").Fallback("All submarine systems healthy"), GUIStyle.Green, GUIStyle.SmallFont, Alignment.Center)
                         {
                             CanBeFocused = false
                         };
                     }
                     else
                     {
+                        int rh = Math.Max(38, GUI.IntScale(40f));
                         for (int i = 0; i < faults.Count; i++)
                         {
                             var f = faults[i];
-                            string rgn = string.IsNullOrEmpty(f.RoomName) ? string.Empty : $" [{f.RoomName}]";
+                            var faultItem = f.EntityId != 0 ? Entity.FindEntityByID(f.EntityId) as Item : null;
+                            string room = faultItem?.CurrentHull != null
+                                ? XeSubmarineMinimapWidget.ResolveHullRoomName(faultItem.CurrentHull)
+                                : (string.IsNullOrEmpty(f.RoomName)
+                                    ? string.Empty
+                                    : (f.RoomName.StartsWith("roomname.", StringComparison.OrdinalIgnoreCase)
+                                        ? TextManager.Get(f.RoomName).Fallback(f.RoomName).Value
+                                        : f.RoomName));
                             string reason = TextManager.Get(f.ReasonKey).Fallback(f.ReasonKey).Value;
-                            new GUITextBlock(new RectTransform(new Point(rw, 26), fList.Content.RectTransform), $"{f.Name}{rgn} ({f.ConditionPct:0}%) - {reason}", f.IsCritical ? GUIStyle.Red : GUIStyle.Yellow, GUIStyle.SmallFont, Alignment.CenterLeft)
+                            Color sevClr = f.IsCritical ? GUIStyle.Red : GUIStyle.Orange;
+
+                            var card = new GUIFrame(new RectTransform(new Point(rw, rh), fList.Content.RectTransform), "ListBoxElement")
                             {
-                                UserData = f,
-                                AutoScaleHorizontal = true
+                                Color = new Color(210, 235, 240, 120),
+                                UserData = f
+                            };
+                            var cardRow = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.86f), card.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
+                            {
+                                Stretch = true,
+                                RelativeSpacing = 0.02f
+                            };
+
+                            var sprite = faultItem?.Prefab?.InventoryIcon ?? faultItem?.Prefab?.Sprite;
+                            if (sprite != null)
+                            {
+                                Color spClr = faultItem!.Prefab.InventoryIcon != null ? faultItem.Prefab.InventoryIconColor : faultItem.Prefab.SpriteColor;
+                                new GUIImage(new RectTransform(new Vector2(0.78f, 0.78f), cardRow.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), sprite, scaleToFit: true)
+                                {
+                                    Color = spClr,
+                                    CanBeFocused = false
+                                };
+                            }
+
+                            var stack = new GUILayoutGroup(new RectTransform(new Vector2(0.84f, 1f), cardRow.RectTransform), isHorizontal: false, Anchor.TopLeft)
+                            {
+                                Stretch = true,
+                                RelativeSpacing = 0.06f
+                            };
+                            var topLine = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.56f), stack.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+                            {
+                                Stretch = true,
+                                RelativeSpacing = 0.02f
+                            };
+                            string titleText = string.IsNullOrEmpty(room) ? f.Name : $"{f.Name} · {room}";
+                            new GUITextBlock(new RectTransform(new Vector2(0.66f, 1f), topLine.RectTransform), titleText, sevClr, GUIStyle.SmallFont, Alignment.CenterLeft)
+                            {
+                                Padding = Vector4.Zero,
+                                AutoScaleHorizontal = true,
+                                CanBeFocused = false
+                            };
+                            new GUITextBlock(new RectTransform(new Vector2(0.32f, 1f), topLine.RectTransform), reason, GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.CenterRight)
+                            {
+                                Padding = Vector4.Zero,
+                                AutoScaleHorizontal = true,
+                                CanBeFocused = false
+                            };
+
+                            var barLine = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.38f), stack.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+                            {
+                                Stretch = true,
+                                RelativeSpacing = 0.02f
+                            };
+                            new GUIProgressBar(new RectTransform(new Vector2(0.78f, 0.88f), barLine.RectTransform, Anchor.CenterLeft), Math.Clamp(f.ConditionPct / 100f, 0f, 1f), sevClr)
+                            {
+                                CanBeFocused = false
+                            };
+                            new GUITextBlock(new RectTransform(new Vector2(0.20f, 1f), barLine.RectTransform), $"{f.ConditionPct:0}%", sevClr, GUIStyle.SmallFont, Alignment.CenterRight)
+                            {
+                                Padding = Vector4.Zero,
+                                AutoScaleHorizontal = true,
+                                CanBeFocused = false
                             };
                         }
                     }
@@ -1583,8 +1738,8 @@ namespace XenoEnergistics.UI
                 case XeDisplayWidgetType.RemoteSwitch:
                 {
                     var chRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.08f), _inspectorHost.RectTransform), isHorizontal: true, Anchor.CenterLeft) { Stretch = true, RelativeSpacing = 0.02f };
-                    MakeSmallBtn(chRow, 0.34f, "SIG OUT 1", () => CommitEdit(_ => w.SwitchChannel = 1), w.SwitchChannel != 2);
-                    MakeSmallBtn(chRow, 0.34f, "SIG OUT 2", () => CommitEdit(_ => w.SwitchChannel = 2), w.SwitchChannel == 2);
+                    MakeSmallBtn(chRow, 0.34f, TextManager.GetWithVariable("xe.display.sig.ch", "%1", "1").Fallback("Signal Out 1").Value, () => CommitEdit(_ => w.SwitchChannel = 1), w.SwitchChannel != 2);
+                    MakeSmallBtn(chRow, 0.34f, TextManager.GetWithVariable("xe.display.sig.ch", "%1", "2").Fallback("Signal Out 2").Value, () => CommitEdit(_ => w.SwitchChannel = 2), w.SwitchChannel == 2);
                     MakeSmallBtn(chRow, 0.32f, w.SwitchState ? "STATE: ON" : "STATE: OFF", () =>
                     {
                         XeCommandBus.RequestToggleDisplaySwitch(PanelId, w.SwitchChannel, null, Character.Controlled);
