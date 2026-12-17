@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Barotrauma;
 using Barotrauma.Items.Components;
@@ -59,6 +60,9 @@ namespace XenoEnergistics.Storage
             public readonly PropertyInfo? ConditionStackedProp;
             public readonly FieldInfo? ItemTypeField;
             public readonly FieldInfo? FlagRemoveNoSpawnField;
+#if SERVER
+            public readonly MethodInfo? CreateServerEventMethod;
+#endif
             public readonly bool HasRequiredMembers;
 
             public MemberAccessors(Type type)
@@ -72,6 +76,19 @@ namespace XenoEnergistics.Storage
                 ConditionStackedProp = type.GetProperty("ConditionStacked", flags);
                 ItemTypeField = type.GetField("itemType", flags);
                 FlagRemoveNoSpawnField = type.GetField("flag_remove_no_spawn", flags);
+#if SERVER
+                if (typeof(ItemComponent).IsAssignableFrom(type) &&
+                    typeof(Barotrauma.Networking.IServerSerializable).IsAssignableFrom(type))
+                {
+                    var openMethod = typeof(Item).GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                        .FirstOrDefault(m => m.Name == "CreateServerEvent" && m.IsGenericMethodDefinition && m.GetParameters().Length == 1);
+                    if (openMethod != null)
+                    {
+                        try { CreateServerEventMethod = openMethod.MakeGenericMethod(type); }
+                        catch { CreateServerEventMethod = null; }
+                    }
+                }
+#endif
                 HasRequiredMembers =
                     SlotIndexProp != null &&
                     MaxItemCountProp != null &&
@@ -209,6 +226,23 @@ namespace XenoEnergistics.Storage
                 int maxCount = Math.Max(0, Convert.ToInt32(acc.MaxItemCountProp!.GetValue(comp)));
                 int clamped = Math.Clamp(newCount, 0, maxCount);
                 acc.CurrentItemCountProp!.SetValue(comp, clamped);
+#if SERVER
+                if (GameMain.NetworkMember is { IsServer: true } &&
+                    acc.CreateServerEventMethod != null &&
+                    comp is ItemComponent ic &&
+                    ic.Item != null &&
+                    !ic.Item.Removed)
+                {
+                    try
+                    {
+                        acc.CreateServerEventMethod.Invoke(ic.Item, new object[] { ic });
+                    }
+                    catch
+                    {
+                        // Best-effort MP sync if third-party ConditionStorage handles networking separately
+                    }
+                }
+#endif
                 return true;
             }
             catch

@@ -49,7 +49,8 @@ namespace XenoEnergistics.Protocol
         WirelessPowerStateSync = 42,
         PackFixtureRequest = 43,
         DeployFixtureRequest = 44,
-        HudTelemetrySubscribe = 45
+        HudTelemetrySubscribe = 45,
+        PackedFixtureSync = 46
     }
 
     public enum XeTerminalActionType
@@ -1119,5 +1120,36 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public string WatchedItemsCsv;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetPackedFixtureSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort ItemId;
+
+        [NetworkSerialize]
+        public string TargetPrefabId;
+
+        [NetworkSerialize]
+        public string TargetDisplayName;
+
+        [NetworkSerialize]
+        public float SavedConditionPct;
+
+        [NetworkSerialize]
+        public int SavedQuality;
+
+        [NetworkSerialize]
+        public float SavedScale;
+
+        [NetworkSerialize]
+        public bool SavedFlippedX;
+
+        [NetworkSerialize]
+        public string SavedTags;
+
+        [NetworkSerialize]
+        public string SavedColorRgba;
     }
 }

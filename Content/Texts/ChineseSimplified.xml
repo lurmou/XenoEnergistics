@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <infotexts language="Simplified Chinese" nowhitespace="true" translatedname="中文(简体)">
   <entityname.xe_terminal>XE 物流主机终端</entityname.xe_terminal>
-  <entitydescription.xe_terminal>一体化舰载物流与配电中枢：内置 6 盘位、算力核心槽、扩展卡槽与 UPS，提供全船存储、自动制造与无线配电控制。‖color:gui.orange‖power_in 请直连反应堆主干接线盒‖color:end‖。</entitydescription.xe_terminal>
+  <entitydescription.xe_terminal>一体化舰载物流与配电中枢：内置 6 盘位、算力核心槽、扩展卡槽与 UPS，提供全船存储、自动制造与无线配电控制。‖color:gui.orange‖只接 power_in 仅取电与维持 XE 自身/无线设备；需给潜艇主电网反向供电时，请同时接 power_out 或仅单线接 power_out 到主干接线盒‖color:end‖。</entitydescription.xe_terminal>
 
   <entityname.xe_linker>XE 链路配置器</entityname.xe_linker>
   <entitydescription.xe_linker>手持配置工具：左键选中主机后，可直接绑定储物柜、接入原版加工台/拆解台、绑定无线用电器或备电超容，也可投屏到 ‖color:gui.blue‖原版文字显示器‖color:end‖。</entitydescription.xe_linker>
@@ -199,7 +199,7 @@
   <xe.msg.bridgeupdated>无线桥接频道已更新</xe.msg.bridgeupdated>
   <xe.ui.crafthint>选择左侧配方或库存物品下单，右下可分机器实时监控产线进度并取消任务</xe.ui.crafthint>
   <xe.ui.networkhint>在左侧选择主机/驱动器、直连储物柜或无线扩展模块进行配置与定位</xe.ui.networkhint>
-  <xe.ui.powercorehint>能源矩阵与无线配电提示:\n· 主机 power_in 请直接接反应堆主接线盒（勿接在蓄电池输出后）\n· 需在主机插入「无线供电模块卡」后才可托管船载用电器</xe.ui.powercorehint>
+  <xe.ui.powercorehint>能源矩阵与无线配电提示:\n· 只接 power_in：从主网取电并给能量盘充电，断电仅维持 XE 与无线设备；若要向潜艇主电网削峰/反供电，需连 power_out（双线接 power_in+power_out 或单线接 power_out 到主接线盒）\n· 需在主机插入「无线供电模块卡」后才可托管船载用电器</xe.ui.powercorehint>
 
   <xe.craft.mode.autorules>自动规则</xe.craft.mode.autorules>
   <xe.craft.autorefillglobal.tip>无需逐条添加规则：自动扫描网内任意耐久归 0% 且存在回充配方的空罐、燃料棒或弹药箱（含 Mod 物品）并自动回充；氧气罐与电池由通电充气架/充电座自动轮换完成。</xe.craft.autorefillglobal.tip>

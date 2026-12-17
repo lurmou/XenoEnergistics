@@ -85,6 +85,7 @@ namespace XenoEnergistics.Net
 
             XeVanillaDisplayService.OnVanillaDisplayBindSynced += OnVanillaDisplayBindSyncedHandler;
             XenoEnergistics.Power.XeWirelessPowerGridService.OnPowerGridStateSynced += OnWirelessPowerStateSynced;
+            XeFixtureRelocatorService.OnPackedFixtureSynced += OnPackedFixtureSyncedHandler;
 
             BindServices();
         }
@@ -151,6 +152,7 @@ namespace XenoEnergistics.Net
 
             XeVanillaDisplayService.OnVanillaDisplayBindSynced -= OnVanillaDisplayBindSyncedHandler;
             XenoEnergistics.Power.XeWirelessPowerGridService.OnPowerGridStateSynced -= OnWirelessPowerStateSynced;
+            XeFixtureRelocatorService.OnPackedFixtureSynced -= OnPackedFixtureSyncedHandler;
 
             if (boundNetwork != null)
             {
@@ -338,6 +340,19 @@ namespace XenoEnergistics.Net
                     }
                 }
             }
+
+            if (Item.ItemList != null)
+            {
+                for (int i = 0; i < Item.ItemList.Count; i++)
+                {
+                    var item = Item.ItemList[i];
+                    if (item == null || item.Removed) { continue; }
+                    if (item.GetComponent<XePackedFixtureComponent>() is { } packed && !string.IsNullOrWhiteSpace(packed.TargetPrefabId))
+                    {
+                        gameNetwork.SendToClient(client, XeNetHeader.PackedFixtureSync, BuildPackedFixturePacket(item.ID, packed));
+                    }
+                }
+            }
         }
 
         private static void OnClientDisconnected(Client client)
@@ -346,7 +361,7 @@ namespace XenoEnergistics.Net
             ulong key = Authority.GetClientKey(client);
             XeServices.Storage?.RemoveViewer(key);
             HudSubscribers.Remove(key);
-            for (int b = 1; b <= 6; b++)
+            for (int b = 1; b <= 7; b++)
             {
                 LastClientActionTime.Remove((key, b));
             }
@@ -701,22 +716,39 @@ namespace XenoEnergistics.Net
         private static void OnLinkAction(XeNetLinkAction data, Client client)
         {
             if (client == null || XeServices.Network == null) { return; }
-            if (!TryValidateActor(client, data.BusId, out var actor, out var fail))
-            {
-                SendFeedback(client, data.BusId, fail);
-                return;
-            }
 
             if (data.ContainerItemId == 0)
             {
+                if (!TryValidateActor(client, data.BusId, out var bulkActor, out var bulkFail))
+                {
+                    SendFeedback(client, data.BusId, bulkFail);
+                    return;
+                }
                 if (!AllowClientRequest(client, 7, 0.35)) { return; }
-                var bulkRes = XeServices.Network.ExecuteBulkContainerLink(actor, data.BusId, data.IsLink);
+                var bulkRes = XeServices.Network.ExecuteBulkContainerLink(bulkActor, data.BusId, data.IsLink);
                 XeServices.Network.FlushTopologyIfDirty();
                 SendFeedback(client, data.BusId, bulkRes);
                 if (gameNetwork != null)
                 {
                     gameNetwork.SendToClient(client, XeNetHeader.GridDirectorySync, XeCommandBus.BuildGridDirectory(data.BusId));
                 }
+                return;
+            }
+
+            var actor = client.Character;
+            if (actor == null || actor.Removed || actor.IsDead || actor.IsIncapacitated)
+            {
+                SendFeedback(client, data.BusId, XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated"));
+                return;
+            }
+
+            bool canAccess = XeDebugMode.Enabled ||
+                             XeServices.Network.CanInteractWithEntity(actor, data.BusId) ||
+                             XeServices.Network.CanInteractWithEntity(actor, data.ContainerItemId) ||
+                             (XeServices.Storage != null && XeServices.Storage.CanActorAccessEntityViaTerminal(actor, data.BusId));
+            if (!canAccess)
+            {
+                SendFeedback(client, data.BusId, XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized"));
                 return;
             }
 
@@ -997,6 +1029,28 @@ namespace XenoEnergistics.Net
             }
             entry.WatchedCsv = string.Join(",", entry.Items);
             HudSubscribers[key] = entry;
+        }
+
+        private static void OnPackedFixtureSyncedHandler(ushort itemId, XePackedFixtureComponent comp)
+        {
+            if (gameNetwork == null || itemId == 0 || comp == null) { return; }
+            gameNetwork.Broadcast(XeNetHeader.PackedFixtureSync, BuildPackedFixturePacket(itemId, comp));
+        }
+
+        private static XeNetPackedFixtureSync BuildPackedFixturePacket(ushort itemId, XePackedFixtureComponent comp)
+        {
+            return new XeNetPackedFixtureSync
+            {
+                ItemId = itemId,
+                TargetPrefabId = comp.TargetPrefabId ?? string.Empty,
+                TargetDisplayName = comp.TargetDisplayName ?? string.Empty,
+                SavedConditionPct = comp.SavedConditionPct,
+                SavedQuality = comp.SavedQuality,
+                SavedScale = comp.SavedScale,
+                SavedFlippedX = comp.SavedFlippedX,
+                SavedTags = comp.SavedTags ?? string.Empty,
+                SavedColorRgba = comp.SavedColorRgba ?? string.Empty
+            };
         }
 
         private static void OnVanillaDisplayBindSyncedHandler(ushort displayItemId, bool bound, XeVanillaDisplayBinding? binding)

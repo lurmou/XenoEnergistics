@@ -77,6 +77,7 @@ namespace XenoEnergistics.Net
             gameNetwork.RegisterHandler<XeNetHeader, XeNetDisplayDirectorySync>(XeNetHeader.DisplayDirectorySync, OnDisplayDirectorySync);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetPowerHubModeSync>(XeNetHeader.PowerHubModeSync, OnPowerHubModeSync);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetWirelessPowerStateSync>(XeNetHeader.WirelessPowerStateSync, OnWirelessPowerStateSync);
+            gameNetwork.RegisterHandler<XeNetHeader, XeNetPackedFixtureSync>(XeNetHeader.PackedFixtureSync, OnPackedFixtureSync);
 
             XeCommandBus.ClientSendTerminalInterest = SendTerminalInterest;
             XeCommandBus.ClientSendTerminalAction = SendTerminalAction;
@@ -653,6 +654,24 @@ namespace XenoEnergistics.Net
                 packet.Ema30sDemandWatts,
                 packet.WirelessCapacityWatts,
                 packet.IncludeEntries);
+        }
+
+        private static void OnPackedFixtureSync(XeNetPackedFixtureSync packet)
+        {
+            if (packet.ItemId == 0) { return; }
+            if (Entity.FindEntityByID(packet.ItemId) is Item item &&
+                !item.Removed &&
+                item.GetComponent<Barotrauma.Items.Components.XePackedFixtureComponent>() is { } comp)
+            {
+                comp.TargetPrefabId = packet.TargetPrefabId ?? string.Empty;
+                comp.TargetDisplayName = packet.TargetDisplayName ?? string.Empty;
+                comp.SavedConditionPct = packet.SavedConditionPct;
+                comp.SavedQuality = packet.SavedQuality;
+                comp.SavedScale = packet.SavedScale;
+                comp.SavedFlippedX = packet.SavedFlippedX;
+                comp.SavedTags = packet.SavedTags ?? string.Empty;
+                comp.SavedColorRgba = packet.SavedColorRgba ?? string.Empty;
+            }
         }
     }
 }

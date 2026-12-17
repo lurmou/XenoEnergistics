@@ -2235,13 +2235,59 @@ namespace XenoEnergistics.Storage
                 }
             }
 
+            // Also support [V] hotkey wireless terminals carried inside inventory/toolbelt/backpack (matches SubmarineBoundaryGuard.CanInteract).
+            if ((terminalGrid == null || !terminalGrid.IsOnline) && actor.Inventory != null)
+            {
+                var ownedWireless = actor.Inventory.FindAllItems(
+                    static it => it != null && !it.Removed && it.GetComponent<XeTerminalComponent>()?.IsWireless == true,
+                    recursive: true);
+                for (int i = 0; i < ownedWireless.Count; i++)
+                {
+                    var wt = ownedWireless[i];
+                    var wirelessGrid = _boundNetwork.ResolveGridForTerminal(wt.ID, actor);
+                    if (wirelessGrid != null && wirelessGrid.IsOnline)
+                    {
+                        terminalGrid = wirelessGrid;
+                        break;
+                    }
+                }
+            }
+
             if (terminalGrid == null || !terminalGrid.IsOnline)
             {
                 return false;
             }
 
             var targetGrid = _boundNetwork.GetGridForEntity(targetEntityId);
-            return targetGrid != null && terminalGrid.GridId == targetGrid.GridId;
+            if (targetGrid != null && terminalGrid.GridId == targetGrid.GridId)
+            {
+                return true;
+            }
+
+            // Linked vanilla cabinets are not XE graph nodes in _gridByEntityId; resolve via their linked host controller(s).
+            if (ResolveCabinetHostAndConfig(targetEntityId, out var hostCtrl, out _) && hostCtrl?.Item != null)
+            {
+                var hostGrid = _boundNetwork.GetGridForEntity(hostCtrl.Item.ID);
+                if (hostGrid != null && terminalGrid.GridId == hostGrid.GridId)
+                {
+                    return true;
+                }
+            }
+
+            var linkedBuses = _boundNetwork.GetBusesForContainer(targetEntityId);
+            if (linkedBuses != null)
+            {
+                for (int i = 0; i < linkedBuses.Count; i++)
+                {
+                    var busGrid = _boundNetwork.GetGridForEntity(linkedBuses[i]);
+                    if (busGrid != null && terminalGrid.GridId == busGrid.GridId)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         public XeCommandResult ExecuteUpdateDriveConfig(Character? actor, ushort driveId, XeDriveConfig config)
@@ -5665,6 +5711,115 @@ namespace XenoEnergistics.Storage
             }
         }
 
+        public bool TryExtractOneForBenchmark(
+            ushort gridId,
+            XeItemKey key,
+            Submarine? sub,
+            Vector2 worldPos,
+            out Item? extractedItem,
+            out bool fromVault)
+        {
+            extractedItem = null;
+            fromVault = false;
+            if (gridId == 0 || key.Identifier.IsEmpty)
+            {
+                return false;
+            }
+
+            EnsureNetworkBound();
+            EnterMountsScope();
+            try
+            {
+                // 1. Virtual cells first (Vault L2, then Bulk L1)
+                if (_gridDrives(gridId) is List<ushort> driveIds)
+                {
+                    for (int d = 0; d < driveIds.Count; d++)
+                    {
+                        ushort driveId = driveIds[d];
+                        var drive = FindDriveComponent(driveId);
+                        if (drive == null || drive.AccessMode == XeAccessMode.WriteOnly) { continue; }
+                        if (!_driveToCells.TryGetValue(driveId, out var cellIds)) { continue; }
+
+                        for (int c = 0; c < cellIds.Count; c++)
+                        {
+                            if (!_mountedCells.TryGetValue(cellIds[c], out var cellMc) || cellMc.Item.Removed) { continue; }
+                            if (!cellMc.Cell.Store.HasKey(key)) { continue; }
+
+                            if (cellMc.Cell.Store.TryExtractVault(key, out var vaultRecord))
+                            {
+                                var restored = XeVaultSerializer.Restore(vaultRecord, sub, worldPos);
+                                if (restored != null && !restored.Removed)
+                                {
+                                    MarkCellDirtyForSync(cellMc);
+                                    extractedItem = restored;
+                                    fromVault = true;
+                                    return true;
+                                }
+                                cellMc.Cell.Store.TryInsertVault(vaultRecord);
+                            }
+
+                            var buckets = cellMc.Cell.Store.PeekExtractOrder(key);
+                            if (buckets.Count > 0 &&
+                                ItemPrefab.Prefabs.TryGet(key.Identifier, out var prefab) &&
+                                prefab != null &&
+                                cellMc.Cell.Store.TryExtractBucket(key, buckets[0].ConditionPercentage))
+                            {
+                                Vector2 localPos = sub != null ? (worldPos - sub.Position) : worldPos;
+                                var spawned = new Item(prefab, localPos, sub);
+                                if (spawned.MaxCondition > 0f)
+                                {
+                                    spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * (buckets[0].ConditionPercentage / 100f), 0f, spawned.MaxCondition);
+                                }
+                                spawned.Quality = key.Quality;
+                                MarkCellDirtyForSync(cellMc);
+                                extractedItem = spawned;
+                                fromVault = false;
+                                return true;
+                            }
+                        }
+                    }
+                }
+
+                // 2. Linked physical cabinets fallback
+                var cabIds = _gridLinkedCabinets(gridId);
+                if (cabIds != null)
+                {
+                    for (int i = 0; i < cabIds.Count; i++)
+                    {
+                        if (!_mountedContainers.TryGetValue(cabIds[i], out var mc) || mc.Item.Removed) { continue; }
+                        var inv = mc.Container.Inventory;
+                        if (inv == null) { continue; }
+
+                        Item? matched = null;
+                        foreach (var candidate in inv.AllItems)
+                        {
+                            if (candidate == null || candidate.Removed) { continue; }
+                            if (candidate.Prefab.Identifier == key.Identifier && candidate.Quality == key.Quality)
+                            {
+                                matched = candidate;
+                                break;
+                            }
+                        }
+                        if (matched != null)
+                        {
+                            inv.RemoveItem(matched);
+                            SyncSourceInventoryInMp(inv, null);
+                            _dirtyQueue.Enqueue(mc.ContainerId);
+                            extractedItem = matched;
+                            fromVault = XeVaultSerializer.RequiresVaultStorage(matched);
+                            return true;
+                        }
+                    }
+                }
+
+                return false;
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+        }
+
         public int VacuumContainerIntoGrid(
             ushort gridId,
             Item sourceContainer,
@@ -6254,6 +6409,7 @@ namespace XenoEnergistics.Storage
                                 else
                                 {
                                     cellComp.Store.TryInsertVault(vaultRecord);
+                                    RemoveItemTree(restored);
                                     return XeCommandResult.Fail(XeResultCode.ContainerFull, "xe.result.containerfull");
                                 }
                             }

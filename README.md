@@ -30,7 +30,7 @@
 
 ### 2. Bidirectional Energy Matrix, UPS & Anti-Deadlock Protection
 - **Alien Energy Cells (`xe_energy_cell_1`, `xe_energy_cell_2`)**: Insert into `xe_terminal` built-in slots or any `xe_drive` to form an O(1)-aggregated submarine energy pool (`XeEnergyPoolService`).
-- **Tiered Core Upgrades & Bidirectional Grid Tie**: Base `xe_terminal` plus `xe_core_module_2 / xe_core_module_3` scales network bandwidth (`16 / 32 / 64` channels) and wireless ship power capacity (`3 kW / 8 kW / 18 kW`), with supercapacitor coupling and single-wire bidirectional grid tie—absorbing surplus above `1.05x` load and discharging back below `0.98x` load with anti-oscillation deadband and 5-second EMA flow/ETA smoothing.
+- **Tiered Core Upgrades & Bidirectional Grid Tie (`power_in` / `power_out`)**: Base `xe_terminal` plus `xe_core_module_2 / xe_core_module_3` scales network bandwidth (`16 / 32 / 64` channels) and wireless ship power capacity (`3 kW / 8 kW / 18 kW`). Wiring **`power_in` only** draws grid power to charge cells and sustains XE + wireless loads during blackouts without backfeeding physical wires; wiring **`power_in` + `power_out`** (or **`power_out` alone** in single-wire bidirectional mode) to a main reactor junction box enables bidirectional grid tie—absorbing surplus above `1.05x` load and discharging back below `0.98x` load with anti-oscillation deadband and 5-second EMA flow/ETA smoothing.
 - **Core Tuning & Visual Crew Permissions**: Switch between `XE Only`, `Peak Shave` (configurable `ReserveRatio` 0%–80%), and `Full Backup`, adjust `ChargeRateLimitRatio` (10%–100%), and configure Manage/Craft permissions visually by vanilla job or living crew member (`char:<Name>`).
 - **UPS, Staggered Recovery & Emergency Cold-Start**:
   - Built-in `mobilebattery` emergency UPS keeps core terminals/drives online during ship blackouts.
@@ -135,7 +135,7 @@ cd XenoEnergistics
 # Option B: Cloned elsewhere, pass your Barotrauma install folder
 ./build.ps1 -BarotraumaDir "D:\SteamLibrary\steamapps\common\Barotrauma"
 ```
-This compiles `bin/Client/XenoEnergistics.Client.dll`, `bin/Server/XenoEnergistics.Server.dll`, and runs the full `XenoEnergistics.Tests` xUnit suite (`127` tests). Enable **XenoEnergistics** in Barotrauma's Mods menu after building.
+This compiles `bin/Client/XenoEnergistics.Client.dll`, `bin/Server/XenoEnergistics.Server.dll`, and runs the full `XenoEnergistics.Tests` xUnit suite (`132` tests). Enable **XenoEnergistics** in Barotrauma's Mods menu after building.
 
 ---
 
@@ -155,6 +155,7 @@ Works directly in singleplayer (`enablecheats` not required); in multiplayer, re
 | `xe_status` | Print diagnostics for all grids, drives, cells, machines, jobs, and offline reasons |
 | `xe_power_diag` | Dump detailed ship power / wireless grid / bidirectional inverter telemetry to log |
 | `xe_selftest` | Run in-game automated end-to-end storage, crafting, power, and high-load soak tests |
+| `xe_flood [start\|bench\|status\|stop]` | Live random item injector (`rate`, `mixed\|bulk\|weapons`, `duration`, `extract`) & standalone Bulk L1 / Loaded Weapons L2 I/O latency + stutter benchmark |
 
 ---
 

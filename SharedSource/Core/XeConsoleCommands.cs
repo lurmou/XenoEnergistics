@@ -35,7 +35,8 @@ namespace XenoEnergistics.Core
             "xe_linkall",
             "xe_status",
             "xe_power_diag",
-            "xe_selftest"
+            "xe_selftest",
+            "xe_flood"
         };
 
         private static readonly (string PrefabId, int Count)[] TestKitSpecs =
@@ -105,6 +106,7 @@ namespace XenoEnergistics.Core
             RegisterOne("xe_status", "xe_status: Print XE debug mode, grids, drives, cells, machines, jobs, and offline reasons.", null);
             RegisterOne("xe_power_diag", "xe_power_diag: Dump detailed XE & vanilla power grid diagnostics to console and ModData/XenoEnergistics/power_diag.log.", null);
             RegisterOne("xe_selftest", "xe_selftest <setup|verify|verify_craft|stress_setup|stress_verify>: Automated real-engine integration self-test.", null);
+            RegisterOne("xe_flood", "xe_flood <start [rate=20] [mixed|bulk|weapons] [durationSec=0] [extract=0]|stop|status|bench [bulkCount=500] [weaponCount=100]>: Live random item injection & Bulk/Weapons I/O stutter benchmark.", GetFloodValidArgs);
         }
 
         public static void Deregister()
@@ -134,6 +136,16 @@ namespace XenoEnergistics.Core
             return new[]
             {
                 new[] { "on", "off", "toggle" }
+            };
+        }
+
+        private static string[][] GetFloodValidArgs()
+        {
+            return new[]
+            {
+                new[] { "start", "stop", "status", "bench", "help" },
+                new[] { "20", "50", "100", "200", "500" },
+                new[] { "mixed", "bulk", "weapons" }
             };
         }
 
@@ -272,6 +284,9 @@ namespace XenoEnergistics.Core
                     break;
                 case "xe_selftest":
                     CmdSelfTest(args, actor, spawnPos, reply);
+                    break;
+                case "xe_flood":
+                    XeStressFloodService.HandleCommand(args, actor, reply);
                     break;
             }
         }
@@ -1070,6 +1085,9 @@ namespace XenoEnergistics.Core
         private static ushort _stBridgeId;
         private static ushort _stCabId;
         private static ushort _stRelocCabId;
+        private static bool _stPackedSyncFired;
+        private static ushort _stPackedCrateId;
+        private static ushort _stRedeployedCabId;
         private static ushort _stDispId;
         private static ushort _stDisp2Id;
         private static ushort _stVanillaDispId;
@@ -1196,6 +1214,9 @@ namespace XenoEnergistics.Core
                 _stGridId = 0;
                 _stCabId = targetCab.ID;
                 _stRelocCabId = 0;
+                _stPackedSyncFired = false;
+                _stPackedCrateId = 0;
+                _stRedeployedCabId = 0;
                 _stBeforeScrapCount = 0;
                 _stAutoRuleId = 0;
                 _stDeconQueued = false;
@@ -1522,10 +1543,14 @@ namespace XenoEnergistics.Core
                     return;
                 }
 
-                // Exercise Sort + Cabinet->Drive import, Bus/Drive config, Wireless bridge, PowerHub, Condition bucket tracking
+                // Exercise Sort + Cabinet->Drive import, Bus/Drive config, Wireless bridge, PowerHub, Condition bucket tracking,
+                // PLUS MP server regressions: CanActorAccessBusViaTerminal on linked vanilla cabinet, L2 Vault loaded-weapon roundtrip,
+                // Wireless Power enrollment/profile, non-ship display config save, and PackedFixture sync event.
                 var stTermItem = Entity.FindEntityByID(_stTermId) as Item;
+                bool canAccessCabViaTerminal = false;
                 var (importRes, sortRes, busRes, drvRes, brRes, hubRes) = RunWithReachableSelfTestActor(actor, stTermItem, acting =>
                 {
+                    canAccessCabViaTerminal = acting == null || storage.CanActorAccessBusViaTerminal(acting, _stCabId);
                     var imp = storage.ExecuteImportCabinetsToDrives(acting, _stTermId);
                     var srt = storage.ExecuteSortContainers(acting, _stTermId);
                     var bus = storage.ExecuteUpdateBusConfig(acting, _stCabId, new XeBusConfig
@@ -1591,6 +1616,143 @@ namespace XenoEnergistics.Core
                     reply($"[XE_SELFTEST] FAIL PowerHub mode update rejected ({hubRes.Code} {hubRes.MessageKey})", Color.OrangeRed);
                     return;
                 }
+                if (!canAccessCabViaTerminal)
+                {
+                    reply($"[XE_SELFTEST] FAIL CanActorAccessBusViaTerminal returned false for linked cabinet #{_stCabId}", Color.OrangeRed);
+                    return;
+                }
+
+                // Verify backpack-carried wireless terminal grants remote bus access (without holding or selecting terminal)
+                if (actor?.Inventory != null &&
+                    ItemPrefab.Prefabs.TryGet("xe_wireless_terminal".ToIdentifier(), out var wtPrefab) &&
+                    wtPrefab != null)
+                {
+                    Item? prevSel = actor.SelectedItem;
+                    actor.SelectedItem = null;
+                    var wt = new Item(wtPrefab, actor.Position, actor.Submarine);
+                    bool putWt = actor.Inventory.TryPutItem(wt, actor, allowedSlots: CharacterInventory.AnySlot, createNetworkEvent: false);
+                    bool viaBackpackWireless = putWt && storage.CanActorAccessBusViaTerminal(actor, _stCabId);
+                    actor.Inventory.RemoveItem(wt);
+                    wt.Remove();
+                    bool withoutTerminalAfter = storage.CanActorAccessBusViaTerminal(actor, _stCabId);
+                    actor.SelectedItem = prevSel;
+                    if (putWt && (!viaBackpackWireless || withoutTerminalAfter))
+                    {
+                        reply($"[XE_SELFTEST] FAIL Wireless backpack bus access check failed (withWt={viaBackpackWireless}, withoutWt={withoutTerminalAfter})", Color.OrangeRed);
+                        return;
+                    }
+                }
+
+                // L2 Stateful Vault Loaded-Weapon & ID-Card Server Roundtrip (verifies MP SpawnEntity WriteSpawnData + sub-item + metadata conservation)
+                {
+                    var subForVault = stTermItem?.Submarine ?? Submarine.MainSub;
+                    Vector2 vaultPos = stTermItem?.WorldPosition ?? Vector2.Zero;
+                    Vector2 localPos = subForVault != null ? (vaultPos - subForVault.Position) : vaultPos;
+                    if (ItemPrefab.Prefabs.TryGet("smg".ToIdentifier(), out var smgPrefab) && smgPrefab != null &&
+                        ItemPrefab.Prefabs.TryGet("smgmagazine".ToIdentifier(), out var magPrefab) && magPrefab != null)
+                    {
+                        var smg = new Item(smgPrefab, localPos, subForVault) { Quality = 2 };
+                        var mag = new Item(magPrefab, localPos, subForVault);
+                        float expectedMagCond = mag.MaxCondition > 0f ? mag.MaxCondition * 0.6f : 60f;
+                        if (mag.MaxCondition > 0f) { mag.Condition = expectedMagCond; }
+                        smg.OwnInventory?.TryPutItem(mag, user: null, allowedSlots: null, createNetworkEvent: false);
+
+                        if (!storage.TryDepositMachineOutput(grid.GridId, smg, out var depFail))
+                        {
+                            smg.Remove();
+                            reply($"[XE_SELFTEST] FAIL L2 loaded SMG deposit rejected ({depFail})", Color.OrangeRed);
+                            return;
+                        }
+                        storage.FlushTick(0.05f);
+
+                        if (!storage.TryExtractOneForBenchmark(grid.GridId, new XeItemKey("smg".ToIdentifier(), 2), subForVault, vaultPos, out var restoredSmg, out bool fromVault) ||
+                            restoredSmg == null || !fromVault)
+                        {
+                            reply($"[XE_SELFTEST] FAIL L2 loaded SMG restore failed (restored={restoredSmg != null}, fromVault={fromVault})", Color.OrangeRed);
+                            return;
+                        }
+
+                        var restoredMag = restoredSmg.OwnInventory?.AllItems.FirstOrDefault(x => x != null && !x.Removed && x.Prefab.Identifier == "smgmagazine");
+                        bool magCondOk = restoredMag != null && (restoredMag.MaxCondition <= 0f || Math.Abs(restoredMag.Condition - expectedMagCond) <= 2f);
+                        if (restoredSmg.Quality != 2 || restoredMag == null || !magCondOk)
+                        {
+                            reply($"[XE_SELFTEST] FAIL L2 SMG conservation mismatch (q={restoredSmg.Quality}, mag={restoredMag != null}, cond={restoredMag?.Condition:0.0}/{expectedMagCond:0.0})", Color.OrangeRed);
+                            return;
+                        }
+
+#if SERVER
+                        if (Entity.Spawner != null && GameMain.Server != null)
+                        {
+                            var spawnParentEvt = new EntitySpawner.SpawnEntity(restoredSmg);
+                            var spawnChildEvt = new EntitySpawner.SpawnEntity(restoredMag);
+                            if (spawnChildEvt.InventoryID != restoredSmg.ID)
+                            {
+                                reply($"[XE_SELFTEST] FAIL L2 SpawnEntity child InventoryID mismatch ({spawnChildEvt.InventoryID} != {restoredSmg.ID})", Color.OrangeRed);
+                                return;
+                            }
+                            var parentMsg = new Barotrauma.Networking.WriteOnlyMessage();
+                            var childMsg = new Barotrauma.Networking.WriteOnlyMessage();
+                            Entity.Spawner.ServerEventWrite(parentMsg, null, spawnParentEvt);
+                            Entity.Spawner.ServerEventWrite(childMsg, null, spawnChildEvt);
+                            if (parentMsg.LengthBytes <= 8 || childMsg.LengthBytes <= 8)
+                            {
+                                reply($"[XE_SELFTEST] FAIL L2 ServerEventWrite produced empty payload (p={parentMsg.LengthBytes}B, c={childMsg.LengthBytes}B)", Color.OrangeRed);
+                                return;
+                            }
+                        }
+#endif
+                        Entity.Spawner?.AddItemToRemoveQueue(restoredSmg);
+                        storage.FlushTick(0.05f);
+                    }
+                }
+
+                // Wireless Ship Power Enrollment, Profile Switch & Admin Permission Enforcement Check
+                {
+                    var wpSub = stTermItem?.Submarine ?? Submarine.MainSub;
+                    if (wpSub != null && Item.ItemList != null)
+                    {
+                        Item? eligibleConsumer = Item.ItemList.FirstOrDefault(it =>
+                            it != null && !it.Removed && it.Submarine == wpSub &&
+                            XeWirelessPowerGridService.IsEligibleConsumer(it));
+                        if (eligibleConsumer != null)
+                        {
+                            var enrollRes = XeWirelessPowerGridService.ExecuteAction(null, _stCtrlId, eligibleConsumer.ID, XeWirelessPowerAction.ToggleDevice, XePowerPriorityTier.Critical);
+                            var profRes = XeWirelessPowerGridService.ExecuteSetProfile(null, _stCtrlId, XePowerGridProfile.Combat);
+                            var profBackRes = XeWirelessPowerGridService.ExecuteSetProfile(null, _stCtrlId, XePowerGridProfile.Normal);
+                            if (!enrollRes.Success || !profRes.Success || !profBackRes.Success)
+                            {
+                                reply($"[XE_SELFTEST] FAIL WirelessPower enroll/profile failed (enroll={enrollRes.Code}, prof={profRes.Code}, back={profBackRes.Code})", Color.OrangeRed);
+                                return;
+                            }
+                        }
+
+                        if (actor != null && stTermItem?.GetComponent<XeControllerComponent>() is { } wpCtrl)
+                        {
+                            string origAdmin = wpCtrl.AdminIdTags;
+                            bool prevDbg = XeDebugMode.Enabled;
+                            try
+                            {
+                                XeDebugMode.SetEnabled(false);
+                                wpCtrl.AdminIdTags = "id_xe_selftest_nonexistent_role";
+                                net.MarkTopologyDirty(_stCtrlId);
+                                net.FlushTopologyIfDirty();
+                                var deniedRes = XeWirelessPowerGridService.ExecuteSetProfile(actor, 0, XePowerGridProfile.SilentRunning);
+                                if (deniedRes.Success || deniedRes.Code != XeResultCode.PermissionDenied)
+                                {
+                                    reply($"[XE_SELFTEST] FAIL WirelessPower admin guard did not deny unauthorized actor (ok={deniedRes.Success}, code={deniedRes.Code})", Color.OrangeRed);
+                                    return;
+                                }
+                            }
+                            finally
+                            {
+                                wpCtrl.AdminIdTags = origAdmin;
+                                XeDebugMode.SetEnabled(prevDbg);
+                                net.MarkTopologyDirty(_stCtrlId);
+                                net.FlushTopologyIfDirty();
+                            }
+                        }
+                    }
+                }
 
                 // 2x1 Display Cluster Merge + RemoteSwitch + Signal Outputs + HUD Telemetry Snapshot
                 XeDisplayClusterManager.MarkDirty();
@@ -1618,6 +1780,23 @@ namespace XenoEnergistics.Core
                 Character? dispActor = (actor != null && panel2Item != null && Vector2.Distance(actor.WorldPosition, panel2Item.WorldPosition) <= 280f)
                     ? actor
                     : null;
+                // Verify non-ship item ("fulguriumfuelrod") persists cleanly across save before applying final cluster config
+                var nonShipCfg = new XeDisplayConfig
+                {
+                    DisplayName = string.Empty,
+                    Theme = XeDisplayTheme.DeepSea,
+                    Widgets = new List<XeDisplayWidgetConfig>
+                    {
+                        new() { Id = "ns1", Type = XeDisplayWidgetType.ItemStock, TargetItemId = "fulguriumfuelrod", Threshold = 2, Col = 0, Row = 0, ColSpan = 1, RowSpan = 1 }
+                    }
+                };
+                var nonShipRes = net.ExecuteUpdateDisplayConfig(dispActor, interactPanelId, nonShipCfg);
+                var savedNonShipSnap = masterDispItem?.GetComponent<XeDisplayPanelComponent>()?.GetConfigSnapshot();
+                if (!nonShipRes.Success || savedNonShipSnap == null || !savedNonShipSnap.Widgets.Any(w => w.TargetItemId == "fulguriumfuelrod"))
+                {
+                    reply($"[XE_SELFTEST] FAIL Non-ship display item config did not persist (ok={nonShipRes.Success})", Color.OrangeRed);
+                    return;
+                }
                 var dispCfgRes = net.ExecuteUpdateDisplayConfig(dispActor, interactPanelId, dispCfg);
                 if (!dispCfgRes.Success)
                 {
@@ -1677,7 +1856,7 @@ namespace XenoEnergistics.Core
                     }
                 }
 
-                // Relocator Pack Fixture Test
+                // Relocator Pack Fixture Test (also verifies MP PackedFixtureSync fires on real EntitySpawner spawn)
                 if (_stRelocCabId != 0)
                 {
                     if (Entity.FindEntityByID(_stRelocCabId) is not Item relocItem || relocItem.Removed)
@@ -1688,11 +1867,100 @@ namespace XenoEnergistics.Core
                     Character? relocActor = (actor != null && Vector2.Distance(actor.WorldPosition, relocItem.WorldPosition) <= 190f)
                         ? actor
                         : null;
-                    var packRes = XeFixtureRelocatorService.ExecutePackFixture(relocActor, _stRelocCabId);
-                    if (!packRes.Success)
+                    _stPackedSyncFired = false;
+                    _stPackedCrateId = 0;
+                    void OnPackedSync(ushort id, XePackedFixtureComponent c)
                     {
-                        reply($"[XE_SELFTEST] FAIL Relocator pack failed ({packRes.Code} {packRes.MessageKey})", Color.OrangeRed);
+                        if (c.TargetPrefabId == "steelcabinet")
+                        {
+                            _stPackedSyncFired = true;
+                            _stPackedCrateId = id;
+                        }
+                    }
+                    XeFixtureRelocatorService.OnPackedFixtureSynced += OnPackedSync;
+                    try
+                    {
+                        var packRes = XeFixtureRelocatorService.ExecutePackFixture(relocActor, _stRelocCabId);
+                        if (!packRes.Success)
+                        {
+                            reply($"[XE_SELFTEST] FAIL Relocator pack failed ({packRes.Code} {packRes.MessageKey})", Color.OrangeRed);
+                            return;
+                        }
+                        Entity.Spawner?.Update(createNetworkEvents: true);
+                    }
+                    finally
+                    {
+                        XeFixtureRelocatorService.OnPackedFixtureSynced -= OnPackedSync;
+                    }
+
+                    if (!_stPackedSyncFired || _stPackedCrateId == 0)
+                    {
+                        reply($"[XE_SELFTEST] FAIL PackedFixtureSync event did not fire after pack spawn (fired={_stPackedSyncFired}, crateId={_stPackedCrateId})", Color.OrangeRed);
                         return;
+                    }
+
+                    // Redeploy packed fixture onto a genuinely clear hull wall spot and verify Holdable.Attached + MP sync path
+                    if (actor != null &&
+                        Entity.FindEntityByID(_stPackedCrateId) is Item packedCrate &&
+                        !packedCrate.Removed &&
+                        ItemPrefab.Prefabs.TryGet("steelcabinet".ToIdentifier(), out var redeployPrefab) &&
+                        redeployPrefab != null)
+                    {
+                        Vector2 deployPos = actor.WorldPosition;
+                        bool foundClearSpot = false;
+                        bool prevDbg = XeDebugMode.Enabled;
+                        try
+                        {
+                            // Scan player submarine hulls at vertical center (actor feet are near the floor, so tall cabinets need hull mid-Y)
+                            var subHulls = Hull.HullList?.Where(h => h != null && h.Submarine == actor.Submarine && h.Rect.Height >= 110).ToList();
+                            if (subHulls != null)
+                            {
+                                XeDebugMode.SetEnabled(true);
+                                for (int hi = 0; hi < subHulls.Count && !foundClearSpot; hi++)
+                                {
+                                    var h = subHulls[hi];
+                                    float midY = h.WorldRect.Y - (h.WorldRect.Height * 0.5f);
+                                    for (float x = h.WorldRect.X + 48f; x <= h.WorldRect.Right - 48f; x += 24f)
+                                    {
+                                        var cand = new Vector2(x, midY);
+                                        if (XeFixtureRelocatorService.EvaluateDeployPlacement(actor, redeployPrefab, 0.5f, cand, packedCrate.ID).IsValid)
+                                        {
+                                            deployPos = cand;
+                                            foundClearSpot = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                            if (!foundClearSpot)
+                            {
+                                reply("[XE_SELFTEST] FAIL Could not find clear wall position on submarine for relocator deploy", Color.OrangeRed);
+                                return;
+                            }
+                            int cabCountBeforeDeploy = Item.ItemList?.Count(it => it != null && !it.Removed && it.Prefab.Identifier == "steelcabinet") ?? 0;
+                            var deployRes = XeFixtureRelocatorService.ExecuteDeployFixture(actor, packedCrate.ID, deployPos, flippedX: true);
+                            if (!deployRes.Success)
+                            {
+                                reply($"[XE_SELFTEST] FAIL Relocator deploy failed ({deployRes.Code} {deployRes.MessageKey})", Color.OrangeRed);
+                                return;
+                            }
+                            Entity.Spawner?.Update(createNetworkEvents: true);
+                            var redeployed = Item.ItemList?
+                                .Where(it => it != null && !it.Removed && it.Prefab.Identifier == "steelcabinet")
+                                .OrderByDescending(it => it.ID)
+                                .FirstOrDefault();
+                            int cabCountAfterDeploy = Item.ItemList?.Count(it => it != null && !it.Removed && it.Prefab.Identifier == "steelcabinet") ?? 0;
+                            if (cabCountAfterDeploy <= cabCountBeforeDeploy || redeployed == null || !redeployed.FlippedX)
+                            {
+                                reply($"[XE_SELFTEST] FAIL Relocator redeploy verification failed (count {cabCountBeforeDeploy}->{cabCountAfterDeploy}, flipped={redeployed?.FlippedX})", Color.OrangeRed);
+                                return;
+                            }
+                            _stRedeployedCabId = redeployed.ID;
+                        }
+                        finally
+                        {
+                            XeDebugMode.SetEnabled(prevDbg);
+                        }
                     }
                 }
 
@@ -1797,15 +2065,20 @@ namespace XenoEnergistics.Core
 
                 if (_stRelocCabId != 0)
                 {
+                    bool redeployedAlive = _stRedeployedCabId != 0 &&
+                                           Entity.FindEntityByID(_stRedeployedCabId) is Item rd &&
+                                           !rd.Removed;
                     var packedItems = Item.ItemList != null
                         ? Item.ItemList.Where(it => it != null && !it.Removed && it.GetComponent<XePackedFixtureComponent>() != null).ToList()
                         : new List<Item>();
                     int vaultPacked = counts.GetValueOrDefault("xe_packed_fixture".ToIdentifier());
-                    bool foundPacked = packedItems.Any(it => it.GetComponent<XePackedFixtureComponent>()?.TargetPrefabId == "steelcabinet") || vaultPacked >= 1;
+                    bool foundPacked = redeployedAlive ||
+                                       packedItems.Any(it => it.GetComponent<XePackedFixtureComponent>()?.TargetPrefabId == "steelcabinet") ||
+                                       vaultPacked >= 1;
                     if (!foundPacked)
                     {
                         string pDiag = string.Join(",", packedItems.Select(p => $"{p.ID}:{p.GetComponent<XePackedFixtureComponent>()?.TargetPrefabId ?? "null"}"));
-                        reply($"[XE_SELFTEST] FAIL Relocator packed fixture missing (relocId={_stRelocCabId}, vault={vaultPacked}, packed=[{pDiag}])", Color.OrangeRed);
+                        reply($"[XE_SELFTEST] FAIL Relocator packed/redeployed fixture missing (relocId={_stRelocCabId}, redeployed={_stRedeployedCabId}, vault={vaultPacked}, packed=[{pDiag}])", Color.OrangeRed);
                         return;
                     }
                 }

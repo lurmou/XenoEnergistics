@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <infotexts language="English" nowhitespace="false" translatedname="English">
   <entityname.xe_terminal>XE Logistics Host Terminal</entityname.xe_terminal>
-  <entitydescription.xe_terminal>All-in-one logistics and power hub: built-in 6-cell drive bay, core chip slot, expansion card slots, and UPS for storage, auto-crafting, and wireless power. ‖color:gui.orange‖Wire power_in directly to a main reactor junction box‖color:end‖.</entitydescription.xe_terminal>
+  <entitydescription.xe_terminal>All-in-one logistics and power hub: built-in 6-cell drive bay, core chip slot, expansion card slots, and UPS for storage, auto-crafting, and wireless power. ‖color:gui.orange‖power_in alone powers XE &amp; wireless devices; wire power_out too (or power_out alone) to a main junction box for reverse grid backup‖color:end‖.</entitydescription.xe_terminal>
 
   <entityname.xe_linker>XE Linker</entityname.xe_linker>
   <entitydescription.xe_linker>Handheld configuration tool: select the Host Terminal to link cabinets, wire-free assemblers/fabricators/deconstructors, wireless consumers, backup power, or ‖color:gui.blue‖vanilla Text Displays‖color:end‖.</entitydescription.xe_linker>
@@ -199,7 +199,7 @@
   <xe.msg.bridgeupdated>Wireless bridge channel updated</xe.msg.bridgeupdated>
   <xe.ui.crafthint>Select a recipe or item on the left to queue; filter machines &amp; monitor progress at bottom-right</xe.ui.crafthint>
   <xe.ui.networkhint>Select a drive, linked cabinet, or wireless module on the left to configure or locate</xe.ui.networkhint>
-  <xe.ui.powercorehint>Energy Matrix &amp; Wireless Tips:\n· Wire Host power_in directly to a main reactor junction box (not behind a battery output)\n· Insert a Wireless Power Card into the Host Bay to power ship consumers wirelessly</xe.ui.powercorehint>
+  <xe.ui.powercorehint>Energy Matrix &amp; Wireless Tips:\n· power_in only charges cells &amp; powers XE/wireless loads; wire power_out (dual power_in+power_out or single power_out to a main junction box) to backfeed ship grids\n· Insert a Wireless Power Card into the Host Bay to power ship consumers wirelessly</xe.ui.powercorehint>
 
   <xe.craft.mode.autorules>Auto Rules</xe.craft.mode.autorules>
   <xe.craft.autorefillglobal.tip>No per-item rule needed: automatically refills ANY 0% tank, fuel rod, or ammo box with a fabricator refill recipe (including modded items); O2 tanks and batteries cycle through powered chargers automatically.</xe.craft.autorefillglobal.tip>

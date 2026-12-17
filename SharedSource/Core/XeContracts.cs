@@ -447,6 +447,13 @@ namespace XenoEnergistics.Core
             out int pendingVirtualSpawns,
             Func<bool>? isStillValid = null);
         bool TryDepositMachineOutput(ushort gridId, Item item, out XeResultCode failCode);
+        bool TryExtractOneForBenchmark(
+            ushort gridId,
+            XeItemKey key,
+            Submarine? sub,
+            Microsoft.Xna.Framework.Vector2 worldPos,
+            out Item? extractedItem,
+            out bool fromVault);
 
         void SetTerminalViewer(ulong clientKey, ushort terminalId, bool isViewing);
         void RemoveViewer(ulong clientKey);

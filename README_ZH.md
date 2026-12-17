@@ -30,7 +30,7 @@
 
 ### 2. 双向能源矩阵、UPS 备电与防死锁机制
 - **异星能量磁盘（`xe_energy_cell_1` / `xe_energy_cell_2`）**：插入 `xe_terminal` 内置槽或任意 `xe_drive` 即可在同潜艇内 O(1) 聚合成全船 XE 能源池（`XeEnergyPoolService`）。
-- **核心模块升级与双向并网**：基础主机搭配 `xe_core_module_2 / xe_core_module_3` 可将网络带宽扩展至 `16 / 32 / 64` 通道、全船无线配电额度扩展至 `3 kW / 8 kW / 18 kW`，支持超容耦合与单线双向并网——主网富余超过 `1.05x` 负载时自动吸能充电，低于 `0.98x` 负载时自动向潜艇反供电（带防震荡迟滞死区与 5 秒 EMA 流量平滑）。
+- **核心模块升级与双向并网（`power_in` / `power_out`）**：基础主机搭配 `xe_core_module_2 / xe_core_module_3` 可将网络带宽扩展至 `16 / 32 / 64` 通道、全船无线配电额度扩展至 `3 kW / 8 kW / 18 kW`。**仅接 `power_in`** 时只向主网取电/给能量盘充电，断电时自动维持 XE 自身与已纳管无线设备但不向电线反供电；若需向潜艇物理电网削峰填谷或停电反供电，需**同时将 `power_in` + `power_out` 接到主干接线盒**（或**仅单线接 `power_out`** 启用单线双向并网）——主网富余超过 `1.05x` 负载自动吸能充电，低于 `0.98x` 自动反供电（带防震荡迟滞死区与 5 秒 EMA 流量平滑）。
 - **精细调控与可视化权限**：支持 `仅 XE / 削峰填谷 / 全力备电` 三模式切换，可调 `保留比例（0%–80%）` 与 `充电限流倍率（10%–100%）`，并可在面板中按原版职业或当前在舰船员（`char:<Name>`）可视化点选管理/制造权限。
 - **UPS 备电、顺次复电与应急冷启动**：
   - 主机内置 `mobilebattery` 应急电池槽，停电时自动切换 UPS 维持核心终端与存储在线（复电后缓慢回充）。
@@ -135,7 +135,7 @@ cd XenoEnergistics
 # 方式 B：克隆在其他目录时，显式指定游戏根目录
 ./build.ps1 -BarotraumaDir "D:\SteamLibrary\steamapps\common\Barotrauma"
 ```
-构建将输出 `bin/Client/XenoEnergistics.Client.dll`、`bin/Server/XenoEnergistics.Server.dll` 并执行 `XenoEnergistics.Tests` 全部 `127` 项单元测试。完成后在《潜渊症》模组列表启用 **XenoEnergistics** 即可。
+构建将输出 `bin/Client/XenoEnergistics.Client.dll`、`bin/Server/XenoEnergistics.Server.dll` 并执行 `XenoEnergistics.Tests` 全部 `132` 项单元测试。完成后在《潜渊症》模组列表启用 **XenoEnergistics** 即可。
 
 ---
 
@@ -155,6 +155,7 @@ cd XenoEnergistics
 | `xe_status` | 打印所有网络、驱动器、磁盘、机器与离线原因诊断 |
 | `xe_power_diag` | 输出潜艇主电网、无线配电与双向逆变详细诊断日志 |
 | `xe_selftest` | 运行游戏内自动化存储、制造、能源与高压压力测试 |
+| `xe_flood [start\|bench\|status\|stop]` | 实时随机物品注入压测（可自定义速率/大宗/武器/时长/取出）与大宗 L1 / 装弹武器 L2 独立 I/O 延迟、卡顿检测 |
 
 ---
 

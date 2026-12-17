@@ -20,6 +20,14 @@ namespace XenoEnergistics.Core
         public const float MaxPackDistance = 220f;
         public const float MaxDeployDistance = 260f;
 
+        public static event Action<ushort, XePackedFixtureComponent>? OnPackedFixtureSynced;
+
+        public static void NotifyPackedFixtureSynced(ushort itemId, XePackedFixtureComponent comp)
+        {
+            if (itemId == 0 || comp == null) { return; }
+            OnPackedFixtureSynced?.Invoke(itemId, comp);
+        }
+
         private static readonly Identifier PackedFixturePrefabId = new("xe_packed_fixture");
         private static readonly Identifier JunctionBoxTag = new("junctionbox");
         private static readonly Identifier DontTakeTag = new("donttakeitems");
@@ -479,6 +487,7 @@ namespace XenoEnergistics.Core
                     comp.SavedFlippedX = flippedX;
                     comp.SavedTags = tagsCsv;
                     comp.SavedColorRgba = colorRgba;
+                    NotifyPackedFixtureSynced(spawned.ID, comp);
                 }
             }
 
@@ -608,12 +617,36 @@ namespace XenoEnergistics.Core
                     if (spawned.GetComponent<Holdable>() is { } h && h.Attachable)
                     {
                         h.AttachToWall();
+#if SERVER
+                        if (GameMain.NetworkMember is { IsServer: true })
+                        {
+                            spawned.CreateServerEvent(h);
+                        }
+#endif
                     }
+#if SERVER
+                    if (GameMain.NetworkMember is { IsServer: true })
+                    {
+                        SyncDeployedEditableProperties(spawned);
+                    }
+#endif
                 });
 
             Entity.Spawner.AddEntityToRemoveQueue(packedItem);
             return XeCommandResult.Ok(1, "xe.relocator.msg.deployed");
         }
+
+#if SERVER
+        private static void SyncDeployedEditableProperties(Item spawned)
+        {
+            if (GameMain.Server == null || spawned == null || spawned.Removed)
+            {
+                return;
+            }
+
+            spawned.CreateStatusEvent(loadingRound: false);
+        }
+#endif
 
         private static XeGridSnapshot? ResolvePrimarySubmarineGrid(Submarine sub)
         {

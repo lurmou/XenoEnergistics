@@ -1011,9 +1011,9 @@ namespace XenoEnergistics.Power
                     return XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.linkfail.notsameteam");
                 }
 
-                if (sourceEntityId != 0 && XeServices.Network != null)
+                if (XeServices.Network != null)
                 {
-                    var grid = XeServices.Network.GetGridForEntity(sourceEntityId);
+                    var grid = ResolveAdminCheckGrid(sourceEntityId, sub, actor);
                     if (grid != null && !XeServices.Network.HasAdminPermission(actor, grid.GridId))
                     {
                         return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
@@ -1188,9 +1188,9 @@ namespace XenoEnergistics.Power
                 {
                     return XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.linkfail.notsameteam");
                 }
-                if (sourceEntityId != 0 && XeServices.Network != null)
+                if (XeServices.Network != null)
                 {
-                    var grid = XeServices.Network.GetGridForEntity(sourceEntityId);
+                    var grid = ResolveAdminCheckGrid(sourceEntityId, sub, actor);
                     if (grid != null && !XeServices.Network.HasAdminPermission(actor, grid.GridId))
                     {
                         return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
@@ -1207,6 +1207,31 @@ namespace XenoEnergistics.Power
             XeServices.Network?.MarkTopologyDirty(sourceEntityId);
             OnPowerGridStateSynced?.Invoke(sub.ID, false);
             return XeCommandResult.Ok(1, "xe.wpower.msg.profileupdated");
+        }
+
+        private static XeGridSnapshot? ResolveAdminCheckGrid(ushort sourceEntityId, Submarine sub, Character? actor)
+        {
+            if (XeServices.Network == null) { return null; }
+            if (sourceEntityId != 0)
+            {
+                var viaTerm = XeServices.Network.ResolveGridForTerminal(sourceEntityId, actor);
+                if (viaTerm != null) { return viaTerm; }
+                var direct = XeServices.Network.GetGridForEntity(sourceEntityId);
+                if (direct != null) { return direct; }
+            }
+
+            var allGrids = XeServices.Network.GetAllGrids();
+            XeGridSnapshot? fallback = null;
+            for (int i = 0; i < allGrids.Count; i++)
+            {
+                var g = allGrids[i];
+                if (g.ControllerId != 0 && Entity.FindEntityByID(g.ControllerId) is Item ctrlItem && ctrlItem.Submarine == sub)
+                {
+                    if (g.IsOnline) { return g; }
+                    fallback ??= g;
+                }
+            }
+            return fallback;
         }
 
         public static void ApplySyncedState(

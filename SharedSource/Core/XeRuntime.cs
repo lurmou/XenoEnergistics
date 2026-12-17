@@ -87,6 +87,7 @@ namespace XenoEnergistics.Core
 
         private static void OnRoundEnded(GameSession gameSession)
         {
+            XeStressFloodService.Reset();
             XenoEnergistics.AI.XeAiRequisitionBridge.Reset();
             XenoEnergistics.Display.XeVanillaDisplayService.Reset();
             XenoEnergistics.Display.XeDisplayTelemetryService.Reset();
@@ -121,6 +122,8 @@ namespace XenoEnergistics.Core
 
             if (!Authority.IsServerAuthority) { return; }
 
+            long xeStart = XeStressFloodService.IsActive ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
+
             XeServices.Network?.TickTopology(deltaTime);
             XenoEnergistics.Power.XeEnergyPoolService.Tick(deltaTime);
             XenoEnergistics.Power.XePowerTrendHistory.Tick(deltaTime);
@@ -129,6 +132,13 @@ namespace XenoEnergistics.Core
             XenoEnergistics.Display.XeVanillaDisplayService.Tick(deltaTime);
             XeServices.Storage?.FlushTick(deltaTime);
             XeServices.Automation?.FlushTick(deltaTime);
+
+            if (XeStressFloodService.IsActive)
+            {
+                double xeRuntimeTickMs = (System.Diagnostics.Stopwatch.GetTimestamp() - xeStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                XeStressFloodService.RecordEngineFrame(xeRuntimeTickMs);
+                XeStressFloodService.Tick(deltaTime);
+            }
         }
 
         public static void Dispose()

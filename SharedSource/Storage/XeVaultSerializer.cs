@@ -232,10 +232,15 @@ namespace XenoEnergistics.Storage
             if (string.IsNullOrWhiteSpace(xml)) { return null; }
 
             var rootNode = XElement.Parse(xml, LoadOptions.None);
-            return RestoreNode(rootNode, targetSubmarine, fallbackWorldPos);
+            return RestoreNode(rootNode, targetSubmarine, fallbackWorldPos, parentOwnInv: null, parentSlot: -1);
         }
 
-        private static Item? RestoreNode(XElement vaultNode, Submarine? targetSubmarine, Vector2 fallbackWorldPos)
+        private static Item? RestoreNode(
+            XElement vaultNode,
+            Submarine? targetSubmarine,
+            Vector2 fallbackWorldPos,
+            Inventory? parentOwnInv,
+            int parentSlot)
         {
             var itemEl = vaultNode.Element("Item");
             if (itemEl == null) { return null; }
@@ -244,7 +249,11 @@ namespace XenoEnergistics.Storage
             itemEl.Attribute("linked")?.Remove();
 
             var contentEl = new ContentXElement(null, itemEl);
-            Item? restored = Item.Load(contentEl, targetSubmarine, IdRemap.DiscardId, deferPropertyEvents: false);
+            bool isMpServer = false;
+#if SERVER
+            isMpServer = GameMain.NetworkMember is { IsServer: true };
+#endif
+            Item? restored = Item.Load(contentEl, targetSubmarine, IdRemap.DiscardId, deferPropertyEvents: isMpServer);
             if (restored == null || restored.Removed) { return null; }
 
             if (targetSubmarine != null)
@@ -257,6 +266,19 @@ namespace XenoEnergistics.Storage
                 : fallbackWorldPos;
             restored.SetTransform(ConvertUnits.ToSimUnits(localDisplay), 0f, findNewHull: false);
 
+            if (parentOwnInv != null)
+            {
+                // Place inside parent BEFORE SpawnEntity so SpawnEntity's WriteSpawnData carries exact InventoryID/SlotIndex.
+                bool placed = parentSlot >= 0 && parentSlot < parentOwnInv.Capacity &&
+                              parentOwnInv.TryPutItem(restored, parentSlot, allowSwapping: false, allowCombine: false, null, createNetworkEvent: false, ignoreCondition: true);
+                if (!placed)
+                {
+                    parentOwnInv.TryPutItem(restored, null, createNetworkEvent: false);
+                }
+            }
+
+            SyncRestoredItemToClientsIfServer(restored);
+
             var targetOwnInv = restored.OwnInventory;
             foreach (var subWrapper in vaultNode.Elements("Sub"))
             {
@@ -264,21 +286,39 @@ namespace XenoEnergistics.Storage
                 if (childVault == null) { continue; }
 
                 int slot = subWrapper.GetAttributeInt("slot", -1);
-                Item? childItem = RestoreNode(childVault, targetSubmarine, fallbackWorldPos);
-                if (childItem == null || childItem.Removed) { continue; }
-
-                if (targetOwnInv != null)
-                {
-                    bool placed = slot >= 0 && slot < targetOwnInv.Capacity &&
-                                  targetOwnInv.TryPutItem(childItem, slot, allowSwapping: false, allowCombine: false, null, createNetworkEvent: true, ignoreCondition: true);
-                    if (!placed)
-                    {
-                        targetOwnInv.TryPutItem(childItem, null, createNetworkEvent: true);
-                    }
-                }
+                _ = RestoreNode(childVault, targetSubmarine, fallbackWorldPos, targetOwnInv, slot);
             }
 
             return restored;
+        }
+
+        private static void SyncRestoredItemToClientsIfServer(Item restored)
+        {
+#if SERVER
+            if (GameMain.NetworkMember is not { IsServer: true })
+            {
+                restored.FlushPendingLoadedPropertyEvents(createNetworkEvent: false);
+                return;
+            }
+
+            if (Entity.Spawner != null)
+            {
+                Entity.Spawner.CreateNetworkEvent(new EntitySpawner.SpawnEntity(restored));
+            }
+
+            restored.FlushPendingLoadedPropertyEvents(createNetworkEvent: true);
+            restored.CreateStatusEvent(loadingRound: false);
+
+            if (restored.GetComponent<PowerContainer>() is { } pc)
+            {
+                restored.CreateServerEvent(pc);
+            }
+
+            if (restored.GetComponent<XePackedFixtureComponent>() is { } packed)
+            {
+                XeFixtureRelocatorService.NotifyPackedFixtureSynced(restored.ID, packed);
+            }
+#endif
         }
 
         public static void CollectSubItemsPostOrder(Item rootItem, List<Item> outSubItems)
