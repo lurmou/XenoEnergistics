@@ -34,8 +34,25 @@ namespace XenoEnergistics.UI
         private XeItemKey lastTooltipKey;
         private int lastTooltipUsable = -1;
         private int lastTooltipDegraded = -1;
+        private int lastTooltipAmmoCount = -1;
+        private int lastTooltipAmmoCap = -1;
+        private int lastTooltipAmmoPct = -1;
+        private string lastTooltipPayloadSummary = string.Empty;
+        private bool lastTooltipShiftExpanded;
         private bool lastTooltipCraftable;
         private bool lastTooltipInProgress;
+        private bool lastTooltipAiLocked;
+
+        // Cached custom icon-tooltip payload data (populated only for loaded gear / non-empty containers)
+        private readonly List<XenoEnergistics.Storage.XePayloadSummaryEntry> tooltipPayloadEntries = new(12);
+        private int tooltipPayloadOverflow;
+        private string tooltipHeaderPlain = string.Empty;
+        private Color tooltipHeaderColor = Color.White;
+        private string tooltipStatusPlain = string.Empty;
+        private Color tooltipStatusColor = GUIStyle.Orange;
+        private string tooltipDescPlain = string.Empty;
+        private bool tooltipUsesPayloadCard;
+        public bool DebugForceShiftExpand { get; set; }
 
         public XeStorageGridView(ushort terminalId, TerminalViewModel viewModel)
         {
@@ -269,9 +286,19 @@ namespace XenoEnergistics.UI
                         XeCommandBus.RequestLocateItem(terminalId, entry.Key, displayName);
                     }
                 }
+                else if ((PlayerInput.IsCtrlDown() && PlayerInput.SecondaryMouseButtonClicked()) ||
+                         (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.L)))
+                {
+                    if (entry.TotalCount > 0)
+                    {
+                        Character.Controlled?.ClearInput(InputType.Deselect);
+                        XeCommandBus.RequestToggleAiLock(terminalId, entry.Key, Character.Controlled);
+                    }
+                }
                 else if ((shiftHeld && PlayerInput.SecondaryMouseButtonClicked()) ||
                          (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.P)))
                 {
+                    Character.Controlled?.ClearInput(InputType.Deselect);
                     viewModel.ToggleManualPin(entry.Key.Identifier);
                 }
                 else if (PlayerInput.PrimaryMouseButtonClicked())
@@ -285,18 +312,6 @@ namespace XenoEnergistics.UI
                     {
                         int count = shiftHeld ? Math.Max(1, entry.MaxStackSize) : 1;
                         XeCommandBus.RequestExtract(terminalId, entry.Key, count, Character.Controlled);
-                    }
-                }
-                else if (PlayerInput.SecondaryMouseButtonClicked())
-                {
-                    if (entry.TotalCount > 0)
-                    {
-                        int count = Math.Max(1, entry.MaxStackSize);
-                        XeCommandBus.RequestExtract(terminalId, entry.Key, count, Character.Controlled);
-                    }
-                    else if (item.IsCraftable)
-                    {
-                        OnRequestCraftItem?.Invoke(entry.Key.Identifier);
                     }
                 }
             }
@@ -313,8 +328,17 @@ namespace XenoEnergistics.UI
                     lastTooltipKey = default;
                     lastTooltipUsable = -1;
                     lastTooltipDegraded = -1;
+                    lastTooltipAmmoCount = -1;
+                    lastTooltipAmmoCap = -1;
+                    lastTooltipAmmoPct = -1;
+                    lastTooltipPayloadSummary = string.Empty;
+                    lastTooltipShiftExpanded = false;
                     lastTooltipCraftable = false;
                     lastTooltipInProgress = false;
+                    lastTooltipAiLocked = false;
+                    tooltipPayloadEntries.Clear();
+                    tooltipPayloadOverflow = 0;
+                    tooltipUsesPayloadCard = false;
                     currentTooltip = RichString.Rich(string.Empty);
                     hasTooltip = false;
                 }
@@ -323,12 +347,21 @@ namespace XenoEnergistics.UI
 
             var item = items[hoveredIndex];
             var entry = item.Entry;
+            int ammoPctInt = entry.AmmoFillPct >= 0f ? (int)MathF.Round(entry.AmmoFillPct * 100f) : -1;
+            string payloadSummary = entry.PayloadSummary ?? string.Empty;
+            bool shiftExpanded = DebugForceShiftExpand || PlayerInput.IsShiftDown() || PlayerInput.KeyDown(InputType.ContextualCommand);
             if (hasTooltip &&
                 entry.Key == lastTooltipKey &&
                 entry.UsableCount == lastTooltipUsable &&
                 entry.DegradedCount == lastTooltipDegraded &&
+                entry.AmmoCount == lastTooltipAmmoCount &&
+                entry.AmmoCapacity == lastTooltipAmmoCap &&
+                ammoPctInt == lastTooltipAmmoPct &&
+                string.Equals(payloadSummary, lastTooltipPayloadSummary, StringComparison.Ordinal) &&
+                shiftExpanded == lastTooltipShiftExpanded &&
                 item.IsCraftable == lastTooltipCraftable &&
-                item.IsInProgress == lastTooltipInProgress)
+                item.IsInProgress == lastTooltipInProgress &&
+                entry.IsAiLocked == lastTooltipAiLocked)
             {
                 return;
             }
@@ -336,43 +369,76 @@ namespace XenoEnergistics.UI
             lastTooltipKey = entry.Key;
             lastTooltipUsable = entry.UsableCount;
             lastTooltipDegraded = entry.DegradedCount;
+            lastTooltipAmmoCount = entry.AmmoCount;
+            lastTooltipAmmoCap = entry.AmmoCapacity;
+            lastTooltipAmmoPct = ammoPctInt;
+            lastTooltipPayloadSummary = payloadSummary;
+            lastTooltipShiftExpanded = shiftExpanded;
             lastTooltipCraftable = item.IsCraftable;
             lastTooltipInProgress = item.IsInProgress;
+            lastTooltipAiLocked = entry.IsAiLocked;
 
             ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out ItemPrefab? prefab);
             string name = viewModel.GetLocalizedName(entry.Key.Identifier, prefab);
+            Color titleColor = entry.Key.Quality > 0 ? GUIStyle.GetQualityColor(entry.Key.Quality) : Color.White;
             string titleHex = entry.Key.Quality > 0
-                ? XMLExtensions.ToStringHex(GUIStyle.GetQualityColor(entry.Key.Quality))
+                ? XMLExtensions.ToStringHex(titleColor)
                 : "#ffffff";
             string headerLine = entry.Key.Quality > 0
                 ? TextManager.GetWithVariable($"itemname.quality{Math.Clamp(entry.Key.Quality, 1, 3)}", "[itemname]", name)
                     .Fallback($"‖color:{titleHex}‖{name}‖color:end‖").Value
                 : $"‖color:{titleHex}‖{name}‖color:end‖";
+            tooltipHeaderPlain = RichString.Rich(headerLine).SanitizedValue;
+            tooltipHeaderColor = titleColor;
 
-            var statusParts = new List<string>(2);
+            var statusParts = new List<string>(3);
+            var statusPlainParts = new List<string>(3);
+            tooltipStatusColor = GUIStyle.Orange;
+            if (entry.IsAiLocked)
+            {
+                string aiLockLabel = TextManager.Get("xe.ui.ailocked.tip").Fallback("AI Locked (Ignored by bots & auto-decon)").Value;
+                statusParts.Add($"‖color:#ffba42‖{aiLockLabel}‖color:end‖");
+                statusPlainParts.Add(aiLockLabel);
+                tooltipStatusColor = new Color(255, 186, 66, 255);
+            }
             if (entry.DegradedCount > 0)
             {
                 string degradedLabel = TextManager.Get("xe.ui.degraded").Fallback("Degraded").Value;
                 statusParts.Add($"‖color:#ffd255‖{degradedLabel}: {entry.DegradedCount}‖color:end‖");
+                statusPlainParts.Add($"{degradedLabel}: {entry.DegradedCount}");
             }
             if (item.IsInProgress)
             {
                 string activeLabel = TextManager.Get("xe.craft.autorule.status.active").Fallback("Crafting").Value;
                 statusParts.Add($"‖color:#66e099‖{activeLabel}‖color:end‖");
+                statusPlainParts.Add(activeLabel);
+                if (!entry.IsAiLocked && entry.DegradedCount <= 0) { tooltipStatusColor = new Color(102, 224, 153, 255); }
             }
             else if (entry.UsableCount <= 0 && entry.DegradedCount <= 0 && item.IsCraftable)
             {
                 string craftBadge = TextManager.Get("xe.ui.badge.craft").Fallback("Craft").Value;
                 statusParts.Add($"‖color:#7fd8ff‖{craftBadge}‖color:end‖");
+                statusPlainParts.Add(craftBadge);
+                if (!entry.IsAiLocked) { tooltipStatusColor = Color.LightCyan; }
             }
+            tooltipStatusPlain = statusPlainParts.Count > 0 ? string.Join("  ·  ", statusPlainParts) : string.Empty;
 
             string desc = prefab?.Description?.Value?.Trim() ?? string.Empty;
             if (desc.Length > 180 && !desc.Contains('\u2016'))
             {
                 desc = desc.Substring(0, 177) + "...";
             }
+            tooltipDescPlain = RichString.Rich(desc).SanitizedValue;
 
-            var lines = new List<string>(3) { headerLine };
+            PopulateTooltipPayloadEntries(entry);
+            tooltipUsesPayloadCard = tooltipPayloadEntries.Count > 0;
+
+            var lines = new List<string>(4) { headerLine };
+            string variantLine = BuildVariantTooltipLine(entry);
+            if (!string.IsNullOrEmpty(variantLine))
+            {
+                lines.Add(variantLine);
+            }
             if (statusParts.Count > 0)
             {
                 lines.Add(string.Join("  ·  ", statusParts));
@@ -386,9 +452,73 @@ namespace XenoEnergistics.UI
             hasTooltip = true;
         }
 
+        private void PopulateTooltipPayloadEntries(XeAggregatedEntry entry)
+        {
+            tooltipPayloadEntries.Clear();
+            tooltipPayloadOverflow = 0;
+
+            if (!string.IsNullOrEmpty(entry.PayloadSummary))
+            {
+                XenoEnergistics.Storage.XeItemVariantHelper.ParsePayloadSummary(
+                    entry.PayloadSummary,
+                    tooltipPayloadEntries,
+                    out tooltipPayloadOverflow);
+                if (tooltipPayloadEntries.Count > 0)
+                {
+                    return;
+                }
+            }
+
+            // Fallback: reconstruct payload item IDs from VariantKey ("load:id1+id2" / "pack:id1") or VariantItemId
+            string vk = entry.Key.NormalizedVariantKey;
+            if (string.IsNullOrEmpty(vk) || vk.StartsWith("id:", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (vk.StartsWith("fix:", StringComparison.Ordinal))
+            {
+                Identifier fixId = !entry.VariantItemId.IsEmpty ? entry.VariantItemId : vk.Substring(4).ToIdentifier();
+                if (!fixId.IsEmpty)
+                {
+                    tooltipPayloadEntries.Add(new XenoEnergistics.Storage.XePayloadSummaryEntry(fixId, 1, 100));
+                }
+                return;
+            }
+
+            if (vk.StartsWith("load:", StringComparison.Ordinal) || vk.StartsWith("pack:", StringComparison.Ordinal))
+            {
+                string body = vk.Substring(5);
+                if (body.EndsWith(":empty", StringComparison.OrdinalIgnoreCase))
+                {
+                    body = body.Substring(0, body.Length - 6);
+                }
+                if (!string.Equals(body, "mixed", StringComparison.OrdinalIgnoreCase))
+                {
+                    var idParts = body.Split('+', StringSplitOptions.RemoveEmptyEntries);
+                    int condFallback = entry.AmmoFillPct >= 0f ? Math.Clamp((int)MathF.Round(entry.AmmoFillPct * 100f), 0, 100) : 100;
+                    for (int i = 0; i < idParts.Length; i++)
+                    {
+                        string token = idParts[i].Trim();
+                        if (string.IsNullOrEmpty(token)) { continue; }
+                        int cnt = idParts.Length == 1 && entry.AmmoCount > 0 ? entry.AmmoCount : 1;
+                        tooltipPayloadEntries.Add(new XenoEnergistics.Storage.XePayloadSummaryEntry(token.ToIdentifier(), cnt, condFallback));
+                    }
+                }
+                if (tooltipPayloadEntries.Count == 0 && !entry.VariantItemId.IsEmpty)
+                {
+                    int condFallback = entry.AmmoFillPct >= 0f ? Math.Clamp((int)MathF.Round(entry.AmmoFillPct * 100f), 0, 100) : 100;
+                    tooltipPayloadEntries.Add(new XenoEnergistics.Storage.XePayloadSummaryEntry(
+                        entry.VariantItemId,
+                        entry.AmmoCount > 0 ? entry.AmmoCount : 1,
+                        condFallback));
+                }
+            }
+        }
+
         public void DrawHoveredTooltip(SpriteBatch spriteBatch)
         {
-            if (!hasTooltip || hoveredIndex < 0 || hoveredCellRect.IsEmpty || XeDragDropBridge.IsDraggingValidItem)
+            if (!hasTooltip || hoveredIndex < 0 || hoveredIndex >= items.Count || hoveredCellRect.IsEmpty || XeDragDropBridge.IsDraggingValidItem)
             {
                 return;
             }
@@ -397,10 +527,312 @@ namespace XenoEnergistics.UI
                 return;
             }
 
+            if (tooltipUsesPayloadCard && tooltipPayloadEntries.Count > 0)
+            {
+                DrawRichPayloadTooltip(spriteBatch, items[hoveredIndex].Entry);
+                return;
+            }
+
             bool openUpward = hoveredCellRect.Bottom > GameMain.GraphicsHeight * 0.68f;
             var anchor = openUpward ? Anchor.TopLeft : Anchor.BottomLeft;
             var pivot = openUpward ? Pivot.BottomLeft : Pivot.TopLeft;
             GUIComponent.DrawToolTip(spriteBatch, currentTooltip, hoveredCellRect, anchor, pivot);
+        }
+
+        private void DrawRichPayloadTooltip(SpriteBatch spriteBatch, XeAggregatedEntry entry)
+        {
+            var font = GUIStyle.SmallFont;
+            float lineH = Math.Max(16f, font.LineHeight);
+            float padX = MathF.Round(10f * GUI.Scale);
+            float padY = MathF.Round(8f * GUI.Scale);
+            float rowGap = MathF.Round(4f * GUI.Scale);
+            float iconSize = MathF.Round(18f * GUI.Scale);
+            float detailIconSize = MathF.Round(20f * GUI.Scale);
+            float maxContentW = MathF.Round(400f * GUI.Scale);
+
+            string vk = entry.Key.NormalizedVariantKey;
+            bool isPack = vk.StartsWith("pack:", StringComparison.Ordinal);
+            bool isFix = vk.StartsWith("fix:", StringComparison.Ordinal);
+            bool shiftExpanded = DebugForceShiftExpand || PlayerInput.IsShiftDown() || PlayerInput.KeyDown(InputType.ContextualCommand);
+
+            string badge = entry.HasAmmoTelemetry
+                ? XenoEnergistics.Storage.XeItemVariantHelper.FormatCompactAmmoBadge(entry.AmmoCount, entry.AmmoCapacity, entry.AmmoFillPct)
+                : string.Empty;
+            Color accentColor = entry.HasAmmoTelemetry ? ResolveAmmoColor(entry.AmmoFillPct) : Color.LightCyan;
+
+            // Measure card width & height dynamically
+            float contentW = font.MeasureString(tooltipHeaderPlain).X;
+            float contentH = lineH;
+
+            string summaryRowText = string.Empty;
+            Vector2 summarySize = Vector2.Zero;
+            float inlineIconsW = 0f;
+            int validInlineIconCount = 0;
+            Identifier inlineIcon0 = Identifier.Empty, inlineIcon1 = Identifier.Empty, inlineIcon2 = Identifier.Empty;
+            string shiftHintText = string.Empty;
+            string detailHeaderText = string.Empty;
+            string overflowText = string.Empty;
+
+            if (!shiftExpanded)
+            {
+                for (int i = 0; i < tooltipPayloadEntries.Count && validInlineIconCount < 3; i++)
+                {
+                    Identifier cid = tooltipPayloadEntries[i].ItemId;
+                    if (!TryGetItemIcon(cid, out _, out _)) { continue; }
+                    if (validInlineIconCount == 0) { inlineIcon0 = cid; }
+                    else if (validInlineIconCount == 1) { inlineIcon1 = cid; }
+                    else { inlineIcon2 = cid; }
+                    validInlineIconCount++;
+                }
+
+                inlineIconsW = validInlineIconCount > 0 ? validInlineIconCount * (iconSize + 3f) + 4f : 0f;
+                string rawSummary = BuildConcisePayloadRowText(entry, isPack, isFix, badge);
+                float maxSummaryW = Math.Max(140f * GUI.Scale, maxContentW - inlineIconsW);
+                summaryRowText = ToolBox.WrapText((LocalizedString)rawSummary, maxSummaryW, font).Value;
+                summarySize = font.MeasureString(summaryRowText);
+                contentW = Math.Max(contentW, inlineIconsW + summarySize.X);
+                contentH += rowGap + Math.Max(summarySize.Y, iconSize);
+
+                if (!isFix)
+                {
+                    string hintKey = isPack ? "xe.ui.variant.shifthint.contents" : "xe.ui.variant.shifthint";
+                    shiftHintText = TextManager.Get(hintKey)
+                        .Fallback(isPack ? "Hold [Shift] for full contents" : "Hold [Shift] for full payload details").Value;
+                    contentW = Math.Max(contentW, font.MeasureString(shiftHintText).X);
+                    contentH += rowGap * 0.7f + lineH;
+                }
+            }
+            else
+            {
+                string hdrKey = isPack ? "xe.ui.variant.detailheader.contents" : "xe.ui.variant.detailheader.loaded";
+                string hdrBase = TextManager.Get(hdrKey).Fallback(isPack ? "Container Contents" : "Loaded Payload").Value;
+                detailHeaderText = string.IsNullOrEmpty(badge) ? $"{hdrBase}:" : $"{hdrBase} · {badge}:";
+                contentW = Math.Max(contentW, font.MeasureString(detailHeaderText).X);
+                contentH += rowGap + lineH;
+
+                float itemRowH = Math.Max(lineH, detailIconSize);
+                for (int i = 0; i < tooltipPayloadEntries.Count; i++)
+                {
+                    var pe = tooltipPayloadEntries[i];
+                    string qtyStr = $" ×{pe.Count}";
+                    string condStr = $" ({pe.AvgConditionPct}%)";
+                    float qtyW = font.MeasureString(qtyStr).X;
+                    float condW = font.MeasureString(condStr).X;
+                    float maxNameW = Math.Max(90f * GUI.Scale, maxContentW - detailIconSize - 6f - qtyW - condW);
+                    string rawName = viewModel.GetLocalizedName(pe.ItemId);
+                    string pName = font.MeasureString(rawName).X > maxNameW + 1f
+                        ? ToolBox.LimitString((LocalizedString)rawName, font, (int)MathF.Ceiling(maxNameW)).Value
+                        : rawName;
+                    float rw = detailIconSize + 6f + font.MeasureString(pName).X + qtyW + condW;
+                    contentW = Math.Max(contentW, rw);
+                    contentH += 3f + itemRowH;
+                }
+
+                if (tooltipPayloadOverflow > 0)
+                {
+                    overflowText = TextManager.GetWithVariable("xe.ui.variant.moretypes", "%1", tooltipPayloadOverflow.ToString())
+                        .Fallback($"... +{tooltipPayloadOverflow} more types").Value;
+                    contentW = Math.Max(contentW, detailIconSize + 6f + font.MeasureString(overflowText).X);
+                    contentH += 3f + lineH;
+                }
+            }
+
+            if (!string.IsNullOrEmpty(tooltipStatusPlain))
+            {
+                contentW = Math.Max(contentW, font.MeasureString(tooltipStatusPlain).X);
+                contentH += rowGap + lineH;
+            }
+
+            float clampedContentW = Math.Min(Math.Max(contentW, 180f * GUI.Scale), maxContentW);
+            string wrappedDesc = string.Empty;
+            if (!string.IsNullOrWhiteSpace(tooltipDescPlain))
+            {
+                wrappedDesc = ToolBox.WrapText((LocalizedString)tooltipDescPlain, clampedContentW, font).Value;
+                Vector2 descSize = font.MeasureString(wrappedDesc);
+                clampedContentW = Math.Max(clampedContentW, Math.Min(descSize.X, maxContentW));
+                contentH += rowGap + descSize.Y;
+            }
+
+            int boxW = (int)MathF.Ceiling(clampedContentW + padX * 2f);
+            int boxH = (int)MathF.Ceiling(contentH + padY * 2f);
+
+            int rightBound = canvas != null && canvas.Rect.Width > 0
+                ? Math.Min(GameMain.GraphicsWidth - 8, canvas.Rect.Right)
+                : GameMain.GraphicsWidth - 8;
+            int leftBound = canvas != null && canvas.Rect.Width > 0
+                ? Math.Max(8, canvas.Rect.Left)
+                : 8;
+
+            bool openUpward = hoveredCellRect.Bottom + boxH + 10 > GameMain.GraphicsHeight;
+            int boxX = hoveredCellRect.Left + boxW > rightBound
+                ? hoveredCellRect.Right - boxW
+                : hoveredCellRect.Left;
+            int boxY = openUpward ? hoveredCellRect.Top - boxH - 4 : hoveredCellRect.Bottom + 4;
+            boxX = Math.Clamp(boxX, leftBound, Math.Max(leftBound, rightBound - boxW));
+            boxX = Math.Clamp(boxX, 8, Math.Max(8, GameMain.GraphicsWidth - boxW - 8));
+            boxY = Math.Clamp(boxY, 8, Math.Max(8, GameMain.GraphicsHeight - boxH - 8));
+            var boxRect = new Rectangle(boxX, boxY, boxW, boxH);
+
+            // Native-style dark tooltip frame
+            GUI.DrawRectangle(spriteBatch, boxRect, new Color(11, 16, 18, 246), isFilled: true);
+            GUI.DrawRectangle(spriteBatch, boxRect, new Color(86, 114, 108, 225), isFilled: false, thickness: 1.5f);
+
+            float x = boxRect.X + padX;
+            float y = boxRect.Y + padY;
+
+            // 1) Title
+            font.DrawString(spriteBatch, tooltipHeaderPlain, new Vector2(x, y), tooltipHeaderColor);
+            y += lineH + rowGap;
+
+            // 2) Payload section (compact default OR full Shift-expanded icon list)
+            if (!shiftExpanded)
+            {
+                float firstLineH = Math.Max(lineH, iconSize);
+                float blockH = Math.Max(summarySize.Y, iconSize);
+                float curX = x;
+                for (int i = 0; i < validInlineIconCount; i++)
+                {
+                    Identifier cid = i == 0 ? inlineIcon0 : (i == 1 ? inlineIcon1 : inlineIcon2);
+                    DrawMiniItemIcon(spriteBatch, cid, new Vector2(curX + iconSize * 0.5f, y + firstLineH * 0.5f), iconSize);
+                    curX += iconSize + 3f;
+                }
+                float textX = x + inlineIconsW;
+                float textY = summarySize.Y <= iconSize ? y + (iconSize - summarySize.Y) * 0.5f : y;
+                font.DrawString(spriteBatch, summaryRowText, new Vector2(textX, textY), accentColor);
+                y += blockH;
+
+                if (!string.IsNullOrEmpty(shiftHintText))
+                {
+                    y += rowGap * 0.7f;
+                    font.DrawString(spriteBatch, shiftHintText, new Vector2(x, y), new Color(145, 182, 200, 230));
+                    y += lineH;
+                }
+            }
+            else
+            {
+                font.DrawString(spriteBatch, detailHeaderText, new Vector2(x, y), accentColor);
+                y += lineH;
+
+                float itemRowH = Math.Max(lineH, detailIconSize);
+                for (int i = 0; i < tooltipPayloadEntries.Count; i++)
+                {
+                    y += 3f;
+                    var pe = tooltipPayloadEntries[i];
+                    DrawMiniItemIcon(spriteBatch, pe.ItemId, new Vector2(x + detailIconSize * 0.5f, y + itemRowH * 0.5f), detailIconSize);
+
+                    float tx = x + detailIconSize + 6f;
+                    float ty = y + (itemRowH - lineH) * 0.5f;
+                    string qtyStr = $" ×{pe.Count}";
+                    string condStr = $" ({pe.AvgConditionPct}%)";
+                    float qtyW = font.MeasureString(qtyStr).X;
+                    float condW = font.MeasureString(condStr).X;
+                    float maxNameW = Math.Max(90f * GUI.Scale, clampedContentW - detailIconSize - 6f - qtyW - condW);
+                    string rawName = viewModel.GetLocalizedName(pe.ItemId);
+                    string pName = font.MeasureString(rawName).X > maxNameW + 1f
+                        ? ToolBox.LimitString((LocalizedString)rawName, font, (int)MathF.Ceiling(maxNameW)).Value
+                        : rawName;
+                    font.DrawString(spriteBatch, pName, new Vector2(tx, ty), GUIStyle.TextColorBright);
+                    tx += font.MeasureString(pName).X;
+
+                    font.DrawString(spriteBatch, qtyStr, new Vector2(tx, ty), Color.LightCyan);
+                    tx += qtyW;
+
+                    Color condClr = ResolveAmmoColor(pe.AvgConditionPct / 100f);
+                    font.DrawString(spriteBatch, condStr, new Vector2(tx, ty), condClr);
+
+                    y += itemRowH;
+                }
+
+                if (!string.IsNullOrEmpty(overflowText))
+                {
+                    y += 3f;
+                    font.DrawString(spriteBatch, overflowText, new Vector2(x + detailIconSize + 6f, y), GUIStyle.TextColorDim);
+                    y += lineH;
+                }
+            }
+
+            // 3) Optional status row
+            if (!string.IsNullOrEmpty(tooltipStatusPlain))
+            {
+                y += rowGap;
+                font.DrawString(spriteBatch, tooltipStatusPlain, new Vector2(x, y), tooltipStatusColor);
+                y += lineH;
+            }
+
+            // 4) Vanilla item description
+            if (!string.IsNullOrEmpty(wrappedDesc))
+            {
+                y += rowGap;
+                font.DrawString(spriteBatch, wrappedDesc, new Vector2(x, y), GUIStyle.TextColorNormal);
+            }
+        }
+
+        private string BuildConcisePayloadRowText(XeAggregatedEntry entry, bool isPack, bool isFix, string badge)
+        {
+            if (isFix && tooltipPayloadEntries.Count > 0)
+            {
+                string fixName = viewModel.GetLocalizedName(tooltipPayloadEntries[0].ItemId);
+                return TextManager.GetWithVariable("xe.ui.variant.fixture", "%1", fixName)
+                    .Fallback($"Packed: {fixName}").Value;
+            }
+
+            int showNames = Math.Min(2, tooltipPayloadEntries.Count);
+            string payloadNames;
+            if (showNames == 1)
+            {
+                payloadNames = viewModel.GetLocalizedName(tooltipPayloadEntries[0].ItemId);
+            }
+            else if (showNames == 2)
+            {
+                string n1 = viewModel.GetLocalizedName(tooltipPayloadEntries[0].ItemId);
+                string n2 = viewModel.GetLocalizedName(tooltipPayloadEntries[1].ItemId);
+                int extraTypes = (tooltipPayloadEntries.Count - 2) + tooltipPayloadOverflow;
+                payloadNames = extraTypes > 0 ? $"{n1} + {n2} +{extraTypes}" : $"{n1} + {n2}";
+            }
+            else
+            {
+                payloadNames = TextManager.Get("xe.ui.variant.mixed").Fallback("Mixed").Value;
+            }
+
+            if (isPack)
+            {
+                string detail = string.IsNullOrEmpty(badge) ? payloadNames : $"{payloadNames} ({badge})";
+                return TextManager.GetWithVariable("xe.ui.variant.contents", "%1", detail)
+                    .Fallback($"Contents: {detail}").Value;
+            }
+
+            string loadedDetail = string.IsNullOrEmpty(badge) ? payloadNames : $"{payloadNames} · {badge}";
+            return TextManager.GetWithVariable("xe.ui.variant.loaded", "%1", loadedDetail)
+                .Fallback($"Loaded: {loadedDetail}").Value;
+        }
+
+        private static bool TryGetItemIcon(Identifier itemId, out Sprite? icon, out Color tint)
+        {
+            icon = null;
+            tint = Color.White;
+            if (itemId.IsEmpty || !ItemPrefab.Prefabs.TryGet(itemId, out ItemPrefab? prefab) || prefab == null)
+            {
+                return false;
+            }
+            icon = prefab.InventoryIcon ?? prefab.Sprite;
+            if (icon == null || icon.size.X <= 0f || icon.size.Y <= 0f)
+            {
+                icon = null;
+                return false;
+            }
+            tint = prefab.InventoryIcon != null ? prefab.InventoryIconColor : prefab.SpriteColor;
+            if (tint.A == 0) { tint = Color.White; }
+            return true;
+        }
+
+        private static void DrawMiniItemIcon(SpriteBatch sb, Identifier itemId, Vector2 center, float boxSize)
+        {
+            if (!TryGetItemIcon(itemId, out Sprite? icon, out Color tint) || icon == null)
+            {
+                return;
+            }
+            float scale = Math.Min(boxSize / icon.size.X, boxSize / icon.size.Y);
+            icon.Draw(sb, center, tint, icon.Origin, rotate: 0f, scale: scale);
         }
 
         private void DrawViewport(SpriteBatch spriteBatch, GUICustomComponent component)
@@ -554,27 +986,45 @@ namespace XenoEnergistics.UI
                 plusFont.DrawString(spriteBatch, "+", plusPos, plusColor);
             }
 
+            float bottomIconY = entry.HasAmmoTelemetry ? cellRect.Bottom - 13f : cellRect.Bottom - 11f;
             if (manuallyPinned)
             {
-                DrawPinStar(spriteBatch, new Vector2(cellRect.X + 9, cellRect.Bottom - 10), 11f);
+                DrawPinStar(spriteBatch, new Vector2(cellRect.X + 9f, bottomIconY), 11f);
+            }
+            if (entry.IsAiLocked)
+            {
+                float lockX = manuallyPinned ? cellRect.X + 23f : cellRect.X + 10f;
+                DrawAiLockBadge(spriteBatch, new Vector2(lockX, bottomIconY), 12f);
             }
 
             string countStr = entry.TotalCount > 0
                 ? XeGridLayoutMath.FormatCompactCount(entry.TotalCount)
                 : (item.IsCraftable ? TextManager.Get("xe.ui.badge.craft").Fallback("Craft").Value : "0");
             Vector2 countSize = GUIStyle.SmallFont.MeasureString(countStr);
-            Vector2 countPos = new Vector2(cellRect.Right - countSize.X - 4, cellRect.Bottom - countSize.Y - 4);
+            int bottomPad = entry.HasAmmoTelemetry ? 6 : 4;
+            Vector2 countPos = new Vector2(cellRect.Right - countSize.X - 4, cellRect.Bottom - countSize.Y - bottomPad);
             Color countColor = entry.TotalCount == 0
                 ? (item.IsCraftable ? (item.IsInProgress ? Color.Gold : Color.Cyan) : GUIStyle.TextColorDim)
                 : (entry.UsableCount > 0 ? GUIStyle.TextColorBright : GUIStyle.Orange);
             GUIStyle.SmallFont.DrawString(spriteBatch, countStr, countPos + new Vector2(1f, 1f), Color.Black * 0.85f);
             GUIStyle.SmallFont.DrawString(spriteBatch, countStr, countPos, countColor);
 
-            // Thin usable vs degraded health strip at bottom of cell
+            // Bottom telemetry bar: ammo/charge fill bar (for loaded gear) or usable/degraded health strip
             int barWidth = cellRect.Width - 2;
-            int barY = cellRect.Bottom - 3;
-            if (entry.DegradedCount > 0 && entry.TotalCount > 0)
+            if (entry.TotalCount > 0 && entry.HasAmmoTelemetry)
             {
+                int barY = cellRect.Bottom - 4;
+                GUI.DrawRectangle(spriteBatch, new Rectangle(cellRect.X + 1, barY, barWidth, 3), new Color(16, 22, 24, 235), isFilled: true);
+                float fillRatio = MathHelper.Clamp(entry.AmmoFillPct >= 0f ? entry.AmmoFillPct : 0f, 0f, 1f);
+                int fillW = (int)MathF.Round(barWidth * fillRatio);
+                if (fillW > 0)
+                {
+                    GUI.DrawRectangle(spriteBatch, new Rectangle(cellRect.X + 1, barY, fillW, 3), ResolveAmmoColor(fillRatio), isFilled: true);
+                }
+            }
+            else if (entry.DegradedCount > 0 && entry.TotalCount > 0)
+            {
+                int barY = cellRect.Bottom - 3;
                 float usableRatio = MathHelper.Clamp((float)entry.UsableCount / entry.TotalCount, 0f, 1f);
                 int greenW = (int)(barWidth * usableRatio);
                 if (greenW > 0)
@@ -651,12 +1101,19 @@ namespace XenoEnergistics.UI
             GUIStyle.SmallFont.DrawString(spriteBatch, displayName, new Vector2(nameX, textY), GUIStyle.TextColorNormal);
 
             bool rowPinned = viewModel.IsManuallyPinned(entry.Key.Identifier);
+            float rightIconX = rowRect.Right - 11f;
             if (rowPinned)
             {
-                DrawPinStar(spriteBatch, new Vector2(rowRect.Right - 11f, rowRect.Center.Y), 10f);
+                DrawPinStar(spriteBatch, new Vector2(rightIconX, rowRect.Center.Y), 10f);
+                rightIconX -= 14f;
+            }
+            if (entry.IsAiLocked)
+            {
+                DrawAiLockBadge(spriteBatch, new Vector2(rightIconX, rowRect.Center.Y), 11f);
+                rightIconX -= 14f;
             }
 
-            float rightEdge = rowRect.Right - 22;
+            float rightEdge = Math.Min(rowRect.Right - 22f, rightIconX - 4f);
             float countLeftEdge;
             if (entry.TotalCount == 0 && item.IsCraftable)
             {
@@ -680,19 +1137,163 @@ namespace XenoEnergistics.UI
                 GUIStyle.SmallFont.DrawString(spriteBatch, countStr, new Vector2(countLeftEdge, textY), GUIStyle.TextColorBright);
             }
 
+            float metaX = nameX + GUIStyle.SmallFont.MeasureString(displayName).X + 4f;
             if (entry.Key.Quality > 0)
             {
                 string qualityTag = GetLocalizedQualityTag(entry.Key.Quality);
                 if (!string.IsNullOrEmpty(qualityTag))
                 {
-                    float qX = nameX + GUIStyle.SmallFont.MeasureString(displayName).X + 4f;
                     float qW = GUIStyle.SmallFont.MeasureString(qualityTag).X;
-                    if (qX + qW < countLeftEdge - 8f)
+                    if (metaX + qW < countLeftEdge - 8f)
                     {
-                        GUIStyle.SmallFont.DrawString(spriteBatch, qualityTag, new Vector2(qX, textY), GUIStyle.GetQualityColor(entry.Key.Quality));
+                        GUIStyle.SmallFont.DrawString(spriteBatch, qualityTag, new Vector2(metaX, textY), GUIStyle.GetQualityColor(entry.Key.Quality));
+                        metaX += qW + 6f;
                     }
                 }
             }
+
+            if (entry.Key.HasVariant)
+            {
+                string inlineTag = BuildVariantInlineTag(entry);
+                if (!string.IsNullOrEmpty(inlineTag))
+                {
+                    float vW = GUIStyle.SmallFont.MeasureString(inlineTag).X;
+                    if (metaX + vW < countLeftEdge - 8f)
+                    {
+                        Color vClr = entry.HasAmmoTelemetry ? ResolveAmmoColor(entry.AmmoFillPct) : Color.LightCyan;
+                        GUIStyle.SmallFont.DrawString(spriteBatch, inlineTag, new Vector2(metaX, textY), vClr);
+                    }
+                }
+            }
+        }
+
+        private static Color ResolveAmmoColor(float fillRatio)
+        {
+            if (fillRatio < 0f) { return Color.LightCyan; }
+            if (fillRatio <= 0.01f) { return GUIStyle.Red; }
+            if (fillRatio < 0.25f) { return GUIStyle.Red; }
+            if (fillRatio < 0.55f) { return GUIStyle.Orange; }
+            return new Color(95, 232, 156, 255);
+        }
+
+        private string BuildVariantInlineTag(XeAggregatedEntry entry)
+        {
+            string vk = entry.Key.NormalizedVariantKey;
+            if (string.IsNullOrEmpty(vk)) { return string.Empty; }
+
+            if (vk.StartsWith("id:", StringComparison.Ordinal))
+            {
+                return $"[{vk.Substring(3)}]";
+            }
+
+            string payloadName = ResolveLocalizedPayloadName(entry, vk);
+
+            string badge = entry.HasAmmoTelemetry
+                ? XenoEnergistics.Storage.XeItemVariantHelper.FormatCompactAmmoBadge(entry.AmmoCount, entry.AmmoCapacity, entry.AmmoFillPct)
+                : string.Empty;
+
+            if (!string.IsNullOrEmpty(payloadName) && !string.IsNullOrEmpty(badge))
+            {
+                return $"[{payloadName} {badge}]";
+            }
+            if (!string.IsNullOrEmpty(payloadName))
+            {
+                return $"[{payloadName}]";
+            }
+            return !string.IsNullOrEmpty(badge) ? $"[{badge}]" : string.Empty;
+        }
+
+        private string BuildVariantTooltipLine(XeAggregatedEntry entry)
+        {
+            string vk = entry.Key.NormalizedVariantKey;
+            if (string.IsNullOrEmpty(vk)) { return string.Empty; }
+
+            if (vk.StartsWith("id:", StringComparison.Ordinal))
+            {
+                string owner = vk.Substring(3);
+                string txt = TextManager.GetWithVariable("xe.ui.variant.owner", "%1", owner)
+                    .Fallback($"Owner: {owner}").Value;
+                return $"‖color:#7fd8ff‖{txt}‖color:end‖";
+            }
+
+            if (vk.StartsWith("fix:", StringComparison.Ordinal))
+            {
+                string fixName = !entry.VariantItemId.IsEmpty ? viewModel.GetLocalizedName(entry.VariantItemId) : vk.Substring(4);
+                string txt = TextManager.GetWithVariable("xe.ui.variant.fixture", "%1", fixName)
+                    .Fallback($"Packed: {fixName}").Value;
+                return $"‖color:#7fd8ff‖{txt}‖color:end‖";
+            }
+
+            string payloadName = ResolveLocalizedPayloadName(entry, vk);
+            if (string.IsNullOrEmpty(payloadName))
+            {
+                payloadName = TextManager.Get("xe.ui.variant.mixed").Fallback("Mixed").Value;
+            }
+
+            string badge = entry.HasAmmoTelemetry
+                ? XenoEnergistics.Storage.XeItemVariantHelper.FormatCompactAmmoBadge(entry.AmmoCount, entry.AmmoCapacity, entry.AmmoFillPct)
+                : string.Empty;
+
+            string colorHex = entry.HasAmmoTelemetry
+                ? XMLExtensions.ToStringHex(ResolveAmmoColor(entry.AmmoFillPct))
+                : "#7fd8ff";
+
+            if (vk.StartsWith("pack:", StringComparison.Ordinal))
+            {
+                string detail = string.IsNullOrEmpty(badge) ? payloadName : $"{payloadName} ({badge})";
+                string txt = TextManager.GetWithVariable("xe.ui.variant.contents", "%1", detail)
+                    .Fallback($"Contents: {detail}").Value;
+                return $"‖color:{colorHex}‖{txt}‖color:end‖";
+            }
+
+            string loadedDetail = string.IsNullOrEmpty(badge) ? payloadName : $"{payloadName} · {badge}";
+            string loadedTxt = TextManager.GetWithVariable("xe.ui.variant.loaded", "%1", loadedDetail)
+                .Fallback($"Loaded: {loadedDetail}").Value;
+            return $"‖color:{colorHex}‖{loadedTxt}‖color:end‖";
+        }
+
+        private string ResolveLocalizedPayloadName(XeAggregatedEntry entry, string vk)
+        {
+            if (vk.StartsWith("load:", StringComparison.Ordinal) || vk.StartsWith("pack:", StringComparison.Ordinal))
+            {
+                string body = vk.Substring(5);
+                if (body.EndsWith(":empty", StringComparison.OrdinalIgnoreCase))
+                {
+                    body = body.Substring(0, body.Length - 6);
+                }
+                if (!string.IsNullOrEmpty(body) && !string.Equals(body, "mixed", StringComparison.OrdinalIgnoreCase))
+                {
+                    var parts = body.Split('+', StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length == 1)
+                    {
+                        return viewModel.GetLocalizedName(parts[0].Trim().ToIdentifier());
+                    }
+                    if (parts.Length > 1)
+                    {
+                        var names = new List<string>(Math.Min(3, parts.Length));
+                        for (int i = 0; i < parts.Length && names.Count < 3; i++)
+                        {
+                            string t = parts[i].Trim();
+                            if (!string.IsNullOrEmpty(t))
+                            {
+                                names.Add(viewModel.GetLocalizedName(t.ToIdentifier()));
+                            }
+                        }
+                        if (names.Count > 0)
+                        {
+                            return string.Join(" + ", names);
+                        }
+                    }
+                }
+            }
+
+            if (!entry.VariantItemId.IsEmpty)
+            {
+                return viewModel.GetLocalizedName(entry.VariantItemId);
+            }
+            return vk.StartsWith("pack:mixed", StringComparison.Ordinal)
+                ? TextManager.Get("xe.ui.variant.mixed").Fallback("Mixed").Value
+                : string.Empty;
         }
 
         private static string GetLocalizedQualityTag(int quality)
@@ -735,6 +1336,43 @@ namespace XenoEnergistics.UI
             Vector2 pos = new Vector2(center.X - sz.X * 0.5f, center.Y - sz.Y * 0.5f);
             font.DrawString(sb, "★", pos + new Vector2(1f, 1f), Color.Black * 0.8f);
             font.DrawString(sb, "★", pos, tint);
+        }
+
+        private static void DrawAiLockBadge(SpriteBatch sb, Vector2 center, float targetSize)
+        {
+            int box = Math.Max(11, (int)MathF.Round(targetSize) + 2);
+            int bx = (int)MathF.Round(center.X - box * 0.5f);
+            int by = (int)MathF.Round(center.Y - box * 0.5f);
+            var bgRect = new Rectangle(bx, by, box, box);
+            Color amber = new Color(255, 186, 66, 255);
+            Color shackle = new Color(255, 214, 118, 255);
+
+            // High-contrast backing pill so padlock stays legible over bright or dark item icons
+            GUI.DrawRectangle(sb, bgRect, new Color(12, 14, 16, 228), isFilled: true);
+            GUI.DrawRectangle(sb, bgRect, amber * 0.72f, isFilled: false, thickness: 1f);
+
+            int bodyW = Math.Max(7, box - 5);
+            int bodyH = Math.Max(5, (box - 4) * 55 / 100);
+            int bodyX = bx + (box - bodyW) / 2;
+            int bodyY = by + box - bodyH - 2;
+
+            int shackleW = Math.Max(5, bodyW - 2);
+            int shackleH = Math.Max(3, bodyY - (by + 2));
+            int shackleX = bx + (box - shackleW) / 2;
+            int shackleY = bodyY - shackleH;
+
+            // Padlock shackle (top U-arch)
+            GUI.DrawRectangle(sb, new Rectangle(shackleX + 1, shackleY, Math.Max(1, shackleW - 2), 1), shackle, isFilled: true);
+            GUI.DrawRectangle(sb, new Rectangle(shackleX, shackleY + 1, 1, Math.Max(1, shackleH)), shackle, isFilled: true);
+            GUI.DrawRectangle(sb, new Rectangle(shackleX + shackleW - 1, shackleY + 1, 1, Math.Max(1, shackleH)), shackle, isFilled: true);
+
+            // Padlock body + dark keyhole cutout
+            GUI.DrawRectangle(sb, new Rectangle(bodyX, bodyY, bodyW, bodyH), amber, isFilled: true);
+            int khW = bodyW >= 8 ? 2 : 1;
+            int khH = Math.Max(2, bodyH - 2);
+            int khX = bodyX + (bodyW - khW) / 2;
+            int khY = bodyY + 1;
+            GUI.DrawRectangle(sb, new Rectangle(khX, khY, khW, khH), new Color(18, 20, 22, 245), isFilled: true);
         }
     }
 }

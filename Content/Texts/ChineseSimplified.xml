@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <infotexts language="Simplified Chinese" nowhitespace="true" translatedname="中文(简体)">
   <entityname.xe_terminal>XE 物流主机终端</entityname.xe_terminal>
-  <entitydescription.xe_terminal>一体化舰载物流与配电中枢：内置 6 盘位、算力核心槽、扩展卡槽与 UPS，提供全船存储、自动制造与无线配电控制。‖color:gui.orange‖只接 power_in 仅取电与维持 XE 自身/无线设备；需给潜艇主电网反向供电时，请同时接 power_out 或仅单线接 power_out 到主干接线盒‖color:end‖。</entitydescription.xe_terminal>
+  <entitydescription.xe_terminal>一体化舰载物流与配电中枢：内置 6 盘位、算力核心槽、扩展卡槽与 UPS，提供全船存储、自动制造与无线配电控制。‖color:gui.orange‖仅需一根电线将 power 接口连至船载主干接线盒（限 1 根线，不作为接线盒分线），即可双向储能、无线配电与停电反供电，所有充/放电与模式策略均在终端「能源与核心」页管理‖color:end‖。</entitydescription.xe_terminal>
 
   <entityname.xe_linker>XE 链路配置器</entityname.xe_linker>
   <entitydescription.xe_linker>手持配置工具：左键选中主机后，可直接绑定储物柜、接入原版加工台/拆解台、绑定无线用电器或备电超容，也可投屏到 ‖color:gui.blue‖原版文字显示器‖color:end‖。</entitydescription.xe_linker>
@@ -91,7 +91,7 @@
   <xe.ui.view.grid>网格</xe.ui.view.grid>
   <xe.ui.view.list>列表</xe.ui.view.list>
   <xe.ui.dropdeposit>松开存入物流网络 (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>左键: 取1/制造  右键或Shift+左键: 取1组  Alt+左键: 制造  Alt+右键: 定位  Shift+右键 / P: 置顶  Shift+滚轮: 逐个取</xe.ui.gridhint>
+  <xe.ui.gridhint>左键: 取1/制造  Shift+左键: 取1组  Alt+左键: 制造  Alt+右键: 定位  Shift+右键/P: 置顶  Ctrl+右键/L: AI锁定  Shift+滚轮: 逐个取</xe.ui.gridhint>
   <xe.ui.locate>定位</xe.ui.locate>
   <xe.ui.refresh>刷新</xe.ui.refresh>
   <xe.ui.virtualcabs>全船自动挂载储物柜</xe.ui.virtualcabs>
@@ -190,6 +190,10 @@
 
   <xe.ui.controller.admintags>管理权限 ID 标签</xe.ui.controller.admintags>
   <xe.ui.controller.crafttags>制造权限 ID 标签</xe.ui.controller.crafttags>
+  <xe.ui.controller.storagetags>存取权限 ID 标签</xe.ui.controller.storagetags>
+  <xe.msg.ailocked>已锁定物品：禁止 NPC 领用与自动消耗</xe.msg.ailocked>
+  <xe.msg.aiunlocked>已解除物品 AI 锁定</xe.msg.aiunlocked>
+  <xe.ui.ailocked.tip>AI 已锁定（禁止 NPC 领用与自动拆解）</xe.ui.ailocked.tip>
   <xe.ui.controller.wirelessheader>无线扩展模块 (%1)</xe.ui.controller.wirelessheader>
   <xe.ui.controller.nowireless>主机尚未插入无线模块卡</xe.ui.controller.nowireless>
 
@@ -199,7 +203,7 @@
   <xe.msg.bridgeupdated>无线桥接频道已更新</xe.msg.bridgeupdated>
   <xe.ui.crafthint>选择左侧配方或库存物品下单，右下可分机器实时监控产线进度并取消任务</xe.ui.crafthint>
   <xe.ui.networkhint>在左侧选择主机/驱动器、直连储物柜或无线扩展模块进行配置与定位</xe.ui.networkhint>
-  <xe.ui.powercorehint>能源矩阵与无线配电提示:\n· 只接 power_in：从主网取电并给能量盘充电，断电仅维持 XE 与无线设备；若要向潜艇主电网削峰/反供电，需连 power_out（双线接 power_in+power_out 或单线接 power_out 到主接线盒）\n· 需在主机插入「无线供电模块卡」后才可托管船载用电器</xe.ui.powercorehint>
+  <xe.ui.powercorehint>能源矩阵与无线配电提示:\n· 仅需将主机单口 power 用 1 根线连至主干接线盒，即可自动完成取电、平滑储能、无线配电与断电反供电（终端不是接线盒，不支持多线分流）\n· 充/放电策略（仅 XE / 削峰填谷 / 全力备电、暂停电网充电与充限比例）全部在左侧终端界面实时调控\n· 需在主机插入「无线供电模块卡」并将 power 接入主网后才可托管船载用电器</xe.ui.powercorehint>
 
   <xe.craft.mode.autorules>自动规则</xe.craft.mode.autorules>
   <xe.craft.autorefillglobal.tip>无需逐条添加规则：自动扫描网内任意耐久归 0% 且存在回充配方的空罐、燃料棒或弹药箱（含 Mod 物品）并自动回充；氧气罐与电池由通电充气架/充电座自动轮换完成。</xe.craft.autorefillglobal.tip>
@@ -253,6 +257,7 @@
   <xe.ui.linker.cancouple>点击绑定电源容器</xe.ui.linker.cancouple>
   <xe.ui.linker.alreadycoupled>已绑定（点击解绑）</xe.ui.linker.alreadycoupled>
   <xe.msg.needwirelesspowercard>主机尚未插入「无线供电模块卡」，无法托管船载用电器</xe.msg.needwirelesspowercard>
+  <xe.msg.needpowerinwire>请先将主机 power 接口接入主电网接线盒，再接入船载用电器</xe.msg.needpowerinwire>
   <xe.net.unlinkcabinet>解绑柜体</xe.net.unlinkcabinet>
   <xe.net.hostbay>主机内置槽位</xe.net.hostbay>
   <xe.power.tier>核心 Mk.%1</xe.power.tier>
@@ -442,6 +447,9 @@
   <xe.wpower.ema>5秒:%1 / 30秒:%2 kW</xe.wpower.ema>
   <xe.powerhub.reserve>保留</xe.powerhub.reserve>
   <xe.powerhub.chargecap>充限</xe.powerhub.chargecap>
+  <xe.powerhub.chargeoff>暂停</xe.powerhub.chargeoff>
+  <xe.powerhub.chargepause>暂停充电</xe.powerhub.chargepause>
+  <xe.powerhub.chargeresume>恢复充电</xe.powerhub.chargeresume>
   <xe.display.fault.powershedding>无线电网减载/缺电</xe.display.fault.powershedding>
   <xe.relocator.pack.vacuumready>Shift+左键：吸入 ME 网络并打包 %1</xe.relocator.pack.vacuumready>
   <xe.relocator.nogridforvacuum>当前潜艇无在线 ME 网络，无法吸入柜内物品</xe.relocator.nogridforvacuum>
@@ -465,7 +473,7 @@
   <xe.power.health.criticalonly>仅关键设备</xe.power.health.criticalonly>
   <xe.power.health.tip>各优先级当前实际供电率:\n关键设备: %1% · 标准设备: %2% · 低优设备: %3%</xe.power.health.tip>
   <xe.power.trend.title>90秒 能源与发电趋势</xe.power.trend.title>
-  <xe.power.trend.legend>左轴(绿): 能源矩阵电量%  |  右轴(金): 反应堆/岸电发电kW  |  右轴(青): 无线负载kW  |  红底: 限电区间</xe.power.trend.legend>
+  <xe.power.trend.legend>左轴(绿): 能源矩阵电量%  |  右轴(金): 全船总发电kW  |  右轴(青): 无线托管负载kW  |  红底: 限电区间</xe.power.trend.legend>
   <xe.power.trend.empty>正在采集电力趋势数据...</xe.power.trend.empty>
   <xe.power.nocontroller>当前潜艇未检测到在线 XE 物流主机终端</xe.power.nocontroller>
   <xe.power.ups.active>UPS 运行中 (%1%)</xe.power.ups.active>
@@ -484,6 +492,8 @@
   <xe.power.status.discharging>矩阵补电中</xe.power.status.discharging>
   <xe.power.status.shedding>无线超载减载</xe.power.status.shedding>
   <xe.power.status.shore>停泊岸电供电</xe.power.status.shore>
+  <xe.power.status.shipbattery>船载蓄电池供电</xe.power.status.shipbattery>
+  <xe.power.status.gridoffline>主网离线</xe.power.status.gridoffline>
   <xe.power.matrix.nocells>当前网络中没有装入 XE 能量核心的驱动器</xe.power.matrix.nocells>
   <xe.perm.btn>配置权限</xe.perm.btn>
   <xe.perm.all>全部船员 (无限制)</xe.perm.all>
@@ -517,7 +527,8 @@
   <xe.tip.powermode.peakshave>削峰填谷：余电时自动储能，高峰过载时自动从矩阵电池向主网补电（守住保留底线）</xe.tip.powermode.peakshave>
   <xe.tip.powermode.emergency>全力备电：无视保留底线全力向全船吐电应急，主堆熄火时优先保命</xe.tip.powermode.emergency>
   <xe.tip.reserve>削峰填谷模式下能量矩阵至少保留的电量百分比，低于此线停止向外放电</xe.tip.reserve>
-  <xe.tip.chargecap>能源矩阵从船载主电网充电的最大功率上限百分比（降低可减轻反应堆负载）</xe.tip.chargecap>
+  <xe.tip.chargecap>能源矩阵从船载主电网充电的最大功率上限百分比（0% = 暂停电网充电仅放电，降低可减轻反应堆负载）</xe.tip.chargecap>
+  <xe.tip.chargepause>一键暂停或恢复从船载电网给能源矩阵充电（暂停后不会吸收反应堆电力，停电时仍按当前模式自动反供电）</xe.tip.chargepause>
   <xe.tip.restartdelay>主电恢复后，重型 XE 节点（驱动器、装配机等）顺序重启的延迟秒数（核心与终端为 0 秒）</xe.tip.restartdelay>
   <xe.tip.perms>点选允许管理核心设置与下单制造的职业或特定船员</xe.tip.perms>
   <xe.tip.profile.normal>常规配电：关键 / 标准 / 低优设备全部按需供电</xe.tip.profile.normal>
@@ -540,11 +551,12 @@
   <xe.display.canvas.hint>拖拽模块调整位置 · 拖动选中模块右下角调大小 · 拖至下方暂存</xe.display.canvas.hint>
 
   <xe.ui.freezelayout.label>锁定排序</xe.ui.freezelayout.label>
-  <xe.ui.help.storage>存储终端快捷操作:\n左键: 取出 1 个（库存为0且可造时打开制造）\n右键 / Shift+左键: 取出 1 组\nAlt+左键: 跳转自动制造\nAlt+右键: 定位所在储物柜\nShift+右键 / P: 置顶或取消置顶\nShift+滚轮: 逐个拿取 · 拖拽物品到网格: 存入</xe.ui.help.storage>
+  <xe.ui.help.storage>存储终端快捷操作:\n左键: 取出 1 个（库存为0且可造时打开制造）\nShift+左键: 取出 1 组\nAlt+左键: 跳转自动制造\nAlt+右键: 定位所在储物柜\nShift+右键 / P: 置顶或取消置顶\nShift+滚轮: 逐个拿取 · 拖拽物品到网格: 存入</xe.ui.help.storage>
   <xe.bus.autocraftmissing.label>缺料自动制造</xe.bus.autocraftmissing.label>
   <xe.power.legend.charge>电量</xe.power.legend.charge>
-  <xe.power.legend.gen>发电</xe.power.legend.gen>
+  <xe.power.legend.gen>总发电</xe.power.legend.gen>
   <xe.power.legend.load>无线</xe.power.legend.load>
+  <xe.power.breakdown.tip>全船总发电拆解 (%1 kW):\n· 船载无线托管: %2 kW\n· XE 系统自耗: %3 kW（主机/驱动器/自动机器/监控屏）\n· 能源矩阵充电: %4 kW\n· 其他物理接线: %5 kW（未纳入无线的灯具/门控/中继器等）</xe.power.breakdown.tip>
   <xe.header.energyflow>净功率 %1kW</xe.header.energyflow>
   <xe.header.energyidle>能源</xe.header.energyidle>
   <xe.header.energycharge>充电 %1kW</xe.header.energycharge>
@@ -600,7 +612,7 @@
   <xe.cell.tooltip.summary>已存: %1/%2 种 · %3/%4 B (%5%) · 总计 %6 件</xe.cell.tooltip.summary>
   <xe.cell.tooltip.more>  … 另有 %1 种物品（按住 ‖color:gui.blue‖[Shift]‖color:end‖ 展开更多）</xe.cell.tooltip.more>
   <xe.cell.tooltip.moreexpanded>  … 另有 %1 种物品未列出</xe.cell.tooltip.moreexpanded>
-  <xe.ecell.tooltip.status>电量: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖ · 峰值 ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
+  <xe.ecell.tooltip.status>电量: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖ · 充/放 ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
   <xe.packed.tooltip.detail>已打包舰载设施: %1 (耐久 %2%3)</xe.packed.tooltip.detail>
   <xe.ui.storagecap>存储</xe.ui.storagecap>
   <xe.craft.autorefillshort>0% 自动回充</xe.craft.autorefillshort>
@@ -747,4 +759,41 @@
   <xe.net.drawer.expand>配置规则 ▼</xe.net.drawer.expand>
   <xe.net.drawer.collapse>收起规则 ▲</xe.net.drawer.collapse>
   <xe.net.drawer.tip>展开或收起优先级、读写权限与标签过滤规则</xe.net.drawer.tip>
+  <entityname.xe_auto_medical_assembler>XE 微型医疗合成机</entityname.xe_auto_medical_assembler>
+  <entitydescription.xe_auto_medical_assembler>紧凑型纯自动医疗合成单元：仅可由 XE 终端远程调度执行医疗加工台配方，运行耗电仅 ‖color:gui.green‖150W‖color:end‖，‖color:gui.orange‖0 技能经验且固定普通品质‖color:end‖。</entitydescription.xe_auto_medical_assembler>
+  <entityname.xe_auto_deconstructor>XE 微型自动分解机</entityname.xe_auto_deconstructor>
+  <entitydescription.xe_auto_deconstructor>紧凑型纯自动分解单元：仅可由 XE 终端远程调度拆解网内物品并回收原料入网，运行耗电仅 ‖color:gui.green‖150W‖color:end‖，‖color:gui.orange‖0 技能经验‖color:end‖。</entitydescription.xe_auto_deconstructor>
+  <xe.machine.medassembler>微型医疗机</xe.machine.medassembler>
+  <xe.machine.autodeconstructor>微型分解机</xe.machine.autodeconstructor>
+  <xe.power.coreparams>核心参数</xe.power.coreparams>
+  <xe.power.coreparams.tip>设置蓄能保留下限、充电速率上限与重型节点重启延迟</xe.power.coreparams.tip>
+  <xe.power.coreparams.summary>保留 %1% · 充限 %2% · 重启 %3s</xe.power.coreparams.summary>
+  <xe.power.coreparams.summary.paused>保留 %1% · 充电暂停 · 重启 %2s</xe.power.coreparams.summary.paused>
+  <xe.power.coresettings.btn>参数设置</xe.power.coresettings.btn>
+  <xe.power.coresettings.title>核心蓄能与重启参数</xe.power.coresettings.title>
+  <xe.power.profile.tip>切换无线供电运行情景（常规 / 静默 / 战备 / 应急）</xe.power.profile.tip>
+  <xe.power.tierfilter.tip>按供电优先级筛选已接入的无线设备</xe.power.tierfilter.tip>
+  <xe.power.bulk.btn>批量操作</xe.power.bulk.btn>
+  <xe.power.bulk.tip>一键接入全船设备或清空全部无线供电绑定</xe.power.bulk.tip>
+  <xe.craft.esttime>约 %1s</xe.craft.esttime>
+  <xe.craft.basematerials>底层基础原料总消耗（当前库存 / 需要数量）：</xe.craft.basematerials>
+  <xe.craft.autoeject.hint>当前网络无适配此成品的储物柜或磁盘，制造完成后将自动弹出至终端旁</xe.craft.autoeject.hint>
+  <xe.craft.clearqueue>清空队列</xe.craft.clearqueue>
+  <xe.craft.clearqueue.tip>取消当前网络全部排队与运行中的自动化任务，并将已抽原料退回仓库</xe.craft.clearqueue.tip>
+  <xe.craft.eject>弹出成品</xe.craft.eject>
+  <xe.craft.eject.tip>将卡在仓库满格等待区的成品直接弹出到终端旁</xe.craft.eject.tip>
+  <xe.craft.badge.prereq>前置</xe.craft.badge.prereq>
+  <xe.craft.remtime>剩 %1s</xe.craft.remtime>
+  <xe.msg.queuecleared>已清空全部自动化任务队列</xe.msg.queuecleared>
+  <xe.msg.outputejected>已将等待入库的成品弹出到终端旁</xe.msg.outputejected>
+  <xe.ui.variant.loaded>装填: %1</xe.ui.variant.loaded>
+  <xe.ui.variant.contents>内含: %1</xe.ui.variant.contents>
+  <xe.ui.variant.owner>持有人: %1</xe.ui.variant.owner>
+  <xe.ui.variant.fixture>已打包设施: %1</xe.ui.variant.fixture>
+  <xe.ui.variant.mixed>混合物品</xe.ui.variant.mixed>
+  <xe.ui.variant.shifthint>按住 [Shift] 查看全部装填明细</xe.ui.variant.shifthint>
+  <xe.ui.variant.shifthint.contents>按住 [Shift] 查看全部内含物品</xe.ui.variant.shifthint.contents>
+  <xe.ui.variant.detailheader.loaded>装填明细</xe.ui.variant.detailheader.loaded>
+  <xe.ui.variant.detailheader.contents>内含物品明细</xe.ui.variant.detailheader.contents>
+  <xe.ui.variant.moretypes>... 其余 +%1 种</xe.ui.variant.moretypes>
 </infotexts>

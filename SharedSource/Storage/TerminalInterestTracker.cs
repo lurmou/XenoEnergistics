@@ -132,9 +132,16 @@ namespace XenoEnergistics.Storage
                     {
                         Identifier = e.Key.Identifier,
                         Quality = e.Key.Quality,
+                        VariantKey = e.Key.NormalizedVariantKey,
                         UsableCount = e.UsableCount,
                         DegradedCount = e.DegradedCount,
-                        MaxStackSize = e.MaxStackSize
+                        MaxStackSize = e.MaxStackSize,
+                        VariantItemId = e.VariantItemId,
+                        AmmoCount = e.AmmoCount,
+                        AmmoCapacity = e.AmmoCapacity,
+                        AmmoFillPct = e.AmmoFillPct,
+                        PayloadSummary = e.PayloadSummary ?? string.Empty,
+                        IsAiLocked = XeServices.Storage?.IsKeyAiLocked(currentGridId, e.Key) ?? e.IsAiLocked
                     };
                 }
 
@@ -208,9 +215,16 @@ namespace XenoEnergistics.Storage
                 {
                     Identifier = e.Key.Identifier,
                     Quality = e.Key.Quality,
+                    VariantKey = e.Key.NormalizedVariantKey,
                     UsableCount = e.UsableCount,
                     DegradedCount = e.DegradedCount,
-                    MaxStackSize = e.MaxStackSize
+                    MaxStackSize = e.MaxStackSize,
+                    VariantItemId = e.VariantItemId,
+                    AmmoCount = e.AmmoCount,
+                    AmmoCapacity = e.AmmoCapacity,
+                    AmmoFillPct = e.AmmoFillPct,
+                    PayloadSummary = e.PayloadSummary ?? string.Empty,
+                    IsAiLocked = currentGridId != 0 ? (XeServices.Storage?.IsKeyAiLocked(currentGridId, e.Key) ?? e.IsAiLocked) : e.IsAiLocked
                 };
             }
 

@@ -31,6 +31,7 @@ namespace XenoEnergistics.Power
         public int SubmarineId { get; init; }
         public float StoredWMin { get; init; }
         public float CapacityWMin { get; init; }
+        public float MaxChargeWatts { get; init; }
         public float MaxTransferWatts { get; init; }
         public float NetFlowWatts { get; init; }
         public float EtaSeconds { get; init; }
@@ -44,15 +45,72 @@ namespace XenoEnergistics.Power
 
     /// <summary>
     /// O(1) aggregated XE energy storage pool per submarine backed by XeEnergyCellComponent drives.
-    /// Uses hysteresis deadband (no self-charge oscillation), strict mode control,
-    /// EMA flow smoothing, and 1.0s batched writeback to physical item.Condition.
+    /// Uses reactor-inertia-friendly slew-rate limited charging, linear end-of-charge tapering,
+    /// upstream-only charge gating (never drains ship vanilla batteries), EMA flow smoothing,
+    /// and 1.0s batched writeback to physical item.Condition.
     /// </summary>
     public static class XeEnergyPoolService
     {
-        public const float SurplusChargeRatio = 1.05f;
+        public const float SurplusChargeRatio = 1.10f;
         public const float DeficitDischargeRatio = 0.98f;
         public const float DefaultXeReserveRatio = 0.15f;
         public const float EmaFlowTauSeconds = 5.0f;
+        public const float DischargeToChargeCooldownSeconds = 1.5f;
+
+        // Reactor-friendly slew-rate limits (Barotrauma AutoTemp reactor tracks ~350-600 W/s comfortably)
+        public const float MaxChargeRampUpWattsPerSec = 160f;
+        public const float MaxChargeRampDownWattsPerSec = 260f;
+        public const float MaxBrownoutRampDownWattsPerSec = 420f;
+        public const float OvervoltageAbsorbRampUpWattsPerSec = 1800f;
+        public const float EndOfChargeTaperSeconds = 15.0f;
+        public const float MinTaperWindowWMin = 40.0f;
+
+        // Low-charge smooth discharge taper threshold (matches vanilla PowerContainer.cs:480-483)
+        public const float LowChargeDischargeTaperThreshold = 0.10f;
+
+        /// <summary>
+        /// Computes the instantaneous maximum safe discharge wattage for the XE Energy Pool
+        /// at Battery priority, enforcing HubMode/ReserveRatio floor and vanilla PowerContainer's
+        /// linear &lt;10% low-charge output taper so discharge never cliff-drops when nearing empty/reserve.
+        /// </summary>
+        public static float ComputeEffectiveDischargeMaxWatts(
+            float storedWMin,
+            float capacityWMin,
+            float reserveRatio,
+            float maxTransferWatts,
+            XePowerHubMode mode,
+            float tickSeconds = 1f / 60f)
+        {
+            if (capacityWMin <= 0.01f || maxTransferWatts <= 0.01f || mode == XePowerHubMode.XeOnly)
+            {
+                return 0f;
+            }
+
+            float floor = mode == XePowerHubMode.FullEmergency
+                ? 0f
+                : capacityWMin * Math.Clamp(reserveRatio, 0f, 0.90f);
+            float usableWMin = Math.Max(0f, storedWMin - floor);
+            if (usableWMin <= 0.01f)
+            {
+                return 0f;
+            }
+
+            float usableCapWMin = Math.Max(0.01f, capacityWMin - floor);
+            float usableRatio = Math.Clamp(usableWMin / usableCapWMin, 0f, 1f);
+            float lowChargeScale = usableRatio < LowChargeDischargeTaperThreshold
+                ? Math.Clamp(usableRatio / LowChargeDischargeTaperThreshold, 0f, 1f)
+                : 1f;
+
+            float dt = Math.Clamp(tickSeconds, 0.001f, 0.25f);
+            float maxAvailFromStored = usableWMin * 60f / dt;
+            float maxOut = Math.Min(maxTransferWatts * lowChargeScale, maxAvailFromStored);
+            return maxOut > 0.5f ? maxOut : 0f;
+        }
+
+        // Smooth in-line wireless brownout assist slew rates (retained for pure unit tests)
+        public const float MaxWirelessAssistRampUpWattsPerSec = 420f;
+        public const float MaxWirelessAssistRampDownWattsPerSec = 200f;
+
         private const float SyncBatchIntervalSeconds = 1.0f;
 
         private sealed class SubEnergyPool
@@ -61,6 +119,7 @@ namespace XenoEnergistics.Power
             public readonly List<XeEnergyCellComponent> Cells = new();
             public float TotalStoredWMin;
             public float TotalCapacityWMin;
+            public float MaxChargeWatts;
             public float MaxTransferWatts;
             public float LastNetFlowWatts;
             public float EmaNetFlowWatts;
@@ -105,7 +164,7 @@ namespace XenoEnergistics.Power
             }
 
             // Hysteresis lower threshold: supply ship deficit unless XeOnly
-            if (mode != XePowerHubMode.XeOnly && safeLoad > Math.Max(0.1f, safePower) / 1.0f && safePower < safeLoad * DeficitDischargeRatio && maxDischargeWatts > 0.01f)
+            if (mode != XePowerHubMode.XeOnly && safeLoad > Math.Max(0.1f, safePower) && safePower < safeLoad * DeficitDischargeRatio && maxDischargeWatts > 0.01f)
             {
                 float floorWMin = mode == XePowerHubMode.FullEmergency
                     ? 0f
@@ -121,60 +180,151 @@ namespace XenoEnergistics.Power
             return default;
         }
 
-        public static float ComputeAdaptiveChargeWatts(
+        /// <summary>
+        /// Reactor-inertia-friendly slew-rate limited charging controller:
+        /// - Never cliff-drops active charge to 0W on a live grid (eliminates >2.0V junction box overvoltage spikes &amp; sawtooth oscillation).
+        /// - Smoothly tapers charging down to 0W across the final ~15 seconds of capacity (matching vanilla PowerContainer).
+        /// - Strictly blocks charging when no real upstream generator (Reactor/Outpost) is active or when ship vanilla batteries are discharging.
+        /// - Actively absorbs sudden overvoltage spikes (V &gt; 1.25V) and eases back down gently afterward.
+        /// </summary>
+        public static float ComputeSmoothChargeWatts(
             float currentChargeWatts,
             float gridVoltage,
             float rawPowerWatts,
             float rawLoadWatts,
+            float upstreamGeneratorWatts,
+            float vanillaBatteryOutputWatts,
             float storedWMin,
             float capacityWMin,
             float maxChargeWatts,
             bool isDischarging,
+            float dischargeCooldownSeconds = 0f,
             float tickSeconds = 1f / 60f)
         {
-            if (isDischarging || capacityWMin <= 0.01f || storedWMin >= capacityWMin - 0.05f || maxChargeWatts <= 0.5f || rawPowerWatts < 0.5f)
+            float dt = Math.Clamp(tickSeconds, 0.001f, 0.25f);
+            float cur = Math.Max(0f, currentChargeWatts);
+
+            // Dead grid or empty pool: immediate zero is safe because Grid.Power ~ 0 cannot cause overvoltage.
+            if (capacityWMin <= 0.01f || gridVoltage < 0.50f || rawPowerWatts < 5f)
             {
                 return 0f;
             }
 
-            float maxToFull = Math.Max(0f, (capacityWMin - storedWMin) * 60f / Math.Max(0.001f, tickSeconds));
-            float capW = Math.Min(maxChargeWatts, maxToFull);
-            if (capW <= 0.5f)
+            float remainingWMin = Math.Max(0f, capacityWMin - storedWMin);
+            if (remainingWMin <= 0.02f)
             {
+                // By the time remainingWMin reaches 0.02 W*min, linear taper has already eased cur near 0W.
+                return Math.Max(0f, cur - MaxChargeRampDownWattsPerSec * dt) < 5f
+                    ? 0f
+                    : Math.Max(0f, cur - MaxChargeRampDownWattsPerSec * dt);
+            }
+
+            float safeMaxChg = Math.Max(0f, maxChargeWatts);
+            float maxToFull = remainingWMin * 60f / dt;
+            float taperWindow = Math.Max(MinTaperWindowWMin, safeMaxChg * (EndOfChargeTaperSeconds / 60f));
+            float taperFactor = Math.Clamp(remainingWMin / taperWindow, 0f, 1f);
+            float effectiveCapW = Math.Min(safeMaxChg * taperFactor, maxToFull);
+
+            float maxRampUp = MaxChargeRampUpWattsPerSec * dt;
+            float maxRampDown = MaxChargeRampDownWattsPerSec * dt;
+
+            // Strict upstream generation gate: never steal power from ship vanilla batteries or charge during discharge/cooldown.
+            bool upstreamCanCharge =
+                !isDischarging &&
+                dischargeCooldownSeconds <= 0.001f &&
+                upstreamGeneratorWatts > 10f &&
+                vanillaBatteryOutputWatts <= 10f &&
+                effectiveCapW > 0.5f;
+
+            if (!upstreamCanCharge)
+            {
+                if (isDischarging && gridVoltage < 0.90f)
+                {
+                    // Already in deficit: ramp down slightly faster so Battery-priority discharge takes over cleanly without spiking.
+                    return Math.Max(0f, cur - MaxBrownoutRampDownWattsPerSec * dt);
+                }
+                return Math.Max(0f, cur - maxRampDown);
+            }
+
+            // If user lowered the charge cap or cell entered end-of-charge taper, ease smoothly down instead of cliff-dropping.
+            if (cur > effectiveCapW)
+            {
+                float targetDown = Math.Max(effectiveCapW, cur - maxRampDown);
+                return Math.Min(targetDown, maxToFull);
+            }
+
+            // Active overvoltage surge cushion (e.g., Captain abruptly cuts 2000W engine -> V spikes > 1.25V):
+            // quickly absorb real upstream surplus into remaining battery headroom to protect junction boxes.
+            if (gridVoltage > 1.25f && upstreamGeneratorWatts > Math.Max(1f, rawLoadWatts) * SurplusChargeRatio)
+            {
+                float surplus = Math.Max(0f, upstreamGeneratorWatts - rawLoadWatts) * 0.85f;
+                float absorbTarget = Math.Min(effectiveCapW, Math.Max(cur, surplus));
+                float fastStep = OvervoltageAbsorbRampUpWattsPerSec * dt;
+                return Math.Min(absorbTarget, cur + fastStep);
+            }
+
+            // Healthy steady grid / docked outpost (0.97V..1.25V): smooth reactor-friendly ramp up toward effectiveCapW.
+            if (gridVoltage >= 0.97f)
+            {
+                return Math.Min(effectiveCapW, cur + maxRampUp);
+            }
+
+            // Hold deadband (0.92V..0.97V): reactor is near steady-state limit -> hold exact headroom with zero oscillation.
+            if (gridVoltage >= 0.92f)
+            {
+                return Math.Min(cur, effectiveCapW);
+            }
+
+            // Brownout / heavy ship maneuver (0.50V..0.92V): smooth proportional backoff (never cliff-drop to 0W).
+            float severity = Math.Clamp((0.92f - gridVoltage) / 0.30f, 0.35f, 1.0f);
+            float brownoutStep = (MaxChargeRampDownWattsPerSec + (MaxBrownoutRampDownWattsPerSec - MaxChargeRampDownWattsPerSec) * severity) * dt;
+            return Math.Max(0f, cur - brownoutStep);
+        }
+
+        /// <summary>
+        /// Smooth in-line wireless load assist for single-wire (power_in) hubs:
+        /// gently offloads wireless demand onto the XE Energy Matrix when main grid sags below 0.90V,
+        /// holds steady in [0.90V, 0.97V], and gently hands load back to the reactor above 0.97V.
+        /// </summary>
+        public static float ComputeSmoothWirelessAssistWatts(
+            float currentAssistWatts,
+            float gridVoltage,
+            float wirelessDemandWatts,
+            float maxDischargeWatts,
+            bool canDrawFromPool,
+            float tickSeconds = 1f / 60f)
+        {
+            float dt = Math.Clamp(tickSeconds, 0.001f, 0.25f);
+            float cur = Math.Max(0f, currentAssistWatts);
+            float maxAllowed = canDrawFromPool
+                ? Math.Min(Math.Max(0f, wirelessDemandWatts), Math.Max(0f, maxDischargeWatts))
+                : 0f;
+
+            if (!canDrawFromPool || maxAllowed <= 0.5f)
+            {
+                // Pool empty or XeOnly: cannot assist anymore
                 return 0f;
             }
 
-            float cur = Math.Clamp(currentChargeWatts, 0f, capW);
-
-            // Immediate surplus absorption when raw power clearly exceeds raw load
-            if (rawPowerWatts > Math.Max(1f, rawLoadWatts) * SurplusChargeRatio)
+            if (cur > maxAllowed)
             {
-                float surplus = Math.Min(capW, Math.Max(0f, rawPowerWatts - rawLoadWatts));
-                return Math.Max(cur, surplus);
+                cur = maxAllowed;
             }
 
-            // Severe sag abort: yield immediately so PeakShave/FullEmergency can discharge on next tick
-            if (gridVoltage < 0.88f)
+            if (gridVoltage < 0.90f)
             {
-                return 0f;
+                float stepUp = MaxWirelessAssistRampUpWattsPerSec * dt;
+                return Math.Min(maxAllowed, cur + stepUp);
             }
 
-            // Mild sag backoff: ramp down fast to preserve reactor headroom
-            if (gridVoltage < 0.94f)
-            {
-                float stepDown = Math.Max(40f, capW * 0.08f);
-                return Math.Max(0f, cur - stepDown);
-            }
-
-            // Steady hold deadband: lock onto exact reactor/outpost headroom without oscillation
-            if (gridVoltage < 0.99f)
+            if (gridVoltage < 0.97f)
             {
                 return cur;
             }
 
-            // Healthy steady grid / docked outpost (>= 0.99V): ramp up smoothly toward capW
-            float stepUp = Math.Max(15f, capW * 0.02f);
-            return Math.Min(capW, cur + stepUp);
+            float stepDown = MaxWirelessAssistRampDownWattsPerSec * dt;
+            float next = Math.Max(0f, cur - stepDown);
+            return next < 1f ? 0f : next;
         }
 
         public static float UpdateEma(float current, float sample, float deltaTimeSeconds, float tauSeconds, bool seeded)
@@ -257,6 +407,7 @@ namespace XenoEnergistics.Power
                 SubmarineId = submarineId,
                 StoredWMin = pool.TotalStoredWMin,
                 CapacityWMin = pool.TotalCapacityWMin,
+                MaxChargeWatts = pool.MaxChargeWatts,
                 MaxTransferWatts = pool.MaxTransferWatts,
                 NetFlowWatts = pool.LastNetFlowWatts,
                 EmaNetFlowWatts = pool.EmaSeeded ? pool.EmaNetFlowWatts : pool.LastNetFlowWatts,
@@ -421,7 +572,7 @@ namespace XenoEnergistics.Power
                     {
                         mode = comp.HubMode;
                         reserveRatio = Math.Clamp(comp.ReserveRatio, 0f, 0.80f);
-                        chargeRateLimitRatio = Math.Clamp(comp.ChargeRateLimitRatio, 0.10f, 1.0f);
+                        chargeRateLimitRatio = Math.Clamp(comp.ChargeRateLimitRatio, 0.0f, 1.0f);
                         return;
                     }
                 }
@@ -459,12 +610,6 @@ namespace XenoEnergistics.Power
                 var driveComp = driveItem.GetComponent<XeDriveComponent>();
                 if (driveComp == null) { continue; }
 
-                var grid = XeServices.Network?.GetGridForEntity(driveItem.ID);
-                if (grid != null && !grid.IsOnline)
-                {
-                    // Allow energy pool to discharge even if grid is in emergency/UPS, but skip damaged drives
-                }
-
                 var energyCells = driveComp.GetPluggedEnergyCellItems();
                 if (energyCells.Count == 0) { continue; }
 
@@ -482,7 +627,8 @@ namespace XenoEnergistics.Power
                     pool.Cells.Add(cellComp);
                     pool.TotalCapacityWMin += Math.Max(0f, cellComp.CapacityWMin);
                     pool.TotalStoredWMin += cellComp.StoredWMin;
-                    pool.MaxTransferWatts += Math.Max(0f, cellComp.MaxTransferWatts);
+                    pool.MaxChargeWatts += cellComp.EffectiveMaxChargeWatts;
+                    pool.MaxTransferWatts += cellComp.EffectiveMaxDischargeWatts;
                 }
             }
         }

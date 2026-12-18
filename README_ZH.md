@@ -8,11 +8,11 @@
 
 ## 架构与设计原则
 
-- **零原版 `<Override>` 覆写（`0` 个 Override）**：`Content/Items/XeItems.xml` 内全部 `20` 种物品（配套潜艇原版风格专属贴图集 `Content/Items/XeSprites.png`）均为纯增量定义，绝不覆盖原版预设、潜艇存档或第三方模组。
+- **零原版 `<Override>` 覆写（`0` 个 Override）**：`Content/Items/XeItems.xml` 内全部 `22` 种物品（配套潜艇原版风格专属贴图集 `Content/Items/XeSprites.png`）均为纯增量定义，绝不覆盖原版预设、潜艇存档或第三方模组。
 - **100% 真实原件守恒**：无论是物理接入的船柜，还是写入虚拟 ME 磁盘（`1k / 4k / 16k / 64k / Armory`）的物品，均通过内存状态序列化（`XeVaultSerializer`，内存级 GZip + Base64）无损保留耐久、品质、内含子物品及元件数据，绝不按类型凭空刷物。
 - **第三方存储模组兼容**：通过 `XeConditionStorageBridge` 原生兼容 **Item IO Framework / IO 箱**（`<ConditionStorage />`），支持直接读取、提取与存入溢流存储盒，无需把 IO 箱内物资吸干转存。
 - **单人 / 联机一致架构**：明确划分 `XenoEnergistics.Client.dll` 与 `XenoEnergistics.Server.dll`，全部联机同步走《潜渊症》原生 `IPluginGameNetwork` 并由服务端权威裁决、差量推包；`XenoEnergistics.Server.dll` 经过 TypeRef 静态审计，零 UI/图形/输入等客户端类型泄漏。
-- **完整中英双语同步**：`Content/Texts/ChineseSimplified.xml` 与 `Content/Texts/English.xml` 保持 `693` 条词条 100% 成对对齐（`KEY_DIFF = 0`）。
+- **完整中英双语同步**：`Content/Texts/ChineseSimplified.xml` 与 `Content/Texts/English.xml` 保持 `742` 条词条 100% 成对对齐（`KEY_DIFF = 0`）。
 
 ---
 
@@ -22,16 +22,16 @@
 - **主机终端合一**：`xe_terminal` 集成了网络核心控制器、交互终端、内置驱动器槽位、核心升级槽（`xe_core_module_2` / `xe_core_module_3`）、功能扩展槽（`xe_module_wireless_power` / `xe_module_wireless_ap` / `xe_module_wireless_bridge`）与 `mobilebattery` 应急备电槽，大幅精简布线与墙面占用。
 - **顶栏常驻监控**：显示网络在线状态（在线 / 未通电 / 带宽不足 / 无信号 / 应急冷启动）、存储槽位与字节条、**全页签常驻能源池电量条**（电量 %、平滑净充放 kW 与琥珀色保留底线刻度），以及一键打开 `HUD` 自由画布按钮。
 - **4 个职责分明的一级页签**：
-  1. **存储终端**：虚拟化零闪烁网格/列表视图（`XeStorageGridView`）、全拼/首字母/多音字/混拼中文检索、布尔标签表达式（`&`、`|`、`!` 与括号）+ 拖放幽灵标签选择器、右上角 `*` 置顶、拖拽/双击/双手直存、`Shift+滚轮` 单件微操提取及提取时按 `Ctrl` 冻结布局。
-  2. **自动制造**：配方检索、自动装配机与原版加工台/分解机队列联动，以及 `MaintainStock / AutoRefill / AutoDeconstruct` 自动化库存规则。
+  1. **存储终端**：虚拟化零闪烁网格/列表视图（`XeStorageGridView`）、全拼/首字母/多音字/混拼中文检索、布尔标签表达式（`&`、`|`、`!` 与括号）+ 拖放幽灵标签选择器、武器/工具/容器装填分格与原版风格底部余量条（悬停 `[Shift]` 展开真图标明细）、物品 AI 锁定（`Ctrl+右键` / `L`，同步原版 `OrderedToBeIgnored`）、右上角 `*` 置顶、拖拽/双击/双手直存、`Shift+滚轮` 单件微操提取及提取时按 `Ctrl` 冻结布局。
+  2. **自动制造**：配方检索、微型自动装配机 / 医疗装配机 / 自动分解机与原版加工台/分解机队列联动，以及 `MaintainStock / AutoRefill / AutoDeconstruct` 自动化库存规则。
   3. **磁盘与储物柜**：支持「**一键接入容器 / 全部断开**」（自动扫描当前潜艇与对接艇上的储物柜与 IO 箱，跳过防拿取与炮塔供弹柜）、差量无闪烁刷新与**服务端同步容器实时内容**（含 IO 溢流盒与潜水服/工具箱等嵌套物品明细）、优先级、访问模式（可读写 / 仅读取 / 仅写入）、柜体角色（常规存储 / 缓冲回收 / 补给输出）、分类快捷标签片、配额补货、空罐回收、缺料自动制造、自动分区、全船吸入磁盘、交互式**全船空间雷达微缩图**与按住定位镜头平移，以及无线网桥频道配置。
   4. **能源与核心**：独立的电力与核心控制驾驶舱（详见下文）。
 - **AI 船员兼容**：船上 AI 机器人可通过 `XeAiRequisitionBridge` 自动从 ME 磁盘与无线终端检索并领取所需工具、弹药或医疗物资。
 
 ### 2. 双向能源矩阵、UPS 备电与防死锁机制
 - **异星能量磁盘（`xe_energy_cell_1` / `xe_energy_cell_2`）**：插入 `xe_terminal` 内置槽或任意 `xe_drive` 即可在同潜艇内 O(1) 聚合成全船 XE 能源池（`XeEnergyPoolService`）。
-- **核心模块升级与双向并网（`power_in` / `power_out`）**：基础主机搭配 `xe_core_module_2 / xe_core_module_3` 可将网络带宽扩展至 `16 / 32 / 64` 通道、全船无线配电额度扩展至 `3 kW / 8 kW / 18 kW`。**仅接 `power_in`** 时只向主网取电/给能量盘充电，断电时自动维持 XE 自身与已纳管无线设备但不向电线反供电；若需向潜艇物理电网削峰填谷或停电反供电，需**同时将 `power_in` + `power_out` 接到主干接线盒**（或**仅单线接 `power_out`** 启用单线双向并网）——主网富余超过 `1.05x` 负载自动吸能充电，低于 `0.98x` 自动反供电（带防震荡迟滞死区与 5 秒 EMA 流量平滑）。
-- **精细调控与可视化权限**：支持 `仅 XE / 削峰填谷 / 全力备电` 三模式切换，可调 `保留比例（0%–80%）` 与 `充电限流倍率（10%–100%）`，并可在面板中按原版职业或当前在舰船员（`char:<Name>`）可视化点选管理/制造权限。
+- **核心模块升级与单口双向并网（`power`，限 1 根线）**：基础主机搭配 `xe_core_module_2 / xe_core_module_3` 可将网络带宽扩展至 `16 / 32 / 64` 通道、全船无线配电额度扩展至 `3 kW / 8 kW / 18 kW`。只需**一根电线**将主机单口 `power` 接到主干接线盒（限 1 根线，不担当接线盒分线职责）：主机同线并发承担取电/无线配电/平滑充电与 Battery 优先级反向放电，绝不偷吸船载蓄电池或造成主网甩负荷过载。
+- **终端策略调控与三级可视化权限**：所有电力输入/输出策略均在终端内一键管理——支持 `仅 XE / 削峰填谷 / 全力备电` 三模式切换、一键**暂停/恢复电网充电**、可调 `保留比例（0%–80%）` 与 `充电限流倍率（0%–100%）`，并可在面板中按职业（兼容 Mod 新增职业）或当前在舰船员（`char:<Name>`）可视化点选**存取 / 管理 / 制造**三级权限，严格隔离乘客、囚犯、被铐/失能角色与非己方阵营。
 - **UPS 备电、顺次复电与应急冷启动**：
   - 主机内置 `mobilebattery` 应急电池槽，停电时自动切换 UPS 维持核心终端与存储在线（复电后缓慢回充）。
   - 可调 `复电重设备延迟（RestartDelaySeconds 0–30s）`：恢复供电时终端/驱动器 0 秒上线，自动装配机等重负载错峰延迟复电。
@@ -135,7 +135,7 @@ cd XenoEnergistics
 # 方式 B：克隆在其他目录时，显式指定游戏根目录
 ./build.ps1 -BarotraumaDir "D:\SteamLibrary\steamapps\common\Barotrauma"
 ```
-构建将输出 `bin/Client/XenoEnergistics.Client.dll`、`bin/Server/XenoEnergistics.Server.dll` 并执行 `XenoEnergistics.Tests` 全部 `132` 项单元测试。完成后在《潜渊症》模组列表启用 **XenoEnergistics** 即可。
+构建将输出 `bin/Client/XenoEnergistics.Client.dll`、`bin/Server/XenoEnergistics.Server.dll` 并执行 `XenoEnergistics.Tests` 全部 `161` 项单元测试。完成后在《潜渊症》模组列表启用 **XenoEnergistics** 即可。
 
 ---
 

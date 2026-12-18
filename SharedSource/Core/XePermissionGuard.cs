@@ -18,6 +18,80 @@ namespace XenoEnergistics.Core
     {
         public const string CharacterTokenPrefix = "char:";
 
+        /// <summary>
+        /// Pure evaluator for whether a character's physical and mission state allows operating XE terminals.
+        /// Explicitly blocks dead, unconscious, incapacitated, handcuffed/hand-locked, prisoners, and escorted passengers.
+        /// </summary>
+        public static bool IsCharacterInteractionEligible(
+            bool isRemoved,
+            bool isDead,
+            bool isUnconscious,
+            bool isIncapacitated,
+            bool isHandcuffed,
+            bool lockHands,
+            bool canInteract,
+            bool isPrisoner,
+            bool isEscorted)
+        {
+            if (isRemoved || isDead || isUnconscious || isIncapacitated)
+            {
+                return false;
+            }
+            if (isHandcuffed || lockHands || !canInteract)
+            {
+                return false;
+            }
+            if (isPrisoner || isEscorted)
+            {
+                return false;
+            }
+            return true;
+        }
+
+        public static bool IsCharacterInteractionEligible(Character? actor)
+        {
+            if (actor == null) { return false; }
+            return IsCharacterInteractionEligible(
+                isRemoved: actor.Removed,
+                isDead: actor.IsDead,
+                isUnconscious: actor.IsUnconscious,
+                isIncapacitated: actor.IsIncapacitated,
+                isHandcuffed: actor.IsHandcuffed,
+                lockHands: actor.LockHands,
+                canInteract: actor.CanInteract,
+                isPrisoner: actor.IsPrisoner,
+                isEscorted: actor.IsEscorted);
+        }
+
+        /// <summary>
+        /// Strict team match for operating submarine XE storage/logistics terminals.
+        /// Unlike vanilla Character.IsOnFriendlyTeam (which treats FriendlyNPC as friendly to Team1),
+        /// this strictly rejects FriendlyNPC outpost dwellers, passengers, prisoners, and enemy teams
+        /// from interacting with a player submarine's XE network.
+        /// </summary>
+        public static bool IsSameTeamForSubmarineAccess(
+            CharacterTeamType actorTeam,
+            CharacterTeamType subTeam,
+            bool subIsOutpost)
+        {
+            if (subIsOutpost && subTeam != actorTeam)
+            {
+                return false;
+            }
+            if (subTeam != CharacterTeamType.None && actorTeam != subTeam)
+            {
+                return false;
+            }
+            return true;
+        }
+
+        public static bool IsSameTeamForSubmarineAccess(Character? actor, Submarine? sub)
+        {
+            if (actor == null) { return false; }
+            if (sub == null) { return true; }
+            return IsSameTeamForSubmarineAccess(actor.TeamID, sub.TeamID, sub.Info?.IsOutpost ?? false);
+        }
+
         public static string FormatCharacterToken(string? name)
         {
             if (string.IsNullOrWhiteSpace(name)) { return string.Empty; }

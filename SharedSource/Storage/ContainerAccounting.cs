@@ -11,13 +11,32 @@ namespace XenoEnergistics.Storage
         public float ConditionPercentage { get; }
         public int MaxStackSize { get; }
         public int Count { get; }
+        public Identifier VariantItemId { get; }
+        public int AmmoCount { get; }
+        public int AmmoCapacity { get; }
+        public float AmmoFillPct { get; }
+        public string PayloadSummary { get; }
 
-        public ItemSnapshot(XeItemKey key, float conditionPercentage, int maxStackSize, int count = 1)
+        public ItemSnapshot(
+            XeItemKey key,
+            float conditionPercentage,
+            int maxStackSize,
+            int count = 1,
+            Identifier variantItemId = default,
+            int ammoCount = -1,
+            int ammoCapacity = 0,
+            float ammoFillPct = -1f,
+            string? payloadSummary = null)
         {
             Key = key;
             ConditionPercentage = conditionPercentage;
             MaxStackSize = Math.Max(1, maxStackSize);
             Count = Math.Max(1, count);
+            VariantItemId = variantItemId;
+            AmmoCount = ammoCount;
+            AmmoCapacity = ammoCapacity;
+            AmmoFillPct = ammoFillPct;
+            PayloadSummary = payloadSummary ?? string.Empty;
         }
 
         public bool IsUsable => ConditionPercentage >= ContainerAccounting.DegradedConditionThreshold;
@@ -82,6 +101,12 @@ namespace XenoEnergistics.Storage
             public int Usable;
             public int Degraded;
             public int MaxStackSize;
+            public Identifier VariantItemId;
+            public int AmmoCount;
+            public int AmmoCapacity;
+            public float AmmoFillPct;
+            public string? PayloadSummary;
+            public bool HasTelemetry;
         }
 
         private sealed class ContainerState
@@ -154,6 +179,20 @@ namespace XenoEnergistics.Storage
                 {
                     contrib.MaxStackSize = item.MaxStackSize;
                 }
+                if (item.AmmoCapacity > 0 || item.AmmoFillPct >= 0f || !item.VariantItemId.IsEmpty || !string.IsNullOrEmpty(item.PayloadSummary))
+                {
+                    if (!contrib.HasTelemetry ||
+                        item.AmmoFillPct > contrib.AmmoFillPct ||
+                        (MathF.Abs(item.AmmoFillPct - contrib.AmmoFillPct) < 0.001f && item.AmmoCount > contrib.AmmoCount))
+                    {
+                        contrib.HasTelemetry = true;
+                        contrib.VariantItemId = item.VariantItemId;
+                        contrib.AmmoCount = item.AmmoCount;
+                        contrib.AmmoCapacity = item.AmmoCapacity;
+                        contrib.AmmoFillPct = item.AmmoFillPct;
+                        contrib.PayloadSummary = item.PayloadSummary;
+                    }
+                }
                 existing.Counts[item.Key] = contrib;
             }
 
@@ -220,7 +259,16 @@ namespace XenoEnergistics.Storage
             var list = new List<XeAggregatedEntry>(grid.Entries.Count);
             foreach (var entry in grid.Entries.Values)
             {
-                list.Add(new XeAggregatedEntry(entry.Key, entry.UsableCount, entry.DegradedCount, entry.MaxStackSize));
+                list.Add(new XeAggregatedEntry(
+                    entry.Key,
+                    entry.UsableCount,
+                    entry.DegradedCount,
+                    entry.MaxStackSize,
+                    entry.VariantItemId,
+                    entry.AmmoCount,
+                    entry.AmmoCapacity,
+                    entry.AmmoFillPct,
+                    entry.PayloadSummary));
             }
             return list;
         }
@@ -237,7 +285,15 @@ namespace XenoEnergistics.Storage
             {
                 if (kvp.Value > sinceRevision && grid.Entries.TryGetValue(kvp.Key, out var entry))
                 {
-                    upserted.Add(new XeAggregatedEntry(entry.Key, entry.UsableCount, entry.DegradedCount, entry.MaxStackSize));
+                    upserted.Add(new XeAggregatedEntry(
+                        entry.Key,
+                        entry.UsableCount,
+                        entry.DegradedCount,
+                        entry.MaxStackSize,
+                        entry.VariantItemId,
+                        entry.AmmoCount,
+                        entry.AmmoCapacity,
+                        entry.AmmoFillPct));
                 }
             }
 
@@ -299,7 +355,16 @@ namespace XenoEnergistics.Storage
 
                 if (!grid.Entries.TryGetValue(key, out var entry))
                 {
-                    entry = new XeAggregatedEntry(key, delta.Usable, delta.Degraded, delta.MaxStackSize);
+                    entry = new XeAggregatedEntry(
+                        key,
+                        delta.Usable,
+                        delta.Degraded,
+                        delta.MaxStackSize,
+                        delta.HasTelemetry ? delta.VariantItemId : Identifier.Empty,
+                        delta.HasTelemetry ? delta.AmmoCount : -1,
+                        delta.HasTelemetry ? delta.AmmoCapacity : 0,
+                        delta.HasTelemetry ? delta.AmmoFillPct : -1f,
+                        delta.HasTelemetry ? delta.PayloadSummary : string.Empty);
                     grid.Entries[key] = entry;
                 }
                 else
@@ -309,6 +374,19 @@ namespace XenoEnergistics.Storage
                     if (delta.MaxStackSize > entry.MaxStackSize)
                     {
                         entry.MaxStackSize = delta.MaxStackSize;
+                    }
+                    if (delta.HasTelemetry)
+                    {
+                        if (!entry.HasAmmoTelemetry ||
+                            delta.AmmoFillPct > entry.AmmoFillPct ||
+                            (MathF.Abs(delta.AmmoFillPct - entry.AmmoFillPct) < 0.001f && delta.AmmoCount > entry.AmmoCount))
+                        {
+                            entry.VariantItemId = delta.VariantItemId;
+                            entry.AmmoCount = delta.AmmoCount;
+                            entry.AmmoCapacity = delta.AmmoCapacity;
+                            entry.AmmoFillPct = delta.AmmoFillPct;
+                            entry.PayloadSummary = delta.PayloadSummary ?? string.Empty;
+                        }
                     }
                 }
 
@@ -357,11 +435,51 @@ namespace XenoEnergistics.Storage
                 }
                 else
                 {
+                    if (key.HasVariant && delta.HasTelemetry)
+                    {
+                        RefreshVariantTelemetryForKey(state.GridId, state.ContainerId, key, entry);
+                    }
                     grid.KeyRevisions[key] = grid.Revision;
                 }
             }
 
             PruneOldRemovals(grid);
+        }
+
+        private void RefreshVariantTelemetryForKey(ushort gridId, ushort excludedContainerId, XeItemKey key, XeAggregatedEntry entry)
+        {
+            bool found = false;
+            Identifier bestId = Identifier.Empty;
+            int bestCount = -1;
+            int bestCap = 0;
+            float bestFill = -1f;
+            string bestPayload = string.Empty;
+
+            foreach (var c in _containers.Values)
+            {
+                if (c.GridId != gridId || c.ContainerId == excludedContainerId) { continue; }
+                if (!c.Counts.TryGetValue(key, out var contrib) || !contrib.HasTelemetry) { continue; }
+                if (!found ||
+                    contrib.AmmoFillPct > bestFill ||
+                    (MathF.Abs(contrib.AmmoFillPct - bestFill) < 0.001f && contrib.AmmoCount > bestCount))
+                {
+                    found = true;
+                    bestId = contrib.VariantItemId;
+                    bestCount = contrib.AmmoCount;
+                    bestCap = contrib.AmmoCapacity;
+                    bestFill = contrib.AmmoFillPct;
+                    bestPayload = contrib.PayloadSummary ?? string.Empty;
+                }
+            }
+
+            if (found)
+            {
+                entry.VariantItemId = bestId;
+                entry.AmmoCount = bestCount;
+                entry.AmmoCapacity = bestCap;
+                entry.AmmoFillPct = bestFill;
+                entry.PayloadSummary = bestPayload;
+            }
         }
 
         private static void PruneOldRemovals(GridState grid)

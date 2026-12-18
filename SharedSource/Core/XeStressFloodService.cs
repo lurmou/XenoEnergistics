@@ -305,13 +305,16 @@ namespace XenoEnergistics.Core
             "titaniumaluminiumalloy", "rubber", "organicfiber", "ethanol", "chlorine", "sodium"
         };
 
+        // Direct-loaded weapons & stateful equipment without async OnSpawn magazine bullet queues
+        // (vanilla smgmagazine/assaultriflemagazine enqueue rounds into Entity.Spawner on spawn, which
+        // would spill onto the floor if the parent item is absorbed into virtual storage on the same tick).
         private static readonly (string WeaponId, string? ChildId, int ChildCount)[] WeaponLoadouts =
         {
-            ("smg", "smgmagazine", 1),
             ("shotgun", "shotgunshell", 4),
             ("revolver", "revolverround", 4),
-            ("assaultrifle", "assaultriflemagazine", 1),
             ("stungun", "stungundart", 1),
+            ("harpoongun", "spear", 2),
+            ("grenadelauncher", "40mmgrenade", 2),
             ("weldingtool", "weldingfueltank", 1),
             ("plasmacutter", "oxygentank", 1),
             ("divingsuit", "oxygentank", 1),
@@ -608,7 +611,7 @@ namespace XenoEnergistics.Core
                     : CreateRandomBulkItem(sub, worldPos, _rng);
                 if (created == null) { continue; }
 
-                var key = new XeItemKey(created.Prefab.Identifier, created.Quality);
+                var key = XenoEnergistics.Storage.XeItemVariantHelper.BuildItemKey(created, out _);
                 long t0 = Stopwatch.GetTimestamp();
                 bool ok = storage.TryDepositMachineOutput(_targetGridId, created, out _);
                 double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
@@ -787,7 +790,7 @@ namespace XenoEnergistics.Core
             {
                 var item = CreateRandomWeaponItem(sub, pos, rng, out int expectedSubs);
                 if (item == null) { continue; }
-                var key = new XeItemKey(item.Prefab.Identifier, item.Quality);
+                var key = XenoEnergistics.Storage.XeItemVariantHelper.BuildItemKey(item, out _);
 
                 long t0 = Stopwatch.GetTimestamp();
                 bool ok = storage.TryDepositMachineOutput(grid.GridId, item, out _);
@@ -996,19 +999,17 @@ namespace XenoEnergistics.Core
         private static void DisposeTempItemCleanly(Item item, bool wasNetworked)
         {
             if (item == null || item.Removed) { return; }
-            if (item.OwnInventory != null)
+            var subItems = new List<Item>();
+            XenoEnergistics.Storage.XeVaultSerializer.CollectSubItemsPostOrder(item, subItems);
+            for (int i = 0; i < subItems.Count; i++)
             {
-                var children = new List<Item>();
-                foreach (var c in item.OwnInventory.AllItems)
-                {
-                    if (c != null && !c.Removed) { children.Add(c); }
-                }
-                for (int i = 0; i < children.Count; i++)
-                {
-                    if (wasNetworked && Entity.Spawner != null) { Entity.Spawner.AddItemToRemoveQueue(children[i]); }
-                    else { children[i].Remove(); }
-                }
+                var sub = subItems[i];
+                if (sub == null || sub.Removed) { continue; }
+                sub.ParentInventory?.RemoveItem(sub);
+                if (wasNetworked && Entity.Spawner != null) { Entity.Spawner.AddItemToRemoveQueue(sub); }
+                else { sub.Remove(); }
             }
+            item.ParentInventory?.RemoveItem(item);
             if (wasNetworked && Entity.Spawner != null) { Entity.Spawner.AddItemToRemoveQueue(item); }
             else { item.Remove(); }
         }

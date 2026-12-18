@@ -72,7 +72,15 @@ namespace XenoEnergistics.Core
     {
         AutoAssembler = 0,
         VanillaFabricator = 1,
-        VanillaDeconstructor = 2
+        VanillaDeconstructor = 2,
+        AutoDeconstructor = 3
+    }
+
+    public enum XeCancelJobAction
+    {
+        CancelOne = 0,
+        CancelAll = 1,
+        EjectOutput = 2
     }
 
     public enum XeAutoRuleKind
@@ -144,23 +152,33 @@ namespace XenoEnergistics.Core
         [NetworkSerialize]
         public int Quality;
 
-        public XeItemKey(Identifier identifier, int quality = 0)
+        [NetworkSerialize]
+        public string VariantKey;
+
+        public string NormalizedVariantKey => VariantKey ?? string.Empty;
+        public bool HasVariant => !string.IsNullOrEmpty(VariantKey);
+
+        public XeItemKey(Identifier identifier, int quality = 0, string? variantKey = null)
         {
             Identifier = identifier;
             Quality = quality;
+            VariantKey = string.IsNullOrEmpty(variantKey) ? string.Empty : variantKey;
         }
 
-        public bool Equals(XeItemKey other) => Identifier == other.Identifier && Quality == other.Quality;
+        public bool Equals(XeItemKey other) =>
+            Identifier == other.Identifier &&
+            Quality == other.Quality &&
+            string.Equals(NormalizedVariantKey, other.NormalizedVariantKey, StringComparison.Ordinal);
 
         public override bool Equals(object? obj) => obj is XeItemKey other && Equals(other);
 
-        public override int GetHashCode() => HashCode.Combine(Identifier, Quality);
+        public override int GetHashCode() => HashCode.Combine(Identifier, Quality, NormalizedVariantKey);
 
         public static bool operator ==(XeItemKey left, XeItemKey right) => left.Equals(right);
 
         public static bool operator !=(XeItemKey left, XeItemKey right) => !left.Equals(right);
 
-        public override string ToString() => $"{Identifier} (Q{Quality})";
+        public override string ToString() => HasVariant ? $"{Identifier} (Q{Quality}, {VariantKey})" : $"{Identifier} (Q{Quality})";
     }
 
     public sealed class XeAggregatedEntry
@@ -169,15 +187,38 @@ namespace XenoEnergistics.Core
         public int UsableCount { get; set; }
         public int DegradedCount { get; set; }
         public int MaxStackSize { get; set; }
+        public Identifier VariantItemId { get; set; }
+        public int AmmoCount { get; set; }
+        public int AmmoCapacity { get; set; }
+        public float AmmoFillPct { get; set; }
+        public string PayloadSummary { get; set; }
+        public bool IsAiLocked { get; set; }
 
         public int TotalCount => UsableCount + DegradedCount;
+        public bool HasAmmoTelemetry => AmmoCapacity > 0 || AmmoFillPct >= 0f;
 
-        public XeAggregatedEntry(XeItemKey key, int usableCount = 0, int degradedCount = 0, int maxStackSize = 1)
+        public XeAggregatedEntry(
+            XeItemKey key,
+            int usableCount = 0,
+            int degradedCount = 0,
+            int maxStackSize = 1,
+            Identifier variantItemId = default,
+            int ammoCount = -1,
+            int ammoCapacity = 0,
+            float ammoFillPct = -1f,
+            string? payloadSummary = null,
+            bool isAiLocked = false)
         {
             Key = key;
             UsableCount = usableCount;
             DegradedCount = degradedCount;
             MaxStackSize = Math.Max(1, maxStackSize);
+            VariantItemId = variantItemId;
+            AmmoCount = ammoCount;
+            AmmoCapacity = ammoCapacity;
+            AmmoFillPct = ammoFillPct;
+            PayloadSummary = payloadSummary ?? string.Empty;
+            IsAiLocked = isAiLocked;
         }
     }
 
@@ -229,6 +270,7 @@ namespace XenoEnergistics.Core
 
     public sealed class XeControllerConfig
     {
+        public string StorageIdTags { get; set; } = string.Empty;
         public string AdminIdTags { get; set; } = string.Empty;
         public string CraftIdTags { get; set; } = string.Empty;
         public float RestartDelaySeconds { get; set; } = 5f;
@@ -237,6 +279,7 @@ namespace XenoEnergistics.Core
         {
             return new XeControllerConfig
             {
+                StorageIdTags = StorageIdTags ?? string.Empty,
                 AdminIdTags = AdminIdTags ?? string.Empty,
                 CraftIdTags = CraftIdTags ?? string.Empty,
                 RestartDelaySeconds = Math.Clamp(RestartDelaySeconds, 0f, 30f)
@@ -266,6 +309,7 @@ namespace XenoEnergistics.Core
         public IReadOnlyList<ushort> OnlineWirelessBridgeIds { get; set; } = Array.Empty<ushort>();
         public IReadOnlyList<ushort> OnlinePowerHubIds { get; set; } = Array.Empty<ushort>();
         public IReadOnlyList<ushort> LinkedContainerIds { get; set; } = Array.Empty<ushort>();
+        public string StorageIdTags { get; set; } = string.Empty;
         public string AdminIdTags { get; set; } = string.Empty;
         public string CraftIdTags { get; set; } = string.Empty;
         public bool IsDebugGrid { get; set; }
@@ -343,6 +387,7 @@ namespace XenoEnergistics.Core
         float GetWirelessPowerVoltage(ushort entityId);
         IReadOnlyList<XeGridSnapshot> GetAllGrids();
 
+        bool HasStoragePermission(Character? actor, ushort gridId);
         bool HasAdminPermission(Character? actor, ushort gridId);
         bool HasCraftPermission(Character? actor, ushort gridId);
         XeCommandResult ExecuteUpdateControllerConfig(Character? actor, ushort controllerId, XeControllerConfig config);
@@ -377,6 +422,7 @@ namespace XenoEnergistics.Core
         event Action<ushort, XeBusConfig, IReadOnlyList<ushort>>? OnBusConfigSynced;
 
         void OnItemRemoved(Item item);
+        void OnDriveBayInventoryChanged(ushort driveId);
         void FlushTick(float deltaTime);
 
         IReadOnlyList<XeAggregatedEntry> GetAggregatedEntries(ushort gridId);
@@ -391,6 +437,8 @@ namespace XenoEnergistics.Core
         XeCommandResult ExecuteSortContainers(Character? actor, ushort terminalId);
         XeCommandResult ExecuteImportCabinetsToDrives(Character? actor, ushort terminalId);
         XeCommandResult ExecuteUnpackContainers(Character? actor, ushort terminalId, IReadOnlyList<ushort> containerItemIds);
+        XeCommandResult ExecuteToggleAiLock(Character? actor, ushort terminalId, XeItemKey key);
+        bool IsKeyAiLocked(ushort gridId, XeItemKey key);
         int VacuumContainerIntoGrid(ushort gridId, Item sourceContainer, Character? actor, out int remainingCount, out XeResultCode lastFailCode);
         XeCommandResult ExecuteUpdateBusConfig(Character? actor, ushort busId, XeBusConfig config);
         XeCommandResult ExecuteAutoZoneBus(Character? actor, ushort busId);
@@ -447,6 +495,8 @@ namespace XenoEnergistics.Core
             out int pendingVirtualSpawns,
             Func<bool>? isStillValid = null);
         bool TryDepositMachineOutput(ushort gridId, Item item, out XeResultCode failCode);
+        bool CanGridPotentiallyStoreItem(ushort gridId, Item item);
+        bool CanGridPotentiallyStorePrefab(ushort gridId, ItemPrefab prefab);
         bool TryExtractOneForBenchmark(
             ushort gridId,
             XeItemKey key,
@@ -469,6 +519,8 @@ namespace XenoEnergistics.Core
         XeCommandResult ExecuteCraftOrder(Character? actor, ushort terminalId, uint recipeHash, Identifier targetId, int count, bool autoCraftSubItems);
         XeCommandResult ExecuteDeconstructOrder(Character? actor, ushort terminalId, XeItemKey key, int count);
         XeCommandResult ExecuteCancelJob(Character? actor, ushort terminalId, int jobId);
+        XeCommandResult ExecuteCancelAllJobs(Character? actor, ushort terminalId);
+        XeCommandResult ExecuteEjectJobOutput(Character? actor, ushort terminalId, int jobId);
         XeCommandResult ExecuteAutoRuleUpdate(Character? actor, XeNetAutoRuleUpdateRequest req);
         XeNetAutomationStateSync BuildAutomationState(ushort terminalId);
         IReadOnlySet<Identifier> GetGridSupportedFabricatorIds(ushort gridId);
@@ -514,7 +566,7 @@ namespace XenoEnergistics.Core
         public static Action<ushort, bool>? ClientSendAutomationStateRequest;
         public static Action<XeNetCraftOrderRequest>? ClientSendCraftOrder;
         public static Action<XeNetDeconstructOrderRequest>? ClientSendDeconstructOrder;
-        public static Action<ushort, int>? ClientSendCancelJob;
+        public static Action<ushort, int, XeCancelJobAction>? ClientSendCancelJob;
         public static Action<XeNetAutoRuleUpdateRequest>? ClientSendAutoRuleUpdate;
         public static Action<XeNetFabricatorPullRequest>? ClientSendFabricatorPull;
         public static Action<XeNetDisplayConfigUpdate>? ClientSendDisplayConfigUpdate;
@@ -779,7 +831,39 @@ namespace XenoEnergistics.Core
             }
             else
             {
-                ClientSendCancelJob?.Invoke(terminalId, jobId);
+                ClientSendCancelJob?.Invoke(terminalId, jobId, XeCancelJobAction.CancelOne);
+            }
+        }
+
+        public static void RequestCancelAllJobs(ushort terminalId, Character? actor = null)
+        {
+            if (terminalId == 0) { return; }
+            if (Authority.IsServerAuthority)
+            {
+                if (XeServices.Automation == null) { return; }
+                var res = XeServices.Automation.ExecuteCancelAllJobs(actor, terminalId);
+                NotifyFeedback(terminalId, res);
+                NotifyAutomationState(XeServices.Automation.BuildAutomationState(terminalId));
+            }
+            else
+            {
+                ClientSendCancelJob?.Invoke(terminalId, 0, XeCancelJobAction.CancelAll);
+            }
+        }
+
+        public static void RequestEjectJobOutput(ushort terminalId, int jobId, Character? actor = null)
+        {
+            if (terminalId == 0) { return; }
+            if (Authority.IsServerAuthority)
+            {
+                if (XeServices.Automation == null) { return; }
+                var res = XeServices.Automation.ExecuteEjectJobOutput(actor, terminalId, jobId);
+                NotifyFeedback(terminalId, res);
+                NotifyAutomationState(XeServices.Automation.BuildAutomationState(terminalId));
+            }
+            else
+            {
+                ClientSendCancelJob?.Invoke(terminalId, jobId, XeCancelJobAction.EjectOutput);
             }
         }
 
@@ -848,7 +932,32 @@ namespace XenoEnergistics.Core
                     ActionType = XeTerminalActionType.Extract,
                     ItemIdentifier = key.Identifier,
                     Quality = key.Quality,
+                    VariantKey = key.NormalizedVariantKey,
                     Count = count,
+                    ItemIds = Array.Empty<ushort>()
+                });
+            }
+        }
+
+        public static void RequestToggleAiLock(ushort terminalId, XeItemKey key, Character? actor = null)
+        {
+            if (terminalId == 0 || key.Identifier.IsEmpty) { return; }
+            if (Authority.IsServerAuthority)
+            {
+                if (XeServices.Storage == null) { return; }
+                var res = XeServices.Storage.ExecuteToggleAiLock(actor, terminalId, key);
+                NotifyFeedback(terminalId, res);
+            }
+            else
+            {
+                ClientSendTerminalAction?.Invoke(new XeNetTerminalAction
+                {
+                    TerminalId = terminalId,
+                    ActionType = XeTerminalActionType.ToggleAiLock,
+                    ItemIdentifier = key.Identifier,
+                    Quality = key.Quality,
+                    VariantKey = key.NormalizedVariantKey,
+                    Count = 0,
                     ItemIds = Array.Empty<ushort>()
                 });
             }
@@ -1071,6 +1180,7 @@ namespace XenoEnergistics.Core
                     HasWirelessApModule = ctrlComp.HasWirelessApModule,
                     HasWirelessBridgeModule = ctrlComp.HasWirelessBridgeModule,
                     BridgeChannel = ctrlComp.BridgeChannel,
+                    StorageIdTags = ctrlComp.StorageIdTags ?? string.Empty,
                     AdminIdTags = ctrlComp.AdminIdTags ?? string.Empty,
                     CraftIdTags = ctrlComp.CraftIdTags ?? string.Empty,
                     RestartDelaySeconds = ctrlComp.RestartDelaySeconds
@@ -1240,6 +1350,7 @@ namespace XenoEnergistics.Core
                 ClientSendControllerConfigUpdate?.Invoke(new XeNetControllerConfigUpdate
                 {
                     ControllerId = controllerId,
+                    StorageIdTags = config.StorageIdTags ?? string.Empty,
                     AdminIdTags = config.AdminIdTags ?? string.Empty,
                     CraftIdTags = config.CraftIdTags ?? string.Empty,
                     RestartDelaySeconds = Math.Clamp(config.RestartDelaySeconds, 0f, 30f),

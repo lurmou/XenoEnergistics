@@ -61,7 +61,8 @@ namespace XenoEnergistics.Protocol
         DepositItems = 3,
         SortContainers = 4,
         ImportCabinetsToDrives = 5,
-        UnpackContainers = 6
+        UnpackContainers = 6,
+        ToggleAiLock = 7
     }
 
     [NetworkSerialize]
@@ -88,6 +89,9 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public int Quality;
+
+        [NetworkSerialize]
+        public string VariantKey;
 
         [NetworkSerialize]
         public int Count;
@@ -163,6 +167,9 @@ namespace XenoEnergistics.Protocol
         public int Quality;
 
         [NetworkSerialize]
+        public string VariantKey;
+
+        [NetworkSerialize]
         public int UsableCount;
 
         [NetworkSerialize]
@@ -170,6 +177,24 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public int MaxStackSize;
+
+        [NetworkSerialize]
+        public Identifier VariantItemId;
+
+        [NetworkSerialize]
+        public int AmmoCount;
+
+        [NetworkSerialize]
+        public int AmmoCapacity;
+
+        [NetworkSerialize]
+        public float AmmoFillPct;
+
+        [NetworkSerialize]
+        public string PayloadSummary;
+
+        [NetworkSerialize]
+        public bool IsAiLocked;
     }
 
     [NetworkSerialize]
@@ -352,6 +377,9 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public int Quality;
+
+        [NetworkSerialize]
+        public string VariantKey;
     }
 
     public static class XeNetBusItemFlags
@@ -518,6 +546,9 @@ namespace XenoEnergistics.Protocol
         public int BridgeChannel;
 
         [NetworkSerialize]
+        public string StorageIdTags;
+
+        [NetworkSerialize]
         public string AdminIdTags;
 
         [NetworkSerialize]
@@ -532,6 +563,9 @@ namespace XenoEnergistics.Protocol
     {
         [NetworkSerialize]
         public ushort ControllerId;
+
+        [NetworkSerialize]
+        public string StorageIdTags;
 
         [NetworkSerialize]
         public string AdminIdTags;
@@ -678,6 +712,9 @@ namespace XenoEnergistics.Protocol
         public int Quality;
 
         [NetworkSerialize]
+        public string VariantKey;
+
+        [NetworkSerialize]
         public int Count;
     }
 
@@ -689,6 +726,9 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public int JobId;
+
+        [NetworkSerialize]
+        public XeCancelJobAction Action;
     }
 
     [NetworkSerialize]
@@ -760,6 +800,15 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public string StatusKey;
+
+        [NetworkSerialize]
+        public int OrderGroupId;
+
+        [NetworkSerialize]
+        public bool IsPrerequisite;
+
+        [NetworkSerialize]
+        public float EstimatedRemainingSeconds;
     }
 
     [NetworkSerialize]

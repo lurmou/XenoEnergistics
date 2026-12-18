@@ -75,11 +75,8 @@ namespace XenoEnergistics.AI
             }
 
             var actor = __instance.character;
-            if (actor == null ||
-                actor.Removed ||
-                actor.IsDead ||
-                actor.IsIncapacitated ||
-                !actor.IsOnPlayerTeam ||
+            if (!XePermissionGuard.IsCharacterInteractionEligible(actor) ||
+                !actor!.IsOnPlayerTeam ||
                 actor.Submarine == null ||
                 actor.AIController is not HumanAIController)
             {

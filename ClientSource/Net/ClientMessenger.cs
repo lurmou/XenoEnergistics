@@ -278,7 +278,8 @@ namespace XenoEnergistics.Net
             {
                 TerminalId = terminalId,
                 ItemIdentifier = key.Identifier,
-                Quality = key.Quality
+                Quality = key.Quality,
+                VariantKey = key.NormalizedVariantKey
             });
         }
 
@@ -343,7 +344,7 @@ namespace XenoEnergistics.Net
             gameNetwork?.Send(XeNetHeader.DeconstructOrderRequest, req);
         }
 
-        private static void SendCancelJob(ushort terminalId, int jobId)
+        private static void SendCancelJob(ushort terminalId, int jobId, XeCancelJobAction action)
         {
             if (!Authority.IsClientOnly)
             {
@@ -352,7 +353,8 @@ namespace XenoEnergistics.Net
             gameNetwork?.Send(XeNetHeader.CancelJobRequest, new XeNetCancelJobRequest
             {
                 TerminalId = terminalId,
-                JobId = jobId
+                JobId = jobId,
+                Action = action
             });
         }
 
@@ -612,7 +614,7 @@ namespace XenoEnergistics.Net
                 }
                 if (packet.ChargeRateLimitRatio >= 0f)
                 {
-                    hub.ChargeRateLimitRatio = Math.Clamp(packet.ChargeRateLimitRatio, 0.10f, 1.0f);
+                    hub.ChargeRateLimitRatio = Math.Clamp(packet.ChargeRateLimitRatio, 0.0f, 1.0f);
                 }
 
                 if (item.Submarine != null)

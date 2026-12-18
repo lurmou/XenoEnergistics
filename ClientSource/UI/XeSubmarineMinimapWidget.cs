@@ -554,11 +554,16 @@ namespace XenoEnergistics.UI
                 }
                 else if (PlayerInput.PrimaryMouseButtonClicked() || (pressedEntityId == b.EntityId && PlayerInput.PrimaryMouseButtonReleased()))
                 {
+                    pressedEntityId = 0;
+                    // If the user just held to pan the camera, stay in the terminal instead of closing it on release.
+                    if (XeCabinetLocatorOverlay.ConsumeSuppressedClick())
+                    {
+                        return;
+                    }
                     selectedEntityId = b.EntityId;
                     XeCabinetLocatorOverlay.Highlight(new[] { b.EntityId }, b.Label);
                     TerminalViewModel.Instance.SetFeedback(terminalId, Core.XeCommandResult.Ok(1, "xe.msg.located"));
                     OnBeaconClicked?.Invoke(b.EntityId);
-                    pressedEntityId = 0;
                 }
             }
             else

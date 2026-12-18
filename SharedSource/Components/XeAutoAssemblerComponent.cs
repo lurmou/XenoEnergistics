@@ -20,7 +20,7 @@ namespace Barotrauma.Items.Components
             get => _supportedFabricators;
             set
             {
-                string normalized = string.IsNullOrWhiteSpace(value) ? "fabricator" : value.Trim();
+                string normalized = value?.Trim() ?? string.Empty;
                 if (!string.Equals(_supportedFabricators, normalized, StringComparison.Ordinal))
                 {
                     _supportedFabricators = normalized;
@@ -28,6 +28,9 @@ namespace Barotrauma.Items.Components
                 }
             }
         }
+
+        [Serialize(false, IsPropertySaveable.No, description: "Whether this compact unit performs automated deconstruction instead of fabrication.")]
+        public bool SupportsDeconstruct { get; set; }
 
         [Serialize(1.0f, IsPropertySaveable.No, description: "Fabrication speed multiplier for XE automated crafting.")]
         public float SpeedMultiplier { get; set; } = 1.0f;
@@ -84,6 +87,30 @@ namespace Barotrauma.Items.Components
             {
                 XenoEnergistics.Network.XeNodeRegistry.Unregister(item.ID);
             }
+            // AE2 PatternProviderLogic.addDrops equivalent: if an auto-assembler is dismantled or destroyed
+            // mid-round while holding materials/outputs in its hidden WorkChamber, eject them cleanly onto the
+            // floor so nothing is ever lost. Skip during round teardown / EndRound.
+            if (Authority.IsServerAuthority &&
+                item != null &&
+                GameMain.GameSession is { IsRunning: true, RoundEnding: false } &&
+                WorkChamber?.Inventory is { } chamberInv &&
+                !chamberInv.IsEmpty())
+            {
+                chamberInv.Locked = false;
+                var stranded = new List<Item>();
+                foreach (var it in chamberInv.AllItemsMod)
+                {
+                    if (it != null && !it.Removed && !it.IsInRemoveQueue)
+                    {
+                        stranded.Add(it);
+                    }
+                }
+                for (int i = 0; i < stranded.Count; i++)
+                {
+                    stranded[i].Drop(dropper: null, createNetworkEvent: Authority.IsMultiplayerServer, setTransform: true);
+                    stranded[i].SetTransform(item.SimPosition, 0f, findNewHull: true, setPrevTransform: true, forceSubmarine: item.Submarine);
+                }
+            }
             EndJob();
             if (Authority.IsServerAuthority && item != null && !item.Removed)
             {
@@ -111,10 +138,16 @@ namespace Barotrauma.Items.Components
                 return _parsedFabricators;
             }
 
+            if (SupportsDeconstruct && string.IsNullOrWhiteSpace(_supportedFabricators))
+            {
+                _parsedFabricators = Array.Empty<Identifier>();
+                return _parsedFabricators;
+            }
+
             var tokens = _supportedFabricators.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (tokens.Length == 0)
             {
-                _parsedFabricators = new[] { new Identifier("fabricator") };
+                _parsedFabricators = SupportsDeconstruct ? Array.Empty<Identifier>() : new[] { new Identifier("fabricator") };
             }
             else
             {
@@ -126,7 +159,9 @@ namespace Barotrauma.Items.Components
                         list.Add(new Identifier(tokens[i].Trim()));
                     }
                 }
-                _parsedFabricators = list.Count > 0 ? list.ToArray() : new[] { new Identifier("fabricator") };
+                _parsedFabricators = list.Count > 0
+                    ? list.ToArray()
+                    : (SupportsDeconstruct ? Array.Empty<Identifier>() : new[] { new Identifier("fabricator") });
             }
 
             return _parsedFabricators;

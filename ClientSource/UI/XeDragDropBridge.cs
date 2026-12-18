@@ -37,7 +37,8 @@ namespace XenoEnergistics.UI
                 for (int i = 0; i < dragging.Count; i++)
                 {
                     var item = dragging[i];
-                    if (item != null && !item.Removed && item.OwnInventory is { } own && !own.IsEmpty())
+                    if (item != null && !item.Removed && item.OwnInventory is { } own && !own.IsEmpty() &&
+                        !XenoEnergistics.Storage.XeItemVariantHelper.IsHiddenSyntheticContainer(item))
                     {
                         return true;
                     }

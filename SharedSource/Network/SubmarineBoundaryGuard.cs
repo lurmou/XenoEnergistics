@@ -133,7 +133,7 @@ namespace XenoEnergistics.Network
 
         public bool CanInteract(Character? character, Item? item)
         {
-            if (character == null || character.Removed || character.IsDead || character.IsIncapacitated)
+            if (!XePermissionGuard.IsCharacterInteractionEligible(character))
             {
                 return false;
             }
@@ -152,22 +152,17 @@ namespace XenoEnergistics.Network
             }
 
             var itemSub = item.Submarine;
-            if (itemSub != null)
+            if (itemSub != null &&
+                !XePermissionGuard.IsSameTeamForSubmarineAccess(
+                    character!.TeamID,
+                    itemSub.TeamID,
+                    itemSub.Info?.IsOutpost == true))
             {
-                if (itemSub.Info?.IsOutpost == true && itemSub.TeamID != character.TeamID)
-                {
-                    return false;
-                }
-                if (itemSub.TeamID != CharacterTeamType.None &&
-                    character.TeamID != CharacterTeamType.None &&
-                    itemSub.TeamID != character.TeamID)
-                {
-                    return false;
-                }
+                return false;
             }
 
             float maxDist = Math.Max(MaxInteractionDistance, item.InteractDistance);
-            if (Vector2.DistanceSquared(character.WorldPosition, item.WorldPosition) > maxDist * maxDist)
+            if (Vector2.DistanceSquared(character!.WorldPosition, item.WorldPosition) > maxDist * maxDist)
             {
                 return false;
             }

@@ -16,6 +16,7 @@ namespace XenoEnergistics.Network
         public bool IsWirelessBridge { get; init; }
         public bool IsPowerHub { get; init; }
         public int ControllerMaxBandwidth { get; init; }
+        public string StorageIdTags { get; init; } = string.Empty;
         public string AdminIdTags { get; init; } = string.Empty;
         public string CraftIdTags { get; init; } = string.Empty;
         public bool HasPower { get; init; }
@@ -360,6 +361,7 @@ namespace XenoEnergistics.Network
             var onlineWirelessApIds = new List<ushort>();
             var onlineWirelessBridgeIds = new List<ushort>();
             var onlinePowerHubIds = new List<ushort>();
+            var storageTagList = new List<string>();
             var adminTagList = new List<string>();
             var craftTagList = new List<string>();
             int onlineNodeCount = 0;
@@ -388,6 +390,7 @@ namespace XenoEnergistics.Network
                     if (n.IsController)
                     {
                         onlineControllerIds.Add(n.EntityId);
+                        if (!string.IsNullOrWhiteSpace(n.StorageIdTags)) { storageTagList.Add(n.StorageIdTags); }
                         if (!string.IsNullOrWhiteSpace(n.AdminIdTags)) { adminTagList.Add(n.AdminIdTags); }
                         if (!string.IsNullOrWhiteSpace(n.CraftIdTags)) { craftTagList.Add(n.CraftIdTags); }
                     }
@@ -543,6 +546,7 @@ namespace XenoEnergistics.Network
                 OnlineWirelessBridgeIds = onlineWirelessBridgeIds.ToArray(),
                 OnlinePowerHubIds = onlinePowerHubIds.ToArray(),
                 LinkedContainerIds = linkedContainers.ToArray(),
+                StorageIdTags = XePermissionGuard.MergeTagCsv(storageTagList.ToArray()),
                 AdminIdTags = XePermissionGuard.MergeTagCsv(adminTagList.ToArray()),
                 CraftIdTags = XePermissionGuard.MergeTagCsv(craftTagList.ToArray()),
                 IsDebugGrid = false
@@ -623,6 +627,7 @@ namespace XenoEnergistics.Network
                 var onlineWirelessApIds = new List<ushort>();
                 var onlineWirelessBridgeIds = new List<ushort>();
                 var onlinePowerHubIds = new List<ushort>();
+                var storageTagList = new List<string>();
                 var adminTagList = new List<string>();
                 var craftTagList = new List<string>();
 
@@ -635,6 +640,7 @@ namespace XenoEnergistics.Network
                         if (controllerId == 0) { controllerId = n.EntityId; }
                         sumControllerBw += Math.Max(0, n.ControllerMaxBandwidth);
                         onlineControllerIds.Add(n.EntityId);
+                        if (!string.IsNullOrWhiteSpace(n.StorageIdTags)) { storageTagList.Add(n.StorageIdTags); }
                         if (!string.IsNullOrWhiteSpace(n.AdminIdTags)) { adminTagList.Add(n.AdminIdTags); }
                         if (!string.IsNullOrWhiteSpace(n.CraftIdTags)) { craftTagList.Add(n.CraftIdTags); }
                     }
@@ -805,6 +811,7 @@ namespace XenoEnergistics.Network
                     OnlineWirelessBridgeIds = onlineWirelessBridgeIds.ToArray(),
                     OnlinePowerHubIds = onlinePowerHubIds.ToArray(),
                     LinkedContainerIds = linkedContainers.ToArray(),
+                    StorageIdTags = XePermissionGuard.MergeTagCsv(storageTagList.ToArray()),
                     AdminIdTags = XePermissionGuard.MergeTagCsv(adminTagList.ToArray()),
                     CraftIdTags = XePermissionGuard.MergeTagCsv(craftTagList.ToArray()),
                     IsDebugGrid = true

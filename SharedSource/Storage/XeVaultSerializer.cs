@@ -180,13 +180,56 @@ namespace XenoEnergistics.Storage
             string xml = vaultNode.ToString(SaveOptions.DisableFormatting);
             string compressedB64 = CompressToBase64(xml);
             float condPct = rootItem.MaxCondition <= 0f ? 100f : Math.Clamp(rootItem.ConditionPercentage, 0f, 100f);
-            var key = new XeItemKey(rootItem.Prefab.Identifier, rootItem.Quality);
-            return new XeVaultRecord(key, condPct, subCount, compressedB64);
+            var key = XeItemVariantHelper.BuildItemKey(rootItem, out var variantInfo);
+            return new XeVaultRecord(
+                key,
+                condPct,
+                subCount,
+                compressedB64,
+                variantInfo.VariantItemId,
+                variantInfo.AmmoCount,
+                variantInfo.AmmoCapacity,
+                variantInfo.AmmoFillPct,
+                variantInfo.PayloadSummary,
+                isIgnoredByAi: rootItem.OrderedToBeIgnored);
+        }
+
+        public static bool TryInspectPayloadVariant(string? payloadBase64, Identifier rootIdentifier, out XeItemVariantInfo variantInfo)
+        {
+            return TryInspectPayloadMetadata(payloadBase64, rootIdentifier, out variantInfo, out _);
+        }
+
+        public static bool TryInspectPayloadMetadata(
+            string? payloadBase64,
+            Identifier rootIdentifier,
+            out XeItemVariantInfo variantInfo,
+            out bool isIgnoredByAi)
+        {
+            variantInfo = XeItemVariantInfo.Empty;
+            isIgnoredByAi = false;
+            if (string.IsNullOrWhiteSpace(payloadBase64)) { return false; }
+            try
+            {
+                string xml = DecompressFromBase64(payloadBase64);
+                if (string.IsNullOrWhiteSpace(xml)) { return false; }
+                var rootNode = XElement.Parse(xml, LoadOptions.None);
+                isIgnoredByAi = string.Equals(rootNode.Attribute("xe_ignored")?.Value, "1", StringComparison.Ordinal);
+                variantInfo = XeItemVariantHelper.InspectVaultXml(rootNode, rootIdentifier);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private static XElement CaptureNode(Item item, ref int subCount, bool isRoot)
         {
             var tempParent = new XElement("V");
+            if (item.OrderedToBeIgnored)
+            {
+                tempParent.SetAttributeValue("xe_ignored", "1");
+            }
             XElement savedItem = item.Save(tempParent);
 
             savedItem.Attribute("ID")?.Remove();
@@ -255,6 +298,11 @@ namespace XenoEnergistics.Storage
 #endif
             Item? restored = Item.Load(contentEl, targetSubmarine, IdRemap.DiscardId, deferPropertyEvents: isMpServer);
             if (restored == null || restored.Removed) { return null; }
+
+            if (string.Equals(vaultNode.Attribute("xe_ignored")?.Value, "1", StringComparison.Ordinal))
+            {
+                restored.OrderedToBeIgnored = true;
+            }
 
             if (targetSubmarine != null)
             {

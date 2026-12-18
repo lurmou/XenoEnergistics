@@ -21,7 +21,8 @@ namespace Barotrauma.Items.Components
     /// <summary>
     /// All-in-One XE Logistics &amp; Energy Core Host Controller:
     /// - Provides data network bandwidth capacity along xe_data wire graphs (scales with slotted Core Chip)
-    /// - Dual-pin grid tie (power_in + Battery-priority power_out) for Energy Matrix peak shaving &amp; blackout backup
+    /// - Single-port bidirectional grid tie (&lt;input name="power" maxwires="1" /&gt;, paired with sibling XePowerBusEmitterComponent)
+    ///   for Energy Matrix peak shaving, blackout backup, and terminal-controlled charge/discharge policies without acting as a junction box
     /// - Supplies wireless power to unwired XE nodes and (with Wireless Power Card) enrolled ship consumers
     /// - Hosts slotted Wireless AP &amp; Wireless Bridge expansion modules
     /// - Supports 1-slot emergency UPS battery (any mobilebattery) + staggered heavy-node recovery (0..30s)
@@ -46,9 +47,16 @@ namespace Barotrauma.Items.Components
         private float _desiredChargeWatts;
         private float _appliedChargeWatts;
         private float _appliedDischargeWatts;
+        private float _dischargeCooldownSeconds;
+        private float _internalWirelessAssistWatts;
+        private XeGridPowerBreakdown _lastGridBreakdown;
+        private bool _lastHealthyForWireless = true;
+        private bool _lastWiredForWireless;
         private int _bridgeChannel = 1;
         private string _cabinetRulesBlob = string.Empty;
         private Dictionary<ushort, XeBusConfig>? _cabinetRules;
+        private string _aiLockedKeysBlob = string.Empty;
+        private HashSet<XeItemKey>? _aiLockedKeys;
         private int _installedCoreTier = 1;
         private bool _hasWirelessPowerModule;
         private bool _hasWirelessApModule;
@@ -71,14 +79,19 @@ namespace Barotrauma.Items.Components
         [Serialize(0.15f, IsPropertySaveable.Yes, description: "Minimum charge fraction reserved on Energy Cells (PeakShave) or coupled Supercapacitor/Battery.")]
         public float ReserveRatio { get; set; } = 0.15f;
 
-        [Serialize(1.0f, IsPropertySaveable.Yes, description: "Max charge rate fraction (0.10-1.00) of Energy Cell transfer limit when charging from ship grid.")]
+        [Serialize(1.0f, IsPropertySaveable.Yes, description: "Max charge rate fraction (0.00-1.00, 0.00 = grid charging paused) of Energy Cell transfer limit when charging from ship grid.")]
         public float ChargeRateLimitRatio { get; set; } = 1.0f;
+
+        public bool AllowGridCharge => ChargeRateLimitRatio > 0.001f;
 
         [Serialize(0, IsPropertySaveable.Yes, description: "Explicitly linked PowerContainer entity ID (0 = auto-couple nearest within AutoCoupleRadius).")]
         public int LinkedPowerContainerId { get; set; }
 
         [Serialize(XePowerHubMode.PeakShave, IsPropertySaveable.Yes, description: "Energy cell dispatch mode: XeOnly (0), PeakShave (1), FullEmergency (2)."), Editable]
         public XePowerHubMode HubMode { get; set; } = XePowerHubMode.PeakShave;
+
+        [Serialize("", IsPropertySaveable.Yes, description: "Comma-separated ID card or crew permission tokens allowed to access XE terminal storage (empty = all crew)."), Editable]
+        public string StorageIdTags { get; set; } = string.Empty;
 
         [Serialize("", IsPropertySaveable.Yes, description: "Comma-separated ID card or crew permission tokens allowed to edit XE settings (empty = all crew)."), Editable]
         public string AdminIdTags { get; set; } = string.Empty;
@@ -137,6 +150,119 @@ namespace Barotrauma.Items.Components
             }
         }
 
+        [Serialize("", IsPropertySaveable.Yes, description: "Serialized item keys locked from AI bot requisition and automated crafting/deconstruction.")]
+        public string AiLockedKeysBlob
+        {
+            get => _aiLockedKeysBlob;
+            set
+            {
+                string normalized = value ?? string.Empty;
+                if (!string.Equals(_aiLockedKeysBlob, normalized, StringComparison.Ordinal))
+                {
+                    _aiLockedKeysBlob = normalized;
+                    _aiLockedKeys = null;
+                }
+            }
+        }
+
+        public static HashSet<XeItemKey> ParseAiLockedKeysBlob(string? blob)
+        {
+            var result = new HashSet<XeItemKey>();
+            if (string.IsNullOrWhiteSpace(blob)) { return result; }
+            var entries = blob.Split(';', StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < entries.Length; i++)
+            {
+                var parts = entries[i].Split('|');
+                if (parts.Length < 2) { continue; }
+                string idRaw = Uri.UnescapeDataString(parts[0]).Trim();
+                if (string.IsNullOrEmpty(idRaw)) { continue; }
+                if (!int.TryParse(parts[1], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int q))
+                {
+                    continue;
+                }
+                string variant = parts.Length >= 3 ? Uri.UnescapeDataString(parts[2]) : string.Empty;
+                result.Add(new XeItemKey(idRaw.ToIdentifier(), q, variant));
+            }
+            return result;
+        }
+
+        public static string SerializeAiLockedKeysBlob(IEnumerable<XeItemKey>? keys)
+        {
+            if (keys == null) { return string.Empty; }
+            var sorted = new List<XeItemKey>();
+            foreach (var k in keys)
+            {
+                if (!k.Identifier.IsEmpty)
+                {
+                    sorted.Add(k);
+                }
+            }
+            if (sorted.Count == 0) { return string.Empty; }
+            sorted.Sort(static (a, b) =>
+            {
+                int idCmp = string.Compare(a.Identifier.Value, b.Identifier.Value, StringComparison.Ordinal);
+                if (idCmp != 0) { return idCmp; }
+                int qCmp = a.Quality.CompareTo(b.Quality);
+                if (qCmp != 0) { return qCmp; }
+                return string.Compare(a.NormalizedVariantKey, b.NormalizedVariantKey, StringComparison.Ordinal);
+            });
+            var sb = new System.Text.StringBuilder(sorted.Count * 24);
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                if (i > 0) { sb.Append(';'); }
+                var k = sorted[i];
+                sb.Append(Uri.EscapeDataString(k.Identifier.Value))
+                  .Append('|')
+                  .Append(k.Quality.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                if (!string.IsNullOrEmpty(k.NormalizedVariantKey))
+                {
+                    sb.Append('|').Append(Uri.EscapeDataString(k.NormalizedVariantKey));
+                }
+            }
+            return sb.ToString();
+        }
+
+        private HashSet<XeItemKey> EnsureAiLockedKeys()
+        {
+            return _aiLockedKeys ??= ParseAiLockedKeysBlob(_aiLockedKeysBlob);
+        }
+
+        public bool IsKeyAiLocked(XeItemKey key)
+        {
+            if (key.Identifier.IsEmpty) { return false; }
+            return EnsureAiLockedKeys().Contains(key);
+        }
+
+        public void SetKeyAiLocked(XeItemKey key, bool locked)
+        {
+            if (key.Identifier.IsEmpty) { return; }
+            var set = EnsureAiLockedKeys();
+            bool changed = locked ? set.Add(key) : set.Remove(key);
+            if (changed)
+            {
+                _aiLockedKeysBlob = SerializeAiLockedKeysBlob(set);
+            }
+        }
+
+        public bool ToggleKeyAiLocked(XeItemKey key)
+        {
+            if (key.Identifier.IsEmpty) { return false; }
+            var set = EnsureAiLockedKeys();
+            bool nowLocked;
+            if (set.Contains(key))
+            {
+                set.Remove(key);
+                nowLocked = false;
+            }
+            else
+            {
+                set.Add(key);
+                nowLocked = true;
+            }
+            _aiLockedKeysBlob = SerializeAiLockedKeysBlob(set);
+            return nowLocked;
+        }
+
         protected override PowerPriority Priority => PowerPriority.Battery;
 
         public int EffectiveCoreTier => _installedCoreTier;
@@ -164,10 +290,10 @@ namespace Barotrauma.Items.Components
         public float DesiredChargeWatts => _desiredChargeWatts;
         public float AppliedChargeWatts => _appliedChargeWatts;
         public float AppliedDischargeWatts => _appliedDischargeWatts;
+        public float InternalWirelessAssistWatts => _internalWirelessAssistWatts;
+        public XeGridPowerBreakdown LastGridBreakdown => _lastGridBreakdown;
 
-        public override bool HasPower =>
-            base.HasPower ||
-            (!HasWiredPowerInput && HasPowerBusWire && PowerBusConn?.Grid != null && PowerBusConn.Grid.Voltage >= MinVoltage);
+        public override bool HasPower => base.HasPower;
 
         public bool IsHealthy =>
             item != null &&
@@ -177,8 +303,8 @@ namespace Barotrauma.Items.Components
 
         public bool IsSupplyingWirelessPower => IsHealthy && ActiveSource != XePowerHubSource.None;
         public bool HasWiredPowerInput => powerIn?.Wires != null && powerIn.Wires.Count > 0;
-        public Connection? PowerBusConn => powerOuts != null && powerOuts.Count > 0 ? powerOuts[0] : null;
-        public bool HasPowerBusWire => PowerBusConn?.Wires != null && PowerBusConn.Wires.Count > 0;
+        public Connection? PowerBusConn => powerIn;
+        public bool HasPowerBusWire => HasWiredPowerInput;
 
         public XeControllerComponent(Item item, ContentXElement element)
             : base(item, element)
@@ -326,6 +452,9 @@ namespace Barotrauma.Items.Components
             _desiredChargeWatts = 0f;
             _appliedChargeWatts = 0f;
             _appliedDischargeWatts = 0f;
+            _dischargeCooldownSeconds = 0f;
+            _internalWirelessAssistWatts = 0f;
+            _lastGridBreakdown = default;
             if (Authority.IsServerAuthority && item != null && !item.Removed)
             {
                 XeServices.Network?.MarkTopologyDirty(item.ID);
@@ -480,40 +609,42 @@ namespace Barotrauma.Items.Components
 
         public float GetExternalGridInputWatts()
         {
-            float rawPower = powerIn?.Grid?.Power ?? PowerBusConn?.Grid?.Power ?? 0f;
-            return Math.Max(0f, rawPower - _appliedDischargeWatts);
+            var grid = powerIn?.Grid;
+            if (grid == null)
+            {
+                return 0f;
+            }
+            if (_lastGridBreakdown.UpstreamGeneratorWatts > 0.01f || _lastGridBreakdown.VanillaBatteryOutputWatts > 0.01f)
+            {
+                return _lastGridBreakdown.UpstreamGeneratorWatts;
+            }
+            return XeGridPowerAnalyzer.AnalyzeGrid(grid).UpstreamGeneratorWatts;
         }
 
         public override float GetCurrentPowerConsumption(Connection? connection = null)
         {
             if (!IsHealthy || item?.Submarine == null)
             {
+                _desiredChargeWatts = 0f;
+                _appliedChargeWatts = 0f;
+                _appliedDischargeWatts = 0f;
                 return 0f;
-            }
-
-            if (connection == PowerBusConn)
-            {
-                var snap = XeEnergyPoolService.GetSnapshot(item.Submarine.ID);
-                if (!HasWiredPowerInput && snap.CapacityWMin > 0.01f && _desiredChargeWatts > 0.5f)
-                {
-                    _appliedChargeWatts = _desiredChargeWatts;
-                    _appliedDischargeWatts = 0f;
-                    return PowerConsumption + Math.Max(0f, WirelessLoadWatts) + _desiredChargeWatts;
-                }
-
-                if (snap.CapacityWMin > 0.01f && HubMode != XePowerHubMode.XeOnly && _desiredChargeWatts <= 0.5f)
-                {
-                    return -1f; // Register as Battery-priority power source on power_out
-                }
-
-                return HasWiredPowerInput ? 0f : PowerConsumption + Math.Max(0f, WirelessLoadWatts);
             }
 
             if (connection != powerIn || !HasWiredPowerInput)
             {
+                if (!HasWiredPowerInput)
+                {
+                    _desiredChargeWatts = 0f;
+                    _appliedChargeWatts = 0f;
+                    _appliedDischargeWatts = 0f;
+                }
                 return 0f;
             }
 
+            // On single-port <input name="power" maxwires="1" />, XeControllerComponent ALWAYS reports
+            // positive load (self + wireless + smooth charging). Reverse discharge at Battery priority
+            // is registered concurrently by sibling XePowerBusEmitterComponent on the same wire.
             currPowerConsumption = PowerConsumption + Math.Max(0f, WirelessLoadWatts);
             if (_desiredChargeWatts > 0.5f)
             {
@@ -531,43 +662,71 @@ namespace Barotrauma.Items.Components
 
         public override PowerRange MinMaxPowerOut(Connection conn, float load = 0f)
         {
-            if (!IsHealthy || conn != PowerBusConn || item?.Submarine == null || HubMode == XePowerHubMode.XeOnly || _desiredChargeWatts > 0.5f)
+            // Reverse discharge is emitted exclusively by companion XePowerBusEmitterComponent
+            // so load and Battery-priority discharge coexist cleanly on the single power wire.
+            return PowerRange.Zero;
+        }
+
+        public override float GetConnectionPowerOut(Connection conn, float power, PowerRange minMaxPower, float load)
+        {
+            return 0f;
+        }
+
+        internal bool ShouldRegisterPowerBusEmitter()
+        {
+            if (!IsHealthy || item?.Submarine == null || !HasWiredPowerInput || HubMode == XePowerHubMode.XeOnly)
             {
-                return PowerRange.Zero;
+                _appliedDischargeWatts = 0f;
+                return false;
             }
 
             var snap = XeEnergyPoolService.GetSnapshot(item.Submarine.ID);
             if (snap.CapacityWMin <= 0.01f)
             {
-                return PowerRange.Zero;
+                _appliedDischargeWatts = 0f;
+                return false;
             }
 
-            float floor = HubMode == XePowerHubMode.FullEmergency ? 0f : snap.CapacityWMin * Math.Clamp(ReserveRatio, 0f, 0.90f);
-            if (snap.StoredWMin <= floor + 0.01f)
+            return true;
+        }
+
+        internal PowerRange ComputeEmitterMinMaxPowerOut(Connection conn, float load = 0f)
+        {
+            if (!IsHealthy || conn != powerIn || !HasWiredPowerInput || item?.Submarine == null || HubMode == XePowerHubMode.XeOnly)
             {
                 return PowerRange.Zero;
             }
 
-            float maxAvailFromStored = Math.Max(0f, (snap.StoredWMin - floor) * 60f / PhysicsTickStep);
-            float maxOut = Math.Min(snap.MaxTransferWatts, maxAvailFromStored);
+            var snap = XeEnergyPoolService.GetSnapshot(item.Submarine.ID);
+            float maxOut = XeEnergyPoolService.ComputeEffectiveDischargeMaxWatts(
+                snap.StoredWMin,
+                snap.CapacityWMin,
+                ReserveRatio,
+                snap.MaxTransferWatts,
+                HubMode,
+                PhysicsTickStep);
             return maxOut > 0.5f ? new PowerRange(0f, maxOut) : PowerRange.Zero;
         }
 
-        public override float GetConnectionPowerOut(Connection conn, float power, PowerRange minMaxPower, float load)
+        internal float ComputeEmitterPowerOut(Connection conn, float power, PowerRange minMaxPower, float load)
         {
-            if (!IsHealthy || conn != PowerBusConn || item?.Submarine == null || minMaxPower.Max <= 0.01f || HubMode == XePowerHubMode.XeOnly || _desiredChargeWatts > 0.5f)
+            if (!IsHealthy || conn != powerIn || !HasWiredPowerInput || item?.Submarine == null || minMaxPower.Max <= 0.01f || HubMode == XePowerHubMode.XeOnly)
             {
                 _appliedDischargeWatts = 0f;
                 return 0f;
             }
 
-            if (power >= load * XeEnergyPoolService.DeficitDischargeRatio - 0.1f)
+            // Only discharge when higher-priority sources (Reactor/Relays) fail to cover real non-charging ship load.
+            // This prevents self-supplying our own charging ramp while still guaranteeing 0ms blackout takeover
+            // if a live reactor cuts out abruptly mid-charge (energy stays strictly conserved via effectiveChargeW - effectiveDischargeW).
+            float nonChargeLoad = Math.Max(0f, load - _appliedChargeWatts);
+            if (nonChargeLoad <= 0.1f || power >= nonChargeLoad * XeEnergyPoolService.DeficitDischargeRatio - 0.1f)
             {
                 _appliedDischargeWatts = 0f;
                 return 0f;
             }
 
-            float maxOut = MinMaxPowerOut(conn, load).Max;
+            float maxOut = ComputeEmitterMinMaxPowerOut(conn, load).Max;
             if (maxOut <= 0.01f)
             {
                 _appliedDischargeWatts = 0f;
@@ -581,77 +740,79 @@ namespace Barotrauma.Items.Components
 
         public override void GridResolved(Connection conn)
         {
-            if (!IsHealthy || item?.Submarine == null || conn?.Grid == null)
-            {
-                return;
-            }
-
-            bool isMainConn = conn == PowerBusConn || (!HasPowerBusWire && conn == powerIn);
-            if (!isMainConn)
+            if (!IsHealthy || item?.Submarine == null || conn != powerIn || !HasWiredPowerInput || conn?.Grid == null)
             {
                 return;
             }
 
             int subId = item.Submarine.ID;
+            var grid = conn.Grid;
+            _lastGridBreakdown = XeGridPowerAnalyzer.AnalyzeGrid(grid);
+
             var snap = XeEnergyPoolService.GetSnapshot(subId);
             if (snap.CapacityWMin <= 0.01f)
             {
                 _desiredChargeWatts = 0f;
                 _appliedChargeWatts = 0f;
                 _appliedDischargeWatts = 0f;
+                _dischargeCooldownSeconds = 0f;
+                _internalWirelessAssistWatts = 0f;
                 return;
             }
 
-            if (!HasPowerBusWire || HubMode == XePowerHubMode.XeOnly || _desiredChargeWatts > 0.5f)
+            if (HubMode == XePowerHubMode.XeOnly)
             {
                 _appliedDischargeWatts = 0f;
             }
 
-            var chargeGrid = HasWiredPowerInput ? powerIn?.Grid : conn.Grid;
-            var dischargeGrid = HasPowerBusWire ? PowerBusConn?.Grid : null;
-
             if (Authority.IsServerAuthority)
             {
-                if (_appliedChargeWatts > 0.5f && chargeGrid != null && chargeGrid.Voltage >= MinVoltage)
+                // Strict energy conservation: cap effective charge efficiency at 1.0V (no free energy on overvoltage spikes)
+                // and subtract every watt emitted onto the grid by sibling XePowerBusEmitterComponent.
+                float effectiveChargeW = (_appliedChargeWatts > 0.5f && grid.Voltage >= MinVoltage)
+                    ? _appliedChargeWatts * Math.Clamp(grid.Voltage, 0.5f, 1.0f)
+                    : 0f;
+                float effectiveDischargeW = _appliedDischargeWatts > 0.5f ? _appliedDischargeWatts : 0f;
+                float netGridFlowW = effectiveChargeW - effectiveDischargeW;
+                if (Math.Abs(netGridFlowW) > 0.5f)
                 {
-                    XeEnergyPoolService.ApplyEnergyDeltaWatts(subId, _appliedChargeWatts * Math.Clamp(chargeGrid.Voltage, 0.5f, 1.2f), PhysicsTickStep);
-                }
-                else if (_appliedDischargeWatts > 0.5f)
-                {
-                    XeEnergyPoolService.ApplyEnergyDeltaWatts(subId, -_appliedDischargeWatts, PhysicsTickStep);
+                    XeEnergyPoolService.ApplyEnergyDeltaWatts(subId, netGridFlowW, PhysicsTickStep);
                 }
             }
 
-            if (dischargeGrid != null &&
-                !ReferenceEquals(dischargeGrid, chargeGrid) &&
-                dischargeGrid.Voltage < 0.92f &&
-                HubMode != XePowerHubMode.XeOnly)
+            bool isDischarging = _appliedDischargeWatts > 0.5f;
+            if (isDischarging)
             {
-                _desiredChargeWatts = 0f;
+                _dischargeCooldownSeconds = XeEnergyPoolService.DischargeToChargeCooldownSeconds;
             }
-            else
+            else if (_dischargeCooldownSeconds > 0f)
             {
-                bool sameGrid = chargeGrid != null && ReferenceEquals(chargeGrid, dischargeGrid);
-                float rawChargePower = chargeGrid != null
-                    ? Math.Max(0f, chargeGrid.Power - (sameGrid ? _appliedDischargeWatts : 0f))
-                    : 0f;
-                float rawChargeLoad = chargeGrid != null
-                    ? Math.Max(0f, chargeGrid.Load - _appliedChargeWatts)
-                    : 0f;
-                float chargeLimitWatts = snap.MaxTransferWatts * Math.Clamp(ChargeRateLimitRatio, 0.10f, 1.0f);
-                _desiredChargeWatts = XeEnergyPoolService.ComputeAdaptiveChargeWatts(
-                    _desiredChargeWatts,
-                    chargeGrid?.Voltage ?? 0f,
-                    rawChargePower,
-                    rawChargeLoad,
-                    snap.StoredWMin,
-                    snap.CapacityWMin,
-                    chargeLimitWatts,
-                    _appliedDischargeWatts > 0.5f,
-                    PhysicsTickStep);
+                _dischargeCooldownSeconds = Math.Max(0f, _dischargeCooldownSeconds - PhysicsTickStep);
             }
 
-            if (Authority.IsServerAuthority && _appliedChargeWatts <= 0.5f && _appliedDischargeWatts <= 0.5f && _desiredChargeWatts <= 0.5f)
+            float rawChargePower = Math.Max(0f, grid.Power - _appliedDischargeWatts);
+            float rawChargeLoad = Math.Max(0f, grid.Load - _appliedChargeWatts);
+            int wiredHubShareDiv = Math.Max(1, XeWirelessPowerGridService.CountWiredPowerInputControllersOnSub(subId));
+            float chargeLimitWatts = (snap.MaxChargeWatts / wiredHubShareDiv) * Math.Clamp(ChargeRateLimitRatio, 0.0f, 1.0f);
+
+            _desiredChargeWatts = XeEnergyPoolService.ComputeSmoothChargeWatts(
+                _desiredChargeWatts,
+                grid.Voltage,
+                rawChargePower,
+                rawChargeLoad,
+                _lastGridBreakdown.UpstreamGeneratorWatts,
+                _lastGridBreakdown.VanillaBatteryOutputWatts,
+                snap.StoredWMin,
+                snap.CapacityWMin,
+                chargeLimitWatts,
+                isDischarging: isDischarging,
+                dischargeCooldownSeconds: _dischargeCooldownSeconds,
+                tickSeconds: PhysicsTickStep);
+
+            if (Authority.IsServerAuthority &&
+                _appliedChargeWatts <= 0.5f &&
+                _appliedDischargeWatts <= 0.5f &&
+                _desiredChargeWatts <= 0.5f)
             {
                 XeEnergyPoolService.ClearNetFlow(subId);
             }
@@ -775,6 +936,23 @@ namespace Barotrauma.Items.Components
             }
         }
 
+        /// <summary>
+        /// Synchronously updates WirelessLoadWatts right after Powered.UpdateGrids rebuilds grids
+        /// (before Powered.UpdatePower evaluates GetCurrentPowerConsumption) without touching ActiveSource
+        /// on newly created unsolved GridInfo instances (where Voltage is transiently 0.0V).
+        /// Prevents 1-frame 4V+ overvoltage spikes on EnrollSubmarine and 2x load brownouts on UnenrollAll.
+        /// </summary>
+        public void SyncWirelessLoadImmediate(float shipWirelessWatts, int activeHubCount)
+        {
+            if (!IsHealthy) { return; }
+            EnsureModulesFresh();
+            int div = Math.Max(1, activeHubCount);
+            float shipShareW = IsWirelessPowerUnlocked ? Math.Max(0f, shipWirelessWatts) / div : 0f;
+            float xeOnlyW = Math.Max(0f, WirelessLoadWatts - ShipWirelessLoadWatts);
+            ShipWirelessLoadWatts = shipShareW;
+            WirelessLoadWatts = xeOnlyW + shipShareW;
+        }
+
         public void UpdateWirelessSupply(
             float deltaTime,
             float unwiredXeWatts,
@@ -785,6 +963,11 @@ namespace Barotrauma.Items.Components
         {
             if (!IsHealthy)
             {
+                if (_lastHealthyForWireless && item?.Submarine != null)
+                {
+                    _lastHealthyForWireless = false;
+                    XeWirelessPowerGridService.MarkSubmarineEnrolledConnectionsDirty(item.Submarine.ID);
+                }
                 ActiveSource = XePowerHubSource.None;
                 IsSupplyingShipWireless = false;
                 WirelessLoadWatts = 0f;
@@ -793,7 +976,37 @@ namespace Barotrauma.Items.Components
                 CoupledContainerId = 0;
                 CoupledChargeRatio = 0f;
                 EffectiveWirelessVoltage = 0f;
+                _desiredChargeWatts = 0f;
+                _appliedChargeWatts = 0f;
+                _appliedDischargeWatts = 0f;
+                _internalWirelessAssistWatts = 0f;
                 return;
+            }
+
+            if (!_lastHealthyForWireless)
+            {
+                _lastHealthyForWireless = true;
+                if (item?.Submarine != null)
+                {
+                    XeWirelessPowerGridService.MarkSubmarineEnrolledConnectionsDirty(item.Submarine.ID);
+                }
+            }
+
+            bool wiredNow = HasWiredPowerInput;
+            if (wiredNow != _lastWiredForWireless)
+            {
+                _lastWiredForWireless = wiredNow;
+                if (item?.Submarine != null)
+                {
+                    XeWirelessPowerGridService.MarkSubmarineEnrolledConnectionsDirty(item.Submarine.ID);
+                }
+            }
+
+            if (!wiredNow)
+            {
+                _desiredChargeWatts = 0f;
+                _appliedChargeWatts = 0f;
+                _appliedDischargeWatts = 0f;
             }
 
             EnsureModulesFresh();
@@ -809,42 +1022,27 @@ namespace Barotrauma.Items.Components
                 ? Math.Clamp(pc.Charge / pc.Capacity, 0f, 1f)
                 : 0f;
 
-            bool wireOnline = (HasWiredPowerInput && base.HasPower) ||
-                              (HasPowerBusWire && PowerBusConn?.Grid != null && PowerBusConn.Grid.Voltage >= MinVoltage);
+            bool wireOnline = HasWiredPowerInput && base.HasPower;
 
-            // Priority 1: Wired grid power (power_in or power_out connection)
+            // Priority 1: Wired grid power via single power port (companion XePowerBusEmitterComponent
+            // natively handles Battery-priority grid brownout assist & blackout discharge on the same wire).
             if (wireOnline)
             {
-                float v = HasWiredPowerInput && base.HasPower
-                    ? Voltage
-                    : (PowerBusConn?.Grid?.Voltage ?? 1f);
-                float effectiveV = Math.Clamp(v, 0.5f, 2.0f);
-                if (effectiveV < 0.85f && item?.Submarine != null && HubMode != XePowerHubMode.XeOnly)
-                {
-                    int subId = item.Submarine.ID;
-                    var poolSnap = XeEnergyPoolService.GetSnapshot(subId);
-                    float totalLoadW = Math.Max(0f, PowerConsumption) + xeShareW + shipShareW;
-                    float assistW = ComputeBrownoutAssistWatts(totalLoadW, effectiveV, poolSnap.MaxTransferWatts);
-                    if (assistW > 1f && XeEnergyPoolService.CanSupplyShipWirelessFromPool(poolSnap.StoredWMin, poolSnap.CapacityWMin, HubMode, ReserveRatio))
-                    {
-                        float floor = XeEnergyPoolService.ComputeAllowedEmergencyFloorWMin(poolSnap.CapacityWMin, HubMode, ReserveRatio, forShipWireless: true);
-                        if (XeEnergyPoolService.TryDrawWattsAboveFloor(subId, assistW, deltaTime, floor))
-                        {
-                            effectiveV = totalLoadW > 0.1f
-                                ? Math.Clamp((totalLoadW * effectiveV + assistW) / totalLoadW, effectiveV, 1.0f)
-                                : 1.0f;
-                        }
-                    }
-                }
+                _internalWirelessAssistWatts = 0f;
+                float effectiveV = Math.Clamp(Voltage, 0.5f, 2.0f);
+                float totalWirelessDemandW = xeShareW + shipShareW;
+
                 ActiveSource = XePowerHubSource.GridWire;
                 IsSupplyingShipWireless = wirelessPowerUnlocked;
-                WirelessLoadWatts = xeShareW + shipShareW;
+                WirelessLoadWatts = totalWirelessDemandW;
                 ShipWirelessLoadWatts = shipShareW;
                 SuppliedNodeCount = Math.Max(0, unwiredXeNodeCount + effectiveShipConsumers);
                 EffectiveWirelessVoltage = effectiveV;
                 TouchRepairableIfLoaded();
                 return;
             }
+
+            _internalWirelessAssistWatts = 0f;
 
             // Priority 2: XE Energy Cells in Drives on the same submarine (strictly obey HubMode & ReserveRatio for ship wireless)
             if (item?.Submarine != null)
@@ -921,6 +1119,7 @@ namespace Barotrauma.Items.Components
         {
             return new XeControllerConfig
             {
+                StorageIdTags = StorageIdTags ?? string.Empty,
                 AdminIdTags = AdminIdTags ?? string.Empty,
                 CraftIdTags = CraftIdTags ?? string.Empty,
                 RestartDelaySeconds = Math.Clamp(RestartDelaySeconds, 0f, 30f)
@@ -929,6 +1128,7 @@ namespace Barotrauma.Items.Components
 
         public void ApplyConfig(XeControllerConfig config)
         {
+            StorageIdTags = config?.StorageIdTags?.Trim() ?? string.Empty;
             AdminIdTags = config?.AdminIdTags?.Trim() ?? string.Empty;
             CraftIdTags = config?.CraftIdTags?.Trim() ?? string.Empty;
             if (config != null)

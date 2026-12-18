@@ -13,13 +13,35 @@ namespace XenoEnergistics.Storage
         public float ConditionPercentage { get; }
         public int SubItemCount { get; }
         public string PayloadBase64 { get; }
+        public Identifier VariantItemId { get; }
+        public int AmmoCount { get; }
+        public int AmmoCapacity { get; }
+        public float AmmoFillPct { get; }
+        public string PayloadSummary { get; }
+        public bool IsIgnoredByAi { get; }
 
-        public XeVaultRecord(XeItemKey key, float conditionPercentage, int subItemCount, string payloadBase64)
+        public XeVaultRecord(
+            XeItemKey key,
+            float conditionPercentage,
+            int subItemCount,
+            string payloadBase64,
+            Identifier variantItemId = default,
+            int ammoCount = -1,
+            int ammoCapacity = 0,
+            float ammoFillPct = -1f,
+            string? payloadSummary = null,
+            bool isIgnoredByAi = false)
         {
             Key = key;
             ConditionPercentage = Math.Clamp(conditionPercentage, 0f, 100f);
             SubItemCount = Math.Max(0, subItemCount);
             PayloadBase64 = payloadBase64 ?? string.Empty;
+            VariantItemId = variantItemId;
+            AmmoCount = ammoCount;
+            AmmoCapacity = ammoCapacity;
+            AmmoFillPct = ammoFillPct;
+            PayloadSummary = payloadSummary ?? string.Empty;
+            IsIgnoredByAi = isIgnoredByAi;
         }
     }
 
@@ -263,7 +285,7 @@ namespace XenoEnergistics.Storage
             return true;
         }
 
-        public List<(float ConditionPercentage, int SubItemCount)> PeekVaultExtractOrder(XeItemKey key)
+        public List<(float ConditionPercentage, int SubItemCount)> PeekVaultExtractOrder(XeItemKey key, bool skipIgnoredByAi = false)
         {
             var result = new List<(float ConditionPercentage, int SubItemCount)>();
             if (!_vaultEntries.TryGetValue(key, out var list) || list.Count == 0)
@@ -275,12 +297,13 @@ namespace XenoEnergistics.Storage
             for (int i = 0; i < indices.Count; i++)
             {
                 var rec = list[indices[i]];
+                if (skipIgnoredByAi && rec.IsIgnoredByAi) { continue; }
                 result.Add((rec.ConditionPercentage, rec.SubItemCount));
             }
             return result;
         }
 
-        public bool TryExtractVault(XeItemKey key, out XeVaultRecord record)
+        public bool TryExtractVault(XeItemKey key, out XeVaultRecord record, bool skipIgnoredByAi = false)
         {
             record = default;
             if (!_vaultEntries.TryGetValue(key, out var list) || list.Count == 0)
@@ -288,13 +311,18 @@ namespace XenoEnergistics.Storage
                 return false;
             }
 
-            int bestIdx = 0;
-            for (int i = 1; i < list.Count; i++)
+            int bestIdx = -1;
+            for (int i = 0; i < list.Count; i++)
             {
-                if (CompareVaultPreference(list[i], list[bestIdx]) < 0)
+                if (skipIgnoredByAi && list[i].IsIgnoredByAi) { continue; }
+                if (bestIdx < 0 || CompareVaultPreference(list[i], list[bestIdx]) < 0)
                 {
                     bestIdx = i;
                 }
+            }
+            if (bestIdx < 0)
+            {
+                return false;
             }
 
             record = list[bestIdx];
@@ -491,7 +519,16 @@ namespace XenoEnergistics.Storage
                 for (int i = 0; i < records.Count; i++)
                 {
                     var rec = records[i];
-                    list.Add(new ItemSnapshot(rec.Key, rec.ConditionPercentage, maxStack, 1));
+                    list.Add(new ItemSnapshot(
+                        rec.Key,
+                        rec.ConditionPercentage,
+                        maxStack,
+                        1,
+                        rec.VariantItemId,
+                        rec.AmmoCount,
+                        rec.AmmoCapacity,
+                        rec.AmmoFillPct,
+                        rec.PayloadSummary));
                 }
             }
 
@@ -544,7 +581,9 @@ namespace XenoEnergistics.Storage
                 vaultKeys.Sort(static (a, b) =>
                 {
                     int cmp = string.Compare(a.Identifier.Value, b.Identifier.Value, StringComparison.Ordinal);
-                    return cmp != 0 ? cmp : a.Quality.CompareTo(b.Quality);
+                    if (cmp != 0) { return cmp; }
+                    int qCmp = a.Quality.CompareTo(b.Quality);
+                    return qCmp != 0 ? qCmp : string.Compare(a.NormalizedVariantKey, b.NormalizedVariantKey, StringComparison.Ordinal);
                 });
 
                 for (int i = 0; i < vaultKeys.Count; i++)
@@ -614,14 +653,27 @@ namespace XenoEnergistics.Storage
                         if (string.IsNullOrEmpty(b64)) { continue; }
 
                         cond10 = Math.Clamp(cond10, 0, 1000);
-                        var key = new XeItemKey(idStr.ToIdentifier(), quality);
+                        Identifier rootId = idStr.ToIdentifier();
+                        XeItemVariantInfo variantInfo = XeItemVariantInfo.Empty;
+                        XeVaultSerializer.TryInspectPayloadMetadata(b64, rootId, out variantInfo, out bool isIgnoredByAi);
+                        var key = new XeItemKey(rootId, quality, variantInfo.VariantKey);
                         if (!_vaultEntries.TryGetValue(key, out var list))
                         {
                             list = new List<XeVaultRecord>();
                             _vaultEntries[key] = list;
                         }
 
-                        list.Add(new XeVaultRecord(key, cond10 / 10f, subCount, b64));
+                        list.Add(new XeVaultRecord(
+                            key,
+                            cond10 / 10f,
+                            subCount,
+                            b64,
+                            variantInfo.VariantItemId,
+                            variantInfo.AmmoCount,
+                            variantInfo.AmmoCapacity,
+                            variantInfo.AmmoFillPct,
+                            variantInfo.PayloadSummary,
+                            isIgnoredByAi));
                         VaultItemCount++;
                         VaultBytes += ComputeVaultRecordBytes(subCount, IsArmoryCell);
                     }

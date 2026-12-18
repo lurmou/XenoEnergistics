@@ -8,11 +8,11 @@
 
 ## Core Architecture & Design Guarantees
 
-- **Zero Vanilla `<Override>` Tags (`0` Overrides)**: All `20` XE items (`Content/Items/XeItems.xml`, with custom submarine-native sprite atlas `Content/Items/XeSprites.png`) are purely additive. Vanilla prefabs, submarines, and third-party mods are never overwritten.
+- **Zero Vanilla `<Override>` Tags (`0` Overrides)**: All `22` XE items (`Content/Items/XeItems.xml`, with custom submarine-native sprite atlas `Content/Items/XeSprites.png`) are purely additive. Vanilla prefabs, submarines, and third-party mods are never overwritten.
 - **100% Real Item Conservation**: Items stored in physical linked cabinets or virtual ME drive cells (`1k / 4k / 16k / 64k / Armory`) retain their real Barotrauma prefab, stack/condition/quality state, contained sub-items, and serialized component metadata (`XeVaultSerializer`, GZip + Base64 in memory).
 - **Third-Party Storage Compatibility**: Compatible with **Item IO Framework / IO Boxes** (`<ConditionStorage />`) via `XeConditionStorageBridge`—reads, extracts from, and deposits into IO overflow boxes directly without draining their contents out of the box.
 - **Singleplayer & Multiplayer Parity**: Clean Client/Server split (`XenoEnergistics.Client.dll` + `XenoEnergistics.Server.dll`) over Barotrauma's `IPluginGameNetwork` with server-authoritative mutation, compressed delta/snapshot sync, and server-only TypeRef isolation (`0` UI/Graphics/Input client types leaked into `XenoEnergistics.Server.dll`).
-- **Full Localization Parity**: `693` paired English (`Content/Texts/English.xml`) and Simplified Chinese (`Content/Texts/ChineseSimplified.xml`) string keys (`KEY_DIFF = 0`).
+- **Full Localization Parity**: `742` paired English (`Content/Texts/English.xml`) and Simplified Chinese (`Content/Texts/ChineseSimplified.xml`) string keys (`KEY_DIFF = 0`).
 
 ---
 
@@ -22,16 +22,16 @@
 - **Unified Host Hardware**: `xe_terminal` combines the network controller, terminal interface, built-in ME drive bay, core tier upgrade slot (`xe_core_module_2` / `xe_core_module_3`), modular expansion slots (`xe_module_wireless_power`, `xe_module_wireless_ap`, `xe_module_wireless_bridge`), and an integrated `mobilebattery` emergency UPS slot into one compact wall unit.
 - **Persistent Header Telemetry**: Live network status (`Online / No Power / No Bandwidth / No Signal / Emergency Cold-Start`), slot & byte capacity bar, **Energy Pool gauge** (charge %, net flow kW, amber reserve floor), and one-click `HUD` editor shortcut.
 - **4 Dedicated Tabs**:
-  1. **Storage**: Virtualized zero-flicker Grid/List view (`XeStorageGridView`), English & PinIn-style full/initials/polyphone Chinese Pinyin search, boolean tag expressions (`&`, `|`, `!`, parentheses) + Ghost Tag Picker, manual item pinning (`*`), direct drag-and-drop, double-click & both-hands deposit, `Shift+Scroll` single-item extraction, and `Ctrl`-freeze layout.
-  2. **Crafting**: Recipe search & queue management for `xe_auto_assembler` and vanilla `Fabricator` / `Deconstructor` bridges, plus automated rules (`MaintainStock`, `AutoRefill`, `AutoDeconstruct`).
+  1. **Storage**: Virtualized zero-flicker Grid/List view (`XeStorageGridView`), English & PinIn-style full/initials/polyphone Chinese Pinyin search, boolean tag expressions (`&`, `|`, `!`, parentheses) + Ghost Tag Picker, weapon/tool/container loadout separation with vanilla-style bottom fill bars & `[Shift]` full-sprite payload tooltips, AI Item Lock (`Ctrl+RMB` / `L`, synced with vanilla `OrderedToBeIgnored`), manual item pinning (`*`), direct drag-and-drop, double-click & both-hands deposit, `Shift+Scroll` single-item extraction, and `Ctrl`-freeze layout.
+  2. **Crafting**: Recipe search & queue management for `xe_auto_assembler`, `xe_auto_medical_assembler`, `xe_auto_deconstructor`, and vanilla `Fabricator` / `Deconstructor` bridges, plus automated rules (`MaintainStock`, `AutoRefill`, `AutoDeconstruct`).
   3. **Drives & Containers**: One-click **Link All Containers / Unlink All** for the entire submarine (and docked vessels, skipping crew-locked & turret-ammo cabinets), zero-flicker differential refresh with **server-synced live container contents** (including IO box overflow & nested sub-container preview), Priority, Access Mode (`Read/Write`, `Read-Only`, `Write-Only`), Role (`Storage`, `Auto-Sort`, `Restock`), category quick-tag chips, supply quotas (`From Cab` + `Auto-Craft Missing` + `Evict 0% Empty`), Auto-Zone, full-sub `Import -> Drives`, interactive **Submarine Spatial Radar** minimap with **Hold-to-Pan** camera locate, and Wireless Bridge channel tuning.
   4. **Power & Core**: Dedicated energy & ship power cockpit (detailed below).
 - **AI Crew Integration**: Submarine bots automatically query and requisition needed items from mounted virtual ME drives and wireless terminals via `XeAiRequisitionBridge`.
 
 ### 2. Bidirectional Energy Matrix, UPS & Anti-Deadlock Protection
 - **Alien Energy Cells (`xe_energy_cell_1`, `xe_energy_cell_2`)**: Insert into `xe_terminal` built-in slots or any `xe_drive` to form an O(1)-aggregated submarine energy pool (`XeEnergyPoolService`).
-- **Tiered Core Upgrades & Bidirectional Grid Tie (`power_in` / `power_out`)**: Base `xe_terminal` plus `xe_core_module_2 / xe_core_module_3` scales network bandwidth (`16 / 32 / 64` channels) and wireless ship power capacity (`3 kW / 8 kW / 18 kW`). Wiring **`power_in` only** draws grid power to charge cells and sustains XE + wireless loads during blackouts without backfeeding physical wires; wiring **`power_in` + `power_out`** (or **`power_out` alone** in single-wire bidirectional mode) to a main reactor junction box enables bidirectional grid tie—absorbing surplus above `1.05x` load and discharging back below `0.98x` load with anti-oscillation deadband and 5-second EMA flow/ETA smoothing.
-- **Core Tuning & Visual Crew Permissions**: Switch between `XE Only`, `Peak Shave` (configurable `ReserveRatio` 0%–80%), and `Full Backup`, adjust `ChargeRateLimitRatio` (10%–100%), and configure Manage/Craft permissions visually by vanilla job or living crew member (`char:<Name>`).
+- **Tiered Core Upgrades & Single-Port Bidirectional Grid Tie (`power`, `maxwires="1"`)**: Base `xe_terminal` plus `xe_core_module_2 / xe_core_module_3` scales network bandwidth (`16 / 32 / 64` channels) and wireless ship power capacity (`3 kW / 8 kW / 18 kW`). Connect **a single wire** from the terminal's `power` port to a main ship junction box (strictly `maxwires="1"`, never acting as a junction box): `XeControllerComponent` handles intake/wireless/smooth charging while its companion Battery-priority emitter backfeeds deficits and blackouts over that same wire—never draining ship batteries or causing reactor overvoltage spikes.
+- **Core Tuning & 3-Tier Visual Crew Permissions**: Manage all input/output policies directly in the terminal—switch between `XE Only`, `Peak Shave` (configurable `ReserveRatio` 0%–80%), and `Full Backup`, pause/resume grid charging or tune `ChargeRateLimitRatio` (0%–100%), and configure `Storage`, `Admin`, and `Craft` permissions visually by job (including modded jobs) or living crew member (`char:<Name>`), while strictly blocking passengers, prisoners, handcuffed/incapacitated actors, and non-allied teams.
 - **UPS, Staggered Recovery & Emergency Cold-Start**:
   - Built-in `mobilebattery` emergency UPS keeps core terminals/drives online during ship blackouts.
   - Configurable `RestartDelaySeconds` (0–30s) delays heavy nodes (such as auto-assemblers) after power restoration while restoring storage immediately at 0s.
@@ -135,7 +135,7 @@ cd XenoEnergistics
 # Option B: Cloned elsewhere, pass your Barotrauma install folder
 ./build.ps1 -BarotraumaDir "D:\SteamLibrary\steamapps\common\Barotrauma"
 ```
-This compiles `bin/Client/XenoEnergistics.Client.dll`, `bin/Server/XenoEnergistics.Server.dll`, and runs the full `XenoEnergistics.Tests` xUnit suite (`132` tests). Enable **XenoEnergistics** in Barotrauma's Mods menu after building.
+This compiles `bin/Client/XenoEnergistics.Client.dll`, `bin/Server/XenoEnergistics.Server.dll`, and runs the full `XenoEnergistics.Tests` xUnit suite (`161` tests). Enable **XenoEnergistics** in Barotrauma's Mods menu after building.
 
 ---
 

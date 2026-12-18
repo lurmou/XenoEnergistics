@@ -271,17 +271,22 @@ namespace XenoEnergistics.Network
             return bestGridId != 0 ? GetGridById(bestGridId) : null;
         }
 
+        public bool HasStoragePermission(Character? actor, ushort gridId)
+        {
+            return CheckGridPermission(actor, gridId, permKind: 0);
+        }
+
         public bool HasAdminPermission(Character? actor, ushort gridId)
         {
-            return CheckGridPermission(actor, gridId, isAdmin: true);
+            return CheckGridPermission(actor, gridId, permKind: 1);
         }
 
         public bool HasCraftPermission(Character? actor, ushort gridId)
         {
-            return CheckGridPermission(actor, gridId, isAdmin: false);
+            return CheckGridPermission(actor, gridId, permKind: 2);
         }
 
-        private bool CheckGridPermission(Character? actor, ushort gridId, bool isAdmin)
+        private bool CheckGridPermission(Character? actor, ushort gridId, int permKind)
         {
             if (XeDebugMode.Enabled || gridId == 0 || actor == null)
             {
@@ -291,7 +296,12 @@ namespace XenoEnergistics.Network
             var grid = GetGridById(gridId);
             if (grid == null) { return true; }
 
-            string tags = isAdmin ? grid.AdminIdTags : grid.CraftIdTags;
+            string tags = permKind switch
+            {
+                0 => grid.StorageIdTags,
+                1 => grid.AdminIdTags,
+                _ => grid.CraftIdTags
+            };
             if (string.IsNullOrWhiteSpace(tags))
             {
                 return true;
@@ -323,7 +333,7 @@ namespace XenoEnergistics.Network
             var grid = GetGridForEntity(controllerId);
             if (actor != null)
             {
-                if (actor.Removed || actor.IsDead || actor.IsUnconscious || actor.IsIncapacitated)
+                if (!XePermissionGuard.IsCharacterInteractionEligible(actor))
                 {
                     return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
                 }
@@ -362,7 +372,7 @@ namespace XenoEnergistics.Network
             var grid = GetGridForEntity(bridgeId);
             if (actor != null)
             {
-                if (actor.Removed || actor.IsDead || actor.IsUnconscious || actor.IsIncapacitated)
+                if (!XePermissionGuard.IsCharacterInteractionEligible(actor))
                 {
                     return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
                 }
@@ -402,7 +412,7 @@ namespace XenoEnergistics.Network
 
             if (actor != null)
             {
-                if (actor.Removed || actor.IsDead || actor.IsUnconscious || actor.IsIncapacitated)
+                if (!XePermissionGuard.IsCharacterInteractionEligible(actor))
                 {
                     return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
                 }
@@ -468,7 +478,7 @@ namespace XenoEnergistics.Network
 
             if (actor != null)
             {
-                if (actor.Removed || actor.IsDead || actor.IsUnconscious || actor.IsIncapacitated)
+                if (!XePermissionGuard.IsCharacterInteractionEligible(actor))
                 {
                     return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
                 }
@@ -530,7 +540,7 @@ namespace XenoEnergistics.Network
             var grid = GetGridForEntity(hubId);
             if (actor != null)
             {
-                if (actor.Removed || actor.IsDead || actor.IsUnconscious || actor.IsIncapacitated)
+                if (!XePermissionGuard.IsCharacterInteractionEligible(actor))
                 {
                     return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
                 }
@@ -548,7 +558,7 @@ namespace XenoEnergistics.Network
             }
 
             float nextReserve = reserveRatio >= 0f ? Math.Clamp(reserveRatio, 0f, 0.80f) : Math.Clamp(hubComp.ReserveRatio, 0f, 0.80f);
-            float nextChargeCap = chargeRateLimitRatio >= 0f ? Math.Clamp(chargeRateLimitRatio, 0.10f, 1.0f) : Math.Clamp(hubComp.ChargeRateLimitRatio, 0.10f, 1.0f);
+            float nextChargeCap = chargeRateLimitRatio >= 0f ? Math.Clamp(chargeRateLimitRatio, 0.0f, 1.0f) : Math.Clamp(hubComp.ChargeRateLimitRatio, 0.0f, 1.0f);
 
             hubComp.HubMode = mode;
             hubComp.ReserveRatio = nextReserve;
@@ -741,7 +751,7 @@ namespace XenoEnergistics.Network
 
             if (actor != null)
             {
-                if (actor.Removed || actor.IsDead || actor.IsUnconscious || actor.IsIncapacitated)
+                if (!XePermissionGuard.IsCharacterInteractionEligible(actor))
                 {
                     return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
                 }
@@ -1179,24 +1189,36 @@ namespace XenoEnergistics.Network
                 int xeNodeCount = _unwiredCountBySub.TryGetValue(subId, out int c) ? c : 0;
                 float shipWirelessWatts = XenoEnergistics.Power.XeWirelessPowerGridService.ComputeSubmarineUnwiredDemandWatts(subId, out int shipConsumerCount);
 
-                int candidateCount = 0;
+                int wiredShipCount = 0;
+                int fallbackCandidateCount = 0;
                 bool hasSubEnergyPool = XenoEnergistics.Power.XeEnergyPoolService.GetSnapshot(subId).StoredWMin > 0.05f;
                 for (int i = 0; i < hubs.Count; i++)
                 {
                     var h = hubs[i];
-                    if (h.IsHealthy && ((h.HasWiredPowerInput && h.HasPower) || h.HasPowerBusWire || h.ResolveCoupledPowerContainer() != null || hasSubEnergyPool))
+                    if (!h.IsHealthy) { continue; }
+                    h.EnsureModulesFresh();
+                    if (h.IsWirelessPowerUnlocked && XenoEnergistics.Power.XeWirelessPowerGridService.HasWiredPowerInputLink(h))
                     {
-                        candidateCount++;
+                        wiredShipCount++;
+                    }
+                    if ((h.HasWiredPowerInput && h.HasPower) || h.ResolveCoupledPowerContainer() != null || hasSubEnergyPool)
+                    {
+                        fallbackCandidateCount++;
                     }
                 }
-                int activeDivider = Math.Max(1, candidateCount);
+                bool preferWiredForShip = wiredShipCount > 0;
+                int shipDivider = Math.Max(1, preferWiredForShip ? wiredShipCount : fallbackCandidateCount);
+                int xeDivider = Math.Max(1, fallbackCandidateCount);
 
                 float bestVoltage = 0f;
                 bool anySupplying = false;
                 for (int i = 0; i < hubs.Count; i++)
                 {
                     var h = hubs[i];
-                    h.UpdateWirelessSupply(deltaTime, xeNodeWatts, xeNodeCount, shipWirelessWatts, shipConsumerCount, activeDivider);
+                    bool receivesShipShare = !preferWiredForShip || (h.IsWirelessPowerUnlocked && XenoEnergistics.Power.XeWirelessPowerGridService.HasWiredPowerInputLink(h));
+                    float assignedShipW = receivesShipShare ? shipWirelessWatts / shipDivider : 0f;
+                    int assignedShipCount = receivesShipShare ? shipConsumerCount : 0;
+                    h.UpdateWirelessSupply(deltaTime, xeNodeWatts / xeDivider, xeNodeCount, assignedShipW, assignedShipCount, 1);
                     ushort hubId = h.Item.ID;
                     _seenHubIds.Add(hubId);
 
@@ -1470,6 +1492,7 @@ namespace XenoEnergistics.Network
                     IsWirelessBridge = isWirelessBridge,
                     IsPowerHub = controller != null,
                     ControllerMaxBandwidth = controller?.EffectiveMaxBandwidth ?? 0,
+                    StorageIdTags = controller?.StorageIdTags ?? string.Empty,
                     AdminIdTags = controller?.AdminIdTags ?? string.Empty,
                     CraftIdTags = controller?.CraftIdTags ?? string.Empty,
                     HasPower = hasPower,

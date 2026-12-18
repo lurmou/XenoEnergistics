@@ -383,7 +383,7 @@ namespace XenoEnergistics.Net
         private static bool TryValidateDisplayClusterActor(Client? client, ushort panelId, out Character? actor, out XeCommandResult failResult)
         {
             actor = client?.Character;
-            if (actor == null || actor.Removed || actor.IsDead || actor.IsIncapacitated)
+            if (!XePermissionGuard.IsCharacterInteractionEligible(actor))
             {
                 failResult = XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
                 return false;
@@ -406,7 +406,7 @@ namespace XenoEnergistics.Net
         private static bool TryValidateActor(Client? client, ushort entityId, out Character? actor, out XeCommandResult failResult)
         {
             actor = client?.Character;
-            if (actor == null || actor.Removed || actor.IsDead || actor.IsIncapacitated)
+            if (!XePermissionGuard.IsCharacterInteractionEligible(actor))
             {
                 failResult = XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
                 return false;
@@ -464,7 +464,7 @@ namespace XenoEnergistics.Net
                 XeTerminalActionType.Extract => XeServices.Storage.ExecuteExtract(
                     actor,
                     data.TerminalId,
-                    new XeItemKey(data.ItemIdentifier, data.Quality),
+                    new XeItemKey(data.ItemIdentifier, data.Quality, data.VariantKey),
                     data.Count),
                 XeTerminalActionType.DepositHeld => XeServices.Storage.ExecuteDepositHeldItem(actor, data.TerminalId),
                 XeTerminalActionType.QuickDeposit => XeServices.Storage.ExecuteQuickDeposit(actor, data.TerminalId),
@@ -472,6 +472,10 @@ namespace XenoEnergistics.Net
                 XeTerminalActionType.SortContainers => XeServices.Storage.ExecuteSortContainers(actor, data.TerminalId),
                 XeTerminalActionType.ImportCabinetsToDrives => XeServices.Storage.ExecuteImportCabinetsToDrives(actor, data.TerminalId),
                 XeTerminalActionType.UnpackContainers => XeServices.Storage.ExecuteUnpackContainers(actor, data.TerminalId, data.ItemIds ?? Array.Empty<ushort>()),
+                XeTerminalActionType.ToggleAiLock => XeServices.Storage.ExecuteToggleAiLock(
+                    actor,
+                    data.TerminalId,
+                    new XeItemKey(data.ItemIdentifier, data.Quality, data.VariantKey)),
                 _ => XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget")
             };
 
@@ -614,7 +618,12 @@ namespace XenoEnergistics.Net
                 return;
             }
 
-            var result = XeServices.Automation.ExecuteCancelJob(actor, data.TerminalId, data.JobId);
+            XeCommandResult result = data.Action switch
+            {
+                XeCancelJobAction.CancelAll => XeServices.Automation.ExecuteCancelAllJobs(actor, data.TerminalId),
+                XeCancelJobAction.EjectOutput => XeServices.Automation.ExecuteEjectJobOutput(actor, data.TerminalId, data.JobId),
+                _ => XeServices.Automation.ExecuteCancelJob(actor, data.TerminalId, data.JobId)
+            };
             SendFeedback(client, data.TerminalId, result);
             gameNetwork.SendToClient(client, XeNetHeader.AutomationStateSync, XeServices.Automation.BuildAutomationState(data.TerminalId));
         }
@@ -625,6 +634,7 @@ namespace XenoEnergistics.Net
             var actor = client.Character;
             var cfg = new XeControllerConfig
             {
+                StorageIdTags = data.StorageIdTags ?? string.Empty,
                 AdminIdTags = data.AdminIdTags ?? string.Empty,
                 CraftIdTags = data.CraftIdTags ?? string.Empty,
                 RestartDelaySeconds = data.RestartDelaySeconds
@@ -698,7 +708,7 @@ namespace XenoEnergistics.Net
 
             var grid = XeServices.Network.ResolveGridForTerminal(data.TerminalId, actor);
             var targets = grid != null && grid.IsOnline
-                ? XeServices.Storage.FindContainersHoldingItem(grid.GridId, new XeItemKey(data.ItemIdentifier, data.Quality))
+                ? XeServices.Storage.FindContainersHoldingItem(grid.GridId, new XeItemKey(data.ItemIdentifier, data.Quality, data.VariantKey))
                 : Array.Empty<ushort>();
 
             string label = ItemPrefab.Prefabs.TryGet(data.ItemIdentifier, out var prefab) && !string.IsNullOrEmpty(prefab.Name?.Value)

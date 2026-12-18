@@ -132,6 +132,8 @@ namespace XenoEnergistics.Power
         private static readonly List<XeControllerComponent> SubHubsBuffer = new();
         private static readonly List<Powered> TempPoweredList = new();
         private static readonly List<Connection?> TempConnList = new();
+        private static readonly Dictionary<int, bool> LastSubHasWiredHub = new();
+        private static bool _rebuildingGridsForUnplug;
         private static bool _cacheDirty = true;
         private static float _cacheRefreshAccum;
 
@@ -254,7 +256,7 @@ namespace XenoEnergistics.Power
             }
         }
 
-        private static Connection? GetPowerIn(Powered p)
+        internal static Connection? GetPowerIn(Powered p)
         {
             if (!_powerInRefResolved)
             {
@@ -384,9 +386,167 @@ namespace XenoEnergistics.Power
                 var c = controllers[i];
                 if (c != null && !c.Removed && c.ParentInventory == null && c.Submarine?.ID == subId &&
                     c.GetComponent<XeControllerComponent>() is { } comp &&
+                    comp.IsHealthy &&
                     comp.IsWirelessPowerUnlocked)
                 {
                     return true;
+                }
+            }
+            return false;
+        }
+
+        public static bool HasWiredPowerInputLink(XeControllerComponent? comp)
+        {
+            if (comp == null || !comp.IsHealthy || !comp.HasWiredPowerInput)
+            {
+                return false;
+            }
+
+            var conn = comp.PowerInConn;
+            return conn != null && (conn.Grid != null || (conn.Recipients != null && conn.Recipients.Count > 0));
+        }
+
+        public static bool HasAnyWiredPowerInputControllerOnSub(int subId)
+        {
+            if (subId == 0) { return false; }
+            var controllers = XeNodeRegistry.GetControllers();
+            for (int i = 0; i < controllers.Count; i++)
+            {
+                var c = controllers[i];
+                if (c != null && !c.Removed && c.ParentInventory == null && c.Submarine?.ID == subId &&
+                    c.GetComponent<XeControllerComponent>() is { } comp &&
+                    comp.IsWirelessPowerUnlocked &&
+                    HasWiredPowerInputLink(comp))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public static int CountWiredPowerInputControllersOnSub(int subId)
+        {
+            if (subId == 0) { return 0; }
+            int count = 0;
+            var controllers = XeNodeRegistry.GetControllers();
+            for (int i = 0; i < controllers.Count; i++)
+            {
+                var c = controllers[i];
+                if (c != null && !c.Removed && c.ParentInventory == null && c.Submarine?.ID == subId &&
+                    c.GetComponent<XeControllerComponent>() is { } comp &&
+                    HasWiredPowerInputLink(comp))
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        private static readonly HashSet<int> HubGridIdsBuffer = new();
+        private static readonly HashSet<int> ReachVisitedGridIds = new();
+
+        /// <summary>
+        /// Checks whether a live consumer GridInfo shares a grid (or traces upstream through PowerTransfer relays)
+        /// with any healthy wireless-power-unlocked XE controller's power GridInfo on the same submarine.
+        /// Prevents ripping live load off a Reactor grid when the XE controller is wired to an isolated/dead/self-looped sub-grid.
+        /// </summary>
+        private static bool IsGridReachableFromAnyWiredHub(GridInfo? consumerGrid, int subId)
+        {
+            if (consumerGrid == null || consumerGrid.Power <= 10f)
+            {
+                return true;
+            }
+
+            HubGridIdsBuffer.Clear();
+            var controllers = XeNodeRegistry.GetControllers();
+            for (int i = 0; i < controllers.Count; i++)
+            {
+                var c = controllers[i];
+                if (c != null && !c.Removed && c.ParentInventory == null && c.Submarine?.ID == subId &&
+                    c.GetComponent<XeControllerComponent>() is { } comp &&
+                    comp.IsWirelessPowerUnlocked &&
+                    HasWiredPowerInputLink(comp) &&
+                    comp.PowerInConn?.Grid != null)
+                {
+                    HubGridIdsBuffer.Add(comp.PowerInConn.Grid.ID);
+                }
+            }
+
+            if (HubGridIdsBuffer.Count == 0)
+            {
+                return false;
+            }
+
+            ReachVisitedGridIds.Clear();
+            return IsGridReachableUpstreamRecursive(consumerGrid, 0);
+        }
+
+        private static bool IsGridReachableUpstreamRecursive(GridInfo grid, int depth)
+        {
+            if (grid == null || !ReachVisitedGridIds.Add(grid.ID))
+            {
+                return false;
+            }
+            if (HubGridIdsBuffer.Contains(grid.ID))
+            {
+                return true;
+            }
+            if (depth >= 6 || grid.Connections == null)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < grid.Connections.Count; i++)
+            {
+                var conn = grid.Connections[i];
+                if (conn == null || !conn.IsPower || !conn.IsOutput || conn.Item == null || conn.Item.Removed)
+                {
+                    continue;
+                }
+                for (int c = 0; c < conn.Item.Components.Count; c++)
+                {
+                    if (conn.Item.Components[c] is PowerTransfer pt)
+                    {
+                        var upGrid = GetPowerIn(pt)?.Grid;
+                        if (upGrid != null && !ReferenceEquals(upGrid, grid) && IsGridReachableUpstreamRecursive(upGrid, depth + 1))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static bool IsItemConnectedToAnyWiredHub(Item? item, int subId)
+        {
+            if (item == null || item.Removed) { return true; }
+            for (int i = 0; i < item.Components.Count; i++)
+            {
+                if (item.Components[i] is Powered p && p is not Reactor && p is not PowerTransfer)
+                {
+                    var conn = GetPowerIn(p);
+                    if (conn?.Grid != null && conn.Grid.Power > 10f && !IsGridReachableFromAnyWiredHub(conn.Grid, subId))
+                    {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        private static bool HasLiveWiredGridPower(Item? item)
+        {
+            if (item == null || item.Removed) { return false; }
+            for (int i = 0; i < item.Components.Count; i++)
+            {
+                if (item.Components[i] is Powered p && p is not Reactor && p is not PowerTransfer)
+                {
+                    var conn = GetPowerIn(p);
+                    if (conn?.Grid != null && conn.Grid.Power > 10f)
+                    {
+                        return true;
+                    }
                 }
             }
             return false;
@@ -414,18 +574,115 @@ namespace XenoEnergistics.Power
                     return false;
                 }
             }
-            return HasAnyControllerOnSub(item.Submarine.ID);
+            int subId = item.Submarine.ID;
+            if (!HasAnyWiredPowerInputControllerOnSub(subId))
+            {
+                return false;
+            }
+            if (conn.Grid != null && conn.Grid.Power > 10f && !IsGridReachableFromAnyWiredHub(conn.Grid, subId))
+            {
+                return false;
+            }
+            return true;
+        }
+
+        private static bool _topologySyncPending;
+        private static readonly HashSet<int> _pendingSyncSubIds = new();
+
+        private static void SyncSubmarineWirelessLoadImmediate(int subId)
+        {
+            if (subId == 0) { return; }
+            float shipWirelessWatts = ComputeSubmarineUnwiredDemandWatts(subId, out _);
+            var hubs = XeNodeRegistry.GetControllers();
+            int wiredShipCount = 0;
+            int fallbackShipCount = 0;
+            bool hasSubEnergyPool = XeEnergyPoolService.GetSnapshot(subId).StoredWMin > 0.05f;
+            SubHubsBuffer.Clear();
+            for (int i = 0; i < hubs.Count; i++)
+            {
+                var hItem = hubs[i];
+                if (hItem == null || hItem.Removed || hItem.ParentInventory != null || hItem.Submarine?.ID != subId)
+                {
+                    continue;
+                }
+                var h = hItem.GetComponent<XeControllerComponent>();
+                if (h == null || !h.IsHealthy) { continue; }
+                h.EnsureModulesFresh();
+                SubHubsBuffer.Add(h);
+                if (!h.IsWirelessPowerUnlocked) { continue; }
+                if (HasWiredPowerInputLink(h))
+                {
+                    wiredShipCount++;
+                }
+                else if (h.ResolveCoupledPowerContainer() != null || hasSubEnergyPool)
+                {
+                    fallbackShipCount++;
+                }
+            }
+
+            bool preferWired = wiredShipCount > 0;
+            int activeDivider = Math.Max(1, preferWired ? wiredShipCount : fallbackShipCount);
+            for (int i = 0; i < SubHubsBuffer.Count; i++)
+            {
+                var h = SubHubsBuffer[i];
+                float assignedShipW = (!preferWired || HasWiredPowerInputLink(h)) ? shipWirelessWatts : 0f;
+                h.SyncWirelessLoadImmediate(assignedShipW, activeDivider);
+            }
         }
 
         public static void StripIsolatedOrphanGrids()
         {
+            bool changed = _topologySyncPending;
+            _topologySyncPending = false;
             if (EnrolledDevices.Count == 0)
             {
+                if (changed && Authority.IsServerAuthority)
+                {
+                    foreach (int sid in _pendingSyncSubIds)
+                    {
+                        SyncSubmarineWirelessLoadImmediate(sid);
+                    }
+                    _pendingSyncSubIds.Clear();
+                }
                 return;
             }
             if (_cacheDirty)
             {
                 EnsureConsumerCacheFresh(0f);
+            }
+
+            // Frame-0 hot-unplug protection: if a player yanks the host terminal's single power wire live
+            // under Reactor load, immediately reconnect physically wired enrolled consumers back to their
+            // Junction Boxes BEFORE Powered.UpdatePower computes voltage (eliminates 18V load-drop spikes!).
+            if (!_rebuildingGridsForUnplug && CachedConsumers.Count > 0)
+            {
+                bool anyLostWiredHub = false;
+                for (int i = 0; i < CachedConsumers.Count; i++)
+                {
+                    int sid = CachedConsumers[i].SubmarineId;
+                    if (sid == 0) { continue; }
+                    bool hasWiredNow = HasAnyWiredPowerInputControllerOnSub(sid);
+                    bool hadWiredBefore = LastSubHasWiredHub.TryGetValue(sid, out bool prev) && prev;
+                    LastSubHasWiredHub[sid] = hasWiredNow;
+                    if (hadWiredBefore && !hasWiredNow)
+                    {
+                        MarkSubmarineEnrolledConnectionsDirty(sid);
+                        anyLostWiredHub = true;
+                    }
+                }
+                if (anyLostWiredHub)
+                {
+                    _rebuildingGridsForUnplug = true;
+                    try
+                    {
+                        Powered.UpdateGrids(useCache: true);
+                    }
+                    finally
+                    {
+                        _rebuildingGridsForUnplug = false;
+                    }
+                    return;
+                }
             }
 
             for (int i = 0; i < CachedConsumers.Count; i++)
@@ -446,8 +703,24 @@ namespace XenoEnergistics.Power
                             grid.RemoveConnection(conn);
                         }
                         conn.Grid = null;
+                        changed = true;
+                        if (c.SubmarineId != 0)
+                        {
+                            _pendingSyncSubIds.Add(c.SubmarineId);
+                        }
                     }
                 }
+            }
+
+            // Immediately sync hub WirelessLoadWatts BEFORE Powered.UpdatePower reads GetCurrentPowerConsumption
+            // (without evaluating unsolved GridInfo.Voltage == 0f!). Eliminates 1-frame 4V+ spikes on EnrollSubmarine.
+            if (changed && Authority.IsServerAuthority)
+            {
+                foreach (int sid in _pendingSyncSubIds)
+                {
+                    SyncSubmarineWirelessLoadImmediate(sid);
+                }
+                _pendingSyncSubIds.Clear();
             }
         }
 
@@ -478,6 +751,9 @@ namespace XenoEnergistics.Power
         public static void MarkSubmarineEnrolledConnectionsDirty(int subId)
         {
             if (subId == 0 || EnrolledDevices.Count == 0) { return; }
+            _cacheDirty = true;
+            _topologySyncPending = true;
+            _pendingSyncSubIds.Add(subId);
             foreach (var kv in EnrolledDevices)
             {
                 if (Entity.FindEntityByID(kv.Key) is Item item && !item.Removed && item.Submarine?.ID == subId)
@@ -792,7 +1068,7 @@ namespace XenoEnergistics.Power
                     if (h == null || h.Removed || h.Submarine?.ID != subId) { continue; }
                     var hc = h.GetComponent<XeControllerComponent>();
                     if (hc == null || !hc.IsHealthy) { continue; }
-                    if (hc.PowerInConn?.Grid?.ID == outGridId || hc.PowerBusConn?.Grid?.ID == outGridId)
+                    if (hc.PowerInConn?.Grid?.ID == outGridId)
                     {
                         return true;
                     }
@@ -1043,6 +1319,10 @@ namespace XenoEnergistics.Power
                         {
                             return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.msg.needwirelesspowercard");
                         }
+                        if (HasLiveWiredGridPower(targetItem) && (!HasAnyWiredPowerInputControllerOnSub(sub.ID) || !IsItemConnectedToAnyWiredHub(targetItem, sub.ID)))
+                        {
+                            return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.msg.needpowerinwire");
+                        }
                         EnrolledDevices[targetEntityId] = ClassifyDefaultTier(targetItem);
                         msgKey = "xe.wpower.msg.enrolled";
                     }
@@ -1084,19 +1364,51 @@ namespace XenoEnergistics.Power
                     {
                         return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.msg.needwirelesspowercard");
                     }
+                    if (!HasAnyWiredPowerInputControllerOnSub(sub.ID))
+                    {
+                        return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.msg.needpowerinwire");
+                    }
                     var targetItem = Entity.FindEntityByID(targetEntityId) as Item;
                     var hull = targetItem?.CurrentHull;
                     if (hull == null || Item.ItemList == null)
                     {
                         return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
                     }
+                    int skippedForeignGrid = 0;
+                    int enrolledLiveCount = 0;
+                    var newlyEnrolled = new List<ushort>();
                     for (int i = 0; i < Item.ItemList.Count; i++)
                     {
                         var it = Item.ItemList[i];
-                        if (it != null && it.CurrentHull == hull && IsEligibleConsumer(it) && EnrolledDevices.TryAdd(it.ID, ClassifyDefaultTier(it)))
+                        if (it != null && it.CurrentHull == hull && IsEligibleConsumer(it))
                         {
-                            MarkItemPowerConnectionsDirty(it);
-                            changedCount++;
+                            bool live = HasLiveWiredGridPower(it);
+                            if (live && !IsItemConnectedToAnyWiredHub(it, sub.ID))
+                            {
+                                skippedForeignGrid++;
+                                continue;
+                            }
+                            if (EnrolledDevices.TryAdd(it.ID, ClassifyDefaultTier(it)))
+                            {
+                                newlyEnrolled.Add(it.ID);
+                                if (live) { enrolledLiveCount++; }
+                                changedCount++;
+                            }
+                        }
+                    }
+                    if (skippedForeignGrid > 0 && enrolledLiveCount == 0)
+                    {
+                        for (int i = 0; i < newlyEnrolled.Count; i++)
+                        {
+                            EnrolledDevices.Remove(newlyEnrolled[i]);
+                        }
+                        return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.msg.needpowerinwire");
+                    }
+                    for (int i = 0; i < newlyEnrolled.Count; i++)
+                    {
+                        if (Entity.FindEntityByID(newlyEnrolled[i]) is Item addedItem)
+                        {
+                            MarkItemPowerConnectionsDirty(addedItem);
                         }
                     }
                     msgKey = "xe.wpower.msg.roomenrolled";
@@ -1108,16 +1420,48 @@ namespace XenoEnergistics.Power
                     {
                         return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.msg.needwirelesspowercard");
                     }
+                    if (!HasAnyWiredPowerInputControllerOnSub(sub.ID))
+                    {
+                        return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.msg.needpowerinwire");
+                    }
+                    int skippedForeignGrid = 0;
+                    int enrolledLiveCount = 0;
+                    var newlyEnrolled = new List<ushort>();
                     if (Item.ItemList != null)
                     {
                         for (int i = 0; i < Item.ItemList.Count; i++)
                         {
                             var it = Item.ItemList[i];
-                            if (it != null && it.Submarine == sub && IsEligibleConsumer(it) && EnrolledDevices.TryAdd(it.ID, ClassifyDefaultTier(it)))
+                            if (it != null && it.Submarine == sub && IsEligibleConsumer(it))
                             {
-                                MarkItemPowerConnectionsDirty(it);
-                                changedCount++;
+                                bool live = HasLiveWiredGridPower(it);
+                                if (live && !IsItemConnectedToAnyWiredHub(it, sub.ID))
+                                {
+                                    skippedForeignGrid++;
+                                    continue;
+                                }
+                                if (EnrolledDevices.TryAdd(it.ID, ClassifyDefaultTier(it)))
+                                {
+                                    newlyEnrolled.Add(it.ID);
+                                    if (live) { enrolledLiveCount++; }
+                                    changedCount++;
+                                }
                             }
+                        }
+                    }
+                    if (skippedForeignGrid > 0 && enrolledLiveCount == 0)
+                    {
+                        for (int i = 0; i < newlyEnrolled.Count; i++)
+                        {
+                            EnrolledDevices.Remove(newlyEnrolled[i]);
+                        }
+                        return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.msg.needpowerinwire");
+                    }
+                    for (int i = 0; i < newlyEnrolled.Count; i++)
+                    {
+                        if (Entity.FindEntityByID(newlyEnrolled[i]) is Item addedItem)
+                        {
+                            MarkItemPowerConnectionsDirty(addedItem);
                         }
                     }
                     msgKey = "xe.wpower.msg.subenrolled";
@@ -1150,11 +1494,17 @@ namespace XenoEnergistics.Power
             }
 
             _cacheDirty = true;
+            _topologySyncPending = true;
+            _pendingSyncSubIds.Add(sub.ID);
             EnsureConsumerCacheFresh(0f);
             StripIsolatedOrphanGrids();
             PersistSubmarineEnrollments(sub);
-            EvaluateServerPowerAllocation(0f);
             XeServices.Network?.MarkTopologyDirty(sourceEntityId);
+            if (Authority.IsServerAuthority)
+            {
+                SyncSubmarineWirelessLoadImmediate(sub.ID);
+            }
+            EvaluateServerPowerAllocation(0f);
             OnPowerGridStateSynced?.Invoke(sub.ID, true);
             return XeCommandResult.Ok(changedCount, msgKey);
         }
@@ -1200,11 +1550,17 @@ namespace XenoEnergistics.Power
 
             ProfilesBySub[sub.ID] = profile;
             _cacheDirty = true;
+            _topologySyncPending = true;
+            _pendingSyncSubIds.Add(sub.ID);
             EnsureConsumerCacheFresh(0f);
             StripIsolatedOrphanGrids();
             PersistSubmarineEnrollments(sub);
-            EvaluateServerPowerAllocation(0f);
             XeServices.Network?.MarkTopologyDirty(sourceEntityId);
+            if (Authority.IsServerAuthority)
+            {
+                SyncSubmarineWirelessLoadImmediate(sub.ID);
+            }
+            EvaluateServerPowerAllocation(0f);
             OnPowerGridStateSynced?.Invoke(sub.ID, false);
             return XeCommandResult.Ok(1, "xe.wpower.msg.profileupdated");
         }
@@ -1396,10 +1752,16 @@ namespace XenoEnergistics.Power
             if (EnrolledDevices.Remove(item.ID))
             {
                 _cacheDirty = true;
-                if (Authority.IsServerAuthority && item.Submarine != null)
+                if (item.Submarine != null)
                 {
-                    PersistSubmarineEnrollments(item.Submarine);
-                    OnPowerGridStateSynced?.Invoke(item.Submarine.ID, true);
+                    _topologySyncPending = true;
+                    _pendingSyncSubIds.Add(item.Submarine.ID);
+                    if (Authority.IsServerAuthority)
+                    {
+                        SyncSubmarineWirelessLoadImmediate(item.Submarine.ID);
+                        PersistSubmarineEnrollments(item.Submarine);
+                        OnPowerGridStateSynced?.Invoke(item.Submarine.ID, true);
+                    }
                 }
             }
         }
@@ -1418,8 +1780,12 @@ namespace XenoEnergistics.Power
             SubHubsBuffer.Clear();
             TempPoweredList.Clear();
             TempConnList.Clear();
+            LastSubHasWiredHub.Clear();
+            _rebuildingGridsForUnplug = false;
             _cacheDirty = true;
             _cacheRefreshAccum = 0f;
+            _topologySyncPending = false;
+            _pendingSyncSubIds.Clear();
         }
     }
 }

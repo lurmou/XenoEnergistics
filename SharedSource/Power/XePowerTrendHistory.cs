@@ -15,6 +15,8 @@ namespace XenoEnergistics.Power
         public float NetFlowWatts { get; init; }
         public float WirelessLoadWatts { get; init; }
         public float ReactorOutputWatts { get; init; }
+        public float VanillaBatteryWatts { get; init; }
+        public float GridVoltage { get; init; }
         public float ReserveRatio { get; init; }
         public bool IsShedding { get; init; }
     }
@@ -28,6 +30,39 @@ namespace XenoEnergistics.Power
         public const int MaxSamples = 90;
         public const float SampleIntervalSeconds = 1.0f;
         private const double ReactorCacheRefreshIntervalSeconds = 15.0;
+
+        private static readonly float[] NicePowerCeilingStepsKw =
+        {
+            1f, 2f, 5f, 10f, 15f, 20f, 30f, 50f, 75f, 100f
+        };
+
+        /// <summary>
+        /// Computes a clean, auto-scaling upper ceiling in kW for the 90-second power oscilloscope
+        /// with >=15% headroom above <paramref name="peakWatts"/>, supporting arbitrary high-power reactors (100kW+).
+        /// </summary>
+        public static float ComputeNicePowerCeilingKw(float peakWatts)
+        {
+            float safePeakWatts = float.IsFinite(peakWatts) && peakWatts > 0f ? peakWatts : 0f;
+            float neededKw = MathF.Max(1.0f, (safePeakWatts / 1000f) * 1.15f);
+            for (int i = 0; i < NicePowerCeilingStepsKw.Length; i++)
+            {
+                if (neededKw <= NicePowerCeilingStepsKw[i])
+                {
+                    return NicePowerCeilingStepsKw[i];
+                }
+            }
+
+            float magnitude = MathF.Pow(10f, MathF.Floor(MathF.Log10(neededKw)));
+            float norm = neededKw / magnitude;
+            float niceNorm = norm <= 1f ? 1f
+                : norm <= 1.5f ? 1.5f
+                : norm <= 2f ? 2f
+                : norm <= 3f ? 3f
+                : norm <= 5f ? 5f
+                : norm <= 7.5f ? 7.5f
+                : 10f;
+            return niceNorm * magnitude;
+        }
 
         private sealed class SubTrendBuffer
         {
@@ -147,39 +182,56 @@ namespace XenoEnergistics.Power
 
         public static float ComputeReactorOutputWatts(Submarine? sub)
         {
+            ComputeGridSupply(sub, out float reactorAndShoreW, out _, out _);
+            return reactorAndShoreW;
+        }
+
+        public static void ComputeGridSupply(
+            Submarine? sub,
+            out float reactorAndShoreWatts,
+            out float vanillaBatteryWatts,
+            out float gridVoltage)
+        {
+            reactorAndShoreWatts = 0f;
+            vanillaBatteryWatts = 0f;
+            gridVoltage = 0f;
+
             if (sub == null)
             {
-                return 0f;
+                return;
             }
 
-            float sumWatts = SumReactorListOutput(GetSubReactors(sub));
-
-            if (sumWatts <= 0.1f && sub.DockedTo != null)
+            float directReactorW = SumReactorListOutput(GetSubReactors(sub));
+            if (directReactorW <= 1f && sub.DockedTo != null)
             {
                 foreach (var ds in sub.DockedTo)
                 {
                     if (ds == null || ds == sub) { continue; }
-                    sumWatts += SumReactorListOutput(GetSubReactors(ds));
+                    directReactorW += SumReactorListOutput(GetSubReactors(ds));
                 }
             }
 
-            if (sumWatts <= 0.1f)
+            float analyzerGenW = 0f;
+            float analyzerBatW = 0f;
+            float bestV = 0f;
+            var ctrls = XeNodeRegistry.GetControllers();
+            for (int i = 0; i < ctrls.Count; i++)
             {
-                var ctrls = XeNodeRegistry.GetControllers();
-                for (int i = 0; i < ctrls.Count; i++)
-                {
-                    var c = ctrls[i];
-                    if (c == null || c.Removed || c.ParentInventory != null || c.Submarine != sub) { continue; }
-                    var comp = c.GetComponent<XeControllerComponent>();
-                    if (comp != null)
-                    {
-                        float extW = comp.GetExternalGridInputWatts();
-                        if (extW > sumWatts) { sumWatts = extW; }
-                    }
-                }
+                var c = ctrls[i];
+                if (c == null || c.Removed || c.ParentInventory != null || c.Submarine != sub) { continue; }
+                var comp = c.GetComponent<XeControllerComponent>();
+                if (comp == null) { continue; }
+
+                var grid = comp.PowerInConn?.Grid ?? comp.PowerBusConn?.Grid;
+                var breakdown = grid != null ? XeGridPowerAnalyzer.AnalyzeGrid(grid) : comp.LastGridBreakdown;
+                if (breakdown.UpstreamGeneratorWatts > analyzerGenW) { analyzerGenW = breakdown.UpstreamGeneratorWatts; }
+                if (breakdown.VanillaBatteryOutputWatts > analyzerBatW) { analyzerBatW = breakdown.VanillaBatteryOutputWatts; }
+                if (breakdown.GridVoltage > bestV) { bestV = breakdown.GridVoltage; }
             }
 
-            return sumWatts;
+            reactorAndShoreWatts = Math.Max(directReactorW, analyzerGenW);
+            vanillaBatteryWatts = analyzerBatW;
+            gridVoltage = bestV;
         }
 
         public static void RecordSample(int submarineId, in XePowerTrendSample sample)
@@ -271,7 +323,7 @@ namespace XenoEnergistics.Power
                     flowW = (pool.StoredWMin - prevBuf.LastStoredWMin) * 60f / elapsed;
                 }
 
-                float reactorW = ComputeReactorOutputWatts(sub);
+                ComputeGridSupply(sub, out float reactorW, out float vanillaBatW, out float gridV);
                 var sample = new XePowerTrendSample
                 {
                     EnergyRatio = pool.ChargeRatio,
@@ -280,6 +332,8 @@ namespace XenoEnergistics.Power
                     NetFlowWatts = flowW,
                     WirelessLoadWatts = wp.TotalDemandWatts,
                     ReactorOutputWatts = reactorW,
+                    VanillaBatteryWatts = vanillaBatW,
+                    GridVoltage = gridV,
                     ReserveRatio = pool.ReserveRatio,
                     IsShedding = wp.IsShedding
                 };

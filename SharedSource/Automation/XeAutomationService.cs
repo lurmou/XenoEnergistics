@@ -58,10 +58,17 @@ namespace XenoEnergistics.Automation
 
         public void Reset()
         {
-            bool canReturn = Authority.IsServerAuthority && XeServices.Storage != null;
+            // AE2 PatternProvider / CraftingCPU invariant:
+            // Never transfer machine items back into virtual cells during RoundEnd/Reset.
+            // Barotrauma's GameSession.EndRound() flushes Entity.Spawner.ProcessAll() BEFORE firing
+            // PluginRoundEndedDelegate, so moving items into virtual cells here would leave unremoved
+            // physical entities on the submarine at SaveGame time (duplicating items).
+            // Instead, release & unlock machines without cross-storage mutation so vanilla submarine
+            // persistence saves all WorkChamber / Input / Output items losslessly, and
+            // SweepStrandedAssemblers() re-ingests them automatically once the grid boots next round.
             for (int i = 0; i < _jobs.Count; i++)
             {
-                ReleaseAllWorkers(_jobs[i], attemptReturnItems: canReturn);
+                ReleaseAllWorkers(_jobs[i], attemptReturnItems: false);
             }
 
             _jobs.Clear();
@@ -385,23 +392,13 @@ namespace XenoEnergistics.Automation
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
             }
 
-            if (grid!.OnlineDeconstructorIds.Count == 0)
+            bool anyDecon = grid!.OnlineDeconstructorIds.Count > 0 || HasAnyAutoDeconstructor(grid);
+            if (!anyDecon)
             {
                 return XeCommandResult.Fail(XeResultCode.NoCompatibleMachine, "xe.result.nocompatiblemachine");
             }
 
-            bool anyPoweredDecon = false;
-            for (int i = 0; i < grid.OnlineDeconstructorIds.Count; i++)
-            {
-                if (Entity.FindEntityByID(grid.OnlineDeconstructorIds[i]) is Item deconItem &&
-                    !deconItem.Removed &&
-                    deconItem.GetComponent<Deconstructor>() is { HasPower: true })
-                {
-                    anyPoweredDecon = true;
-                    break;
-                }
-            }
-            if (!anyPoweredDecon)
+            if (!HasPoweredDeconstructor(grid))
             {
                 return XeCommandResult.Fail(XeResultCode.NoPower, "xe.result.nopower");
             }
@@ -522,6 +519,140 @@ namespace XenoEnergistics.Automation
             return XeCommandResult.Ok(toCancel.Count, "xe.msg.jobcancelled");
         }
 
+        public XeCommandResult ExecuteCancelAllJobs(Character? actor, ushort terminalId)
+        {
+            if (!ValidateTerminalGrid(actor, terminalId, out var grid, out var fail))
+            {
+                return fail;
+            }
+
+            if (actor != null && !(XeServices.Network?.HasCraftPermission(actor, grid!.GridId) ?? true))
+            {
+                return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
+            }
+
+            int cancelled = 0;
+            for (int i = _jobs.Count - 1; i >= 0; i--)
+            {
+                var j = _jobs[i];
+                if (j.GridId != grid!.GridId) { continue; }
+                ReleaseAllWorkers(j, attemptReturnItems: true);
+                RemoveJobAt(i);
+                cancelled++;
+            }
+
+            return cancelled > 0
+                ? XeCommandResult.Ok(cancelled, "xe.msg.queuecleared")
+                : XeCommandResult.Ok(0, "xe.msg.queuecleared");
+        }
+
+        public XeCommandResult ExecuteEjectJobOutput(Character? actor, ushort terminalId, int jobId)
+        {
+            if (!ValidateTerminalGrid(actor, terminalId, out var grid, out var fail))
+            {
+                return fail;
+            }
+
+            if (actor != null && !(XeServices.Network?.HasCraftPermission(actor, grid!.GridId) ?? true))
+            {
+                return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
+            }
+
+            int ejectedTotal = 0;
+            for (int i = _jobs.Count - 1; i >= 0; i--)
+            {
+                var job = _jobs[i];
+                if (job.GridId != grid!.GridId) { continue; }
+                if (jobId > 0 && job.JobId != jobId) { continue; }
+
+                bool modified = false;
+                for (int w = job.Workers.Count - 1; w >= 0; w--)
+                {
+                    var worker = job.Workers[w];
+                    if (worker.State != XeJobState.WaitingStorage && worker.State != XeJobState.Collecting) { continue; }
+                    if (Entity.FindEntityByID(worker.MachineId) is not Item machineItem || machineItem.Removed) { continue; }
+
+                    int ejectedHere = 0;
+                    switch (worker.MachineKind)
+                    {
+                        case XeMachineKind.AutoAssembler:
+                        case XeMachineKind.AutoDeconstructor:
+                        {
+                            var asm = machineItem.GetComponent<XeAutoAssemblerComponent>();
+                            if (asm?.WorkChamber?.Inventory is { } chamberInv)
+                            {
+                                chamberInv.Locked = false;
+                                ejectedHere += EjectAllItemsFromInventory(chamberInv, terminalId, machineItem, actor);
+                                if (chamberInv.IsEmpty())
+                                {
+                                    asm.EndJob();
+                                    OnAssemblerActiveChanged?.Invoke(machineItem.ID, false);
+                                    job.CompletedCycles += Math.Max(1, worker.BatchCycles);
+                                    job.Workers.RemoveAt(w);
+                                    modified = true;
+                                }
+                            }
+                            break;
+                        }
+                        case XeMachineKind.VanillaFabricator:
+                        {
+                            var fab = machineItem.GetComponent<Fabricator>();
+                            if (fab?.OutputContainer?.Inventory is { } outInv)
+                            {
+                                ejectedHere += EjectAllItemsFromInventory(outInv, terminalId, machineItem, actor);
+                            }
+                            if (fab?.InputContainer?.Inventory is { } inInv)
+                            {
+                                DepositAllFromInventory(job.GridId, inInv);
+                                ejectedHere += EjectAllItemsFromInventory(inInv, terminalId, machineItem, actor);
+                            }
+                            if ((fab?.OutputContainer?.Inventory?.IsEmpty() ?? true) && (fab?.InputContainer?.Inventory?.IsEmpty() ?? true))
+                            {
+                                job.CompletedCycles += Math.Max(1, worker.BatchCycles);
+                                job.Workers.RemoveAt(w);
+                                modified = true;
+                            }
+                            break;
+                        }
+                        case XeMachineKind.VanillaDeconstructor:
+                        {
+                            var decon = machineItem.GetComponent<Deconstructor>();
+                            if (decon?.OutputContainer?.Inventory is { } outInv)
+                            {
+                                ejectedHere += EjectAllItemsFromInventory(outInv, terminalId, machineItem, actor);
+                            }
+                            if (decon?.OutputContainer?.Inventory?.IsEmpty() ?? true)
+                            {
+                                job.CompletedCycles += Math.Max(1, worker.BatchCycles);
+                                job.Workers.RemoveAt(w);
+                                modified = true;
+                            }
+                            break;
+                        }
+                    }
+                    ejectedTotal += ejectedHere;
+                }
+
+                if (modified)
+                {
+                    if (job.CompletedCycles >= job.TotalCycles && job.Workers.Count == 0)
+                    {
+                        job.State = XeJobState.Completed;
+                        RemoveJobAt(i);
+                    }
+                    else
+                    {
+                        SyncJobAggregateState(job);
+                    }
+                }
+            }
+
+            _dispatchAccum = DispatchIntervalSeconds;
+            return ejectedTotal > 0
+                ? XeCommandResult.Ok(ejectedTotal, "xe.msg.outputejected")
+                : XeCommandResult.Fail(XeResultCode.ItemNotFound, "xe.result.itemnotfound");
+        }
+
         public XeNetAutomationStateSync BuildAutomationState(ushort terminalId)
         {
             var net = XeServices.Network;
@@ -543,6 +674,16 @@ namespace XenoEnergistics.Automation
             }
 
             var workerByMachine = new Dictionary<ushort, (XeAutomationJob Job, XeMachineWorker Worker)>();
+            var prerequisiteJobIds = new HashSet<int>();
+            for (int i = 0; i < _jobs.Count; i++)
+            {
+                var j = _jobs[i];
+                for (int p = 0; p < j.PrerequisiteJobIds.Count; p++)
+                {
+                    prerequisiteJobIds.Add(j.PrerequisiteJobIds[p]);
+                }
+            }
+
             var jobSummaries = new List<XeNetJobSummary>();
             for (int i = 0; i < _jobs.Count; i++)
             {
@@ -583,7 +724,10 @@ namespace XenoEnergistics.Automation
                     Progress = Math.Clamp(job.Progress, 0f, 1f),
                     ActiveWorkerCount = job.Workers.Count,
                     IsAutoRule = job.IsAutoRuleJob,
-                    StatusKey = job.StatusKey ?? string.Empty
+                    StatusKey = job.StatusKey ?? string.Empty,
+                    OrderGroupId = job.OrderGroupId,
+                    IsPrerequisite = prerequisiteJobIds.Contains(job.JobId),
+                    EstimatedRemainingSeconds = EstimateJobRemainingSeconds(job)
                 });
             }
 
@@ -601,13 +745,13 @@ namespace XenoEnergistics.Automation
                 {
                     EntityId = id,
                     PrefabId = item.Prefab.Identifier,
-                    Kind = XeMachineKind.AutoAssembler,
+                    Kind = comp.SupportsDeconstruct ? XeMachineKind.AutoDeconstructor : XeMachineKind.AutoAssembler,
                     HasPower = comp.HasEffectivePower || XeDebugMode.Enabled,
                     IsBusy = comp.IsCrafting || hasWorker,
                     ActiveJobId = hasWorker ? mw.Job.JobId : comp.ActiveJobId,
                     Progress = hasWorker ? Math.Clamp(mw.Worker.Progress, 0f, 1f) : comp.Progress,
                     ActiveTargetId = hasWorker ? mw.Job.TargetIdentifier : comp.ActiveTargetId,
-                    SupportedFabricators = comp.SupportedFabricators ?? "fabricator"
+                    SupportedFabricators = comp.SupportsDeconstruct ? "deconstructor" : (comp.SupportedFabricators ?? "fabricator")
                 });
             }
 
@@ -759,6 +903,9 @@ namespace XenoEnergistics.Automation
                     h = MixInt(h, j.ActiveWorkerCount);
                     h = MixByte(h, j.IsAutoRule ? (byte)1 : (byte)0);
                     h = MixStr(h, j.StatusKey);
+                    h = MixInt(h, j.OrderGroupId);
+                    h = MixByte(h, j.IsPrerequisite ? (byte)1 : (byte)0);
+                    h = MixInt(h, (int)MathF.Round(j.EstimatedRemainingSeconds));
                 }
             }
 
@@ -968,6 +1115,10 @@ namespace XenoEnergistics.Automation
                     UpdateDeconstructorWorker(job, worker, machineItem, deltaTime, out finishedCycle, out removeWorker);
                     break;
 
+                case XeJobKind.Deconstruct when worker.MachineKind == XeMachineKind.AutoDeconstructor:
+                    UpdateAutoDeconstructorWorker(job, worker, machineItem, deltaTime, out finishedCycle, out removeWorker);
+                    break;
+
                 default:
                     removeWorker = true;
                     break;
@@ -1058,6 +1209,11 @@ namespace XenoEnergistics.Automation
 
                 if (!chamberInv.IsEmpty())
                 {
+                    EjectUnstorableItemsFromInventory(job.GridId, chamberInv, job.SourceTerminalId, machineItem);
+                }
+
+                if (!chamberInv.IsEmpty())
+                {
                     worker.State = XeJobState.WaitingStorage;
                     worker.StatusKey = "xe.job.waitingstorage";
                     return;
@@ -1083,6 +1239,8 @@ namespace XenoEnergistics.Automation
                 vanillaRecipe.TargetItem != null)
             {
                 var used = new HashSet<ushort>();
+                bool ingredientsStolen = false;
+                bool ingredientsAllowStealing = true;
                 foreach (var req in vanillaRecipe.RequiredItems)
                 {
                     for (int n = 0; n < req.Amount; n++)
@@ -1091,6 +1249,13 @@ namespace XenoEnergistics.Automation
                         {
                             if (candidate == null || candidate.Removed || used.Contains(candidate.ID)) { continue; }
                             if (!req.MatchesItem(candidate)) { continue; }
+
+                            // Match vanilla Fabricator.cs:1800-1804 — propagate theft flags from consumed ingredients
+                            ingredientsStolen |= candidate.StolenDuringRound;
+                            if (!candidate.AllowStealing)
+                            {
+                                ingredientsAllowStealing = false;
+                            }
 
                             if (ShouldConsumePartialCondition(req.UseCondition, req.MinCondition, candidate.ConditionPercentage))
                             {
@@ -1149,6 +1314,8 @@ namespace XenoEnergistics.Automation
                                 if (spawned != null && !spawned.Removed)
                                 {
                                     spawned.Quality = quality;
+                                    spawned.StolenDuringRound = ingredientsStolen;
+                                    spawned.AllowStealing = ingredientsAllowStealing;
                                     if (spawned.MaxCondition > 0f)
                                     {
                                         spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * outCondRatio, 0f, spawned.MaxCondition);
@@ -1269,6 +1436,12 @@ namespace XenoEnergistics.Automation
 
                 if (!outputInv.IsEmpty() || !inputInv.IsEmpty())
                 {
+                    EjectUnstorableItemsFromInventory(job.GridId, outputInv, job.SourceTerminalId, machineItem);
+                    EjectUnstorableItemsFromInventory(job.GridId, inputInv, job.SourceTerminalId, machineItem);
+                }
+
+                if (!outputInv.IsEmpty() || !inputInv.IsEmpty())
+                {
                     worker.State = XeJobState.WaitingStorage;
                     worker.StatusKey = "xe.job.waitingstorage";
                     return;
@@ -1363,6 +1536,11 @@ namespace XenoEnergistics.Automation
 
                 if (!outputInv.IsEmpty())
                 {
+                    EjectUnstorableItemsFromInventory(job.GridId, outputInv, job.SourceTerminalId, machineItem);
+                }
+
+                if (!outputInv.IsEmpty())
+                {
                     worker.State = XeJobState.WaitingStorage;
                     worker.StatusKey = "xe.job.waitingstorage";
                     return;
@@ -1371,6 +1549,287 @@ namespace XenoEnergistics.Automation
                 finishedCycle = true;
                 removeWorker = true;
             }
+        }
+
+        private void UpdateAutoDeconstructorWorker(
+            XeAutomationJob job,
+            XeMachineWorker worker,
+            Item machineItem,
+            float deltaTime,
+            out bool finishedCycle,
+            out bool removeWorker)
+        {
+            finishedCycle = false;
+            removeWorker = false;
+            var assembler = machineItem.GetComponent<XeAutoAssemblerComponent>();
+            var chamberInv = assembler?.WorkChamber?.Inventory;
+            if (assembler == null || !assembler.SupportsDeconstruct || chamberInv == null)
+            {
+                removeWorker = true;
+                return;
+            }
+
+            if (worker.State == XeJobState.Staging)
+            {
+                if (!AdvanceWorkerStagingWait(worker, chamberInv, deltaTime, out bool timedOut))
+                {
+                    if (timedOut)
+                    {
+                        RecordJobDiagnostic(job, $"AutoDeconstructor #{machineItem.ID} staging timed out ({CountInventoryItems(chamberInv)}/{worker.ExpectedStageCount} items)");
+                        DepositAllFromInventory(job.GridId, chamberInv);
+                        _retryCooldowns[job.JobId] = 0.75f;
+                        removeWorker = true;
+                    }
+                    return;
+                }
+
+                Item? firstTarget = null;
+                foreach (var candidate in chamberInv.AllItems)
+                {
+                    if (candidate != null && !candidate.Removed)
+                    {
+                        firstTarget = candidate;
+                        break;
+                    }
+                }
+                if (firstTarget == null || !firstTarget.Prefab.AllowDeconstruct || firstTarget.Prefab.DeconstructItems.IsEmpty)
+                {
+                    DepositAllFromInventory(job.GridId, chamberInv);
+                    removeWorker = true;
+                    return;
+                }
+
+                float speed = GetAssemblerEffectiveSpeed(machineItem, assembler);
+                float baseTime = firstTarget.Prefab.DeconstructTime > 0f ? firstTarget.Prefab.DeconstructTime : 5f;
+                float cleanTime = Math.Max(0.5f, baseTime / Math.Max(0.1f, speed));
+
+                assembler.BeginJob(job.JobId, firstTarget.Prefab.Identifier, cleanTime);
+                OnAssemblerActiveChanged?.Invoke(machineItem.ID, true);
+                job.LastDiagnostic = string.Empty;
+                worker.State = XeJobState.Running;
+                worker.Progress = 0f;
+                worker.StatusKey = "xe.job.running";
+                return;
+            }
+
+            if (worker.State == XeJobState.Running || worker.State == XeJobState.WaitingPower)
+            {
+                bool advanced = assembler.AdvanceWork(deltaTime, XeDebugMode.Enabled);
+                if (!advanced && assembler.IsCrafting)
+                {
+                    worker.State = XeJobState.WaitingPower;
+                    worker.StatusKey = "xe.job.waitingpower";
+                    return;
+                }
+
+                worker.State = XeJobState.Running;
+                worker.StatusKey = "xe.job.running";
+                worker.Progress = assembler.Progress;
+
+                if (assembler.IsReadyToComplete)
+                {
+                    CompleteAutoDeconstructorCycle(job, worker, assembler, chamberInv);
+                }
+                return;
+            }
+
+            if (worker.State == XeJobState.Collecting || worker.State == XeJobState.WaitingStorage)
+            {
+                worker.CollectGraceTimer = Math.Max(0f, worker.CollectGraceTimer - deltaTime);
+                DepositAllFromInventory(job.GridId, chamberInv);
+
+                if (worker.PendingOutputSpawns > 0 || worker.CollectGraceTimer > 0f)
+                {
+                    return;
+                }
+
+                if (!chamberInv.IsEmpty())
+                {
+                    EjectUnstorableItemsFromInventory(job.GridId, chamberInv, job.SourceTerminalId, machineItem);
+                }
+
+                if (!chamberInv.IsEmpty())
+                {
+                    worker.State = XeJobState.WaitingStorage;
+                    worker.StatusKey = "xe.job.waitingstorage";
+                    return;
+                }
+
+                assembler.EndJob();
+                OnAssemblerActiveChanged?.Invoke(machineItem.ID, false);
+                finishedCycle = true;
+                removeWorker = true;
+            }
+        }
+
+        private void CompleteAutoDeconstructorCycle(
+            XeAutomationJob job,
+            XeMachineWorker worker,
+            XeAutoAssemblerComponent assembler,
+            Inventory chamberInv)
+        {
+            Item? targetItem = null;
+            foreach (var it in chamberInv.AllItemsMod)
+            {
+                if (it != null && !it.Removed)
+                {
+                    targetItem = it;
+                    break;
+                }
+            }
+
+            if (targetItem != null && targetItem.Prefab != null)
+            {
+                float condRatio = targetItem.MaxCondition > 0f
+                    ? Math.Clamp(targetItem.Condition / targetItem.MaxCondition, 0f, 1f)
+                    : 1f;
+                bool targetStolen = targetItem.StolenDuringRound;
+                bool targetAllowStealing = targetItem.AllowStealing;
+                string targetOriginSeed = targetItem.OriginalLocationSeed;
+                bool targetNonPlayerSpawn = targetItem.SpawnedInNonPlayerOutpostOrSubmarine;
+                bool targetAllowSellOutpost = targetItem.AllowSellingIfSpawnedInCurrentOutpost;
+
+                var validDeconstructItems = new List<DeconstructItem>();
+                foreach (var deconstructItem in targetItem.Prefab.DeconstructItems)
+                {
+                    if (condRatio < deconstructItem.MinCondition || condRatio > deconstructItem.MaxCondition)
+                    {
+                        continue;
+                    }
+                    if (deconstructItem.RequiredOtherItem is { Length: > 0 })
+                    {
+                        continue;
+                    }
+                    validDeconstructItems.Add(deconstructItem);
+                }
+
+                // Match vanilla Deconstructor.cs:670-703: when RandomDeconstructionOutput is true,
+                // pick up to RandomDeconstructionOutputAmount unique products via weighted random Commonness.
+                List<DeconstructItem> selectedDeconstructItems;
+                if (targetItem.Prefab.RandomDeconstructionOutput && validDeconstructItems.Count > 0)
+                {
+                    int targetCount = Math.Max(1, targetItem.Prefab.RandomDeconstructionOutputAmount);
+                    var indices = new List<int>(validDeconstructItems.Count);
+                    var weights = new List<float>(validDeconstructItems.Count);
+                    for (int i = 0; i < validDeconstructItems.Count; i++)
+                    {
+                        indices.Add(i);
+                        weights.Add(validDeconstructItems[i].Commonness);
+                    }
+                    selectedDeconstructItems = new List<DeconstructItem>(Math.Min(targetCount, validDeconstructItems.Count));
+                    for (int pick = 0; pick < targetCount && indices.Count > 0; pick++)
+                    {
+                        int chosenIdx = ToolBox.SelectWeightedRandom(indices, weights, Rand.RandSync.Unsynced);
+                        selectedDeconstructItems.Add(validDeconstructItems[chosenIdx]);
+                        int listPos = indices.IndexOf(chosenIdx);
+                        if (listPos >= 0)
+                        {
+                            indices.RemoveAt(listPos);
+                            weights.RemoveAt(listPos);
+                        }
+                    }
+                }
+                else
+                {
+                    selectedDeconstructItems = validDeconstructItems;
+                }
+
+                var outputsToSpawn = new List<(ItemPrefab Prefab, float? Condition)>();
+                foreach (var deconstructItem in selectedDeconstructItems)
+                {
+                    if (!ItemPrefab.Prefabs.TryGet(deconstructItem.ItemIdentifier, out var outPrefab) || outPrefab == null)
+                    {
+                        continue;
+                    }
+
+                    int outAmount = Math.Max(1, deconstructItem.Amount);
+                    for (int n = 0; n < outAmount; n++)
+                    {
+                        float outCondRatio;
+                        if (deconstructItem.CopyCondition)
+                        {
+                            // Match vanilla Deconstructor.cs:754: num3 * itemPrefab.Health * deconstructProduct.OutConditionMax
+                            float outMaxScale = deconstructItem.OutConditionMax > 0f ? deconstructItem.OutConditionMax : 1f;
+                            outCondRatio = condRatio * outMaxScale;
+                        }
+                        else if (deconstructItem.OutConditionMax > deconstructItem.OutConditionMin)
+                        {
+                            outCondRatio = MathHelper.Lerp(deconstructItem.OutConditionMin, deconstructItem.OutConditionMax, Rand.Value());
+                        }
+                        else
+                        {
+                            outCondRatio = deconstructItem.OutConditionMax > 0f ? deconstructItem.OutConditionMax : 1f;
+                        }
+                        outCondRatio = Math.Clamp(outCondRatio, 0f, 1f);
+                        float? spawnCond = outPrefab.Health > 0f ? outPrefab.Health * outCondRatio : null;
+                        outputsToSpawn.Add((outPrefab, spawnCond));
+                    }
+                }
+
+                if (targetItem.OwnInventory != null)
+                {
+                    bool removeContained = targetItem.GetComponent<ItemContainer>()?.RemoveContainedItemsOnDeconstruct == true;
+                    foreach (var subItem in targetItem.OwnInventory.AllItemsMod)
+                    {
+                        if (subItem == null || subItem.Removed) { continue; }
+                        if (removeContained)
+                        {
+                            Entity.Spawner?.AddItemToRemoveQueue(subItem);
+                        }
+                        else
+                        {
+                            subItem.Drop(dropper: null);
+                        }
+                    }
+                }
+
+                chamberInv.RemoveItem(targetItem);
+                Entity.Spawner?.AddItemToRemoveQueue(targetItem);
+
+                worker.PendingOutputSpawns = outputsToSpawn.Count;
+                if (Entity.Spawner != null && outputsToSpawn.Count > 0)
+                {
+                    for (int i = 0; i < outputsToSpawn.Count; i++)
+                    {
+                        var (outPrefab, spawnCond) = outputsToSpawn[i];
+                        Entity.Spawner.AddItemToSpawnQueue(
+                            outPrefab,
+                            chamberInv,
+                            condition: spawnCond,
+                            quality: 0,
+                            onSpawned: spawned =>
+                            {
+                                if (spawned != null && !spawned.Removed)
+                                {
+                                    // Match vanilla Deconstructor.cs:795-799 — preserve provenance & stolen flags
+                                    spawned.StolenDuringRound = targetStolen;
+                                    spawned.AllowStealing = targetAllowStealing;
+                                    spawned.OriginalLocationSeed = targetOriginSeed;
+                                    spawned.SpawnedInNonPlayerOutpostOrSubmarine = targetNonPlayerSpawn;
+                                    spawned.AllowSellingIfSpawnedInCurrentOutpost = targetAllowSellOutpost;
+                                    if (assembler.Item?.Submarine != null)
+                                    {
+                                        foreach (var wifi in spawned.GetComponents<WifiComponent>())
+                                        {
+                                            wifi.TeamID = assembler.Item.Submarine.TeamID;
+                                        }
+                                    }
+                                }
+                                worker.PendingOutputSpawns = Math.Max(0, worker.PendingOutputSpawns - 1);
+                            },
+                            spawnIfInventoryFull: true);
+                    }
+                }
+                else
+                {
+                    worker.PendingOutputSpawns = 0;
+                }
+            }
+
+            worker.State = XeJobState.Collecting;
+            worker.Progress = 1f;
+            worker.CollectGraceTimer = 0.25f;
+            worker.StatusKey = "xe.job.collecting";
         }
 
         private static bool AdvanceWorkerStagingWait(XeMachineWorker worker, Inventory targetInv, float deltaTime, out bool timedOut)
@@ -1588,6 +2047,33 @@ namespace XenoEnergistics.Automation
                 bool sawNotEmpty = false;
                 var candidates = new List<MachineCandidate>();
 
+                for (int i = 0; i < grid.OnlineAssemblerIds.Count; i++)
+                {
+                    ushort id = grid.OnlineAssemblerIds[i];
+                    if (Entity.FindEntityByID(id) is not Item item || item.Removed) { continue; }
+                    var assembler = item.GetComponent<XeAutoAssemblerComponent>();
+                    var chamberInv = assembler?.WorkChamber?.Inventory;
+                    if (assembler == null || !assembler.SupportsDeconstruct || chamberInv == null) { continue; }
+
+                    if (occupiedMachines.Contains(id) || assembler.IsCrafting)
+                    {
+                        sawBusy = true;
+                        continue;
+                    }
+                    if (!XeDebugMode.Enabled && !assembler.HasEffectivePower)
+                    {
+                        sawNoPower = true;
+                        continue;
+                    }
+                    if (!chamberInv.IsEmpty())
+                    {
+                        sawNotEmpty = true;
+                        continue;
+                    }
+
+                    candidates.Add(new MachineCandidate(id, XeMachineKind.AutoDeconstructor, chamberInv, GetAssemblerEffectiveSpeed(item, assembler)));
+                }
+
                 for (int i = 0; i < grid.OnlineDeconstructorIds.Count; i++)
                 {
                     ushort id = grid.OnlineDeconstructorIds[i];
@@ -1642,13 +2128,15 @@ namespace XenoEnergistics.Automation
                 {
                     var cand = candidates[c];
                     int remaining = job.RemainingUnassignedCycles;
-                    int maxBatch = ComputeBalancedBatchSize(remaining, candidates.Count - c, cand.TargetInv.Capacity);
+                    int maxBatch = cand.Kind == XeMachineKind.AutoDeconstructor
+                        ? 1
+                        : ComputeBalancedBatchSize(remaining, candidates.Count - c, cand.TargetInv.Capacity);
                     if (maxBatch <= 0) { continue; }
 
                     var worker = new XeMachineWorker
                     {
                         MachineId = cand.MachineId,
-                        MachineKind = XeMachineKind.VanillaDeconstructor,
+                        MachineKind = cand.Kind,
                         State = XeJobState.Staging,
                         StatusKey = "xe.job.staging"
                     };
@@ -1820,6 +2308,7 @@ namespace XenoEnergistics.Automation
             switch (worker.MachineKind)
             {
                 case XeMachineKind.AutoAssembler:
+                case XeMachineKind.AutoDeconstructor:
                 {
                     var assembler = machineItem.GetComponent<XeAutoAssemblerComponent>();
                     assembler?.EndJob();
@@ -1940,6 +2429,129 @@ namespace XenoEnergistics.Automation
                     items[i].Drop(dropper: null);
                 }
             }
+        }
+
+        private int EjectUnstorableItemsFromInventory(ushort gridId, Inventory inv, ushort sourceTerminalId, Item machineItem)
+        {
+            var storage = XeServices.Storage;
+            if (storage == null || gridId == 0 || inv == null || inv.IsEmpty()) { return 0; }
+
+            var items = new List<Item>();
+            foreach (var it in inv.AllItems)
+            {
+                if (it != null && !it.Removed)
+                {
+                    items.Add(it);
+                }
+            }
+
+            int ejected = 0;
+            for (int i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                if (item.Removed || item.ParentInventory != inv) { continue; }
+                if (storage.CanGridPotentiallyStoreItem(gridId, item)) { continue; }
+
+                EjectItemToTerminalOrMachine(item, inv, sourceTerminalId, machineItem, actor: null);
+                ejected++;
+            }
+            return ejected;
+        }
+
+        private static int EjectAllItemsFromInventory(Inventory inv, ushort sourceTerminalId, Item machineItem, Character? actor)
+        {
+            if (inv == null || inv.IsEmpty()) { return 0; }
+
+            var items = new List<Item>();
+            foreach (var it in inv.AllItems)
+            {
+                if (it != null && !it.Removed)
+                {
+                    items.Add(it);
+                }
+            }
+
+            int ejected = 0;
+            for (int i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                if (item.Removed || item.ParentInventory != inv) { continue; }
+                EjectItemToTerminalOrMachine(item, inv, sourceTerminalId, machineItem, actor);
+                ejected++;
+            }
+            return ejected;
+        }
+
+        private static void EjectItemToTerminalOrMachine(Item item, Inventory sourceInv, ushort sourceTerminalId, Item machineItem, Character? actor)
+        {
+            item.Drop(dropper: actor, createNetworkEvent: true, setTransform: true);
+            if (item.ParentInventory == sourceInv)
+            {
+                sourceInv.RemoveItem(item);
+                if (Authority.IsMultiplayer)
+                {
+                    sourceInv.CreateNetworkEvent();
+                }
+            }
+
+            Submarine? targetSub = machineItem.Submarine;
+            Vector2? targetSimPos = machineItem.SimPosition;
+
+            if (sourceTerminalId != 0 &&
+                Entity.FindEntityByID(sourceTerminalId) is Item termItem &&
+                !termItem.Removed &&
+                termItem.ParentInventory == null &&
+                (targetSub == null || termItem.Submarine == targetSub))
+            {
+                targetSub = termItem.Submarine;
+                targetSimPos = termItem.SimPosition;
+            }
+            else if (actor != null && !actor.Removed && (targetSub == null || actor.Submarine == targetSub))
+            {
+                targetSub = actor.Submarine;
+                targetSimPos = actor.SimPosition;
+            }
+
+            if (targetSimPos.HasValue)
+            {
+                item.SetTransform(targetSimPos.Value, 0f, findNewHull: true, setPrevTransform: true, forceSubmarine: targetSub);
+                if (item.body?.FarseerBody != null)
+                {
+                    item.body.FarseerBody.LinearVelocity = Vector2.Zero;
+                    item.body.FarseerBody.AngularVelocity = 0f;
+                }
+            }
+        }
+
+        private static float EstimateJobRemainingSeconds(XeAutomationJob job)
+        {
+            float baseCycleSec = 5f;
+            if (job.Kind == XeJobKind.Craft)
+            {
+                if (XeRecipeCatalog.TryGetSpec(job.RecipeHash, out var spec) && spec.RequiredTime > 0f)
+                {
+                    baseCycleSec = Math.Max(0.5f, spec.RequiredTime);
+                }
+            }
+            else if (ItemPrefab.Prefabs.TryGet(job.TargetIdentifier, out var dp) && dp != null && dp.DeconstructTime > 0f)
+            {
+                baseCycleSec = Math.Max(0.5f, dp.DeconstructTime);
+            }
+
+            float runningRemain = 0f;
+            int activeWorkers = Math.Max(1, job.Workers.Count);
+            for (int w = 0; w < job.Workers.Count; w++)
+            {
+                var wk = job.Workers[w];
+                float wkRem = (1f - Math.Clamp(wk.Progress, 0f, 1f)) * baseCycleSec * Math.Max(1, wk.BatchCycles);
+                if (wkRem > runningRemain)
+                {
+                    runningRemain = wkRem;
+                }
+            }
+
+            float queuedRemain = job.RemainingUnassignedCycles * baseCycleSec / activeWorkers;
+            return Math.Max(0f, runningRemain + queuedRemain);
         }
 
         private void RemoveJobAt(int index)
@@ -3070,6 +3682,20 @@ namespace XenoEnergistics.Automation
             return sum;
         }
 
+        private static bool HasAnyAutoDeconstructor(XeGridSnapshot grid)
+        {
+            for (int i = 0; i < grid.OnlineAssemblerIds.Count; i++)
+            {
+                if (Entity.FindEntityByID(grid.OnlineAssemblerIds[i]) is Item item &&
+                    !item.Removed &&
+                    item.GetComponent<XeAutoAssemblerComponent>() is { SupportsDeconstruct: true })
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private static bool HasPoweredDeconstructor(XeGridSnapshot grid)
         {
             for (int i = 0; i < grid.OnlineDeconstructorIds.Count; i++)
@@ -3077,6 +3703,16 @@ namespace XenoEnergistics.Automation
                 if (Entity.FindEntityByID(grid.OnlineDeconstructorIds[i]) is Item deconItem &&
                     !deconItem.Removed &&
                     deconItem.GetComponent<Deconstructor>() is { HasPower: true })
+                {
+                    return true;
+                }
+            }
+            for (int i = 0; i < grid.OnlineAssemblerIds.Count; i++)
+            {
+                if (Entity.FindEntityByID(grid.OnlineAssemblerIds[i]) is Item asmItem &&
+                    !asmItem.Removed &&
+                    asmItem.GetComponent<XeAutoAssemblerComponent>() is { SupportsDeconstruct: true } comp &&
+                    (XeDebugMode.Enabled || comp.HasEffectivePower))
                 {
                     return true;
                 }

@@ -17,8 +17,17 @@ namespace Barotrauma.Items.Components
         [Serialize(2500f, IsPropertySaveable.Yes, description: "Energy capacity in Barotrauma watt-minutes (vanilla battery = 2000)."), Editable(100f, 100000f)]
         public float CapacityWMin { get; set; } = 2500f;
 
-        [Serialize(1500f, IsPropertySaveable.Yes, description: "Maximum charge/discharge transfer rate in Watts (vanilla battery = 1000)."), Editable(100f, 50000f)]
+        [Serialize(1500f, IsPropertySaveable.Yes, description: "Maximum discharge transfer rate in Watts (vanilla battery = 1000)."), Editable(100f, 50000f)]
         public float MaxTransferWatts { get; set; } = 1500f;
+
+        [Serialize(0f, IsPropertySaveable.Yes, description: "Maximum charge rate in Watts (0 = auto-derived safe charge rate from MaxTransferWatts)."), Editable(0f, 50000f)]
+        public float MaxChargeWatts { get; set; } = 0f;
+
+        public float EffectiveMaxDischargeWatts => Math.Max(0f, MaxTransferWatts);
+
+        public float EffectiveMaxChargeWatts => MaxChargeWatts > 0.5f
+            ? MaxChargeWatts
+            : Math.Clamp(Math.Max(0f, MaxTransferWatts) * 0.30f, 300f, 1200f);
 
         public float ChargeRatio
         {
@@ -76,15 +85,16 @@ namespace Barotrauma.Items.Components
 
             name = $"{name} ‖color:{hex}‖[{pct}%]‖color:end‖";
 
+            string ratePair = $"{EffectiveMaxChargeWatts / 1000f:0.0}/{EffectiveMaxDischargeWatts / 1000f:0.0}";
             string statusLine = TextManager.GetWithVariables(
                 "xe.ecell.tooltip.status",
                 ("%1", storedKj.ToString("0")),
                 ("%2", capKj.ToString("0")),
                 ("%3", $"{pct}%"),
-                ("%4", (MaxTransferWatts / 1000f).ToString("0.0")),
+                ("%4", ratePair),
                 ("%5", hex),
                 ("%6", cyanHex))
-                .Fallback($"Charge: ‖color:{hex}‖{storedKj:0} / {capKj:0} kJ ({pct}%)‖color:end‖ · Max ‖color:{cyanHex}‖{MaxTransferWatts / 1000f:0.0} kW‖color:end‖").Value;
+                .Fallback($"Charge: ‖color:{hex}‖{storedKj:0} / {capKj:0} kJ ({pct}%)‖color:end‖ · Chg/Dis ‖color:{cyanHex}‖{ratePair} kW‖color:end‖").Value;
 
             description = string.IsNullOrEmpty(description?.Value)
                 ? statusLine

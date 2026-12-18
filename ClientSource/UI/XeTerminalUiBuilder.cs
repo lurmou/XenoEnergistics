@@ -700,8 +700,8 @@ namespace XenoEnergistics.UI
             {
                 ToolTip = TextManager.Get("xe.tip.contentfilter")
             };
-            contentFilterDropDown.AddItem(TextManager.Get("xe.ui.content.all").Fallback("All+Craft"), TerminalContentFilter.StoredAndCraftable);
             contentFilterDropDown.AddItem(TextManager.Get("xe.ui.content.stored").Fallback("Stored"), TerminalContentFilter.StoredOnly);
+            contentFilterDropDown.AddItem(TextManager.Get("xe.ui.content.all").Fallback("All+Craft"), TerminalContentFilter.StoredAndCraftable);
             contentFilterDropDown.AddItem(TextManager.Get("xe.ui.content.craftable").Fallback("Craftable"), TerminalContentFilter.CraftableOnly);
             contentFilterDropDown.SelectItem(viewModel.ContentFilter);
             contentFilterDropDown.OnSelected = (_, userData) =>

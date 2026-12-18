@@ -35,6 +35,7 @@ namespace XenoEnergistics.Core
             "xe_linkall",
             "xe_status",
             "xe_power_diag",
+            "xe_power_trace",
             "xe_selftest",
             "xe_flood"
         };
@@ -48,6 +49,8 @@ namespace XenoEnergistics.Core
             ("xe_wireless_terminal", 1),
             ("xe_drive", 1),
             ("xe_auto_assembler", 1),
+            ("xe_auto_medical_assembler", 1),
+            ("xe_auto_deconstructor", 1),
             ("xe_cell_4k", 2),
             ("xe_armory_cell", 1),
             ("xe_energy_cell_1", 1),
@@ -105,7 +108,8 @@ namespace XenoEnergistics.Core
             RegisterOne("xe_linkall", "xe_linkall: Auto-link submarine containers directly to existing XE Host Terminals.", null);
             RegisterOne("xe_status", "xe_status: Print XE debug mode, grids, drives, cells, machines, jobs, and offline reasons.", null);
             RegisterOne("xe_power_diag", "xe_power_diag: Dump detailed XE & vanilla power grid diagnostics to console and ModData/XenoEnergistics/power_diag.log.", null);
-            RegisterOne("xe_selftest", "xe_selftest <setup|verify|verify_craft|stress_setup|stress_verify>: Automated real-engine integration self-test.", null);
+            RegisterOne("xe_power_trace", "xe_power_trace [seconds=15|stop]: Continuously log 4Hz power telemetry (GridV, Reactor, VanillaBat, XE Chg/Dis, Overloads) to ModData/XenoEnergistics/power_trace.log.", null);
+            RegisterOne("xe_selftest", "xe_selftest <setup|verify|verify_craft|stress_setup|stress_verify|power_sim_setup|power_sim_start>: Automated real-engine integration self-test.", null);
             RegisterOne("xe_flood", "xe_flood <start [rate=20] [mixed|bulk|weapons] [durationSec=0] [extract=0]|stop|status|bench [bulkCount=500] [weaponCount=100]>: Live random item injection & Bulk/Weapons I/O stutter benchmark.", GetFloodValidArgs);
         }
 
@@ -281,6 +285,9 @@ namespace XenoEnergistics.Core
                     break;
                 case "xe_power_diag":
                     CmdPowerDiag(reply);
+                    break;
+                case "xe_power_trace":
+                    CmdPowerTrace(args, actor, reply);
                     break;
                 case "xe_selftest":
                     CmdSelfTest(args, actor, spawnPos, reply);
@@ -778,6 +785,25 @@ namespace XenoEnergistics.Core
             reply(sb.ToString().TrimEnd(), XeDebugMode.Enabled ? Color.Cyan : Color.White);
         }
 
+        private static void CmdPowerTrace(string[] args, Character? actor, Action<string, Color> reply)
+        {
+            if (args != null && args.Length > 0 && string.Equals(args[0].Trim(), "stop", StringComparison.OrdinalIgnoreCase))
+            {
+                XePowerTraceService.Stop(reply);
+                return;
+            }
+
+            float durationSec = 15f;
+            if (args != null && args.Length > 0 && float.TryParse(args[0].Trim(), out float parsed))
+            {
+                durationSec = Math.Clamp(parsed, 2f, 180f);
+            }
+
+            int subId = actor?.Submarine?.ID ?? Submarine.MainSub?.ID ?? 0;
+            string path = XePowerTraceService.Start(subId, durationSec, reply);
+            reply($"[XE] xe_power_trace started ({durationSec:0.0}s @ 4Hz, sub=#{subId}). Output: {path}", Color.LightCyan);
+        }
+
         private static void CmdPowerDiag(Action<string, Color> reply)
         {
             var sb = new StringBuilder(4096);
@@ -849,7 +875,7 @@ namespace XenoEnergistics.Core
 
                 // 2) XE Energy Pool
                 var pool = XeEnergyPoolService.GetSnapshot(subId);
-                sb.AppendLine($"[XE Energy Pool] Cells={pool.MountedEnergyCellCount} | Stored={pool.StoredWMin:0.0}/{pool.CapacityWMin:0.0} W*min ({pool.ChargeRatio * 100f:0.0}%) | MaxTransfer={pool.MaxTransferWatts:0}W | NetFlow={pool.NetFlowWatts:0.0}W (EMA={pool.EmaNetFlowWatts:0.0}W) | Mode={pool.Mode} | Reserve={pool.ReserveRatio * 100f:0}% | ChargeLimit={pool.ChargeRateLimitRatio * 100f:0}%");
+                sb.AppendLine($"[XE Energy Pool] Cells={pool.MountedEnergyCellCount} | Stored={pool.StoredWMin:0.0}/{pool.CapacityWMin:0.0} W*min ({pool.ChargeRatio * 100f:0.0}%) | MaxChg={pool.MaxChargeWatts:0}W | MaxDis={pool.MaxTransferWatts:0}W | NetFlow={pool.NetFlowWatts:0.0}W (EMA={pool.EmaNetFlowWatts:0.0}W) | Mode={pool.Mode} | Reserve={pool.ReserveRatio * 100f:0}% | ChargeLimit={pool.ChargeRateLimitRatio * 100f:0}%");
 
                 // 3) XE Controllers
                 var ctrls = new List<XeControllerComponent>();
@@ -868,12 +894,11 @@ namespace XenoEnergistics.Core
                 foreach (var c in ctrls)
                 {
                     var cItem = c.Item;
-                    sb.AppendLine($"  Controller #{cItem.ID} \"{cItem.Name}\" ({GetDiagRoom(cItem)}): Cond={cItem.ConditionPercentage:0.0}% | Healthy={c.IsHealthy} | Mode={c.HubMode} | Reserve={c.ReserveRatio * 100f:0}% | ChgCap={c.ChargeRateLimitRatio * 100f:0}% | MaxWireless={c.MaxWirelessWatts:0}W");
+                    sb.AppendLine($"  Controller #{cItem.ID} \"{cItem.Name}\" ({GetDiagRoom(cItem)}): Cond={cItem.ConditionPercentage:0.0}% | Healthy={c.IsHealthy} | Mode={c.HubMode} | Reserve={c.ReserveRatio * 100f:0}% | ChgCap={c.ChargeRateLimitRatio * 100f:0}% (AllowChg={c.AllowGridCharge}) | MaxWireless={c.MaxWirelessWatts:0}W");
                     sb.AppendLine($"    Source={c.ActiveSource} | SupplyingWireless={c.IsSupplyingWirelessPower} | SupplyingShip={c.IsSupplyingShipWireless} | EffWirelessV={c.EffectiveWirelessVoltage:0.00}V | HasPower={c.HasPower} | Voltage={c.Voltage:0.00}V | CurrCons={c.CurrPowerConsumption:0.0}W");
                     sb.AppendLine($"    WirelessLoad={c.WirelessLoadWatts:0.0}W (Ship={c.ShipWirelessLoadWatts:0.0}W) | SuppliedNodes={c.SuppliedNodeCount} | UPS={c.IsOnEmergencyUps} | CanRunHeavy={c.CanRunHeavyNodes} | Coupled=# {c.CoupledContainerId} ({c.CoupledChargeRatio * 100f:0.0}%)");
-                    sb.AppendLine($"    Dispatch: DesiredChg={c.DesiredChargeWatts:0.0}W | AppliedChg={c.AppliedChargeWatts:0.0}W | AppliedDis={c.AppliedDischargeWatts:0.0}W | ExtInput={c.GetExternalGridInputWatts():0.0}W");
-                    sb.AppendLine($"    {FormatConnSummary("power_in", c.PowerInConn)}");
-                    sb.AppendLine($"    {FormatConnSummary("power_out", c.PowerBusConn)}");
+                    sb.AppendLine($"    Dispatch: DesiredChg={c.DesiredChargeWatts:0.0}W | AppliedChg={c.AppliedChargeWatts:0.0}W | AppliedDis={c.AppliedDischargeWatts:0.0}W | UpstreamGen={c.LastGridBreakdown.UpstreamGeneratorWatts:0.0}W | ShipBatOut={c.LastGridBreakdown.VanillaBatteryOutputWatts:0.0}W");
+                    sb.AppendLine($"    {FormatConnSummary("power", c.PowerInConn)}");
                 }
 
                 // 4) XE Wireless Power Grid
@@ -1339,7 +1364,7 @@ namespace XenoEnergistics.Core
                         AttachWallSafely(it);
                         _stCtrlId = it.ID;
                         _stTermId = it.ID;
-                        ConnectAsyncWire(PickFreeJbConn(), FindNamedOrFirst(it, "power_in", true));
+                        ConnectAsyncWire(PickFreeJbConn(), FindNamedOrFirst(it, "power", true));
                         TryWireDataToController(null);
                         XeServices.Network?.TryLinkBusToContainer(it.ID, _stCabId, out _);
 
@@ -1656,6 +1681,13 @@ namespace XenoEnergistics.Core
                         float expectedMagCond = mag.MaxCondition > 0f ? mag.MaxCondition * 0.6f : 60f;
                         if (mag.MaxCondition > 0f) { mag.Condition = expectedMagCond; }
                         smg.OwnInventory?.TryPutItem(mag, user: null, allowedSlots: null, createNetworkEvent: false);
+                        var expectedSmgKey = XenoEnergistics.Storage.XeItemVariantHelper.BuildItemKey(smg, out var smgVarInfo);
+                        if (!expectedSmgKey.HasVariant || !smgVarInfo.HasAmmoTelemetry)
+                        {
+                            smg.Remove();
+                            reply($"[XE_SELFTEST] FAIL L2 loaded SMG missing variant/ammo telemetry (variant='{expectedSmgKey.VariantKey}', fill={smgVarInfo.AmmoFillPct})", Color.OrangeRed);
+                            return;
+                        }
 
                         if (!storage.TryDepositMachineOutput(grid.GridId, smg, out var depFail))
                         {
@@ -1665,7 +1697,7 @@ namespace XenoEnergistics.Core
                         }
                         storage.FlushTick(0.05f);
 
-                        if (!storage.TryExtractOneForBenchmark(grid.GridId, new XeItemKey("smg".ToIdentifier(), 2), subForVault, vaultPos, out var restoredSmg, out bool fromVault) ||
+                        if (!storage.TryExtractOneForBenchmark(grid.GridId, expectedSmgKey, subForVault, vaultPos, out var restoredSmg, out bool fromVault) ||
                             restoredSmg == null || !fromVault)
                         {
                             reply($"[XE_SELFTEST] FAIL L2 loaded SMG restore failed (restored={restoredSmg != null}, fromVault={fromVault})", Color.OrangeRed);
@@ -2021,6 +2053,62 @@ namespace XenoEnergistics.Core
                     _stDeconQueued = true;
                 }
 
+                // Verify new 1x1 machines (xe_auto_medical_assembler & xe_auto_deconstructor) prefabs & xe_drive cabinet storage + weapon variant split
+                if (!ItemPrefab.Prefabs.TryGet("xe_auto_medical_assembler".ToIdentifier(), out var medAsmPf) || medAsmPf == null ||
+                    !ItemPrefab.Prefabs.TryGet("xe_auto_deconstructor".ToIdentifier(), out var autoDeconPf) || autoDeconPf == null)
+                {
+                    reply("[XE_SELFTEST] FAIL New machine prefabs (xe_auto_medical_assembler / xe_auto_deconstructor) missing", Color.OrangeRed);
+                    return;
+                }
+                if (ItemPrefab.Prefabs.TryGet("xe_drive".ToIdentifier(), out var drivePf) && drivePf != null)
+                {
+                    if (!drivePf.Tags.Contains("smallitem".ToIdentifier()) || !storage.CanGridPotentiallyStorePrefab(grid.GridId, drivePf))
+                    {
+                        reply("[XE_SELFTEST] FAIL xe_drive must carry smallitem tag and be storable in linked physical cabinets", Color.OrangeRed);
+                        return;
+                    }
+                }
+                if (ItemPrefab.Prefabs.TryGet("shotgun".ToIdentifier(), out var sgPf) && sgPf != null &&
+                    ItemPrefab.Prefabs.TryGet("shotgunshell".ToIdentifier(), out var shellPf) && shellPf != null &&
+                    Entity.FindEntityByID(_stTermId) is Item varTerm && varTerm.Submarine != null)
+                {
+                    Vector2 lpos = varTerm.Position;
+                    var sgEmpty = new Item(sgPf, lpos, varTerm.Submarine);
+                    var sgLoaded = new Item(sgPf, lpos, varTerm.Submarine);
+                    for (int sh = 0; sh < 4; sh++)
+                    {
+                        var shell = new Item(shellPf, lpos, varTerm.Submarine);
+                        sgLoaded.OwnInventory?.TryPutItem(shell, null, null, createNetworkEvent: false);
+                    }
+                    var kEmpty = XenoEnergistics.Storage.XeItemVariantHelper.BuildItemKey(sgEmpty, out var emptyVi);
+                    var kLoaded = XenoEnergistics.Storage.XeItemVariantHelper.BuildItemKey(sgLoaded, out var loadedVi);
+                    bool depE = storage.TryDepositMachineOutput(grid.GridId, sgEmpty, out _);
+                    bool depL = storage.TryDepositMachineOutput(grid.GridId, sgLoaded, out _);
+                    storage.FlushTick(0.05f);
+                    var sgEntries = storage.GetAggregatedEntries(grid.GridId).Where(e => e.Key.Identifier == "shotgun").ToList();
+                    bool hasDistinct = depE && depL && !kEmpty.HasVariant && kLoaded.HasVariant &&
+                                       loadedVi.AmmoCount == 4 && loadedVi.AmmoCapacity >= 4 &&
+                                       sgEntries.Any(e => e.Key == kEmpty) && sgEntries.Any(e => e.Key == kLoaded && e.AmmoCount == 4);
+                    // Clean up test shotguns
+                    if (storage.TryExtractOneForBenchmark(grid.GridId, kEmpty, varTerm.Submarine, varTerm.WorldPosition, out var exE, out _)) { exE?.Remove(); }
+                    if (storage.TryExtractOneForBenchmark(grid.GridId, kLoaded, varTerm.Submarine, varTerm.WorldPosition, out var exL, out _))
+                    {
+                        if (exL != null)
+                        {
+                            var subs = new List<Item>();
+                            XenoEnergistics.Storage.XeVaultSerializer.CollectSubItemsPostOrder(exL, subs);
+                            foreach (var s in subs) { s.Remove(); }
+                            exL.Remove();
+                        }
+                    }
+                    storage.FlushTick(0.05f);
+                    if (!hasDistinct)
+                    {
+                        reply($"[XE_SELFTEST] FAIL Weapon variant split failed (depE={depE}, depL={depL}, kE='{kEmpty.VariantKey}', kL='{kLoaded.VariantKey}', ammo={loadedVi.AmmoCount}/{loadedVi.AmmoCapacity}, entries={sgEntries.Count})", Color.OrangeRed);
+                        return;
+                    }
+                }
+
                 reply($"[XE_SELFTEST] VERIFY_STAGE1_OK grid={grid.GridId} steel={steelAfterImport} bytes={capAfterImport.UsedBytes}/{capAfterImport.TotalBytes} craft={SelfTestCraftTarget} decon={_stDeconQueued} cluster=2x1", Color.LightGreen);
                 return;
             }
@@ -2283,7 +2371,7 @@ namespace XenoEnergistics.Core
                         if (it == null || it.Removed) { return; }
                         AttachWall(it);
                         _stStressTermId = it.ID;
-                        ConnectWireAsync(PickJbConn(), FindConn(it, "power_in", true));
+                        ConnectWireAsync(PickJbConn(), FindConn(it, "power", true));
                         WireDriveToTerm(null);
                         TryLinkStressCabinets();
 
@@ -2576,7 +2664,19 @@ namespace XenoEnergistics.Core
                 return;
             }
 
-            reply($"[XE_SELFTEST] Unknown step '{step}'. Use setup|verify|verify_craft|stress_setup|stress_verify.", Color.Orange);
+            if (step == "power_sim_setup")
+            {
+                XePowerSimHarness.QueueSetup(reply);
+                return;
+            }
+
+            if (step == "power_sim_start")
+            {
+                XePowerSimHarness.Start(reply);
+                return;
+            }
+
+            reply($"[XE_SELFTEST] Unknown step '{step}'. Use setup|verify|verify_craft|stress_setup|stress_verify|power_sim_setup|power_sim_start.", Color.Orange);
         }
 
         private static T RunWithReachableSelfTestActor<T>(
@@ -2610,9 +2710,7 @@ namespace XenoEnergistics.Core
 
             Item? prevSelected = acting?.SelectedItem;
             bool prevDebug = XeDebugMode.Enabled;
-            bool needDebugBypass = acting == null ||
-                                   terminalItem == null ||
-                                   Vector2.DistanceSquared(acting.WorldPosition, terminalItem.WorldPosition) > 280f * 280f;
+            bool needDebugBypass = acting == null || terminalItem == null;
             try
             {
                 if (acting != null && terminalItem != null)

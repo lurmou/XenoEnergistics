@@ -95,6 +95,8 @@ namespace XenoEnergistics.Core
             XenoEnergistics.Power.XeEnergyPoolService.Reset();
             XenoEnergistics.Power.XeWirelessPowerGridService.Reset();
             XenoEnergistics.Power.XePowerTrendHistory.Reset();
+            XenoEnergistics.Power.XePowerTraceService.Reset();
+            XenoEnergistics.Power.XePowerSimHarness.Reset();
             XeServices.Automation?.Reset();
             XeServices.Storage?.Reset();
             XeServices.Network?.Reset();
@@ -127,6 +129,8 @@ namespace XenoEnergistics.Core
             XeServices.Network?.TickTopology(deltaTime);
             XenoEnergistics.Power.XeEnergyPoolService.Tick(deltaTime);
             XenoEnergistics.Power.XePowerTrendHistory.Tick(deltaTime);
+            XenoEnergistics.Power.XePowerTraceService.Tick(deltaTime);
+            XenoEnergistics.Power.XePowerSimHarness.Tick(deltaTime);
             XenoEnergistics.Display.XeDisplayClusterManager.Tick(deltaTime);
             XenoEnergistics.Display.XeDisplayTelemetryService.Tick(deltaTime);
             XenoEnergistics.Display.XeVanillaDisplayService.Tick(deltaTime);

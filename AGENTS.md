@@ -18,22 +18,27 @@ Before designing, modifying, or reviewing any code in this repository:
 The efficiency discipline for this repository is three tracked pieces working
 together; use them instead of reading files wholesale or guessing engine APIs:
 
-1. **Own code, symbol-level (Serena MCP):** activate the `XenoEnergistics`
-   project first. For files over ~300 lines, get the symbol overview, then
-   extract the target method — do not read whole files in slices. After
-   editing C#, run diagnostics for that file immediately; `SharedSource`
-   changes must be clean in both Client and Server assembly contexts, and
-   `partial` / `*.Client.cs` declarations must be checked for merged
-   references. C# symbol-path forms are verified by real use and recorded
-   here when proven; do not import Java-specific rules.
+1. **Own code, symbol-level (Serena MCP, Roslyn `csharp` on .NET 10+ runtime):**
+   activate the `XenoEnergistics` project first. For files over ~300 lines, call
+   `get_symbols_overview` with `depth=2` (depth 1 stops at `Namespace -> Types`),
+   then extract the target method via `find_symbol` — do not read whole files in
+   slices. Verified C# `name_path` form is `<Namespace>/<Class>/<Member>` (suffix
+   `Class/Member` and leading `/` work identically in `find_referencing_symbols`).
+   **Shared-project caveat:** `SharedSource/**/*.Client.cs` files guarded by
+   `#if CLIENT` return `{}` in Roslyn symbol overviews because shared files resolve
+   under a non-`CLIENT` linked project context (`ClientSource/` files parse fully,
+   and references to non-`#if CLIENT` symbols span Client/Shared/Tests); inspect
+   `#if CLIENT` blocks with `rg`/`read_file` and verify both Client and Server
+   builds via `./build.ps1`. After editing C#, run `get_diagnostics_for_file`.
 2. **Vanilla Barotrauma tree, text + structure (`rg` + `ast-grep`):** search
    decompiled sources and vanilla Content XML with `rg`; audit method calls,
    Harmony patch targets, and subclass relationships with `ast-grep` YAML
    `kind:` rules (bare inline patterns miss attribute-decorated, multi-line
-   C# signatures; patch targets appear both as attributes and as
-   `TargetMethod` returns — cover both forms). Never point Serena at the
-   decompiled vanilla tree, and summarise large JSON output in the shell
-   instead of pasting it into context.
+   C# signatures; this repo registers patches programmatically via
+   `harmony.Patch(...)` in `XeHarmonyPatches.cs` as well as possible
+   attribute/`TargetMethod` forms — cover `invocation_expression` too). Never
+   point Serena at the decompiled vanilla tree, and for large `class_declaration`
+   scans prefer CLI `--json` summarised in the shell instead of dumping bodies.
 3. **Stop gate (`tools/stop_gate_hook.py`):** on dirty files it runs the
    second-scale checks — localisation key parity, XML well-formedness, zero
    `<Override>` — before an agent may stop. It complements, never replaces,

@@ -100,6 +100,7 @@ namespace Barotrauma.Items.Components
             }
             if (Authority.IsServerAuthority && item != null)
             {
+                XeServices.Storage?.OnDriveBayInventoryChanged(item.ID);
                 XeServices.Network?.MarkTopologyDirty(item.ID);
             }
             base.RemoveComponentSpecific();
@@ -197,6 +198,9 @@ namespace Barotrauma.Items.Components
         {
             XenoEnergistics.Power.XeEnergyPoolService.MarkDirty();
             if (!Authority.IsServerAuthority || item == null || item.Removed) { return; }
+            // AE2 AppEngCellInventory pattern: immediately persist & unmount any storage cell that left this drive bay
+            // so the cell item carries up-to-date SerializedPayload the instant it enters a player's hands.
+            XeServices.Storage?.OnDriveBayInventoryChanged(item.ID);
             XeServices.Network?.MarkTopologyDirty(item.ID);
         }
     }

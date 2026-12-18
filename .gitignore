@@ -15,6 +15,7 @@ obj/
 
 # Local AI agent tooling
 .agents/
+.serena/
 
 # Debug & cache artifacts
 *.pdb

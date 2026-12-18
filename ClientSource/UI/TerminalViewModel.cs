@@ -84,7 +84,7 @@ namespace XenoEnergistics.UI
         public string SearchQuery { get; set; } = string.Empty;
         public MapEntityCategory? CategoryFilter { get; set; }
         public TerminalStatusFilter StatusFilter { get; set; } = TerminalStatusFilter.All;
-        public TerminalContentFilter ContentFilter { get; set; } = TerminalContentFilter.StoredAndCraftable;
+        public TerminalContentFilter ContentFilter { get; set; } = TerminalContentFilter.StoredOnly;
         public TerminalSortMode SortMode { get; set; } = TerminalSortMode.CountDesc;
         public TerminalViewMode ViewMode { get; set; } = TerminalViewMode.Grid;
         public TerminalTab ActiveTab { get; set; } = TerminalTab.Storage;
@@ -199,7 +199,7 @@ namespace XenoEnergistics.UI
                 for (int i = 0; i < state.Machines.Length; i++)
                 {
                     var m = state.Machines[i];
-                    if (m.Kind == XeMachineKind.VanillaDeconstructor || !m.HasPower) { continue; }
+                    if (m.Kind == XeMachineKind.VanillaDeconstructor || m.Kind == XeMachineKind.AutoDeconstructor || !m.HasPower) { continue; }
                     if (string.IsNullOrWhiteSpace(m.SupportedFabricators)) { continue; }
                     var parts = m.SupportedFabricators.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                     for (int p = 0; p < parts.Length; p++)
@@ -265,8 +265,18 @@ namespace XenoEnergistics.UI
                     {
                         continue;
                     }
-                    var key = new XeItemKey(raw.Identifier, raw.Quality);
-                    entries[key] = new XeAggregatedEntry(key, raw.UsableCount, raw.DegradedCount, raw.MaxStackSize);
+                    var key = new XeItemKey(raw.Identifier, raw.Quality, raw.VariantKey);
+                    entries[key] = new XeAggregatedEntry(
+                        key,
+                        raw.UsableCount,
+                        raw.DegradedCount,
+                        raw.MaxStackSize,
+                        raw.VariantItemId,
+                        raw.AmmoCount,
+                        raw.AmmoCapacity,
+                        raw.AmmoFillPct,
+                        raw.PayloadSummary,
+                        raw.IsAiLocked);
                 }
             }
 
@@ -296,14 +306,24 @@ namespace XenoEnergistics.UI
                 for (int i = 0; i < delta.Upserted.Length; i++)
                 {
                     var raw = delta.Upserted[i];
-                    var key = new XeItemKey(raw.Identifier, raw.Quality);
+                    var key = new XeItemKey(raw.Identifier, raw.Quality, raw.VariantKey);
                     if (raw.UsableCount + raw.DegradedCount <= 0)
                     {
                         entries.Remove(key);
                     }
                     else
                     {
-                        entries[key] = new XeAggregatedEntry(key, raw.UsableCount, raw.DegradedCount, raw.MaxStackSize);
+                        entries[key] = new XeAggregatedEntry(
+                            key,
+                            raw.UsableCount,
+                            raw.DegradedCount,
+                            raw.MaxStackSize,
+                            raw.VariantItemId,
+                            raw.AmmoCount,
+                            raw.AmmoCapacity,
+                            raw.AmmoFillPct,
+                            raw.PayloadSummary,
+                            raw.IsAiLocked);
                     }
                 }
             }
@@ -382,7 +402,17 @@ namespace XenoEnergistics.UI
                         var e = coldEntries[i];
                         if (e.TotalCount > 0)
                         {
-                            entries[e.Key] = new XeAggregatedEntry(e.Key, e.UsableCount, e.DegradedCount, e.MaxStackSize);
+                            entries[e.Key] = new XeAggregatedEntry(
+                                e.Key,
+                                e.UsableCount,
+                                e.DegradedCount,
+                                e.MaxStackSize,
+                                e.VariantItemId,
+                                e.AmmoCount,
+                                e.AmmoCapacity,
+                                e.AmmoFillPct,
+                                e.PayloadSummary,
+                                e.IsAiLocked);
                         }
                     }
                     Version++;
@@ -422,7 +452,17 @@ namespace XenoEnergistics.UI
                     var e = list[i];
                     if (e.TotalCount > 0)
                     {
-                        entries[e.Key] = new XeAggregatedEntry(e.Key, e.UsableCount, e.DegradedCount, e.MaxStackSize);
+                        entries[e.Key] = new XeAggregatedEntry(
+                            e.Key,
+                            e.UsableCount,
+                            e.DegradedCount,
+                            e.MaxStackSize,
+                            e.VariantItemId,
+                            e.AmmoCount,
+                            e.AmmoCapacity,
+                            e.AmmoFillPct,
+                            e.PayloadSummary,
+                            e.IsAiLocked);
                     }
                 }
                 Version++;
@@ -443,7 +483,13 @@ namespace XenoEnergistics.UI
                 if (!entries.TryGetValue(e.Key, out var existing) ||
                     existing.UsableCount != e.UsableCount ||
                     existing.DegradedCount != e.DegradedCount ||
-                    existing.MaxStackSize != e.MaxStackSize)
+                    existing.MaxStackSize != e.MaxStackSize ||
+                    existing.VariantItemId != e.VariantItemId ||
+                    existing.AmmoCount != e.AmmoCount ||
+                    existing.AmmoCapacity != e.AmmoCapacity ||
+                    MathF.Abs(existing.AmmoFillPct - e.AmmoFillPct) > 0.005f ||
+                    !string.Equals(existing.PayloadSummary, e.PayloadSummary, StringComparison.Ordinal) ||
+                    existing.IsAiLocked != e.IsAiLocked)
                 {
                     return true;
                 }
@@ -727,6 +773,15 @@ namespace XenoEnergistics.UI
                 int qCmp = b.Entry.Key.Quality.CompareTo(a.Entry.Key.Quality);
                 if (qCmp != 0) { return qCmp; }
 
+                int loadedCmp = b.Entry.Key.HasVariant.CompareTo(a.Entry.Key.HasVariant);
+                if (loadedCmp != 0) { return loadedCmp; }
+
+                int fillCmp = b.Entry.AmmoFillPct.CompareTo(a.Entry.AmmoFillPct);
+                if (fillCmp != 0) { return fillCmp; }
+
+                int varCmp = string.Compare(a.Entry.Key.NormalizedVariantKey, b.Entry.Key.NormalizedVariantKey, StringComparison.Ordinal);
+                if (varCmp != 0) { return varCmp; }
+
                 return b.Entry.TotalCount.CompareTo(a.Entry.TotalCount);
             });
         }
@@ -805,7 +860,7 @@ namespace XenoEnergistics.UI
             SearchQuery = string.Empty;
             CategoryFilter = null;
             StatusFilter = TerminalStatusFilter.All;
-            ContentFilter = TerminalContentFilter.StoredAndCraftable;
+            ContentFilter = TerminalContentFilter.StoredOnly;
             SortMode = TerminalSortMode.CountDesc;
             ViewMode = TerminalViewMode.Grid;
             ActiveTab = TerminalTab.Storage;
