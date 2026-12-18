@@ -1,0 +1,799 @@
+<?xml version="1.0" encoding="utf-8"?>
+<infotexts language="Traditional Chinese" nowhitespace="true" translatedname="中文(繁體)">
+  <entityname.xe_terminal>XE 物流主機終端</entityname.xe_terminal>
+  <entitydescription.xe_terminal>一體化艦載物流與配電中樞：內建 6 盤位、算力核心槽、擴充卡槽與 UPS，提供全船儲存、自動製造與無線配電控制。‖color:gui.orange‖僅需一條電線將 power 介面連至船載主幹接線盒（限 1 條線，不作為接線盒分線），即可雙向儲能、無線配電與停電反供電，所有充/放電與模式策略均在終端「能源與核心」頁管理‖color:end‖。</entitydescription.xe_terminal>
+
+  <entityname.xe_linker>XE 鏈路配置器</entityname.xe_linker>
+  <entitydescription.xe_linker>手持配置工具：左鍵選中主機後，可直接綁定儲物櫃、接入原版加工台/拆解台、綁定無線用電器或備電超容，也可投屏到 ‖color:gui.blue‖原版文字顯示器‖color:end‖。</entitydescription.xe_linker>
+
+  <uilabel.xehostbay>主機擴充倉</uilabel.xehostbay>
+
+  <connection.xedata>XE 資料</connection.xedata>
+  <connection.xedatain>XE 資料輸入</connection.xedatain>
+  <connection.xedataout>XE 資料輸出</connection.xedataout>
+
+  <xe.status.online>線上</xe.status.online>
+  <xe.status.offline>離線</xe.status.offline>
+  <xe.status.nopower>電力不足</xe.status.nopower>
+  <xe.status.nobandwidth>頻寬不足</xe.status.nobandwidth>
+
+  <xe.ui.search>搜尋物品...</xe.ui.search>
+  <xe.ui.cabinets>儲物櫃</xe.ui.cabinets>
+  <xe.ui.slots>槽位</xe.ui.slots>
+  <xe.ui.bandwidth>頻寬</xe.ui.bandwidth>
+  <xe.ui.filter.all>全部</xe.ui.filter.all>
+  <xe.ui.filter.usable>可用</xe.ui.filter.usable>
+  <xe.ui.filter.degraded>低耐久</xe.ui.filter.degraded>
+  <xe.ui.sort.count>按數量</xe.ui.sort.count>
+  <xe.ui.sort.name>按名稱</xe.ui.sort.name>
+  <xe.ui.depositheld>存入雙手物品</xe.ui.depositheld>
+  <xe.ui.quickdeposit>一鍵存入</xe.ui.quickdeposit>
+  <xe.ui.usable>可用</xe.ui.usable>
+  <xe.ui.degraded>受損</xe.ui.degraded>
+
+  <xe.bus.title>儲物櫃規則配置</xe.bus.title>
+  <xe.bus.priority>優先級(大優先)</xe.bus.priority>
+  <xe.bus.role>櫃體角色</xe.bus.role>
+  <xe.bus.role.storage>常規儲存</xe.bus.role.storage>
+  <xe.bus.role.bufferin>緩衝回收</xe.bus.role.bufferin>
+  <xe.bus.role.pickupout>補給輸出</xe.bus.role.pickupout>
+  <xe.bus.access>存取模式</xe.bus.access>
+  <xe.bus.access.rw>可讀寫</xe.bus.access.rw>
+  <xe.bus.access.ro>僅讀取</xe.bus.access.ro>
+  <xe.bus.access.wo>僅寫入</xe.bus.access.wo>
+  <xe.bus.autozone>自動分區</xe.bus.autozone>
+  <xe.bus.allowtags>允許標籤</xe.bus.allowtags>
+  <xe.bus.denytags>排除標籤</xe.bus.denytags>
+  <xe.bus.apply>套用</xe.bus.apply>
+  <xe.bus.linkedcabinets>已綁定容器</xe.bus.linkedcabinets>
+
+  <xe.linker.selectbus>左鍵點擊 XE 主機以選中，隨後點擊儲物櫃或用電器進行綁定/解綁。</xe.linker.selectbus>
+
+  <xe.msg.extracted>已提取 %1 件物品</xe.msg.extracted>
+  <xe.msg.deposited>已存入 %1 件物品</xe.msg.deposited>
+  <xe.msg.busupdated>儲物櫃規則已更新</xe.msg.busupdated>
+  <xe.msg.autozoned>已自動產生儲物櫃分區標籤</xe.msg.autozoned>
+  <xe.msg.linked>已將儲物櫃綁定到主機</xe.msg.linked>
+  <xe.msg.unlinked>已解除儲物櫃綁定</xe.msg.unlinked>
+
+  <xe.result.unauthorized>權限不足或陣營不符</xe.result.unauthorized>
+  <xe.result.outofrange>超出互動距離</xe.result.outofrange>
+  <xe.result.networkoffline>物流網路離線</xe.result.networkoffline>
+  <xe.result.nopower>設備電力不足</xe.result.nopower>
+  <xe.result.nobandwidth>網路頻寬已滿</xe.result.nobandwidth>
+  <xe.result.containerfull>目標容器已滿</xe.result.containerfull>
+  <xe.result.itemnotfound>網路中未找到該物品</xe.result.itemnotfound>
+  <xe.result.nomatchingbus>沒有符合的可用儲存匯流排</xe.result.nomatchingbus>
+  <xe.result.accessdenied>容器存取權限校驗未通過</xe.result.accessdenied>
+  <xe.result.invalidtarget>無效目標</xe.result.invalidtarget>
+  <xe.result.characterincapacitated>角色無法操作</xe.result.characterincapacitated>
+
+  <xe.linkfail.invalidentity>無效的綁定目標</xe.linkfail.invalidentity>
+  <xe.linkfail.notsameteam>無法跨陣營綁定</xe.linkfail.notsameteam>
+  <xe.linkfail.outpostprotected>禁止綁定至非己方前哨站</xe.linkfail.outpostprotected>
+  <xe.linkfail.outofrange>目標超出最大鏈路距離</xe.linkfail.outofrange>
+  <xe.linkfail.maxtargetsreached>已達到匯流排最大綁定上限</xe.linkfail.maxtargetsreached>
+  <xe.linkfail.noitemcontainer>目標沒有儲物容器元件</xe.linkfail.noitemcontainer>
+  <xe.linkfail.alreadylinked>目標已綁定</xe.linkfail.alreadylinked>
+  <xe.linkfail.notlinked>目標尚未綁定</xe.linkfail.notlinked>
+
+  <xe.setting.debugmode>XE 除錯模式（無條件直連）</xe.setting.debugmode>
+  <xe.setting.debugmode.tooltip>開啟後跳過供電、耐久、控制器、線纜、頻寬、距離、陣營及密碼鎖限制，並自動掛載潛艇所有儲物容器。</xe.setting.debugmode.tooltip>
+  <xe.status.debug>除錯</xe.status.debug>
+  <xe.ui.unlimited>無限</xe.ui.unlimited>
+  <xe.ui.bus.nolinks>無</xe.ui.bus.nolinks>
+  <xe.ui.linker.alreadylinked>已綁定（點擊解綁）</xe.ui.linker.alreadylinked>
+  <xe.ui.linker.canlink>點擊綁定</xe.ui.linker.canlink>
+
+  <xe.tab.storage>儲存終端</xe.tab.storage>
+  <xe.tab.network>磁碟與儲物櫃</xe.tab.network>
+  <xe.tab.powercore>能源與核心</xe.tab.powercore>
+  <xe.ui.view.grid>網格</xe.ui.view.grid>
+  <xe.ui.view.list>列表</xe.ui.view.list>
+  <xe.ui.dropdeposit>放開存入物流網路 (x%1)</xe.ui.dropdeposit>
+  <xe.ui.gridhint>左鍵: 取1/製造  Shift+左鍵: 取1組  Alt+左鍵: 製造  Alt+右鍵: 定位  Shift+右鍵/P: 置頂  Ctrl+右鍵/L: AI鎖定  Shift+滾輪: 逐個取</xe.ui.gridhint>
+  <xe.ui.locate>定位</xe.ui.locate>
+  <xe.ui.refresh>重新整理</xe.ui.refresh>
+  <xe.ui.virtualcabs>全船自動掛載儲物櫃</xe.ui.virtualcabs>
+  <xe.ui.nobuses>目前網路暫無直連儲物櫃（可用鏈路配置器綁定櫃子，或直接使用主機內建磁碟）</xe.ui.nobuses>
+  <xe.ui.selectbusprompt>在左側選擇主機驅動器、擴充槽或直連儲物櫃進行管理</xe.ui.selectbusprompt>
+  <xe.ui.roomunknown>未知艙室</xe.ui.roomunknown>
+  <xe.msg.located>已在畫面中標記 %1 個儲物櫃位置</xe.msg.located>
+  <xe.msg.locatenotfound>未找到存放該物品的儲物櫃</xe.msg.locatenotfound>
+
+  <entityname.xe_drive>XE ME 磁碟驅動器</entityname.xe_drive>
+  <entitydescription.xe_drive>壁掛式 ‖color:gui.yellow‖10 槽‖color:end‖ 儲存機架，可混插儲存元件與異星能量單元；支援調整 ‖color:gui.green‖磁碟/船櫃存取優先級‖color:end‖。</entitydescription.xe_drive>
+  <entityname.xe_cell_1k>1k XE 儲存元件</entityname.xe_cell_1k>
+  <entitydescription.xe_cell_1k>便攜數位儲存元件（‖color:gui.yellow‖1,024 位元組‖color:end‖ / 最多 ‖color:gui.yellow‖63 種‖color:end‖ 物品，每種佔用 8 位元組）。</entitydescription.xe_cell_1k>
+  <entityname.xe_cell_4k>4k XE 儲存元件</entityname.xe_cell_4k>
+  <entitydescription.xe_cell_4k>便攜數位儲存元件（‖color:gui.yellow‖4,096 位元組‖color:end‖ / 最多 ‖color:gui.yellow‖63 種‖color:end‖ 物品，每種佔用 32 位元組）。</entitydescription.xe_cell_4k>
+  <entityname.xe_cell_16k>16k XE 儲存元件</entityname.xe_cell_16k>
+  <entitydescription.xe_cell_16k>便攜數位儲存元件（‖color:gui.yellow‖16,384 位元組‖color:end‖ / 最多 ‖color:gui.yellow‖63 種‖color:end‖ 物品，每種佔用 128 位元組）。</entitydescription.xe_cell_16k>
+  <entityname.xe_cell_64k>64k XE 儲存元件</entityname.xe_cell_64k>
+  <entitydescription.xe_cell_64k>便攜數位儲存元件（‖color:gui.yellow‖65,536 位元組‖color:end‖ / 最多 ‖color:gui.yellow‖63 種‖color:end‖ 物品，每種佔用 512 位元組）。</entitydescription.xe_cell_64k>
+
+  <xe.ui.cells>磁碟</xe.ui.cells>
+  <xe.ui.bytes>位元組</xe.ui.bytes>
+  <xe.ui.types>種類</xe.ui.types>
+  <xe.ui.drive.empty>驅動器內未插入儲存元件</xe.ui.drive.empty>
+  <xe.ui.drive.cellsheader>已插入儲存元件 (%1/10)</xe.ui.drive.cellsheader>
+  <xe.msg.driveupdated>ME 驅動器配置已更新</xe.msg.driveupdated>
+  <xe.result.cellcannotstoreitem>虛擬磁碟無法存放含子物品或受限的特殊物品</xe.result.cellcannotstoreitem>
+
+  <entityname.xe_auto_assembler>XE 微型自動裝配機</entityname.xe_auto_assembler>
+  <entitydescription.xe_auto_assembler>緊湊型純自動製造單元：僅可由 XE 終端遠端排程，運行耗電僅 ‖color:gui.green‖150W‖color:end‖，‖color:gui.orange‖0 技能經驗且固定普通品質‖color:end‖。</entitydescription.xe_auto_assembler>
+
+  <xe.tab.crafting>自動製造</xe.tab.crafting>
+  <xe.craft.mode.craft>製造</xe.craft.mode.craft>
+  <xe.craft.mode.deconstruct>拆解</xe.craft.mode.deconstruct>
+  <xe.craft.craftableonly>僅可製</xe.craft.craftableonly>
+  <xe.craft.badge.ready>材料就緒</xe.craft.badge.ready>
+  <xe.craft.badge.subcraft>可遞迴合成</xe.craft.badge.subcraft>
+  <xe.craft.badge.missing>缺料</xe.craft.badge.missing>
+  <xe.craft.selecthint>在左側選擇一項配方或庫存物品以查看詳情並下單</xe.craft.selecthint>
+  <xe.craft.qualitynote>自動化製造：0 技能經驗 | 固定普通品質</xe.craft.qualitynote>
+  <xe.craft.ingredients>所需材料（目前庫存 / 需要數量）：</xe.craft.ingredients>
+  <xe.craft.substeps>將自動逐級前置合成：</xe.craft.substeps>
+  <xe.craft.missing>缺少基礎材料：</xe.craft.missing>
+  <xe.craft.outputs>預計拆解產物：</xe.craft.outputs>
+  <xe.craft.queuecraft>下單製造</xe.craft.queuecraft>
+  <xe.craft.queuedeconstruct>加入拆解</xe.craft.queuedeconstruct>
+  <xe.craft.max>最大</xe.craft.max>
+  <xe.craft.machinesheader>線上機器 (%1)</xe.craft.machinesheader>
+  <xe.craft.queueheader>任務進度 (%1)</xe.craft.queueheader>
+  <xe.craft.nojobs>目前佇列空閒</xe.craft.nojobs>
+  <xe.craft.nomachines>未偵測到線上裝配機、加工台或拆解台</xe.craft.nomachines>
+  <xe.craft.cancel>取消</xe.craft.cancel>
+
+  <xe.machine.assembler>微型裝配機</xe.machine.assembler>
+  <xe.machine.fabricator>加工台</xe.machine.fabricator>
+  <xe.machine.deconstructor>拆解台</xe.machine.deconstructor>
+  <xe.machine.idle>空閒</xe.machine.idle>
+  <xe.machine.busy>運轉中</xe.machine.busy>
+  <xe.machine.nopower>無供電</xe.machine.nopower>
+
+  <xe.job.queued>排隊中</xe.job.queued>
+  <xe.job.staging>調料中</xe.job.staging>
+  <xe.job.running>加工中</xe.job.running>
+  <xe.job.collecting>回庫中</xe.job.collecting>
+  <xe.job.waitingstorage>等待倉庫空位</xe.job.waitingstorage>
+  <xe.job.waitingpower>等待供電</xe.job.waitingpower>
+  <xe.job.machineoccupied>機器槽位非空</xe.job.machineoccupied>
+
+  <xe.result.nocompatiblemachine>目前網路沒有可用的對應加工/拆解設備</xe.result.nocompatiblemachine>
+  <xe.result.missingingredients>網路內缺少製造所需的材料</xe.result.missingingredients>
+  <xe.result.queuefull>目前網路自動化佇列已滿</xe.result.queuefull>
+  <xe.result.recipelocked>目前船員尚未解鎖該物品的製造配方</xe.result.recipelocked>
+  <xe.result.notdeconstructable>該物品不支援在拆解台中拆解</xe.result.notdeconstructable>
+  <xe.msg.craftqueued>已加入製造佇列 (%1)</xe.msg.craftqueued>
+  <xe.msg.deconstructqueued>已加入拆解佇列 (%1)</xe.msg.deconstructqueued>
+  <xe.msg.jobcancelled>已取消自動化任務</xe.msg.jobcancelled>
+
+  <entityname.xe_core_module_2>XE 核心算力晶片 Mk.II</entityname.xe_core_module_2>
+  <entitydescription.xe_core_module_2>插入主機核心槽：將網路頻寬提升至 ‖color:gui.yellow‖32 通道‖color:end‖，無線配電容量提升至 ‖color:gui.yellow‖8 kW‖color:end‖。</entitydescription.xe_core_module_2>
+  <entityname.xe_core_module_3>XE 核心算力晶片 Mk.III</entityname.xe_core_module_3>
+  <entitydescription.xe_core_module_3>插入主機核心槽：將網路頻寬提升至 ‖color:gui.yellow‖64 通道‖color:end‖，無線配電容量提升至 ‖color:gui.yellow‖18 kW‖color:end‖。</entitydescription.xe_core_module_3>
+  <entityname.xe_module_wireless_power>XE 無線供電模組卡</entityname.xe_module_wireless_power>
+  <entitydescription.xe_module_wireless_power>插入主機擴充槽：解鎖船載用電器的無線配電與分級減載控制（免去單獨拉電線）。</entitydescription.xe_module_wireless_power>
+  <entityname.xe_module_wireless_ap>XE 無線終端接入卡</entityname.xe_module_wireless_ap>
+  <entitydescription.xe_module_wireless_ap>插入主機擴充槽：在 ‖color:gui.yellow‖2,500px 半徑‖color:end‖ 內為手持無線終端提供全功能接入。</entitydescription.xe_module_wireless_ap>
+  <entityname.xe_module_wireless_bridge>XE 跨船橋接模組卡</entityname.xe_module_wireless_bridge>
+  <entitydescription.xe_module_wireless_bridge>插入主機擴充槽：同頻道（‖color:gui.yellow‖1–99‖color:end‖）主機自動合併同船或已對接潛艇的資料網。</entitydescription.xe_module_wireless_bridge>
+  <entityname.xe_wireless_terminal>XE 手持無線物流終端</entityname.xe_wireless_terminal>
+  <entitydescription.xe_wireless_terminal>手持行動終端，裝備後可在裝有無線終端接入卡的主機覆蓋範圍內隨時存取物資，按 ‖color:gui.blue‖[V]‖color:end‖ 快速開啟。</entitydescription.xe_wireless_terminal>
+
+  <xe.status.outofrange>無無線訊號</xe.status.outofrange>
+  <xe.status.wireless>無線</xe.status.wireless>
+  <xe.result.outofwirelessrange>超出主機無線覆蓋範圍或未插無線終端接入卡</xe.result.outofwirelessrange>
+  <xe.result.permissiondenied>缺少對應 ID 卡權限標籤，無法執行此操作</xe.result.permissiondenied>
+  <xe.msg.controllerupdated>主機權限設定已更新</xe.msg.controllerupdated>
+
+  <xe.ui.controller.admintags>管理權限 ID 標籤</xe.ui.controller.admintags>
+  <xe.ui.controller.crafttags>製造權限 ID 標籤</xe.ui.controller.crafttags>
+  <xe.ui.controller.storagetags>存取權限 ID 標籤</xe.ui.controller.storagetags>
+  <xe.msg.ailocked>已鎖定物品：禁止 NPC 領用與自動消耗</xe.msg.ailocked>
+  <xe.msg.aiunlocked>已解除物品 AI 鎖定</xe.msg.aiunlocked>
+  <xe.ui.ailocked.tip>AI 已鎖定（禁止 NPC 領用與自動拆解）</xe.ui.ailocked.tip>
+  <xe.ui.controller.wirelessheader>無線擴充模組 (%1)</xe.ui.controller.wirelessheader>
+  <xe.ui.controller.nowireless>主機尚未插入無線模組卡</xe.ui.controller.nowireless>
+
+  <xe.job.waitingmaterials>等待合格材料</xe.job.waitingmaterials>
+  <xe.result.itemnotempty>物品內部含有儲存內容，無法拆解或作為原料消耗</xe.result.itemnotempty>
+  <xe.craft.badge.nomachine>無設備</xe.craft.badge.nomachine>
+  <xe.msg.bridgeupdated>無線橋接頻道已更新</xe.msg.bridgeupdated>
+  <xe.ui.crafthint>選擇左側配方或庫存物品下單，右下可分機器即時監控產線進度並取消任務</xe.ui.crafthint>
+  <xe.ui.networkhint>在左側選擇主機/驅動器、直連儲物櫃或無線擴充模組進行配置與定位</xe.ui.networkhint>
+  <xe.ui.powercorehint>能源矩陣與無線配電提示:\n· 僅需將主機單口 power 用 1 條線連至主幹接線盒，即可自動完成取電、平滑儲能、無線配電與斷電反供電（終端不是接線盒，不支援多線分流）\n· 充/放電策略（僅 XE / 削峰填谷 / 全力備電、暫停電網充電與充限比例）全部在左側終端介面即時調控\n· 需在主機插入「無線供電模組卡」並將 power 接入主網後才可託管船載用電器</xe.ui.powercorehint>
+
+  <xe.craft.mode.autorules>自動規則</xe.craft.mode.autorules>
+  <xe.craft.autorefillglobal.tip>無需逐條新增規則：自動掃描網內任意耐久歸 0% 且存在回充配方的空罐、燃料棒或彈藥箱（含 Mod 物品）並自動回充；氧氣罐與電池由通電充氣架/充電座自動輪換完成。</xe.craft.autorefillglobal.tip>
+  <xe.msg.autorefillon>已開啟全網 0% 空耗材自動回充</xe.msg.autorefillon>
+  <xe.msg.autorefilloff>已關閉全網 0% 空耗材自動回充</xe.msg.autorefilloff>
+  <xe.craft.autorule.addcraft>+自動補貨</xe.craft.autorule.addcraft>
+  <xe.craft.autorule.adddecon>+自動拆解</xe.craft.autorule.adddecon>
+  <xe.craft.autorule.save>儲存目標</xe.craft.autorule.save>
+  <xe.craft.autorule.toggle>啟用/停用</xe.craft.autorule.toggle>
+  <xe.craft.autorule.enable>啟用規則</xe.craft.autorule.enable>
+  <xe.craft.autorule.disable>停用規則</xe.craft.autorule.disable>
+  <xe.craft.autorule.delete>刪除</xe.craft.autorule.delete>
+  <xe.craft.autorule.empty>暫無自訂規則。上方開啟全網回充後所有 0% 耗材會自動處理；可在製造/拆解頁選中物品點擊 +自動補貨 / +自動拆解。</xe.craft.autorule.empty>
+  <xe.craft.autorule.title>自動維護總覽</xe.craft.autorule.title>
+  <xe.craft.autorule.status>規則狀態</xe.craft.autorule.status>
+  <xe.craft.autorule.stockline>可用庫存 / 目標水位 / 在製</xe.craft.autorule.stockline>
+  <xe.craft.autorule.refillline>0% 空罐數 / 在製回充</xe.craft.autorule.refillline>
+  <xe.craft.autorule.deconline>可拆庫存 / 保留底線 / 在拆</xe.craft.autorule.deconline>
+  <xe.craft.autorule.status.satisfied>達標</xe.craft.autorule.status.satisfied>
+  <xe.craft.autorule.status.active>執行中</xe.craft.autorule.status.active>
+  <xe.craft.autorule.status.missing>缺料</xe.craft.autorule.status.missing>
+  <xe.craft.autorule.status.nomachine>無設備</xe.craft.autorule.status.nomachine>
+  <xe.craft.autorule.status.conflict>規則衝突</xe.craft.autorule.status.conflict>
+  <xe.craft.autorule.status.disabled>已停用</xe.craft.autorule.status.disabled>
+  <xe.craft.deficitheader>前哨站採購原料缺口彙總：</xe.craft.deficitheader>
+  <xe.craft.nodeficit>目前啟用規則原料充足，暫無採購缺口</xe.craft.nodeficit>
+  <xe.craft.percycle>每輪x%1</xe.craft.percycle>
+  <xe.msg.autorulesaved>自動化規則已儲存</xe.msg.autorulesaved>
+  <xe.result.ruleconflict>同一物品不能同時啟用「自動補貨」與「自動拆解」</xe.result.ruleconflict>
+  <xe.result.rulelimitreached>已達到單網格自動規則上限（32條）</xe.result.rulelimitreached>
+
+  <xe.bus.stockquota>補給配額</xe.bus.stockquota>
+  <xe.bus.evictempty>換出0%空罐</xe.bus.evictempty>
+
+  <xe.emitter.mode.below>&lt; 閾值 (1/0)</xe.emitter.mode.below>
+  <xe.emitter.mode.above>&gt;= 閾值 (1/0)</xe.emitter.mode.above>
+  <xe.emitter.mode.exact>輸出數量</xe.emitter.mode.exact>
+  <xe.emitter.usableonly>僅統計可用</xe.emitter.usableonly>
+
+  <xe.bus.autocraftmissing.tip>缺料自動製造：當補給配額（Supply Quota）所需物品在網內庫存不足時，自動向製造台下單生產並補入容器。</xe.bus.autocraftmissing.tip>
+  <xe.ui.content.all>庫存+可造</xe.ui.content.all>
+  <xe.ui.content.stored>僅庫存</xe.ui.content.stored>
+  <xe.ui.content.craftable>僅可造</xe.ui.content.craftable>
+  <xe.ui.badge.craft>可造</xe.ui.badge.craft>
+  <xe.ui.shiftlocked>排佈鎖定</xe.ui.shiftlocked>
+  <xe.ui.searchtip>支援空格與(|)或檢索：空格=同時滿足 | 豎線|=任一滿足 | #標籤 | $描述 | *物品ID | 右鍵清空</xe.ui.searchtip>
+  <xe.craft.qtytip>支援算式與目標庫存：如 4*6、=20（補齊至20個），按 Enter 直接下單</xe.craft.qtytip>
+
+  <xe.linker.selectpowerhub>點擊 XE 主機，隨後點擊儲物櫃、用電器或超容進行綁定</xe.linker.selectpowerhub>
+  <xe.msg.powerhubselected>已選中 XE 主機，左鍵儲物櫃或用電器即可綁定/解綁</xe.msg.powerhubselected>
+  <xe.ui.linker.cancouple>點擊綁定電源容器</xe.ui.linker.cancouple>
+  <xe.ui.linker.alreadycoupled>已綁定（點擊解綁）</xe.ui.linker.alreadycoupled>
+  <xe.msg.needwirelesspowercard>主機尚未插入「無線供電模組卡」，無法託管船載用電器</xe.msg.needwirelesspowercard>
+  <xe.msg.needpowerinwire>請先將主機 power 介面接入主電網接線盒，再接入船載用電器</xe.msg.needpowerinwire>
+  <xe.net.unlinkcabinet>解綁櫃體</xe.net.unlinkcabinet>
+  <xe.net.hostbay>主機內建槽位</xe.net.hostbay>
+  <xe.power.tier>核心 Mk.%1</xe.power.tier>
+  <xe.power.modules.power>無線供電卡</xe.power.modules.power>
+  <xe.power.modules.ap>無線終端卡</xe.power.modules.ap>
+  <xe.power.modules.bridge>跨船橋接卡</xe.power.modules.bridge>
+  <xe.power.modules.powermissing>未插無線供電卡（僅供 XE 自身）</xe.power.modules.powermissing>
+  <xe.ui.linker.canlinkhost>點擊直連到主機</xe.ui.linker.canlinkhost>
+
+  <xe.ui.sort>一鍵整理</xe.ui.sort>
+  <xe.ui.sort.tip>按原版容器分類與標籤自動整理全船掛載儲物櫃中的錯放物品</xe.ui.sort.tip>
+  <xe.ui.importtodrives>全船吸入磁碟</xe.ui.importtodrives>
+  <xe.ui.importtodrives.tip>將全船常規儲物櫃中可數位化儲存的物品批次吸入 ME 磁碟（自動跳過潛水服櫃、充氧/充電站與補貨輸出櫃）</xe.ui.importtodrives.tip>
+  <xe.msg.sorted>已按容器分類整理 %1 件物品</xe.msg.sorted>
+  <xe.msg.alreadysorted>目前儲物櫃分類已整齊</xe.msg.alreadysorted>
+  <xe.msg.importedtodrives>已吸入 %1 件物品至 ME 磁碟</xe.msg.importedtodrives>
+  <xe.msg.importedpartial>已吸入 %1 件物品至 ME 磁碟（磁碟空間已滿，其餘保留在原櫃）</xe.msg.importedpartial>
+  <xe.msg.nothingtoimport>暫無可吸入 ME 磁碟的物品</xe.msg.nothingtoimport>
+  <xe.msg.nodrives>目前網路沒有可用的可寫 ME 驅動器或儲存元件</xe.msg.nodrives>
+  <xe.hotkey.nowireless>背包或身上未攜帶 XE 無線終端（按 V 快速開啟）</xe.hotkey.nowireless>
+
+  <xe.ui.freezelayout.tip>鎖定儲存網格排佈，存取物品時圖示位置不再跳動（也可按住 Ctrl 臨時鎖定）</xe.ui.freezelayout.tip>
+  <xe.craft.deconstructnote>自動拆解：將網內選定物品送入分解機回收原料</xe.craft.deconstructnote>
+  <xe.craft.autorulenote>自動維護：按目標水位維持庫存或拆解超額物資</xe.craft.autorulenote>
+
+  <entityname.xe_armory_cell>XE 軍械儲存元件</entityname.xe_armory_cell>
+  <entitydescription.xe_armory_cell>專為潛水服、裝彈武器、基因樣本、ID 卡與裝貨箱子最佳化的高密度儲存盤（最高 ‖color:gui.yellow‖512 種‖color:end‖ 獨立裝備，位元組開銷極低）。大宗材料仍建議存入常規盤。</entitydescription.xe_armory_cell>
+  <xe.ui.dropstorewhole>拖放左側：整件入庫（保留內部物品）</xe.ui.dropstorewhole>
+  <xe.ui.dropunpack>拖放右側：拆箱入盤（清空內部入網）</xe.ui.dropunpack>
+  <xe.msg.unpacked>已從容器中提取並存入 %1 件內部物品</xe.msg.unpacked>
+  <xe.msg.nothingtounpack>所拖放的容器內部為空，沒有可提取物品</xe.msg.nothingtounpack>
+  <xe.bus.copyquota>從櫃抄錄</xe.bus.copyquota>
+  <xe.bus.copyquota.tip>自動讀取所綁儲物櫃裡目前的物品與數量，產生「補給配額」填入左側（可用物品優先）</xe.bus.copyquota.tip>
+  <xe.ui.fabpull>XE 補料</xe.ui.fabpull>
+  <xe.ui.fabpull.tip>從同艇線上 XE 儲存網路自動抽取所選配方尚缺的材料放入輸入槽</xe.ui.fabpull.tip>
+  <xe.msg.fabpulled>已從 XE 補料 %1 件</xe.msg.fabpulled>
+  <xe.msg.fabready>材料已齊備，無需補料</xe.msg.fabready>
+  <xe.msg.fabmissing>XE 缺料或輸入槽已滿</xe.msg.fabmissing>
+  <xe.msg.extractedfloor>已提取 %1 件並放置在腳邊</xe.msg.extractedfloor>
+
+  <entityname.xe_display_panel>XE 模組化監控屏</entityname.xe_display_panel>
+  <entitydescription.xe_display_panel>緊湊 1x1 模組化壁掛監控屏：手持靠近已安裝螢幕即可磁吸對齊，自動拼接為 ‖color:gui.green‖2x1、2x2 或更大矩形監控牆‖color:end‖，支援庫存/能源/故障視覺化與 ‖color:gui.yellow‖2 路開關與庫存訊號輸出‖color:end‖。</entitydescription.xe_display_panel>
+  <connection.signalout1>訊號輸出 1</connection.signalout1>
+  <connection.signalout2>訊號輸出 2</connection.signalout2>
+  <xe.display.sig.off>訊號:關</xe.display.sig.off>
+  <xe.display.sig.ch>訊號輸出 %1</xe.display.sig.ch>
+
+  <xe.display.msg.updated>監控屏版面與配置已儲存</xe.display.msg.updated>
+  <xe.display.msg.switchtoggled>遠端開關訊號已切換</xe.display.msg.switchtoggled>
+  <xe.display.msg.copied>已複製該顯示屏配置到鏈路器</xe.display.msg.copied>
+  <xe.display.msg.pasted>已將剪貼簿螢幕配置貼上套用</xe.display.msg.pasted>
+  <xe.display.msg.interacthint>剪貼簿為空；按 E 開啟排版編輯器，或右鍵現有螢幕複製配置</xe.display.msg.interacthint>
+  <xe.display.msg.clearedinvalid>已清理 %1 個失效元件</xe.display.msg.clearedinvalid>
+  <xe.display.hint.paste>左鍵：貼上螢幕版面 · 右鍵：複製</xe.display.hint.paste>
+  <xe.display.hint.copy>右鍵：複製螢幕版面（按 E 開啟編輯器）</xe.display.hint.copy>
+
+  <xe.display.undo>復原</xe.display.undo>
+  <xe.display.redo>重做</xe.display.redo>
+  <xe.display.clearinvalid>清失效</xe.display.clearinvalid>
+  <xe.display.clone.btn>複製已有屏</xe.display.clone.btn>
+  <xe.display.clone.title>選擇船上已有顯示屏配置進行複製</xe.display.clone.title>
+  <xe.display.clone.empty>本船暫無其他已配置的顯示屏</xe.display.clone.empty>
+  <xe.display.staging>暫存區（點選下方元件後點擊網格空位放回）</xe.display.staging>
+  <xe.display.staging.empty>暫無暫存元件</xe.display.staging.empty>
+  <xe.display.inspector.empty>點擊左側網格「+」新增監控卡片，或點擊已有卡片進行編輯排版。</xe.display.inspector.empty>
+
+  <xe.display.theme.deepsea>深海青</xe.display.theme.deepsea>
+  <xe.display.theme.midnight>暗夜藍</xe.display.theme.midnight>
+  <xe.display.theme.ambertac>戰術琥珀</xe.display.theme.ambertac>
+  <xe.display.standalone.on>獨立成屏:開</xe.display.standalone.on>
+  <xe.display.standalone.off>自動合併:開</xe.display.standalone.off>
+  <xe.display.group>分組 %1</xe.display.group>
+
+  <xe.display.w.stock>存量</xe.display.w.stock>
+  <xe.display.w.bar>進度條</xe.display.w.bar>
+  <xe.display.w.chart>曲線</xe.display.w.chart>
+  <xe.display.w.machine>設備</xe.display.w.machine>
+  <xe.display.w.faults>故障</xe.display.w.faults>
+  <xe.display.w.switch>開關</xe.display.w.switch>
+  <xe.display.w.text>文字</xe.display.w.text>
+  <xe.display.w.perf>效能</xe.display.w.perf>
+  <xe.display.move>移位</xe.display.move>
+  <xe.display.placing>點空位</xe.display.placing>
+  <xe.display.stage>暫存</xe.display.stage>
+  <xe.display.allitems>含空/損壞</xe.display.allitems>
+
+  <xe.display.pm.item>物品目標</xe.display.pm.item>
+  <xe.display.pm.slots>櫃格佔用</xe.display.pm.slots>
+  <xe.display.pm.cells>磁碟位元組</xe.display.pm.cells>
+  <xe.display.cm.history>存量曲線</xe.display.cm.history>
+  <xe.display.cm.throughput>吞吐/分</xe.display.cm.throughput>
+
+  <xe.display.machine.autoreactor>自動鎖定主反應爐</xe.display.machine.autoreactor>
+  <xe.display.machine.missing>未找到</xe.display.machine.missing>
+  <xe.display.machine.overheat>過熱警報</xe.display.machine.overheat>
+  <xe.display.machine.stopped>已停機</xe.display.machine.stopped>
+  <xe.display.machine.running>運行中</xe.display.machine.running>
+  <xe.display.machine.nopower>缺電</xe.display.machine.nopower>
+  <xe.display.machine.idle>待機</xe.display.machine.idle>
+  <xe.display.machine.damaged>受損</xe.display.machine.damaged>
+
+  <xe.display.faults.hint>單擊下方任意故障設備，在潛艇中標框定位：</xe.display.faults.hint>
+  <xe.display.faults.none>全船核心設備運行正常</xe.display.faults.none>
+  <xe.display.fault.criticaldamage>嚴重損壞</xe.display.fault.criticaldamage>
+  <xe.display.fault.overheat>反應爐過熱</xe.display.fault.overheat>
+  <xe.display.fault.overload>接線盒過載</xe.display.fault.overload>
+  <xe.display.fault.reactoroff>反應爐停機</xe.display.fault.reactoroff>
+  <xe.display.fault.damaged>耐久受損</xe.display.fault.damaged>
+  <xe.display.fault.nopower>未通電</xe.display.fault.nopower>
+
+  <xe.display.picker.ghostdrop>拖入背包物品標記（不消耗）</xe.display.picker.ghostdrop>
+  <xe.display.picker.ghostrelease>放手標記該物品 ID</xe.display.picker.ghostrelease>
+  <xe.display.picker.search>搜物品</xe.display.picker.search>
+  <xe.display.picker.noresults>未找到符合物品</xe.display.picker.noresults>
+  <xe.display.picker.selected>目標</xe.display.picker.selected>
+
+  <xe.vanilladisplay.title>XE 原版屏無線接入 #%1</xe.vanilladisplay.title>
+  <xe.vanilladisplay.label>自訂標籤</xe.vanilladisplay.label>
+  <xe.vanilladisplay.threshold>低庫存預警 &lt;=</xe.vanilladisplay.threshold>
+  <xe.vanilladisplay.save>儲存並無線接入</xe.vanilladisplay.save>
+  <xe.vanilladisplay.unbind>解除接入</xe.vanilladisplay.unbind>
+  <xe.vanilladisplay.fmt.count>僅數字</xe.vanilladisplay.fmt.count>
+  <xe.vanilladisplay.fmt.namecount>名稱:數量</xe.vanilladisplay.fmt.namecount>
+  <xe.vanilladisplay.fmt.alert>緊湊告警</xe.vanilladisplay.fmt.alert>
+  <xe.vanilladisplay.hint.paste>左鍵：貼上監控配置 · 右鍵：複製</xe.vanilladisplay.hint.paste>
+  <xe.vanilladisplay.hint.bind>左鍵：XE 無線配置 · 右鍵：複製</xe.vanilladisplay.hint.bind>
+  <xe.vanilladisplay.msg.bound>已將該顯示屏無線接入 XE 網路</xe.vanilladisplay.msg.bound>
+  <xe.vanilladisplay.msg.unbound>已解除該顯示屏的 XE 無線接入</xe.vanilladisplay.msg.unbound>
+  <xe.vanilladisplay.msg.notbound>該原版顯示屏尚未接入 XE</xe.vanilladisplay.msg.notbound>
+
+  <entityname.xe_energy_cell_1>XE 150kJ 異星能量單元</entityname.xe_energy_cell_1>
+  <entitydescription.xe_energy_cell_1>以異星電池改製的高密度儲能磁碟（‖color:gui.yellow‖150 kJ‖color:end‖ 容量 · 峰值 ‖color:gui.yellow‖1.5 kW‖color:end‖ 充放吞吐）。插入 ME 驅動器即併入全船 XE 能源池。</entitydescription.xe_energy_cell_1>
+  <entityname.xe_energy_cell_2>XE 600kJ 異星能量矩陣</entityname.xe_energy_cell_2>
+  <entitydescription.xe_energy_cell_2>大容量異星能量矩陣磁碟（‖color:gui.yellow‖600 kJ‖color:end‖ 容量 · 峰值 ‖color:gui.yellow‖4.5 kW‖color:end‖ 充放吞吐）。插入 ME 驅動器即可平滑反應爐峰谷並支撐整艇停電恢復。</entitydescription.xe_energy_cell_2>
+
+  <xe.status.emergencycoldstart>應急冷啟動</xe.status.emergencycoldstart>
+  <xe.status.emergencycoldstart.tip>斷電應急冷啟動：僅允許單向取出氧氣、焊槍、燃料、醫療等生存自救物資</xe.status.emergencycoldstart.tip>
+  <xe.msg.coldstartextracted>應急冷啟動取出 1 件生存物資</xe.msg.coldstartextracted>
+  <xe.powerhub.msg.modeupdated>已切換供能樞紐儲能模式</xe.powerhub.msg.modeupdated>
+  <xe.powerhub.mode.xeonly>僅 XE</xe.powerhub.mode.xeonly>
+  <xe.powerhub.mode.peakshave>削峰填谷</xe.powerhub.mode.peakshave>
+  <xe.powerhub.mode.fullemergency>全力備電</xe.powerhub.mode.fullemergency>
+  <xe.display.w.energy>能源池</xe.display.w.energy>
+  <xe.ui.controller.restartdelay>復電重設備延遲</xe.ui.controller.restartdelay>
+  <xe.bus.tagexpr.tip>支援逗號或 |（或）、&amp;（與）、!（非）與括號巢狀邏輯運算式</xe.bus.tagexpr.tip>
+  <xe.bus.ghosttags.hint>拖入物品選標籤</xe.bus.ghosttags.hint>
+
+  <entityname.xe_relocator>XE 結構搬遷鉗</entityname.xe_relocator>
+  <entitydescription.xe_relocator>零入侵艙室改造工具，可將 ‖color:gui.orange‖清空且拔除電線‖color:end‖ 的原版牆櫃、彈藥架、接線盒與繼電器整體打包搬遷，不修改任何原版配置。</entitydescription.xe_relocator>
+  <entityname.xe_packed_fixture>XE 打包艦載設施箱</entityname.xe_packed_fixture>
+  <entitydescription.xe_packed_fixture>內部封存了一件原版設施（保留成色、品質與朝向）。按住 ‖color:gui.blue‖[右鍵+左鍵]‖color:end‖ 部署上牆，按 ‖color:gui.blue‖[R]‖color:end‖ 水平翻轉。</entitydescription.xe_packed_fixture>
+
+  <xe.wpower.tier.critical>關鍵</xe.wpower.tier.critical>
+  <xe.wpower.tier.standard>標準</xe.wpower.tier.standard>
+  <xe.wpower.tier.low>低優</xe.wpower.tier.low>
+  <xe.wpower.hint.enrolled>已接入 XE 無線供電 [%1]（左鍵：退網 | 右鍵：切優先級）</xe.wpower.hint.enrolled>
+  <xe.wpower.hint.enroll>左鍵：接入 XE 無線電網 · Shift+左鍵：批次接入整艙設備</xe.wpower.hint.enroll>
+  <xe.wpower.hint.notconsumer>不是可接入的用電設備</xe.wpower.hint.notconsumer>
+  <xe.wpower.msg.enrolled>已將該設備接入 XE 無線集中供電</xe.wpower.msg.enrolled>
+  <xe.wpower.msg.unenrolled>已將該設備移出 XE 無線集中供電</xe.wpower.msg.unenrolled>
+  <xe.wpower.msg.tierupdated>已切換該設備的供電優先級</xe.wpower.msg.tierupdated>
+  <xe.wpower.msg.roomenrolled>已將目前艙室 %1 台設備納入 XE 無線供電</xe.wpower.msg.roomenrolled>
+  <xe.wpower.msg.subenrolled>已將全船 %1 台設備納入 XE 無線供電</xe.wpower.msg.subenrolled>
+  <xe.wpower.msg.cleared>已清空 %1 台設備的 XE 無線供電接入</xe.wpower.msg.cleared>
+  <xe.wpower.shedding>減載中</xe.wpower.shedding>
+  <xe.wpower.summary>無線供電: %1 台 · %2 kW · %3</xe.wpower.summary>
+  <xe.wpower.enrollsub>一鍵接入全船設備</xe.wpower.enrollsub>
+  <xe.wpower.unenrollall>全部退網</xe.wpower.unenrollall>
+
+  <xe.relocator.pack.ready>左鍵：打包拆下 %1</xe.relocator.pack.ready>
+  <xe.relocator.notempty>請先清空容器內所有物品後再打包</xe.relocator.notempty>
+  <xe.relocator.haswires>請先拔除該設備面板上的所有電線/訊號線</xe.relocator.haswires>
+  <xe.relocator.outsidehull>必須在所屬玩家潛艇的艙室牆面範圍內安裝</xe.relocator.outsidehull>
+  <xe.relocator.blockedwall>不可嵌入船體承重牆/甲板</xe.relocator.blockedwall>
+  <xe.relocator.blockeditem>與現有功能設備或儲物櫃重疊</xe.relocator.blockeditem>
+  <xe.relocator.blockeditem.hint>%1（位置重疊：%2）</xe.relocator.blockeditem.hint>
+  <xe.relocator.deploy.hint>%1 | 瞄準+左鍵: 安裝上牆 | R鍵: 翻轉朝向</xe.relocator.deploy.hint>
+  <xe.relocator.deploy.invalid>%1（請走近並瞄準己方潛艇艙室內）</xe.relocator.deploy.invalid>
+  <xe.relocator.msg.packed>已打包 1 件艦載設施為便攜箱</xe.relocator.msg.packed>
+  <xe.relocator.msg.deployed>已在牆面重新安裝該艦載設施</xe.relocator.msg.deployed>
+
+  <xe.wpower.profile.normal>常規</xe.wpower.profile.normal>
+  <xe.wpower.profile.silent>靜默</xe.wpower.profile.silent>
+  <xe.wpower.profile.combat>戰備</xe.wpower.profile.combat>
+  <xe.wpower.profile.eco>應急</xe.wpower.profile.eco>
+  <xe.wpower.msg.profileupdated>已切換全船無線配電情景模式</xe.wpower.msg.profileupdated>
+  <xe.wpower.ema>5秒:%1 / 30秒:%2 kW</xe.wpower.ema>
+  <xe.powerhub.reserve>保留</xe.powerhub.reserve>
+  <xe.powerhub.chargecap>充限</xe.powerhub.chargecap>
+  <xe.powerhub.chargeoff>暫停</xe.powerhub.chargeoff>
+  <xe.powerhub.chargepause>暫停充電</xe.powerhub.chargepause>
+  <xe.powerhub.chargeresume>恢復充電</xe.powerhub.chargeresume>
+  <xe.display.fault.powershedding>無線電網減載/缺電</xe.display.fault.powershedding>
+  <xe.relocator.pack.vacuumready>Shift+左鍵：吸入 ME 網路並打包 %1</xe.relocator.pack.vacuumready>
+  <xe.relocator.nogridforvacuum>目前潛艇無線上 ME 網路，無法吸入櫃內物品</xe.relocator.nogridforvacuum>
+  <xe.relocator.vacuumpartial>ME 網路空間或匯流排過濾已滿，櫃內仍有殘留物品</xe.relocator.vacuumpartial>
+  <xe.relocator.msg.vacuumpacked>已將 %1 件物品吸入 ME 網路並打包設施</xe.relocator.msg.vacuumpacked>
+
+  <xe.header.energy>能源:%1% %2kW</xe.header.energy>
+  <xe.header.energyempty>能源:未插能量盤</xe.header.energyempty>
+  <xe.power.matrix>XE 能源矩陣</xe.power.matrix>
+  <xe.power.matrix.discharging>放電 %1 kW · 約 %2 後耗盡</xe.power.matrix.discharging>
+  <xe.power.matrix.charging>充電 %1 kW · 約 %2 後充滿</xe.power.matrix.charging>
+  <xe.power.matrix.full>已充滿</xe.power.matrix.full>
+  <xe.power.matrix.balanced>供需平衡</xe.power.matrix.balanced>
+  <xe.power.dur.ms>%1分%2秒</xe.power.dur.ms>
+  <xe.power.dur.s>%1秒</xe.power.dur.s>
+  <xe.power.health.empty>未接入設備</xe.power.health.empty>
+  <xe.power.health.healthy>供電正常</xe.power.health.healthy>
+  <xe.power.health.shedding>過載限電</xe.power.health.shedding>
+  <xe.power.health.offline>供電離線</xe.power.health.offline>
+  <xe.power.health.silent>靜默節電</xe.power.health.silent>
+  <xe.power.health.criticalonly>僅關鍵設備</xe.power.health.criticalonly>
+  <xe.power.health.tip>各優先級目前實際供電率:\n關鍵設備: %1% · 標準設備: %2% · 低優設備: %3%</xe.power.health.tip>
+  <xe.power.trend.title>90秒 能源與發電趨勢</xe.power.trend.title>
+  <xe.power.trend.legend>左軸(綠): 能源矩陣電量%  |  右軸(金): 全船總發電kW  |  右軸(青): 無線託管負載kW  |  紅底: 限電區間</xe.power.trend.legend>
+  <xe.power.trend.empty>正在採集電力趨勢資料...</xe.power.trend.empty>
+  <xe.power.nocontroller>目前潛艇未偵測到線上 XE 物流主機終端</xe.power.nocontroller>
+  <xe.power.ups.active>UPS 運行中 (%1%)</xe.power.ups.active>
+  <xe.power.ups.ready>UPS 就緒 (%1%)</xe.power.ups.ready>
+  <xe.power.ups.none>UPS 未裝電池</xe.power.ups.none>
+  <xe.power.filter.all>全部</xe.power.filter.all>
+
+  <xe.power.cellcount>%1 塊能量盤</xe.power.cellcount>
+  <xe.power.reactorline>反應爐供能: %1 kW</xe.power.reactorline>
+  <xe.power.dockedline>電網/岸電: %1 kW</xe.power.dockedline>
+  <xe.power.wirelesscap>無線容量: %1 / %2 kW</xe.power.wirelesscap>
+  <xe.power.dev.wiredpending>實體供電中</xe.power.dev.wiredpending>
+  <xe.power.dev.wiredpending.tip>該設備目前仍由原版實體電網供電（通常因與核心控制器耦合或存在供電迴路保護，未啟用軟體隔離）。</xe.power.dev.wiredpending.tip>
+  <xe.power.dev.standby>待機</xe.power.dev.standby>
+  <xe.power.status.surplus>供電充裕</xe.power.status.surplus>
+  <xe.power.status.discharging>矩陣補電中</xe.power.status.discharging>
+  <xe.power.status.shedding>無線超載減載</xe.power.status.shedding>
+  <xe.power.status.shore>停泊岸電供電</xe.power.status.shore>
+  <xe.power.status.shipbattery>船載蓄電池供電</xe.power.status.shipbattery>
+  <xe.power.status.gridoffline>主網離線</xe.power.status.gridoffline>
+  <xe.power.matrix.nocells>目前網路中沒有裝入 XE 能量核心的驅動器</xe.power.matrix.nocells>
+  <xe.perm.btn>配置權限</xe.perm.btn>
+  <xe.perm.all>全部船員 (無限制)</xe.perm.all>
+  <xe.perm.apply>套用權限</xe.perm.apply>
+  <xe.perm.close>收起</xe.perm.close>
+  <xe.perm.jobs>按職業授權:</xe.perm.jobs>
+  <xe.perm.crew>按在艦船員授權:</xe.perm.crew>
+  <xe.perm.custom>附加 ID 卡標籤 (逗號分隔):</xe.perm.custom>
+  <xe.perm.summary.all>全部船員</xe.perm.summary.all>
+  <xe.cat.medical>醫療</xe.cat.medical>
+  <xe.cat.ammobox>彈藥</xe.cat.ammobox>
+  <xe.cat.fuel>燃料</xe.cat.fuel>
+  <xe.cat.material>材料</xe.cat.material>
+  <xe.cat.diving>潛水</xe.cat.diving>
+  <xe.cat.weapon>武器</xe.cat.weapon>
+  <xe.cat.tool>工具</xe.cat.tool>
+  <xe.cat.electrical>電路</xe.cat.electrical>
+  <xe.minimap.title>全船空間雷達（點擊高亮 · 按住定位平移鏡頭）</xe.minimap.title>
+  <xe.minimap.empty>未偵測到潛艇艙室結構</xe.minimap.empty>
+  <xe.locate.holdpan>正在定位觀察: %1（放開左鍵返回）</xe.locate.holdpan>
+
+  <xe.tip.depositheld>將左、右手持握的物品直接存入 ME 網路</xe.tip.depositheld>
+  <xe.tip.quickdeposit>一鍵將背包及手持容器內的可用物品存入 ME 網路</xe.tip.quickdeposit>
+  <xe.tip.viewmode>在網格檢視與列表檢視之間切換</xe.tip.viewmode>
+  <xe.tip.contentfilter>切換顯示內容：全部(庫存+可造) / 僅庫存 / 僅可造</xe.tip.contentfilter>
+  <xe.tip.statusfilter>按物品耐久狀態過濾：全部 / 可用 / 低耐久</xe.tip.statusfilter>
+  <xe.tip.sortmode>切換排序方式：按數量 / 按名稱</xe.tip.sortmode>
+  <xe.tip.locate>單擊標記位置並查看視野；按住左鍵不放可臨時平移鏡頭</xe.tip.locate>
+  <xe.tip.matrix>能源矩陣總儲能（kJ = 千焦）與充放電趨勢。餘電時自動充電，欠電時根據下方供能模式向電網或無線設備放電。</xe.tip.matrix>
+  <xe.tip.powermode.onlyxe>僅 XE：只利用電網餘電充電並供 XE 自身耗電，絕不反向回饋主電網</xe.tip.powermode.onlyxe>
+  <xe.tip.powermode.peakshave>削峰填谷：餘電時自動儲能，高峰過載時自動從矩陣電池向主網補電（守住保留底線）</xe.tip.powermode.peakshave>
+  <xe.tip.powermode.emergency>全力備電：無視保留底線全力向全船吐電應急，主爐熄火時優先保命</xe.tip.powermode.emergency>
+  <xe.tip.reserve>削峰填谷模式下能量矩陣至少保留的電量百分比，低於此線停止向外放電</xe.tip.reserve>
+  <xe.tip.chargecap>能源矩陣從船載主電網充電的最大功率上限百分比（0% = 暫停電網充電僅放電，降低可減輕反應爐負載）</xe.tip.chargecap>
+  <xe.tip.chargepause>一鍵暫停或恢復從船載電網給能源矩陣充電（暫停後不會吸收反應爐電力，停電時仍按目前模式自動反供電）</xe.tip.chargepause>
+  <xe.tip.restartdelay>主電恢復後，重型 XE 節點（驅動器、裝配機等）順序重啟的延遲秒數（核心與終端為 0 秒）</xe.tip.restartdelay>
+  <xe.tip.perms>點選允許管理核心設定與下單製造的職業或特定船員</xe.tip.perms>
+  <xe.tip.profile.normal>常規配電：關鍵 / 標準 / 低優設備全部按需供電</xe.tip.profile.normal>
+  <xe.tip.profile.silent>靜默巡航：主動切斷低優先級負載，省電降噪</xe.tip.profile.silent>
+  <xe.tip.profile.combat>戰備突擊：自動提升砲塔等戰鬥關鍵用電器為最高優先級</xe.tip.profile.combat>
+  <xe.tip.profile.eco>應急保命：僅維持關鍵生命保障設備，切斷標準和低優先級負載</xe.tip.profile.eco>
+  <xe.tip.enrollall>一鍵將目前潛艇所有可託管用電器納入無線配電列表</xe.tip.enrollall>
+  <xe.tip.removeall>將目前潛艇全部設備移出無線配電列表</xe.tip.removeall>
+  <xe.tip.busrole>切換櫃體角色：常規儲存 / 自動歸類緩衝 / 補給輸出</xe.tip.busrole>
+  <xe.tip.busaccess>切換存取權限：讀寫(RW) / 唯讀(RO) / 唯寫(WO)</xe.tip.busaccess>
+  <xe.tip.busautozone>掃描已綁定儲物櫃中的現有物品，自動提煉產生過濾標籤</xe.tip.busautozone>
+
+  <xe.display.world.title>XE 監控矩陣</xe.display.world.title>
+  <xe.display.energy.label>矩陣電量</xe.display.energy.label>
+  <xe.display.energy.peak>峰值輔助</xe.display.energy.peak>
+  <xe.display.mode.bar>進度條</xe.display.mode.bar>
+  <xe.display.mode.del>刪除</xe.display.mode.del>
+  <xe.display.mode.warn>預警</xe.display.mode.warn>
+  <xe.display.canvas.blocked>空間不足或與其他模組重疊，無法放置或調整到此尺寸</xe.display.canvas.blocked>
+  <xe.display.canvas.hint>拖曳模組調整位置 · 拖曳選中模組右下角調大小 · 拖至下方暫存</xe.display.canvas.hint>
+
+  <xe.ui.freezelayout.label>鎖定排序</xe.ui.freezelayout.label>
+  <xe.ui.help.storage>儲存終端快捷操作:\n左鍵: 取出 1 個（庫存為0且可造時開啟製造）\nShift+左鍵: 取出 1 組\nAlt+左鍵: 跳轉自動製造\nAlt+右鍵: 定位所在儲物櫃\nShift+右鍵 / P: 置頂或取消置頂\nShift+滾輪: 逐個拿取 · 拖曳物品到網格: 存入</xe.ui.help.storage>
+  <xe.bus.autocraftmissing.label>缺料自動製造</xe.bus.autocraftmissing.label>
+  <xe.power.legend.charge>電量</xe.power.legend.charge>
+  <xe.power.legend.gen>總發電</xe.power.legend.gen>
+  <xe.power.legend.load>無線</xe.power.legend.load>
+  <xe.power.breakdown.tip>全船總發電拆解 (%1 kW):\n· 船載無線託管: %2 kW\n· XE 系統自耗: %3 kW（主機/驅動器/自動機器/監控屏）\n· 能源矩陣充電: %4 kW\n· 其他實體接線: %5 kW（未納入無線的燈具/門控/中繼器等）</xe.power.breakdown.tip>
+  <xe.header.energyflow>淨功率 %1kW</xe.header.energyflow>
+  <xe.header.energyidle>能源</xe.header.energyidle>
+  <xe.header.energycharge>充電 %1kW</xe.header.energycharge>
+  <xe.header.energydrain>放電 %1kW</xe.header.energydrain>
+  <xe.header.nocells>未插能量盤</xe.header.nocells>
+  <xe.header.energytip>儲能: %1 / %2 kJ (%3%)\n目前淨速率: %4</xe.header.energytip>
+  <xe.power.axis.charge>電量%</xe.power.axis.charge>
+  <xe.power.axis.power>功率kW</xe.power.axis.power>
+  <xe.power.axis.now>現在</xe.power.axis.now>
+  <xe.craft.badge.auto>自動</xe.craft.badge.auto>
+  <xe.craft.badge.fab>加工台</xe.craft.badge.fab>
+  <xe.craft.badge.med>醫療加工</xe.craft.badge.med>
+  <xe.craft.badge.asm>裝配機</xe.craft.badge.asm>
+  <xe.craft.badge.stock>補貨</xe.craft.badge.stock>
+  <xe.craft.badge.refill>回充</xe.craft.badge.refill>
+  <xe.craft.badge.decon>拆解</xe.craft.badge.decon>
+  <xe.msg.busselected>已選中主機，左鍵目標儲物櫃進行綁定/解綁</xe.msg.busselected>
+  <xe.msg.ok>操作成功</xe.msg.ok>
+  <xe.ui.close>關閉</xe.ui.close>
+  <xe.ui.unknownitem>未知設備</xe.ui.unknownitem>
+  <xe.tip.priority>數字越大越先存入（如 +10 先於 0，-1 最後兜底）。預設船櫃優先級為 0，將驅動器設為負數即可讓船櫃優先接收物品。</xe.tip.priority>
+  <xe.drive.preset>儲存偏好</xe.drive.preset>
+  <xe.drive.preset.lockersfirst>船櫃優先</xe.drive.preset.lockersfirst>
+  <xe.drive.preset.disksfirst>磁碟優先</xe.drive.preset.disksfirst>
+  <xe.tip.drivepreset>一鍵設定驅動器與全船常規儲物櫃的存入先後順序</xe.tip.drivepreset>
+  <xe.drive.summary.ro>‖color:gui.orange‖僅讀取模式‖color:end‖：僅從磁碟取出，新存入物品不會進入此驅動器</xe.drive.summary.ro>
+  <xe.drive.summary.lockersfirst>‖color:gui.green‖優先級 %1（船櫃優先）‖color:end‖：全船儲物櫃先收納，滿櫃後再由磁碟兜底</xe.drive.summary.lockersfirst>
+  <xe.drive.summary.disksfirst>‖color:gui.yellow‖優先級 %1（磁碟優先）‖color:end‖：新存入物品優先寫入此驅動器磁碟，其次才入船櫃</xe.drive.summary.disksfirst>
+  <xe.drive.summary.default>‖color:gui.yellow‖預設優先級 (0)‖color:end‖：與船櫃同級，同級下磁碟優先於未設標籤櫃</xe.drive.summary.default>
+  <xe.bus.summary.bufferin>‖color:gui.yellow‖緩衝回收（優先 %1）‖color:end‖：定時清掃此容器，轉存至更高優先級的磁碟或櫃子</xe.bus.summary.bufferin>
+  <xe.bus.summary.pickupout>‖color:gui.green‖補給輸出（優先 %1）‖color:end‖：自動從全網調貨補滿此容器的補給配額</xe.bus.summary.pickupout>
+  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖定向儲存（優先 %1 · %2）‖color:end‖：按過濾標籤優先收納與供應對應物資</xe.bus.summary.storagefiltered>
+  <xe.bus.summary.storage>‖color:gui.blue‖常規儲存（優先 %1 · %2）‖color:end‖：將此容器接入全網儲存（按原版標籤歸類）</xe.bus.summary.storage>
+  <xe.craft.autorefillglobal>全網 0% 耗材自動回充</xe.craft.autorefillglobal>
+  <xe.state.on>已開啟</xe.state.on>
+  <xe.state.off>已關閉</xe.state.off>
+  <xe.craft.autorule.countsummary>目前自訂自動規則數: %1</xe.craft.autorule.countsummary>
+  <xe.craft.autorule.addhint>提示：在「製造」或「拆解」頁選中物品，點擊 +自動補貨 / +自動拆解 新增規則</xe.craft.autorule.addhint>
+  <xe.craft.allmachines>全部機器 (%1)</xe.craft.allmachines>
+  <xe.craft.queueheader.filtered>任務進度 · %1 (%2)</xe.craft.queueheader.filtered>
+  <xe.craft.nomachinejobs>該機器目前無關聯任務</xe.craft.nomachinejobs>
+  <xe.craft.monitor.btn>佇列 (%1)</xe.craft.monitor.btn>
+  <xe.craft.monitor.title>生產監控 · 線上機器 %1 · 運行中任務 %2</xe.craft.monitor.title>
+  <xe.craft.monitor.back>返回製造</xe.craft.monitor.back>
+  <xe.craft.monitor.strip.idle>線上機器 %1 · 無運行任務</xe.craft.monitor.strip.idle>
+  <xe.craft.monitor.strip.nomachines>未連接線上生產設備</xe.craft.monitor.strip.nomachines>
+  <xe.craft.monitor.strip.tipheader>線上機器: %1（運轉 %2 / 空閒 %3）</xe.craft.monitor.strip.tipheader>
+  <xe.craft.monitor.strip.tiphint>點擊開啟完整生產監控</xe.craft.monitor.strip.tiphint>
+  <xe.craft.monitor.strip.tipmore>... 另有 %1 項任務</xe.craft.monitor.strip.tipmore>
+  <xe.cell.tooltip.empty>空盤</xe.cell.tooltip.empty>
+  <xe.cell.tooltip.capacity>已存: 0/%1 種 · 0/%2 B</xe.cell.tooltip.capacity>
+  <xe.cell.tooltip.badge>%1 種 · %2/%3B</xe.cell.tooltip.badge>
+  <xe.cell.tooltip.summary>已存: %1/%2 種 · %3/%4 B (%5%) · 總計 %6 件</xe.cell.tooltip.summary>
+  <xe.cell.tooltip.more>  … 另有 %1 種物品（按住 ‖color:gui.blue‖[Shift]‖color:end‖ 展開更多）</xe.cell.tooltip.more>
+  <xe.cell.tooltip.moreexpanded>  … 另有 %1 種物品未列出</xe.cell.tooltip.moreexpanded>
+  <xe.ecell.tooltip.status>電量: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖ · 充/放 ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
+  <xe.packed.tooltip.detail>已打包艦載設施: %1 (耐久 %2%3)</xe.packed.tooltip.detail>
+  <xe.ui.storagecap>儲存</xe.ui.storagecap>
+  <xe.craft.autorefillshort>0% 自動回充</xe.craft.autorefillshort>
+  <xe.craft.autorule.emptyshort>暫無規則</xe.craft.autorule.emptyshort>
+
+  <xe.display.sizebadge>%1 (%2 塊屏)</xe.display.sizebadge>
+  <xe.display.templates.btn>範本 / 複製屏</xe.display.templates.btn>
+  <xe.display.templates.title>快捷版面範本與複製已有監控屏</xe.display.templates.title>
+  <xe.display.preview.btn>純淨預覽</xe.display.preview.btn>
+  <xe.display.pintohud.btn>固定到螢幕 HUD</xe.display.pintohud.btn>
+  <xe.display.palette.tip>向畫布新增「%1」元件</xe.display.palette.tip>
+  <xe.display.staged.lbl>暫存區 (%1):</xe.display.staged.lbl>
+  <xe.display.tpl.stock>物資看板</xe.display.tpl.stock>
+  <xe.display.tpl.bridge>艦橋總覽</xe.display.tpl.bridge>
+  <xe.display.tpl.engineering>工程控制</xe.display.tpl.engineering>
+  <xe.display.tpl.clear>清空畫布</xe.display.tpl.clear>
+  <xe.display.w.stock.short>存量</xe.display.w.stock.short>
+  <xe.display.w.bar.short>進度</xe.display.w.bar.short>
+  <xe.display.w.chart.short>曲線</xe.display.w.chart.short>
+  <xe.display.w.energy.short>能源</xe.display.w.energy.short>
+  <xe.display.w.faults.short>故障</xe.display.w.faults.short>
+  <xe.display.w.machine.short>設備</xe.display.w.machine.short>
+  <xe.display.w.switch.short>開關</xe.display.w.switch.short>
+  <xe.display.w.perf.short>診斷</xe.display.w.perf.short>
+  <xe.display.w.text.short>文字</xe.display.w.text.short>
+  <xe.display.mode.copy>複製</xe.display.mode.copy>
+  <xe.display.mode.back>整屏設定</xe.display.mode.back>
+  <xe.display.span.fill>鋪滿</xe.display.span.fill>
+  <xe.display.screen.settings>整屏拼接與分組設定</xe.display.screen.settings>
+  <xe.display.group.lbl>合併分組</xe.display.group.lbl>
+  <xe.display.screen.summary>目前牆面大屏: %1 (%2 格) · 暫存: %3\n\n拼接提示：手持 1x1 監控屏靠近已安裝螢幕四周的虛線槽位即可磁吸對齊，自動合併為 2x1、2x2 或更大矩形大屏。\n點擊左側空位或上方工具列即可新增/編輯元件。</xe.display.screen.summary>
+  <xe.display.snap.merge>自動拼接 -&gt; %1</xe.display.snap.merge>
+  <xe.display.snap.rect>補齊虛線缺口即可合併</xe.display.snap.rect>
+  <xe.display.snap.standalone>目標或目前為獨立屏，無法合併</xe.display.snap.standalone>
+  <xe.display.snap.groupmismatch>分組不同 (目前組 %1 vs 目標組 %2)</xe.display.snap.groupmismatch>
+  <xe.display.snap.shiftfree>已按住 Shift：暫停磁吸對齊</xe.display.snap.shiftfree>
+  <xe.display.snap.hint>貼近虛線槽位即可自動拼接 (按住 Shift 可自由放置)</xe.display.snap.hint>
+  <xe.display.title.tooltip>可選螢幕標題（留空則隱藏標題列以最大化顯示空間）</xe.display.title.tooltip>
+  <xe.display.interact.edit>[[use]] 編輯螢幕</xe.display.interact.edit>
+
+  <xe.hud.btn.short>HUD</xe.hud.btn.short>
+  <xe.hud.btn.tooltip>開啟玩家螢幕 HUD 自由畫布 (Alt+H)</xe.hud.btn.tooltip>
+  <xe.hud.openeditor.btn>開啟玩家螢幕 HUD 自由畫布 (Alt+H)</xe.hud.openeditor.btn>
+  <xe.hud.pinned.toast>已固定到玩家螢幕 HUD（Alt+H 自由排版）</xe.hud.pinned.toast>
+  <xe.hud.editor.title>HUD 自由畫布</xe.hud.editor.title>
+  <xe.hud.editor.add>+ 新增卡片</xe.hud.editor.add>
+  <xe.hud.editor.presets>版面預設</xe.hud.editor.presets>
+  <xe.hud.editor.done>完成 (Esc)</xe.hud.editor.done>
+  <xe.hud.snap.on>吸附: 開</xe.hud.snap.on>
+  <xe.hud.snap.off>吸附: 關</xe.hud.snap.off>
+  <xe.hud.vis.on>HUD: 顯示</xe.hud.vis.on>
+  <xe.hud.vis.off>HUD: 隱藏</xe.hud.vis.off>
+  <xe.hud.onlineonly.on>僅聯網顯示</xe.hud.onlineonly.on>
+  <xe.hud.onlineonly.off>始終顯示</xe.hud.onlineonly.off>
+  <xe.hud.preset.compact>精簡右上角</xe.hud.preset.compact>
+  <xe.hud.preset.dashboard>艦長儀表板</xe.hud.preset.dashboard>
+  <xe.hud.preset.clear>清空全部卡片</xe.hud.preset.clear>
+  <xe.hud.card.stock>物資監視</xe.hud.card.stock>
+  <xe.hud.card.energy>XE 能源池</xe.hud.card.energy>
+  <xe.hud.card.faults>潛艇故障</xe.hud.card.faults>
+  <xe.hud.card.craft>自動製造</xe.hud.card.craft>
+  <xe.hud.card.network>XE 網路</xe.hud.card.network>
+  <xe.hud.card.note>文字備註</xe.hud.card.note>
+  <xe.hud.opacity>透明度</xe.hud.opacity>
+  <xe.hud.opt.header>標題</xe.hud.opt.header>
+  <xe.hud.opt.compact>緊湊</xe.hud.opt.compact>
+  <xe.hud.opt.autohide>空時隱藏</xe.hud.opt.autohide>
+  <xe.hud.opt.lock>鎖定</xe.hud.opt.lock>
+  <xe.hud.draghint>左鍵拖曳卡片全螢幕自由移動（按住 Shift 免吸附）· 拖曳右下角自由縮放</xe.hud.draghint>
+  <xe.hud.stock.horiz>排版: 橫向</xe.hud.stock.horiz>
+  <xe.hud.stock.vert>排版: 列表</xe.hud.stock.vert>
+  <xe.hud.stock.empty>在下方搜尋新增監視物品</xe.hud.stock.empty>
+  <xe.hud.craft.idle>目前無自動製造任務</xe.hud.craft.idle>
+  <xe.hud.autohide.tag>自動</xe.hud.autohide.tag>
+  <xe.hud.locked.tag>鎖定</xe.hud.locked.tag>
+  <xe.hud.safezone.crew>原版船員區</xe.hud.safezone.crew>
+  <xe.hud.safezone.chat>原版聊天區</xe.hud.safezone.chat>
+  <xe.hud.safezone.inv>原版快捷列</xe.hud.safezone.inv>
+  <xe.hud.safezone.health>原版生命條</xe.hud.safezone.health>
+  <xe.net.linkallcabs>一鍵接入容器</xe.net.linkallcabs>
+  <xe.net.linkallcabs.tip>自動掃描目前潛艇（及對接艇）上的儲物櫃與 IO 箱並批次接入網路，自動跳過防拿取與砲塔供彈櫃。</xe.net.linkallcabs.tip>
+  <xe.net.unlinkallcabs>全部斷開</xe.net.unlinkallcabs>
+  <xe.net.unlinkallcabs.tip>一鍵解除目前網路全部已綁定儲物櫃的鏈路，保留磁碟驅動器與無線供電關聯。</xe.net.unlinkallcabs.tip>
+  <xe.net.unlinkshort>斷開</xe.net.unlinkshort>
+  <xe.msg.subcabslinked>已自動接入 %1 個潛艇容器（含 IO 箱）</xe.msg.subcabslinked>
+  <xe.msg.subcabsunlinked>已斷開 %1 個已綁定儲物櫃</xe.msg.subcabsunlinked>
+  <xe.msg.nosubcabsfound>未找到可新接入的潛艇容器</xe.msg.nosubcabsfound>
+  <xe.msg.nosubcabsunlinked>目前沒有可斷開的已綁定容器</xe.msg.nosubcabsunlinked>
+  <xe.net.sec.drives>ME 磁碟驅動器</xe.net.sec.drives>
+  <xe.net.sec.cabinets>已綁定儲物櫃</xe.net.sec.cabinets>
+  <xe.net.sec.virtual>其餘網路節點</xe.net.sec.virtual>
+  <xe.net.drive.presets>儲存策略</xe.net.drive.presets>
+  <xe.net.tags.modeallow>點選→允許</xe.net.tags.modeallow>
+  <xe.net.tags.modedeny>點選→排除</xe.net.tags.modedeny>
+  <xe.net.tags.clear>清空</xe.net.tags.clear>
+  <xe.net.tags.clear.tip>清空目前允許與排除標籤</xe.net.tags.clear.tip>
+  <xe.net.applyshort>確定</xe.net.applyshort>
+  <xe.net.autozone.short>自動分區</xe.net.autozone.short>
+  <xe.net.pickuphint>提示：將角色切為「補給輸出」可設定自動補貨配額與缺料製造</xe.net.pickuphint>
+  <xe.net.drivecells.header>驅動器元件槽位即時佔用 (%1 / %2 槽)</xe.net.drivecells.header>
+  <xe.net.drivecells.empty>目前驅動器暫未插入任何 ME 儲存元件</xe.net.drivecells.empty>
+  <xe.net.cabcontents.header>容器即時內容 (%1 / %2 格)</xe.net.cabcontents.header>
+  <xe.net.cabcontents.empty>（容器目前為空）</xe.net.cabcontents.empty>
+  <xe.net.cabcontents.offline>（無法定位該容器實例或位於未載入區塊）</xe.net.cabcontents.offline>
+  <xe.net.cabcontents.more>... 其餘 %1 種物品未全部列出</xe.net.cabcontents.more>
+  <xe.net.cabcontents.iooverflow>‖color:gui.orange‖[IO 溢流盒] 額外快取 %1 件: %2‖color:end‖</xe.net.cabcontents.iooverflow>
+  <xe.net.cell.emptyname>空元件槽 #%1</xe.net.cell.emptyname>
+  <xe.net.priorityshort>優先級</xe.net.priorityshort>
+  <xe.net.radar>雷達</xe.net.radar>
+  <xe.drive.preset.balanced>均衡</xe.drive.preset.balanced>
+  <xe.net.priorityval>優先%1</xe.net.priorityval>
+  <xe.net.badge.storage>儲存</xe.net.badge.storage>
+  <xe.net.badge.filtered>分類</xe.net.badge.filtered>
+  <xe.net.badge.buffer>緩衝</xe.net.badge.buffer>
+  <xe.net.badge.pickup>補給</xe.net.badge.pickup>
+  <xe.net.badge.rw>可讀寫</xe.net.badge.rw>
+  <xe.net.badge.ro>僅讀</xe.net.badge.ro>
+  <xe.net.badge.wo>僅寫</xe.net.badge.wo>
+  <xe.net.cabcontents.nested>內含</xe.net.cabcontents.nested>
+  <xe.net.channel>頻道 %1</xe.net.channel>
+  <xe.net.filter.all>全部 (%1)</xe.net.filter.all>
+  <xe.net.filter.drives>驅動器 (%1)</xe.net.filter.drives>
+  <xe.net.filter.cabinets>儲物櫃 (%1)</xe.net.filter.cabinets>
+  <xe.net.search.tip>按設備名、艙室名或標籤篩選...</xe.net.search.tip>
+  <xe.net.search.empty>沒有符合的驅動器或儲物櫃</xe.net.search.empty>
+  <xe.net.room.btn>按艙室</xe.net.room.btn>
+  <xe.net.room.btn.tip>開啟整船艙室圖，點擊任意房間篩選對應儲物櫃</xe.net.room.btn.tip>
+  <xe.net.room.clear.tip>清除艙室篩選，顯示全船</xe.net.room.clear.tip>
+  <xe.net.room.title>選擇艙室篩選儲物櫃</xe.net.room.title>
+  <xe.net.room.all>全部艙室</xe.net.room.all>
+  <xe.net.room.hint>點擊艙室立即篩選並自動關閉 · 亮青=含儲存節點 · 金色=目前篩選</xe.net.room.hint>
+  <xe.net.room.tipnodes>%1 · %2 個儲存節點</xe.net.room.tipnodes>
+  <xe.net.room.tipempty>%1 · 無已接入儲物櫃</xe.net.room.tipempty>
+  <xe.power.search.tip>按設備名或艙室名篩選無線用電設備...</xe.power.search.tip>
+  <xe.power.room.btn.tip>開啟整船艙室圖，點擊任意房間篩選無線用電設備</xe.power.room.btn.tip>
+  <xe.power.room.title>選擇艙室篩選無線設備</xe.power.room.title>
+  <xe.power.room.hint>點擊艙室立即篩選並自動關閉 · 亮青=有接入設備 · 金色=目前篩選</xe.power.room.hint>
+  <xe.power.room.tipnodes>%1 · %2 個無線設備</xe.power.room.tipnodes>
+  <xe.power.room.tipempty>%1 · 無已接入無線設備</xe.power.room.tipempty>
+  <xe.vanilladisplay.preview>實機預覽</xe.vanilladisplay.preview>
+  <xe.vanilladisplay.preview.none>選擇物品後預覽實機顯示效果</xe.vanilladisplay.preview.none>
+  <xe.display.faults.min>最低</xe.display.faults.min>
+  <xe.perm.crew.empty>目前無在艦船員</xe.perm.crew.empty>
+  <xe.net.drawer.expand>配置規則 ▼</xe.net.drawer.expand>
+  <xe.net.drawer.collapse>收起規則 ▲</xe.net.drawer.collapse>
+  <xe.net.drawer.tip>展開或收起優先級、讀寫權限與標籤過濾規則</xe.net.drawer.tip>
+  <entityname.xe_auto_medical_assembler>XE 微型醫療合成機</entityname.xe_auto_medical_assembler>
+  <entitydescription.xe_auto_medical_assembler>緊湊型純自動醫療合成單元：僅可由 XE 終端遠端排程執行醫療加工台配方，運行耗電僅 ‖color:gui.green‖150W‖color:end‖，‖color:gui.orange‖0 技能經驗且固定普通品質‖color:end‖。</entitydescription.xe_auto_medical_assembler>
+  <entityname.xe_auto_deconstructor>XE 微型自動分解機</entityname.xe_auto_deconstructor>
+  <entitydescription.xe_auto_deconstructor>緊湊型純自動分解單元：僅可由 XE 終端遠端排程拆解網內物品並回收原料入網，運行耗電僅 ‖color:gui.green‖150W‖color:end‖，‖color:gui.orange‖0 技能經驗‖color:end‖。</entitydescription.xe_auto_deconstructor>
+  <xe.machine.medassembler>微型醫療機</xe.machine.medassembler>
+  <xe.machine.autodeconstructor>微型分解機</xe.machine.autodeconstructor>
+  <xe.power.coreparams>核心參數</xe.power.coreparams>
+  <xe.power.coreparams.tip>設定蓄能保留下限、充電速率上限與重型節點重啟延遲</xe.power.coreparams.tip>
+  <xe.power.coreparams.summary>保留 %1% · 充限 %2% · 重啟 %3s</xe.power.coreparams.summary>
+  <xe.power.coreparams.summary.paused>保留 %1% · 充電暫停 · 重啟 %2s</xe.power.coreparams.summary.paused>
+  <xe.power.coresettings.btn>參數設定</xe.power.coresettings.btn>
+  <xe.power.coresettings.title>核心蓄能與重啟參數</xe.power.coresettings.title>
+  <xe.power.profile.tip>切換無線供電運行情景（常規 / 靜默 / 戰備 / 應急）</xe.power.profile.tip>
+  <xe.power.tierfilter.tip>按供電優先級篩選已接入的無線設備</xe.power.tierfilter.tip>
+  <xe.power.bulk.btn>批次操作</xe.power.bulk.btn>
+  <xe.power.bulk.tip>一鍵接入全船設備或清空全部無線供電綁定</xe.power.bulk.tip>
+  <xe.craft.esttime>約 %1s</xe.craft.esttime>
+  <xe.craft.basematerials>底層基礎原料總消耗（目前庫存 / 需要數量）：</xe.craft.basematerials>
+  <xe.craft.autoeject.hint>目前網路無適配此成品的儲物櫃或磁碟，製造完成後將自動彈出至終端旁</xe.craft.autoeject.hint>
+  <xe.craft.clearqueue>清空佇列</xe.craft.clearqueue>
+  <xe.craft.clearqueue.tip>取消目前網路全部排隊與運行中的自動化任務，並將已抽原料退回倉庫</xe.craft.clearqueue.tip>
+  <xe.craft.eject>彈出成品</xe.craft.eject>
+  <xe.craft.eject.tip>將卡在倉庫滿格等待區的成品直接彈出到終端旁</xe.craft.eject.tip>
+  <xe.craft.badge.prereq>前置</xe.craft.badge.prereq>
+  <xe.craft.remtime>剩 %1s</xe.craft.remtime>
+  <xe.msg.queuecleared>已清空全部自動化任務佇列</xe.msg.queuecleared>
+  <xe.msg.outputejected>已將等待入庫的成品彈出到終端旁</xe.msg.outputejected>
+  <xe.ui.variant.loaded>裝填: %1</xe.ui.variant.loaded>
+  <xe.ui.variant.contents>內含: %1</xe.ui.variant.contents>
+  <xe.ui.variant.owner>持有人: %1</xe.ui.variant.owner>
+  <xe.ui.variant.fixture>已打包設施: %1</xe.ui.variant.fixture>
+  <xe.ui.variant.mixed>混合物品</xe.ui.variant.mixed>
+  <xe.ui.variant.shifthint>按住 [Shift] 查看全部裝填明細</xe.ui.variant.shifthint>
+  <xe.ui.variant.shifthint.contents>按住 [Shift] 查看全部內含物品</xe.ui.variant.shifthint.contents>
+  <xe.ui.variant.detailheader.loaded>裝填明細</xe.ui.variant.detailheader.loaded>
+  <xe.ui.variant.detailheader.contents>內含物品明細</xe.ui.variant.detailheader.contents>
+  <xe.ui.variant.moretypes>... 其餘 +%1 種</xe.ui.variant.moretypes>
+</infotexts>

@@ -1,0 +1,799 @@
+<?xml version="1.0" encoding="utf-8"?>
+<infotexts language="Japanese" nowhitespace="true" translatedname="日本語">
+  <entityname.xe_terminal>XE 物流ホストターミナル</entityname.xe_terminal>
+  <entitydescription.xe_terminal>統合型の艦内物流・配電ハブ：6スロットのドライブベイ、コアチップ槽、拡張カード槽、UPSを内蔵し、全艦ストレージ・自動製造・無線配電を一元管理します。‖color:gui.orange‖powerポートからメインジャンクションボックスへ電線を1本接続するだけで（最大1本・分岐不可）、双方向充電・無線配電・停電時逆送電に対応。充放電やモード設定はすべて「電力・コア」タブで管理します‖color:end‖。</entitydescription.xe_terminal>
+
+  <entityname.xe_linker>XE リンカー</entityname.xe_linker>
+  <entitydescription.xe_linker>携帯型設定ツール：ホストターミナルを選択した後、キャビネット、配線不要の組立機/ファブリケーター/デコンストラクター、無線給電対象、予備電源、または ‖color:gui.blue‖バニラのテキストディスプレイ‖color:end‖ をリンクできます。</entitydescription.xe_linker>
+
+  <uilabel.xehostbay>ホスト拡張ベイ</uilabel.xehostbay>
+
+  <connection.xedata>XE データ</connection.xedata>
+  <connection.xedatain>XE データ入力</connection.xedatain>
+  <connection.xedataout>XE データ出力</connection.xedataout>
+
+  <xe.status.online>オンライン</xe.status.online>
+  <xe.status.offline>オフライン</xe.status.offline>
+  <xe.status.nopower>電力不足</xe.status.nopower>
+  <xe.status.nobandwidth>帯域不足</xe.status.nobandwidth>
+
+  <xe.ui.search>アイテムを検索...</xe.ui.search>
+  <xe.ui.cabinets>キャビネット</xe.ui.cabinets>
+  <xe.ui.slots>スロット</xe.ui.slots>
+  <xe.ui.bandwidth>帯域幅</xe.ui.bandwidth>
+  <xe.ui.filter.all>すべて</xe.ui.filter.all>
+  <xe.ui.filter.usable>使用可能</xe.ui.filter.usable>
+  <xe.ui.filter.degraded>劣化</xe.ui.filter.degraded>
+  <xe.ui.sort.count>並び: 数量</xe.ui.sort.count>
+  <xe.ui.sort.name>並び: 名前</xe.ui.sort.name>
+  <xe.ui.depositheld>所持品を収納</xe.ui.depositheld>
+  <xe.ui.quickdeposit>クイック収納</xe.ui.quickdeposit>
+  <xe.ui.usable>使用可能</xe.ui.usable>
+  <xe.ui.degraded>劣化</xe.ui.degraded>
+
+  <xe.bus.title>キャビネット配送ルール</xe.bus.title>
+  <xe.bus.priority>優先度(高優先)</xe.bus.priority>
+  <xe.bus.role>キャビネット役割</xe.bus.role>
+  <xe.bus.role.storage>通常保管</xe.bus.role.storage>
+  <xe.bus.role.bufferin>自動回収</xe.bus.role.bufferin>
+  <xe.bus.role.pickupout>補給出力</xe.bus.role.pickupout>
+  <xe.bus.access>アクセス権</xe.bus.access>
+  <xe.bus.access.rw>読込/書込</xe.bus.access.rw>
+  <xe.bus.access.ro>読込専用</xe.bus.access.ro>
+  <xe.bus.access.wo>書込専用</xe.bus.access.wo>
+  <xe.bus.autozone>自動分類</xe.bus.autozone>
+  <xe.bus.allowtags>許可タグ</xe.bus.allowtags>
+  <xe.bus.denytags>除外タグ</xe.bus.denytags>
+  <xe.bus.apply>適用</xe.bus.apply>
+  <xe.bus.linkedcabinets>リンク済コンテナ</xe.bus.linkedcabinets>
+
+  <xe.linker.selectbus>XE ホストターミナルをクリックして選択し、次にキャビネットや機器をクリックしてリンク/解除します。</xe.linker.selectbus>
+
+  <xe.msg.extracted>%1 個のアイテムを取り出しました</xe.msg.extracted>
+  <xe.msg.deposited>%1 個のアイテムを収納しました</xe.msg.deposited>
+  <xe.msg.busupdated>キャビネットルールを更新しました</xe.msg.busupdated>
+  <xe.msg.autozoned>キャビネットの分類タグを自動生成しました</xe.msg.autozoned>
+  <xe.msg.linked>キャビネットをホストにリンクしました</xe.msg.linked>
+  <xe.msg.unlinked>キャビネットのリンクを解除しました</xe.msg.unlinked>
+
+  <xe.result.unauthorized>権限不足またはチーム不一致</xe.result.unauthorized>
+  <xe.result.outofrange>対象が範囲外です</xe.result.outofrange>
+  <xe.result.networkoffline>物流ネットワークがオフラインです</xe.result.networkoffline>
+  <xe.result.nopower>機器に電力が供給されていません</xe.result.nopower>
+  <xe.result.nobandwidth>ネットワーク帯域の上限を超過しています</xe.result.nobandwidth>
+  <xe.result.containerfull>対象コンテナが満杯です</xe.result.containerfull>
+  <xe.result.itemnotfound>ネットワーク内にアイテムが見つかりません</xe.result.itemnotfound>
+  <xe.result.nomatchingbus>一致するストレージバスがありません</xe.result.nomatchingbus>
+  <xe.result.accessdenied>保護されたコンテナへのアクセスが拒否されました</xe.result.accessdenied>
+  <xe.result.invalidtarget>無効な対象です</xe.result.invalidtarget>
+  <xe.result.characterincapacitated>キャラクターは操作不能です</xe.result.characterincapacitated>
+
+  <xe.linkfail.invalidentity>無効なリンク対象です</xe.linkfail.invalidentity>
+  <xe.linkfail.notsameteam>異なるチーム間ではリンクできません</xe.linkfail.notsameteam>
+  <xe.linkfail.outpostprotected>他勢力の前哨基地にはリンクできません</xe.linkfail.outpostprotected>
+  <xe.linkfail.outofrange>対象が最大リンク距離を超えています</xe.linkfail.outofrange>
+  <xe.linkfail.maxtargetsreached>バスのリンク上限に達しています</xe.linkfail.maxtargetsreached>
+  <xe.linkfail.noitemcontainer>対象にコンテナ機能がありません</xe.linkfail.noitemcontainer>
+  <xe.linkfail.alreadylinked>すでにリンク済みです</xe.linkfail.alreadylinked>
+  <xe.linkfail.notlinked>リンクされていません</xe.linkfail.notlinked>
+
+  <xe.setting.debugmode>XE デバッグモード（無条件接続）</xe.setting.debugmode>
+  <xe.setting.debugmode.tooltip>電力・耐久・コントローラー・配線・帯域・距離・チーム・ロック判定を無視し、艦内コンテナを自動マウントします。</xe.setting.debugmode.tooltip>
+  <xe.status.debug>デバッグ</xe.status.debug>
+  <xe.ui.unlimited>無限</xe.ui.unlimited>
+  <xe.ui.bus.nolinks>なし</xe.ui.bus.nolinks>
+  <xe.ui.linker.alreadylinked>リンク済（クリックで解除）</xe.ui.linker.alreadylinked>
+  <xe.ui.linker.canlink>クリックでリンク</xe.ui.linker.canlink>
+
+  <xe.tab.storage>ストレージ</xe.tab.storage>
+  <xe.tab.network>ドライブ・保管庫</xe.tab.network>
+  <xe.tab.powercore>電力・コア</xe.tab.powercore>
+  <xe.ui.view.grid>グリッド</xe.ui.view.grid>
+  <xe.ui.view.list>リスト</xe.ui.view.list>
+  <xe.ui.dropdeposit>離してネットワークに収納 (x%1)</xe.ui.dropdeposit>
+  <xe.ui.gridhint>左クリック: x1/製造  Shift+左: スタック  Alt+左: 製造  Alt+右: 位置特定  Shift+右/P: 固定  Ctrl+右/L: AIロック  Shift+ホイール: x1</xe.ui.gridhint>
+  <xe.ui.locate>位置特定</xe.ui.locate>
+  <xe.ui.refresh>更新</xe.ui.refresh>
+  <xe.ui.virtualcabs>自動マウント済艦内キャビネット</xe.ui.virtualcabs>
+  <xe.ui.nobuses>直結キャビネットがありません（XE リンカーで接続するかホスト内蔵ドライブを使用してください）</xe.ui.nobuses>
+  <xe.ui.selectbusprompt>左側からドライブベイ、モジュール、またはリンク済キャビネットを選択してください</xe.ui.selectbusprompt>
+  <xe.ui.roomunknown>不明な区画</xe.ui.roomunknown>
+  <xe.msg.located>HUD 上に %1 個のキャビネットを強調表示しました</xe.msg.located>
+  <xe.msg.locatenotfound>このアイテムを保管しているキャビネットが見つかりません</xe.msg.locatenotfound>
+
+  <entityname.xe_drive>XE ME ドライブ</entityname.xe_drive>
+  <entitydescription.xe_drive>壁掛け式 ‖color:gui.yellow‖10ベイ‖color:end‖ ドライブラック。ストレージセルやエイリアンエネルギーディスクを混載でき、‖color:gui.green‖ドライブとロッカーの優先度プリセット‖color:end‖ を設定可能です。</entitydescription.xe_drive>
+  <entityname.xe_cell_1k>1k XE ストレージセル</entityname.xe_cell_1k>
+  <entitydescription.xe_cell_1k>携帯型デジタル記憶セル（‖color:gui.yellow‖1,024 バイト‖color:end‖ / 最大 ‖color:gui.yellow‖63 種類‖color:end‖、1種類あたり 8 バイト消費）。</entitydescription.xe_cell_1k>
+  <entityname.xe_cell_4k>4k XE ストレージセル</entityname.xe_cell_4k>
+  <entitydescription.xe_cell_4k>携帯型デジタル記憶セル（‖color:gui.yellow‖4,096 バイト‖color:end‖ / 最大 ‖color:gui.yellow‖63 種類‖color:end‖、1種類あたり 32 バイト消費）。</entitydescription.xe_cell_4k>
+  <entityname.xe_cell_16k>16k XE ストレージセル</entityname.xe_cell_16k>
+  <entitydescription.xe_cell_16k>携帯型デジタル記憶セル（‖color:gui.yellow‖16,384 バイト‖color:end‖ / 最大 ‖color:gui.yellow‖63 種類‖color:end‖、1種類あたり 128 バイト消費）。</entitydescription.xe_cell_16k>
+  <entityname.xe_cell_64k>64k XE ストレージセル</entityname.xe_cell_64k>
+  <entitydescription.xe_cell_64k>携帯型デジタル記憶セル（‖color:gui.yellow‖65,536 バイト‖color:end‖ / 最大 ‖color:gui.yellow‖63 種類‖color:end‖、1種類あたり 512 バイト消費）。</entitydescription.xe_cell_64k>
+
+  <xe.ui.cells>セル</xe.ui.cells>
+  <xe.ui.bytes>バイト</xe.ui.bytes>
+  <xe.ui.types>種類</xe.ui.types>
+  <xe.ui.drive.empty>ストレージセルが未挿入です</xe.ui.drive.empty>
+  <xe.ui.drive.cellsheader>挿入済セル (%1/10)</xe.ui.drive.cellsheader>
+  <xe.msg.driveupdated>ME ドライブ設定を更新しました</xe.msg.driveupdated>
+  <xe.result.cellcannotstoreitem>仮想セルには中身入りコンテナや制限アイテムを保管できません</xe.result.cellcannotstoreitem>
+
+  <entityname.xe_auto_assembler>XE 小型自動組立機</entityname.xe_auto_assembler>
+  <entitydescription.xe_auto_assembler>XE ターミナルから制御する小型自動製造ユニット。稼働時の消費電力はわずか ‖color:gui.green‖150W‖color:end‖ で、‖color:gui.orange‖スキル経験値 0・通常品質固定‖color:end‖ です。</entitydescription.xe_auto_assembler>
+
+  <xe.tab.crafting>自動製造</xe.tab.crafting>
+  <xe.craft.mode.craft>製造</xe.craft.mode.craft>
+  <xe.craft.mode.deconstruct>分解</xe.craft.mode.deconstruct>
+  <xe.craft.craftableonly>製造可のみ</xe.craft.craftableonly>
+  <xe.craft.badge.ready>準備完了</xe.craft.badge.ready>
+  <xe.craft.badge.subcraft>自動中間製造</xe.craft.badge.subcraft>
+  <xe.craft.badge.missing>素材不足</xe.craft.badge.missing>
+  <xe.craft.selecthint>左側からレシピまたは保管アイテムを選択して詳細確認・発注してください</xe.craft.selecthint>
+  <xe.craft.qualitynote>自動製造: スキル経験値 0 | 通常品質固定</xe.craft.qualitynote>
+  <xe.craft.ingredients>必要素材（在庫 / 必要数）:</xe.craft.ingredients>
+  <xe.craft.substeps>自動中間製造ステップ:</xe.craft.substeps>
+  <xe.craft.missing>不足している基礎素材:</xe.craft.missing>
+  <xe.craft.outputs>分解産出物:</xe.craft.outputs>
+  <xe.craft.queuecraft>製造発注</xe.craft.queuecraft>
+  <xe.craft.queuedeconstruct>分解発注</xe.craft.queuedeconstruct>
+  <xe.craft.max>最大</xe.craft.max>
+  <xe.craft.machinesheader>オンライン機器 (%1)</xe.craft.machinesheader>
+  <xe.craft.queueheader>作業進捗 (%1)</xe.craft.queueheader>
+  <xe.craft.nojobs>進行中の自動タスクはありません</xe.craft.nojobs>
+  <xe.craft.nomachines>オンラインの組立機・ファブリケーター・デコンストラクターがありません</xe.craft.nomachines>
+  <xe.craft.cancel>キャンセル</xe.craft.cancel>
+
+  <xe.machine.assembler>小型組立機</xe.machine.assembler>
+  <xe.machine.fabricator>ファブリケーター</xe.machine.fabricator>
+  <xe.machine.deconstructor>デコンストラクター</xe.machine.deconstructor>
+  <xe.machine.idle>待機</xe.machine.idle>
+  <xe.machine.busy>稼働中</xe.machine.busy>
+  <xe.machine.nopower>電力なし</xe.machine.nopower>
+
+  <xe.job.queued>待機中</xe.job.queued>
+  <xe.job.staging>素材搬入中</xe.job.staging>
+  <xe.job.running>処理中</xe.job.running>
+  <xe.job.collecting>回収中</xe.job.collecting>
+  <xe.job.waitingstorage>保管庫満杯</xe.job.waitingstorage>
+  <xe.job.waitingpower>電力待機</xe.job.waitingpower>
+  <xe.job.machineoccupied>機器スロット使用中</xe.job.machineoccupied>
+
+  <xe.result.nocompatiblemachine>対応するオンライン機器がネットワークにありません</xe.result.nocompatiblemachine>
+  <xe.result.missingingredients>ネットワーク内に必要な製造素材が不足しています</xe.result.missingingredients>
+  <xe.result.queuefull>自動タスクのキューが満杯です</xe.result.queuefull>
+  <xe.result.recipelocked>このレシピを解放しているクルーがいません</xe.result.recipelocked>
+  <xe.result.notdeconstructable>このアイテムは分解できません</xe.result.notdeconstructable>
+  <xe.msg.craftqueued>製造をキューに追加しました (%1)</xe.msg.craftqueued>
+  <xe.msg.deconstructqueued>分解をキューに追加しました (%1)</xe.msg.deconstructqueued>
+  <xe.msg.jobcancelled>自動タスクをキャンセルしました</xe.msg.jobcancelled>
+
+  <entityname.xe_core_module_2>XE コアチップ Mk.II</entityname.xe_core_module_2>
+  <entitydescription.xe_core_module_2>ホストコア槽アップグレード：ネットワーク帯域を ‖color:gui.yellow‖32 チャンネル‖color:end‖、無線配電容量を ‖color:gui.yellow‖8 kW‖color:end‖ に拡張します。</entitydescription.xe_core_module_2>
+  <entityname.xe_core_module_3>XE コアチップ Mk.III</entityname.xe_core_module_3>
+  <entitydescription.xe_core_module_3>ホストコア槽アップグレード：ネットワーク帯域を ‖color:gui.yellow‖64 チャンネル‖color:end‖、無線配電容量を ‖color:gui.yellow‖18 kW‖color:end‖ に拡張します。</entitydescription.xe_core_module_3>
+  <entityname.xe_module_wireless_power>XE 無線給電カード</entityname.xe_module_wireless_power>
+  <entitydescription.xe_module_wireless_power>ホスト拡張カード：艦内機器への無線配電と優先度別の負荷遮断制御を解放します。</entitydescription.xe_module_wireless_power>
+  <entityname.xe_module_wireless_ap>XE 無線アクセスカード</entityname.xe_module_wireless_ap>
+  <entitydescription.xe_module_wireless_ap>ホスト拡張カード：ホストターミナルから半径 ‖color:gui.yellow‖2,500px‖color:end‖ 以内で携帯無線ターミナルの全機能アクセスを許可します。</entitydescription.xe_module_wireless_ap>
+  <entityname.xe_module_wireless_bridge>XE 無線ブリッジカード</entityname.xe_module_wireless_bridge>
+  <entitydescription.xe_module_wireless_bridge>ホスト拡張カード：同一チャンネル（‖color:gui.yellow‖1–99‖color:end‖）の友好・ドッキング済潜水艦の XE ネットワークを自動統合します。</entitydescription.xe_module_wireless_bridge>
+  <entityname.xe_wireless_terminal>XE 携帯無線ターミナル</entityname.xe_wireless_terminal>
+  <entitydescription.xe_wireless_terminal>ホストの無線アクセスカード範囲内で即座に倉庫へアクセスできる携帯端末。‖color:gui.blue‖[V]‖color:end‖ キーで素早く開閉できます。</entitydescription.xe_wireless_terminal>
+
+  <xe.status.outofrange>圏外</xe.status.outofrange>
+  <xe.status.wireless>無線</xe.status.wireless>
+  <xe.result.outofwirelessrange>無線範囲外、またはホストに無線アクセスカードが未挿入です</xe.result.outofwirelessrange>
+  <xe.result.permissiondenied>この操作に必要な ID カード権限タグがありません</xe.result.permissiondenied>
+  <xe.msg.controllerupdated>ホストの権限設定を更新しました</xe.msg.controllerupdated>
+
+  <xe.ui.controller.admintags>管理権限 ID タグ</xe.ui.controller.admintags>
+  <xe.ui.controller.crafttags>製造権限 ID タグ</xe.ui.controller.crafttags>
+  <xe.ui.controller.storagetags>保管権限 ID タグ</xe.ui.controller.storagetags>
+  <xe.msg.ailocked>AI ロック設定済：ボットや自動製造から除外されます</xe.msg.ailocked>
+  <xe.msg.aiunlocked>AI ロックを解除しました</xe.msg.aiunlocked>
+  <xe.ui.ailocked.tip>AI ロック中（ボット取得・自動分解の対象外）</xe.ui.ailocked.tip>
+  <xe.ui.controller.wirelessheader>無線拡張モジュール (%1)</xe.ui.controller.wirelessheader>
+  <xe.ui.controller.nowireless>ホストに無線拡張カードが挿入されていません</xe.ui.controller.nowireless>
+
+  <xe.job.waitingmaterials>適格素材待機中</xe.job.waitingmaterials>
+  <xe.result.itemnotempty>中身が入ったアイテムは消費または分解できません</xe.result.itemnotempty>
+  <xe.craft.badge.nomachine>機器なし</xe.craft.badge.nomachine>
+  <xe.msg.bridgeupdated>無線ブリッジチャンネルを更新しました</xe.msg.bridgeupdated>
+  <xe.ui.crafthint>左側からレシピやアイテムを選んで発注し、右下で機器別の進捗監視・キャンセルが行えます</xe.ui.crafthint>
+  <xe.ui.networkhint>左側からドライブ、リンク済キャビネット、または無線モジュールを選択して設定・位置特定できます</xe.ui.networkhint>
+  <xe.ui.powercorehint>エネルギーマトリクス＆無線配電のヒント:\n· ホストの power ポートをメインジャンクションボックスへ電線1本で接続するだけで、受電・充電・無線配電・停電時逆送電を自動処理します（分岐用ジャンクションボックスとしては使用不可）\n· 充放電ポリシー（XE専用 / ピークカット / 完全バックアップ、充電一時停止、充電上限）は「電力・コア」パネルで即時変更できます\n· 艦内機器を無線登録するには、無線給電カードを挿入し power を主電力網へ接続してください</xe.ui.powercorehint>
+
+  <xe.craft.mode.autorules>自動ルール</xe.craft.mode.autorules>
+  <xe.craft.autorefillglobal.tip>個別ルール不要：補充レシピを持つ耐久 0% のタンク・燃料棒・弾薬箱（Mod 含む）を自動で再充填します。酸素タンクとバッテリーは通電中の充電器で自動循環されます。</xe.craft.autorefillglobal.tip>
+  <xe.msg.autorefillon>全艦 0% 消耗品の自動補充を有効にしました</xe.msg.autorefillon>
+  <xe.msg.autorefilloff>全艦 0% 消耗品の自動補充を無効にしました</xe.msg.autorefilloff>
+  <xe.craft.autorule.addcraft>+自動補充</xe.craft.autorule.addcraft>
+  <xe.craft.autorule.adddecon>+自動分解</xe.craft.autorule.adddecon>
+  <xe.craft.autorule.save>目標を保存</xe.craft.autorule.save>
+  <xe.craft.autorule.toggle>有効/無効</xe.craft.autorule.toggle>
+  <xe.craft.autorule.enable>ルール有効化</xe.craft.autorule.enable>
+  <xe.craft.autorule.disable>ルール無効化</xe.craft.autorule.disable>
+  <xe.craft.autorule.delete>削除</xe.craft.autorule.delete>
+  <xe.craft.autorule.empty>カスタムルールなし。上の全体自動補充が有効なら 0% 消耗品は自動処理されます。製造/分解タブでアイテムを選び +自動補充 / +自動分解 を追加してください。</xe.craft.autorule.empty>
+  <xe.craft.autorule.title>自動メンテナンス概要</xe.craft.autorule.title>
+  <xe.craft.autorule.status>ルール状態</xe.craft.autorule.status>
+  <xe.craft.autorule.stockline>使用可在庫 / 目標数 / 処理中</xe.craft.autorule.stockline>
+  <xe.craft.autorule.refillline>0% 空容器 / 補充中</xe.craft.autorule.refillline>
+  <xe.craft.autorule.deconline>分解対象 / 保持下限 / 分解中</xe.craft.autorule.deconline>
+  <xe.craft.autorule.status.satisfied>達成</xe.craft.autorule.status.satisfied>
+  <xe.craft.autorule.status.active>稼働中</xe.craft.autorule.status.active>
+  <xe.craft.autorule.status.missing>素材不足</xe.craft.autorule.status.missing>
+  <xe.craft.autorule.status.nomachine>機器なし</xe.craft.autorule.status.nomachine>
+  <xe.craft.autorule.status.conflict>ルール競合</xe.craft.autorule.status.conflict>
+  <xe.craft.autorule.status.disabled>無効</xe.craft.autorule.status.disabled>
+  <xe.craft.deficitheader>前哨基地での調達不足素材まとめ:</xe.craft.deficitheader>
+  <xe.craft.nodeficit>有効な全自動ルールの基礎素材は十分です</xe.craft.nodeficit>
+  <xe.craft.percycle>x%1/回</xe.craft.percycle>
+  <xe.msg.autorulesaved>自動ルールを保存しました</xe.msg.autorulesaved>
+  <xe.result.ruleconflict>同一アイテムに「自動補充」と「自動分解」を同時設定できません</xe.result.ruleconflict>
+  <xe.result.rulelimitreached>自動ルールの上限（最大 32 件）に達しました</xe.result.rulelimitreached>
+
+  <xe.bus.stockquota>補給枠</xe.bus.stockquota>
+  <xe.bus.evictempty>0%空容器を排出</xe.bus.evictempty>
+
+  <xe.emitter.mode.below>&lt; しきい値 (1/0)</xe.emitter.mode.below>
+  <xe.emitter.mode.above>&gt;= しきい値 (1/0)</xe.emitter.mode.above>
+  <xe.emitter.mode.exact>正確な数量</xe.emitter.mode.exact>
+  <xe.emitter.usableonly>使用可能のみ</xe.emitter.usableonly>
+
+  <xe.bus.autocraftmissing.tip>不足分自動製造：補給枠（Supply Quota）の在庫がネットワーク内で不足した場合、自動的に製造を予約して補充します。</xe.bus.autocraftmissing.tip>
+  <xe.ui.content.all>在庫+製造</xe.ui.content.all>
+  <xe.ui.content.stored>在庫のみ</xe.ui.content.stored>
+  <xe.ui.content.craftable>製造可のみ</xe.ui.content.craftable>
+  <xe.ui.badge.craft>製造</xe.ui.badge.craft>
+  <xe.ui.shiftlocked>配置ロック中</xe.ui.shiftlocked>
+  <xe.ui.searchtip>詳細検索: スペース=AND | |=OR | #タグ | $説明 | *ID | 右クリックで消去</xe.ui.searchtip>
+  <xe.craft.qtytip>数式（例: 4*6）や =N（合計 N 個まで補充）に対応。Enter で発注</xe.craft.qtytip>
+
+  <xe.linker.selectpowerhub>ホストターミナルをクリックした後、キャビネット・機器・スーパーキャパシタをクリックしてリンク</xe.linker.selectpowerhub>
+  <xe.msg.powerhubselected>ホストターミナルを選択しました。キャビネットや機器を左クリックでリンク/解除</xe.msg.powerhubselected>
+  <xe.ui.linker.cancouple>クリックで電源結合</xe.ui.linker.cancouple>
+  <xe.ui.linker.alreadycoupled>結合済（クリックで解除）</xe.ui.linker.alreadycoupled>
+  <xe.msg.needwirelesspowercard>艦内機器を登録するにはホストに無線給電カードを挿入してください</xe.msg.needwirelesspowercard>
+  <xe.msg.needpowerinwire>艦内機器を登録する前に、ホストの power ポートをメインジャンクションボックスへ接続してください</xe.msg.needpowerinwire>
+  <xe.net.unlinkcabinet>リンク解除</xe.net.unlinkcabinet>
+  <xe.net.hostbay>ホスト内蔵ベイ</xe.net.hostbay>
+  <xe.power.tier>コア Mk.%1</xe.power.tier>
+  <xe.power.modules.power>無線給電カード</xe.power.modules.power>
+  <xe.power.modules.ap>無線アクセスカード</xe.power.modules.ap>
+  <xe.power.modules.bridge>無線ブリッジカード</xe.power.modules.bridge>
+  <xe.power.modules.powermissing>無線給電カード未挿入（XE専用）</xe.power.modules.powermissing>
+  <xe.ui.linker.canlinkhost>クリックでホストに直結</xe.ui.linker.canlinkhost>
+
+  <xe.ui.sort>自動整頓</xe.ui.sort>
+  <xe.ui.sort.tip>バニラ容器のタグとカテゴリに基づき、艦内キャビネットの誤配置アイテムを自動整理します</xe.ui.sort.tip>
+  <xe.ui.importtodrives>ドライブへ取込</xe.ui.importtodrives>
+  <xe.ui.importtodrives.tip>一般キャビネットの対象アイテムを ME ドライブへ一括取込します（潜水服ロッカー・充電/充填台・補給出力を除く）</xe.ui.importtodrives.tip>
+  <xe.msg.sorted>%1 個のアイテムをキャビネット間で整頓しました</xe.msg.sorted>
+  <xe.msg.alreadysorted>すべてのキャビネットはすでに整頓されています</xe.msg.alreadysorted>
+  <xe.msg.importedtodrives>%1 個のアイテムを ME ドライブへ取り込みました</xe.msg.importedtodrives>
+  <xe.msg.importedpartial>%1 個を ME ドライブへ取り込みました（満杯のため残りはキャビネットに保持）</xe.msg.importedpartial>
+  <xe.msg.nothingtoimport>ME ドライブへ取り込める対象アイテムがありません</xe.msg.nothingtoimport>
+  <xe.msg.nodrives>書き込み可能なストレージセル入り ME ドライブがオンラインではありません</xe.msg.nodrives>
+  <xe.hotkey.nowireless>V キーで開くには XE 無線ターミナルを所持してください</xe.hotkey.nowireless>
+
+  <xe.ui.freezelayout.tip>出し入れ中にグリッド上のアイテム位置を固定します（Ctrl 長押しで一時固定）</xe.ui.freezelayout.tip>
+  <xe.craft.deconstructnote>自動分解：選択したアイテムをデコンストラクターへ送り素材を回収します</xe.craft.deconstructnote>
+  <xe.craft.autorulenote>自動ルール：目標在庫の維持や余剰アイテムの自動分解を行います</xe.craft.autorulenote>
+
+  <entityname.xe_armory_cell>XE 武器庫ストレージセル</entityname.xe_armory_cell>
+  <entitydescription.xe_armory_cell>潜水服・装填済武器・遺伝子・ID カード・中身入りクレート向けの高密度セル（最小バイト消費で最大 ‖color:gui.yellow‖512 種類‖color:end‖）。大量の素材は通常セル推奨。</entitydescription.xe_armory_cell>
+  <xe.ui.dropstorewhole>左側にドロップ: 容器ごと保管（中身保持）</xe.ui.dropstorewhole>
+  <xe.ui.dropunpack>右側にドロップ: 中身を展開して収納</xe.ui.dropunpack>
+  <xe.msg.unpacked>コンテナから %1 個のアイテムをネットワークへ展開収納しました</xe.msg.unpacked>
+  <xe.msg.nothingtounpack>ドロップしたコンテナに展開可能な中身がありません</xe.msg.nothingtounpack>
+  <xe.bus.copyquota>現状を複写</xe.bus.copyquota>
+  <xe.bus.copyquota.tip>リンク済キャビネット内の現在のアイテムと数量を読み取り、補給枠へ自動入力します</xe.bus.copyquota.tip>
+  <xe.ui.fabpull>XE 補充</xe.ui.fabpull>
+  <xe.ui.fabpull.tip>選択中レシピの不足素材をオンラインの XE ネットワークから入力スロットへ自動補充します</xe.ui.fabpull.tip>
+  <xe.msg.fabpulled>XE から素材を %1 個補充しました</xe.msg.fabpulled>
+  <xe.msg.fabready>必要な素材はすでにすべて揃っています</xe.msg.fabready>
+  <xe.msg.fabmissing>XE 内の素材不足、または入力スロットが満杯です</xe.msg.fabmissing>
+  <xe.msg.extractedfloor>%1 個のアイテムを足元に取り出しました</xe.msg.extractedfloor>
+
+  <entityname.xe_display_panel>XE モジュラーディスプレイパネル</entityname.xe_display_panel>
+  <entitydescription.xe_display_panel>小型 1x1 壁掛けモニター：設置済パネルの近くで構えるとスナップ結合し、‖color:gui.green‖2x1・2x2 以上の大型スクリーン‖color:end‖ に拡張できます。在庫・電力・製造ウィジェットや ‖color:gui.yellow‖2系統のスイッチ/在庫信号出力‖color:end‖ を搭載。</entitydescription.xe_display_panel>
+  <connection.signalout1>信号出力 1</connection.signalout1>
+  <connection.signalout2>信号出力 2</connection.signalout2>
+  <xe.display.sig.off>信号:切</xe.display.sig.off>
+  <xe.display.sig.ch>信号出力 %1</xe.display.sig.ch>
+
+  <xe.display.msg.updated>ディスプレイ配置を保存しました</xe.display.msg.updated>
+  <xe.display.msg.switchtoggled>リモートスイッチを切り替えました</xe.display.msg.switchtoggled>
+  <xe.display.msg.copied>ディスプレイ設定をリンカーにコピーしました</xe.display.msg.copied>
+  <xe.display.msg.pasted>ディスプレイ設定を貼り付けました</xe.display.msg.pasted>
+  <xe.display.msg.interacthint>クリップボードが空です。E でエディタを開くか、既存パネルを右クリックしてコピーしてください</xe.display.msg.interacthint>
+  <xe.display.msg.clearedinvalid>%1 個の無効なウィジェットを削除しました</xe.display.msg.clearedinvalid>
+  <xe.display.hint.paste>左クリック: 画面設定を貼付 · 右クリック: コピー</xe.display.hint.paste>
+  <xe.display.hint.copy>右クリック: 画面設定をコピー（E: エディタを開く）</xe.display.hint.copy>
+
+  <xe.display.undo>元に戻す</xe.display.undo>
+  <xe.display.redo>やり直す</xe.display.redo>
+  <xe.display.clearinvalid>無効削除</xe.display.clearinvalid>
+  <xe.display.clone.btn>他画面を複写</xe.display.clone.btn>
+  <xe.display.clone.title>コピー元の既存ディスプレイを選択</xe.display.clone.title>
+  <xe.display.clone.empty>艦内に他の設定済ディスプレイがありません</xe.display.clone.empty>
+  <xe.display.staging>仮置きトレイ（下のカードを選び、空きマスをクリックして配置）</xe.display.staging>
+  <xe.display.staging.empty>空</xe.display.staging.empty>
+  <xe.display.inspector.empty>左のグリッドの「+」をクリックしてカードを追加するか、既存カードを選んで編集してください。</xe.display.inspector.empty>
+
+  <xe.display.theme.deepsea>ディープシー</xe.display.theme.deepsea>
+  <xe.display.theme.midnight>ミッドナイト</xe.display.theme.midnight>
+  <xe.display.theme.ambertac>タクティカルアンバー</xe.display.theme.ambertac>
+  <xe.display.standalone.on>単独画面:ON</xe.display.standalone.on>
+  <xe.display.standalone.off>自動結合:ON</xe.display.standalone.off>
+  <xe.display.group>グループ %1</xe.display.group>
+
+  <xe.display.w.stock>在庫</xe.display.w.stock>
+  <xe.display.w.bar>バー</xe.display.w.bar>
+  <xe.display.w.chart>グラフ</xe.display.w.chart>
+  <xe.display.w.machine>機器</xe.display.w.machine>
+  <xe.display.w.faults>故障</xe.display.w.faults>
+  <xe.display.w.switch>スイッチ</xe.display.w.switch>
+  <xe.display.w.text>テキスト</xe.display.w.text>
+  <xe.display.w.perf>診断</xe.display.w.perf>
+  <xe.display.move>移動</xe.display.move>
+  <xe.display.placing>配置先選択</xe.display.placing>
+  <xe.display.stage>仮置き</xe.display.stage>
+  <xe.display.allitems>0%含む</xe.display.allitems>
+
+  <xe.display.pm.item>アイテム目標</xe.display.pm.item>
+  <xe.display.pm.slots>キャビネット枠</xe.display.pm.slots>
+  <xe.display.pm.cells>セルバイト</xe.display.pm.cells>
+  <xe.display.cm.history>在庫推移</xe.display.cm.history>
+  <xe.display.cm.throughput>流量/分</xe.display.cm.throughput>
+
+  <xe.display.machine.autoreactor>主原子炉を自動追尾</xe.display.machine.autoreactor>
+  <xe.display.machine.missing>未検出</xe.display.machine.missing>
+  <xe.display.machine.overheat>過熱警報</xe.display.machine.overheat>
+  <xe.display.machine.stopped>停止</xe.display.machine.stopped>
+  <xe.display.machine.running>稼働中</xe.display.machine.running>
+  <xe.display.machine.nopower>無電力</xe.display.machine.nopower>
+  <xe.display.machine.idle>待機</xe.display.machine.idle>
+  <xe.display.machine.damaged>損傷</xe.display.machine.damaged>
+
+  <xe.display.faults.hint>下の故障行をクリックすると艦内の該当箇所を強調表示します:</xe.display.faults.hint>
+  <xe.display.faults.none>艦内の中核システムはすべて正常です</xe.display.faults.none>
+  <xe.display.fault.criticaldamage>重大損傷</xe.display.fault.criticaldamage>
+  <xe.display.fault.overheat>原子炉過熱</xe.display.fault.overheat>
+  <xe.display.fault.overload>ジャンクション過負荷</xe.display.fault.overload>
+  <xe.display.fault.reactoroff>原子炉停止</xe.display.fault.reactoroff>
+  <xe.display.fault.damaged>損傷</xe.display.fault.damaged>
+  <xe.display.fault.nopower>無電力</xe.display.fault.nopower>
+
+  <xe.display.picker.ghostdrop>アイテムをドロップして指定（消費なし）</xe.display.picker.ghostdrop>
+  <xe.display.picker.ghostrelease>離してアイテム ID を指定</xe.display.picker.ghostrelease>
+  <xe.display.picker.search>検索</xe.display.picker.search>
+  <xe.display.picker.noresults>一致するアイテムがありません</xe.display.picker.noresults>
+  <xe.display.picker.selected>対象</xe.display.picker.selected>
+
+  <xe.vanilladisplay.title>XE 無線ディスプレイ #%1</xe.vanilladisplay.title>
+  <xe.vanilladisplay.label>カスタムラベル</xe.vanilladisplay.label>
+  <xe.vanilladisplay.threshold>低在庫警告 &lt;=</xe.vanilladisplay.threshold>
+  <xe.vanilladisplay.save>保存して無線連携</xe.vanilladisplay.save>
+  <xe.vanilladisplay.unbind>連携解除</xe.vanilladisplay.unbind>
+  <xe.vanilladisplay.fmt.count>数値のみ</xe.vanilladisplay.fmt.count>
+  <xe.vanilladisplay.fmt.namecount>名前: 数量</xe.vanilladisplay.fmt.namecount>
+  <xe.vanilladisplay.fmt.alert>簡易アラート</xe.vanilladisplay.fmt.alert>
+  <xe.vanilladisplay.hint.paste>左クリック: 設定を貼付 · 右クリック: コピー</xe.vanilladisplay.hint.paste>
+  <xe.vanilladisplay.hint.bind>左クリック: XE 無線設定 · 右クリック: コピー</xe.vanilladisplay.hint.bind>
+  <xe.vanilladisplay.msg.bound>バニラディスプレイを XE に無線連携しました</xe.vanilladisplay.msg.bound>
+  <xe.vanilladisplay.msg.unbound>バニラディスプレイの XE 連携を解除しました</xe.vanilladisplay.msg.unbound>
+  <xe.vanilladisplay.msg.notbound>このディスプレイは XE に連携されていません</xe.vanilladisplay.msg.notbound>
+
+  <entityname.xe_energy_cell_1>XE 150kJ エイリアンエネルギーセル</entityname.xe_energy_cell_1>
+  <entitydescription.xe_energy_cell_1>高密度エイリアンエネルギーディスク（容量 ‖color:gui.yellow‖150 kJ‖color:end‖ · 最大入出力 ‖color:gui.yellow‖1.5 kW‖color:end‖）。ME ドライブへ挿入すると余剰電力を蓄電し不足を補助します。</entitydescription.xe_energy_cell_1>
+  <entityname.xe_energy_cell_2>XE 600kJ エイリアンエネルギーマトリクス</entityname.xe_energy_cell_2>
+  <entitydescription.xe_energy_cell_2>大容量エイリアンエネルギーディスク（容量 ‖color:gui.yellow‖600 kJ‖color:end‖ · 最大入出力 ‖color:gui.yellow‖4.5 kW‖color:end‖）。原子炉の負荷変動を平滑化し、停電からの緊急再起動を支えます。</entitydescription.xe_energy_cell_2>
+
+  <xe.status.emergencycoldstart>緊急コールドスタート</xe.status.emergencycoldstart>
+  <xe.status.emergencycoldstart.tip>停電時緊急アクセス：酸素・溶接機・燃料・医療などの生存必需品のみ一方向で取り出せます</xe.status.emergencycoldstart.tip>
+  <xe.msg.coldstartextracted>緊急コールドスタートで生存物資を 1 個取り出しました</xe.msg.coldstartextracted>
+  <xe.powerhub.msg.modeupdated>パワーハブのエネルギーモードを変更しました</xe.powerhub.msg.modeupdated>
+  <xe.powerhub.mode.xeonly>XE 専用</xe.powerhub.mode.xeonly>
+  <xe.powerhub.mode.peakshave>ピークカット</xe.powerhub.mode.peakshave>
+  <xe.powerhub.mode.fullemergency>完全バックアップ</xe.powerhub.mode.fullemergency>
+  <xe.display.w.energy>エネルギー</xe.display.w.energy>
+  <xe.ui.controller.restartdelay>大型機器再起動遅延</xe.ui.controller.restartdelay>
+  <xe.bus.tagexpr.tip>カンマ/| (OR)、&amp; (AND)、! (NOT)、括弧による論理式に対応</xe.bus.tagexpr.tip>
+  <xe.bus.ghosttags.hint>ドロップでタグ取得</xe.bus.ghosttags.hint>
+
+  <entityname.xe_relocator>XE 構造リロケーター</entityname.xe_relocator>
+  <entitydescription.xe_relocator>バニラ XML を一切改変しない艦内改装ツール。‖color:gui.orange‖空かつ未配線‖color:end‖ の壁掛けロッカー・弾薬ラック・ジャンクションボックス・リレーを携帯クレートに梱包して移設できます。</entitydescription.xe_relocator>
+  <entityname.xe_packed_fixture>XE 梱包済艦内設備</entityname.xe_packed_fixture>
+  <entitydescription.xe_packed_fixture>梱包されたバニラ設備（耐久・品質・向きを保持）。‖color:gui.blue‖[右+左クリック]‖color:end‖ 長押しで壁に設置、‖color:gui.blue‖[R]‖color:end‖ で反転。</entitydescription.xe_packed_fixture>
+
+  <xe.wpower.tier.critical>重要</xe.wpower.tier.critical>
+  <xe.wpower.tier.standard>標準</xe.wpower.tier.standard>
+  <xe.wpower.tier.low>低</xe.wpower.tier.low>
+  <xe.wpower.hint.enrolled>無線給電登録済 [%1]（左: 解除 | 右: 優先度切替）</xe.wpower.hint.enrolled>
+  <xe.wpower.hint.enroll>左クリック: 無線給電に登録 · Shift+左: 区画全体を一括登録</xe.wpower.hint.enroll>
+  <xe.wpower.hint.notconsumer>無線給電の対象外デバイスです</xe.wpower.hint.notconsumer>
+  <xe.wpower.msg.enrolled>機器を XE 無線給電に登録しました</xe.wpower.msg.enrolled>
+  <xe.wpower.msg.unenrolled>機器を XE 無線給電から解除しました</xe.wpower.msg.unenrolled>
+  <xe.wpower.msg.tierupdated>機器の給電優先度を変更しました</xe.wpower.msg.tierupdated>
+  <xe.wpower.msg.roomenrolled>この区画の %1 台の機器を XE 無線給電に登録しました</xe.wpower.msg.roomenrolled>
+  <xe.wpower.msg.subenrolled>艦内の %1 台の機器を XE 無線給電に登録しました</xe.wpower.msg.subenrolled>
+  <xe.wpower.msg.cleared>%1 台の機器の XE 無線給電登録を解除しました</xe.wpower.msg.cleared>
+  <xe.wpower.shedding>負荷遮断中</xe.wpower.shedding>
+  <xe.wpower.summary>無線給電: %1 台 · %2 kW · %3</xe.wpower.summary>
+  <xe.wpower.enrollsub>艦内すべて登録</xe.wpower.enrollsub>
+  <xe.wpower.unenrollall>全解除</xe.wpower.unenrollall>
+
+  <xe.relocator.pack.ready>左クリック: %1 を梱包</xe.relocator.pack.ready>
+  <xe.relocator.notempty>梱包する前にコンテナを空にしてください</xe.relocator.notempty>
+  <xe.relocator.haswires>梱包する前にすべての配線を外してください</xe.relocator.haswires>
+  <xe.relocator.outsidehull>自艦の船体内壁にのみ設置できます</xe.relocator.outsidehull>
+  <xe.relocator.blockedwall>船体の壁・甲板に干渉しています</xe.relocator.blockedwall>
+  <xe.relocator.blockeditem>既存の設備やキャビネットと重なっています</xe.relocator.blockeditem>
+  <xe.relocator.blockeditem.hint>%1（重複: %2）</xe.relocator.blockeditem.hint>
+  <xe.relocator.deploy.hint>%1 | 照準+左クリック: 壁に設置 | R: 反転</xe.relocator.deploy.hint>
+  <xe.relocator.deploy.invalid>%1（自艦の船内に近づいて照準してください）</xe.relocator.deploy.invalid>
+  <xe.relocator.msg.packed>艦内設備 1 件をクレートに梱包しました</xe.relocator.msg.packed>
+  <xe.relocator.msg.deployed>艦内設備を壁に設置しました</xe.relocator.msg.deployed>
+
+  <xe.wpower.profile.normal>通常</xe.wpower.profile.normal>
+  <xe.wpower.profile.silent>静音</xe.wpower.profile.silent>
+  <xe.wpower.profile.combat>戦闘</xe.wpower.profile.combat>
+  <xe.wpower.profile.eco>緊急</xe.wpower.profile.eco>
+  <xe.wpower.msg.profileupdated>無線配電プロファイルを切り替えました</xe.wpower.msg.profileupdated>
+  <xe.wpower.ema>5秒:%1 / 30秒:%2 kW</xe.wpower.ema>
+  <xe.powerhub.reserve>予備残量</xe.powerhub.reserve>
+  <xe.powerhub.chargecap>充電上限</xe.powerhub.chargecap>
+  <xe.powerhub.chargeoff>停止</xe.powerhub.chargeoff>
+  <xe.powerhub.chargepause>充電一時停止</xe.powerhub.chargepause>
+  <xe.powerhub.chargeresume>充電再開</xe.powerhub.chargeresume>
+  <xe.display.fault.powershedding>無線給電遮断/不足</xe.display.fault.powershedding>
+  <xe.relocator.pack.vacuumready>Shift+左クリック: MEへ吸収して %1 を梱包</xe.relocator.pack.vacuumready>
+  <xe.relocator.nogridforvacuum>中身を吸収するにはオンラインの XE ネットワークが必要です</xe.relocator.nogridforvacuum>
+  <xe.relocator.vacuumpartial>ME ストレージまたは一致バスが満杯のため中身が残っています</xe.relocator.vacuumpartial>
+  <xe.relocator.msg.vacuumpacked>%1 個を ME へ吸収し、設備を梱包しました</xe.relocator.msg.vacuumpacked>
+
+  <xe.header.energy>電力:%1% %2kW</xe.header.energy>
+  <xe.header.energyempty>電力: セルなし</xe.header.energyempty>
+  <xe.power.matrix>XE エネルギーマトリクス</xe.power.matrix>
+  <xe.power.matrix.discharging>放電 %1 kW · 残り約 %2</xe.power.matrix.discharging>
+  <xe.power.matrix.charging>充電 %1 kW · 満充電まで約 %2</xe.power.matrix.charging>
+  <xe.power.matrix.full>満充電</xe.power.matrix.full>
+  <xe.power.matrix.balanced>均衡</xe.power.matrix.balanced>
+  <xe.power.dur.ms>%1分%2秒</xe.power.dur.ms>
+  <xe.power.dur.s>%1秒</xe.power.dur.s>
+  <xe.power.health.empty>機器未登録</xe.power.health.empty>
+  <xe.power.health.healthy>給電正常</xe.power.health.healthy>
+  <xe.power.health.shedding>過負荷遮断</xe.power.health.shedding>
+  <xe.power.health.offline>給電オフライン</xe.power.health.offline>
+  <xe.power.health.silent>静音航行</xe.power.health.silent>
+  <xe.power.health.criticalonly>重要機器のみ</xe.power.health.criticalonly>
+  <xe.power.health.tip>優先度別のリアルタイム給電率:\n重要: %1% · 標準: %2% · 低: %3%</xe.power.health.tip>
+  <xe.power.trend.title>90秒 電力・エネルギー推移</xe.power.trend.title>
+  <xe.power.trend.legend>左軸(緑): マトリクス残量%  |  右軸(金): 総発電量kW  |  右軸(水): 無線負荷kW  |  赤帯: 負荷遮断</xe.power.trend.legend>
+  <xe.power.trend.empty>電力テレメトリを収集中...</xe.power.trend.empty>
+  <xe.power.nocontroller>この潜水艦にオンラインの XE ホストターミナルがありません</xe.power.nocontroller>
+  <xe.power.ups.active>UPS 稼働中 (%1%)</xe.power.ups.active>
+  <xe.power.ups.ready>UPS 待機 (%1%)</xe.power.ups.ready>
+  <xe.power.ups.none>UPS バッテリーなし</xe.power.ups.none>
+  <xe.power.filter.all>すべて</xe.power.filter.all>
+
+  <xe.power.cellcount>セル %1 枚</xe.power.cellcount>
+  <xe.power.reactorline>原子炉供給: %1 kW</xe.power.reactorline>
+  <xe.power.dockedline>電力網/陸電: %1 kW</xe.power.dockedline>
+  <xe.power.wirelesscap>無線容量: %1 / %2 kW</xe.power.wirelesscap>
+  <xe.power.dev.wiredpending>有線給電中</xe.power.dev.wiredpending>
+  <xe.power.dev.wiredpending.tip>この機器は現在バニラの有線電力網から給電されています（コア結合やループ保護によりソフト分離がスキップされています）。</xe.power.dev.wiredpending.tip>
+  <xe.power.dev.standby>待機中</xe.power.dev.standby>
+  <xe.power.status.surplus>電力余剰</xe.power.status.surplus>
+  <xe.power.status.discharging>マトリクス補助中</xe.power.status.discharging>
+  <xe.power.status.shedding>無線負荷遮断中</xe.power.status.shedding>
+  <xe.power.status.shore>陸電給電</xe.power.status.shore>
+  <xe.power.status.shipbattery>艦載バッテリー</xe.power.status.shipbattery>
+  <xe.power.status.gridoffline>主電力網オフライン</xe.power.status.gridoffline>
+  <xe.power.matrix.nocells>ネットワーク内に XE エネルギーセル入りドライブがありません</xe.power.matrix.nocells>
+  <xe.perm.btn>権限設定</xe.perm.btn>
+  <xe.perm.all>全員 (制限なし)</xe.perm.all>
+  <xe.perm.apply>適用</xe.perm.apply>
+  <xe.perm.close>閉じる</xe.perm.close>
+  <xe.perm.jobs>役職別:</xe.perm.jobs>
+  <xe.perm.crew>乗艦クルー:</xe.perm.crew>
+  <xe.perm.custom>カスタム ID タグ (カンマ区切り):</xe.perm.custom>
+  <xe.perm.summary.all>全クルー</xe.perm.summary.all>
+  <xe.cat.medical>医療</xe.cat.medical>
+  <xe.cat.ammobox>弾薬</xe.cat.ammobox>
+  <xe.cat.fuel>燃料</xe.cat.fuel>
+  <xe.cat.material>素材</xe.cat.material>
+  <xe.cat.diving>潜水</xe.cat.diving>
+  <xe.cat.weapon>武器</xe.cat.weapon>
+  <xe.cat.tool>工具</xe.cat.tool>
+  <xe.cat.electrical>電気</xe.cat.electrical>
+  <xe.minimap.title>艦内空間レーダー（クリックで強調・位置特定長押しでカメラ移動）</xe.minimap.title>
+  <xe.minimap.empty>潜水艦の区画構造が検出されません</xe.minimap.empty>
+  <xe.locate.holdpan>注視中: %1（左クリックを離すと戻る）</xe.locate.holdpan>
+
+  <xe.tip.depositheld>両手に持っているアイテムを ME ネットワークへ直接収納します</xe.tip.depositheld>
+  <xe.tip.quickdeposit>インベントリとバックパック内の対象アイテムを一括収納します</xe.tip.quickdeposit>
+  <xe.tip.viewmode>グリッド表示とリスト表示を切り替えます</xe.tip.viewmode>
+  <xe.tip.contentfilter>表示切替: 在庫+製造 / 在庫のみ / 製造可のみ</xe.tip.contentfilter>
+  <xe.tip.statusfilter>状態フィルタ: すべて / 使用可能 / 劣化</xe.tip.statusfilter>
+  <xe.tip.sortmode>並び順切替: 数量順 / 名前順</xe.tip.sortmode>
+  <xe.tip.locate>クリックで位置をマーク。左クリック長押しで一時的にカメラを移動します</xe.tip.locate>
+  <xe.tip.matrix>エネルギーマトリクス総容量（kJ）と純流量。余剰電力で充電し、選択モードに応じて電力網や無線機器を補助します。</xe.tip.matrix>
+  <xe.tip.powermode.onlyxe>XE 専用：余剰電力で充電し XE システムのみに給電。主電力網へは逆送電しません</xe.tip.powermode.onlyxe>
+  <xe.tip.powermode.peakshave>ピークカット：余剰電力で充電し、負荷急増時に予備残量%まで主電力網を補助します</xe.tip.powermode.peakshave>
+  <xe.tip.powermode.emergency>完全バックアップ：予備残量を無視し、停電時に最大出力で全艦へ緊急給電します</xe.tip.powermode.emergency>
+  <xe.tip.reserve>ピークカットモードでエネルギーマトリクスに最低限残す電力量（%）</xe.tip.reserve>
+  <xe.tip.chargecap>船内電力網からの最大充電率%（0% = 充電一時停止・放電のみ。下げると原子炉負荷を軽減）</xe.tip.chargecap>
+  <xe.tip.chargepause>電力網からのマトリクス充電を一時停止/再開します（停止中も設定モードに従い停電時逆送電は稼働）</xe.tip.chargepause>
+  <xe.tip.restartdelay>復電後に大型 XE ノード（ドライブ・組立機など）を再起動するまでの遅延秒数（コアは 0 秒）</xe.tip.restartdelay>
+  <xe.tip.perms>コア設定の変更や製造発注を許可する役職・クルーを選択します</xe.tip.perms>
+  <xe.tip.profile.normal>通常：重要・標準・低のすべての優先度へバランスよく無線給電します</xe.tip.profile.normal>
+  <xe.tip.profile.silent>静音：低優先度の無線機器を遮断して電力を節約します</xe.tip.profile.silent>
+  <xe.tip.profile.combat>戦闘：砲塔などの戦闘設備を重要優先度へ引き上げます</xe.tip.profile.combat>
+  <xe.tip.profile.eco>緊急：重要優先度のみを維持し、標準・低優先度の機器を遮断します</xe.tip.profile.eco>
+  <xe.tip.enrollall>艦内の対象電気機器をすべて無線給電に一括登録します</xe.tip.enrollall>
+  <xe.tip.removeall>すべての機器を無線給電管理から解除します</xe.tip.removeall>
+  <xe.tip.busrole>役割切替: 通常保管 / 自動回収バッファ / 補給出力</xe.tip.busrole>
+  <xe.tip.busaccess>アクセス切替: 読込書込(RW) / 読込専用(RO) / 書込専用(WO)</xe.tip.busaccess>
+  <xe.tip.busautozone>このキャビネット内のアイテムをスキャンし、許可タグを自動生成します</xe.tip.busautozone>
+
+  <xe.display.world.title>XE モニター</xe.display.world.title>
+  <xe.display.energy.label>マトリクス</xe.display.energy.label>
+  <xe.display.energy.peak>ピーク補助</xe.display.energy.peak>
+  <xe.display.mode.bar>バー</xe.display.mode.bar>
+  <xe.display.mode.del>削除</xe.display.mode.del>
+  <xe.display.mode.warn>警告</xe.display.mode.warn>
+  <xe.display.canvas.blocked>空きスペース不足または他ウィジェットと重なるため配置・変更できません</xe.display.canvas.blocked>
+  <xe.display.canvas.hint>ドラッグで移動/入替 · 右下角ドラッグでリサイズ · 下へドロップで仮置き</xe.display.canvas.hint>
+
+  <xe.ui.freezelayout.label>並び固定</xe.ui.freezelayout.label>
+  <xe.ui.help.storage>ターミナルショートカット:\n左クリック: 1個取得（在庫0で製造可なら製造を開く）\nShift+左クリック: スタック取得\nAlt+左クリック: 自動製造へ移動\nAlt+右クリック: コンテナ位置特定\nShift+右クリック / P: ピン留め切替\nShift+ホイール: 1個ずつ取得 · ドラッグ＆ドロップ: 収納</xe.ui.help.storage>
+  <xe.bus.autocraftmissing.label>不足分を自動製造</xe.bus.autocraftmissing.label>
+  <xe.power.legend.charge>残量</xe.power.legend.charge>
+  <xe.power.legend.gen>総発電</xe.power.legend.gen>
+  <xe.power.legend.load>無線</xe.power.legend.load>
+  <xe.power.breakdown.tip>艦内電力内訳 (%1 kW):\n· 艦内無線給電: %2 kW\n· XE システム消費: %3 kW（ホスト/ドライブ/機器/パネル）\n· マトリクス充電: %4 kW\n· その他有線負荷: %5 kW（未登録の照明/ドア/リレー等）</xe.power.breakdown.tip>
+  <xe.header.energyflow>純出力 %1kW</xe.header.energyflow>
+  <xe.header.energyidle>電力</xe.header.energyidle>
+  <xe.header.energycharge>充電 %1kW</xe.header.energycharge>
+  <xe.header.energydrain>放電 %1kW</xe.header.energydrain>
+  <xe.header.nocells>セルなし</xe.header.nocells>
+  <xe.header.energytip>蓄電: %1 / %2 kJ (%3%)\n純入出力: %4</xe.header.energytip>
+  <xe.power.axis.charge>残量%</xe.power.axis.charge>
+  <xe.power.axis.power>電力 kW</xe.power.axis.power>
+  <xe.power.axis.now>現在</xe.power.axis.now>
+  <xe.craft.badge.auto>自動</xe.craft.badge.auto>
+  <xe.craft.badge.fab>ファブリケーター</xe.craft.badge.fab>
+  <xe.craft.badge.med>医療用</xe.craft.badge.med>
+  <xe.craft.badge.asm>組立機</xe.craft.badge.asm>
+  <xe.craft.badge.stock>補充</xe.craft.badge.stock>
+  <xe.craft.badge.refill>再充填</xe.craft.badge.refill>
+  <xe.craft.badge.decon>分解</xe.craft.badge.decon>
+  <xe.msg.busselected>ホストターミナルを選択しました。コンテナを左クリックでリンク/解除</xe.msg.busselected>
+  <xe.msg.ok>完了</xe.msg.ok>
+  <xe.ui.close>閉じる</xe.ui.close>
+  <xe.ui.unknownitem>不明な機器</xe.ui.unknownitem>
+  <xe.tip.priority>数値が高いほど優先して収納されます（例: +10 &gt; 0 &gt; -1）。通常ロッカーは 0 のため、ドライブを負数にするとロッカー優先になります。</xe.tip.priority>
+  <xe.drive.preset>保管方針</xe.drive.preset>
+  <xe.drive.preset.lockersfirst>ロッカー優先</xe.drive.preset.lockersfirst>
+  <xe.drive.preset.disksfirst>ディスク優先</xe.drive.preset.disksfirst>
+  <xe.tip.drivepreset>ME ドライブセルと艦内ロッカーの収納優先度をワンクリックで設定します</xe.tip.drivepreset>
+  <xe.drive.summary.ro>‖color:gui.orange‖読込専用‖color:end‖：セルからの取り出しのみ行い、新規収納はスキップします</xe.drive.summary.ro>
+  <xe.drive.summary.lockersfirst>‖color:gui.green‖優先度 %1（ロッカー優先）‖color:end‖：艦内ロッカーを先に埋め、溢れた分をディスクへ収納</xe.drive.summary.lockersfirst>
+  <xe.drive.summary.disksfirst>‖color:gui.yellow‖優先度 %1（ディスク優先）‖color:end‖：新規収納アイテムを艦内ロッカーより先にディスクへ保存</xe.drive.summary.disksfirst>
+  <xe.drive.summary.default>‖color:gui.yellow‖既定優先度 (0)‖color:end‖：ロッカーと同順位（同順位ではタグなしロッカーよりディスク優先）</xe.drive.summary.default>
+  <xe.bus.summary.bufferin>‖color:gui.yellow‖自動回収バッファ（優先 %1）‖color:end‖：このコンテナの中身を上位の保管先へ自動回収</xe.bus.summary.bufferin>
+  <xe.bus.summary.pickupout>‖color:gui.green‖補給出力（優先 %1）‖color:end‖：ネットワークから補給枠の在庫を自動維持</xe.bus.summary.pickupout>
+  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖条件付保管（優先 %1 · %2）‖color:end‖：指定タグのアイテムを優先的に保管</xe.bus.summary.storagefiltered>
+  <xe.bus.summary.storage>‖color:gui.blue‖通常保管（優先 %1 · %2）‖color:end‖：ネットワークストレージへマウント</xe.bus.summary.storage>
+  <xe.craft.autorefillglobal>0% 消耗品の自動補充</xe.craft.autorefillglobal>
+  <xe.state.on>ON</xe.state.on>
+  <xe.state.off>OFF</xe.state.off>
+  <xe.craft.autorule.countsummary>有効なカスタムルール: %1</xe.craft.autorule.countsummary>
+  <xe.craft.autorule.addhint>ヒント：製造/分解タブでアイテムを選び +自動補充 / +自動分解 をクリックして追加</xe.craft.autorule.addhint>
+  <xe.craft.allmachines>全機器 (%1)</xe.craft.allmachines>
+  <xe.craft.queueheader.filtered>進捗 · %1 (%2)</xe.craft.queueheader.filtered>
+  <xe.craft.nomachinejobs>この機器に稼働中のタスクはありません</xe.craft.nomachinejobs>
+  <xe.craft.monitor.btn>キュー (%1)</xe.craft.monitor.btn>
+  <xe.craft.monitor.title>生産モニター · 機器 %1 台 · タスク %2 件</xe.craft.monitor.title>
+  <xe.craft.monitor.back>製造へ戻る</xe.craft.monitor.back>
+  <xe.craft.monitor.strip.idle>オンライン機器 %1 台 · 待機中</xe.craft.monitor.strip.idle>
+  <xe.craft.monitor.strip.nomachines>オンラインの生産機器がありません</xe.craft.monitor.strip.nomachines>
+  <xe.craft.monitor.strip.tipheader>オンライン機器: %1（稼働 %2 / 待機 %3）</xe.craft.monitor.strip.tipheader>
+  <xe.craft.monitor.strip.tiphint>クリックで生産モニター全体を開く</xe.craft.monitor.strip.tiphint>
+  <xe.craft.monitor.strip.tipmore>... 他 %1 件のタスク</xe.craft.monitor.strip.tipmore>
+  <xe.cell.tooltip.empty>空</xe.cell.tooltip.empty>
+  <xe.cell.tooltip.capacity>保管: 0/%1 種 · 0/%2 B</xe.cell.tooltip.capacity>
+  <xe.cell.tooltip.badge>%1 種 · %2/%3B</xe.cell.tooltip.badge>
+  <xe.cell.tooltip.summary>保管: %1/%2 種 · %3/%4 B (%5%) · 計 %6 個</xe.cell.tooltip.summary>
+  <xe.cell.tooltip.more>  ... 他 +%1 種（‖color:gui.blue‖[Shift]‖color:end‖ 長押しで展開）</xe.cell.tooltip.more>
+  <xe.cell.tooltip.moreexpanded>  ... 他 +%1 種</xe.cell.tooltip.moreexpanded>
+  <xe.ecell.tooltip.status>残量: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖ · 入出力 ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
+  <xe.packed.tooltip.detail>梱包済艦内設備: %1 (%2%3)</xe.packed.tooltip.detail>
+  <xe.ui.storagecap>保管</xe.ui.storagecap>
+  <xe.craft.autorefillshort>0% 自動補充</xe.craft.autorefillshort>
+  <xe.craft.autorule.emptyshort>ルールなし</xe.craft.autorule.emptyshort>
+
+  <xe.display.sizebadge>%1 (%2 枚)</xe.display.sizebadge>
+  <xe.display.templates.btn>テンプレート / 複写</xe.display.templates.btn>
+  <xe.display.templates.title>レイアウトテンプレートと既存画面の複写</xe.display.templates.title>
+  <xe.display.preview.btn>プレビュー</xe.display.preview.btn>
+  <xe.display.pintohud.btn>HUD に固定</xe.display.pintohud.btn>
+  <xe.display.palette.tip>「%1」ウィジェットをキャンバスに配置</xe.display.palette.tip>
+  <xe.display.staged.lbl>仮置き (%1):</xe.display.staged.lbl>
+  <xe.display.tpl.stock>在庫ボード</xe.display.tpl.stock>
+  <xe.display.tpl.bridge>艦橋概要</xe.display.tpl.bridge>
+  <xe.display.tpl.engineering>機関制御</xe.display.tpl.engineering>
+  <xe.display.tpl.clear>すべて消去</xe.display.tpl.clear>
+  <xe.display.w.stock.short>在庫</xe.display.w.stock.short>
+  <xe.display.w.bar.short>バー</xe.display.w.bar.short>
+  <xe.display.w.chart.short>曲線</xe.display.w.chart.short>
+  <xe.display.w.energy.short>電力</xe.display.w.energy.short>
+  <xe.display.w.faults.short>故障</xe.display.w.faults.short>
+  <xe.display.w.machine.short>機器</xe.display.w.machine.short>
+  <xe.display.w.switch.short>切替</xe.display.w.switch.short>
+  <xe.display.w.perf.short>診断</xe.display.w.perf.short>
+  <xe.display.w.text.short>文字</xe.display.w.text.short>
+  <xe.display.mode.copy>複写</xe.display.mode.copy>
+  <xe.display.mode.back>画面設定</xe.display.mode.back>
+  <xe.display.span.fill>最大化</xe.display.span.fill>
+  <xe.display.screen.settings>ウォールスクリーン・結合設定</xe.display.screen.settings>
+  <xe.display.group.lbl>結合グループ</xe.display.group.lbl>
+  <xe.display.screen.summary>現在のスクリーン: %1 (%2 マス) · 仮置き: %3\n\nヒント：1x1 ディスプレイパネルを持ち、設置済パネル周囲の点線枠へ近づけると自動スナップ結合し 2x1・2x2 以上の大画面になります。\n左の空きマスまたはツールからウィジェットを追加してください。</xe.display.screen.summary>
+  <xe.display.snap.merge>自動結合 -&gt; %1</xe.display.snap.merge>
+  <xe.display.snap.rect>点線コーナーを埋めると矩形結合</xe.display.snap.rect>
+  <xe.display.snap.standalone>単独モードのため結合不可</xe.display.snap.standalone>
+  <xe.display.snap.groupmismatch>グループ不一致 (%1 vs %2)</xe.display.snap.groupmismatch>
+  <xe.display.snap.shiftfree>Shift 長押し中：スナップ無効</xe.display.snap.shiftfree>
+  <xe.display.snap.hint>点線枠に近づけて自動結合（Shift 長押しで自由配置）</xe.display.snap.hint>
+  <xe.display.title.tooltip>任意の画面タイトル（空欄でヘッダー非表示・表示領域最大化）</xe.display.title.tooltip>
+  <xe.display.interact.edit>[[use]] ディスプレイ編集</xe.display.interact.edit>
+
+  <xe.hud.btn.short>HUD</xe.hud.btn.short>
+  <xe.hud.btn.tooltip>プレイヤー HUD フリーキャンバスを開く (Alt+H)</xe.hud.btn.tooltip>
+  <xe.hud.openeditor.btn>HUD フリーキャンバスを開く (Alt+H)</xe.hud.openeditor.btn>
+  <xe.hud.pinned.toast>画面 HUD に固定しました（Alt+H で配置調整）</xe.hud.pinned.toast>
+  <xe.hud.editor.title>HUD キャンバス</xe.hud.editor.title>
+  <xe.hud.editor.add>+ カード追加</xe.hud.editor.add>
+  <xe.hud.editor.presets>プリセット</xe.hud.editor.presets>
+  <xe.hud.editor.done>完了 (Esc)</xe.hud.editor.done>
+  <xe.hud.snap.on>スナップ: ON</xe.hud.snap.on>
+  <xe.hud.snap.off>スナップ: OFF</xe.hud.snap.off>
+  <xe.hud.vis.on>HUD: 表示</xe.hud.vis.on>
+  <xe.hud.vis.off>HUD: 非表示</xe.hud.vis.off>
+  <xe.hud.onlineonly.on>接続時のみ</xe.hud.onlineonly.on>
+  <xe.hud.onlineonly.off>常時表示</xe.hud.onlineonly.off>
+  <xe.hud.preset.compact>右上コンパクト</xe.hud.preset.compact>
+  <xe.hud.preset.dashboard>艦長ダッシュボード</xe.hud.preset.dashboard>
+  <xe.hud.preset.clear>全カード消去</xe.hud.preset.clear>
+  <xe.hud.card.stock>アイテム在庫</xe.hud.card.stock>
+  <xe.hud.card.energy>XE エネルギー</xe.hud.card.energy>
+  <xe.hud.card.faults>潜水艦の故障</xe.hud.card.faults>
+  <xe.hud.card.craft>自動製造</xe.hud.card.craft>
+  <xe.hud.card.network>XE ネットワーク</xe.hud.card.network>
+  <xe.hud.card.note>テキストメモ</xe.hud.card.note>
+  <xe.hud.opacity>不透明度</xe.hud.opacity>
+  <xe.hud.opt.header>見出し</xe.hud.opt.header>
+  <xe.hud.opt.compact>省スペース</xe.hud.opt.compact>
+  <xe.hud.opt.autohide>空で隠す</xe.hud.opt.autohide>
+  <xe.hud.opt.lock>ロック</xe.hud.opt.lock>
+  <xe.hud.draghint>ドラッグで移動（Shift で自由配置）· 右下角ドラッグでリサイズ</xe.hud.draghint>
+  <xe.hud.stock.horiz>配置: 横並び</xe.hud.stock.horiz>
+  <xe.hud.stock.vert>配置: リスト</xe.hud.stock.vert>
+  <xe.hud.stock.empty>エディタから監視アイテムを追加</xe.hud.stock.empty>
+  <xe.hud.craft.idle>稼働中の製造タスクなし</xe.hud.craft.idle>
+  <xe.hud.autohide.tag>自動</xe.hud.autohide.tag>
+  <xe.hud.locked.tag>固定</xe.hud.locked.tag>
+  <xe.hud.safezone.crew>バニラ クルーHUD</xe.hud.safezone.crew>
+  <xe.hud.safezone.chat>バニラ チャット</xe.hud.safezone.chat>
+  <xe.hud.safezone.inv>バニラ ホットバー</xe.hud.safezone.inv>
+  <xe.hud.safezone.health>バニラ 体力表示</xe.hud.safezone.health>
+  <xe.net.linkallcabs>全コンテナ一括リンク</xe.net.linkallcabs>
+  <xe.net.linkallcabs.tip>本艦（およびドッキング艇）のロッカー・クレート・IO ボックスをスキャンして一括接続します（ロック済・砲塔装填機は除外）。</xe.net.linkallcabs.tip>
+  <xe.net.unlinkallcabs>全リンク解除</xe.net.unlinkallcabs>
+  <xe.net.unlinkallcabs.tip>ME ドライブと無線給電を維持したまま、リンク済ストレージコンテナをすべて解除します。</xe.net.unlinkallcabs.tip>
+  <xe.net.unlinkshort>解除</xe.net.unlinkshort>
+  <xe.msg.subcabslinked>%1 個の艦内コンテナ（IO ボックス含む）をリンクしました</xe.msg.subcabslinked>
+  <xe.msg.subcabsunlinked>%1 個のコンテナリンクを解除しました</xe.msg.subcabsunlinked>
+  <xe.msg.nosubcabsfound>新規にリンク可能な艦内コンテナが見つかりません</xe.msg.nosubcabsfound>
+  <xe.msg.nosubcabsunlinked>解除対象のリンク済コンテナがありません</xe.msg.nosubcabsunlinked>
+  <xe.net.sec.drives>ME ドライブ</xe.net.sec.drives>
+  <xe.net.sec.cabinets>リンク済コンテナ</xe.net.sec.cabinets>
+  <xe.net.sec.virtual>その他ノード</xe.net.sec.virtual>
+  <xe.net.drive.presets>ドライブ方針</xe.net.drive.presets>
+  <xe.net.tags.modeallow>クリック→許可</xe.net.tags.modeallow>
+  <xe.net.tags.modedeny>クリック→除外</xe.net.tags.modedeny>
+  <xe.net.tags.clear>クリア</xe.net.tags.clear>
+  <xe.net.tags.clear.tip>許可タグと除外タグをすべて消去します</xe.net.tags.clear.tip>
+  <xe.net.applyshort>決定</xe.net.applyshort>
+  <xe.net.autozone.short>自動分類</xe.net.autozone.short>
+  <xe.net.pickuphint>ヒント：役割を「補給出力」にすると補給枠と不足分自動製造を設定できます</xe.net.pickuphint>
+  <xe.net.drivecells.header>挿入セル使用状況 (%1 / %2 スロット)</xe.net.drivecells.header>
+  <xe.net.drivecells.empty>このドライブに ME ストレージセルが挿入されていません</xe.net.drivecells.empty>
+  <xe.net.cabcontents.header>コンテナ内容 (%1 / %2 枠)</xe.net.cabcontents.header>
+  <xe.net.cabcontents.empty>（コンテナは現在空です）</xe.net.cabcontents.empty>
+  <xe.net.cabcontents.offline>（コンテナ取得不可または未読込）</xe.net.cabcontents.offline>
+  <xe.net.cabcontents.more>... 他 %1 種類のアイテム</xe.net.cabcontents.more>
+  <xe.net.cabcontents.iooverflow>‖color:gui.orange‖[IO オーバーフロー] +%1 スタック: %2‖color:end‖</xe.net.cabcontents.iooverflow>
+  <xe.net.cell.emptyname>空きセルスロット #%1</xe.net.cell.emptyname>
+  <xe.net.priorityshort>優先度</xe.net.priorityshort>
+  <xe.net.radar>レーダー</xe.net.radar>
+  <xe.drive.preset.balanced>バランス</xe.drive.preset.balanced>
+  <xe.net.priorityval>優先 %1</xe.net.priorityval>
+  <xe.net.badge.storage>保管</xe.net.badge.storage>
+  <xe.net.badge.filtered>抽出</xe.net.badge.filtered>
+  <xe.net.badge.buffer>回収</xe.net.badge.buffer>
+  <xe.net.badge.pickup>補給</xe.net.badge.pickup>
+  <xe.net.badge.rw>読/書</xe.net.badge.rw>
+  <xe.net.badge.ro>読専</xe.net.badge.ro>
+  <xe.net.badge.wo>書専</xe.net.badge.wo>
+  <xe.net.cabcontents.nested>中身</xe.net.cabcontents.nested>
+  <xe.net.channel>CH %1</xe.net.channel>
+  <xe.net.filter.all>すべて (%1)</xe.net.filter.all>
+  <xe.net.filter.drives>ドライブ (%1)</xe.net.filter.drives>
+  <xe.net.filter.cabinets>キャビネット (%1)</xe.net.filter.cabinets>
+  <xe.net.search.tip>機器名・区画・タグで絞り込み...</xe.net.search.tip>
+  <xe.net.search.empty>一致するドライブやコンテナがありません</xe.net.search.empty>
+  <xe.net.room.btn>区画</xe.net.room.btn>
+  <xe.net.room.btn.tip>艦内マップを開き、区画をクリックしてコンテナを絞り込みます</xe.net.room.btn.tip>
+  <xe.net.room.clear.tip>区画フィルタを解除し全区画を表示</xe.net.room.clear.tip>
+  <xe.net.room.title>区画でコンテナを絞り込み</xe.net.room.title>
+  <xe.net.room.all>全区画</xe.net.room.all>
+  <xe.net.room.hint>区画をクリックして即座に絞込 · シアン=保管ノードあり · ゴールド=選択中</xe.net.room.hint>
+  <xe.net.room.tipnodes>%1 · 保管ノード %2 個</xe.net.room.tipnodes>
+  <xe.net.room.tipempty>%1 · リンク済コンテナなし</xe.net.room.tipempty>
+  <xe.power.search.tip>機器名・区画名で無線機器を絞り込み...</xe.power.search.tip>
+  <xe.power.room.btn.tip>艦内マップを開き、区画をクリックして無線機器を絞り込みます</xe.power.room.btn.tip>
+  <xe.power.room.title>区画で無線機器を絞り込み</xe.power.room.title>
+  <xe.power.room.hint>区画をクリックして即座に絞込 · シアン=登録機器あり · ゴールド=選択中</xe.power.room.hint>
+  <xe.power.room.tipnodes>%1 · 無線機器 %2 台</xe.power.room.tipnodes>
+  <xe.power.room.tipempty>%1 · 登録済無線機器なし</xe.power.room.tipempty>
+  <xe.vanilladisplay.preview>ライブプレビュー</xe.vanilladisplay.preview>
+  <xe.vanilladisplay.preview.none>アイテムを選択して表示をプレビュー</xe.vanilladisplay.preview.none>
+  <xe.display.faults.min>最小</xe.display.faults.min>
+  <xe.perm.crew.empty>乗艦中のクルーがいません</xe.perm.crew.empty>
+  <xe.net.drawer.expand>ルール編集 ▼</xe.net.drawer.expand>
+  <xe.net.drawer.collapse>ルールを隠す ▲</xe.net.drawer.collapse>
+  <xe.net.drawer.tip>優先度・アクセス権・タグフィルタ設定を展開/折りたたみ</xe.net.drawer.tip>
+  <entityname.xe_auto_medical_assembler>XE 小型医療自動組立機</entityname.xe_auto_medical_assembler>
+  <entitydescription.xe_auto_medical_assembler>医療用ファブリケーターのレシピを処理する XE ターミナル制御の小型ユニット。稼働消費電力はわずか ‖color:gui.green‖150W‖color:end‖ で、‖color:gui.orange‖スキル経験値 0・通常品質固定‖color:end‖ です。</entitydescription.xe_auto_medical_assembler>
+  <entityname.xe_auto_deconstructor>XE 小型自動分解機</entityname.xe_auto_deconstructor>
+  <entitydescription.xe_auto_deconstructor>XE ターミナル制御の小型自動分解ユニット。ネットワーク内のアイテムを分解して素材を戻します。稼働消費電力はわずか ‖color:gui.green‖150W‖color:end‖ で、‖color:gui.orange‖スキル経験値 0‖color:end‖ です。</entitydescription.xe_auto_deconstructor>
+  <xe.machine.medassembler>医療組立機</xe.machine.medassembler>
+  <xe.machine.autodeconstructor>小型分解機</xe.machine.autodeconstructor>
+  <xe.power.coreparams>コア設定</xe.power.coreparams>
+  <xe.power.coreparams.tip>マトリクス予備残量・充電上限・大型ノード再起動遅延を設定します</xe.power.coreparams.tip>
+  <xe.power.coreparams.summary>予備 %1% · 上限 %2% · 遅延 %3s</xe.power.coreparams.summary>
+  <xe.power.coreparams.summary.paused>予備 %1% · 充電停止 · 遅延 %2s</xe.power.coreparams.summary.paused>
+  <xe.power.coresettings.btn>設定</xe.power.coresettings.btn>
+  <xe.power.coresettings.title>コア電力・再起動パラメータ</xe.power.coresettings.title>
+  <xe.power.profile.tip>無線配電プロファイルを切替（通常 / 静音 / 戦闘 / 緊急）</xe.power.profile.tip>
+  <xe.power.tierfilter.tip>優先度ティア別に無線登録機器を絞り込みます</xe.power.tierfilter.tip>
+  <xe.power.bulk.btn>一括操作</xe.power.bulk.btn>
+  <xe.power.bulk.tip>全艦機器の一括登録または全無線リンクの解除を行います</xe.power.bulk.tip>
+  <xe.craft.esttime>約 %1秒</xe.craft.esttime>
+  <xe.craft.basematerials>必要基礎素材の合計（在庫 / 必要数）:</xe.craft.basematerials>
+  <xe.craft.autoeject.hint>出力先の対応ストレージがありません。完成品はターミナル横に自動排出されます。</xe.craft.autoeject.hint>
+  <xe.craft.clearqueue>キュー消去</xe.craft.clearqueue>
+  <xe.craft.clearqueue.tip>待機中・稼働中のすべての自動タスクをキャンセルし、搬入済素材を返却します</xe.craft.clearqueue.tip>
+  <xe.craft.eject>排出</xe.craft.eject>
+  <xe.craft.eject.tip>保管庫空き待ちの完成品をターミナル横へ直接排出します</xe.craft.eject.tip>
+  <xe.craft.badge.prereq>中間</xe.craft.badge.prereq>
+  <xe.craft.remtime>残り %1秒</xe.craft.remtime>
+  <xe.msg.queuecleared>すべての自動タスクを消去しました</xe.msg.queuecleared>
+  <xe.msg.outputejected>待機中の完成品をターミナル横に排出しました</xe.msg.outputejected>
+  <xe.ui.variant.loaded>装填: %1</xe.ui.variant.loaded>
+  <xe.ui.variant.contents>中身: %1</xe.ui.variant.contents>
+  <xe.ui.variant.owner>所有者: %1</xe.ui.variant.owner>
+  <xe.ui.variant.fixture>梱包設備: %1</xe.ui.variant.fixture>
+  <xe.ui.variant.mixed>混合アイテム</xe.ui.variant.mixed>
+  <xe.ui.variant.shifthint>[Shift] 長押しで装填詳細を表示</xe.ui.variant.shifthint>
+  <xe.ui.variant.shifthint.contents>[Shift] 長押しで中身をすべて表示</xe.ui.variant.shifthint.contents>
+  <xe.ui.variant.detailheader.loaded>装填内容</xe.ui.variant.detailheader.loaded>
+  <xe.ui.variant.detailheader.contents>コンテナ内容</xe.ui.variant.detailheader.contents>
+  <xe.ui.variant.moretypes>... 他 +%1 種</xe.ui.variant.moretypes>
+</infotexts>

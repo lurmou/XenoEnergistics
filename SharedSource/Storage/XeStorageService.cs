@@ -510,10 +510,73 @@ namespace XenoEnergistics.Storage
             return _gridInventoryVersions.TryGetValue(gridId, out int ver) ? ver : 1;
         }
 
+        public int VirtualStorageEpoch { get; private set; }
+
         private void BumpGridInventoryVersion(ushort gridId)
         {
+            VirtualStorageEpoch++;
             if (gridId == 0) { return; }
             _gridInventoryVersions[gridId] = GetGridInventoryVersion(gridId) + 1;
+        }
+
+        public int CountPlayerSubVirtualStock(Identifier itemIdentifier)
+        {
+            if (itemIdentifier.IsEmpty) { return 0; }
+            EnsureNetworkBound();
+            EnterMountsScope();
+            try
+            {
+                int total = 0;
+                foreach (var cellMc in _mountedCells.Values)
+                {
+                    if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
+                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                    total += cellMc.Cell.Store.CountTotalItemsForIdentifier(itemIdentifier);
+                }
+                return total;
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+        }
+
+        public int TryConsumeVirtualForMission(Identifier itemIdentifier, int requestedCount)
+        {
+            if (itemIdentifier.IsEmpty || requestedCount <= 0) { return 0; }
+            EnsureNetworkBound();
+            EnterMountsScope();
+            try
+            {
+                int remaining = requestedCount;
+                var modifiedCells = new List<MountedCell>();
+                foreach (var cellMc in _mountedCells.Values)
+                {
+                    if (remaining <= 0) { break; }
+                    if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
+                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+
+                    int took = cellMc.Cell.Store.TryConsumeForMission(itemIdentifier, remaining);
+                    if (took > 0)
+                    {
+                        remaining -= took;
+                        modifiedCells.Add(cellMc);
+                    }
+                }
+
+                for (int i = 0; i < modifiedCells.Count; i++)
+                {
+                    var cellMc = modifiedCells[i];
+                    MarkCellDirtyForSync(cellMc);
+                    cellMc.Cell.SyncPayloadFromStore(force: true);
+                }
+
+                return requestedCount - remaining;
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
         }
 
         private void MarkCellDirtyForSync(MountedCell mc)
@@ -998,6 +1061,7 @@ namespace XenoEnergistics.Storage
                                 if (isDivingSuit || IsDivingSuitItem(restored))
                                 {
                                     DropItemAtActorFeet(restored, actor);
+                                    XeMissionBridge.NotifyVirtualItemExtractedToWorld(restored, actor.Submarine, actor);
                                     dirtyCells.Add(cellMc);
                                     moved++;
                                     droppedAnyToFloor = true;
@@ -1010,6 +1074,7 @@ namespace XenoEnergistics.Storage
                                     if (!AllowsAnySlot(restored))
                                     {
                                         DropItemAtActorFeet(restored, actor);
+                                        XeMissionBridge.NotifyVirtualItemExtractedToWorld(restored, actor.Submarine, actor);
                                         dirtyCells.Add(cellMc);
                                         moved++;
                                         droppedAnyToFloor = true;
@@ -1024,6 +1089,7 @@ namespace XenoEnergistics.Storage
                                     break;
                                 }
 
+                                XeMissionBridge.NotifyVirtualItemExtractedToWorld(restored, actor.Submarine, actor);
                                 dirtyCells.Add(cellMc);
                                 queuedVirtualSpawns++;
                                 moved++;
@@ -1083,6 +1149,7 @@ namespace XenoEnergistics.Storage
                                             {
                                                 spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * (actualPct / 100f), 0f, spawned.MaxCondition);
                                             }
+                                            XeMissionBridge.NotifyVirtualItemExtractedToWorld(spawned, actor.Submarine, actor);
                                         });
                                     stopActorFull = true;
                                     break;
@@ -1106,6 +1173,7 @@ namespace XenoEnergistics.Storage
                                         {
                                             spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * (actualPct / 100f), 0f, spawned.MaxCondition);
                                         }
+                                        XeMissionBridge.NotifyVirtualItemExtractedToWorld(spawned, actor.Submarine, actor);
                                     },
                                     spawnIfInventoryFull: true);
 
@@ -2194,6 +2262,7 @@ namespace XenoEnergistics.Storage
                             // Place inside actor inventory when possible so AIObjectiveGetItem completes cleanly;
                             // otherwise leave spawned on floor at actor.WorldPosition for TakeItem swap/equip.
                             TryPutIntoCharacterInventory(actor, restored);
+                            XeMissionBridge.NotifyVirtualItemExtractedToWorld(restored, actor.Submarine, actor);
 
                             MarkCellDirtyForSync(mc);
                             FlushDirtyContainers();
@@ -2232,6 +2301,7 @@ namespace XenoEnergistics.Storage
                                     {
                                         spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * (capturedPct / 100f), 0f, spawned.MaxCondition);
                                     }
+                                    XeMissionBridge.NotifyVirtualItemExtractedToWorld(spawned, actor.Submarine, actor);
                                     onSpawned(spawned);
                                 },
                                 spawnIfInventoryFull: true);
@@ -2627,6 +2697,7 @@ namespace XenoEnergistics.Storage
             _driveToGrid.Clear();
             _driveToCells.Clear();
             _mountedCells.Clear();
+            VirtualStorageEpoch++;
             _pendingVirtualRemoveIds.Clear();
             _pendingUnmountContainerIds.Clear();
             _pendingUnmountCellIds.Clear();
@@ -3451,6 +3522,7 @@ namespace XenoEnergistics.Storage
                                                     {
                                                         spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * (actualPct / 100f), 0f, spawned.MaxCondition);
                                                     }
+                                                    XeMissionBridge.NotifyVirtualItemExtractedToWorld(spawned, destInv.Owner?.Submarine, null);
                                                 },
                                                 spawnIfInventoryFull: false);
                                         }
@@ -4063,6 +4135,13 @@ namespace XenoEnergistics.Storage
                 }
             }
 
+            if (XeMissionBridge.HasActiveMineralMissions)
+            {
+                var missionSubItems = new List<Item>();
+                XeVaultSerializer.CollectSubItemsPostOrder(item, missionSubItems);
+                XeMissionBridge.NotifyItemTreeDepositedToVirtualCell(cellMc.Item.Submarine, item, missionSubItems);
+            }
+
             MarkCellDirtyForSync(cellMc);
             RemoveItemTree(item);
             return true;
@@ -4113,6 +4192,7 @@ namespace XenoEnergistics.Storage
         public static bool CanStoreInVirtualCell(Item? item)
         {
             if (item == null || item.Removed) { return false; }
+            if (XeMissionBridge.IsProtectedMissionItem(item)) { return false; }
             if (item.GetComponent<XeStorageCellComponent>() != null ||
                 item.GetComponent<XeEnergyCellComponent>() != null ||
                 item.HasTag(CellTag)) { return false; }
@@ -4151,6 +4231,7 @@ namespace XenoEnergistics.Storage
         public static bool IsSafeForMachineConsumption(Item? item)
         {
             if (item == null || item.Removed || item.IsInRemoveQueue) { return false; }
+            if (XeMissionBridge.IsProtectedMissionItem(item)) { return false; }
             if (item.OrderedToBeIgnored || item.HasTag(Tags.IgnoredByAI))
             {
                 return false;
@@ -5641,6 +5722,7 @@ namespace XenoEnergistics.Storage
                 int simulatedFreeSlots = CountEmptySlots(targetInventory);
                 var simulatedStackSpace = new Dictionary<(Identifier Id, int Quality, int Cond10), int>();
                 var chosenPicks = new List<(ExtractSource Source, XeItemKey VirtualKey)>();
+                var consumedMissionIds = XeMissionBridge.HasActiveMineralMissions ? new HashSet<Identifier>() : null;
                 var matchedCellKeys = new List<XeItemKey>();
                 var linkedCabinets = _gridLinkedCabinets(gridId);
                 var gridDrives = _gridDrives(gridId);
@@ -5950,6 +6032,8 @@ namespace XenoEnergistics.Storage
                                 continue;
                             }
 
+                            consumedMissionIds?.Add(pick.VirtualKey.Identifier);
+
                             dirtyCells.Add(cellMc);
                             pendingVirtualSpawns++;
 
@@ -5981,6 +6065,11 @@ namespace XenoEnergistics.Storage
                 foreach (var dirtyCell in dirtyCells)
                 {
                     MarkCellDirtyForSync(dirtyCell);
+                }
+
+                if (consumedMissionIds != null && consumedMissionIds.Count > 0)
+                {
+                    XeMissionBridge.NotifyVirtualItemsConsumedByMachine(consumedMissionIds);
                 }
 
                 if (immediateMoved + pendingVirtualSpawns <= 0)
@@ -6893,6 +6982,7 @@ namespace XenoEnergistics.Storage
                                     return XeCommandResult.Fail(XeResultCode.ContainerFull, "xe.result.containerfull");
                                 }
                             }
+                            XeMissionBridge.NotifyVirtualItemExtractedToWorld(restored, actor.Submarine, actor);
                             cellComp.MarkPayloadDirty();
                             cellComp.SyncPayloadFromStore(force: true);
                             _dirtyPayloadCells.Add(cellComp);
@@ -6934,6 +7024,7 @@ namespace XenoEnergistics.Storage
                                     {
                                         spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * (actualPct / 100f), 0f, spawned.MaxCondition);
                                     }
+                                    XeMissionBridge.NotifyVirtualItemExtractedToWorld(spawned, actor.Submarine, actor);
                                 },
                                 spawnIfInventoryFull: true);
                             return XeCommandResult.Ok(1, "xe.msg.coldstartextracted");

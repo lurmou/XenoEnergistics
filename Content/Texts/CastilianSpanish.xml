@@ -1,0 +1,799 @@
+<?xml version="1.0" encoding="utf-8"?>
+<infotexts language="Castilian Spanish" nowhitespace="false" translatedname="Castellano">
+  <entityname.xe_terminal>Terminal anfitrión logístico XE</entityname.xe_terminal>
+  <entitydescription.xe_terminal>Centro integral de logística y energía: bahía integrada de 6 celdas, ranura de chip núcleo, ranuras de tarjetas de expansión y SAI para almacenamiento, fabricación automática y energía inalámbrica. ‖color:gui.orange‖Conecta un único cable desde su puerto power a una caja de conexiones principal (máx. 1 cable — no es caja de conexiones) para carga bidireccional, distribución inalámbrica y respaldo en apagones; gestiona todas las políticas en la pestaña Energía y núcleo‖color:end‖.</entitydescription.xe_terminal>
+
+  <entityname.xe_linker>Enlazador XE</entityname.xe_linker>
+  <entitydescription.xe_linker>Herramienta portátil de configuración: selecciona el Terminal anfitrión para enlazar armarios, ensambladores/fabricadores/desconstructores sin cables, consumidores inalámbricos, respaldo energético o ‖color:gui.blue‖pantallas de texto originales‖color:end‖.</entitydescription.xe_linker>
+
+  <uilabel.xehostbay>Bahía anfitrión</uilabel.xehostbay>
+
+  <connection.xedata>Datos XE</connection.xedata>
+  <connection.xedatain>Entrada datos XE</connection.xedatain>
+  <connection.xedataout>Salida datos XE</connection.xedataout>
+
+  <xe.status.online>En línea</xe.status.online>
+  <xe.status.offline>Sin conexión</xe.status.offline>
+  <xe.status.nopower>Sin energía</xe.status.nopower>
+  <xe.status.nobandwidth>Sin ancho de banda</xe.status.nobandwidth>
+
+  <xe.ui.search>Buscar objetos...</xe.ui.search>
+  <xe.ui.cabinets>Armarios</xe.ui.cabinets>
+  <xe.ui.slots>Ranuras</xe.ui.slots>
+  <xe.ui.bandwidth>Canales</xe.ui.bandwidth>
+  <xe.ui.filter.all>Todo</xe.ui.filter.all>
+  <xe.ui.filter.usable>Útil</xe.ui.filter.usable>
+  <xe.ui.filter.degraded>Dañado</xe.ui.filter.degraded>
+  <xe.ui.sort.count>Orden: Cant.</xe.ui.sort.count>
+  <xe.ui.sort.name>Orden: Nombre</xe.ui.sort.name>
+  <xe.ui.depositheld>Depositar en mano</xe.ui.depositheld>
+  <xe.ui.quickdeposit>Depósito rápido</xe.ui.quickdeposit>
+  <xe.ui.usable>Útil</xe.ui.usable>
+  <xe.ui.degraded>Deteriorado</xe.ui.degraded>
+
+  <xe.bus.title>Regla de enrutado de armario</xe.bus.title>
+  <xe.bus.priority>Prioridad (Alta)</xe.bus.priority>
+  <xe.bus.role>Rol del armario</xe.bus.role>
+  <xe.bus.role.storage>Almacén</xe.bus.role.storage>
+  <xe.bus.role.bufferin>Auto-orden</xe.bus.role.bufferin>
+  <xe.bus.role.pickupout>Reposición</xe.bus.role.pickupout>
+  <xe.bus.access>Modo de acceso</xe.bus.access>
+  <xe.bus.access.rw>Lectura/Escritura</xe.bus.access.rw>
+  <xe.bus.access.ro>Solo lectura</xe.bus.access.ro>
+  <xe.bus.access.wo>Solo escritura</xe.bus.access.wo>
+  <xe.bus.autozone>Auto-zona</xe.bus.autozone>
+  <xe.bus.allowtags>Etiquetas perm.</xe.bus.allowtags>
+  <xe.bus.denytags>Etiquetas excl.</xe.bus.denytags>
+  <xe.bus.apply>Aplicar</xe.bus.apply>
+  <xe.bus.linkedcabinets>Armarios enlazados</xe.bus.linkedcabinets>
+
+  <xe.linker.selectbus>Haz clic en un Terminal anfitrión XE para seleccionarlo y luego en un armario o dispositivo para enlazar o desenlazar.</xe.linker.selectbus>
+
+  <xe.msg.extracted>Se extrajeron %1 objeto(s)</xe.msg.extracted>
+  <xe.msg.deposited>Se depositaron %1 objeto(s)</xe.msg.deposited>
+  <xe.msg.busupdated>Regla de armario actualizada</xe.msg.busupdated>
+  <xe.msg.autozoned>Etiquetas de filtro generadas automáticamente</xe.msg.autozoned>
+  <xe.msg.linked>Armario enlazado al Terminal anfitrión</xe.msg.linked>
+  <xe.msg.unlinked>Armario desenlazado del Terminal anfitrión</xe.msg.unlinked>
+
+  <xe.result.unauthorized>Sin autorización o equipo distinto</xe.result.unauthorized>
+  <xe.result.outofrange>Objetivo fuera de alcance</xe.result.outofrange>
+  <xe.result.networkoffline>Red logística sin conexión</xe.result.networkoffline>
+  <xe.result.nopower>El dispositivo no tiene energía</xe.result.nopower>
+  <xe.result.nobandwidth>Ancho de banda de red excedido</xe.result.nobandwidth>
+  <xe.result.containerfull>El contenedor de destino está lleno</xe.result.containerfull>
+  <xe.result.itemnotfound>Objeto no encontrado en la red</xe.result.itemnotfound>
+  <xe.result.nomatchingbus>No hay bus de almacenamiento compatible</xe.result.nomatchingbus>
+  <xe.result.accessdenied>Acceso denegado al contenedor asegurado</xe.result.accessdenied>
+  <xe.result.invalidtarget>Objetivo no válido</xe.result.invalidtarget>
+  <xe.result.characterincapacitated>El personaje no puede actuar</xe.result.characterincapacitated>
+
+  <xe.linkfail.invalidentity>Objetivo de enlace no válido</xe.linkfail.invalidentity>
+  <xe.linkfail.notsameteam>No se puede enlazar entre equipos</xe.linkfail.notsameteam>
+  <xe.linkfail.outpostprotected>No se puede enlazar a un puesto ajeno</xe.linkfail.outpostprotected>
+  <xe.linkfail.outofrange>El objetivo supera la distancia máxima</xe.linkfail.outofrange>
+  <xe.linkfail.maxtargetsreached>Límite de objetivos del bus alcanzado</xe.linkfail.maxtargetsreached>
+  <xe.linkfail.noitemcontainer>El objetivo no tiene contenedor de objetos</xe.linkfail.noitemcontainer>
+  <xe.linkfail.alreadylinked>Ya está enlazado</xe.linkfail.alreadylinked>
+  <xe.linkfail.notlinked>No está enlazado</xe.linkfail.notlinked>
+
+  <xe.setting.debugmode>Modo depuración XE (Sin límites)</xe.setting.debugmode>
+  <xe.setting.debugmode.tooltip>Omite comprobaciones de energía, estado, controlador, cables, canales, distancia, equipo y cerraduras; monta automáticamente los contenedores del submarino.</xe.setting.debugmode.tooltip>
+  <xe.status.debug>DEBUG</xe.status.debug>
+  <xe.ui.unlimited>INF</xe.ui.unlimited>
+  <xe.ui.bus.nolinks>Ninguno</xe.ui.bus.nolinks>
+  <xe.ui.linker.alreadylinked>Enlazado (Clic para desenlazar)</xe.ui.linker.alreadylinked>
+  <xe.ui.linker.canlink>Clic para enlazar</xe.ui.linker.canlink>
+
+  <xe.tab.storage>Almacén</xe.tab.storage>
+  <xe.tab.network>Unidades y armarios</xe.tab.network>
+  <xe.tab.powercore>Energía y núcleo</xe.tab.powercore>
+  <xe.ui.view.grid>Cuadrícula</xe.ui.view.grid>
+  <xe.ui.view.list>Lista</xe.ui.view.list>
+  <xe.ui.dropdeposit>Soltar para depositar (x%1)</xe.ui.dropdeposit>
+  <xe.ui.gridhint>BI: x1/Fab  Shift+BI: Pila  Alt+BI: Fab  Alt+BD: Ubicar  Shift+BD/P: Fijar  Ctrl+BD/L: Bloq. IA  Shift+Rueda: x1</xe.ui.gridhint>
+  <xe.ui.locate>Ubicar</xe.ui.locate>
+  <xe.ui.refresh>Actualizar</xe.ui.refresh>
+  <xe.ui.virtualcabs>Armarios del submarino automontados</xe.ui.virtualcabs>
+  <xe.ui.nobuses>No hay armarios enlazados (usa el Enlazador XE o las celdas del anfitrión)</xe.ui.nobuses>
+  <xe.ui.selectbusprompt>Selecciona a la izquierda una bahía, módulo o armario enlazado</xe.ui.selectbusprompt>
+  <xe.ui.roomunknown>Sala desconocida</xe.ui.roomunknown>
+  <xe.msg.located>Resaltado(s) %1 armario(s) en el HUD</xe.msg.located>
+  <xe.msg.locatenotfound>No se encontró ningún armario con este objeto</xe.msg.locatenotfound>
+
+  <entityname.xe_drive>Unidad ME XE</entityname.xe_drive>
+  <entitydescription.xe_drive>Bastidor mural de ‖color:gui.yellow‖10 bahías‖color:end‖ para celdas de almacenamiento y discos de energía alienígena, con ‖color:gui.green‖preajustes de prioridad unidad/armario‖color:end‖.</entitydescription.xe_drive>
+  <entityname.xe_cell_1k>Celda de almacenamiento XE 1k</entityname.xe_cell_1k>
+  <entitydescription.xe_cell_1k>Celda digital portátil (‖color:gui.yellow‖1.024 bytes‖color:end‖ / hasta ‖color:gui.yellow‖63 tipos‖color:end‖, 8 bytes por tipo).</entitydescription.xe_cell_1k>
+  <entityname.xe_cell_4k>Celda de almacenamiento XE 4k</entityname.xe_cell_4k>
+  <entitydescription.xe_cell_4k>Celda digital portátil (‖color:gui.yellow‖4.096 bytes‖color:end‖ / hasta ‖color:gui.yellow‖63 tipos‖color:end‖, 32 bytes por tipo).</entitydescription.xe_cell_4k>
+  <entityname.xe_cell_16k>Celda de almacenamiento XE 16k</entityname.xe_cell_16k>
+  <entitydescription.xe_cell_16k>Celda digital portátil (‖color:gui.yellow‖16.384 bytes‖color:end‖ / hasta ‖color:gui.yellow‖63 tipos‖color:end‖, 128 bytes por tipo).</entitydescription.xe_cell_16k>
+  <entityname.xe_cell_64k>Celda de almacenamiento XE 64k</entityname.xe_cell_64k>
+  <entitydescription.xe_cell_64k>Celda digital portátil (‖color:gui.yellow‖65.536 bytes‖color:end‖ / hasta ‖color:gui.yellow‖63 tipos‖color:end‖, 512 bytes por tipo).</entitydescription.xe_cell_64k>
+
+  <xe.ui.cells>Celdas</xe.ui.cells>
+  <xe.ui.bytes>Bytes</xe.ui.bytes>
+  <xe.ui.types>Tipos</xe.ui.types>
+  <xe.ui.drive.empty>Sin celdas de almacenamiento insertadas</xe.ui.drive.empty>
+  <xe.ui.drive.cellsheader>Celdas insertadas (%1/10)</xe.ui.drive.cellsheader>
+  <xe.msg.driveupdated>Configuración de unidad ME actualizada</xe.msg.driveupdated>
+  <xe.result.cellcannotstoreitem>Las celdas virtuales no almacenan contenedores con contenido ni objetos restringidos</xe.result.cellcannotstoreitem>
+
+  <entityname.xe_auto_assembler>Autoensamblador compacto XE</entityname.xe_auto_assembler>
+  <entitydescription.xe_auto_assembler>Unidad compacta de fabricación automática controlada por terminales XE. Consume solo ‖color:gui.green‖150W‖color:end‖ activa, otorga ‖color:gui.orange‖0 EXP y calidad normal fija‖color:end‖.</entitydescription.xe_auto_assembler>
+
+  <xe.tab.crafting>Fabricación</xe.tab.crafting>
+  <xe.craft.mode.craft>Fabricar</xe.craft.mode.craft>
+  <xe.craft.mode.deconstruct>Desconstruir</xe.craft.mode.deconstruct>
+  <xe.craft.craftableonly>Fabricables</xe.craft.craftableonly>
+  <xe.craft.badge.ready>Listo</xe.craft.badge.ready>
+  <xe.craft.badge.subcraft>Sub-fab</xe.craft.badge.subcraft>
+  <xe.craft.badge.missing>Falta</xe.craft.badge.missing>
+  <xe.craft.selecthint>Selecciona una receta u objeto a la izquierda para revisar y encolar</xe.craft.selecthint>
+  <xe.craft.qualitynote>Fabricación automática: 0 EXP de habilidad | Calidad normal fija</xe.craft.qualitynote>
+  <xe.craft.ingredients>Ingredientes requeridos (Stock / Necesario):</xe.craft.ingredients>
+  <xe.craft.substeps>Pasos de subfabricación automática:</xe.craft.substeps>
+  <xe.craft.missing>Materiales base faltantes:</xe.craft.missing>
+  <xe.craft.outputs>Resultados de desconstrucción:</xe.craft.outputs>
+  <xe.craft.queuecraft>Fabricar</xe.craft.queuecraft>
+  <xe.craft.queuedeconstruct>Desconstruir</xe.craft.queuedeconstruct>
+  <xe.craft.max>Máx</xe.craft.max>
+  <xe.craft.machinesheader>Máquinas en línea (%1)</xe.craft.machinesheader>
+  <xe.craft.queueheader>Progreso (%1)</xe.craft.queueheader>
+  <xe.craft.nojobs>Sin tareas de automatización activas</xe.craft.nojobs>
+  <xe.craft.nomachines>No hay ensambladores, fabricadores ni desconstructores en línea</xe.craft.nomachines>
+  <xe.craft.cancel>Cancelar</xe.craft.cancel>
+
+  <xe.machine.assembler>Ensamblador</xe.machine.assembler>
+  <xe.machine.fabricator>Fabricador</xe.machine.fabricator>
+  <xe.machine.deconstructor>Desconstructor</xe.machine.deconstructor>
+  <xe.machine.idle>Inactivo</xe.machine.idle>
+  <xe.machine.busy>Activo</xe.machine.busy>
+  <xe.machine.nopower>Sin energía</xe.machine.nopower>
+
+  <xe.job.queued>En cola</xe.job.queued>
+  <xe.job.staging>Preparando</xe.job.staging>
+  <xe.job.running>Procesando</xe.job.running>
+  <xe.job.collecting>Guardando</xe.job.collecting>
+  <xe.job.waitingstorage>Almacén lleno</xe.job.waitingstorage>
+  <xe.job.waitingpower>Sin energía</xe.job.waitingpower>
+  <xe.job.machineoccupied>Máquina ocupada</xe.job.machineoccupied>
+
+  <xe.result.nocompatiblemachine>No hay ninguna máquina compatible en línea en esta red</xe.result.nocompatiblemachine>
+  <xe.result.missingingredients>Faltan materiales requeridos en el almacenamiento de la red</xe.result.missingingredients>
+  <xe.result.queuefull>La cola de automatización de la red está llena</xe.result.queuefull>
+  <xe.result.recipelocked>Ningún tripulante ha desbloqueado esta receta</xe.result.recipelocked>
+  <xe.result.notdeconstructable>Este objeto no se puede desconstruir</xe.result.notdeconstructable>
+  <xe.msg.craftqueued>Fabricación encolada (%1)</xe.msg.craftqueued>
+  <xe.msg.deconstructqueued>Desconstrucción encolada (%1)</xe.msg.deconstructqueued>
+  <xe.msg.jobcancelled>Tarea de automatización cancelada</xe.msg.jobcancelled>
+
+  <entityname.xe_core_module_2>Chip núcleo XE Mk.II</entityname.xe_core_module_2>
+  <entitydescription.xe_core_module_2>Mejora de núcleo del anfitrión: amplía el ancho de banda a ‖color:gui.yellow‖32 canales‖color:end‖ y la energía inalámbrica a ‖color:gui.yellow‖8 kW‖color:end‖.</entitydescription.xe_core_module_2>
+  <entityname.xe_core_module_3>Chip núcleo XE Mk.III</entityname.xe_core_module_3>
+  <entitydescription.xe_core_module_3>Mejora de núcleo del anfitrión: amplía el ancho de banda a ‖color:gui.yellow‖64 canales‖color:end‖ y la energía inalámbrica a ‖color:gui.yellow‖18 kW‖color:end‖.</entitydescription.xe_core_module_3>
+  <entityname.xe_module_wireless_power>Tarjeta de energía inalámbrica XE</entityname.xe_module_wireless_power>
+  <entitydescription.xe_module_wireless_power>Tarjeta de expansión del anfitrión: desbloquea la distribución inalámbrica y el corte por prioridad para dispositivos del submarino.</entitydescription.xe_module_wireless_power>
+  <entityname.xe_module_wireless_ap>Tarjeta de acceso inalámbrico XE</entityname.xe_module_wireless_ap>
+  <entitydescription.xe_module_wireless_ap>Tarjeta de expansión del anfitrión: concede acceso al terminal portátil en un radio de ‖color:gui.yellow‖2.500 px‖color:end‖.</entitydescription.xe_module_wireless_ap>
+  <entityname.xe_module_wireless_bridge>Tarjeta puente inalámbrico XE</entityname.xe_module_wireless_bridge>
+  <entitydescription.xe_module_wireless_bridge>Tarjeta de expansión del anfitrión: une redes XE del mismo canal (‖color:gui.yellow‖1–99‖color:end‖) en submarinos aliados/acoplados.</entitydescription.xe_module_wireless_bridge>
+  <entityname.xe_wireless_terminal>Terminal inalámbrico portátil XE</entityname.xe_wireless_terminal>
+  <entitydescription.xe_wireless_terminal>Terminal logístico portátil para acceso instantáneo dentro del alcance de la Tarjeta de acceso. Pulsa ‖color:gui.blue‖[V]‖color:end‖ para abrir.</entitydescription.xe_wireless_terminal>
+
+  <xe.status.outofrange>Sin señal</xe.status.outofrange>
+  <xe.status.wireless>Inalámbrico</xe.status.wireless>
+  <xe.result.outofwirelessrange>Fuera de alcance o sin Tarjeta de acceso inalámbrico</xe.result.outofwirelessrange>
+  <xe.result.permissiondenied>Falta la etiqueta de permiso de tarjeta de ID</xe.result.permissiondenied>
+  <xe.msg.controllerupdated>Permisos del anfitrión actualizados</xe.msg.controllerupdated>
+
+  <xe.ui.controller.admintags>Etiquetas ID Admin</xe.ui.controller.admintags>
+  <xe.ui.controller.crafttags>Etiquetas ID Fab.</xe.ui.controller.crafttags>
+  <xe.ui.controller.storagetags>Etiquetas ID Almac.</xe.ui.controller.storagetags>
+  <xe.msg.ailocked>Bloqueo IA activo: ignorado por bots y autofabricación</xe.msg.ailocked>
+  <xe.msg.aiunlocked>Bloqueo IA retirado</xe.msg.aiunlocked>
+  <xe.ui.ailocked.tip>Bloqueado para IA (ignorado por bots y autodesconstrucción)</xe.ui.ailocked.tip>
+  <xe.ui.controller.wirelessheader>Módulos inalámbricos (%1)</xe.ui.controller.wirelessheader>
+  <xe.ui.controller.nowireless>Sin tarjetas inalámbricas en el anfitrión</xe.ui.controller.nowireless>
+
+  <xe.job.waitingmaterials>Esperando materiales</xe.job.waitingmaterials>
+  <xe.result.itemnotempty>El objeto tiene contenido interno y no puede consumirse ni desconstruirse</xe.result.itemnotempty>
+  <xe.craft.badge.nomachine>Sin máq.</xe.craft.badge.nomachine>
+  <xe.msg.bridgeupdated>Canal del puente inalámbrico actualizado</xe.msg.bridgeupdated>
+  <xe.ui.crafthint>Elige una receta u objeto a la izquierda; filtra máquinas y sigue el progreso abajo a la derecha</xe.ui.crafthint>
+  <xe.ui.networkhint>Selecciona una unidad, armario enlazado o módulo inalámbrico a la izquierda para configurar o ubicar</xe.ui.networkhint>
+  <xe.ui.powercorehint>Consejos de matriz de energía e inalámbrico:\n· Un solo cable del puerto power del anfitrión a una caja de conexiones principal gestiona carga, energía inalámbrica y respaldo en apagones (el terminal no es caja de conexiones)\n· Controla todos los modos (Solo XE / Recorte pico / Respaldo total, pausa y límite de carga) en Energía y núcleo\n· Inserta una Tarjeta de energía inalámbrica y cablea power a la red antes de registrar dispositivos</xe.ui.powercorehint>
+
+  <xe.craft.mode.autorules>Auto-reglas</xe.craft.mode.autorules>
+  <xe.craft.autorefillglobal.tip>Sin reglas individuales: recarga automáticamente CUALQUIER tanque, barra de combustible o caja de munición al 0% con receta de recarga (incluidos mods); tanques de O2 y baterías rotan en cargadores activos.</xe.craft.autorefillglobal.tip>
+  <xe.msg.autorefillon>Recarga automática global al 0% activada</xe.msg.autorefillon>
+  <xe.msg.autorefilloff>Recarga automática global al 0% desactivada</xe.msg.autorefilloff>
+  <xe.craft.autorule.addcraft>+Auto-Stock</xe.craft.autorule.addcraft>
+  <xe.craft.autorule.adddecon>+Auto-Descon</xe.craft.autorule.adddecon>
+  <xe.craft.autorule.save>Guardar meta</xe.craft.autorule.save>
+  <xe.craft.autorule.toggle>Act./Desact.</xe.craft.autorule.toggle>
+  <xe.craft.autorule.enable>Activar regla</xe.craft.autorule.enable>
+  <xe.craft.autorule.disable>Desactivar regla</xe.craft.autorule.disable>
+  <xe.craft.autorule.delete>Eliminar</xe.craft.autorule.delete>
+  <xe.craft.autorule.empty>Sin reglas personalizadas. La recarga global superior gestiona el 0%; elige una receta u objeto para añadir +Auto-Stock o +Auto-Descon.</xe.craft.autorule.empty>
+  <xe.craft.autorule.title>Resumen de automantenimiento</xe.craft.autorule.title>
+  <xe.craft.autorule.status>Estado</xe.craft.autorule.status>
+  <xe.craft.autorule.stockline>Útil / Meta / En curso</xe.craft.autorule.stockline>
+  <xe.craft.autorule.refillline>Vacíos 0% / Recargando</xe.craft.autorule.refillline>
+  <xe.craft.autorule.deconline>Stock / Guardar / En descon.</xe.craft.autorule.deconline>
+  <xe.craft.autorule.status.satisfied>OK</xe.craft.autorule.status.satisfied>
+  <xe.craft.autorule.status.active>Activa</xe.craft.autorule.status.active>
+  <xe.craft.autorule.status.missing>Falta mat.</xe.craft.autorule.status.missing>
+  <xe.craft.autorule.status.nomachine>Sin máq.</xe.craft.autorule.status.nomachine>
+  <xe.craft.autorule.status.conflict>Conflicto</xe.craft.autorule.status.conflict>
+  <xe.craft.autorule.status.disabled>Inactiva</xe.craft.autorule.status.disabled>
+  <xe.craft.deficitheader>Déficit de compra en puesto:</xe.craft.deficitheader>
+  <xe.craft.nodeficit>Todas las reglas activas tienen suficientes materiales base</xe.craft.nodeficit>
+  <xe.craft.percycle>x%1/ciclo</xe.craft.percycle>
+  <xe.msg.autorulesaved>Reglas de automatización guardadas</xe.msg.autorulesaved>
+  <xe.result.ruleconflict>No se puede activar Auto-Stock y Auto-Desconstrucción a la vez para el mismo objeto</xe.result.ruleconflict>
+  <xe.result.rulelimitreached>Límite de auto-reglas de red alcanzado (máx. 32)</xe.result.rulelimitreached>
+
+  <xe.bus.stockquota>Cuota de stock</xe.bus.stockquota>
+  <xe.bus.evictempty>Sacar 0%</xe.bus.evictempty>
+
+  <xe.emitter.mode.below>&lt; Umbral (1/0)</xe.emitter.mode.below>
+  <xe.emitter.mode.above>&gt;= Umbral (1/0)</xe.emitter.mode.above>
+  <xe.emitter.mode.exact>Cant. exacta</xe.emitter.mode.exact>
+  <xe.emitter.usableonly>Solo útiles</xe.emitter.usableonly>
+
+  <xe.bus.autocraftmissing.tip>Autofabricar faltantes: encola automáticamente la fabricación cuando falten objetos de la Cuota de stock en la red.</xe.bus.autocraftmissing.tip>
+  <xe.ui.content.all>Todo+Fab</xe.ui.content.all>
+  <xe.ui.content.stored>Guardado</xe.ui.content.stored>
+  <xe.ui.content.craftable>Fabricable</xe.ui.content.craftable>
+  <xe.ui.badge.craft>Fab</xe.ui.badge.craft>
+  <xe.ui.shiftlocked>ORDEN FIJADO</xe.ui.shiftlocked>
+  <xe.ui.searchtip>Búsqueda avanzada: espacio=Y | |=O | #etiqueta | $descripción | *id | BD borra</xe.ui.searchtip>
+  <xe.craft.qtytip>Admite fórmulas (ej. 4*6) y =N (completar hasta N en total); Intro para encolar</xe.craft.qtytip>
+
+  <xe.linker.selectpowerhub>Haz clic en el Terminal anfitrión y luego en un armario, consumidor o supercondensador para enlazar</xe.linker.selectpowerhub>
+  <xe.msg.powerhubselected>Terminal anfitrión seleccionado; BI en armario o consumidor para enlazar/desenlazar</xe.msg.powerhubselected>
+  <xe.ui.linker.cancouple>Clic para acoplar energía</xe.ui.linker.cancouple>
+  <xe.ui.linker.alreadycoupled>Acoplado (Clic para desacoplar)</xe.ui.linker.alreadycoupled>
+  <xe.msg.needwirelesspowercard>Inserta una Tarjeta de energía inalámbrica en el anfitrión para registrar consumidores</xe.msg.needwirelesspowercard>
+  <xe.msg.needpowerinwire>Conecta primero el puerto power del anfitrión a una caja de conexiones principal</xe.msg.needpowerinwire>
+  <xe.net.unlinkcabinet>Desenlazar armario</xe.net.unlinkcabinet>
+  <xe.net.hostbay>Bahía integrada</xe.net.hostbay>
+  <xe.power.tier>Núcleo Mk.%1</xe.power.tier>
+  <xe.power.modules.power>Tarj. Energía</xe.power.modules.power>
+  <xe.power.modules.ap>Tarj. Acceso</xe.power.modules.ap>
+  <xe.power.modules.bridge>Tarj. Puente</xe.power.modules.bridge>
+  <xe.power.modules.powermissing>Sin Tarj. Energía (Solo XE)</xe.power.modules.powermissing>
+  <xe.ui.linker.canlinkhost>Clic para enlazar al anfitrión</xe.ui.linker.canlinkhost>
+
+  <xe.ui.sort>Auto-ordenar</xe.ui.sort>
+  <xe.ui.sort.tip>Ordena objetos mal colocados en los armarios según etiquetas y categorías originales</xe.ui.sort.tip>
+  <xe.ui.importtodrives>Importar -&gt; ME</xe.ui.importtodrives>
+  <xe.ui.importtodrives.tip>Importa en lote objetos válidos de armarios normales a unidades ME (omite taquillas de buceo, recargadores y buses de reposición)</xe.ui.importtodrives.tip>
+  <xe.msg.sorted>Se ordenaron %1 objeto(s) entre armarios</xe.msg.sorted>
+  <xe.msg.alreadysorted>Todos los armarios montados ya están ordenados</xe.msg.alreadysorted>
+  <xe.msg.importedtodrives>Se importaron %1 objeto(s) a unidades ME</xe.msg.importedtodrives>
+  <xe.msg.importedpartial>Se importaron %1 objeto(s) a unidades ME (llenas; el resto sigue en armarios)</xe.msg.importedpartial>
+  <xe.msg.nothingtoimport>No hay objetos elegibles para importar a unidades ME</xe.msg.nothingtoimport>
+  <xe.msg.nodrives>No hay ninguna unidad ME escribible con celdas en línea</xe.msg.nodrives>
+  <xe.hotkey.nowireless>Lleva un Terminal inalámbrico XE en tu inventario para abrir con V</xe.hotkey.nowireless>
+
+  <xe.ui.freezelayout.tip>Bloquea la posición de iconos al sacar o depositar (mantén Ctrl temporalmente)</xe.ui.freezelayout.tip>
+  <xe.craft.deconstructnote>Autodesconstrucción: envía los objetos elegidos a los desconstructores</xe.craft.deconstructnote>
+  <xe.craft.autorulenote>Auto-reglas: mantiene el stock objetivo o recicla el excedente</xe.craft.autorulenote>
+
+  <entityname.xe_armory_cell>Celda de armería XE</entityname.xe_armory_cell>
+  <entitydescription.xe_armory_cell>Celda de alta densidad para trajes de buceo, armas cargadas, genes, tarjetas ID y cajas (hasta ‖color:gui.yellow‖512 tipos‖color:end‖ a mínimo coste). Guarda materiales a granel en celdas estándar.</entitydescription.xe_armory_cell>
+  <xe.ui.dropstorewhole>Soltar izquierda: Guardar entero (con contenido)</xe.ui.dropstorewhole>
+  <xe.ui.dropunpack>Soltar derecha: Vaciar contenido en la red</xe.ui.dropunpack>
+  <xe.msg.unpacked>Se vaciaron %1 objeto(s) del contenedor a la red</xe.msg.unpacked>
+  <xe.msg.nothingtounpack>El contenedor soltado no tiene objetos sueltos</xe.msg.nothingtounpack>
+  <xe.bus.copyquota>Del armario</xe.bus.copyquota>
+  <xe.bus.copyquota.tip>Lee los objetos actuales en los armarios enlazados y rellena la Cuota de stock</xe.bus.copyquota.tip>
+  <xe.ui.fabpull>Traer XE</xe.ui.fabpull>
+  <xe.ui.fabpull.tip>Extrae los ingredientes faltantes de la receta desde la red XE en línea</xe.ui.fabpull.tip>
+  <xe.msg.fabpulled>Se extrajeron %1 ingrediente(s) de XE</xe.msg.fabpulled>
+  <xe.msg.fabready>Todos los ingredientes requeridos ya están en la entrada</xe.msg.fabready>
+  <xe.msg.fabmissing>Faltan ingredientes en XE o ranuras de entrada llenas</xe.msg.fabmissing>
+  <xe.msg.extractedfloor>Se depositaron %1 objeto(s) a tus pies</xe.msg.extractedfloor>
+
+  <entityname.xe_display_panel>Panel de pantalla modular XE</entityname.xe_display_panel>
+  <entitydescription.xe_display_panel>Monitor mural compacto 1x1: acércalo a otros paneles para fusionarlos en ‖color:gui.green‖pantallas grandes 2x1, 2x2 o mayores‖color:end‖ con widgets en vivo y ‖color:gui.yellow‖2 salidas de señal‖color:end‖.</entitydescription.xe_display_panel>
+  <connection.signalout1>Salida señal 1</connection.signalout1>
+  <connection.signalout2>Salida señal 2</connection.signalout2>
+  <xe.display.sig.off>Señal: Off</xe.display.sig.off>
+  <xe.display.sig.ch>Salida %1</xe.display.sig.ch>
+
+  <xe.display.msg.updated>Diseño de pantalla guardado</xe.display.msg.updated>
+  <xe.display.msg.switchtoggled>Interruptor remoto conmutado</xe.display.msg.switchtoggled>
+  <xe.display.msg.copied>Configuración de pantalla copiada al Enlazador</xe.display.msg.copied>
+  <xe.display.msg.pasted>Configuración de pantalla pegada</xe.display.msg.pasted>
+  <xe.display.msg.interacthint>Portapapeles vacío; pulsa E para editar o BD en una pantalla para copiar</xe.display.msg.interacthint>
+  <xe.display.msg.clearedinvalid>Se eliminaron %1 widget(s) no válidos</xe.display.msg.clearedinvalid>
+  <xe.display.hint.paste>BI: Pegar diseño · BD: Copiar</xe.display.hint.paste>
+  <xe.display.hint.copy>BD: Copiar diseño (E: Abrir editor)</xe.display.hint.copy>
+
+  <xe.display.undo>Deshacer</xe.display.undo>
+  <xe.display.redo>Rehacer</xe.display.redo>
+  <xe.display.clearinvalid>Limpiar</xe.display.clearinvalid>
+  <xe.display.clone.btn>Copiar pantalla</xe.display.clone.btn>
+  <xe.display.clone.title>Elegir pantalla existente para copiar</xe.display.clone.title>
+  <xe.display.clone.empty>No hay otras pantallas configuradas a bordo</xe.display.clone.empty>
+  <xe.display.staging>Bandeja (elige una tarjeta abajo y haz clic en una celda vacía)</xe.display.staging>
+  <xe.display.staging.empty>Vacía</xe.display.staging.empty>
+  <xe.display.inspector.empty>Haz clic en '+' en la cuadrícula para añadir una tarjeta o elige una existente.</xe.display.inspector.empty>
+
+  <xe.display.theme.deepsea>Abisal</xe.display.theme.deepsea>
+  <xe.display.theme.midnight>Medianoche</xe.display.theme.midnight>
+  <xe.display.theme.ambertac>Ámbar táctico</xe.display.theme.ambertac>
+  <xe.display.standalone.on>Sola: SÍ</xe.display.standalone.on>
+  <xe.display.standalone.off>Unir: SÍ</xe.display.standalone.off>
+  <xe.display.group>Grp %1</xe.display.group>
+
+  <xe.display.w.stock>Stock</xe.display.w.stock>
+  <xe.display.w.bar>Barra</xe.display.w.bar>
+  <xe.display.w.chart>Gráfica</xe.display.w.chart>
+  <xe.display.w.machine>Máquina</xe.display.w.machine>
+  <xe.display.w.faults>Fallos</xe.display.w.faults>
+  <xe.display.w.switch>Interr.</xe.display.w.switch>
+  <xe.display.w.text>Texto</xe.display.w.text>
+  <xe.display.w.perf>Diag.</xe.display.w.perf>
+  <xe.display.move>Mover</xe.display.move>
+  <xe.display.placing>Colocar</xe.display.placing>
+  <xe.display.stage>Bandeja</xe.display.stage>
+  <xe.display.allitems>Incl. 0%</xe.display.allitems>
+
+  <xe.display.pm.item>Meta objeto</xe.display.pm.item>
+  <xe.display.pm.slots>Ranuras arm.</xe.display.pm.slots>
+  <xe.display.pm.cells>Bytes celda</xe.display.pm.cells>
+  <xe.display.cm.history>Curva stock</xe.display.cm.history>
+  <xe.display.cm.throughput>Flujo /min</xe.display.cm.throughput>
+
+  <xe.display.machine.autoreactor>Auto Reactor principal</xe.display.machine.autoreactor>
+  <xe.display.machine.missing>No encontrado</xe.display.machine.missing>
+  <xe.display.machine.overheat>Sobrecalent.</xe.display.machine.overheat>
+  <xe.display.machine.stopped>Detenido</xe.display.machine.stopped>
+  <xe.display.machine.running>Activo</xe.display.machine.running>
+  <xe.display.machine.nopower>Sin energía</xe.display.machine.nopower>
+  <xe.display.machine.idle>Inactivo</xe.display.machine.idle>
+  <xe.display.machine.damaged>Dañado</xe.display.machine.damaged>
+
+  <xe.display.faults.hint>Haz clic en cualquier fallo abajo para resaltarlo en el submarino:</xe.display.faults.hint>
+  <xe.display.faults.none>Todos los sistemas críticos del submarino están sanos</xe.display.faults.none>
+  <xe.display.fault.criticaldamage>Daño crítico</xe.display.fault.criticaldamage>
+  <xe.display.fault.overheat>Reactor sobrecalent.</xe.display.fault.overheat>
+  <xe.display.fault.overload>Sobrecarga conexión</xe.display.fault.overload>
+  <xe.display.fault.reactoroff>Reactor apagado</xe.display.fault.reactoroff>
+  <xe.display.fault.damaged>Dañado</xe.display.fault.damaged>
+  <xe.display.fault.nopower>Sin energía</xe.display.fault.nopower>
+
+  <xe.display.picker.ghostdrop>Soltar objeto para marcar (no se consume)</xe.display.picker.ghostdrop>
+  <xe.display.picker.ghostrelease>Soltar para marcar el ID del objeto</xe.display.picker.ghostrelease>
+  <xe.display.picker.search>Buscar</xe.display.picker.search>
+  <xe.display.picker.noresults>No se encontraron objetos</xe.display.picker.noresults>
+  <xe.display.picker.selected>Objetivo</xe.display.picker.selected>
+
+  <xe.vanilladisplay.title>Pantalla inalámbrica XE #%1</xe.vanilladisplay.title>
+  <xe.vanilladisplay.label>Etiqueta perso.</xe.vanilladisplay.label>
+  <xe.vanilladisplay.threshold>Aviso &lt;=</xe.vanilladisplay.threshold>
+  <xe.vanilladisplay.save>Guardar y enlazar</xe.vanilladisplay.save>
+  <xe.vanilladisplay.unbind>Desenlazar</xe.vanilladisplay.unbind>
+  <xe.vanilladisplay.fmt.count>Cantidad</xe.vanilladisplay.fmt.count>
+  <xe.vanilladisplay.fmt.namecount>Nombre: Cant.</xe.vanilladisplay.fmt.namecount>
+  <xe.vanilladisplay.fmt.alert>Alerta compacta</xe.vanilladisplay.fmt.alert>
+  <xe.vanilladisplay.hint.paste>BI: Pegar enlace · BD: Copiar</xe.vanilladisplay.hint.paste>
+  <xe.vanilladisplay.hint.bind>BI: Config. XE inalám. · BD: Copiar</xe.vanilladisplay.hint.bind>
+  <xe.vanilladisplay.msg.bound>Pantalla original enlazada de forma inalámbrica a XE</xe.vanilladisplay.msg.bound>
+  <xe.vanilladisplay.msg.unbound>Pantalla original desenlazada de XE</xe.vanilladisplay.msg.unbound>
+  <xe.vanilladisplay.msg.notbound>Esta pantalla no está enlazada a XE</xe.vanilladisplay.msg.notbound>
+
+  <entityname.xe_energy_cell_1>Celda de energía alienígena XE 150kJ</entityname.xe_energy_cell_1>
+  <entitydescription.xe_energy_cell_1>Disco de energía alienígena de alta densidad (‖color:gui.yellow‖150 kJ‖color:end‖ · transf. máx. ‖color:gui.yellow‖1,5 kW‖color:end‖). Insértalo en una unidad ME para acumular excedente y cubrir déficits.</entitydescription.xe_energy_cell_1>
+  <entityname.xe_energy_cell_2>Matriz de energía alienígena XE 600kJ</entityname.xe_energy_cell_2>
+  <entitydescription.xe_energy_cell_2>Gran disco matriz alienígena (‖color:gui.yellow‖600 kJ‖color:end‖ · transf. máx. ‖color:gui.yellow‖4,5 kW‖color:end‖) para suavizar picos del reactor y apoyar reinicios de emergencia.</entitydescription.xe_energy_cell_2>
+
+  <xe.status.emergencycoldstart>Arranque frío</xe.status.emergencycoldstart>
+  <xe.status.emergencycoldstart.tip>Arranque en frío por apagón: retirada unidireccional solo de supervivencia (O2, soldadura, combustible, medicina)</xe.status.emergencycoldstart.tip>
+  <xe.msg.coldstartextracted>Se extrajo 1 objeto de supervivencia (arranque frío)</xe.msg.coldstartextracted>
+  <xe.powerhub.msg.modeupdated>Modo de energía del centro actualizado</xe.powerhub.msg.modeupdated>
+  <xe.powerhub.mode.xeonly>Solo XE</xe.powerhub.mode.xeonly>
+  <xe.powerhub.mode.peakshave>Recorte pico</xe.powerhub.mode.peakshave>
+  <xe.powerhub.mode.fullemergency>Respaldo total</xe.powerhub.mode.fullemergency>
+  <xe.display.w.energy>Energía</xe.display.w.energy>
+  <xe.ui.controller.restartdelay>Retraso rein. pesado</xe.ui.controller.restartdelay>
+  <xe.bus.tagexpr.tip>Admite coma/| (O), &amp; (Y), ! (NO) y paréntesis</xe.bus.tagexpr.tip>
+  <xe.bus.ghosttags.hint>Soltar -&gt; Etiqueta</xe.bus.ghosttags.hint>
+
+  <entityname.xe_relocator>Reubicador estructural XE</entityname.xe_relocator>
+  <entitydescription.xe_relocator>Herramienta de reforma sin modificar XML originales. Empaqueta armarios, armeros, cajas de conexiones y relés ‖color:gui.orange‖vacíos y sin cables‖color:end‖ en cajas portátiles.</entitydescription.xe_relocator>
+  <entityname.xe_packed_fixture>Instalación empaquetada XE</entityname.xe_packed_fixture>
+  <entitydescription.xe_packed_fixture>Contiene una instalación original empaquetada (estado, calidad y giro preservados). Mantén ‖color:gui.blue‖[BD+BI]‖color:end‖ para montar en pared; pulsa ‖color:gui.blue‖[R]‖color:end‖ para voltear.</entitydescription.xe_packed_fixture>
+
+  <xe.wpower.tier.critical>CRÍT</xe.wpower.tier.critical>
+  <xe.wpower.tier.standard>ESTD</xe.wpower.tier.standard>
+  <xe.wpower.tier.low>BAJA</xe.wpower.tier.low>
+  <xe.wpower.hint.enrolled>Registrado [%1] (BI: Quitar | BD: Prioridad)</xe.wpower.hint.enrolled>
+  <xe.wpower.hint.enroll>BI: Energía inalámbrica · Shift+BI: Toda la sala</xe.wpower.hint.enroll>
+  <xe.wpower.hint.notconsumer>No es un consumidor eléctrico elegible</xe.wpower.hint.notconsumer>
+  <xe.wpower.msg.enrolled>Dispositivo registrado en energía inalámbrica XE</xe.wpower.msg.enrolled>
+  <xe.wpower.msg.unenrolled>Dispositivo eliminado de energía inalámbrica XE</xe.wpower.msg.unenrolled>
+  <xe.wpower.msg.tierupdated>Prioridad energética del dispositivo actualizada</xe.wpower.msg.tierupdated>
+  <xe.wpower.msg.roomenrolled>Se registraron %1 dispositivos de la sala en XE</xe.wpower.msg.roomenrolled>
+  <xe.wpower.msg.subenrolled>Se registraron %1 dispositivos del submarino en XE</xe.wpower.msg.subenrolled>
+  <xe.wpower.msg.cleared>Se eliminaron %1 dispositivos de energía inalámbrica XE</xe.wpower.msg.cleared>
+  <xe.wpower.shedding>DESLASTRE</xe.wpower.shedding>
+  <xe.wpower.summary>Inalámb.: %1 disp. · %2 kW · %3</xe.wpower.summary>
+  <xe.wpower.enrollsub>Registrar todo el sub</xe.wpower.enrollsub>
+  <xe.wpower.unenrollall>Borrar todo</xe.wpower.unenrollall>
+
+  <xe.relocator.pack.ready>BI: Empaquetar %1</xe.relocator.pack.ready>
+  <xe.relocator.notempty>Vacía el contenedor antes de empaquetar</xe.relocator.notempty>
+  <xe.relocator.haswires>Desconecta todos los cables antes de empaquetar</xe.relocator.haswires>
+  <xe.relocator.outsidehull>Debe colocarse dentro del casco de tu submarino</xe.relocator.outsidehull>
+  <xe.relocator.blockedwall>Bloqueado por pared o plataforma del casco</xe.relocator.blockedwall>
+  <xe.relocator.blockeditem>Se superpone con una instalación o armario existente</xe.relocator.blockeditem>
+  <xe.relocator.blockeditem.hint>%1 (Superpone: %2)</xe.relocator.blockeditem.hint>
+  <xe.relocator.deploy.hint>%1 | Apuntar+BI: Instalar en pared | R: Voltear</xe.relocator.deploy.hint>
+  <xe.relocator.deploy.invalid>%1 (Entra en tu submarino y acércate más)</xe.relocator.deploy.invalid>
+  <xe.relocator.msg.packed>Se empaquetó 1 instalación en una caja</xe.relocator.msg.packed>
+  <xe.relocator.msg.deployed>Instalación montada en la pared</xe.relocator.msg.deployed>
+
+  <xe.wpower.profile.normal>Normal</xe.wpower.profile.normal>
+  <xe.wpower.profile.silent>Silencioso</xe.wpower.profile.silent>
+  <xe.wpower.profile.combat>Combate</xe.wpower.profile.combat>
+  <xe.wpower.profile.eco>Emergencia</xe.wpower.profile.eco>
+  <xe.wpower.msg.profileupdated>Perfil de distribución inalámbrica actualizado</xe.wpower.msg.profileupdated>
+  <xe.wpower.ema>5s:%1 / 30s:%2 kW</xe.wpower.ema>
+  <xe.powerhub.reserve>Reserva</xe.powerhub.reserve>
+  <xe.powerhub.chargecap>Lím. carga</xe.powerhub.chargecap>
+  <xe.powerhub.chargeoff>Off</xe.powerhub.chargeoff>
+  <xe.powerhub.chargepause>Pausar</xe.powerhub.chargepause>
+  <xe.powerhub.chargeresume>Reanudar</xe.powerhub.chargeresume>
+  <xe.display.fault.powershedding>Deslastre de red</xe.display.fault.powershedding>
+  <xe.relocator.pack.vacuumready>Shift+BI: Aspirar a ME y empaquetar %1</xe.relocator.pack.vacuumready>
+  <xe.relocator.nogridforvacuum>Se requiere red XE en línea para aspirar el contenido</xe.relocator.nogridforvacuum>
+  <xe.relocator.vacuumpartial>Almacén ME o buses llenos; quedan objetos dentro</xe.relocator.vacuumpartial>
+  <xe.relocator.msg.vacuumpacked>Se aspiraron %1 objetos a ME y se empaquetó</xe.relocator.msg.vacuumpacked>
+
+  <xe.header.energy>Energía:%1% %2kW</xe.header.energy>
+  <xe.header.energyempty>Energía: Sin celdas</xe.header.energyempty>
+  <xe.power.matrix>Matriz de energía XE</xe.power.matrix>
+  <xe.power.matrix.discharging>Descargando %1 kW · vacía en ~%2</xe.power.matrix.discharging>
+  <xe.power.matrix.charging>Cargando %1 kW · llena en ~%2</xe.power.matrix.charging>
+  <xe.power.matrix.full>Carga completa</xe.power.matrix.full>
+  <xe.power.matrix.balanced>Equilibrada</xe.power.matrix.balanced>
+  <xe.power.dur.ms>%1m %2s</xe.power.dur.ms>
+  <xe.power.dur.s>%1s</xe.power.dur.s>
+  <xe.power.health.empty>Sin dispositivos</xe.power.health.empty>
+  <xe.power.health.healthy>Energía estable</xe.power.health.healthy>
+  <xe.power.health.shedding>Deslastre sobrec.</xe.power.health.shedding>
+  <xe.power.health.offline>Energía sin conexión</xe.power.health.offline>
+  <xe.power.health.silent>Naveg. silenciosa</xe.power.health.silent>
+  <xe.power.health.criticalonly>Solo críticos</xe.power.health.criticalonly>
+  <xe.power.health.tip>Suministro en vivo por prioridad:\nCrítico: %1% · Estándar: %2% · Baja: %3%</xe.power.health.tip>
+  <xe.power.trend.title>Tendencia de potencia y energía (90s)</xe.power.trend.title>
+  <xe.power.trend.legend>Izq(Verde): Matriz %  |  Der(Oro): Generación kW  |  Der(Cian): Carga inalám. kW  |  Rojo: Deslastre</xe.power.trend.legend>
+  <xe.power.trend.empty>Recopilando telemetría eléctrica...</xe.power.trend.empty>
+  <xe.power.nocontroller>No se encontró ningún Terminal anfitrión XE en línea</xe.power.nocontroller>
+  <xe.power.ups.active>SAI ACTIVO (%1%)</xe.power.ups.active>
+  <xe.power.ups.ready>SAI listo (%1%)</xe.power.ups.ready>
+  <xe.power.ups.none>Sin batería SAI</xe.power.ups.none>
+  <xe.power.filter.all>Todo</xe.power.filter.all>
+
+  <xe.power.cellcount>%1 celda(s)</xe.power.cellcount>
+  <xe.power.reactorline>Reactor: %1 kW</xe.power.reactorline>
+  <xe.power.dockedline>Red/Muelle: %1 kW</xe.power.dockedline>
+  <xe.power.wirelesscap>Inalámb.: %1 / %2 kW</xe.power.wirelesscap>
+  <xe.power.dev.wiredpending>Red cableada</xe.power.dev.wiredpending>
+  <xe.power.dev.wiredpending.tip>Este dispositivo recibe energía de la red cableada original (aislamiento omitido por acoplamiento o protección de bucle).</xe.power.dev.wiredpending.tip>
+  <xe.power.dev.standby>Espera</xe.power.dev.standby>
+  <xe.power.status.surplus>Excedente eléctrico</xe.power.status.surplus>
+  <xe.power.status.discharging>Matriz asistiendo</xe.power.status.discharging>
+  <xe.power.status.shedding>Deslastre inalámb.</xe.power.status.shedding>
+  <xe.power.status.shore>Energía de muelle</xe.power.status.shore>
+  <xe.power.status.shipbattery>Batería del navío</xe.power.status.shipbattery>
+  <xe.power.status.gridoffline>Red principal caída</xe.power.status.gridoffline>
+  <xe.power.matrix.nocells>No hay ninguna unidad con celdas de energía XE en la red</xe.power.matrix.nocells>
+  <xe.perm.btn>Permisos</xe.perm.btn>
+  <xe.perm.all>Todos (Abierto)</xe.perm.all>
+  <xe.perm.apply>Aplicar</xe.perm.apply>
+  <xe.perm.close>Cerrar</xe.perm.close>
+  <xe.perm.jobs>Por oficio:</xe.perm.jobs>
+  <xe.perm.crew>Tripulación activa:</xe.perm.crew>
+  <xe.perm.custom>Etiquetas ID personalizadas (CSV):</xe.perm.custom>
+  <xe.perm.summary.all>Toda la tripulación</xe.perm.summary.all>
+  <xe.cat.medical>Médico</xe.cat.medical>
+  <xe.cat.ammobox>Munición</xe.cat.ammobox>
+  <xe.cat.fuel>Combustible</xe.cat.fuel>
+  <xe.cat.material>Material</xe.cat.material>
+  <xe.cat.diving>Buceo</xe.cat.diving>
+  <xe.cat.weapon>Armas</xe.cat.weapon>
+  <xe.cat.tool>Herramientas</xe.cat.tool>
+  <xe.cat.electrical>Eléctrico</xe.cat.electrical>
+  <xe.minimap.title>Radar espacial del submarino (Clic para resaltar, mantén Ubicar para cámara)</xe.minimap.title>
+  <xe.minimap.empty>No se detectó estructura del casco</xe.minimap.empty>
+  <xe.locate.holdpan>Viendo: %1 (Suelta BI para volver)</xe.locate.holdpan>
+
+  <xe.tip.depositheld>Deposita los objetos en ambas manos directamente en la red ME</xe.tip.depositheld>
+  <xe.tip.quickdeposit>Deposita todos los objetos elegibles del inventario y mochila</xe.tip.quickdeposit>
+  <xe.tip.viewmode>Alternar entre vista de cuadrícula y lista detallada</xe.tip.viewmode>
+  <xe.tip.contentfilter>Cambiar filtro: Todo+Fab / Guardado / Solo fabricable</xe.tip.contentfilter>
+  <xe.tip.statusfilter>Filtrar estado: Todo / Útil / Dañado</xe.tip.statusfilter>
+  <xe.tip.sortmode>Cambiar orden: Cantidad / Nombre</xe.tip.sortmode>
+  <xe.tip.locate>Clic para marcar; MANTÉN BI para desplazar la cámara temporalmente</xe.tip.locate>
+  <xe.tip.matrix>Capacidad total de la Matriz de energía (kJ) y flujo neto. Carga con excedente del reactor y apoya según el modo.</xe.tip.matrix>
+  <xe.tip.powermode.onlyxe>Solo XE: carga con excedente y alimenta solo sistemas XE, sin devolver a la red del reactor</xe.tip.powermode.onlyxe>
+  <xe.tip.powermode.peakshave>Recorte pico: carga en excedente y suaviza picos de carga hasta la Reserva %</xe.tip.powermode.peakshave>
+  <xe.tip.powermode.emergency>Respaldo total: ignora la reserva y entrega la máxima potencia de emergencia en apagones</xe.tip.powermode.emergency>
+  <xe.tip.reserve>Porcentaje mínimo de energía reservado en modo Recorte pico</xe.tip.reserve>
+  <xe.tip.chargecap>Tasa máx. % de carga desde la red del submarino (0% = pausar carga / solo descarga; reduce carga del reactor)</xe.tip.chargecap>
+  <xe.tip.chargepause>Pausa o reanuda la carga de la Matriz desde la red (el respaldo en apagones sigue activo)</xe.tip.chargepause>
+  <xe.tip.restartdelay>Retraso (s) al reiniciar nodos XE pesados tras recuperar energía (núcleo 0s)</xe.tip.restartdelay>
+  <xe.tip.perms>Elige oficios o tripulantes con permiso para gestionar el núcleo y fabricar</xe.tip.perms>
+  <xe.tip.profile.normal>Normal: energía inalámbrica regulada para Crítico, Estándar y Baja</xe.tip.profile.normal>
+  <xe.tip.profile.silent>Silencioso: corta dispositivos de prioridad Baja para ahorrar energía</xe.tip.profile.silent>
+  <xe.tip.profile.combat>Combate: prioriza el equipo de combate en nivel Crítico</xe.tip.profile.combat>
+  <xe.tip.profile.eco>Emergencia: alimenta solo Crítico, cortando Estándar y Baja</xe.tip.profile.eco>
+  <xe.tip.enrollall>Registrar automáticamente todos los consumidores eléctricos elegibles del submarino</xe.tip.enrollall>
+  <xe.tip.removeall>Eliminar todos los dispositivos de la energía inalámbrica</xe.tip.removeall>
+  <xe.tip.busrole>Rol de armario: Almacén / Búfer Auto-orden / Salida Reposición</xe.tip.busrole>
+  <xe.tip.busaccess>Modo de acceso: RW / RO / WO</xe.tip.busaccess>
+  <xe.tip.busautozone>Escanea los objetos actuales en este armario y genera etiquetas permitidas</xe.tip.busautozone>
+
+  <xe.display.world.title>MONITOR XE</xe.display.world.title>
+  <xe.display.energy.label>Matriz</xe.display.energy.label>
+  <xe.display.energy.peak>PICO</xe.display.energy.peak>
+  <xe.display.mode.bar>Barra</xe.display.mode.bar>
+  <xe.display.mode.del>Borr.</xe.display.mode.del>
+  <xe.display.mode.warn>Aviso</xe.display.mode.warn>
+  <xe.display.canvas.blocked>Bloqueado: espacio insuficiente o solapamiento con otro widget</xe.display.canvas.blocked>
+  <xe.display.canvas.hint>Arrastra para mover · Esquina inferior derecha redimensiona · Abajo a bandeja</xe.display.canvas.hint>
+
+  <xe.ui.freezelayout.label>Fijar orden</xe.ui.freezelayout.label>
+  <xe.ui.help.storage>Atajos del terminal:\nBI: Sacar 1 (o abrir Fab si stock 0)\nShift+BI: Sacar pila\nAlt+BI: Ir a Fabricación\nAlt+BD: Ubicar contenedor\nShift+BD / P: Fijar / Desfijar\nShift+Rueda: Sacar x1 · Arrastrar aquí: Depositar</xe.ui.help.storage>
+  <xe.bus.autocraftmissing.label>Autofabricar faltantes</xe.bus.autocraftmissing.label>
+  <xe.power.legend.charge>Carga</xe.power.legend.charge>
+  <xe.power.legend.gen>Total</xe.power.legend.gen>
+  <xe.power.legend.load>Inalámb.</xe.power.legend.load>
+  <xe.power.breakdown.tip>Desglose de potencia (%1 kW):\n· Inalámbrico navío: %2 kW\n· Sistema XE: %3 kW (Anfitrión/Unidades/Máquinas/Paneles)\n· Carga matriz: %4 kW\n· Otra red cableada: %5 kW (luces/puertas/relés)</xe.power.breakdown.tip>
+  <xe.header.energyflow>Neto %1kW</xe.header.energyflow>
+  <xe.header.energyidle>Energía</xe.header.energyidle>
+  <xe.header.energycharge>Crg %1kW</xe.header.energycharge>
+  <xe.header.energydrain>Dsc %1kW</xe.header.energydrain>
+  <xe.header.nocells>Sin celdas</xe.header.nocells>
+  <xe.header.energytip>Guardado: %1 / %2 kJ (%3%)\nFlujo neto: %4</xe.header.energytip>
+  <xe.power.axis.charge>Carga%</xe.power.axis.charge>
+  <xe.power.axis.power>Pot. kW</xe.power.axis.power>
+  <xe.power.axis.now>Ahora</xe.power.axis.now>
+  <xe.craft.badge.auto>Auto</xe.craft.badge.auto>
+  <xe.craft.badge.fab>Fabric.</xe.craft.badge.fab>
+  <xe.craft.badge.med>Médico</xe.craft.badge.med>
+  <xe.craft.badge.asm>Ensamb.</xe.craft.badge.asm>
+  <xe.craft.badge.stock>Stock</xe.craft.badge.stock>
+  <xe.craft.badge.refill>Recarga</xe.craft.badge.refill>
+  <xe.craft.badge.decon>Descon</xe.craft.badge.decon>
+  <xe.msg.busselected>Terminal anfitrión seleccionado; BI en un contenedor para enlazar/desenlazar</xe.msg.busselected>
+  <xe.msg.ok>Hecho</xe.msg.ok>
+  <xe.ui.close>Cerrar</xe.ui.close>
+  <xe.ui.unknownitem>Dispositivo desconocido</xe.ui.unknownitem>
+  <xe.tip.priority>Los números altos reciben primero (ej. +10 &gt; 0 &gt; -1). Los armarios por defecto están en 0; una prioridad negativa en la unidad llena primero los armarios.</xe.tip.priority>
+  <xe.drive.preset>Estrategia</xe.drive.preset>
+  <xe.drive.preset.lockersfirst>Armarios primero</xe.drive.preset.lockersfirst>
+  <xe.drive.preset.disksfirst>Discos primero</xe.drive.preset.disksfirst>
+  <xe.tip.drivepreset>Preajuste rápido de prioridad entre celdas ME y armarios del submarino</xe.tip.drivepreset>
+  <xe.drive.summary.ro>‖color:gui.orange‖Solo lectura‖color:end‖: solo extrae de celdas; los nuevos depósitos omiten esta unidad</xe.drive.summary.ro>
+  <xe.drive.summary.lockersfirst>‖color:gui.green‖Prioridad %1 (Armarios primero)‖color:end‖: los armarios se llenan antes; los discos recogen el exceso</xe.drive.summary.lockersfirst>
+  <xe.drive.summary.disksfirst>‖color:gui.yellow‖Prioridad %1 (Discos primero)‖color:end‖: los depósitos entran en discos antes que en armarios</xe.drive.summary.disksfirst>
+  <xe.drive.summary.default>‖color:gui.yellow‖Prioridad por defecto (0)‖color:end‖: mismo nivel que armarios; discos sobre armarios sin etiquetas</xe.drive.summary.default>
+  <xe.bus.summary.bufferin>‖color:gui.yellow‖Búfer Auto-orden (Prio %1)‖color:end‖: recoge este contenedor hacia almacenamiento superior</xe.bus.summary.bufferin>
+  <xe.bus.summary.pickupout>‖color:gui.green‖Salida Reposición (Prio %1)‖color:end‖: mantiene la cuota de este contenedor desde la red</xe.bus.summary.pickupout>
+  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖Almacén filtrado (Prio %1 · %2)‖color:end‖: prioriza objetos etiquetados en este contenedor</xe.bus.summary.storagefiltered>
+  <xe.bus.summary.storage>‖color:gui.blue‖Almacén (Prio %1 · %2)‖color:end‖: monta este contenedor en la red</xe.bus.summary.storage>
+  <xe.craft.autorefillglobal>Autorrecarga 0%</xe.craft.autorefillglobal>
+  <xe.state.on>SÍ</xe.state.on>
+  <xe.state.off>NO</xe.state.off>
+  <xe.craft.autorule.countsummary>Reglas personalizadas activas: %1</xe.craft.autorule.countsummary>
+  <xe.craft.autorule.addhint>Consejo: selecciona un objeto en Fabricar/Desconstruir y pulsa +Auto-Stock / +Auto-Descon</xe.craft.autorule.addhint>
+  <xe.craft.allmachines>Todas máquinas (%1)</xe.craft.allmachines>
+  <xe.craft.queueheader.filtered>Progreso · %1 (%2)</xe.craft.queueheader.filtered>
+  <xe.craft.nomachinejobs>Sin tareas activas en esta máquina</xe.craft.nomachinejobs>
+  <xe.craft.monitor.btn>Cola (%1)</xe.craft.monitor.btn>
+  <xe.craft.monitor.title>Monitor producción · %1 Máquinas · %2 Tareas</xe.craft.monitor.title>
+  <xe.craft.monitor.back>Volver</xe.craft.monitor.back>
+  <xe.craft.monitor.strip.idle>%1 Máquinas en línea · Inactivas</xe.craft.monitor.strip.idle>
+  <xe.craft.monitor.strip.nomachines>Sin máquinas de producción en línea</xe.craft.monitor.strip.nomachines>
+  <xe.craft.monitor.strip.tipheader>Máquinas en línea: %1 (%2 Activas / %3 Inactivas)</xe.craft.monitor.strip.tipheader>
+  <xe.craft.monitor.strip.tiphint>Clic para abrir el Monitor de producción completo</xe.craft.monitor.strip.tiphint>
+  <xe.craft.monitor.strip.tipmore>... y %1 tareas más</xe.craft.monitor.strip.tipmore>
+  <xe.cell.tooltip.empty>Vacía</xe.cell.tooltip.empty>
+  <xe.cell.tooltip.capacity>Usado: 0/%1 tipos · 0/%2 B</xe.cell.tooltip.capacity>
+  <xe.cell.tooltip.badge>%1 tipos · %2/%3B</xe.cell.tooltip.badge>
+  <xe.cell.tooltip.summary>Usado: %1/%2 tipos · %3/%4 B (%5%) · %6 obj.</xe.cell.tooltip.summary>
+  <xe.cell.tooltip.more>  ... +%1 tipos más (mantén ‖color:gui.blue‖[Shift]‖color:end‖)</xe.cell.tooltip.more>
+  <xe.cell.tooltip.moreexpanded>  ... +%1 tipos más</xe.cell.tooltip.moreexpanded>
+  <xe.ecell.tooltip.status>Carga: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖ · Flujo ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
+  <xe.packed.tooltip.detail>Instalación empaquetada: %1 (%2%3)</xe.packed.tooltip.detail>
+  <xe.ui.storagecap>Almac.</xe.ui.storagecap>
+  <xe.craft.autorefillshort>Autorrec. 0%</xe.craft.autorefillshort>
+  <xe.craft.autorule.emptyshort>Sin reglas</xe.craft.autorule.emptyshort>
+
+  <xe.display.sizebadge>%1 (%2 paneles)</xe.display.sizebadge>
+  <xe.display.templates.btn>Plantillas / Copiar</xe.display.templates.btn>
+  <xe.display.templates.title>Plantillas de diseño y copiar pantalla</xe.display.templates.title>
+  <xe.display.preview.btn>Vista previa</xe.display.preview.btn>
+  <xe.display.pintohud.btn>Fijar -&gt; HUD</xe.display.pintohud.btn>
+  <xe.display.palette.tip>Colocar widget %1 en el lienzo</xe.display.palette.tip>
+  <xe.display.staged.lbl>Bandeja (%1):</xe.display.staged.lbl>
+  <xe.display.tpl.stock>Matriz stock</xe.display.tpl.stock>
+  <xe.display.tpl.bridge>Vista puente</xe.display.tpl.bridge>
+  <xe.display.tpl.engineering>Ingeniería</xe.display.tpl.engineering>
+  <xe.display.tpl.clear>Limpiar todo</xe.display.tpl.clear>
+  <xe.display.w.stock.short>Stock</xe.display.w.stock.short>
+  <xe.display.w.bar.short>Barra</xe.display.w.bar.short>
+  <xe.display.w.chart.short>Gráf.</xe.display.w.chart.short>
+  <xe.display.w.energy.short>Energ.</xe.display.w.energy.short>
+  <xe.display.w.faults.short>Fallos</xe.display.w.faults.short>
+  <xe.display.w.machine.short>Máq.</xe.display.w.machine.short>
+  <xe.display.w.switch.short>Inter.</xe.display.w.switch.short>
+  <xe.display.w.perf.short>Diag.</xe.display.w.perf.short>
+  <xe.display.w.text.short>Texto</xe.display.w.text.short>
+  <xe.display.mode.copy>Copiar</xe.display.mode.copy>
+  <xe.display.mode.back>Pantalla</xe.display.mode.back>
+  <xe.display.span.fill>Llenar</xe.display.span.fill>
+  <xe.display.screen.settings>Ajustes de pantalla mural y fusión</xe.display.screen.settings>
+  <xe.display.group.lbl>Grupo fusión</xe.display.group.lbl>
+  <xe.display.screen.summary>Pantalla actual: %1 (%2 celdas) · Bandeja: %3\n\nConsejo: acerca un panel 1x1 a los huecos discontinuos junto a otro panel para fusionar en 2x1, 2x2 o mayor.\nHaz clic en una celda o elige una herramienta a la izquierda.</xe.display.screen.summary>
+  <xe.display.snap.merge>Auto-unir -&gt; %1</xe.display.snap.merge>
+  <xe.display.snap.rect>Rellena la esquina discontinua para el rectángulo</xe.display.snap.rect>
+  <xe.display.snap.standalone>El modo aislado impide fusionar</xe.display.snap.standalone>
+  <xe.display.snap.groupmismatch>Grupo distinto (%1 vs %2)</xe.display.snap.groupmismatch>
+  <xe.display.snap.shiftfree>Shift pulsado: ajuste desactivado</xe.display.snap.shiftfree>
+  <xe.display.snap.hint>Acerca a hueco discontinuo para unir (Shift: libre)</xe.display.snap.hint>
+  <xe.display.title.tooltip>Título opcional (vacío oculta la barra para maximizar el área)</xe.display.title.tooltip>
+  <xe.display.interact.edit>[[use]] Editar pantalla</xe.display.interact.edit>
+
+  <xe.hud.btn.short>HUD</xe.hud.btn.short>
+  <xe.hud.btn.tooltip>Abrir lienzo libre del HUD (Alt+H)</xe.hud.btn.tooltip>
+  <xe.hud.openeditor.btn>Abrir lienzo libre del HUD (Alt+H)</xe.hud.openeditor.btn>
+  <xe.hud.pinned.toast>Fijado al HUD (Alt+H para organizar)</xe.hud.pinned.toast>
+  <xe.hud.editor.title>Lienzo HUD</xe.hud.editor.title>
+  <xe.hud.editor.add>+ Tarjeta</xe.hud.editor.add>
+  <xe.hud.editor.presets>Preajustes</xe.hud.editor.presets>
+  <xe.hud.editor.done>Listo (Esc)</xe.hud.editor.done>
+  <xe.hud.snap.on>Ajuste: SÍ</xe.hud.snap.on>
+  <xe.hud.snap.off>Ajuste: NO</xe.hud.snap.off>
+  <xe.hud.vis.on>HUD: SÍ</xe.hud.vis.on>
+  <xe.hud.vis.off>HUD: NO</xe.hud.vis.off>
+  <xe.hud.onlineonly.on>Solo en línea</xe.hud.onlineonly.on>
+  <xe.hud.onlineonly.off>Mostrar siempre</xe.hud.onlineonly.off>
+  <xe.hud.preset.compact>Compacto sup.-der.</xe.hud.preset.compact>
+  <xe.hud.preset.dashboard>Panel de capitán</xe.hud.preset.dashboard>
+  <xe.hud.preset.clear>Borrar todas las tarjetas</xe.hud.preset.clear>
+  <xe.hud.card.stock>Stock de objetos</xe.hud.card.stock>
+  <xe.hud.card.energy>Energía XE</xe.hud.card.energy>
+  <xe.hud.card.faults>Fallos del submarino</xe.hud.card.faults>
+  <xe.hud.card.craft>Autofabricación</xe.hud.card.craft>
+  <xe.hud.card.network>Red XE</xe.hud.card.network>
+  <xe.hud.card.note>Nota de texto</xe.hud.card.note>
+  <xe.hud.opacity>Opacidad</xe.hud.opacity>
+  <xe.hud.opt.header>Título</xe.hud.opt.header>
+  <xe.hud.opt.compact>Compacto</xe.hud.opt.compact>
+  <xe.hud.opt.autohide>Auto-ocultar</xe.hud.opt.autohide>
+  <xe.hud.opt.lock>Fijar</xe.hud.opt.lock>
+  <xe.hud.draghint>Arrastra para mover (Shift: libre) · Esquina inferior derecha redimensiona</xe.hud.draghint>
+  <xe.hud.stock.horiz>Diseño: Fila</xe.hud.stock.horiz>
+  <xe.hud.stock.vert>Diseño: Lista</xe.hud.stock.vert>
+  <xe.hud.stock.empty>Añade objetos en el editor</xe.hud.stock.empty>
+  <xe.hud.craft.idle>Sin tareas de fabricación activas</xe.hud.craft.idle>
+  <xe.hud.autohide.tag>AUTO</xe.hud.autohide.tag>
+  <xe.hud.locked.tag>FIJO</xe.hud.locked.tag>
+  <xe.hud.safezone.crew>HUD Tripulación</xe.hud.safezone.crew>
+  <xe.hud.safezone.chat>Chat</xe.hud.safezone.chat>
+  <xe.hud.safezone.inv>Barra rápida</xe.hud.safezone.inv>
+  <xe.hud.safezone.health>Salud</xe.hud.safezone.health>
+  <xe.net.linkallcabs>Enlazar todos contenedores</xe.net.linkallcabs>
+  <xe.net.linkallcabs.tip>Escanea el submarino (y naves acopladas) buscando armarios, cajas y cajas IO para enlazar, omitiendo bloqueados y munición de torretas.</xe.net.linkallcabs.tip>
+  <xe.net.unlinkallcabs>Desenlazar todos</xe.net.unlinkallcabs>
+  <xe.net.unlinkallcabs.tip>Desenlaza todos los contenedores manteniendo intactas las unidades ME y la energía inalámbrica.</xe.net.unlinkallcabs.tip>
+  <xe.net.unlinkshort>Desenl.</xe.net.unlinkshort>
+  <xe.msg.subcabslinked>Se enlazaron %1 contenedor(es) (incl. cajas IO)</xe.msg.subcabslinked>
+  <xe.msg.subcabsunlinked>Se desenlazaron %1 contenedor(es)</xe.msg.subcabsunlinked>
+  <xe.msg.nosubcabsfound>No se encontraron nuevos contenedores elegibles</xe.msg.nosubcabsfound>
+  <xe.msg.nosubcabsunlinked>No hay contenedores enlazados que desenlazar</xe.msg.nosubcabsunlinked>
+  <xe.net.sec.drives>Unidades ME</xe.net.sec.drives>
+  <xe.net.sec.cabinets>Contenedores enlazados</xe.net.sec.cabinets>
+  <xe.net.sec.virtual>Otros nodos</xe.net.sec.virtual>
+  <xe.net.drive.presets>Política unidad</xe.net.drive.presets>
+  <xe.net.tags.modeallow>Clic-&gt;Permitir</xe.net.tags.modeallow>
+  <xe.net.tags.modedeny>Clic-&gt;Excluir</xe.net.tags.modedeny>
+  <xe.net.tags.clear>Limpiar</xe.net.tags.clear>
+  <xe.net.tags.clear.tip>Borra los filtros de etiquetas permitidas y excluidas</xe.net.tags.clear.tip>
+  <xe.net.applyshort>OK</xe.net.applyshort>
+  <xe.net.autozone.short>Auto-zona</xe.net.autozone.short>
+  <xe.net.pickuphint>Consejo: cambia el rol a Reposición para configurar cuotas y autofabricación</xe.net.pickuphint>
+  <xe.net.drivecells.header>Uso de celdas (%1 / %2 ranuras)</xe.net.drivecells.header>
+  <xe.net.drivecells.empty>Sin celdas ME insertadas en esta unidad</xe.net.drivecells.empty>
+  <xe.net.cabcontents.header>Contenido en vivo (%1 / %2 ranuras)</xe.net.cabcontents.header>
+  <xe.net.cabcontents.empty>(Contenedor actualmente vacío)</xe.net.cabcontents.empty>
+  <xe.net.cabcontents.offline>(Contenedor no disponible o sin cargar)</xe.net.cabcontents.offline>
+  <xe.net.cabcontents.more>... +%1 tipo(s) más</xe.net.cabcontents.more>
+  <xe.net.cabcontents.iooverflow>‖color:gui.orange‖[Exceso IO] +%1 apilado(s): %2‖color:end‖</xe.net.cabcontents.iooverflow>
+  <xe.net.cell.emptyname>Ranura vacía #%1</xe.net.cell.emptyname>
+  <xe.net.priorityshort>Prioridad</xe.net.priorityshort>
+  <xe.net.radar>Radar</xe.net.radar>
+  <xe.drive.preset.balanced>Equilibrado</xe.drive.preset.balanced>
+  <xe.net.priorityval>Prio %1</xe.net.priorityval>
+  <xe.net.badge.storage>Almac.</xe.net.badge.storage>
+  <xe.net.badge.filtered>Filtro</xe.net.badge.filtered>
+  <xe.net.badge.buffer>Búfer</xe.net.badge.buffer>
+  <xe.net.badge.pickup>Repos.</xe.net.badge.pickup>
+  <xe.net.badge.rw>L/E</xe.net.badge.rw>
+  <xe.net.badge.ro>Lect.</xe.net.badge.ro>
+  <xe.net.badge.wo>Escr.</xe.net.badge.wo>
+  <xe.net.cabcontents.nested>Dentro</xe.net.cabcontents.nested>
+  <xe.net.channel>CAN %1</xe.net.channel>
+  <xe.net.filter.all>Todo (%1)</xe.net.filter.all>
+  <xe.net.filter.drives>Unidades (%1)</xe.net.filter.drives>
+  <xe.net.filter.cabinets>Armarios (%1)</xe.net.filter.cabinets>
+  <xe.net.search.tip>Filtrar por nombre, sala o etiquetas...</xe.net.search.tip>
+  <xe.net.search.empty>No hay unidades ni contenedores coincidentes</xe.net.search.empty>
+  <xe.net.room.btn>Sala</xe.net.room.btn>
+  <xe.net.room.btn.tip>Abrir mapa del submarino y hacer clic en una sala para filtrar contenedores</xe.net.room.btn.tip>
+  <xe.net.room.clear.tip>Quitar filtro de sala y mostrar todas</xe.net.room.clear.tip>
+  <xe.net.room.title>Filtrar contenedores por sala</xe.net.room.title>
+  <xe.net.room.all>Todas las salas</xe.net.room.all>
+  <xe.net.room.hint>Clic en una sala para filtrar · Cian = almacén · Oro = activa</xe.net.room.hint>
+  <xe.net.room.tipnodes>%1 · %2 nodo(s) de almacén</xe.net.room.tipnodes>
+  <xe.net.room.tipempty>%1 · Sin contenedores enlazados</xe.net.room.tipempty>
+  <xe.power.search.tip>Filtrar dispositivos inalámbricos por nombre o sala...</xe.power.search.tip>
+  <xe.power.room.btn.tip>Abrir mapa del submarino para filtrar dispositivos inalámbricos por sala</xe.power.room.btn.tip>
+  <xe.power.room.title>Filtrar dispositivos inalámbricos por sala</xe.power.room.title>
+  <xe.power.room.hint>Clic en una sala para filtrar · Cian = dispositivos · Oro = activa</xe.power.room.hint>
+  <xe.power.room.tipnodes>%1 · %2 dispositivo(s) inalámb.</xe.power.room.tipnodes>
+  <xe.power.room.tipempty>%1 · Sin dispositivos registrados</xe.power.room.tipempty>
+  <xe.vanilladisplay.preview>Vista en vivo</xe.vanilladisplay.preview>
+  <xe.vanilladisplay.preview.none>Elige un objeto para previsualizar la lectura</xe.vanilladisplay.preview.none>
+  <xe.display.faults.min>MÍN</xe.display.faults.min>
+  <xe.perm.crew.empty>Sin tripulación activa a bordo</xe.perm.crew.empty>
+  <xe.net.drawer.expand>Editar reglas ▼</xe.net.drawer.expand>
+  <xe.net.drawer.collapse>Ocultar reglas ▲</xe.net.drawer.collapse>
+  <xe.net.drawer.tip>Desplegar o contraer prioridad, acceso y filtros de etiquetas</xe.net.drawer.tip>
+  <entityname.xe_auto_medical_assembler>Autoensamblador médico compacto XE</entityname.xe_auto_medical_assembler>
+  <entitydescription.xe_auto_medical_assembler>Unidad médica automática compacta controlada por terminales XE para recetas del Fabricador médico. Consume ‖color:gui.green‖150W‖color:end‖, ‖color:gui.orange‖0 EXP y calidad normal fija‖color:end‖.</entitydescription.xe_auto_medical_assembler>
+  <entityname.xe_auto_deconstructor>Autodesconstructor compacto XE</entityname.xe_auto_deconstructor>
+  <entitydescription.xe_auto_deconstructor>Unidad compacta de desconstrucción automática controlada por terminales XE. Recicla objetos a la red, consume ‖color:gui.green‖150W‖color:end‖ y da ‖color:gui.orange‖0 EXP‖color:end‖.</entitydescription.xe_auto_deconstructor>
+  <xe.machine.medassembler>Ensamb. méd.</xe.machine.medassembler>
+  <xe.machine.autodeconstructor>Auto-Descon.</xe.machine.autodeconstructor>
+  <xe.power.coreparams>Parám. núcleo</xe.power.coreparams>
+  <xe.power.coreparams.tip>Configura umbral de reserva, límite de carga y retraso de reinicio pesado</xe.power.coreparams.tip>
+  <xe.power.coreparams.summary>Res %1% · Lím %2% · Ret %3s</xe.power.coreparams.summary>
+  <xe.power.coreparams.summary.paused>Res %1% · Crg Off · Ret %2s</xe.power.coreparams.summary.paused>
+  <xe.power.coresettings.btn>Ajustes</xe.power.coresettings.btn>
+  <xe.power.coresettings.title>Parámetros de energía y reinicio</xe.power.coresettings.title>
+  <xe.power.profile.tip>Cambiar perfil inalámbrico (Normal / Silencioso / Combate / Emergencia)</xe.power.profile.tip>
+  <xe.power.tierfilter.tip>Filtrar dispositivos inalámbricos por prioridad</xe.power.tierfilter.tip>
+  <xe.power.bulk.btn>Acciones lote</xe.power.bulk.btn>
+  <xe.power.bulk.tip>Registrar todos los dispositivos del submarino o borrar vínculos</xe.power.bulk.tip>
+  <xe.craft.esttime>~%1s</xe.craft.esttime>
+  <xe.craft.basematerials>Total de materias primas (Stock / Necesario):</xe.craft.basematerials>
+  <xe.craft.autoeject.hint>Sin almacenamiento compatible; el objeto terminado saldrá junto al terminal.</xe.craft.autoeject.hint>
+  <xe.craft.clearqueue>Vaciar cola</xe.craft.clearqueue>
+  <xe.craft.clearqueue.tip>Cancela todas las tareas en cola/activas y devuelve los ingredientes</xe.craft.clearqueue.tip>
+  <xe.craft.eject>Expulsar</xe.craft.eject>
+  <xe.craft.eject.tip>Expulsa junto al terminal los productos terminados en espera de espacio</xe.craft.eject.tip>
+  <xe.craft.badge.prereq>Sub</xe.craft.badge.prereq>
+  <xe.craft.remtime>faltan %1s</xe.craft.remtime>
+  <xe.msg.queuecleared>Se vaciaron todas las tareas de automatización</xe.msg.queuecleared>
+  <xe.msg.outputejected>Producto en espera expulsado junto al terminal</xe.msg.outputejected>
+  <xe.ui.variant.loaded>Cargado: %1</xe.ui.variant.loaded>
+  <xe.ui.variant.contents>Contenido: %1</xe.ui.variant.contents>
+  <xe.ui.variant.owner>Dueño: %1</xe.ui.variant.owner>
+  <xe.ui.variant.fixture>Empaquetado: %1</xe.ui.variant.fixture>
+  <xe.ui.variant.mixed>Objetos mixtos</xe.ui.variant.mixed>
+  <xe.ui.variant.shifthint>Mantén [Shift] para detalles de carga</xe.ui.variant.shifthint>
+  <xe.ui.variant.shifthint.contents>Mantén [Shift] para todo el contenido</xe.ui.variant.shifthint.contents>
+  <xe.ui.variant.detailheader.loaded>Carga instalada</xe.ui.variant.detailheader.loaded>
+  <xe.ui.variant.detailheader.contents>Contenido del contenedor</xe.ui.variant.detailheader.contents>
+  <xe.ui.variant.moretypes>... +%1 tipos más</xe.ui.variant.moretypes>
+</infotexts>

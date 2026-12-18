@@ -157,6 +157,14 @@ namespace XenoEnergistics.Storage
                 return XeItemVariantInfo.Empty;
             }
 
+            var baseInfo = InspectItemCore(item);
+            bool isIllicit = XeVaultSerializer.HasRestrictedOriginOrStealingFlags(item);
+            return ApplyIllicitVariant(baseInfo, isIllicit);
+        }
+
+        private static XeItemVariantInfo InspectItemCore(Item item)
+        {
+
             if (item.GetComponent<IdCard>() is { } idCard)
             {
                 string owner = NormalizeVariantKey(idCard.OwnerName);
@@ -360,6 +368,32 @@ namespace XenoEnergistics.Storage
             {
                 return XeItemVariantInfo.Empty;
             }
+
+            var baseInfo = InspectVaultXmlCore(rootVaultNode, rootIdentifier);
+            bool isIllicit = XeVaultSerializer.IsVaultNodeIllicit(rootVaultNode);
+            return ApplyIllicitVariant(baseInfo, isIllicit);
+        }
+
+        private static XeItemVariantInfo ApplyIllicitVariant(XeItemVariantInfo info, bool isIllicit)
+        {
+            if (!isIllicit) { return info; }
+
+            string combinedKey = string.IsNullOrEmpty(info.VariantKey)
+                ? "steal:illicit"
+                : NormalizeVariantKey(info.VariantKey + "+illicit");
+            return new XeItemVariantInfo
+            {
+                VariantKey = combinedKey,
+                VariantItemId = info.VariantItemId,
+                AmmoCount = info.AmmoCount,
+                AmmoCapacity = info.AmmoCapacity,
+                AmmoFillPct = info.AmmoFillPct,
+                PayloadSummary = info.PayloadSummary
+            };
+        }
+
+        private static XeItemVariantInfo InspectVaultXmlCore(XElement rootVaultNode, Identifier rootIdentifier)
+        {
 
             var itemEl = rootVaultNode.Element("Item");
             if (itemEl == null)

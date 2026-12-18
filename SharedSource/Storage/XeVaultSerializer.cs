@@ -42,9 +42,154 @@ namespace XenoEnergistics.Storage
             typeof(ItemComponent).Assembly.GetType("Barotrauma.Items.Components.MemoryComponent")
                 ?.GetProperty("Value", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
 
+        public static bool HasRestrictedOriginOrStealingFlags(Item? item)
+        {
+            if (item == null || item.Removed) { return false; }
+            return item.Illegitimate ||
+                   item.StolenDuringRound ||
+                   (!item.AllowStealing && item.SpawnedInNonPlayerOutpostOrSubmarine) ||
+                   (item.SpawnedInNonPlayerOutpostOrSubmarine && !item.AllowSellingIfSpawnedInCurrentOutpost);
+        }
+
+        public static bool ShouldRestoreOutpostRoundFlags(string? savedSeed, string? currentSeed)
+        {
+            if (string.IsNullOrWhiteSpace(savedSeed) || string.IsNullOrWhiteSpace(currentSeed))
+            {
+                return true;
+            }
+            return string.Equals(savedSeed.Trim(), currentSeed.Trim(), StringComparison.Ordinal);
+        }
+
+        public static void CaptureOriginAndStealingAttributes(
+            XElement vaultNode,
+            bool allowStealing,
+            bool spawnedInNonPlayerOutpostOrSubmarine,
+            bool stolenDuringRound,
+            bool allowSellingIfSpawnedInCurrentOutpost,
+            string? originalLocationSeed)
+        {
+            if (vaultNode == null) { return; }
+            if (!allowStealing)
+            {
+                vaultNode.SetAttributeValue("xe_allowsteal", "0");
+            }
+            if (spawnedInNonPlayerOutpostOrSubmarine)
+            {
+                vaultNode.SetAttributeValue("xe_nonplayer", "1");
+            }
+            if (stolenDuringRound)
+            {
+                vaultNode.SetAttributeValue("xe_stolen", "1");
+            }
+            if (allowSellingIfSpawnedInCurrentOutpost)
+            {
+                vaultNode.SetAttributeValue("xe_allowsell", "1");
+            }
+            if (!string.IsNullOrEmpty(originalLocationSeed))
+            {
+                vaultNode.SetAttributeValue("xe_locseed", originalLocationSeed);
+            }
+        }
+
+        public static void ReadOriginAndStealingMetadata(
+            XElement? vaultNode,
+            out bool allowStealing,
+            out bool spawnedInNonPlayer,
+            out bool stolenDuringRound,
+            out bool allowSellingInCurrentOutpost,
+            out string? savedLocationSeed)
+        {
+            allowStealing = true;
+            spawnedInNonPlayer = false;
+            stolenDuringRound = false;
+            allowSellingInCurrentOutpost = false;
+            savedLocationSeed = null;
+
+            if (vaultNode == null) { return; }
+
+            if (string.Equals(vaultNode.Attribute("xe_allowsteal")?.Value, "0", StringComparison.Ordinal))
+            {
+                allowStealing = false;
+            }
+            else if (vaultNode.Element("Item") is { } itemEl)
+            {
+                foreach (var attr in itemEl.Attributes())
+                {
+                    if (attr.Name.LocalName.Equals("allowStealing", StringComparison.OrdinalIgnoreCase) &&
+                        bool.TryParse(attr.Value?.Trim(), out bool parsed) &&
+                        !parsed)
+                    {
+                        allowStealing = false;
+                        break;
+                    }
+                }
+            }
+
+            spawnedInNonPlayer = string.Equals(vaultNode.Attribute("xe_nonplayer")?.Value, "1", StringComparison.Ordinal);
+            stolenDuringRound = string.Equals(vaultNode.Attribute("xe_stolen")?.Value, "1", StringComparison.Ordinal);
+            allowSellingInCurrentOutpost = string.Equals(vaultNode.Attribute("xe_allowsell")?.Value, "1", StringComparison.Ordinal);
+
+            savedLocationSeed = vaultNode.Attribute("xe_locseed")?.Value;
+            if (string.IsNullOrWhiteSpace(savedLocationSeed) && vaultNode.Element("Item") is { } itemElForSeed)
+            {
+                foreach (var attr in itemElForSeed.Attributes())
+                {
+                    if (attr.Name.LocalName.Equals("originallocationseed", StringComparison.OrdinalIgnoreCase))
+                    {
+                        savedLocationSeed = attr.Value;
+                        break;
+                    }
+                }
+            }
+        }
+
+        public static bool IsVaultNodeIllicit(XElement? vaultNode)
+        {
+            if (vaultNode == null) { return false; }
+            ReadOriginAndStealingMetadata(
+                vaultNode,
+                out bool allowStealing,
+                out bool spawnedInNonPlayer,
+                out bool stolenDuringRound,
+                out bool allowSellingInCurrentOutpost,
+                out _);
+            return stolenDuringRound ||
+                   (!allowStealing && spawnedInNonPlayer) ||
+                   (spawnedInNonPlayer && !allowSellingInCurrentOutpost);
+        }
+
+        public static int CountSubItemsMatchingIdentifier(string? payloadBase64, Identifier targetId)
+        {
+            if (string.IsNullOrWhiteSpace(payloadBase64) || targetId.IsEmpty) { return 0; }
+            try
+            {
+                string xml = DecompressFromBase64(payloadBase64);
+                if (string.IsNullOrWhiteSpace(xml)) { return 0; }
+
+                var rootNode = XElement.Parse(xml, LoadOptions.None);
+                int count = 0;
+                foreach (var sub in rootNode.Descendants("Sub"))
+                {
+                    var childV = sub.Element("V");
+                    var childItem = childV?.Element("Item");
+                    string? idStr = childItem?.Attribute("identifier")?.Value;
+                    if (!string.IsNullOrEmpty(idStr) && targetId.Equals(idStr.ToIdentifier()))
+                    {
+                        count++;
+                    }
+                }
+                return count;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
         public static bool RequiresVaultStorage(Item? item)
         {
             if (item == null || item.Removed) { return false; }
+            if (HasRestrictedOriginOrStealingFlags(item)) { return true; }
             if (item.OwnInventory is { } own && !own.IsEmpty()) { return true; }
             if (item.HasTag(ArtifactTag) || item.HasTag(GeneticTag) || item.HasTag(IdCardTag)) { return true; }
             if (item.GetComponent<IdCard>() != null || item.GetComponent<PowerContainer>() != null || item.GetComponent<XePackedFixtureComponent>() != null) { return true; }
@@ -106,6 +251,7 @@ namespace XenoEnergistics.Storage
         private static bool IsHardForbiddenRootOrChild(Item item, bool isRoot)
         {
             if (item.HasTag(DontTakeTag)) { return true; }
+            if (XeMissionBridge.IsProtectedMissionItem(item)) { return true; }
 
             // AE2 anti-nesting rule: never store any cell at root, and never allow a non-empty cell inside a container.
             if (item.GetComponent<XeStorageCellComponent>() is { } cell)
@@ -230,6 +376,13 @@ namespace XenoEnergistics.Storage
             {
                 tempParent.SetAttributeValue("xe_ignored", "1");
             }
+            CaptureOriginAndStealingAttributes(
+                tempParent,
+                item.AllowStealing,
+                item.SpawnedInNonPlayerOutpostOrSubmarine,
+                item.StolenDuringRound,
+                item.AllowSellingIfSpawnedInCurrentOutpost,
+                item.OriginalLocationSeed);
             XElement savedItem = item.Save(tempParent);
 
             savedItem.Attribute("ID")?.Remove();
@@ -302,6 +455,39 @@ namespace XenoEnergistics.Storage
             if (string.Equals(vaultNode.Attribute("xe_ignored")?.Value, "1", StringComparison.Ordinal))
             {
                 restored.OrderedToBeIgnored = true;
+            }
+
+            ReadOriginAndStealingMetadata(
+                vaultNode,
+                out bool allowStealing,
+                out bool spawnedInNonPlayer,
+                out bool stolenDuringRound,
+                out bool allowSellingInCurrentOutpost,
+                out string? savedLocationSeed);
+            if (!allowStealing)
+            {
+                restored.AllowStealing = false;
+            }
+
+            string? currentLevelSeed = GameMain.GameSession?.LevelData?.Seed;
+            if (ShouldRestoreOutpostRoundFlags(savedLocationSeed, currentLevelSeed))
+            {
+                if (spawnedInNonPlayer)
+                {
+                    restored.SpawnedInNonPlayerOutpostOrSubmarine = true;
+                }
+                if (!string.IsNullOrEmpty(savedLocationSeed))
+                {
+                    restored.OriginalLocationSeed = savedLocationSeed;
+                }
+                if (stolenDuringRound)
+                {
+                    restored.StolenDuringRound = true;
+                }
+                if (allowSellingInCurrentOutpost)
+                {
+                    restored.AllowSellingIfSpawnedInCurrentOutpost = true;
+                }
             }
 
             if (targetSubmarine != null)

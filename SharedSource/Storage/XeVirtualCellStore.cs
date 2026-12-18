@@ -464,6 +464,85 @@ namespace XenoEnergistics.Storage
             return totalExtracted;
         }
 
+        public int CountTotalItemsForIdentifier(Identifier itemIdentifier)
+        {
+            if (itemIdentifier.IsEmpty) { return 0; }
+
+            int total = 0;
+            foreach (var kvp in _entries)
+            {
+                if (!kvp.Key.Identifier.Equals(itemIdentifier)) { continue; }
+                foreach (int bucketCount in kvp.Value.Values)
+                {
+                    total += bucketCount;
+                }
+            }
+
+            foreach (var kvp in _vaultEntries)
+            {
+                var list = kvp.Value;
+                if (list == null || list.Count == 0) { continue; }
+                if (kvp.Key.Identifier.Equals(itemIdentifier))
+                {
+                    total += list.Count;
+                }
+
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (list[i].SubItemCount > 0)
+                    {
+                        total += XeVaultSerializer.CountSubItemsMatchingIdentifier(list[i].PayloadBase64, itemIdentifier);
+                    }
+                }
+            }
+
+            return total;
+        }
+
+        public int TryConsumeForMission(Identifier itemIdentifier, int requestedCount)
+        {
+            if (itemIdentifier.IsEmpty || requestedCount <= 0) { return 0; }
+
+            int remaining = requestedCount;
+            var l1Keys = new List<XeItemKey>();
+            foreach (var key in _entries.Keys)
+            {
+                if (key.Identifier.Equals(itemIdentifier))
+                {
+                    l1Keys.Add(key);
+                }
+            }
+
+            var extractedBuckets = new List<(float ConditionPercentage, int Count)>();
+            for (int i = 0; i < l1Keys.Count && remaining > 0; i++)
+            {
+                int took = Extract(l1Keys[i], remaining, extractedBuckets);
+                remaining -= took;
+            }
+
+            if (remaining > 0 && _vaultEntries.Count > 0)
+            {
+                var vaultKeys = new List<XeItemKey>();
+                foreach (var key in _vaultEntries.Keys)
+                {
+                    if (key.Identifier.Equals(itemIdentifier))
+                    {
+                        vaultKeys.Add(key);
+                    }
+                }
+
+                for (int i = 0; i < vaultKeys.Count && remaining > 0; i++)
+                {
+                    while (remaining > 0 && TryExtractVault(vaultKeys[i], out _))
+                    {
+                        remaining--;
+                    }
+                }
+            }
+
+            return requestedCount - remaining;
+        }
+
         private static int TakeFromBucket(
             SortedDictionary<int, int> buckets,
             int cond10,

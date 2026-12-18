@@ -87,6 +87,7 @@ namespace XenoEnergistics.Core
 
         private static void OnRoundEnded(GameSession gameSession)
         {
+            XeMissionBridge.Reset();
             XeStressFloodService.Reset();
             XenoEnergistics.AI.XeAiRequisitionBridge.Reset();
             XenoEnergistics.Display.XeVanillaDisplayService.Reset();

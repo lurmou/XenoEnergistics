@@ -120,6 +120,35 @@ namespace XenoEnergistics.Core
                 harmony.Patch(canBeAttached, postfix: canBeAttachedPostfix);
             }
 
+            var mineralMissionType = AccessTools.TypeByName("Barotrauma.MineralMission");
+            if (mineralMissionType != null)
+            {
+                var mineralEnough = AccessTools.Method(mineralMissionType, "EnoughHaveBeenCollected", Type.EmptyTypes);
+                if (mineralEnough != null)
+                {
+                    harmony.Patch(
+                        mineralEnough,
+                        postfix: new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnMineralEnoughCollectedPostfix)));
+                }
+
+                var mineralAnyUncollected = AccessTools.Method(mineralMissionType, "AnyAreUncollected", new[] { typeof(System.Collections.Generic.IEnumerable<Item>) });
+                if (mineralAnyUncollected != null)
+                {
+                    harmony.Patch(
+                        mineralAnyUncollected,
+                        postfix: new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnMineralAnyUncollectedPostfix)));
+                }
+
+                var mineralEndSpecific = AccessTools.Method(mineralMissionType, "EndMissionSpecific", new[] { typeof(bool) });
+                if (mineralEndSpecific != null)
+                {
+                    harmony.Patch(
+                        mineralEndSpecific,
+                        prefix: new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnMineralEndSpecificPrefix)),
+                        postfix: new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnMineralEndSpecificPostfix)));
+                }
+            }
+
 #if CLIENT
             var updateDragging = AccessTools.Method(typeof(Inventory), nameof(Inventory.UpdateDragging), Type.EmptyTypes);
             var updateDraggingPrefix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnUpdateDraggingPrefix));
@@ -589,5 +618,31 @@ namespace XenoEnergistics.Core
             XenoEnergistics.UI.XeUiChromeHelper.FlushPendingUpdateList();
         }
 #endif
+
+        private static void OnMineralEnoughCollectedPostfix(Mission __instance, ref bool __result)
+        {
+            XeMissionBridge.OnEnoughHaveBeenCollectedPostfix(__instance, ref __result);
+        }
+
+        private static void OnMineralAnyUncollectedPostfix(Mission __instance, System.Collections.Generic.IEnumerable<Item> items, ref bool __result)
+        {
+            XeMissionBridge.OnAnyAreUncollectedPostfix(__instance, items, ref __result);
+        }
+
+        private static void OnMineralEndSpecificPrefix(
+            Mission __instance,
+            bool completed,
+            out System.Collections.Generic.Dictionary<Identifier, int>? __state)
+        {
+            XeMissionBridge.OnEndMissionSpecificPrefix(__instance, completed, out __state);
+        }
+
+        private static void OnMineralEndSpecificPostfix(
+            Mission __instance,
+            bool completed,
+            System.Collections.Generic.Dictionary<Identifier, int>? __state)
+        {
+            XeMissionBridge.OnEndMissionSpecificPostfix(__instance, completed, __state);
+        }
     }
 }

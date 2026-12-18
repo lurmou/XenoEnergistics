@@ -1,0 +1,799 @@
+<?xml version="1.0" encoding="utf-8"?>
+<infotexts language="Korean" nowhitespace="true" translatedname="한국어">
+  <entityname.xe_terminal>XE 물류 호스트 터미널</entityname.xe_terminal>
+  <entitydescription.xe_terminal>일체형 함내 물류 및 배전 허브: 6슬롯 드라이브 베이, 코어 칩 슬롯, 확장 카드 슬롯, UPS를 내장하여 함내 저장, 자동 제작, 무선 배전을 통합 관리합니다. ‖color:gui.orange‖power 포트에서 주 정션 박스로 전선 1가닥만 연결하면(최대 1가닥, 분기 불가) 양방향 충전, 무선 배전, 정전 시 역송전이 가능하며 모든 충/방전 정책은 전력 및 코어 탭에서 관리합니다‖color:end‖.</entitydescription.xe_terminal>
+
+  <entityname.xe_linker>XE 링커</entityname.xe_linker>
+  <entitydescription.xe_linker>휴대용 설정 도구: 호스트 터미널을 선택한 뒤 캐비닛, 무선 조립기/제작기/분해기, 무선 전력 장치, 예비 전원 또는 ‖color:gui.blue‖바닐라 텍스트 디스플레이‖color:end‖를 연결합니다.</entitydescription.xe_linker>
+
+  <uilabel.xehostbay>호스트 베이</uilabel.xehostbay>
+
+  <connection.xedata>XE 데이터</connection.xedata>
+  <connection.xedatain>XE 데이터 입력</connection.xedatain>
+  <connection.xedataout>XE 데이터 출력</connection.xedataout>
+
+  <xe.status.online>온라인</xe.status.online>
+  <xe.status.offline>오프라인</xe.status.offline>
+  <xe.status.nopower>전력 부족</xe.status.nopower>
+  <xe.status.nobandwidth>대역폭 부족</xe.status.nobandwidth>
+
+  <xe.ui.search>아이템 검색...</xe.ui.search>
+  <xe.ui.cabinets>캐비닛</xe.ui.cabinets>
+  <xe.ui.slots>슬롯</xe.ui.slots>
+  <xe.ui.bandwidth>대역폭</xe.ui.bandwidth>
+  <xe.ui.filter.all>전체</xe.ui.filter.all>
+  <xe.ui.filter.usable>사용 가능</xe.ui.filter.usable>
+  <xe.ui.filter.degraded>내구도 저하</xe.ui.filter.degraded>
+  <xe.ui.sort.count>정렬: 수량</xe.ui.sort.count>
+  <xe.ui.sort.name>정렬: 이름</xe.ui.sort.name>
+  <xe.ui.depositheld>들고 있는 아이템 보관</xe.ui.depositheld>
+  <xe.ui.quickdeposit>빠른 보관</xe.ui.quickdeposit>
+  <xe.ui.usable>사용 가능</xe.ui.usable>
+  <xe.ui.degraded>손상됨</xe.ui.degraded>
+
+  <xe.bus.title>캐비닛 분배 규칙</xe.bus.title>
+  <xe.bus.priority>우선순위 (높음)</xe.bus.priority>
+  <xe.bus.role>캐비닛 역할</xe.bus.role>
+  <xe.bus.role.storage>일반 저장</xe.bus.role.storage>
+  <xe.bus.role.bufferin>자동 수거</xe.bus.role.bufferin>
+  <xe.bus.role.pickupout>보급 출력</xe.bus.role.pickupout>
+  <xe.bus.access>접근 모드</xe.bus.access>
+  <xe.bus.access.rw>읽기/쓰기</xe.bus.access.rw>
+  <xe.bus.access.ro>읽기 전용</xe.bus.access.ro>
+  <xe.bus.access.wo>쓰기 전용</xe.bus.access.wo>
+  <xe.bus.autozone>자동 분류</xe.bus.autozone>
+  <xe.bus.allowtags>허용 태그</xe.bus.allowtags>
+  <xe.bus.denytags>제외 태그</xe.bus.denytags>
+  <xe.bus.apply>적용</xe.bus.apply>
+  <xe.bus.linkedcabinets>연결된 컨테이너</xe.bus.linkedcabinets>
+
+  <xe.linker.selectbus>XE 호스트 터미널을 클릭해 선택한 뒤, 캐비닛이나 장치를 클릭해 연결/해제하세요.</xe.linker.selectbus>
+
+  <xe.msg.extracted>아이템 %1개를 꺼냈습니다</xe.msg.extracted>
+  <xe.msg.deposited>아이템 %1개를 보관했습니다</xe.msg.deposited>
+  <xe.msg.busupdated>캐비닛 규칙이 업데이트되었습니다</xe.msg.busupdated>
+  <xe.msg.autozoned>캐비닛 필터 태그가 자동 생성되었습니다</xe.msg.autozoned>
+  <xe.msg.linked>캐비닛을 호스트 터미널에 연결했습니다</xe.msg.linked>
+  <xe.msg.unlinked>캐비닛 연결을 해제했습니다</xe.msg.unlinked>
+
+  <xe.result.unauthorized>권한 부족 또는 팀 불일치</xe.result.unauthorized>
+  <xe.result.outofrange>대상이 범위를 벗어났습니다</xe.result.outofrange>
+  <xe.result.networkoffline>물류 네트워크 오프라인</xe.result.networkoffline>
+  <xe.result.nopower>장치에 전력이 없습니다</xe.result.nopower>
+  <xe.result.nobandwidth>네트워크 대역폭 초과</xe.result.nobandwidth>
+  <xe.result.containerfull>대상 컨테이너가 가득 찼습니다</xe.result.containerfull>
+  <xe.result.itemnotfound>네트워크에서 아이템을 찾을 수 없습니다</xe.result.itemnotfound>
+  <xe.result.nomatchingbus>일치하는 저장 버스가 없습니다</xe.result.nomatchingbus>
+  <xe.result.accessdenied>보안 컨테이너 접근이 거부되었습니다</xe.result.accessdenied>
+  <xe.result.invalidtarget>잘못된 대상</xe.result.invalidtarget>
+  <xe.result.characterincapacitated>캐릭터가 행동할 수 없습니다</xe.result.characterincapacitated>
+
+  <xe.linkfail.invalidentity>유효하지 않은 연결 대상</xe.linkfail.invalidentity>
+  <xe.linkfail.notsameteam>다른 팀과는 연결할 수 없습니다</xe.linkfail.notsameteam>
+  <xe.linkfail.outpostprotected>타 세력 전초기지에는 연결할 수 없습니다</xe.linkfail.outpostprotected>
+  <xe.linkfail.outofrange>최대 연결 거리를 초과했습니다</xe.linkfail.outofrange>
+  <xe.linkfail.maxtargetsreached>버스 최대 연결 한도에 도달했습니다</xe.linkfail.maxtargetsreached>
+  <xe.linkfail.noitemcontainer>대상에 컨테이너 기능이 없습니다</xe.linkfail.noitemcontainer>
+  <xe.linkfail.alreadylinked>이미 연결되어 있습니다</xe.linkfail.alreadylinked>
+  <xe.linkfail.notlinked>연결되어 있지 않습니다</xe.linkfail.notlinked>
+
+  <xe.setting.debugmode>XE 디버그 모드 (무조건 연결)</xe.setting.debugmode>
+  <xe.setting.debugmode.tooltip>전력, 내구도, 컨트롤러, 배선, 대역폭, 거리, 팀, 잠금 검사를 무시하고 잠수함 컨테이너를 자동 마운트합니다.</xe.setting.debugmode.tooltip>
+  <xe.status.debug>디버그</xe.status.debug>
+  <xe.ui.unlimited>무제한</xe.ui.unlimited>
+  <xe.ui.bus.nolinks>없음</xe.ui.bus.nolinks>
+  <xe.ui.linker.alreadylinked>연결됨 (클릭하여 해제)</xe.ui.linker.alreadylinked>
+  <xe.ui.linker.canlink>클릭하여 연결</xe.ui.linker.canlink>
+
+  <xe.tab.storage>스토리지</xe.tab.storage>
+  <xe.tab.network>드라이브 및 캐비닛</xe.tab.network>
+  <xe.tab.powercore>전력 및 코어</xe.tab.powercore>
+  <xe.ui.view.grid>격자</xe.ui.view.grid>
+  <xe.ui.view.list>목록</xe.ui.view.list>
+  <xe.ui.dropdeposit>놓아서 보관 (x%1)</xe.ui.dropdeposit>
+  <xe.ui.gridhint>좌클릭: x1/제작  Shift+좌: 묶음  Alt+좌: 제작  Alt+우: 위치 확인  Shift+우/P: 고정  Ctrl+우/L: AI 잠금  Shift+휠: x1</xe.ui.gridhint>
+  <xe.ui.locate>위치 확인</xe.ui.locate>
+  <xe.ui.refresh>새로고침</xe.ui.refresh>
+  <xe.ui.virtualcabs>자동 마운트된 함내 캐비닛</xe.ui.virtualcabs>
+  <xe.ui.nobuses>연결된 캐비닛이 없습니다 (XE 링커로 연결하거나 호스트 셀을 사용하세요)</xe.ui.nobuses>
+  <xe.ui.selectbusprompt>왼쪽에서 드라이브 베이, 모듈 또는 연결된 캐비닛을 선택하세요</xe.ui.selectbusprompt>
+  <xe.ui.roomunknown>알 수 없는 구역</xe.ui.roomunknown>
+  <xe.msg.located>HUD에 캐비닛 %1개를 강조 표시했습니다</xe.msg.located>
+  <xe.msg.locatenotfound>이 아이템이 보관된 캐비닛을 찾을 수 없습니다</xe.msg.locatenotfound>
+
+  <entityname.xe_drive>XE ME 드라이브</entityname.xe_drive>
+  <entitydescription.xe_drive>벽걸이형 ‖color:gui.yellow‖10베이‖color:end‖ 드라이브 랙. 저장 셀과 외계 에너지 디스크를 장착할 수 있으며 ‖color:gui.green‖드라이브/사물함 우선순위 프리셋‖color:end‖을 지원합니다.</entitydescription.xe_drive>
+  <entityname.xe_cell_1k>1k XE 저장 셀</entityname.xe_cell_1k>
+  <entitydescription.xe_cell_1k>휴대용 디지털 저장 셀 (‖color:gui.yellow‖1,024 바이트‖color:end‖ / 최대 ‖color:gui.yellow‖63종‖color:end‖, 종류당 8 바이트).</entitydescription.xe_cell_1k>
+  <entityname.xe_cell_4k>4k XE 저장 셀</entityname.xe_cell_4k>
+  <entitydescription.xe_cell_4k>휴대용 디지털 저장 셀 (‖color:gui.yellow‖4,096 바이트‖color:end‖ / 최대 ‖color:gui.yellow‖63종‖color:end‖, 종류당 32 바이트).</entitydescription.xe_cell_4k>
+  <entityname.xe_cell_16k>16k XE 저장 셀</entityname.xe_cell_16k>
+  <entitydescription.xe_cell_16k>휴대용 디지털 저장 셀 (‖color:gui.yellow‖16,384 바이트‖color:end‖ / 최대 ‖color:gui.yellow‖63종‖color:end‖, 종류당 128 바이트).</entitydescription.xe_cell_16k>
+  <entityname.xe_cell_64k>64k XE 저장 셀</entityname.xe_cell_64k>
+  <entitydescription.xe_cell_64k>휴대용 디지털 저장 셀 (‖color:gui.yellow‖65,536 바이트‖color:end‖ / 최대 ‖color:gui.yellow‖63종‖color:end‖, 종류당 512 바이트).</entitydescription.xe_cell_64k>
+
+  <xe.ui.cells>셀</xe.ui.cells>
+  <xe.ui.bytes>바이트</xe.ui.bytes>
+  <xe.ui.types>종류</xe.ui.types>
+  <xe.ui.drive.empty>장착된 저장 셀 없음</xe.ui.drive.empty>
+  <xe.ui.drive.cellsheader>장착된 셀 (%1/10)</xe.ui.drive.cellsheader>
+  <xe.msg.driveupdated>ME 드라이브 설정이 업데이트되었습니다</xe.msg.driveupdated>
+  <xe.result.cellcannotstoreitem>가상 셀에는 내용물이 든 컨테이너나 제한된 아이템을 보관할 수 없습니다</xe.result.cellcannotstoreitem>
+
+  <entityname.xe_auto_assembler>XE 소형 자동 조립기</entityname.xe_auto_assembler>
+  <entitydescription.xe_auto_assembler>XE 터미널로 제어하는 소형 자동 제작 장치. 작동 시 ‖color:gui.green‖150W‖color:end‖만 소모하며 ‖color:gui.orange‖스킬 경험치 0 및 일반 품질 고정‖color:end‖입니다.</entitydescription.xe_auto_assembler>
+
+  <xe.tab.crafting>자동 제작</xe.tab.crafting>
+  <xe.craft.mode.craft>제작</xe.craft.mode.craft>
+  <xe.craft.mode.deconstruct>분해</xe.craft.mode.deconstruct>
+  <xe.craft.craftableonly>제작 가능만</xe.craft.craftableonly>
+  <xe.craft.badge.ready>준비됨</xe.craft.badge.ready>
+  <xe.craft.badge.subcraft>하위 제작</xe.craft.badge.subcraft>
+  <xe.craft.badge.missing>재료 부족</xe.craft.badge.missing>
+  <xe.craft.selecthint>왼쪽에서 레시피나 보관 아이템을 선택해 상세 확인 및 작업을 예약하세요</xe.craft.selecthint>
+  <xe.craft.qualitynote>자동 제작: 스킬 경험치 0 | 일반 품질 고정</xe.craft.qualitynote>
+  <xe.craft.ingredients>필요 재료 (재고 / 필요):</xe.craft.ingredients>
+  <xe.craft.substeps>자동 하위 제작 단계:</xe.craft.substeps>
+  <xe.craft.missing>부족한 기초 재료:</xe.craft.missing>
+  <xe.craft.outputs>분해 산출물:</xe.craft.outputs>
+  <xe.craft.queuecraft>제작 예약</xe.craft.queuecraft>
+  <xe.craft.queuedeconstruct>분해 예약</xe.craft.queuedeconstruct>
+  <xe.craft.max>최대</xe.craft.max>
+  <xe.craft.machinesheader>온라인 기계 (%1)</xe.craft.machinesheader>
+  <xe.craft.queueheader>작업 진행 (%1)</xe.craft.queueheader>
+  <xe.craft.nojobs>진행 중인 자동 작업 없음</xe.craft.nojobs>
+  <xe.craft.nomachines>온라인 조립기, 제작기 또는 분해기가 없습니다</xe.craft.nomachines>
+  <xe.craft.cancel>취소</xe.craft.cancel>
+
+  <xe.machine.assembler>조립기</xe.machine.assembler>
+  <xe.machine.fabricator>제작기</xe.machine.fabricator>
+  <xe.machine.deconstructor>분해기</xe.machine.deconstructor>
+  <xe.machine.idle>대기</xe.machine.idle>
+  <xe.machine.busy>가동 중</xe.machine.busy>
+  <xe.machine.nopower>전력 없음</xe.machine.nopower>
+
+  <xe.job.queued>대기열</xe.job.queued>
+  <xe.job.staging>재료 준비</xe.job.staging>
+  <xe.job.running>작업 중</xe.job.running>
+  <xe.job.collecting>반환 중</xe.job.collecting>
+  <xe.job.waitingstorage>저장소 가득 참</xe.job.waitingstorage>
+  <xe.job.waitingpower>전력 대기</xe.job.waitingpower>
+  <xe.job.machineoccupied>기계 슬롯 사용 중</xe.job.machineoccupied>
+
+  <xe.result.nocompatiblemachine>네트워크에 호환되는 온라인 기계가 없습니다</xe.result.nocompatiblemachine>
+  <xe.result.missingingredients>네트워크 저장소에 필요한 제작 재료가 부족합니다</xe.result.missingingredients>
+  <xe.result.queuefull>네트워크 자동화 대기열이 가득 찼습니다</xe.result.queuefull>
+  <xe.result.recipelocked>이 레시피를 해금한 승무원이 없습니다</xe.result.recipelocked>
+  <xe.result.notdeconstructable>이 아이템은 분해할 수 없습니다</xe.result.notdeconstructable>
+  <xe.msg.craftqueued>제작 예약됨 (%1)</xe.msg.craftqueued>
+  <xe.msg.deconstructqueued>분해 예약됨 (%1)</xe.msg.deconstructqueued>
+  <xe.msg.jobcancelled>자동화 작업이 취소되었습니다</xe.msg.jobcancelled>
+
+  <entityname.xe_core_module_2>XE 코어 칩 Mk.II</entityname.xe_core_module_2>
+  <entitydescription.xe_core_module_2>호스트 코어 슬롯 업그레이드: 네트워크 대역폭을 ‖color:gui.yellow‖32 채널‖color:end‖, 무선 전력 용량을 ‖color:gui.yellow‖8 kW‖color:end‖로 확장합니다.</entitydescription.xe_core_module_2>
+  <entityname.xe_core_module_3>XE 코어 칩 Mk.III</entityname.xe_core_module_3>
+  <entitydescription.xe_core_module_3>호스트 코어 슬롯 업그레이드: 네트워크 대역폭을 ‖color:gui.yellow‖64 채널‖color:end‖, 무선 전력 용량을 ‖color:gui.yellow‖18 kW‖color:end‖로 확장합니다.</entitydescription.xe_core_module_3>
+  <entityname.xe_module_wireless_power>XE 무선 전력 카드</entityname.xe_module_wireless_power>
+  <entitydescription.xe_module_wireless_power>호스트 확장 카드: 잠수함 장치에 대한 무선 배전 및 우선순위별 부하 차단 기능을 해금합니다.</entitydescription.xe_module_wireless_power>
+  <entityname.xe_module_wireless_ap>XE 무선 접속 카드</entityname.xe_module_wireless_ap>
+  <entitydescription.xe_module_wireless_ap>호스트 확장 카드: 호스트 터미널 반경 ‖color:gui.yellow‖2,500px‖color:end‖ 내에서 휴대용 무선 터미널 접근을 허용합니다.</entitydescription.xe_module_wireless_ap>
+  <entityname.xe_module_wireless_bridge>XE 무선 브리지 카드</entityname.xe_module_wireless_bridge>
+  <entitydescription.xe_module_wireless_bridge>호스트 확장 카드: 동일 채널(‖color:gui.yellow‖1–99‖color:end‖)의 아군/도킹된 잠수함 XE 네트워크를 통합합니다.</entitydescription.xe_module_wireless_bridge>
+  <entityname.xe_wireless_terminal>XE 휴대용 무선 터미널</entityname.xe_wireless_terminal>
+  <entitydescription.xe_wireless_terminal>호스트 무선 접속 카드 범위 내에서 즉시 창고에 접근할 수 있는 휴대용 터미널. ‖color:gui.blue‖[V]‖color:end‖ 키로 빠르게 열 수 있습니다.</entitydescription.xe_wireless_terminal>
+
+  <xe.status.outofrange>신호 없음</xe.status.outofrange>
+  <xe.status.wireless>무선</xe.status.wireless>
+  <xe.result.outofwirelessrange>무선 범위 밖이거나 호스트에 무선 접속 카드가 없습니다</xe.result.outofwirelessrange>
+  <xe.result.permissiondenied>이 작업에 필요한 ID 카드 권한 태그가 없습니다</xe.result.permissiondenied>
+  <xe.msg.controllerupdated>호스트 권한 설정이 업데이트되었습니다</xe.msg.controllerupdated>
+
+  <xe.ui.controller.admintags>관리자 ID 태그</xe.ui.controller.admintags>
+  <xe.ui.controller.crafttags>제작 ID 태그</xe.ui.controller.crafttags>
+  <xe.ui.controller.storagetags>저장소 ID 태그</xe.ui.controller.storagetags>
+  <xe.msg.ailocked>AI 잠금됨: 봇 및 자동 제작에서 제외됩니다</xe.msg.ailocked>
+  <xe.msg.aiunlocked>AI 잠금이 해제되었습니다</xe.msg.aiunlocked>
+  <xe.ui.ailocked.tip>AI 잠금됨 (봇 사용 및 자동 분해 제외)</xe.ui.ailocked.tip>
+  <xe.ui.controller.wirelessheader>무선 모듈 (%1)</xe.ui.controller.wirelessheader>
+  <xe.ui.controller.nowireless>호스트에 장착된 무선 확장 카드가 없습니다</xe.ui.controller.nowireless>
+
+  <xe.job.waitingmaterials>재료 대기 중</xe.job.waitingmaterials>
+  <xe.result.itemnotempty>내용물이 들어 있는 아이템은 소모하거나 분해할 수 없습니다</xe.result.itemnotempty>
+  <xe.craft.badge.nomachine>기계 없음</xe.craft.badge.nomachine>
+  <xe.msg.bridgeupdated>무선 브리지 채널이 업데이트되었습니다</xe.msg.bridgeupdated>
+  <xe.ui.crafthint>왼쪽에서 레시피나 아이템을 선택해 예약하고, 오른쪽 아래에서 기계별 진행 상황을 확인/취소하세요</xe.ui.crafthint>
+  <xe.ui.networkhint>왼쪽에서 드라이브, 연결된 캐비닛 또는 무선 모듈을 선택해 설정하거나 위치를 확인하세요</xe.ui.networkhint>
+  <xe.ui.powercorehint>에너지 매트릭스 및 무선 배전 팁:\n· 호스트 power 포트에서 주 정션 박스로 전선 1가닥만 연결하면 전력 공급, 셀 충전, 무선 배전, 정전 역송전이 자동 처리됩니다 (터미널은 정션 박스가 아닙니다)\n· 모든 충/방전 정책(XE 전용 / 피크 컷 / 완전 백업, 충전 일시정지, 충전 상한)은 전력 및 코어 패널에서 바로 제어합니다\n· 함내 장치를 등록하려면 무선 전력 카드를 장착하고 power 포트를 주 전력망에 연결하세요</xe.ui.powercorehint>
+
+  <xe.craft.mode.autorules>자동 규칙</xe.craft.mode.autorules>
+  <xe.craft.autorefillglobal.tip>개별 규칙 불필요: 제작기 충전 레시피가 있는 0% 탱크, 연료봉, 탄약 상자(모드 포함)를 자동 재충전합니다. 산소 탱크와 배터리는 전원이 켜진 충전기에서 자동 순환됩니다.</xe.craft.autorefillglobal.tip>
+  <xe.msg.autorefillon>전체 0% 소모품 자동 충전 활성화됨</xe.msg.autorefillon>
+  <xe.msg.autorefilloff>전체 0% 소모품 자동 충전 비활성화됨</xe.msg.autorefilloff>
+  <xe.craft.autorule.addcraft>+자동 보충</xe.craft.autorule.addcraft>
+  <xe.craft.autorule.adddecon>+자동 분해</xe.craft.autorule.adddecon>
+  <xe.craft.autorule.save>목표 저장</xe.craft.autorule.save>
+  <xe.craft.autorule.toggle>켜기/끄기</xe.craft.autorule.toggle>
+  <xe.craft.autorule.enable>규칙 켜기</xe.craft.autorule.enable>
+  <xe.craft.autorule.disable>규칙 끄기</xe.craft.autorule.disable>
+  <xe.craft.autorule.delete>삭제</xe.craft.autorule.delete>
+  <xe.craft.autorule.empty>사용자 규칙 없음. 위에서 전체 자동 충전을 켜면 0% 소모품은 자동 처리됩니다. 제작/분해 탭에서 아이템을 선택해 +자동 보충 / +자동 분해를 추가하세요.</xe.craft.autorule.empty>
+  <xe.craft.autorule.title>자동 유지보수 개요</xe.craft.autorule.title>
+  <xe.craft.autorule.status>규칙 상태</xe.craft.autorule.status>
+  <xe.craft.autorule.stockline>사용 가능 / 목표 / 진행 중</xe.craft.autorule.stockline>
+  <xe.craft.autorule.refillline>0% 빈 용기 / 충전 중</xe.craft.autorule.refillline>
+  <xe.craft.autorule.deconline>재고 / 유지 하한 / 분해 중</xe.craft.autorule.deconline>
+  <xe.craft.autorule.status.satisfied>충족</xe.craft.autorule.status.satisfied>
+  <xe.craft.autorule.status.active>작동 중</xe.craft.autorule.status.active>
+  <xe.craft.autorule.status.missing>재료 부족</xe.craft.autorule.status.missing>
+  <xe.craft.autorule.status.nomachine>기계 없음</xe.craft.autorule.status.nomachine>
+  <xe.craft.autorule.status.conflict>규칙 충돌</xe.craft.autorule.status.conflict>
+  <xe.craft.autorule.status.disabled>비활성</xe.craft.autorule.status.disabled>
+  <xe.craft.deficitheader>전초기지 구매 부족 재료 요약:</xe.craft.deficitheader>
+  <xe.craft.nodeficit>활성화된 모든 자동 규칙의 기초 재료가 충분합니다</xe.craft.nodeficit>
+  <xe.craft.percycle>x%1/회</xe.craft.percycle>
+  <xe.msg.autorulesaved>자동화 규칙이 저장되었습니다</xe.msg.autorulesaved>
+  <xe.result.ruleconflict>같은 아이템에 자동 보충과 자동 분해를 동시에 켤 수 없습니다</xe.result.ruleconflict>
+  <xe.result.rulelimitreached>자동 규칙 한도(최대 32개)에 도달했습니다</xe.result.rulelimitreached>
+
+  <xe.bus.stockquota>보급 할당량</xe.bus.stockquota>
+  <xe.bus.evictempty>0% 빈 용기 배출</xe.bus.evictempty>
+
+  <xe.emitter.mode.below>&lt; 기준값 (1/0)</xe.emitter.mode.below>
+  <xe.emitter.mode.above>&gt;= 기준값 (1/0)</xe.emitter.mode.above>
+  <xe.emitter.mode.exact>정확한 수량</xe.emitter.mode.exact>
+  <xe.emitter.usableonly>사용 가능만</xe.emitter.usableonly>
+
+  <xe.bus.autocraftmissing.tip>부족분 자동 제작: 보급 할당량(Supply Quota)에 필요한 아이템이 네트워크에 부족하면 자동으로 제작을 예약합니다.</xe.bus.autocraftmissing.tip>
+  <xe.ui.content.all>재고+제작</xe.ui.content.all>
+  <xe.ui.content.stored>재고만</xe.ui.content.stored>
+  <xe.ui.content.craftable>제작만</xe.ui.content.craftable>
+  <xe.ui.badge.craft>제작</xe.ui.badge.craft>
+  <xe.ui.shiftlocked>배치 잠금됨</xe.ui.shiftlocked>
+  <xe.ui.searchtip>고급 검색: 공백=AND | |=OR | #태그 | $설명 | *ID | 우클릭 초기화</xe.ui.searchtip>
+  <xe.craft.qtytip>수식(예: 4*6) 및 =N(총 N개까지 보충) 지원. Enter로 예약</xe.craft.qtytip>
+
+  <xe.linker.selectpowerhub>호스트 터미널을 클릭한 뒤 캐비닛, 장치 또는 슈퍼커패시터를 클릭해 연결</xe.linker.selectpowerhub>
+  <xe.msg.powerhubselected>호스트 터미널 선택됨. 캐비닛이나 장치를 좌클릭해 연결/해제</xe.msg.powerhubselected>
+  <xe.ui.linker.cancouple>클릭하여 전원 결합</xe.ui.linker.cancouple>
+  <xe.ui.linker.alreadycoupled>결합됨 (클릭하여 해제)</xe.ui.linker.alreadycoupled>
+  <xe.msg.needwirelesspowercard>함내 장치를 등록하려면 호스트 베이에 무선 전력 카드를 장착하세요</xe.msg.needwirelesspowercard>
+  <xe.msg.needpowerinwire>함내 장치를 등록하기 전에 호스트 power 포트를 주 정션 박스에 연결하세요</xe.msg.needpowerinwire>
+  <xe.net.unlinkcabinet>연결 해제</xe.net.unlinkcabinet>
+  <xe.net.hostbay>호스트 내장 베이</xe.net.hostbay>
+  <xe.power.tier>코어 Mk.%1</xe.power.tier>
+  <xe.power.modules.power>무선 전력 카드</xe.power.modules.power>
+  <xe.power.modules.ap>무선 접속 카드</xe.power.modules.ap>
+  <xe.power.modules.bridge>무선 브리지 카드</xe.power.modules.bridge>
+  <xe.power.modules.powermissing>무선 전력 카드 없음 (XE 전용)</xe.power.modules.powermissing>
+  <xe.ui.linker.canlinkhost>클릭하여 호스트에 직접 연결</xe.ui.linker.canlinkhost>
+
+  <xe.ui.sort>자동 정리</xe.ui.sort>
+  <xe.ui.sort.tip>바닐라 컨테이너 태그와 분류에 따라 잠수함 캐비닛의 잘못 놓인 아이템을 정리합니다</xe.ui.sort.tip>
+  <xe.ui.importtodrives>드라이브로 흡수</xe.ui.importtodrives>
+  <xe.ui.importtodrives.tip>일반 캐비닛의 대상 아이템을 ME 드라이브로 일괄 이동합니다 (잠수복 보관함, 충전소, 보급 출력 제외)</xe.ui.importtodrives.tip>
+  <xe.msg.sorted>캐비닛 간 아이템 %1개를 정리했습니다</xe.msg.sorted>
+  <xe.msg.alreadysorted>모든 캐비닛이 이미 정리되어 있습니다</xe.msg.alreadysorted>
+  <xe.msg.importedtodrives>아이템 %1개를 ME 드라이브로 가져왔습니다</xe.msg.importedtodrives>
+  <xe.msg.importedpartial>아이템 %1개를 ME 드라이브로 가져왔습니다 (드라이브 가득 참; 나머지는 캐비닛에 유지)</xe.msg.importedpartial>
+  <xe.msg.nothingtoimport>ME 드라이브로 가져올 수 있는 아이템이 없습니다</xe.msg.nothingtoimport>
+  <xe.msg.nodrives>쓰기 가능한 저장 셀이 장착된 온라인 ME 드라이브가 없습니다</xe.msg.nodrives>
+  <xe.hotkey.nowireless>V 키로 열려면 인벤토리에 XE 무선 터미널이 필요합니다</xe.hotkey.nowireless>
+
+  <xe.ui.freezelayout.tip>아이템을 넣거나 뺄 때 격자 위치를 고정합니다 (Ctrl을 누르고 있으면 임시 고정)</xe.ui.freezelayout.tip>
+  <xe.craft.deconstructnote>자동 분해: 선택한 아이템을 분해기로 보내 원자재를 회수합니다</xe.craft.deconstructnote>
+  <xe.craft.autorulenote>자동 규칙: 목표 재고를 유지하거나 잉여 아이템을 분해합니다</xe.craft.autorulenote>
+
+  <entityname.xe_armory_cell>XE 무기고 저장 셀</entityname.xe_armory_cell>
+  <entitydescription.xe_armory_cell>잠수복, 장전된 무기, 유전자, ID 카드, 상자 전용 고밀도 셀 (최소 바이트로 최대 ‖color:gui.yellow‖512종‖color:end‖). 대량 재료는 일반 셀에 보관하세요.</entitydescription.xe_armory_cell>
+  <xe.ui.dropstorewhole>왼쪽 드롭: 통째로 보관 (내용물 유지)</xe.ui.dropstorewhole>
+  <xe.ui.dropunpack>오른쪽 드롭: 내용물 꺼내어 보관</xe.ui.dropunpack>
+  <xe.msg.unpacked>컨테이너에서 아이템 %1개를 꺼내 네트워크에 보관했습니다</xe.msg.unpacked>
+  <xe.msg.nothingtounpack>드롭한 컨테이너에 꺼낼 내용물이 없습니다</xe.msg.nothingtounpack>
+  <xe.bus.copyquota>현재 구성 복사</xe.bus.copyquota>
+  <xe.bus.copyquota.tip>연결된 캐비닛 안의 현재 아이템과 수량을 읽어 보급 할당량에 자동 입력합니다</xe.bus.copyquota.tip>
+  <xe.ui.fabpull>XE 보충</xe.ui.fabpull>
+  <xe.ui.fabpull.tip>선택한 레시피의 부족한 재료를 온라인 XE 네트워크에서 입력 슬롯으로 가져옵니다</xe.ui.fabpull.tip>
+  <xe.msg.fabpulled>XE에서 재료 %1개를 가져왔습니다</xe.msg.fabpulled>
+  <xe.msg.fabready>필요한 재료가 이미 모두 들어 있습니다</xe.msg.fabready>
+  <xe.msg.fabmissing>XE 재료 부족 또는 입력 슬롯 가득 참</xe.msg.fabmissing>
+  <xe.msg.extractedfloor>발밑에 아이템 %1개를 꺼냈습니다</xe.msg.extractedfloor>
+
+  <entityname.xe_display_panel>XE 모듈형 디스플레이 패널</entityname.xe_display_panel>
+  <entitydescription.xe_display_panel>소형 1x1 벽걸이 모니터: 설치된 패널 근처에 대면 스냅 병합되어 ‖color:gui.green‖2x1, 2x2 이상의 대형 화면‖color:end‖이 됩니다. 실시간 재고/전력/제작 위젯과 ‖color:gui.yellow‖스위치/재고 신호 출력 2개‖color:end‖를 제공합니다.</entitydescription.xe_display_panel>
+  <connection.signalout1>신호 출력 1</connection.signalout1>
+  <connection.signalout2>신호 출력 2</connection.signalout2>
+  <xe.display.sig.off>신호: 꺼짐</xe.display.sig.off>
+  <xe.display.sig.ch>신호 출력 %1</xe.display.sig.ch>
+
+  <xe.display.msg.updated>디스플레이 레이아웃이 저장되었습니다</xe.display.msg.updated>
+  <xe.display.msg.switchtoggled>원격 스위치가 전환되었습니다</xe.display.msg.switchtoggled>
+  <xe.display.msg.copied>디스플레이 설정을 링커에 복사했습니다</xe.display.msg.copied>
+  <xe.display.msg.pasted>디스플레이 설정을 붙여넣었습니다</xe.display.msg.pasted>
+  <xe.display.msg.interacthint>클립보드가 비어 있습니다. E 키로 편집기를 열거나 기존 패널을 우클릭해 복사하세요</xe.display.msg.interacthint>
+  <xe.display.msg.clearedinvalid>유효하지 않은 위젯 %1개를 제거했습니다</xe.display.msg.clearedinvalid>
+  <xe.display.hint.paste>좌클릭: 화면 레이아웃 붙여넣기 · 우클릭: 복사</xe.display.hint.paste>
+  <xe.display.hint.copy>우클릭: 화면 레이아웃 복사 (E: 편집기 열기)</xe.display.hint.copy>
+
+  <xe.display.undo>실행 취소</xe.display.undo>
+  <xe.display.redo>다시 실행</xe.display.redo>
+  <xe.display.clearinvalid>오류 정리</xe.display.clearinvalid>
+  <xe.display.clone.btn>화면 복사</xe.display.clone.btn>
+  <xe.display.clone.title>복사할 기존 디스플레이 선택</xe.display.clone.title>
+  <xe.display.clone.empty>잠수함에 다른 설정된 디스플레이가 없습니다</xe.display.clone.empty>
+  <xe.display.staging>임시 보관함 (아래 카드를 선택한 뒤 빈 칸 클릭)</xe.display.staging>
+  <xe.display.staging.empty>비어 있음</xe.display.staging.empty>
+  <xe.display.inspector.empty>왼쪽 격자의 '+'를 클릭해 카드를 추가하거나 기존 카드를 선택해 편집하세요.</xe.display.inspector.empty>
+
+  <xe.display.theme.deepsea>심해</xe.display.theme.deepsea>
+  <xe.display.theme.midnight>미드나잇</xe.display.theme.midnight>
+  <xe.display.theme.ambertac>전술 앰버</xe.display.theme.ambertac>
+  <xe.display.standalone.on>단독: 켜짐</xe.display.standalone.on>
+  <xe.display.standalone.off>병합: 켜짐</xe.display.standalone.off>
+  <xe.display.group>그룹 %1</xe.display.group>
+
+  <xe.display.w.stock>재고</xe.display.w.stock>
+  <xe.display.w.bar>막대</xe.display.w.bar>
+  <xe.display.w.chart>차트</xe.display.w.chart>
+  <xe.display.w.machine>기계</xe.display.w.machine>
+  <xe.display.w.faults>고장</xe.display.w.faults>
+  <xe.display.w.switch>스위치</xe.display.w.switch>
+  <xe.display.w.text>텍스트</xe.display.w.text>
+  <xe.display.w.perf>진단</xe.display.w.perf>
+  <xe.display.move>이동</xe.display.move>
+  <xe.display.placing>배치</xe.display.placing>
+  <xe.display.stage>보관</xe.display.stage>
+  <xe.display.allitems>0% 포함</xe.display.allitems>
+
+  <xe.display.pm.item>아이템 목표</xe.display.pm.item>
+  <xe.display.pm.slots>캐비닛 슬롯</xe.display.pm.slots>
+  <xe.display.pm.cells>셀 바이트</xe.display.pm.cells>
+  <xe.display.cm.history>재고 추이</xe.display.cm.history>
+  <xe.display.cm.throughput>유량/분</xe.display.cm.throughput>
+
+  <xe.display.machine.autoreactor>주 원자로 자동 추적</xe.display.machine.autoreactor>
+  <xe.display.machine.missing>찾을 수 없음</xe.display.machine.missing>
+  <xe.display.machine.overheat>과열 경고</xe.display.machine.overheat>
+  <xe.display.machine.stopped>정지됨</xe.display.machine.stopped>
+  <xe.display.machine.running>가동 중</xe.display.machine.running>
+  <xe.display.machine.nopower>전력 없음</xe.display.machine.nopower>
+  <xe.display.machine.idle>대기</xe.display.machine.idle>
+  <xe.display.machine.damaged>손상됨</xe.display.machine.damaged>
+
+  <xe.display.faults.hint>아래 고장 항목을 클릭하면 잠수함 내 해당 위치를 강조 표시합니다:</xe.display.faults.hint>
+  <xe.display.faults.none>모든 핵심 잠수함 시스템이 정상입니다</xe.display.faults.none>
+  <xe.display.fault.criticaldamage>심각한 손상</xe.display.fault.criticaldamage>
+  <xe.display.fault.overheat>원자로 과열</xe.display.fault.overheat>
+  <xe.display.fault.overload>정션 과부하</xe.display.fault.overload>
+  <xe.display.fault.reactoroff>원자로 정지</xe.display.fault.reactoroff>
+  <xe.display.fault.damaged>손상됨</xe.display.fault.damaged>
+  <xe.display.fault.nopower>전력 없음</xe.display.fault.nopower>
+
+  <xe.display.picker.ghostdrop>아이템 드롭으로 지정 (소모 안 됨)</xe.display.picker.ghostdrop>
+  <xe.display.picker.ghostrelease>놓아서 아이템 ID 지정</xe.display.picker.ghostrelease>
+  <xe.display.picker.search>검색</xe.display.picker.search>
+  <xe.display.picker.noresults>일치하는 아이템 없음</xe.display.picker.noresults>
+  <xe.display.picker.selected>대상</xe.display.picker.selected>
+
+  <xe.vanilladisplay.title>XE 무선 디스플레이 #%1</xe.vanilladisplay.title>
+  <xe.vanilladisplay.label>사용자 라벨</xe.vanilladisplay.label>
+  <xe.vanilladisplay.threshold>부족 경고 &lt;=</xe.vanilladisplay.threshold>
+  <xe.vanilladisplay.save>저장 및 연결</xe.vanilladisplay.save>
+  <xe.vanilladisplay.unbind>연결 해제</xe.vanilladisplay.unbind>
+  <xe.vanilladisplay.fmt.count>숫자만</xe.vanilladisplay.fmt.count>
+  <xe.vanilladisplay.fmt.namecount>이름: 수량</xe.vanilladisplay.fmt.namecount>
+  <xe.vanilladisplay.fmt.alert>간단 경고</xe.vanilladisplay.fmt.alert>
+  <xe.vanilladisplay.hint.paste>좌클릭: 설정 붙여넣기 · 우클릭: 복사</xe.vanilladisplay.hint.paste>
+  <xe.vanilladisplay.hint.bind>좌클릭: XE 무선 설정 · 우클릭: 복사</xe.vanilladisplay.hint.bind>
+  <xe.vanilladisplay.msg.bound>바닐라 디스플레이를 XE에 무선 연결했습니다</xe.vanilladisplay.msg.bound>
+  <xe.vanilladisplay.msg.unbound>바닐라 디스플레이의 XE 연결을 해제했습니다</xe.vanilladisplay.msg.unbound>
+  <xe.vanilladisplay.msg.notbound>이 디스플레이는 XE에 연결되어 있지 않습니다</xe.vanilladisplay.msg.notbound>
+
+  <entityname.xe_energy_cell_1>XE 150kJ 외계 에너지 셀</entityname.xe_energy_cell_1>
+  <entitydescription.xe_energy_cell_1>고밀도 외계 에너지 디스크 (‖color:gui.yellow‖150 kJ‖color:end‖ 용량 · ‖color:gui.yellow‖1.5 kW‖color:end‖ 최대 입출력). ME 드라이브에 장착해 잉여 전력을 저장하고 부족 시 보조합니다.</entitydescription.xe_energy_cell_1>
+  <entityname.xe_energy_cell_2>XE 600kJ 외계 에너지 매트릭스</entityname.xe_energy_cell_2>
+  <entitydescription.xe_energy_cell_2>대용량 외계 에너지 매트릭스 디스크 (‖color:gui.yellow‖600 kJ‖color:end‖ 용량 · ‖color:gui.yellow‖4.5 kW‖color:end‖ 최대 입출력). 원자로 부하 급증을 완화하고 정전 시 비상 재가동을 지원합니다.</entitydescription.xe_energy_cell_2>
+
+  <xe.status.emergencycoldstart>비상 콜드 스타트</xe.status.emergencycoldstart>
+  <xe.status.emergencycoldstart.tip>정전 비상 접근: 산소, 용접기, 연료, 의료 등 생존 물자만 단방향으로 꺼낼 수 있습니다</xe.status.emergencycoldstart.tip>
+  <xe.msg.coldstartextracted>비상 콜드 스타트로 생존 물자 1개를 꺼냈습니다</xe.msg.coldstartextracted>
+  <xe.powerhub.msg.modeupdated>파워 허브 에너지 모드가 변경되었습니다</xe.powerhub.msg.modeupdated>
+  <xe.powerhub.mode.xeonly>XE 전용</xe.powerhub.mode.xeonly>
+  <xe.powerhub.mode.peakshave>피크 컷</xe.powerhub.mode.peakshave>
+  <xe.powerhub.mode.fullemergency>완전 백업</xe.powerhub.mode.fullemergency>
+  <xe.display.w.energy>에너지</xe.display.w.energy>
+  <xe.ui.controller.restartdelay>대형 장치 재시작 지연</xe.ui.controller.restartdelay>
+  <xe.bus.tagexpr.tip>쉼표/| (OR), &amp; (AND), ! (NOT) 및 괄호 논리식 지원</xe.bus.tagexpr.tip>
+  <xe.bus.ghosttags.hint>드롭하여 태그 선택</xe.bus.ghosttags.hint>
+
+  <entityname.xe_relocator>XE 구조 재배치기</entityname.xe_relocator>
+  <entitydescription.xe_relocator>바닐라 XML을 수정하지 않는 잠수함 개조 도구. ‖color:gui.orange‖비어 있고 배선이 없는‖color:end‖ 벽걸이 캐비닛, 탄약 거치대, 정션 박스, 릴레이를 상자로 포장해 이동할 수 있습니다.</entitydescription.xe_relocator>
+  <entityname.xe_packed_fixture>XE 포장된 함내 설비</entityname.xe_packed_fixture>
+  <entitydescription.xe_packed_fixture>포장된 바닐라 설비 (내구도, 품질, 반전 유지). ‖color:gui.blue‖[우클릭+좌클릭]‖color:end‖ 길게 눌러 벽에 설치, ‖color:gui.blue‖[R]‖color:end‖ 키로 반전.</entitydescription.xe_packed_fixture>
+
+  <xe.wpower.tier.critical>핵심</xe.wpower.tier.critical>
+  <xe.wpower.tier.standard>표준</xe.wpower.tier.standard>
+  <xe.wpower.tier.low>낮음</xe.wpower.tier.low>
+  <xe.wpower.hint.enrolled>무선 전력 등록됨 [%1] (좌: 해제 | 우: 등급 변경)</xe.wpower.hint.enrolled>
+  <xe.wpower.hint.enroll>좌클릭: 무선 전력 등록 · Shift+좌클릭: 구역 전체 등록</xe.wpower.hint.enroll>
+  <xe.wpower.hint.notconsumer>무선 전력 대상 장치가 아닙니다</xe.wpower.hint.notconsumer>
+  <xe.wpower.msg.enrolled>장치를 XE 무선 전력에 등록했습니다</xe.wpower.msg.enrolled>
+  <xe.wpower.msg.unenrolled>장치를 XE 무선 전력에서 해제했습니다</xe.wpower.msg.unenrolled>
+  <xe.wpower.msg.tierupdated>장치의 전력 우선순위를 변경했습니다</xe.wpower.msg.tierupdated>
+  <xe.wpower.msg.roomenrolled>현재 구역의 장치 %1대를 XE 무선 전력에 등록했습니다</xe.wpower.msg.roomenrolled>
+  <xe.wpower.msg.subenrolled>잠수함 장치 %1대를 XE 무선 전력에 등록했습니다</xe.wpower.msg.subenrolled>
+  <xe.wpower.msg.cleared>장치 %1대의 XE 무선 전력 등록을 해제했습니다</xe.wpower.msg.cleared>
+  <xe.wpower.shedding>부하 차단</xe.wpower.shedding>
+  <xe.wpower.summary>무선 전력: %1대 · %2 kW · %3</xe.wpower.summary>
+  <xe.wpower.enrollsub>함내 전체 등록</xe.wpower.enrollsub>
+  <xe.wpower.unenrollall>전체 해제</xe.wpower.unenrollall>
+
+  <xe.relocator.pack.ready>좌클릭: %1 포장</xe.relocator.pack.ready>
+  <xe.relocator.notempty>포장하기 전에 컨테이너를 비우세요</xe.relocator.notempty>
+  <xe.relocator.haswires>포장하기 전에 모든 전선을 분리하세요</xe.relocator.haswires>
+  <xe.relocator.outsidehull>아군 잠수함 선체 내부에만 설치할 수 있습니다</xe.relocator.outsidehull>
+  <xe.relocator.blockedwall>잠수함 선체 벽/갑판에 막혀 있습니다</xe.relocator.blockedwall>
+  <xe.relocator.blockeditem>기존 설비 또는 캐비닛과 겹칩니다</xe.relocator.blockeditem>
+  <xe.relocator.blockeditem.hint>%1 (겹침: %2)</xe.relocator.blockeditem.hint>
+  <xe.relocator.deploy.hint>%1 | 조준+좌클릭: 벽에 설치 | R: 반전</xe.relocator.deploy.hint>
+  <xe.relocator.deploy.invalid>%1 (아군 잠수함 내부에서 가까이 조준하세요)</xe.relocator.deploy.invalid>
+  <xe.relocator.msg.packed>함내 설비 1개를 상자로 포장했습니다</xe.relocator.msg.packed>
+  <xe.relocator.msg.deployed>함내 설비를 벽에 설치했습니다</xe.relocator.msg.deployed>
+
+  <xe.wpower.profile.normal>일반</xe.wpower.profile.normal>
+  <xe.wpower.profile.silent>정숙</xe.wpower.profile.silent>
+  <xe.wpower.profile.combat>전투</xe.wpower.profile.combat>
+  <xe.wpower.profile.eco>비상</xe.wpower.profile.eco>
+  <xe.wpower.msg.profileupdated>무선 배전 프로필이 변경되었습니다</xe.wpower.msg.profileupdated>
+  <xe.wpower.ema>5초:%1 / 30초:%2 kW</xe.wpower.ema>
+  <xe.powerhub.reserve>예비량</xe.powerhub.reserve>
+  <xe.powerhub.chargecap>충전 상한</xe.powerhub.chargecap>
+  <xe.powerhub.chargeoff>중지</xe.powerhub.chargeoff>
+  <xe.powerhub.chargepause>충전 일시정지</xe.powerhub.chargepause>
+  <xe.powerhub.chargeresume>충전 재개</xe.powerhub.chargeresume>
+  <xe.display.fault.powershedding>무선 전력 차단/부족</xe.display.fault.powershedding>
+  <xe.relocator.pack.vacuumready>Shift+좌클릭: ME로 흡수 후 %1 포장</xe.relocator.pack.vacuumready>
+  <xe.relocator.nogridforvacuum>내용물을 흡수하려면 온라인 XE 네트워크가 필요합니다</xe.relocator.nogridforvacuum>
+  <xe.relocator.vacuumpartial>ME 저장소 또는 버스가 가득 차 일부 아이템이 남았습니다</xe.relocator.vacuumpartial>
+  <xe.relocator.msg.vacuumpacked>%1개를 ME로 흡수하고 설비를 포장했습니다</xe.relocator.msg.vacuumpacked>
+
+  <xe.header.energy>전력:%1% %2kW</xe.header.energy>
+  <xe.header.energyempty>전력: 셀 없음</xe.header.energyempty>
+  <xe.power.matrix>XE 에너지 매트릭스</xe.power.matrix>
+  <xe.power.matrix.discharging>방전 %1 kW · 약 %2 후 소진</xe.power.matrix.discharging>
+  <xe.power.matrix.charging>충전 %1 kW · 약 %2 후 완충</xe.power.matrix.charging>
+  <xe.power.matrix.full>완충됨</xe.power.matrix.full>
+  <xe.power.matrix.balanced>균형</xe.power.matrix.balanced>
+  <xe.power.dur.ms>%1분 %2초</xe.power.dur.ms>
+  <xe.power.dur.s>%1초</xe.power.dur.s>
+  <xe.power.health.empty>등록 장치 없음</xe.power.health.empty>
+  <xe.power.health.healthy>전력 정상</xe.power.health.healthy>
+  <xe.power.health.shedding>과부하 차단</xe.power.health.shedding>
+  <xe.power.health.offline>전력 오프라인</xe.power.health.offline>
+  <xe.power.health.silent>정숙 운항</xe.power.health.silent>
+  <xe.power.health.criticalonly>핵심 장치만</xe.power.health.criticalonly>
+  <xe.power.health.tip>우선순위별 실시간 전력 공급률:\n핵심: %1% · 표준: %2% · 낮음: %3%</xe.power.health.tip>
+  <xe.power.trend.title>90초 전력 및 에너지 추이</xe.power.trend.title>
+  <xe.power.trend.legend>좌축(초록): 매트릭스 잔량%  |  우축(금): 총 발전량 kW  |  우축(청록): 무선 부하 kW  |  빨강: 부하 차단</xe.power.trend.legend>
+  <xe.power.trend.empty>전력 데이터 수집 중...</xe.power.trend.empty>
+  <xe.power.nocontroller>이 잠수함에 온라인 XE 호스트 터미널이 없습니다</xe.power.nocontroller>
+  <xe.power.ups.active>UPS 작동 중 (%1%)</xe.power.ups.active>
+  <xe.power.ups.ready>UPS 대기 (%1%)</xe.power.ups.ready>
+  <xe.power.ups.none>UPS 배터리 없음</xe.power.ups.none>
+  <xe.power.filter.all>전체</xe.power.filter.all>
+
+  <xe.power.cellcount>셀 %1개</xe.power.cellcount>
+  <xe.power.reactorline>원자로 공급: %1 kW</xe.power.reactorline>
+  <xe.power.dockedline>전력망/육전: %1 kW</xe.power.dockedline>
+  <xe.power.wirelesscap>무선 용량: %1 / %2 kW</xe.power.wirelesscap>
+  <xe.power.dev.wiredpending>유선 공급 중</xe.power.dev.wiredpending>
+  <xe.power.dev.wiredpending.tip>이 장치는 현재 바닐라 유선 전력망에서 전력을 공급받고 있습니다 (컨트롤러 결합 또는 루프 보호로 소프트웨어 격리가 생략됨).</xe.power.dev.wiredpending.tip>
+  <xe.power.dev.standby>대기</xe.power.dev.standby>
+  <xe.power.status.surplus>전력 여유</xe.power.status.surplus>
+  <xe.power.status.discharging>매트릭스 보조 중</xe.power.status.discharging>
+  <xe.power.status.shedding>무선 부하 차단</xe.power.status.shedding>
+  <xe.power.status.shore>정박 육전 공급</xe.power.status.shore>
+  <xe.power.status.shipbattery>함내 배터리 공급</xe.power.status.shipbattery>
+  <xe.power.status.gridoffline>주 전력망 오프라인</xe.power.status.gridoffline>
+  <xe.power.matrix.nocells>네트워크에 XE 에너지 셀이 장착된 드라이브가 없습니다</xe.power.matrix.nocells>
+  <xe.perm.btn>권한 설정</xe.perm.btn>
+  <xe.perm.all>모든 승무원 (제한 없음)</xe.perm.all>
+  <xe.perm.apply>적용</xe.perm.apply>
+  <xe.perm.close>닫기</xe.perm.close>
+  <xe.perm.jobs>직업별:</xe.perm.jobs>
+  <xe.perm.crew>승선 승무원:</xe.perm.crew>
+  <xe.perm.custom>추가 ID 태그 (쉼표 구분):</xe.perm.custom>
+  <xe.perm.summary.all>모든 승무원</xe.perm.summary.all>
+  <xe.cat.medical>의료</xe.cat.medical>
+  <xe.cat.ammobox>탄약</xe.cat.ammobox>
+  <xe.cat.fuel>연료</xe.cat.fuel>
+  <xe.cat.material>재료</xe.cat.material>
+  <xe.cat.diving>잠수</xe.cat.diving>
+  <xe.cat.weapon>무기</xe.cat.weapon>
+  <xe.cat.tool>도구</xe.cat.tool>
+  <xe.cat.electrical>전기</xe.cat.electrical>
+  <xe.minimap.title>함내 공간 레이더 (클릭하여 강조 · 위치 확인 길게 눌러 카메라 이동)</xe.minimap.title>
+  <xe.minimap.empty>잠수함 구역 구조가 감지되지 않음</xe.minimap.empty>
+  <xe.locate.holdpan>관찰 중: %1 (좌클릭을 놓으면 복귀)</xe.locate.holdpan>
+
+  <xe.tip.depositheld>양손에 들고 있는 아이템을 ME 네트워크에 바로 보관합니다</xe.tip.depositheld>
+  <xe.tip.quickdeposit>인벤토리와 배낭의 보관 가능한 모든 아이템을 보관합니다</xe.tip.quickdeposit>
+  <xe.tip.viewmode>격자 아이콘 보기와 상세 목록 보기 전환</xe.tip.viewmode>
+  <xe.tip.contentfilter>표시 필터 전환: 재고+제작 / 재고만 / 제작만</xe.tip.contentfilter>
+  <xe.tip.statusfilter>내구도 필터: 전체 / 사용 가능 / 내구도 저하</xe.tip.statusfilter>
+  <xe.tip.sortmode>정렬 전환: 수량순 / 이름순</xe.tip.sortmode>
+  <xe.tip.locate>클릭하여 위치 표시. 좌클릭 길게 누르면 임시로 카메라를 이동합니다</xe.tip.locate>
+  <xe.tip.matrix>에너지 매트릭스 총 용량(kJ) 및 순 전력 흐름. 잉여 전력으로 충전하고 선택한 모드에 따라 전력망과 무선 장치를 보조합니다.</xe.tip.matrix>
+  <xe.tip.powermode.onlyxe>XE 전용: 잉여 전력으로 충전해 XE 시스템에만 공급하며 주 전력망으로 역송전하지 않습니다</xe.tip.powermode.onlyxe>
+  <xe.tip.powermode.peakshave>피크 컷: 잉여 전력으로 충전하고 부하 급증 시 예비량%까지 주 전력망을 보조합니다</xe.tip.powermode.peakshave>
+  <xe.tip.powermode.emergency>완전 백업: 예비 하한을 무시하고 정전 시 최대 출력으로 비상 전력을 공급합니다</xe.tip.powermode.emergency>
+  <xe.tip.reserve>피크 컷 모드에서 에너지 매트릭스에 최소한 유지할 잔량(%)</xe.tip.reserve>
+  <xe.tip.chargecap>함내 전력망에서 충전할 최대 비율%(0% = 충전 일시정지/방전 전용, 낮추면 원자로 부하 감소)</xe.tip.chargecap>
+  <xe.tip.chargepause>전력망으로부터의 매트릭스 충전을 일시정지/재개합니다 (정지 중에도 정전 역송전은 모드에 따라 작동)</xe.tip.chargepause>
+  <xe.tip.restartdelay>전력 복구 후 대형 XE 노드(드라이브, 조립기 등) 재시작 지연 시간(초) (코어는 0초)</xe.tip.restartdelay>
+  <xe.tip.perms>코어 설정 관리 및 제작 예약을 허용할 직업이나 특정 승무원을 선택합니다</xe.tip.perms>
+  <xe.tip.profile.normal>일반: 핵심, 표준, 낮음 등급 모두에 균형 있게 무선 전력을 공급합니다</xe.tip.profile.normal>
+  <xe.tip.profile.silent>정숙: 낮음 우선순위 무선 장치를 차단해 전력을 절약합니다</xe.tip.profile.silent>
+  <xe.tip.profile.combat>전투: 포탑 등 전투 핵심 장비를 핵심 등급으로 격상합니다</xe.tip.profile.combat>
+  <xe.tip.profile.eco>비상: 핵심 등급만 유지하고 표준 및 낮음 등급 장치를 차단합니다</xe.tip.profile.eco>
+  <xe.tip.enrollall>이 잠수함의 모든 대상 전기 장치를 무선 전력에 자동 등록합니다</xe.tip.enrollall>
+  <xe.tip.removeall>모든 장치를 무선 전력 관리에서 제거합니다</xe.tip.removeall>
+  <xe.tip.busrole>캐비닛 역할 전환: 일반 저장 / 자동 수거 버퍼 / 보급 출력</xe.tip.busrole>
+  <xe.tip.busaccess>접근 모드 전환: 읽기/쓰기(RW) / 읽기 전용(RO) / 쓰기 전용(WO)</xe.tip.busaccess>
+  <xe.tip.busautozone>이 캐비닛에 보관된 아이템을 스캔해 허용 태그를 자동 생성합니다</xe.tip.busautozone>
+
+  <xe.display.world.title>XE 모니터</xe.display.world.title>
+  <xe.display.energy.label>매트릭스</xe.display.energy.label>
+  <xe.display.energy.peak>피크 보조</xe.display.energy.peak>
+  <xe.display.mode.bar>막대</xe.display.mode.bar>
+  <xe.display.mode.del>삭제</xe.display.mode.del>
+  <xe.display.mode.warn>경고</xe.display.mode.warn>
+  <xe.display.canvas.blocked>공간이 부족하거나 다른 위젯과 겹쳐 배치/크기 조절할 수 없습니다</xe.display.canvas.blocked>
+  <xe.display.canvas.hint>드래그로 이동/교체 · 우하단 모서리 드래그로 크기 조절 · 아래로 드롭해 보관</xe.display.canvas.hint>
+
+  <xe.ui.freezelayout.label>배치 잠금</xe.ui.freezelayout.label>
+  <xe.ui.help.storage>터미널 단축키:\n좌클릭: 1개 꺼내기 (재고 0이면 제작 열기)\nShift+좌클릭: 묶음 꺼내기\nAlt+좌클릭: 제작으로 이동\nAlt+우클릭: 컨테이너 위치 확인\nShift+우클릭 / P: 고정/해제\nShift+휠: 1개씩 꺼내기 · 드래그 드롭: 보관</xe.ui.help.storage>
+  <xe.bus.autocraftmissing.label>부족분 자동 제작</xe.bus.autocraftmissing.label>
+  <xe.power.legend.charge>충전량</xe.power.legend.charge>
+  <xe.power.legend.gen>총 발전</xe.power.legend.gen>
+  <xe.power.legend.load>무선</xe.power.legend.load>
+  <xe.power.breakdown.tip>함내 전력 내역 (%1 kW):\n· 함내 무선 부하: %2 kW\n· XE 시스템 자체 소비: %3 kW (호스트/드라이브/기계/패널)\n· 매트릭스 충전: %4 kW\n· 기타 유선 전력망: %5 kW (미등록 조명/문/릴레이 등)</xe.power.breakdown.tip>
+  <xe.header.energyflow>순출력 %1kW</xe.header.energyflow>
+  <xe.header.energyidle>전력</xe.header.energyidle>
+  <xe.header.energycharge>충전 %1kW</xe.header.energycharge>
+  <xe.header.energydrain>방전 %1kW</xe.header.energydrain>
+  <xe.header.nocells>셀 없음</xe.header.nocells>
+  <xe.header.energytip>저장량: %1 / %2 kJ (%3%)\n순 입출력: %4</xe.header.energytip>
+  <xe.power.axis.charge>충전%</xe.power.axis.charge>
+  <xe.power.axis.power>전력 kW</xe.power.axis.power>
+  <xe.power.axis.now>현재</xe.power.axis.now>
+  <xe.craft.badge.auto>자동</xe.craft.badge.auto>
+  <xe.craft.badge.fab>제작기</xe.craft.badge.fab>
+  <xe.craft.badge.med>의료</xe.craft.badge.med>
+  <xe.craft.badge.asm>조립기</xe.craft.badge.asm>
+  <xe.craft.badge.stock>보충</xe.craft.badge.stock>
+  <xe.craft.badge.refill>충전</xe.craft.badge.refill>
+  <xe.craft.badge.decon>분해</xe.craft.badge.decon>
+  <xe.msg.busselected>호스트 터미널 선택됨. 컨테이너를 좌클릭해 연결/해제</xe.msg.busselected>
+  <xe.msg.ok>완료</xe.msg.ok>
+  <xe.ui.close>닫기</xe.ui.close>
+  <xe.ui.unknownitem>알 수 없는 장치</xe.ui.unknownitem>
+  <xe.tip.priority>숫자가 클수록 먼저 보관됩니다 (예: +10 &gt; 0 &gt; -1). 기본 함내 사물함은 0이므로 드라이브를 음수로 설정하면 사물함이 먼저 채워집니다.</xe.tip.priority>
+  <xe.drive.preset>저장 전략</xe.drive.preset>
+  <xe.drive.preset.lockersfirst>사물함 우선</xe.drive.preset.lockersfirst>
+  <xe.drive.preset.disksfirst>디스크 우선</xe.drive.preset.disksfirst>
+  <xe.tip.drivepreset>ME 드라이브 셀과 함내 사물함 간의 저장 우선순위를 원클릭으로 설정합니다</xe.tip.drivepreset>
+  <xe.drive.summary.ro>‖color:gui.orange‖읽기 전용‖color:end‖: 셀에서 꺼내기만 하며 새 아이템은 보관하지 않습니다</xe.drive.summary.ro>
+  <xe.drive.summary.lockersfirst>‖color:gui.green‖우선순위 %1 (사물함 우선)‖color:end‖: 사물함이 먼저 채워지고 넘치는 물품이 디스크에 저장됩니다</xe.drive.summary.lockersfirst>
+  <xe.drive.summary.disksfirst>‖color:gui.yellow‖우선순위 %1 (디스크 우선)‖color:end‖: 새 아이템을 사물함보다 먼저 디스크에 저장합니다</xe.drive.summary.disksfirst>
+  <xe.drive.summary.default>‖color:gui.yellow‖기본 우선순위 (0)‖color:end‖: 사물함과 동일 등급이며 태그 없는 사물함보다 디스크가 우선합니다</xe.drive.summary.default>
+  <xe.bus.summary.bufferin>‖color:gui.yellow‖자동 수거 버퍼 (우선 %1)‖color:end‖: 이 컨테이너의 물품을 상위 저장소로 자동 이동합니다</xe.bus.summary.bufferin>
+  <xe.bus.summary.pickupout>‖color:gui.green‖보급 출력 (우선 %1)‖color:end‖: 네트워크에서 할당량만큼 재고를 자동 보충합니다</xe.bus.summary.pickupout>
+  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖필터 저장 (우선 %1 · %2)‖color:end‖: 지정 태그 아이템을 우선 보관합니다</xe.bus.summary.storagefiltered>
+  <xe.bus.summary.storage>‖color:gui.blue‖일반 저장 (우선 %1 · %2)‖color:end‖: 이 컨테이너를 네트워크 저장소에 마운트합니다</xe.bus.summary.storage>
+  <xe.craft.autorefillglobal>0% 소모품 자동 충전</xe.craft.autorefillglobal>
+  <xe.state.on>켜짐</xe.state.on>
+  <xe.state.off>꺼짐</xe.state.off>
+  <xe.craft.autorule.countsummary>활성 사용자 규칙: %1</xe.craft.autorule.countsummary>
+  <xe.craft.autorule.addhint>팁: 제작 또는 분해 탭에서 아이템을 선택하고 +자동 보충 / +자동 분해를 클릭하세요</xe.craft.autorule.addhint>
+  <xe.craft.allmachines>모든 기계 (%1)</xe.craft.allmachines>
+  <xe.craft.queueheader.filtered>진행 · %1 (%2)</xe.craft.queueheader.filtered>
+  <xe.craft.nomachinejobs>이 기계에 진행 중인 작업이 없습니다</xe.craft.nomachinejobs>
+  <xe.craft.monitor.btn>대기열 (%1)</xe.craft.monitor.btn>
+  <xe.craft.monitor.title>생산 모니터 · 기계 %1대 · 작업 %2건</xe.craft.monitor.title>
+  <xe.craft.monitor.back>제작으로 돌아가기</xe.craft.monitor.back>
+  <xe.craft.monitor.strip.idle>온라인 기계 %1대 · 대기</xe.craft.monitor.strip.idle>
+  <xe.craft.monitor.strip.nomachines>온라인 생산 기계 없음</xe.craft.monitor.strip.nomachines>
+  <xe.craft.monitor.strip.tipheader>온라인 기계: %1 (가동 %2 / 대기 %3)</xe.craft.monitor.strip.tipheader>
+  <xe.craft.monitor.strip.tiphint>클릭하여 전체 생산 모니터 열기</xe.craft.monitor.strip.tiphint>
+  <xe.craft.monitor.strip.tipmore>... 외 작업 %1건</xe.craft.monitor.strip.tipmore>
+  <xe.cell.tooltip.empty>비어 있음</xe.cell.tooltip.empty>
+  <xe.cell.tooltip.capacity>저장됨: 0/%1종 · 0/%2 B</xe.cell.tooltip.capacity>
+  <xe.cell.tooltip.badge>%1종 · %2/%3B</xe.cell.tooltip.badge>
+  <xe.cell.tooltip.summary>저장됨: %1/%2종 · %3/%4 B (%5%) · 총 %6개</xe.cell.tooltip.summary>
+  <xe.cell.tooltip.more>  ... +%1종 더 있음 (‖color:gui.blue‖[Shift]‖color:end‖ 길게 눌러 펼치기)</xe.cell.tooltip.more>
+  <xe.cell.tooltip.moreexpanded>  ... +%1종 더 있음</xe.cell.tooltip.moreexpanded>
+  <xe.ecell.tooltip.status>충전량: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖ · 입출력 ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
+  <xe.packed.tooltip.detail>포장된 함내 설비: %1 (%2%3)</xe.packed.tooltip.detail>
+  <xe.ui.storagecap>저장소</xe.ui.storagecap>
+  <xe.craft.autorefillshort>0% 자동 충전</xe.craft.autorefillshort>
+  <xe.craft.autorule.emptyshort>규칙 없음</xe.craft.autorule.emptyshort>
+
+  <xe.display.sizebadge>%1 (%2 타일)</xe.display.sizebadge>
+  <xe.display.templates.btn>템플릿 / 복사</xe.display.templates.btn>
+  <xe.display.templates.title>레이아웃 템플릿 및 기존 화면 복사</xe.display.templates.title>
+  <xe.display.preview.btn>미리보기</xe.display.preview.btn>
+  <xe.display.pintohud.btn>HUD에 고정</xe.display.pintohud.btn>
+  <xe.display.palette.tip>캔버스에 %1 위젯 배치</xe.display.palette.tip>
+  <xe.display.staged.lbl>임시 보관 (%1):</xe.display.staged.lbl>
+  <xe.display.tpl.stock>재고 현황판</xe.display.tpl.stock>
+  <xe.display.tpl.bridge>함교 개요</xe.display.tpl.bridge>
+  <xe.display.tpl.engineering>기관 제어</xe.display.tpl.engineering>
+  <xe.display.tpl.clear>모두 지우기</xe.display.tpl.clear>
+  <xe.display.w.stock.short>재고</xe.display.w.stock.short>
+  <xe.display.w.bar.short>막대</xe.display.w.bar.short>
+  <xe.display.w.chart.short>차트</xe.display.w.chart.short>
+  <xe.display.w.energy.short>전력</xe.display.w.energy.short>
+  <xe.display.w.faults.short>고장</xe.display.w.faults.short>
+  <xe.display.w.machine.short>기계</xe.display.w.machine.short>
+  <xe.display.w.switch.short>스위치</xe.display.w.switch.short>
+  <xe.display.w.perf.short>진단</xe.display.w.perf.short>
+  <xe.display.w.text.short>텍스트</xe.display.w.text.short>
+  <xe.display.mode.copy>복사</xe.display.mode.copy>
+  <xe.display.mode.back>화면 설정</xe.display.mode.back>
+  <xe.display.span.fill>채우기</xe.display.span.fill>
+  <xe.display.screen.settings>벽면 화면 및 병합 설정</xe.display.screen.settings>
+  <xe.display.group.lbl>병합 그룹</xe.display.group.lbl>
+  <xe.display.screen.summary>현재 벽면 화면: %1 (%2칸) · 임시 보관: %3\n\n팁: 1x1 디스플레이 패널을 들고 설치된 패널 주변의 점선 슬롯에 가까이 대면 자동 스냅 병합되어 2x1, 2x2 이상의 대형 화면이 됩니다.\n왼쪽 빈 칸을 클릭하거나 도구를 선택해 위젯을 추가하세요.</xe.display.screen.summary>
+  <xe.display.snap.merge>자동 병합 -&gt; %1</xe.display.snap.merge>
+  <xe.display.snap.rect>점선 모서리를 채워 사각형 완성</xe.display.snap.rect>
+  <xe.display.snap.standalone>단독 모드로 병합 불가</xe.display.snap.standalone>
+  <xe.display.snap.groupmismatch>그룹 불일치 (%1 vs %2)</xe.display.snap.groupmismatch>
+  <xe.display.snap.shiftfree>Shift 누름: 스냅 비활성화</xe.display.snap.shiftfree>
+  <xe.display.snap.hint>점선 슬롯 근처에 대어 자동 병합 (Shift로 자유 배치)</xe.display.snap.hint>
+  <xe.display.title.tooltip>선택적 화면 제목 (비워 두면 제목 표시줄을 숨겨 공간 극대화)</xe.display.title.tooltip>
+  <xe.display.interact.edit>[[use]] 디스플레이 편집</xe.display.interact.edit>
+
+  <xe.hud.btn.short>HUD</xe.hud.btn.short>
+  <xe.hud.btn.tooltip>플레이어 HUD 자유 캔버스 열기 (Alt+H)</xe.hud.btn.tooltip>
+  <xe.hud.openeditor.btn>HUD 자유 캔버스 열기 (Alt+H)</xe.hud.openeditor.btn>
+  <xe.hud.pinned.toast>화면 HUD에 고정됨 (Alt+H로 배치 조정)</xe.hud.pinned.toast>
+  <xe.hud.editor.title>HUD 캔버스</xe.hud.editor.title>
+  <xe.hud.editor.add>+ 카드 추가</xe.hud.editor.add>
+  <xe.hud.editor.presets>프리셋</xe.hud.editor.presets>
+  <xe.hud.editor.done>완료 (Esc)</xe.hud.editor.done>
+  <xe.hud.snap.on>스냅: 켜짐</xe.hud.snap.on>
+  <xe.hud.snap.off>스냅: 꺼짐</xe.hud.snap.off>
+  <xe.hud.vis.on>HUD: 표시</xe.hud.vis.on>
+  <xe.hud.vis.off>HUD: 숨김</xe.hud.vis.off>
+  <xe.hud.onlineonly.on>온라인 시만</xe.hud.onlineonly.on>
+  <xe.hud.onlineonly.off>항상 표시</xe.hud.onlineonly.off>
+  <xe.hud.preset.compact>우상단 컴팩트</xe.hud.preset.compact>
+  <xe.hud.preset.dashboard>함장 대시보드</xe.hud.preset.dashboard>
+  <xe.hud.preset.clear>모든 카드 삭제</xe.hud.preset.clear>
+  <xe.hud.card.stock>아이템 재고</xe.hud.card.stock>
+  <xe.hud.card.energy>XE 에너지</xe.hud.card.energy>
+  <xe.hud.card.faults>잠수함 고장</xe.hud.card.faults>
+  <xe.hud.card.craft>자동 제작</xe.hud.card.craft>
+  <xe.hud.card.network>XE 네트워크</xe.hud.card.network>
+  <xe.hud.card.note>텍스트 메모</xe.hud.card.note>
+  <xe.hud.opacity>투명도</xe.hud.opacity>
+  <xe.hud.opt.header>제목</xe.hud.opt.header>
+  <xe.hud.opt.compact>간략</xe.hud.opt.compact>
+  <xe.hud.opt.autohide>자동숨김</xe.hud.opt.autohide>
+  <xe.hud.opt.lock>잠금</xe.hud.opt.lock>
+  <xe.hud.draghint>카드를 드래그해 이동 (Shift: 자유 이동) · 우하단 모서리 드래그로 크기 조절</xe.hud.draghint>
+  <xe.hud.stock.horiz>배치: 가로</xe.hud.stock.horiz>
+  <xe.hud.stock.vert>배치: 목록</xe.hud.stock.vert>
+  <xe.hud.stock.empty>편집기에서 감시 아이템 추가</xe.hud.stock.empty>
+  <xe.hud.craft.idle>진행 중인 제작 작업 없음</xe.hud.craft.idle>
+  <xe.hud.autohide.tag>자동</xe.hud.autohide.tag>
+  <xe.hud.locked.tag>잠금</xe.hud.locked.tag>
+  <xe.hud.safezone.crew>바닐라 승무원 HUD</xe.hud.safezone.crew>
+  <xe.hud.safezone.chat>바닐라 채팅</xe.hud.safezone.chat>
+  <xe.hud.safezone.inv>바닐라 핫바</xe.hud.safezone.inv>
+  <xe.hud.safezone.health>바닐라 체력바</xe.hud.safezone.health>
+  <xe.net.linkallcabs>모든 컨테이너 연결</xe.net.linkallcabs>
+  <xe.net.linkallcabs.tip>현재 잠수함(및 도킹된 선박)의 사물함, 상자, IO 박스를 스캔해 일괄 연결합니다 (잠긴 캐비닛 및 포탑 탄약기 제외).</xe.net.linkallcabs.tip>
+  <xe.net.unlinkallcabs>모두 해제</xe.net.unlinkallcabs>
+  <xe.net.unlinkallcabs.tip>ME 드라이브와 무선 전력 연결은 유지한 채 연결된 모든 컨테이너의 링크를 해제합니다.</xe.net.unlinkallcabs.tip>
+  <xe.net.unlinkshort>해제</xe.net.unlinkshort>
+  <xe.msg.subcabslinked>잠수함 컨테이너 %1개(IO 박스 포함)를 연결했습니다</xe.msg.subcabslinked>
+  <xe.msg.subcabsunlinked>연결된 컨테이너 %1개를 해제했습니다</xe.msg.subcabsunlinked>
+  <xe.msg.nosubcabsfound>새로 연결할 수 있는 잠수함 컨테이너가 없습니다</xe.msg.nosubcabsfound>
+  <xe.msg.nosubcabsunlinked>해제할 연결된 컨테이너가 없습니다</xe.msg.nosubcabsunlinked>
+  <xe.net.sec.drives>ME 드라이브</xe.net.sec.drives>
+  <xe.net.sec.cabinets>연결된 컨테이너</xe.net.sec.cabinets>
+  <xe.net.sec.virtual>기타 노드</xe.net.sec.virtual>
+  <xe.net.drive.presets>드라이브 정책</xe.net.drive.presets>
+  <xe.net.tags.modeallow>클릭→허용</xe.net.tags.modeallow>
+  <xe.net.tags.modedeny>클릭→제외</xe.net.tags.modedeny>
+  <xe.net.tags.clear>초기화</xe.net.tags.clear>
+  <xe.net.tags.clear.tip>허용 및 제외 태그 필터를 모두 지웁니다</xe.net.tags.clear.tip>
+  <xe.net.applyshort>확인</xe.net.applyshort>
+  <xe.net.autozone.short>자동 분류</xe.net.autozone.short>
+  <xe.net.pickuphint>팁: 역할을 '보급 출력'으로 변경하면 보급 할당량과 자동 제작을 설정할 수 있습니다</xe.net.pickuphint>
+  <xe.net.drivecells.header>장착 셀 사용 현황 (%1 / %2 슬롯)</xe.net.drivecells.header>
+  <xe.net.drivecells.empty>이 드라이브에 장착된 ME 저장 셀이 없습니다</xe.net.drivecells.empty>
+  <xe.net.cabcontents.header>실시간 컨테이너 내용 (%1 / %2 슬롯)</xe.net.cabcontents.header>
+  <xe.net.cabcontents.empty>(컨테이너가 현재 비어 있음)</xe.net.cabcontents.empty>
+  <xe.net.cabcontents.offline>(컨테이너를 찾을 수 없거나 언로드됨)</xe.net.cabcontents.offline>
+  <xe.net.cabcontents.more>... 외 %1종</xe.net.cabcontents.more>
+  <xe.net.cabcontents.iooverflow>‖color:gui.orange‖[IO 오버플로] +%1 중첩: %2‖color:end‖</xe.net.cabcontents.iooverflow>
+  <xe.net.cell.emptyname>빈 셀 슬롯 #%1</xe.net.cell.emptyname>
+  <xe.net.priorityshort>우선순위</xe.net.priorityshort>
+  <xe.net.radar>레이더</xe.net.radar>
+  <xe.drive.preset.balanced>균형</xe.drive.preset.balanced>
+  <xe.net.priorityval>우선 %1</xe.net.priorityval>
+  <xe.net.badge.storage>저장</xe.net.badge.storage>
+  <xe.net.badge.filtered>필터</xe.net.badge.filtered>
+  <xe.net.badge.buffer>수거</xe.net.badge.buffer>
+  <xe.net.badge.pickup>보급</xe.net.badge.pickup>
+  <xe.net.badge.rw>읽/쓰</xe.net.badge.rw>
+  <xe.net.badge.ro>읽기</xe.net.badge.ro>
+  <xe.net.badge.wo>쓰기</xe.net.badge.wo>
+  <xe.net.cabcontents.nested>내부</xe.net.cabcontents.nested>
+  <xe.net.channel>CH %1</xe.net.channel>
+  <xe.net.filter.all>전체 (%1)</xe.net.filter.all>
+  <xe.net.filter.drives>드라이브 (%1)</xe.net.filter.drives>
+  <xe.net.filter.cabinets>캐비닛 (%1)</xe.net.filter.cabinets>
+  <xe.net.search.tip>장치명, 구역 또는 태그로 필터...</xe.net.search.tip>
+  <xe.net.search.empty>일치하는 드라이브나 컨테이너가 없습니다</xe.net.search.empty>
+  <xe.net.room.btn>구역</xe.net.room.btn>
+  <xe.net.room.btn.tip>잠수함 구역 지도를 열어 원하는 구역의 컨테이너만 필터링합니다</xe.net.room.btn.tip>
+  <xe.net.room.clear.tip>구역 필터를 해제하고 전체 구역 표시</xe.net.room.clear.tip>
+  <xe.net.room.title>구역별 컨테이너 필터</xe.net.room.title>
+  <xe.net.room.all>모든 구역</xe.net.room.all>
+  <xe.net.room.hint>구역 클릭 시 즉시 필터링 후 닫힘 · 청록=저장 노드 있음 · 금색=선택됨</xe.net.room.hint>
+  <xe.net.room.tipnodes>%1 · 저장 노드 %2개</xe.net.room.tipnodes>
+  <xe.net.room.tipempty>%1 · 연결된 컨테이너 없음</xe.net.room.tipempty>
+  <xe.power.search.tip>장치명 또는 구역명으로 무선 장치 필터...</xe.power.search.tip>
+  <xe.power.room.btn.tip>잠수함 구역 지도를 열어 원하는 구역의 무선 장치만 필터링합니다</xe.power.room.btn.tip>
+  <xe.power.room.title>구역별 무선 장치 필터</xe.power.room.title>
+  <xe.power.room.hint>구역 클릭 시 즉시 필터링 후 닫힘 · 청록=장치 있음 · 금색=선택됨</xe.power.room.hint>
+  <xe.power.room.tipnodes>%1 · 무선 장치 %2대</xe.power.room.tipnodes>
+  <xe.power.room.tipempty>%1 · 등록된 무선 장치 없음</xe.power.room.tipempty>
+  <xe.vanilladisplay.preview>실시간 미리보기</xe.vanilladisplay.preview>
+  <xe.vanilladisplay.preview.none>아이템을 선택해 화면 표시 미리보기</xe.vanilladisplay.preview.none>
+  <xe.display.faults.min>최소</xe.display.faults.min>
+  <xe.perm.crew.empty>승선 중인 승무원 없음</xe.perm.crew.empty>
+  <xe.net.drawer.expand>규칙 편집 ▼</xe.net.drawer.expand>
+  <xe.net.drawer.collapse>규칙 숨기기 ▲</xe.net.drawer.collapse>
+  <xe.net.drawer.tip>우선순위, 접근 모드, 태그 필터 규칙 펼치기/접기</xe.net.drawer.tip>
+  <entityname.xe_auto_medical_assembler>XE 소형 의료 자동 조립기</entityname.xe_auto_medical_assembler>
+  <entitydescription.xe_auto_medical_assembler>의료 제작기 레시피를 처리하는 XE 터미널 제어 소형 장치. 작동 시 ‖color:gui.green‖150W‖color:end‖만 소모하며 ‖color:gui.orange‖스킬 경험치 0 및 일반 품질 고정‖color:end‖입니다.</entitydescription.xe_auto_medical_assembler>
+  <entityname.xe_auto_deconstructor>XE 소형 자동 분해기</entityname.xe_auto_deconstructor>
+  <entitydescription.xe_auto_deconstructor>XE 터미널로 제어하는 소형 자동 분해 장치. 네트워크 아이템을 분해해 저장소로 되돌리며 ‖color:gui.green‖150W‖color:end‖만 소모하고 ‖color:gui.orange‖스킬 경험치 0‖color:end‖입니다.</entitydescription.xe_auto_deconstructor>
+  <xe.machine.medassembler>의료 조립기</xe.machine.medassembler>
+  <xe.machine.autodeconstructor>자동 분해기</xe.machine.autodeconstructor>
+  <xe.power.coreparams>코어 설정</xe.power.coreparams>
+  <xe.power.coreparams.tip>매트릭스 예비 하한, 충전 속도 상한 및 대형 노드 재시작 지연을 설정합니다</xe.power.coreparams.tip>
+  <xe.power.coreparams.summary>예비 %1% · 상한 %2% · 지연 %3s</xe.power.coreparams.summary>
+  <xe.power.coreparams.summary.paused>예비 %1% · 충전 중지 · 지연 %2s</xe.power.coreparams.summary.paused>
+  <xe.power.coresettings.btn>설정</xe.power.coresettings.btn>
+  <xe.power.coresettings.title>코어 에너지 및 재시작 설정</xe.power.coresettings.title>
+  <xe.power.profile.tip>무선 전력 프로필 전환 (일반 / 정숙 / 전투 / 비상)</xe.power.profile.tip>
+  <xe.power.tierfilter.tip>우선순위 등급별로 등록된 무선 장치를 필터링합니다</xe.power.tierfilter.tip>
+  <xe.power.bulk.btn>일괄 작업</xe.power.bulk.btn>
+  <xe.power.bulk.tip>잠수함 전체 장치를 등록하거나 모든 무선 전력 연결을 해제합니다</xe.power.bulk.tip>
+  <xe.craft.esttime>약 %1초</xe.craft.esttime>
+  <xe.craft.basematerials>총 필요 기초 재료 (재고 / 필요):</xe.craft.basematerials>
+  <xe.craft.autoeject.hint>호환되는 저장소가 없습니다. 완성품이 터미널 옆으로 자동 배출됩니다.</xe.craft.autoeject.hint>
+  <xe.craft.clearqueue>대기열 비우기</xe.craft.clearqueue>
+  <xe.craft.clearqueue.tip>모든 대기 및 진행 중인 자동화 작업을 취소하고 투입된 재료를 반환합니다</xe.craft.clearqueue.tip>
+  <xe.craft.eject>배출</xe.craft.eject>
+  <xe.craft.eject.tip>저장 공간을 기다리는 완성품을 터미널 옆으로 바로 배출합니다</xe.craft.eject.tip>
+  <xe.craft.badge.prereq>하위</xe.craft.badge.prereq>
+  <xe.craft.remtime>%1초 남음</xe.craft.remtime>
+  <xe.msg.queuecleared>모든 자동화 작업을 비웠습니다</xe.msg.queuecleared>
+  <xe.msg.outputejected>대기 중인 완성품을 터미널 옆으로 배출했습니다</xe.msg.outputejected>
+  <xe.ui.variant.loaded>장전: %1</xe.ui.variant.loaded>
+  <xe.ui.variant.contents>내용물: %1</xe.ui.variant.contents>
+  <xe.ui.variant.owner>소유자: %1</xe.ui.variant.owner>
+  <xe.ui.variant.fixture>포장된 설비: %1</xe.ui.variant.fixture>
+  <xe.ui.variant.mixed>혼합 아이템</xe.ui.variant.mixed>
+  <xe.ui.variant.shifthint>[Shift] 길게 눌러 전체 장전 내역 보기</xe.ui.variant.shifthint>
+  <xe.ui.variant.shifthint.contents>[Shift] 길게 눌러 전체 내용물 보기</xe.ui.variant.shifthint.contents>
+  <xe.ui.variant.detailheader.loaded>장전 내역</xe.ui.variant.detailheader.loaded>
+  <xe.ui.variant.detailheader.contents>컨테이너 내용물</xe.ui.variant.detailheader.contents>
+  <xe.ui.variant.moretypes>... +%1종 더 있음</xe.ui.variant.moretypes>
+</infotexts>
