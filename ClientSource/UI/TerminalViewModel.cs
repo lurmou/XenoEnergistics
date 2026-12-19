@@ -552,6 +552,10 @@ namespace XenoEnergistics.UI
             string localized = result.MovedCount > 0
                 ? TextManager.GetWithVariable(key, "%1", result.MovedCount.ToString()).Fallback(key).Value
                 : TextManager.Get(key).Fallback(key).Value;
+            if (localized.Contains("%1", StringComparison.Ordinal))
+            {
+                localized = localized.Replace("%1", result.MovedCount.ToString(), StringComparison.Ordinal);
+            }
 
             if (result.Success && result.MovedCount > 0 && !localized.Contains(result.MovedCount.ToString(), StringComparison.Ordinal))
             {

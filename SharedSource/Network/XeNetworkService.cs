@@ -1715,6 +1715,7 @@ namespace XenoEnergistics.Network
         }
 
         private static readonly Identifier ContainerTag = "container".ToIdentifier();
+        private static readonly Identifier CargoContainerTag = "cargocontainer".ToIdentifier();
         private static readonly Identifier LockerTag = "locker".ToIdentifier();
         private static readonly Identifier CrateTag = "crate".ToIdentifier();
         private static readonly Identifier OxygenTankRefillerTag = "oxygentankrefiller".ToIdentifier();
@@ -1749,6 +1750,7 @@ namespace XenoEnergistics.Network
             }
 
             return item.HasTag(ContainerTag) ||
+                   item.HasTag(CargoContainerTag) ||
                    item.HasTag(LockerTag) ||
                    item.HasTag(CrateTag) ||
                    item.HasTag(OxygenTankRefillerTag) ||

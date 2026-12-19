@@ -591,7 +591,7 @@
   <xe.bus.summary.pickupout>‖color:gui.green‖Restock Output (Pri %1)‖color:end‖: keeps this container topped up to quota from network</xe.bus.summary.pickupout>
   <xe.bus.summary.storagefiltered>‖color:gui.yellow‖Filtered Storage (Pri %1 · %2)‖color:end‖: routes tagged items first in this container</xe.bus.summary.storagefiltered>
   <xe.bus.summary.storage>‖color:gui.blue‖Storage (Pri %1 · %2)‖color:end‖: mounts this container into network storage</xe.bus.summary.storage>
-  <xe.craft.autorefillglobal>Auto-Refill 0% Consumables</xe.craft.autorefillglobal>
+  <xe.craft.autorefillglobal>Auto-Refill Consumables</xe.craft.autorefillglobal>
   <xe.state.on>ON</xe.state.on>
   <xe.state.off>OFF</xe.state.off>
   <xe.craft.autorule.countsummary>Active custom rules: %1</xe.craft.autorule.countsummary>
@@ -616,7 +616,7 @@
   <xe.ecell.tooltip.status>Charge: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖ · Chg/Dis ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
   <xe.packed.tooltip.detail>Packed Ship Fixture: %1 (%2%3)</xe.packed.tooltip.detail>
   <xe.ui.storagecap>Storage</xe.ui.storagecap>
-  <xe.craft.autorefillshort>0% Auto-Refill</xe.craft.autorefillshort>
+  <xe.craft.autorefillshort>Auto-Refill</xe.craft.autorefillshort>
   <xe.craft.autorule.emptyshort>No custom rules</xe.craft.autorule.emptyshort>
 
   <xe.display.sizebadge>%1 (%2 tiles)</xe.display.sizebadge>
@@ -797,4 +797,14 @@
   <xe.ui.variant.detailheader.loaded>Loaded Payload</xe.ui.variant.detailheader.loaded>
   <xe.ui.variant.detailheader.contents>Container Contents</xe.ui.variant.detailheader.contents>
   <xe.ui.variant.moretypes>... +%1 more types</xe.ui.variant.moretypes>
+
+  <xe.ui.variant.illicit>Restricted / Stolen</xe.ui.variant.illicit>
+  <xe.ui.degraded.body>Body Damaged (&lt;20%)</xe.ui.degraded.body>
+  <xe.wpower.msg.noneenrolled>No new devices to enroll in XE wireless power</xe.wpower.msg.noneenrolled>
+  <xe.msg.autorefillthreshold>Auto-refill threshold set to ≤%1%</xe.msg.autorefillthreshold>
+  <xe.craft.autorefillthreshold.tip>Click to cycle auto-refill threshold (0% / 20% / 50% / 99%). Refill racks and charging docks use this threshold directly; fabricator refill recipes remain capped by vanilla maxcondition.</xe.craft.autorefillthreshold.tip>
+  <ordername.xe_cleanup_to_me>Cleanup to XE</ordername.xe_cleanup_to_me>
+  <orderdialog.xe_cleanup_to_me>[name], store loose items into the XE terminal!</orderdialog.xe_cleanup_to_me>
+  <orderdialogself.xe_cleanup_to_me>Storing loose items into the XE terminal!</orderdialogself.xe_cleanup_to_me>
+  <orderdialog.dismissed.xe_cleanup_to_me>[name], thanks for storing everything in the XE terminal!</orderdialog.dismissed.xe_cleanup_to_me>
 </infotexts>

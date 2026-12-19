@@ -796,4 +796,14 @@
   <xe.ui.variant.detailheader.loaded>Geladener Inhalt</xe.ui.variant.detailheader.loaded>
   <xe.ui.variant.detailheader.contents>Behälterinhalt</xe.ui.variant.detailheader.contents>
   <xe.ui.variant.moretypes>... +%1 weitere Typen</xe.ui.variant.moretypes>
+
+  <xe.ui.variant.illicit>Eingeschränkt / Gestohlen</xe.ui.variant.illicit>
+  <xe.ui.degraded.body>Gehäuse beschädigt (&lt;20%)</xe.ui.degraded.body>
+  <xe.wpower.msg.noneenrolled>Keine neuen Geräte für XE-Drahtlosstrom</xe.wpower.msg.noneenrolled>
+  <xe.msg.autorefillthreshold>Auto-Nachfüllschwelle auf ≤%1% gesetzt</xe.msg.autorefillthreshold>
+  <xe.craft.autorefillthreshold.tip>Klicken zum Wechseln der Schwelle (0% / 20% / 50% / 99%). Halterungen nutzen den Wert direkt; Fabrikator-Rezepte bleiben durch maxcondition begrenzt.</xe.craft.autorefillthreshold.tip>
+  <ordername.xe_cleanup_to_me>In XE aufräumen</ordername.xe_cleanup_to_me>
+  <orderdialog.xe_cleanup_to_me>[name], räume lose Gegenstände ins XE-Terminal!</orderdialog.xe_cleanup_to_me>
+  <orderdialogself.xe_cleanup_to_me>Räume Gegenstände ins XE-Terminal!</orderdialogself.xe_cleanup_to_me>
+  <orderdialog.dismissed.xe_cleanup_to_me>[name], danke fürs Aufräumen ins XE-Terminal!</orderdialog.dismissed.xe_cleanup_to_me>
 </infotexts>

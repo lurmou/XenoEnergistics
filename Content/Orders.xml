@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Orders>
+  <Order name="Cleanup to XE" identifier="xe_cleanup_to_me"
+         assignmentpriority="85"
+         category="maintenance"
+         appropriatejobs="assistant"
+         ignoreatoutpost="true">
+    <Sprite name="Command_XeCleanup" texture="Content/UI/CommandUIAtlas.png" sourcerect="896,512,128,128"/>
+  </Order>
+</Orders>

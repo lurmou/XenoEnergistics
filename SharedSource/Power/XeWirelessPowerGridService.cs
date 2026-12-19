@@ -1464,7 +1464,7 @@ namespace XenoEnergistics.Power
                             MarkItemPowerConnectionsDirty(addedItem);
                         }
                     }
-                    msgKey = "xe.wpower.msg.subenrolled";
+                    msgKey = changedCount > 0 ? "xe.wpower.msg.subenrolled" : "xe.wpower.msg.noneenrolled";
                     break;
                 }
                 case XeWirelessPowerAction.UnenrollAll:

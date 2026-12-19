@@ -796,4 +796,14 @@
   <xe.ui.variant.detailheader.loaded>Carga instalada</xe.ui.variant.detailheader.loaded>
   <xe.ui.variant.detailheader.contents>Contenido del contenedor</xe.ui.variant.detailheader.contents>
   <xe.ui.variant.moretypes>... +%1 tipos más</xe.ui.variant.moretypes>
+
+  <xe.ui.variant.illicit>Restringido / Robado</xe.ui.variant.illicit>
+  <xe.ui.degraded.body>Cuerpo dañado (&lt;20%)</xe.ui.degraded.body>
+  <xe.wpower.msg.noneenrolled>No hay dispositivos nuevos para añadir a energía inalámbrica XE</xe.wpower.msg.noneenrolled>
+  <xe.msg.autorefillthreshold>Umbral de recarga automática fijado en ≤%1%</xe.msg.autorefillthreshold>
+  <xe.craft.autorefillthreshold.tip>Haz clic para alternar el umbral (0% / 20% / 50% / 99%). Los soportes lo usan directamente; las recetas de fabricador siguen limitadas por maxcondition.</xe.craft.autorefillthreshold.tip>
+  <ordername.xe_cleanup_to_me>Recoger en XE</ordername.xe_cleanup_to_me>
+  <orderdialog.xe_cleanup_to_me>¡[name], guarda los objetos sueltos en el terminal XE!</orderdialog.xe_cleanup_to_me>
+  <orderdialogself.xe_cleanup_to_me>¡Guardando objetos en el terminal XE!</orderdialogself.xe_cleanup_to_me>
+  <orderdialog.dismissed.xe_cleanup_to_me>¡[name], gracias por guardarlo todo en el terminal XE!</orderdialog.dismissed.xe_cleanup_to_me>
 </infotexts>

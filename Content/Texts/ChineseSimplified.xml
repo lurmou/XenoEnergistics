@@ -590,7 +590,7 @@
   <xe.bus.summary.pickupout>‖color:gui.green‖补给输出（优先 %1）‖color:end‖：自动从全网调货补满此容器的补给配额</xe.bus.summary.pickupout>
   <xe.bus.summary.storagefiltered>‖color:gui.yellow‖定向存储（优先 %1 · %2）‖color:end‖：按过滤标签优先收纳与供应对应物资</xe.bus.summary.storagefiltered>
   <xe.bus.summary.storage>‖color:gui.blue‖常规存储（优先 %1 · %2）‖color:end‖：将此容器接入全网存储（按原版标签归类）</xe.bus.summary.storage>
-  <xe.craft.autorefillglobal>全网 0% 耗材自动回充</xe.craft.autorefillglobal>
+  <xe.craft.autorefillglobal>全网耗材自动回充</xe.craft.autorefillglobal>
   <xe.state.on>已开启</xe.state.on>
   <xe.state.off>已关闭</xe.state.off>
   <xe.craft.autorule.countsummary>当前自定义自动规则数: %1</xe.craft.autorule.countsummary>
@@ -615,7 +615,7 @@
   <xe.ecell.tooltip.status>电量: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖ · 充/放 ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
   <xe.packed.tooltip.detail>已打包舰载设施: %1 (耐久 %2%3)</xe.packed.tooltip.detail>
   <xe.ui.storagecap>存储</xe.ui.storagecap>
-  <xe.craft.autorefillshort>0% 自动回充</xe.craft.autorefillshort>
+  <xe.craft.autorefillshort>自动回充</xe.craft.autorefillshort>
   <xe.craft.autorule.emptyshort>暂无规则</xe.craft.autorule.emptyshort>
 
   <xe.display.sizebadge>%1 (%2 块屏)</xe.display.sizebadge>
@@ -796,4 +796,14 @@
   <xe.ui.variant.detailheader.loaded>装填明细</xe.ui.variant.detailheader.loaded>
   <xe.ui.variant.detailheader.contents>内含物品明细</xe.ui.variant.detailheader.contents>
   <xe.ui.variant.moretypes>... 其余 +%1 种</xe.ui.variant.moretypes>
+
+  <xe.ui.variant.illicit>来源受限 / 赃物</xe.ui.variant.illicit>
+  <xe.ui.degraded.body>本体受损 (&lt;20%)</xe.ui.degraded.body>
+  <xe.wpower.msg.noneenrolled>无新增设备可接入 XE 无线供电</xe.wpower.msg.noneenrolled>
+  <xe.msg.autorefillthreshold>已将自动回充阈值设为 ≤%1%</xe.msg.autorefillthreshold>
+  <xe.craft.autorefillthreshold.tip>点击切换自动回充触发阈值（0% / 20% / 50% / 99%）。充气架与充电座直接按此阈值轮换；加工台回充配方仍受原版配方最大耐久上限限制。</xe.craft.autorefillthreshold.tip>
+  <ordername.xe_cleanup_to_me>整理至 XE 终端</ordername.xe_cleanup_to_me>
+  <orderdialog.xe_cleanup_to_me>[name]，把散落的物品收到 XE 终端里！</orderdialog.xe_cleanup_to_me>
+  <orderdialogself.xe_cleanup_to_me>正在把物品整理进 XE 终端！</orderdialogself.xe_cleanup_to_me>
+  <orderdialog.dismissed.xe_cleanup_to_me>[name]，谢谢你把东西收进 XE 终端！</orderdialog.dismissed.xe_cleanup_to_me>
 </infotexts>

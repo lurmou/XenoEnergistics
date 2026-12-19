@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <contentpackage name="XenoEnergistics" modversion="0.1.0" corepackage="False" steamworkshopid="3855602983" gameversion="1.15.33.2">
   <PluginInfo file="%ModDir%/PluginInfo.xml" />
-  <Item file="%ModDir%/Content/Items/XeItems.xml" />
+  <Item file="%ModDir%/Content/Items/XeItems.xml" />
+  <Orders file="%ModDir%/Content/Orders.xml" />
   <Text file="%ModDir%/Content/Texts/BrazilianPortuguese.xml" />
   <Text file="%ModDir%/Content/Texts/CastilianSpanish.xml" />
   <Text file="%ModDir%/Content/Texts/ChineseSimplified.xml" />

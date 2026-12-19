@@ -796,4 +796,14 @@
   <xe.ui.variant.detailheader.loaded>Yüklü İçerik</xe.ui.variant.detailheader.loaded>
   <xe.ui.variant.detailheader.contents>Kap İçeriği</xe.ui.variant.detailheader.contents>
   <xe.ui.variant.moretypes>... +%1 tür daha</xe.ui.variant.moretypes>
+
+  <xe.ui.variant.illicit>Kısıtlı / Çalıntı</xe.ui.variant.illicit>
+  <xe.ui.degraded.body>Gövde hasarlı (&lt;20%)</xe.ui.degraded.body>
+  <xe.wpower.msg.noneenrolled>XE kablosuz güce eklenecek yeni cihaz yok</xe.wpower.msg.noneenrolled>
+  <xe.msg.autorefillthreshold>Otomatik dolum eşiği ≤%1% olarak ayarlandı</xe.msg.autorefillthreshold>
+  <xe.craft.autorefillthreshold.tip>Eşiği değiştirmek için tıklayın (0% / 20% / 50% / 99%). Raflar doğrudan kullanır; üretim tarifleri maxcondition sınırına tabidir.</xe.craft.autorefillthreshold.tip>
+  <ordername.xe_cleanup_to_me>XE'ye Topla</ordername.xe_cleanup_to_me>
+  <orderdialog.xe_cleanup_to_me>[name], dağınık eşyaları XE terminaline kaldır!</orderdialog.xe_cleanup_to_me>
+  <orderdialogself.xe_cleanup_to_me>Eşyalar XE terminaline kaldırılıyor!</orderdialogself.xe_cleanup_to_me>
+  <orderdialog.dismissed.xe_cleanup_to_me>[name], her şeyi XE terminaline kaldırdığın için teşekkürler!</orderdialog.dismissed.xe_cleanup_to_me>
 </infotexts>

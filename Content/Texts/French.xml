@@ -796,4 +796,14 @@
   <xe.ui.variant.detailheader.loaded>Contenu chargé</xe.ui.variant.detailheader.loaded>
   <xe.ui.variant.detailheader.contents>Contenu du conteneur</xe.ui.variant.detailheader.contents>
   <xe.ui.variant.moretypes>... +%1 autres types</xe.ui.variant.moretypes>
+
+  <xe.ui.variant.illicit>Restreint / Volé</xe.ui.variant.illicit>
+  <xe.ui.degraded.body>Corps endommagé (&lt;20%)</xe.ui.degraded.body>
+  <xe.wpower.msg.noneenrolled>Aucun nouvel appareil à connecter à l'alimentation sans fil XE</xe.wpower.msg.noneenrolled>
+  <xe.msg.autorefillthreshold>Seuil de recharge auto défini à ≤%1%</xe.msg.autorefillthreshold>
+  <xe.craft.autorefillthreshold.tip>Cliquez pour changer le seuil (0% / 20% / 50% / 99%). Les supports d'oxygène et chargeurs l'appliquent directement ; les recettes restent limitées par maxcondition.</xe.craft.autorefillthreshold.tip>
+  <ordername.xe_cleanup_to_me>Ranger dans XE</ordername.xe_cleanup_to_me>
+  <orderdialog.xe_cleanup_to_me>[name], range les objets qui traînent dans le terminal XE !</orderdialog.xe_cleanup_to_me>
+  <orderdialogself.xe_cleanup_to_me>Je range les objets dans le terminal XE !</orderdialogself.xe_cleanup_to_me>
+  <orderdialog.dismissed.xe_cleanup_to_me>[name], merci d'avoir tout rangé dans le terminal XE !</orderdialog.dismissed.xe_cleanup_to_me>
 </infotexts>

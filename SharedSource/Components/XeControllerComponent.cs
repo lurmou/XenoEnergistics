@@ -111,8 +111,16 @@ namespace Barotrauma.Items.Components
         [Serialize(0, IsPropertySaveable.Yes, description: "Active XE wireless power distribution profile (0=Normal, 1=SilentRunning, 2=Combat, 3=EmergencyBattery).")]
         public int WirelessPowerProfile { get; set; } = 0;
 
-        [Serialize(true, IsPropertySaveable.Yes, description: "Automatically refill any 0% depletable item in the grid that has a fabricator refill recipe.")]
+        [Serialize(true, IsPropertySaveable.Yes, description: "Automatically refill any depletable item below the configured threshold in the grid.")]
         public bool AutoRefillEmpty { get; set; } = true;
+
+        [Serialize(99, IsPropertySaveable.Yes, description: "Condition percentage threshold (0-99) below which auto-refill/recharge triggers (fabricator recycle recipes remain capped by vanilla maxcondition)."), Editable(0, 99)]
+        public int AutoRefillThresholdPct
+        {
+            get => _autoRefillThresholdPct;
+            set => _autoRefillThresholdPct = Math.Clamp(value, 0, 99);
+        }
+        private int _autoRefillThresholdPct = 99;
 
         [Serialize(5f, IsPropertySaveable.Yes, description: "Delay (0-30s) before heavy XE nodes resume after power loss recovery (core stays 0s)."), Editable(0f, 30f)]
         public float RestartDelaySeconds { get; set; } = 5f;

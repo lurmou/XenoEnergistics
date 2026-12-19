@@ -374,6 +374,93 @@ namespace XenoEnergistics.Storage
             return ApplyIllicitVariant(baseInfo, isIllicit);
         }
 
+        public enum XeVariantKind : byte
+        {
+            None = 0,
+            Owner = 1,
+            Fixture = 2,
+            Load = 3,
+            Pack = 4,
+            Unknown = 5
+        }
+
+        public readonly struct XeParsedVariantKey
+        {
+            public XeVariantKind Kind { get; init; }
+            public string Body { get; init; }
+            public bool IsEmptyLoad { get; init; }
+            public bool IsMixed { get; init; }
+            public bool IsIllicit { get; init; }
+            public string[] Parts { get; init; }
+        }
+
+        public static XeParsedVariantKey ParseVariantKey(string? rawVariantKey)
+        {
+            if (string.IsNullOrWhiteSpace(rawVariantKey))
+            {
+                return new XeParsedVariantKey { Kind = XeVariantKind.None, Body = string.Empty, Parts = Array.Empty<string>() };
+            }
+
+            string vk = rawVariantKey.Trim();
+            bool isIllicit = false;
+            if (string.Equals(vk, "steal:illicit", StringComparison.OrdinalIgnoreCase))
+            {
+                return new XeParsedVariantKey { Kind = XeVariantKind.None, Body = string.Empty, IsIllicit = true, Parts = Array.Empty<string>() };
+            }
+            if (vk.EndsWith("+illicit", StringComparison.OrdinalIgnoreCase))
+            {
+                isIllicit = true;
+                vk = vk.Substring(0, vk.Length - "+illicit".Length);
+            }
+
+            if (string.IsNullOrEmpty(vk))
+            {
+                return new XeParsedVariantKey { Kind = XeVariantKind.None, Body = string.Empty, IsIllicit = isIllicit, Parts = Array.Empty<string>() };
+            }
+
+            if (vk.StartsWith("id:", StringComparison.Ordinal))
+            {
+                string body = vk.Substring(3);
+                return new XeParsedVariantKey { Kind = XeVariantKind.Owner, Body = body, IsIllicit = isIllicit, Parts = Array.Empty<string>() };
+            }
+
+            if (vk.StartsWith("fix:", StringComparison.Ordinal))
+            {
+                string body = vk.Substring(4);
+                return new XeParsedVariantKey { Kind = XeVariantKind.Fixture, Body = body, IsIllicit = isIllicit, Parts = Array.Empty<string>() };
+            }
+
+            bool isLoad = vk.StartsWith("load:", StringComparison.Ordinal);
+            bool isPack = !isLoad && vk.StartsWith("pack:", StringComparison.Ordinal);
+            if (isLoad || isPack)
+            {
+                string body = vk.Substring(5);
+                bool isEmptyLoad = false;
+                if (isLoad && body.EndsWith(":empty", StringComparison.OrdinalIgnoreCase))
+                {
+                    isEmptyLoad = true;
+                    body = body.Substring(0, body.Length - 6);
+                }
+
+                bool isMixed = string.Equals(body, "mixed", StringComparison.OrdinalIgnoreCase);
+                string[] parts = (!string.IsNullOrEmpty(body) && !isMixed)
+                    ? body.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    : Array.Empty<string>();
+
+                return new XeParsedVariantKey
+                {
+                    Kind = isLoad ? XeVariantKind.Load : XeVariantKind.Pack,
+                    Body = body,
+                    IsEmptyLoad = isEmptyLoad,
+                    IsMixed = isMixed,
+                    IsIllicit = isIllicit,
+                    Parts = parts
+                };
+            }
+
+            return new XeParsedVariantKey { Kind = XeVariantKind.Unknown, Body = vk, IsIllicit = isIllicit, Parts = Array.Empty<string>() };
+        }
+
         private static XeItemVariantInfo ApplyIllicitVariant(XeItemVariantInfo info, bool isIllicit)
         {
             if (!isIllicit) { return info; }

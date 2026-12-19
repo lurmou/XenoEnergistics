@@ -33,12 +33,32 @@ namespace XenoEnergistics.Automation
         private readonly Dictionary<int, float> _retryCooldowns = new();
         private readonly Dictionary<ushort, List<XeAutoRule>> _debugRulesByGrid = new();
         private readonly Dictionary<ushort, int> _debugRuleRevByGrid = new();
+        public static readonly int[] AutoRefillThresholdPresets = { 0, 20, 50, 99 };
+
+        public static int NormalizeAutoRefillThresholdPct(int pct)
+        {
+            return Math.Clamp(pct, 0, 99);
+        }
+
+        public static int NextAutoRefillThresholdPreset(int currentPct)
+        {
+            for (int i = 0; i < AutoRefillThresholdPresets.Length; i++)
+            {
+                if (currentPct < AutoRefillThresholdPresets[i])
+                {
+                    return AutoRefillThresholdPresets[i];
+                }
+            }
+            return AutoRefillThresholdPresets[0];
+        }
+
         private readonly Dictionary<ushort, bool> _debugAutoRefillEmptyByGrid = new();
+        private readonly Dictionary<ushort, int> _debugAutoRefillThresholdByGrid = new();
         private readonly Dictionary<(ushort GridId, int RuleId), (double RetryAfter, float Delay)> _autoRuleBackoff = new();
         private readonly Dictionary<(ushort GridId, Identifier Id, int SourceKind), (double RetryAfter, float Delay)> _dynamicAutoBackoff = new();
         private readonly Dictionary<(ushort GridId, int RuleId), (XeAutoRuleStatus Status, List<XeMissingMaterial> Missing)> _autoRuleEval = new();
         private readonly Dictionary<ushort, List<XeMissingMaterial>> _dynamicAutoDeficits = new();
-        private readonly Dictionary<ushort, (int InvVersion, string RulesSig, bool AutoRefillEmpty, bool HasDecon, int ActiveTotal, int ActiveAuto, int FabCount, double NextWakeTime)> _lastSweepSigByGrid = new();
+        private readonly Dictionary<ushort, (int InvVersion, string RulesSig, bool AutoRefillEmpty, int AutoRefillThresholdPct, bool HasDecon, int ActiveTotal, int ActiveAuto, int FabCount, double NextWakeTime)> _lastSweepSigByGrid = new();
 
         private int _nextJobId = 1;
         private int _nextGroupId = 1;
@@ -76,6 +96,7 @@ namespace XenoEnergistics.Automation
             _debugRulesByGrid.Clear();
             _debugRuleRevByGrid.Clear();
             _debugAutoRefillEmptyByGrid.Clear();
+            _debugAutoRefillThresholdByGrid.Clear();
             _autoRuleBackoff.Clear();
             _dynamicAutoBackoff.Clear();
             _autoRuleEval.Clear();
@@ -825,7 +846,8 @@ namespace XenoEnergistics.Automation
                     : Array.Empty<XeNetConditionStockEntry>(),
                 AutoRules = autoRuleEntries,
                 DeficitSummary = deficitSummary,
-                AutoRefillEmptyEnabled = GetAutoRefillEmptyEnabled(grid)
+                AutoRefillEmptyEnabled = GetAutoRefillEmptyEnabled(grid),
+                AutoRefillThresholdPct = GetAutoRefillThresholdPct(grid)
             };
             sync.StateHash = ComputeAutomationStateHash(sync);
             return sync;
@@ -864,6 +886,7 @@ namespace XenoEnergistics.Automation
             ulong h = fnvOffset;
             h = MixInt(h, state.GridId);
             h = MixByte(h, state.AutoRefillEmptyEnabled ? (byte)1 : (byte)0);
+            h = MixInt(h, state.AutoRefillThresholdPct);
 
             var machines = state.Machines;
             h = MixInt(h, machines?.Length ?? 0);
@@ -2851,6 +2874,15 @@ namespace XenoEnergistics.Automation
                         req.Enabled ? "xe.msg.autorefillon" : "xe.msg.autorefilloff");
                 }
 
+                case XeAutoRuleAction.SetAutoRefillThreshold:
+                {
+                    int pct = NormalizeAutoRefillThresholdPct(req.TargetCount);
+                    SetAutoRefillThresholdPct(grid!, pct);
+                    _autoRuleSweepAccum = AutoRuleSweepIntervalSeconds;
+                    SweepAutoRules();
+                    return XeCommandResult.Ok(pct, "xe.msg.autorefillthreshold");
+                }
+
                 default:
                     return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
             }
@@ -2887,6 +2919,35 @@ namespace XenoEnergistics.Automation
             }
 
             _debugAutoRefillEmptyByGrid[grid.GridId] = enabled;
+        }
+
+        private int GetAutoRefillThresholdPct(XeGridSnapshot grid)
+        {
+            if (grid.ControllerId != 0 &&
+                Entity.FindEntityByID(grid.ControllerId) is Item ctrlItem &&
+                !ctrlItem.Removed &&
+                ctrlItem.GetComponent<XeControllerComponent>() is { } ctrl)
+            {
+                return ctrl.AutoRefillThresholdPct;
+            }
+
+            return _debugAutoRefillThresholdByGrid.TryGetValue(grid.GridId, out int pct) ? pct : 99;
+        }
+
+        private void SetAutoRefillThresholdPct(XeGridSnapshot grid, int thresholdPct)
+        {
+            int clamped = NormalizeAutoRefillThresholdPct(thresholdPct);
+            _lastSweepSigByGrid.Remove(grid.GridId);
+            if (grid.ControllerId != 0 &&
+                Entity.FindEntityByID(grid.ControllerId) is Item ctrlItem &&
+                !ctrlItem.Removed &&
+                ctrlItem.GetComponent<XeControllerComponent>() is { } ctrl)
+            {
+                ctrl.AutoRefillThresholdPct = clamped;
+                return;
+            }
+
+            _debugAutoRefillThresholdByGrid[grid.GridId] = clamped;
         }
 
         private string GetRawRulesSignature(XeGridSnapshot grid)
@@ -3004,6 +3065,7 @@ namespace XenoEnergistics.Automation
                 int invVer = storage.GetGridInventoryVersion(grid.GridId);
                 string rulesSig = GetRawRulesSignature(grid);
                 bool autoRefillEmpty = GetAutoRefillEmptyEnabled(grid);
+                int autoRefillThresholdPct = GetAutoRefillThresholdPct(grid);
                 bool hasPoweredDecon = HasPoweredDeconstructor(grid);
                 int fabCount = grid.OnlineAssemblerIds.Count + grid.OnlineFabricatorIds.Count + grid.OnlineDeconstructorIds.Count;
 
@@ -3022,6 +3084,7 @@ namespace XenoEnergistics.Automation
                     prevSig.InvVersion == invVer &&
                     string.Equals(prevSig.RulesSig, rulesSig, StringComparison.Ordinal) &&
                     prevSig.AutoRefillEmpty == autoRefillEmpty &&
+                    prevSig.AutoRefillThresholdPct == autoRefillThresholdPct &&
                     prevSig.HasDecon == hasPoweredDecon &&
                     prevSig.ActiveTotal == activeTotal &&
                     prevSig.ActiveAuto == activeAuto &&
@@ -3135,7 +3198,7 @@ namespace XenoEnergistics.Automation
                             continue;
                         }
 
-                        GetEmptyRangeForRefillSpec(spec, rule.TargetIdentifier, out float minCond, out float maxCond);
+                        GetEmptyRangeForRefillSpec(spec, rule.TargetIdentifier, autoRefillThresholdPct, out float minCond, out float maxCond);
                         int emptyCount = storage.CountItemsMatchingCondition(grid.GridId, rule.TargetIdentifier, minCond, maxCond);
                         int needed = XeAutoRuleCodec.ComputeAutoRefillOrderCount(emptyCount, inFlight);
                         if (needed <= 0)
@@ -3249,7 +3312,7 @@ namespace XenoEnergistics.Automation
                         var spec = PickAutoRefillSpec(id, 0);
                         if (spec == null || !XeCraftingPlanner.IsRecipeSupported(spec, supportedTypes) || !IsUnlocked(spec)) { continue; }
 
-                        GetEmptyRangeForRefillSpec(spec, id, out float minCond, out float maxCond);
+                        GetEmptyRangeForRefillSpec(spec, id, autoRefillThresholdPct, out float minCond, out float maxCond);
                         int emptyCount = storage.CountItemsMatchingCondition(grid.GridId, id, minCond, maxCond);
                         int inFlight = GetInFlightRecycleCraftCycles(grid.GridId, id);
                         int needed = XeAutoRuleCodec.ComputeAutoRefillOrderCount(emptyCount, inFlight);
@@ -3367,7 +3430,7 @@ namespace XenoEnergistics.Automation
                     nextWake = Math.Min(nextWake, now + 10.0);
                 }
 
-                _lastSweepSigByGrid[grid.GridId] = (invVer, rulesSig, autoRefillEmpty, hasPoweredDecon, activeTotal, activeAuto, fabCount, nextWake);
+                _lastSweepSigByGrid[grid.GridId] = (invVer, rulesSig, autoRefillEmpty, autoRefillThresholdPct, hasPoweredDecon, activeTotal, activeAuto, fabCount, nextWake);
             }
         }
 
@@ -3445,7 +3508,7 @@ namespace XenoEnergistics.Automation
                     if (storage != null)
                     {
                         var refillSpec = PickAutoRefillSpec(r.TargetIdentifier, r.RecipeHash);
-                        GetEmptyRangeForRefillSpec(refillSpec, r.TargetIdentifier, out float minCond, out float maxCond);
+                        GetEmptyRangeForRefillSpec(refillSpec, r.TargetIdentifier, GetAutoRefillThresholdPct(grid), out float minCond, out float maxCond);
                         current = storage.CountItemsMatchingCondition(grid.GridId, r.TargetIdentifier, minCond, maxCond);
                     }
                 }
@@ -3781,22 +3844,43 @@ namespace XenoEnergistics.Automation
             return null;
         }
 
-        private static void GetEmptyRangeForRefillSpec(XeRecipeSpec? spec, Identifier targetId, out float minCond, out float maxCond)
+        public static void ComputeEffectiveRefillRange(
+            float recipeMinCond,
+            float recipeMaxCond,
+            bool hasStrictEmptyRecipeCap,
+            int userThresholdPct,
+            out float minCond,
+            out float maxCond)
         {
-            minCond = 0f;
-            maxCond = 0.01f;
-            if (spec == null) { return; }
-
-            for (int i = 0; i < spec.Ingredients.Count; i++)
+            float userMax = Math.Clamp(userThresholdPct / 100f, 0.01f, 0.99f);
+            if (hasStrictEmptyRecipeCap)
             {
-                var ing = spec.Ingredients[i];
-                if (ing.MaxCondition <= 0.1f && IngredientMatchesTarget(ing, targetId))
+                minCond = Math.Clamp(recipeMinCond, 0f, 1f);
+                maxCond = Math.Min(Math.Clamp(recipeMaxCond, 0.01f, 1f), userMax);
+                if (maxCond < minCond) { maxCond = minCond; }
+                return;
+            }
+
+            minCond = 0f;
+            maxCond = Math.Min(0.10f, userMax);
+        }
+
+        private static void GetEmptyRangeForRefillSpec(XeRecipeSpec? spec, Identifier targetId, int userThresholdPct, out float minCond, out float maxCond)
+        {
+            if (spec != null)
+            {
+                for (int i = 0; i < spec.Ingredients.Count; i++)
                 {
-                    minCond = ing.MinCondition;
-                    maxCond = ing.MaxCondition;
-                    return;
+                    var ing = spec.Ingredients[i];
+                    if (ing.MaxCondition <= 0.1f && IngredientMatchesTarget(ing, targetId))
+                    {
+                        ComputeEffectiveRefillRange(ing.MinCondition, ing.MaxCondition, hasStrictEmptyRecipeCap: true, userThresholdPct, out minCond, out maxCond);
+                        return;
+                    }
                 }
             }
+
+            ComputeEffectiveRefillRange(0f, 0.01f, hasStrictEmptyRecipeCap: false, userThresholdPct, out minCond, out maxCond);
         }
 
         private static int GetSafeDeconstructableAllQualities(

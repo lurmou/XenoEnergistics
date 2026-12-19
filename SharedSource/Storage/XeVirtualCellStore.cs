@@ -543,6 +543,132 @@ namespace XenoEnergistics.Storage
             return requestedCount - remaining;
         }
 
+        public void AccumulateOwnedCounts(Dictionary<Identifier, (int NonEmpty, int Total)> dest)
+        {
+            if (dest == null) { return; }
+
+            foreach (var kvp in _entries)
+            {
+                var id = kvp.Key.Identifier;
+                if (id.IsEmpty) { continue; }
+                int addTotal = 0;
+                int addNonEmpty = 0;
+                foreach (var bucket in kvp.Value)
+                {
+                    if (bucket.Value <= 0) { continue; }
+                    addTotal += bucket.Value;
+                    if (bucket.Key > 0) { addNonEmpty += bucket.Value; }
+                }
+                if (addTotal > 0)
+                {
+                    dest.TryGetValue(id, out var prev);
+                    dest[id] = (prev.NonEmpty + addNonEmpty, prev.Total + addTotal);
+                }
+            }
+
+            foreach (var kvp in _vaultEntries)
+            {
+                var id = kvp.Key.Identifier;
+                var list = kvp.Value;
+                if (id.IsEmpty || list == null || list.Count == 0) { continue; }
+                int addTotal = list.Count;
+                int addNonEmpty = 0;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (list[i].ConditionPercentage > 0.05f) { addNonEmpty++; }
+                }
+                dest.TryGetValue(id, out var prev);
+                dest[id] = (prev.NonEmpty + addNonEmpty, prev.Total + addTotal);
+            }
+        }
+
+        public int CountL1Matching(Func<XeItemKey, bool> keyPredicate, bool usableOnly = true)
+        {
+            if (keyPredicate == null) { return 0; }
+            int total = 0;
+            foreach (var kvp in _entries)
+            {
+                if (!keyPredicate(kvp.Key)) { continue; }
+                foreach (var bucket in kvp.Value)
+                {
+                    if (bucket.Value <= 0) { continue; }
+                    if (usableOnly && bucket.Key <= 0) { continue; }
+                    total += bucket.Value;
+                }
+            }
+            return total;
+        }
+
+        public void CollectL1CountsByIdentifier(Dictionary<Identifier, int> dest, Func<XeItemKey, bool>? keyPredicate = null, bool usableOnly = true)
+        {
+            if (dest == null) { return; }
+            foreach (var kvp in _entries)
+            {
+                var key = kvp.Key;
+                if (key.Identifier.IsEmpty) { continue; }
+                if (keyPredicate != null && !keyPredicate(key)) { continue; }
+                int add = 0;
+                foreach (var bucket in kvp.Value)
+                {
+                    if (bucket.Value <= 0) { continue; }
+                    if (usableOnly && bucket.Key <= 0) { continue; }
+                    add += bucket.Value;
+                }
+                if (add > 0)
+                {
+                    dest.TryGetValue(key.Identifier, out int prev);
+                    dest[key.Identifier] = prev + add;
+                }
+            }
+        }
+
+        public int TryConsumeL1Matching(Func<XeItemKey, bool> keyPredicate, int requestedCount, bool usableOnly = true)
+        {
+            if (keyPredicate == null || requestedCount <= 0) { return 0; }
+
+            var keys = new List<XeItemKey>();
+            foreach (var key in _entries.Keys)
+            {
+                if (keyPredicate(key))
+                {
+                    keys.Add(key);
+                }
+            }
+
+            int remaining = requestedCount;
+            var tmp = new List<(float ConditionPercentage, int Count)>();
+            for (int i = 0; i < keys.Count && remaining > 0; i++)
+            {
+                var key = keys[i];
+                if (!_entries.TryGetValue(key, out var buckets) || buckets.Count == 0) { continue; }
+
+                if (!usableOnly)
+                {
+                    remaining -= Extract(key, remaining, tmp);
+                    continue;
+                }
+
+                var condKeys = new List<int>(buckets.Count);
+                foreach (int ck in buckets.Keys)
+                {
+                    if (ck > 0) { condKeys.Add(ck); }
+                }
+
+                int takenForKey = 0;
+                for (int j = condKeys.Count - 1; j >= 0 && remaining > 0; j--)
+                {
+                    takenForKey += TakeFromBucket(buckets, condKeys[j], ref remaining, tmp);
+                }
+                if (buckets.Count == 0)
+                {
+                    _entries.Remove(key);
+                }
+                _l1ItemCount = Math.Max(0, _l1ItemCount - takenForKey);
+            }
+
+            return requestedCount - remaining;
+        }
+
         private static int TakeFromBucket(
             SortedDictionary<int, int> buckets,
             int cond10,

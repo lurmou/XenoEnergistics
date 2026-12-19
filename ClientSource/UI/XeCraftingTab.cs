@@ -42,6 +42,7 @@ namespace XenoEnergistics.UI
         private GUIFrame? deconSubBar;
         private GUIFrame? autoRulesSubBar;
         private GUITickBox? autoRefillTick;
+        private GUIButton? autoRefillThresholdBtn;
         private GUITextBox? craftSearchBox;
         private GUITextBox? deconSearchBox;
         private GUITextBox? autoSearchBox;
@@ -503,9 +504,9 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.015f
             };
-            autoSearchBox = CreateModeSearchBox(autoSubRow.RectTransform, 0.54f);
-            var refillFrame = new GUIFrame(new RectTransform(new Vector2(0.46f, 1f), autoSubRow.RectTransform), "ListBoxElement");
-            autoRefillTick = new GUITickBox(new RectTransform(new Vector2(0.94f, 0.90f), refillFrame.RectTransform, Anchor.Center), TextManager.Get("xe.craft.autorefillshort").Fallback("0% Auto-Refill"), GUIStyle.SmallFont)
+            autoSearchBox = CreateModeSearchBox(autoSubRow.RectTransform, 0.44f);
+            var refillFrame = new GUIFrame(new RectTransform(new Vector2(0.36f, 1f), autoSubRow.RectTransform), "ListBoxElement");
+            autoRefillTick = new GUITickBox(new RectTransform(new Vector2(0.94f, 0.90f), refillFrame.RectTransform, Anchor.Center), TextManager.Get("xe.craft.autorefillshort").Fallback("Auto-Refill"), GUIStyle.SmallFont)
             {
                 Selected = currentState?.AutoRefillEmptyEnabled ?? true,
                 ToolTip = TextManager.Get("xe.craft.autorefillglobal.tip"),
@@ -521,6 +522,23 @@ namespace XenoEnergistics.UI
                 }
             };
             autoRefillTick.TextBlock.AutoScaleHorizontal = true;
+            int initPct = currentState?.AutoRefillThresholdPct ?? 99;
+            autoRefillThresholdBtn = new GUIButton(new RectTransform(new Vector2(0.18f, 1f), autoSubRow.RectTransform), $"≤{initPct}%", style: "GUIButtonSmall")
+            {
+                ToolTip = TextManager.Get("xe.craft.autorefillthreshold.tip"),
+                OnClicked = (_, _) =>
+                {
+                    int curPct = currentState?.AutoRefillThresholdPct ?? 99;
+                    int nextPct = XenoEnergistics.Automation.XeAutomationService.NextAutoRefillThresholdPreset(curPct);
+                    XeCommandBus.RequestAutoRuleUpdate(new XeNetAutoRuleUpdateRequest
+                    {
+                        TerminalId = terminalId,
+                        Action = XeAutoRuleAction.SetAutoRefillThreshold,
+                        TargetCount = nextPct
+                    }, Character.Controlled);
+                    return true;
+                }
+            };
 
             catalogListBox = new GUIListBox(new RectTransform(new Vector2(1f, 0.835f), layout.RectTransform), isHorizontal: false)
             {
@@ -1117,6 +1135,12 @@ namespace XenoEnergistics.UI
                 bool refillOn = currentState?.AutoRefillEmptyEnabled ?? true;
                 autoRefillTick.SetSelected(refillOn, callOnSelected: false);
             }
+            if (autoRefillThresholdBtn != null)
+            {
+                int pct = currentState?.AutoRefillThresholdPct ?? 99;
+                autoRefillThresholdBtn.Text = $"≤{pct}%";
+                autoRefillThresholdBtn.Enabled = currentState?.AutoRefillEmptyEnabled ?? true;
+            }
             if (craftableOnlyBtn != null)
             {
                 craftableOnlyBtn.Selected = craftableOnly;
@@ -1615,8 +1639,9 @@ namespace XenoEnergistics.UI
             if (detailListBox == null || selectedTitleLabel == null) { return; }
 
             bool autoRefillEnabled = currentState?.AutoRefillEmptyEnabled ?? true;
+            int autoRefillThresholdPct = currentState?.AutoRefillThresholdPct ?? 99;
             int detailContentW = Math.Max(180, detailListBox.Content.Rect.Width - 2);
-            string sig = $"{(int)mode}:{selectedRecipeHash}:{selectedDeconstructKey.Identifier}:{selectedDeconstructKey.Quality}:{selectedRuleId}:{orderQuantity}:{lastCatalogViewVersion}:{conditionStockVersion}:{supportedMachineIds.Count}:{autoRefillEnabled}:{detailContentW}:{ComputeAutoRulesSignature(currentState?.AutoRules)}:{ComputeDeficitSignature(currentState?.DeficitSummary)}";
+            string sig = $"{(int)mode}:{selectedRecipeHash}:{selectedDeconstructKey.Identifier}:{selectedDeconstructKey.Quality}:{selectedRuleId}:{orderQuantity}:{lastCatalogViewVersion}:{conditionStockVersion}:{supportedMachineIds.Count}:{autoRefillEnabled}:{autoRefillThresholdPct}:{detailContentW}:{ComputeAutoRulesSignature(currentState?.AutoRules)}:{ComputeDeficitSignature(currentState?.DeficitSummary)}";
             if (!force && string.Equals(sig, lastDetailSig, StringComparison.Ordinal))
             {
                 return;
@@ -1925,7 +1950,7 @@ namespace XenoEnergistics.UI
                     desiredRows.Add(new DetailRowSpec(
                         DetailRowKind.TextLine,
                         Identifier.Empty,
-                        $"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorefillglobal").Fallback("Auto-Refill 0% Consumables").Value}:‖color:end‖ ‖color:{refillHex}‖{refillState}‖color:end‖",
+                        $"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorefillglobal").Fallback("Auto-Refill Consumables").Value} (≤{autoRefillThresholdPct}%):‖color:end‖ ‖color:{refillHex}‖{refillState}‖color:end‖",
                         refillClr));
 
                     int ruleCount = currentState?.AutoRules?.Length ?? 0;

@@ -930,6 +930,9 @@ namespace XenoEnergistics.Protocol
         public bool AutoRefillEmptyEnabled;
 
         [NetworkSerialize]
+        public int AutoRefillThresholdPct;
+
+        [NetworkSerialize]
         public ulong StateHash;
     }
 

@@ -244,6 +244,8 @@ namespace XenoEnergistics.Core
                 harmony.Patch(guiUpdate, postfix: guiUpdatePostfix);
             }
 #endif
+
+            XeVanillaIntegrationBridge.ApplyPatches(harmony);
         }
 
         public static void Unpatch()

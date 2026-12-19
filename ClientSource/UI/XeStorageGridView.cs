@@ -391,19 +391,28 @@ namespace XenoEnergistics.UI
             tooltipHeaderPlain = RichString.Rich(headerLine).SanitizedValue;
             tooltipHeaderColor = titleColor;
 
-            var statusParts = new List<string>(3);
-            var statusPlainParts = new List<string>(3);
+            var parsedVariant = XenoEnergistics.Storage.XeItemVariantHelper.ParseVariantKey(entry.Key.NormalizedVariantKey);
+
+            var statusParts = new List<string>(4);
+            var statusPlainParts = new List<string>(4);
             tooltipStatusColor = GUIStyle.Orange;
+            if (parsedVariant.IsIllicit)
+            {
+                string illicitLabel = TextManager.Get("xe.ui.variant.illicit").Fallback("Restricted / Stolen").Value;
+                statusParts.Add($"‖color:#ff7a5c‖{illicitLabel}‖color:end‖");
+                statusPlainParts.Add(illicitLabel);
+                tooltipStatusColor = new Color(255, 122, 92, 255);
+            }
             if (entry.IsAiLocked)
             {
                 string aiLockLabel = TextManager.Get("xe.ui.ailocked.tip").Fallback("AI Locked (Ignored by bots & auto-decon)").Value;
                 statusParts.Add($"‖color:#ffba42‖{aiLockLabel}‖color:end‖");
                 statusPlainParts.Add(aiLockLabel);
-                tooltipStatusColor = new Color(255, 186, 66, 255);
+                if (!parsedVariant.IsIllicit) { tooltipStatusColor = new Color(255, 186, 66, 255); }
             }
             if (entry.DegradedCount > 0)
             {
-                string degradedLabel = TextManager.Get("xe.ui.degraded").Fallback("Degraded").Value;
+                string degradedLabel = TextManager.Get("xe.ui.degraded.body").Fallback("Body Damaged (<20%)").Value;
                 statusParts.Add($"‖color:#ffd255‖{degradedLabel}: {entry.DegradedCount}‖color:end‖");
                 statusPlainParts.Add($"{degradedLabel}: {entry.DegradedCount}");
             }
@@ -412,14 +421,14 @@ namespace XenoEnergistics.UI
                 string activeLabel = TextManager.Get("xe.craft.autorule.status.active").Fallback("Crafting").Value;
                 statusParts.Add($"‖color:#66e099‖{activeLabel}‖color:end‖");
                 statusPlainParts.Add(activeLabel);
-                if (!entry.IsAiLocked && entry.DegradedCount <= 0) { tooltipStatusColor = new Color(102, 224, 153, 255); }
+                if (!parsedVariant.IsIllicit && !entry.IsAiLocked && entry.DegradedCount <= 0) { tooltipStatusColor = new Color(102, 224, 153, 255); }
             }
             else if (entry.UsableCount <= 0 && entry.DegradedCount <= 0 && item.IsCraftable)
             {
                 string craftBadge = TextManager.Get("xe.ui.badge.craft").Fallback("Craft").Value;
                 statusParts.Add($"‖color:#7fd8ff‖{craftBadge}‖color:end‖");
                 statusPlainParts.Add(craftBadge);
-                if (!entry.IsAiLocked) { tooltipStatusColor = Color.LightCyan; }
+                if (!parsedVariant.IsIllicit && !entry.IsAiLocked) { tooltipStatusColor = Color.LightCyan; }
             }
             tooltipStatusPlain = statusPlainParts.Count > 0 ? string.Join("  ·  ", statusPlainParts) : string.Empty;
 
@@ -469,16 +478,18 @@ namespace XenoEnergistics.UI
                 }
             }
 
-            // Fallback: reconstruct payload item IDs from VariantKey ("load:id1+id2" / "pack:id1") or VariantItemId
-            string vk = entry.Key.NormalizedVariantKey;
-            if (string.IsNullOrEmpty(vk) || vk.StartsWith("id:", StringComparison.Ordinal))
+            // Fallback: reconstruct payload item IDs from parsed VariantKey ("load:id1+id2" / "pack:id1") or VariantItemId
+            var parsed = XenoEnergistics.Storage.XeItemVariantHelper.ParseVariantKey(entry.Key.NormalizedVariantKey);
+            if (parsed.Kind == XenoEnergistics.Storage.XeItemVariantHelper.XeVariantKind.None ||
+                parsed.Kind == XenoEnergistics.Storage.XeItemVariantHelper.XeVariantKind.Owner ||
+                parsed.Kind == XenoEnergistics.Storage.XeItemVariantHelper.XeVariantKind.Unknown)
             {
                 return;
             }
 
-            if (vk.StartsWith("fix:", StringComparison.Ordinal))
+            if (parsed.Kind == XenoEnergistics.Storage.XeItemVariantHelper.XeVariantKind.Fixture)
             {
-                Identifier fixId = !entry.VariantItemId.IsEmpty ? entry.VariantItemId : vk.Substring(4).ToIdentifier();
+                Identifier fixId = !entry.VariantItemId.IsEmpty ? entry.VariantItemId : parsed.Body.ToIdentifier();
                 if (!fixId.IsEmpty)
                 {
                     tooltipPayloadEntries.Add(new XenoEnergistics.Storage.XePayloadSummaryEntry(fixId, 1, 100));
@@ -486,28 +497,20 @@ namespace XenoEnergistics.UI
                 return;
             }
 
-            if (vk.StartsWith("load:", StringComparison.Ordinal) || vk.StartsWith("pack:", StringComparison.Ordinal))
+            if (parsed.Kind is XenoEnergistics.Storage.XeItemVariantHelper.XeVariantKind.Load or XenoEnergistics.Storage.XeItemVariantHelper.XeVariantKind.Pack)
             {
-                string body = vk.Substring(5);
-                if (body.EndsWith(":empty", StringComparison.OrdinalIgnoreCase))
+                int condFallback = entry.AmmoFillPct >= 0f ? Math.Clamp((int)MathF.Round(entry.AmmoFillPct * 100f), 0, 100) : 100;
+                for (int i = 0; i < parsed.Parts.Length; i++)
                 {
-                    body = body.Substring(0, body.Length - 6);
-                }
-                if (!string.Equals(body, "mixed", StringComparison.OrdinalIgnoreCase))
-                {
-                    var idParts = body.Split('+', StringSplitOptions.RemoveEmptyEntries);
-                    int condFallback = entry.AmmoFillPct >= 0f ? Math.Clamp((int)MathF.Round(entry.AmmoFillPct * 100f), 0, 100) : 100;
-                    for (int i = 0; i < idParts.Length; i++)
-                    {
-                        string token = idParts[i].Trim();
-                        if (string.IsNullOrEmpty(token)) { continue; }
-                        int cnt = idParts.Length == 1 && entry.AmmoCount > 0 ? entry.AmmoCount : 1;
-                        tooltipPayloadEntries.Add(new XenoEnergistics.Storage.XePayloadSummaryEntry(token.ToIdentifier(), cnt, condFallback));
-                    }
+                    string token = parsed.Parts[i];
+                    if (string.IsNullOrEmpty(token)) { continue; }
+                    Identifier tokenId = token.ToIdentifier();
+                    if (!ItemPrefab.Prefabs.ContainsKey(tokenId)) { continue; }
+                    int cnt = parsed.Parts.Length == 1 && entry.AmmoCount > 0 ? entry.AmmoCount : 1;
+                    tooltipPayloadEntries.Add(new XenoEnergistics.Storage.XePayloadSummaryEntry(tokenId, cnt, condFallback));
                 }
                 if (tooltipPayloadEntries.Count == 0 && !entry.VariantItemId.IsEmpty)
                 {
-                    int condFallback = entry.AmmoFillPct >= 0f ? Math.Clamp((int)MathF.Round(entry.AmmoFillPct * 100f), 0, 100) : 100;
                     tooltipPayloadEntries.Add(new XenoEnergistics.Storage.XePayloadSummaryEntry(
                         entry.VariantItemId,
                         entry.AmmoCount > 0 ? entry.AmmoCount : 1,
@@ -550,9 +553,9 @@ namespace XenoEnergistics.UI
             float detailIconSize = MathF.Round(20f * GUI.Scale);
             float maxContentW = MathF.Round(400f * GUI.Scale);
 
-            string vk = entry.Key.NormalizedVariantKey;
-            bool isPack = vk.StartsWith("pack:", StringComparison.Ordinal);
-            bool isFix = vk.StartsWith("fix:", StringComparison.Ordinal);
+            var parsed = XenoEnergistics.Storage.XeItemVariantHelper.ParseVariantKey(entry.Key.NormalizedVariantKey);
+            bool isPack = parsed.Kind == XenoEnergistics.Storage.XeItemVariantHelper.XeVariantKind.Pack;
+            bool isFix = parsed.Kind == XenoEnergistics.Storage.XeItemVariantHelper.XeVariantKind.Fixture;
             bool shiftExpanded = DebugForceShiftExpand || PlayerInput.IsShiftDown() || PlayerInput.KeyDown(InputType.ContextualCommand);
 
             string badge = entry.HasAmmoTelemetry
@@ -647,7 +650,7 @@ namespace XenoEnergistics.UI
             string wrappedDesc = string.Empty;
             if (!string.IsNullOrWhiteSpace(tooltipDescPlain))
             {
-                wrappedDesc = ToolBox.WrapText((LocalizedString)tooltipDescPlain, clampedContentW, font).Value;
+                wrappedDesc = PreventOrphanPunctuation(ToolBox.WrapText((LocalizedString)tooltipDescPlain, clampedContentW, font).Value);
                 Vector2 descSize = font.MeasureString(wrappedDesc);
                 clampedContentW = Math.Max(clampedContentW, Math.Min(descSize.X, maxContentW));
                 contentH += rowGap + descSize.Y;
@@ -1203,31 +1206,55 @@ namespace XenoEnergistics.UI
             return !string.IsNullOrEmpty(badge) ? $"[{badge}]" : string.Empty;
         }
 
+        public static string PreventOrphanPunctuation(string wrapped)
+        {
+            if (string.IsNullOrEmpty(wrapped) || wrapped.Length < 3) { return wrapped; }
+            int nl = wrapped.LastIndexOf('\n');
+            if (nl <= 0 || nl >= wrapped.Length - 1) { return wrapped; }
+            string tail = wrapped.Substring(nl + 1).Trim();
+            if (tail.Length == 1 && (tail[0] is '。' or '.' or '！' or '!' or '？' or '?' or '，' or ',' or '；' or ';'))
+            {
+                return wrapped.Substring(0, nl) + tail;
+            }
+            return wrapped;
+        }
+
         private string BuildVariantTooltipLine(XeAggregatedEntry entry)
         {
-            string vk = entry.Key.NormalizedVariantKey;
-            if (string.IsNullOrEmpty(vk)) { return string.Empty; }
-
-            if (vk.StartsWith("id:", StringComparison.Ordinal))
+            var parsed = XenoEnergistics.Storage.XeItemVariantHelper.ParseVariantKey(entry.Key.NormalizedVariantKey);
+            if (parsed.Kind == XenoEnergistics.Storage.XeItemVariantHelper.XeVariantKind.None ||
+                parsed.Kind == XenoEnergistics.Storage.XeItemVariantHelper.XeVariantKind.Unknown)
             {
-                string owner = vk.Substring(3);
+                return string.Empty;
+            }
+
+            if (parsed.Kind == XenoEnergistics.Storage.XeItemVariantHelper.XeVariantKind.Owner)
+            {
+                string owner = parsed.Body;
                 string txt = TextManager.GetWithVariable("xe.ui.variant.owner", "%1", owner)
                     .Fallback($"Owner: {owner}").Value;
                 return $"‖color:#7fd8ff‖{txt}‖color:end‖";
             }
 
-            if (vk.StartsWith("fix:", StringComparison.Ordinal))
+            if (parsed.Kind == XenoEnergistics.Storage.XeItemVariantHelper.XeVariantKind.Fixture)
             {
-                string fixName = !entry.VariantItemId.IsEmpty ? viewModel.GetLocalizedName(entry.VariantItemId) : vk.Substring(4);
+                string fixName = !entry.VariantItemId.IsEmpty ? viewModel.GetLocalizedName(entry.VariantItemId) : parsed.Body;
                 string txt = TextManager.GetWithVariable("xe.ui.variant.fixture", "%1", fixName)
                     .Fallback($"Packed: {fixName}").Value;
                 return $"‖color:#7fd8ff‖{txt}‖color:end‖";
             }
 
-            string payloadName = ResolveLocalizedPayloadName(entry, vk);
+            string payloadName = ResolveLocalizedPayloadName(entry, entry.Key.NormalizedVariantKey);
             if (string.IsNullOrEmpty(payloadName))
             {
-                payloadName = TextManager.Get("xe.ui.variant.mixed").Fallback("Mixed").Value;
+                if (parsed.Kind == XenoEnergistics.Storage.XeItemVariantHelper.XeVariantKind.Pack && parsed.IsMixed)
+                {
+                    payloadName = TextManager.Get("xe.ui.variant.mixed").Fallback("Mixed").Value;
+                }
+                else
+                {
+                    return string.Empty;
+                }
             }
 
             string badge = entry.HasAmmoTelemetry
@@ -1238,7 +1265,7 @@ namespace XenoEnergistics.UI
                 ? XMLExtensions.ToStringHex(ResolveAmmoColor(entry.AmmoFillPct))
                 : "#7fd8ff";
 
-            if (vk.StartsWith("pack:", StringComparison.Ordinal))
+            if (parsed.Kind == XenoEnergistics.Storage.XeItemVariantHelper.XeVariantKind.Pack)
             {
                 string detail = string.IsNullOrEmpty(badge) ? payloadName : $"{payloadName} ({badge})";
                 string txt = TextManager.GetWithVariable("xe.ui.variant.contents", "%1", detail)
@@ -1254,44 +1281,40 @@ namespace XenoEnergistics.UI
 
         private string ResolveLocalizedPayloadName(XeAggregatedEntry entry, string vk)
         {
-            if (vk.StartsWith("load:", StringComparison.Ordinal) || vk.StartsWith("pack:", StringComparison.Ordinal))
+            var parsed = XenoEnergistics.Storage.XeItemVariantHelper.ParseVariantKey(vk);
+            if (parsed.Kind is XenoEnergistics.Storage.XeItemVariantHelper.XeVariantKind.Load or XenoEnergistics.Storage.XeItemVariantHelper.XeVariantKind.Pack)
             {
-                string body = vk.Substring(5);
-                if (body.EndsWith(":empty", StringComparison.OrdinalIgnoreCase))
+                if (parsed.Parts.Length == 1)
                 {
-                    body = body.Substring(0, body.Length - 6);
-                }
-                if (!string.IsNullOrEmpty(body) && !string.Equals(body, "mixed", StringComparison.OrdinalIgnoreCase))
-                {
-                    var parts = body.Split('+', StringSplitOptions.RemoveEmptyEntries);
-                    if (parts.Length == 1)
+                    Identifier pid = parsed.Parts[0].ToIdentifier();
+                    if (ItemPrefab.Prefabs.ContainsKey(pid))
                     {
-                        return viewModel.GetLocalizedName(parts[0].Trim().ToIdentifier());
+                        return viewModel.GetLocalizedName(pid);
                     }
-                    if (parts.Length > 1)
+                }
+                else if (parsed.Parts.Length > 1)
+                {
+                    var names = new List<string>(Math.Min(3, parsed.Parts.Length));
+                    for (int i = 0; i < parsed.Parts.Length && names.Count < 3; i++)
                     {
-                        var names = new List<string>(Math.Min(3, parts.Length));
-                        for (int i = 0; i < parts.Length && names.Count < 3; i++)
+                        Identifier pid = parsed.Parts[i].ToIdentifier();
+                        if (ItemPrefab.Prefabs.ContainsKey(pid))
                         {
-                            string t = parts[i].Trim();
-                            if (!string.IsNullOrEmpty(t))
-                            {
-                                names.Add(viewModel.GetLocalizedName(t.ToIdentifier()));
-                            }
+                            names.Add(viewModel.GetLocalizedName(pid));
                         }
-                        if (names.Count > 0)
-                        {
-                            return string.Join(" + ", names);
-                        }
+                    }
+                    if (names.Count > 0)
+                    {
+                        return string.Join(" + ", names);
                     }
                 }
             }
 
-            if (!entry.VariantItemId.IsEmpty)
+            if (!entry.VariantItemId.IsEmpty && ItemPrefab.Prefabs.ContainsKey(entry.VariantItemId))
             {
                 return viewModel.GetLocalizedName(entry.VariantItemId);
             }
-            return vk.StartsWith("pack:mixed", StringComparison.Ordinal)
+            return (parsed.Kind == XenoEnergistics.Storage.XeItemVariantHelper.XeVariantKind.Pack && parsed.IsMixed)
                 ? TextManager.Get("xe.ui.variant.mixed").Fallback("Mixed").Value
                 : string.Empty;
         }

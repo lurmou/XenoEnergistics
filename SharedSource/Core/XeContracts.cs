@@ -95,7 +95,8 @@ namespace XenoEnergistics.Core
         Upsert = 0,
         Remove = 1,
         ToggleEnabled = 2,
-        SetAutoRefillEmpty = 3
+        SetAutoRefillEmpty = 3,
+        SetAutoRefillThreshold = 4
     }
 
     public enum XeAutoRuleStatus

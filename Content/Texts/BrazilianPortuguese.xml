@@ -796,4 +796,14 @@
   <xe.ui.variant.detailheader.loaded>Carga Carregada</xe.ui.variant.detailheader.loaded>
   <xe.ui.variant.detailheader.contents>Conteúdo do Contêiner</xe.ui.variant.detailheader.contents>
   <xe.ui.variant.moretypes>... +%1 tipos</xe.ui.variant.moretypes>
+
+  <xe.ui.variant.illicit>Restrito / Roubado</xe.ui.variant.illicit>
+  <xe.ui.degraded.body>Corpo danificado (&lt;20%)</xe.ui.degraded.body>
+  <xe.wpower.msg.noneenrolled>Nenhum novo dispositivo para adicionar à energia sem fio XE</xe.wpower.msg.noneenrolled>
+  <xe.msg.autorefillthreshold>Limite de recarga automática definido para ≤%1%</xe.msg.autorefillthreshold>
+  <xe.craft.autorefillthreshold.tip>Clique para alternar o limite (0% / 20% / 50% / 99%). Suportes usam o limite diretamente; receitas de fabricação seguem limitadas por maxcondition.</xe.craft.autorefillthreshold.tip>
+  <ordername.xe_cleanup_to_me>Guardar no XE</ordername.xe_cleanup_to_me>
+  <orderdialog.xe_cleanup_to_me>[name], guarde os itens soltos no terminal XE!</orderdialog.xe_cleanup_to_me>
+  <orderdialogself.xe_cleanup_to_me>Guardando itens soltos no terminal XE!</orderdialogself.xe_cleanup_to_me>
+  <orderdialog.dismissed.xe_cleanup_to_me>[name], valeu por guardar tudo no terminal XE!</orderdialog.dismissed.xe_cleanup_to_me>
 </infotexts>
