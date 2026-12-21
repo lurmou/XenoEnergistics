@@ -88,6 +88,7 @@ namespace XenoEnergistics.Core
         private static void OnRoundEnded(GameSession gameSession)
         {
             XeMissionBridge.Reset();
+            XeVanillaIntegrationBridge.Reset();
             XeStressFloodService.Reset();
             XenoEnergistics.AI.XeAiRequisitionBridge.Reset();
             XenoEnergistics.Display.XeVanillaDisplayService.Reset();
@@ -109,8 +110,8 @@ namespace XenoEnergistics.Core
             XenoEnergistics.UI.XeFabricatorBridge.Reset();
             XenoEnergistics.UI.XeWirelessHotkeyController.Reset();
             XenoEnergistics.UI.XeVanillaDisplayUiBuilder.ClosePopup();
-            var clientMessenger = typeof(XeRuntime).Assembly.GetType("XenoEnergistics.Net.ClientMessenger");
-            clientMessenger?.GetMethod("ClearCaches", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static, null, Type.EmptyTypes, null)?.Invoke(null, null);
+            XenoEnergistics.UI.XeCabinetQuickRuleOverlay.Reset();
+            XenoEnergistics.Net.ClientMessenger.ClearCaches();
 #endif
         }
 
@@ -166,6 +167,7 @@ namespace XenoEnergistics.Core
             XeServices.Automation?.Reset();
             XeServices.Storage?.Reset();
             XeServices.Network?.Reset();
+            XenoEnergistics.Network.XeNodeRegistry.Clear();
         }
     }
 }

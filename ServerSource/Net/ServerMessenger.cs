@@ -54,6 +54,7 @@ namespace XenoEnergistics.Net
             network.RegisterHandler<XeNetHeader, XeNetTerminalAction>(XeNetHeader.TerminalAction, OnTerminalAction);
             network.RegisterHandler<XeNetHeader, XeNetBusConfigUpdate>(XeNetHeader.BusConfigUpdate, OnBusConfigUpdate);
             network.RegisterHandler<XeNetHeader, XeNetBusAutoZone>(XeNetHeader.BusAutoZone, OnBusAutoZone);
+            network.RegisterHandler<XeNetHeader, XeNetBusRebalance>(XeNetHeader.BusRebalance, OnBusRebalance);
             network.RegisterHandler<XeNetHeader, XeNetLinkAction>(XeNetHeader.LinkAction, OnLinkAction);
             network.RegisterHandler<XeNetHeader, XeNetGridDirectoryRequest>(XeNetHeader.GridDirectoryRequest, OnGridDirectoryRequest);
             network.RegisterHandler<XeNetHeader, XeNetLocateItemRequest>(XeNetHeader.LocateItemRequest, OnLocateItemRequest);
@@ -75,6 +76,8 @@ namespace XenoEnergistics.Net
             network.RegisterHandler<XeNetHeader, XeNetPackFixtureRequest>(XeNetHeader.PackFixtureRequest, OnPackFixtureRequest);
             network.RegisterHandler<XeNetHeader, XeNetDeployFixtureRequest>(XeNetHeader.DeployFixtureRequest, OnDeployFixtureRequest);
             network.RegisterHandler<XeNetHeader, XeNetHudTelemetrySubscribe>(XeNetHeader.HudTelemetrySubscribe, OnHudTelemetrySubscribe);
+            network.RegisterHandler<XeNetHeader, XeNetTerminalPresetUpdate>(XeNetHeader.TerminalPresetUpdate, OnTerminalPresetUpdate);
+            network.RegisterHandler<XeNetHeader, XeNetStoreDeliverToXeIntent>(XeNetHeader.StoreDeliverToXeIntent, OnStoreDeliverToXeIntent);
 
             clientJoinedHook = OnClientJoinedRound;
             clientDisconnectedHook = OnClientDisconnected;
@@ -86,6 +89,7 @@ namespace XenoEnergistics.Net
             XeVanillaDisplayService.OnVanillaDisplayBindSynced += OnVanillaDisplayBindSyncedHandler;
             XenoEnergistics.Power.XeWirelessPowerGridService.OnPowerGridStateSynced += OnWirelessPowerStateSynced;
             XeFixtureRelocatorService.OnPackedFixtureSynced += OnPackedFixtureSyncedHandler;
+            XeVanillaIntegrationBridge.ServerNotifyStoreDeliverResult = SendStoreDeliverToXeResult;
 
             BindServices();
         }
@@ -245,17 +249,21 @@ namespace XenoEnergistics.Net
                             gameNetwork.SendToClient(client, XeNetHeader.BusConfigSync, new XeNetBusConfigSync
                             {
                                 BusId = cabId,
-                                Priority = cfg.Priority,
-                                Role = cfg.Role,
-                                AccessMode = cfg.AccessMode,
-                                AllowTags = cfg.AllowTags ?? string.Empty,
-                                DenyTags = cfg.DenyTags ?? string.Empty,
-                                EvictEmptyItems = cfg.EvictEmptyItems,
-                                AutoCraftMissing = cfg.AutoCraftMissing,
-                                StockQuota = cfg.StockQuota ?? string.Empty,
+                                Rule = XeNetBusRulePayload.FromConfig(cfg),
                                 LinkedContainerIds = new[] { cabId }
                             });
                         }
+                    }
+
+                    if (item.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>() is { } termComp &&
+                        (!string.IsNullOrEmpty(termComp.DefaultOpenFilter) || !string.IsNullOrEmpty(termComp.PinnedFilterIds)))
+                    {
+                        gameNetwork.SendToClient(client, XeNetHeader.TerminalPresetSync, new XeNetTerminalPresetSync
+                        {
+                            TerminalId = item.ID,
+                            DefaultOpenFilter = termComp.DefaultOpenFilter ?? string.Empty,
+                            PinnedFilterIds = termComp.PinnedFilterIds ?? string.Empty
+                        });
                     }
 
                     if (item.ParentInventory == null)
@@ -361,6 +369,7 @@ namespace XenoEnergistics.Net
             ulong key = Authority.GetClientKey(client);
             XeServices.Storage?.RemoveViewer(key);
             HudSubscribers.Remove(key);
+            XeVanillaIntegrationBridge.ClearDeliverToXeIntent(client.SessionId);
             for (int b = 1; b <= 7; b++)
             {
                 LastClientActionTime.Remove((key, b));
@@ -476,6 +485,10 @@ namespace XenoEnergistics.Net
                     actor,
                     data.TerminalId,
                     new XeItemKey(data.ItemIdentifier, data.Quality, data.VariantKey)),
+                XeTerminalActionType.PurgeMissingItem => XeServices.Storage.ExecutePurgeMissingItem(
+                    actor,
+                    data.TerminalId,
+                    new XeItemKey(data.ItemIdentifier, data.Quality, data.VariantKey)),
                 _ => XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget")
             };
 
@@ -495,17 +508,7 @@ namespace XenoEnergistics.Net
                 actor = client.Character;
             }
 
-            var cfg = new XeBusConfig
-            {
-                Priority = data.Priority,
-                Role = data.Role,
-                AccessMode = data.AccessMode,
-                AllowTags = data.AllowTags ?? string.Empty,
-                DenyTags = data.DenyTags ?? string.Empty,
-                EvictEmptyItems = data.EvictEmptyItems,
-                AutoCraftMissing = data.AutoCraftMissing,
-                StockQuota = data.StockQuota ?? string.Empty
-            };
+            var cfg = data.Rule.ToConfig();
 
             var result = XeServices.Storage.ExecuteUpdateBusConfig(actor, data.BusId, cfg);
             SendFeedback(client, data.BusId, data.SourceTerminalId, result);
@@ -526,6 +529,24 @@ namespace XenoEnergistics.Net
             }
 
             var result = XeServices.Storage.ExecuteAutoZoneBus(actor, data.BusId);
+            SendFeedback(client, data.BusId, data.SourceTerminalId, result);
+        }
+
+        private static void OnBusRebalance(XeNetBusRebalance data, Client client)
+        {
+            if (client == null || XeServices.Storage == null) { return; }
+            if (!AllowClientRequest(client, 5, 0.25)) { return; }
+            if (!TryValidateActor(client, data.BusId, out var actor, out var fail))
+            {
+                if (client.Character == null || !XeServices.Storage.CanActorAccessBusViaTerminal(client.Character, data.BusId))
+                {
+                    SendFeedback(client, data.BusId, data.SourceTerminalId, fail);
+                    return;
+                }
+                actor = client.Character;
+            }
+
+            var result = XeServices.Storage.ExecuteRebalanceCabinet(actor, data.BusId);
             SendFeedback(client, data.BusId, data.SourceTerminalId, result);
         }
 
@@ -815,14 +836,7 @@ namespace XenoEnergistics.Net
             gameNetwork.Broadcast(XeNetHeader.BusConfigSync, new XeNetBusConfigSync
             {
                 BusId = busId,
-                Priority = config.Priority,
-                Role = config.Role,
-                AccessMode = config.AccessMode,
-                AllowTags = config.AllowTags ?? string.Empty,
-                DenyTags = config.DenyTags ?? string.Empty,
-                EvictEmptyItems = config.EvictEmptyItems,
-                AutoCraftMissing = config.AutoCraftMissing,
-                StockQuota = config.StockQuota ?? string.Empty,
+                Rule = XeNetBusRulePayload.FromConfig(config),
                 LinkedContainerIds = linkedIds is ushort[] arr ? arr : linkedIds.ToArray()
             });
         }
@@ -1180,6 +1194,51 @@ namespace XenoEnergistics.Net
                 Code = result.Code,
                 MovedCount = result.MovedCount,
                 MessageKey = result.MessageKey ?? string.Empty
+            });
+        }
+
+        private static void OnTerminalPresetUpdate(XeNetTerminalPresetUpdate data, Client client)
+        {
+            if (client == null || data.TerminalId == 0) { return; }
+            if (Entity.FindEntityByID(data.TerminalId) is not Item item ||
+                item.Removed ||
+                item.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>() is not { } term)
+            {
+                return;
+            }
+            if (client.Character != null && !client.Character.IsDead &&
+                XeServices.Storage != null &&
+                !term.IsWireless &&
+                Microsoft.Xna.Framework.Vector2.Distance(client.Character.WorldPosition, item.WorldPosition) > 600f)
+            {
+                return;
+            }
+
+            term.DefaultOpenFilter = Barotrauma.Items.Components.XeTerminalComponent.NormalizeDefaultOpenFilter(data.DefaultOpenFilter);
+            term.PinnedFilterIds = data.PinnedFilterIds ?? string.Empty;
+
+            gameNetwork?.Broadcast(XeNetHeader.TerminalPresetSync, new XeNetTerminalPresetSync
+            {
+                TerminalId = item.ID,
+                DefaultOpenFilter = term.DefaultOpenFilter,
+                PinnedFilterIds = term.PinnedFilterIds
+            });
+        }
+
+        private static void OnStoreDeliverToXeIntent(XeNetStoreDeliverToXeIntent data, Client client)
+        {
+            if (client == null || data.StoreIdentifier.IsEmpty) { return; }
+            if (!AllowClientRequest(client, 6, 0.25)) { return; }
+            XeVanillaIntegrationBridge.ArmDeliverToXeIntent(client.SessionId, data.StoreIdentifier);
+        }
+
+        private static void SendStoreDeliverToXeResult(Client client, int depositedCount, int overflowCount)
+        {
+            if (client == null || gameNetwork == null) { return; }
+            gameNetwork.SendToClient(client, XeNetHeader.StoreDeliverToXeResult, new XeNetStoreDeliverToXeResult
+            {
+                DepositedCount = depositedCount,
+                OverflowCount = overflowCount
             });
         }
 

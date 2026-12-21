@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Stop hook: fast XML/localization gates only when relevant files are dirty.
 
-Adapted from EmberRoutesV2 tools/stop_gate_hook.py. Light checks only
-(seconds); full build/tests stay in ./build.ps1. Windows-compatible.
+Validates ALL 13 official language XMLs for key parity and %1..%9 placeholder
+parity against English.xml, XML well-formedness, and zero <Override> tags.
 """
 import json
 import re
@@ -10,6 +10,8 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+PLACEHOLDER_RE = re.compile(r"%[1-9]")
 
 
 def emit(payload: dict) -> None:
@@ -19,24 +21,42 @@ def emit(payload: dict) -> None:
 
 def check_localization(root: Path) -> list:
     failures = []
-    key_sets = {}
-    for name in ("ChineseSimplified.xml", "English.xml"):
-        path = root / "Content" / "Texts" / name
-        if not path.exists():
+    texts_dir = root / "Content" / "Texts"
+    en_path = texts_dir / "English.xml"
+    if not en_path.exists():
+        return failures
+
+    try:
+        en_dict = {child.tag: (child.text or "") for child in ET.parse(en_path).getroot()}
+    except ET.ParseError as e:
+        return [f"[English.xml] XML 解析失败: {e}"]
+
+    en_keys = set(en_dict.keys())
+    en_placeholders = {k: set(PLACEHOLDER_RE.findall(v)) for k, v in en_dict.items()}
+
+    for path in sorted(texts_dir.glob("*.xml")):
+        if path.name == "English.xml":
             continue
         try:
-            tree = ET.parse(path)
+            lang_dict = {child.tag: (child.text or "") for child in ET.parse(path).getroot()}
         except ET.ParseError as e:
-            failures.append(f"[{name}] XML 解析失败: {e}")
+            failures.append(f"[{path.name}] XML 解析失败: {e}")
             continue
-        key_sets[name] = {child.tag for child in tree.getroot()}
-    if len(key_sets) == 2:
-        zh, en = key_sets["ChineseSimplified.xml"], key_sets["English.xml"]
-        if zh != en:
+
+        lang_keys = set(lang_dict.keys())
+        if lang_keys != en_keys:
             failures.append(
-                "[localization parity] 键集不一致: "
-                f"仅中文 {sorted(zh - en)[:10]}; 仅英文 {sorted(en - zh)[:10]}"
+                f"[{path.name}] 键集不一致: "
+                f"缺少 {sorted(en_keys - lang_keys)[:8]}; 多余 {sorted(lang_keys - en_keys)[:8]}"
             )
+            continue
+
+        bad_ph = []
+        for k, v in lang_dict.items():
+            if set(PLACEHOLDER_RE.findall(v)) != en_placeholders[k]:
+                bad_ph.append(k)
+        if bad_ph:
+            failures.append(f"[{path.name}] %1..%9 占位符与 English.xml 不一致: {sorted(bad_ph)[:8]}")
     return failures
 
 

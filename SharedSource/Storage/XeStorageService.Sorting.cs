@@ -1,0 +1,633 @@
+using System;
+using System.Collections.Generic;
+using Barotrauma;
+using Barotrauma.Items.Components;
+using XenoEnergistics.Automation;
+using XenoEnergistics.Compat;
+using XenoEnergistics.Core;
+using XenoEnergistics.Protocol;
+using Microsoft.Xna.Framework;
+
+namespace XenoEnergistics.Storage
+{
+    public sealed partial class XeStorageService
+    {
+        private readonly struct SortableContainerEntry
+        {
+            public MountedContainer Mounted { get; }
+            public XeBusConfig? Config { get; }
+            public ushort BusId { get; }
+            public int Priority { get; }
+
+            public SortableContainerEntry(MountedContainer mounted, XeBusConfig? config, ushort busId, int priority)
+            {
+                Mounted = mounted;
+                Config = config;
+                BusId = busId;
+                Priority = priority;
+            }
+        }
+
+        private List<SortableContainerEntry> CollectSortableStorageContainers(
+            ushort gridId,
+            Character? actor,
+            bool skipSuitLockers)
+        {
+            var byContainerId = new Dictionary<ushort, SortableContainerEntry>();
+
+            var cabinetIds = _gridLinkedCabinets(gridId);
+            if (cabinetIds != null)
+            {
+                for (int c = 0; c < cabinetIds.Count; c++)
+                {
+                    ushort containerId = cabinetIds[c];
+                    if (!ResolveCabinetHostAndConfig(containerId, out _, out var cfg) ||
+                        cfg.Role != XeBusRole.Storage ||
+                        cfg.AccessMode != XeAccessMode.ReadWrite)
+                    {
+                        continue;
+                    }
+
+                    if (!_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
+                    if (mc.Container.Inventory == null) { continue; }
+                    if (IsAnyRefillStation(mc.Item) || mc.Item.HasTag(DontTakeTag) || mc.Item.HasTag(IoBoxTag) || mc.Item.HasTag(ItemStorageBoxTag)) { continue; }
+                    if (skipSuitLockers && IsDivingSuitLocker(mc.Item)) { continue; }
+                    if (!XeDebugMode.Enabled && actor != null && !mc.Container.HasRequiredItems(actor, addMessage: false)) { continue; }
+                    if (IsContainerSelectedByAnyCharacter(mc.Item)) { continue; }
+
+                    if (!byContainerId.TryGetValue(containerId, out var existing) || cfg.Priority > existing.Priority)
+                    {
+                        byContainerId[containerId] = new SortableContainerEntry(mc, cfg, containerId, cfg.Priority);
+                    }
+                }
+            }
+
+            if (_debugVirtualContainersByGrid.TryGetValue(gridId, out var virtualIds))
+            {
+                for (int c = 0; c < virtualIds.Count; c++)
+                {
+                    ushort containerId = virtualIds[c];
+                    if (byContainerId.ContainsKey(containerId)) { continue; }
+                    if (!_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
+                    if (mc.Container.Inventory == null) { continue; }
+                    if (IsAnyRefillStation(mc.Item) || mc.Item.HasTag(DontTakeTag) || mc.Item.HasTag(IoBoxTag) || mc.Item.HasTag(ItemStorageBoxTag)) { continue; }
+                    if (skipSuitLockers && IsDivingSuitLocker(mc.Item)) { continue; }
+                    if (!XeDebugMode.Enabled && actor != null && !mc.Container.HasRequiredItems(actor, addMessage: false)) { continue; }
+                    if (IsContainerSelectedByAnyCharacter(mc.Item)) { continue; }
+
+                    byContainerId[containerId] = new SortableContainerEntry(mc, config: null, busId: 0, priority: 0);
+                }
+            }
+
+            var result = new List<SortableContainerEntry>(byContainerId.Values);
+            result.Sort(static (a, b) => a.Mounted.ContainerId.CompareTo(b.Mounted.ContainerId));
+            return result;
+        }
+
+        public XeCommandResult ExecuteSortContainers(Character? actor, ushort terminalId)
+        {
+            EnsureNetworkBound();
+            if (!ValidateTerminalInteraction(actor, terminalId, out _, out var grid, out var fail))
+            {
+                return fail;
+            }
+
+            var containers = CollectSortableStorageContainers(grid!.GridId, actor, skipSuitLockers: false);
+            if (containers.Count <= 1)
+            {
+                return XeCommandResult.Ok(0, "xe.msg.alreadysorted");
+            }
+
+            const int maxSortMoves = 256;
+            int moved = 0;
+
+            EnterMountsScope();
+            try
+            {
+                for (int s = 0; s < containers.Count && moved < maxSortMoves; s++)
+                {
+                    var src = containers[s];
+                    var srcInv = src.Mounted.Container.Inventory;
+                    if (srcInv == null || srcInv.IsEmpty()) { continue; }
+
+                    var items = SnapshotInventoryItems(srcInv);
+                    var keepRules = src.Config != null ? XeTagFilter.ParseKeepList(src.Config.KeepList) : Array.Empty<XeTagFilter.XeKeepRule>();
+                    bool invertKeep = src.Config?.InvertKeepList == true;
+                    var keepSeen = keepRules.Length > 0 ? new Dictionary<Identifier, int>() : null;
+                    for (int i = 0; i < items.Count && moved < maxSortMoves; i++)
+                    {
+                        var item = items[i];
+                        if (item.Removed || item.HasTag(DontTakeTag) || XeExternalStorageRegistry.IsExternalStorageItem(item)) { continue; }
+                        if (keepSeen != null && item.Prefab != null &&
+                            XeTagFilter.ShouldKeepInCabinet(keepRules, invertKeep, item.Prefab.Identifier, item.Prefab.Category, item.Prefab.Tags, keepSeen))
+                        {
+                            continue;
+                        }
+
+                        int currentTier = ComputeContainerPreferenceTier(src.Config, src.Mounted.Container, item);
+                        int currentPriority = src.Priority;
+
+                        var destCandidates = new List<(int Tier, int Priority, ushort ContainerId, MountedContainer DestMc)>();
+                        for (int d = 0; d < containers.Count; d++)
+                        {
+                            var dst = containers[d];
+                            if (dst.Mounted.ContainerId == src.Mounted.ContainerId) { continue; }
+                            if (dst.Config != null && !CabinetMatchesItem(dst.Config, item)) { continue; }
+                            if (!dst.Mounted.Container.CanBeContained(item)) { continue; }
+
+                            int destTier = ComputeContainerPreferenceTier(dst.Config, dst.Mounted.Container, item);
+                            int destPriority = dst.Priority;
+                            bool strictlyBetter = destTier > currentTier ||
+                                                  (destTier == currentTier && destPriority > currentPriority);
+                            if (strictlyBetter)
+                            {
+                                destCandidates.Add((destTier, destPriority, dst.Mounted.ContainerId, dst.Mounted));
+                            }
+                        }
+
+                        if (destCandidates.Count == 0) { continue; }
+
+                        destCandidates.Sort(static (a, b) =>
+                        {
+                            int tierCmp = b.Tier.CompareTo(a.Tier);
+                            if (tierCmp != 0) { return tierCmp; }
+                            int prioCmp = b.Priority.CompareTo(a.Priority);
+                            if (prioCmp != 0) { return prioCmp; }
+                            return a.ContainerId.CompareTo(b.ContainerId);
+                        });
+
+                        for (int k = 0; k < destCandidates.Count; k++)
+                        {
+                            var destInv = destCandidates[k].DestMc.Container.Inventory;
+                            if (destInv == null || ReferenceEquals(destInv, srcInv)) { continue; }
+
+                            if (destInv.TryPutItem(item, actor, allowedSlots: null, createNetworkEvent: true))
+                            {
+                                SyncSourceInventoryInMp(srcInv, destInv);
+                                moved++;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+
+            if (moved > 0)
+            {
+                FlushDirtyContainers();
+                return XeCommandResult.Ok(moved, "xe.msg.sorted");
+            }
+
+            return XeCommandResult.Ok(0, "xe.msg.alreadysorted");
+        }
+
+        public XeCommandResult ExecuteImportCabinetsToDrives(Character? actor, ushort terminalId)
+        {
+            EnsureNetworkBound();
+            if (!ValidateTerminalInteraction(actor, terminalId, out _, out var grid, out var fail))
+            {
+                return fail;
+            }
+
+            var driveIds = _gridDrives(grid!.GridId);
+            var writableDrives = new List<(ushort DriveId, XeDriveComponent Drive, List<ushort> CellIds)>();
+            if (driveIds != null)
+            {
+                for (int d = 0; d < driveIds.Count; d++)
+                {
+                    ushort driveId = driveIds[d];
+                    var drive = FindDriveComponent(driveId);
+                    if (drive == null || drive.AccessMode == XeAccessMode.ReadOnly) { continue; }
+                    if (!_driveToCells.TryGetValue(driveId, out var cellIds) || cellIds.Count == 0) { continue; }
+                    writableDrives.Add((driveId, drive, cellIds));
+                }
+            }
+
+            if (writableDrives.Count == 0)
+            {
+                return XeCommandResult.Fail(XeResultCode.NoMatchingBus, "xe.msg.nodrives");
+            }
+
+            var containers = CollectSortableStorageContainers(grid.GridId, actor, skipSuitLockers: true);
+            if (containers.Count == 0)
+            {
+                return XeCommandResult.Ok(0, "xe.msg.nothingtoimport");
+            }
+
+            const int maxImportItems = 512;
+            int moved = 0;
+            bool sawFull = false;
+
+            EnterMountsScope();
+            try
+            {
+                for (int s = 0; s < containers.Count && moved < maxImportItems; s++)
+                {
+                    var src = containers[s];
+                    var srcInv = src.Mounted.Container.Inventory;
+                    if (srcInv == null || srcInv.IsEmpty()) { continue; }
+
+                    var items = SnapshotInventoryItems(srcInv);
+                    var keepRules = src.Config != null ? XeTagFilter.ParseKeepList(src.Config.KeepList) : Array.Empty<XeTagFilter.XeKeepRule>();
+                    bool invertKeep = src.Config?.InvertKeepList == true;
+                    var keepSeen = keepRules.Length > 0 ? new Dictionary<Identifier, int>() : null;
+                    for (int i = 0; i < items.Count && moved < maxImportItems; i++)
+                    {
+                        var item = items[i];
+                        if (item.Removed || item.IsInRemoveQueue || item.Prefab == null || item.HasTag(DontTakeTag) || item.OrderedToBeIgnored || item.HasTag(Tags.IgnoredByAI) || _pendingVirtualRemoveIds.Contains(item.ID))
+                        {
+                            continue;
+                        }
+                        if (keepSeen != null &&
+                            XeTagFilter.ShouldKeepInCabinet(keepRules, invertKeep, item.Prefab.Identifier, item.Prefab.Category, item.Prefab.Tags, keepSeen))
+                        {
+                            continue;
+                        }
+                        if (!CanStoreInAnyVirtualCell(item, out bool requiresVault, out int vaultSubCount)) { continue; }
+
+                        var key = requiresVault
+                            ? XeItemVariantHelper.BuildItemKey(item, out _)
+                            : new XeItemKey(item.Prefab.Identifier, item.Quality);
+                        var cellCandidates = new List<InsertBusSlotCandidate<InsertDestination>>();
+                        bool sawMatchedDrive = CollectVirtualCellInsertCandidates(
+                            writableDrives,
+                            item,
+                            key,
+                            requiresVault,
+                            vaultSubCount,
+                            cellCandidates);
+
+                        if (cellCandidates.Count == 0)
+                        {
+                            if (sawMatchedDrive) { sawFull = true; }
+                            continue;
+                        }
+
+                        var ordered = SmartItemPicker.OrderInsertCandidates(cellCandidates);
+                        for (int k = 0; k < ordered.Count; k++)
+                        {
+                            if (ordered[k].Container.VirtualCell is { } cellMc &&
+                                TryInsertItemIntoVirtualCell(cellMc, item, key, requiresVault))
+                            {
+                                moved++;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+
+            if (moved > 0)
+            {
+                FlushDirtyContainers();
+                return XeCommandResult.Ok(moved, sawFull ? "xe.msg.importedpartial" : "xe.msg.importedtodrives");
+            }
+
+            if (sawFull)
+            {
+                return XeCommandResult.Fail(XeResultCode.ContainerFull, "xe.result.containerfull");
+            }
+
+            return XeCommandResult.Ok(0, "xe.msg.nothingtoimport");
+        }
+
+        private static readonly Identifier CrateTag = new("crate");
+        private static readonly Identifier CargoContainerTag = new("cargocontainer");
+
+        public static bool IsSafeAutoUnpackCrateFlags(
+            bool hasCrateOrCargoTag,
+            bool hasDontTakeTag,
+            bool isConditionStorage,
+            bool isProtectedMissionItem,
+            bool isHiddenSynthetic,
+            bool isIgnoredByAi)
+        {
+            return hasCrateOrCargoTag &&
+                   !hasDontTakeTag &&
+                   !isConditionStorage &&
+                   !isProtectedMissionItem &&
+                   !isHiddenSynthetic &&
+                   !isIgnoredByAi;
+        }
+
+        public static bool IsSafeAutoUnpackCrate(Item? item)
+        {
+            if (item == null || item.Removed || item.IsInRemoveQueue) { return false; }
+            return IsSafeAutoUnpackCrateFlags(
+                hasCrateOrCargoTag: item.HasTag(CrateTag) || item.HasTag(CargoContainerTag),
+                hasDontTakeTag: item.HasTag(DontTakeTag),
+                isConditionStorage: XeVaultSerializer.IsExternalVirtualStorageItem(item),
+                isProtectedMissionItem: XeMissionBridge.IsProtectedMissionItem(item),
+                isHiddenSynthetic: XeItemVariantHelper.IsHiddenSyntheticContainer(item),
+                isIgnoredByAi: item.OrderedToBeIgnored || item.HasTag(Tags.IgnoredByAI));
+        }
+
+        public XeCommandResult ExecuteUnpackContainers(Character? actor, ushort terminalId, IReadOnlyList<ushort> containerItemIds)
+        {
+            EnsureNetworkBound();
+            if (!ValidateTerminalInteraction(actor, terminalId, out _, out var grid, out var fail))
+            {
+                return fail;
+            }
+
+            if (containerItemIds == null || containerItemIds.Count == 0)
+            {
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+            }
+
+            int limit = Math.Min(containerItemIds.Count, 32);
+            var seen = new HashSet<ushort>(limit);
+            int moved = 0;
+            bool sawNonEmpty = false;
+            XeResultCode lastFail = XeResultCode.ItemNotFound;
+
+            EnterMountsScope();
+            try
+            {
+                for (int i = 0; i < limit; i++)
+                {
+                    ushort containerItemId = containerItemIds[i];
+                    if (containerItemId == 0 || containerItemId == terminalId || !seen.Add(containerItemId))
+                    {
+                        continue;
+                    }
+
+                    if (Entity.FindEntityByID(containerItemId) is not Item containerItem || containerItem.Removed || containerItem.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(containerItem.ID))
+                    {
+                        continue;
+                    }
+
+                    if (!IsActorAllowedToDepositItem(actor!, containerItem))
+                    {
+                        lastFail = XeResultCode.Unauthorized;
+                        continue;
+                    }
+
+                    if (containerItem.OwnInventory is not { } own || own.IsEmpty() ||
+                        XeItemVariantHelper.IsHiddenSyntheticContainer(containerItem))
+                    {
+                        continue;
+                    }
+
+                    sawNonEmpty = true;
+                    var childItems = SnapshotInventoryItems(own);
+                    for (int c = 0; c < childItems.Count; c++)
+                    {
+                        var child = childItems[c];
+                        if (child.Removed || child.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(child.ID) || child.HasTag(DontTakeTag)) { continue; }
+
+                        // Safe 2-level unpack for nested cargo crates (e.g. unitloaddevice -> metalcrate -> supplies).
+                        if (IsSafeAutoUnpackCrate(child) && child.OwnInventory is { } nestedOwn && !nestedOwn.IsEmpty())
+                        {
+                            var nestedItems = SnapshotInventoryItems(nestedOwn);
+                            for (int n = 0; n < nestedItems.Count; n++)
+                            {
+                                var inner = nestedItems[n];
+                                if (inner.Removed || inner.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(inner.ID) || inner.HasTag(DontTakeTag)) { continue; }
+                                if (TryInsertItemIntoGrid(grid!.GridId, inner, actor, excludeContainerId: terminalId, out var innerCode))
+                                {
+                                    moved++;
+                                }
+                                else
+                                {
+                                    lastFail = innerCode;
+                                }
+                            }
+                            continue;
+                        }
+
+                        if (TryInsertItemIntoGrid(grid!.GridId, child, actor, excludeContainerId: terminalId, out var code))
+                        {
+                            moved++;
+                        }
+                        else
+                        {
+                            lastFail = code;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+
+            if (moved > 0)
+            {
+                FlushDirtyContainers();
+                return XeCommandResult.Ok(moved, "xe.msg.unpacked");
+            }
+
+            if (!sawNonEmpty)
+            {
+                return XeCommandResult.Ok(0, "xe.msg.nothingtounpack");
+            }
+
+            return FailFromCode(lastFail);
+        }
+
+        public XeCommandResult ExecutePullFabricatorIngredients(Character? actor, ushort fabricatorItemId, uint recipeHash, int cycles)
+        {
+            EnsureNetworkBound();
+            if (!ValidateActorBase(actor, out var fail))
+            {
+                return fail;
+            }
+
+            if (recipeHash == 0 ||
+                Entity.FindEntityByID(fabricatorItemId) is not Item fabItem ||
+                fabItem.Removed ||
+                fabItem.GetComponent<Fabricator>() is not { } fab ||
+                fab.InputContainer?.Inventory == null)
+            {
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+            }
+
+            if (!ValidateActorReachAndTeam(actor!, fabItem, out fail))
+            {
+                return fail;
+            }
+
+            var grid = ResolveOnlineGridForFabricator(fabItem);
+            if (grid == null)
+            {
+                return XeCommandResult.Fail(XeResultCode.NetworkOffline, "xe.result.networkoffline");
+            }
+
+            if (!VanillaFabricatorAdapter.TryGetRecipe(fab, recipeHash, out var recipe) ||
+                recipe == null ||
+                recipe.RequiredItems.Length == 0)
+            {
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+            }
+
+            var inputInv = fab.InputContainer.Inventory;
+            int targetCycles = Math.Clamp(cycles, 1, 20);
+            var pullRequests = BuildMissingFabricatorPullRequests(recipe, inputInv, targetCycles, out int totalMissing);
+            if (totalMissing == 0)
+            {
+                return XeCommandResult.Ok(0, "xe.msg.fabready");
+            }
+
+            bool pulled = TryPullItemsForMachine(
+                grid.GridId,
+                pullRequests,
+                inputInv,
+                out int immediateMoved,
+                out int pendingVirtualSpawns);
+
+            if (!pulled && targetCycles > 1)
+            {
+                var oneCycleRequests = BuildMissingFabricatorPullRequests(recipe, inputInv, 1, out int oneMissing);
+                if (oneMissing == 0)
+                {
+                    return XeCommandResult.Ok(0, "xe.msg.fabready");
+                }
+
+                pulled = TryPullItemsForMachine(
+                    grid.GridId,
+                    oneCycleRequests,
+                    inputInv,
+                    out immediateMoved,
+                    out pendingVirtualSpawns);
+            }
+
+            if (pulled && immediateMoved + pendingVirtualSpawns > 0)
+            {
+                FlushDirtyContainers();
+                return XeCommandResult.Ok(immediateMoved + pendingVirtualSpawns, "xe.msg.fabpulled");
+            }
+
+            return XeCommandResult.Fail(XeResultCode.ItemNotFound, "xe.msg.fabmissing");
+        }
+
+        private XeGridSnapshot? ResolveOnlineGridForFabricator(Item fabItem)
+        {
+            if (_boundNetwork == null || fabItem == null || fabItem.Removed || !XeLinkerComponent.IsVanillaFabricator(fabItem)) { return null; }
+
+            var direct = _boundNetwork.GetGridForEntity(fabItem.ID);
+            if (direct != null && direct.IsOnline)
+            {
+                return direct;
+            }
+
+            var grids = _boundNetwork.GetAllGrids();
+            var fabSub = fabItem.Submarine;
+            for (int i = 0; i < grids.Count; i++)
+            {
+                var g = grids[i];
+                if (!g.IsOnline) { continue; }
+                for (int f = 0; f < g.OnlineFabricatorIds.Count; f++)
+                {
+                    if (g.OnlineFabricatorIds[f] == fabItem.ID)
+                    {
+                        return g;
+                    }
+                }
+            }
+
+            if (fabSub == null || fabSub.Info?.Type != SubmarineType.Player) { return null; }
+
+            for (int i = 0; i < grids.Count; i++)
+            {
+                var g = grids[i];
+                if (!g.IsOnline) { continue; }
+                if (g.ControllerId != 0 &&
+                    Entity.FindEntityByID(g.ControllerId) is Item ctrlItem &&
+                    !ctrlItem.Removed &&
+                    ctrlItem.Submarine?.Info?.Type == SubmarineType.Player &&
+                    (ReferenceEquals(fabSub, ctrlItem.Submarine) || XenoEnergistics.Network.SubmarineBoundaryGuard.AreSubmarinesConnected(fabSub, ctrlItem.Submarine)))
+                {
+                    return g;
+                }
+            }
+
+            return null;
+        }
+
+        private static List<XeMachinePullRequest> BuildMissingFabricatorPullRequests(
+            FabricationRecipe recipe,
+            Inventory inputInv,
+            int cycles,
+            out int totalMissing)
+        {
+            totalMissing = 0;
+            var requests = new List<XeMachinePullRequest>(recipe.RequiredItems.Length);
+            var consumedItemIds = new HashSet<ushort>();
+
+            for (int i = 0; i < recipe.RequiredItems.Length; i++)
+            {
+                var req = recipe.RequiredItems[i];
+                var accepted = new List<Identifier>();
+                foreach (var p in req.ItemPrefabs)
+                {
+                    if (p != null && !p.Identifier.IsEmpty)
+                    {
+                        accepted.Add(p.Identifier);
+                    }
+                }
+                if (accepted.Count == 0 && !req.DefaultItem.IsEmpty)
+                {
+                    accepted.Add(req.DefaultItem);
+                }
+                if (accepted.Count == 0 || req.Amount <= 0) { continue; }
+
+                int needed = req.Amount * cycles;
+                int existingCount = 0;
+                bool checkCond = req.MinCondition > 0f || req.MaxCondition < 1f;
+                float minPct = Math.Clamp(req.MinCondition * 100f, 0f, 100f);
+                float maxPct = Math.Clamp(req.MaxCondition * 100f, 0f, 100f);
+
+                foreach (var it in inputInv.AllItems)
+                {
+                    if (it == null || it.Removed || consumedItemIds.Contains(it.ID)) { continue; }
+                    bool idMatch = false;
+                    for (int a = 0; a < accepted.Count; a++)
+                    {
+                        if (it.Prefab.Identifier == accepted[a])
+                        {
+                            idMatch = true;
+                            break;
+                        }
+                    }
+                    if (!idMatch) { continue; }
+
+                    if (checkCond)
+                    {
+                        float condPct = it.MaxCondition <= 0f ? 100f : it.ConditionPercentage;
+                        if (condPct + 0.05f < minPct || condPct - 0.05f > maxPct) { continue; }
+                    }
+
+                    consumedItemIds.Add(it.ID);
+                    existingCount++;
+                    if (existingCount >= needed) { break; }
+                }
+
+                int missing = Math.Max(0, needed - existingCount);
+                if (missing > 0)
+                {
+                    totalMissing += missing;
+                    requests.Add(new XeMachinePullRequest
+                    {
+                        AcceptedIdentifiers = accepted,
+                        Amount = missing,
+                        MinCondition = req.MinCondition,
+                        MaxCondition = req.MaxCondition,
+                        ExactQuality = null
+                    });
+                }
+            }
+
+            return requests;
+        }
+
+    }
+}

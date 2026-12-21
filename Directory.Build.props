@@ -1,0 +1,48 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <XeModVersion>0.2.3</XeModVersion>
+    <XeGameVersion>1.15.40.0</XeGameVersion>
+    <Version>$(XeModVersion)</Version>
+    <Company>XenoEnergistics</Company>
+    <BarotraumaDir Condition="'$(BarotraumaDir)' == '' and '$(BAROTRAUMA_DIR)' != ''">$(BAROTRAUMA_DIR)</BarotraumaDir>
+    <BarotraumaDir Condition="'$(BarotraumaDir)' == '' and Exists('$(MSBuildThisFileDirectory)..\..\BarotraumaCore.dll')">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..'))</BarotraumaDir>
+    <BarotraumaDir Condition="'$(BarotraumaDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Barotrauma</BarotraumaDir>
+    <!-- Silence third-party ICSharpCode.Decompiler / Roslyn vs .NET 8 System.Reflection.Metadata transitive version mismatch -->
+    <NoWarn>$(NoWarn);MSB3277</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(XeIncludeSharedBarotraumaRefs)' == 'true'">
+    <Reference Include="BarotraumaCore">
+      <HintPath>$(BarotraumaDir)\BarotraumaCore.dll</HintPath>
+      <Private>$(XeCopyBarotraumaRefs)</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(BarotraumaDir)\0Harmony.dll</HintPath>
+      <Private>$(XeCopyBarotraumaRefs)</Private>
+    </Reference>
+    <Reference Include="MonoGame.Framework.Windows.NetStandard">
+      <HintPath>$(BarotraumaDir)\MonoGame.Framework.Windows.NetStandard.dll</HintPath>
+      <Private>$(XeCopyBarotraumaRefs)</Private>
+    </Reference>
+    <Reference Include="XNATypes">
+      <HintPath>$(BarotraumaDir)\XNATypes.dll</HintPath>
+      <Private>$(XeCopyBarotraumaRefs)</Private>
+    </Reference>
+    <Reference Include="Farseer.NetStandard">
+      <HintPath>$(BarotraumaDir)\Farseer.NetStandard.dll</HintPath>
+      <Private>$(XeCopyBarotraumaRefs)</Private>
+    </Reference>
+    <Reference Include="Lidgren.NetStandard">
+      <HintPath>$(BarotraumaDir)\Lidgren.NetStandard.dll</HintPath>
+      <Private>$(XeCopyBarotraumaRefs)</Private>
+    </Reference>
+    <Reference Include="System.Collections.Immutable">
+      <HintPath>$(BarotraumaDir)\System.Collections.Immutable.dll</HintPath>
+      <Private>$(XeCopyBarotraumaRefs)</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

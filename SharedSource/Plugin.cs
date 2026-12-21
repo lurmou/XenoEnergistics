@@ -50,7 +50,7 @@ namespace XenoEnergistics
             XenoEnergistics.Net.ServerMessenger.Register(network, hooks);
 #endif
 #if CLIENT
-            InvokeClientMessenger("Initialize", network);
+            XenoEnergistics.Net.ClientMessenger.Initialize(network);
 #endif
 
             try
@@ -78,7 +78,7 @@ namespace XenoEnergistics
             XenoEnergistics.Net.ServerMessenger.Unregister();
 #endif
 #if CLIENT
-            InvokeClientMessenger("Dispose", null);
+            XenoEnergistics.Net.ClientMessenger.Dispose();
 #endif
             XeRuntime.Dispose();
             XeHarmonyPatches.Unpatch();
@@ -86,26 +86,5 @@ namespace XenoEnergistics
             XeDebugMode.Dispose();
             XeServices.Clear();
         }
-
-#if CLIENT
-        private static void InvokeClientMessenger(string methodName, IGameNetwork? network)
-        {
-            var type = typeof(Plugin).Assembly.GetType("XenoEnergistics.Net.ClientMessenger");
-            if (type == null) { return; }
-
-            if (network != null)
-            {
-                var reg = type.GetMethod(methodName, BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(IGameNetwork) }, null);
-                if (reg != null)
-                {
-                    reg.Invoke(null, new object[] { network });
-                    return;
-                }
-            }
-
-            var noArg = type.GetMethod(methodName, BindingFlags.Public | BindingFlags.Static, null, Type.EmptyTypes, null);
-            noArg?.Invoke(null, null);
-        }
-#endif
     }
 }

@@ -76,14 +76,27 @@ namespace XenoEnergistics.Storage
                 bool drawInventory = ReadBoolAttribute(child, "drawinventory", defaultValue: true);
                 bool removeOnDecon = ReadBoolAttribute(child, "removecontaineditemsondeconstruct", defaultValue: false);
                 bool showCondInIndicator = ReadBoolAttribute(child, "showconditionincontainedstateindicator", defaultValue: false);
+                bool hasSpawnWithId = HasNonEmptyAttribute(child, "spawnwithid");
 
-                if (drawInventory || (!removeOnDecon && !showCondInIndicator))
+                if (drawInventory || (!removeOnDecon && !showCondInIndicator && !hasSpawnWithId))
                 {
                     return false;
                 }
             }
 
             return sawContainer;
+        }
+
+        private static bool HasNonEmptyAttribute(XElement element, string name)
+        {
+            foreach (var attr in element.Attributes())
+            {
+                if (attr.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return !string.IsNullOrWhiteSpace(attr.Value);
+                }
+            }
+            return false;
         }
 
         public static bool IsHiddenSyntheticContainerPrefab(Identifier prefabId)
@@ -158,7 +171,7 @@ namespace XenoEnergistics.Storage
             }
 
             var baseInfo = InspectItemCore(item);
-            bool isIllicit = XeVaultSerializer.HasRestrictedOriginOrStealingFlags(item);
+            bool isIllicit = XeVaultSerializer.HasStolenDisplayBadge(item);
             return ApplyIllicitVariant(baseInfo, isIllicit);
         }
 
@@ -362,7 +375,11 @@ namespace XenoEnergistics.Storage
         /// Pure helper used by Vault XML deserialization (and unit tests) to reconstruct VariantKey and
         /// ammo telemetry from a captured <see cref="XeVaultSerializer"/> XML node without spawning entities.
         /// </summary>
-        public static XeItemVariantInfo InspectVaultXml(XElement? rootVaultNode, Identifier rootIdentifier)
+        public static XeItemVariantInfo InspectVaultXml(
+            XElement? rootVaultNode,
+            Identifier rootIdentifier,
+            string? currentLevelSeed = null,
+            bool isLoadedTeam1Outpost = false)
         {
             if (rootVaultNode == null)
             {
@@ -370,7 +387,7 @@ namespace XenoEnergistics.Storage
             }
 
             var baseInfo = InspectVaultXmlCore(rootVaultNode, rootIdentifier);
-            bool isIllicit = XeVaultSerializer.IsVaultNodeIllicit(rootVaultNode);
+            bool isIllicit = XeVaultSerializer.IsVaultNodeStolenDisplay(rootVaultNode, currentLevelSeed, isLoadedTeam1Outpost);
             return ApplyIllicitVariant(baseInfo, isIllicit);
         }
 

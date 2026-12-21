@@ -286,6 +286,12 @@ namespace XenoEnergistics.UI
                         XeCommandBus.RequestLocateItem(terminalId, entry.Key, displayName);
                     }
                 }
+                else if ((PlayerInput.IsCtrlDown() && shiftHeld && PlayerInput.SecondaryMouseButtonClicked()) ||
+                         (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.W)))
+                {
+                    Character.Controlled?.ClearInput(InputType.Deselect);
+                    viewModel.ToggleItemInTerminalWhitelist(terminalId, entry.Key.Identifier);
+                }
                 else if ((PlayerInput.IsCtrlDown() && PlayerInput.SecondaryMouseButtonClicked()) ||
                          (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.L)))
                 {
@@ -295,8 +301,19 @@ namespace XenoEnergistics.UI
                         XeCommandBus.RequestToggleAiLock(terminalId, entry.Key, Character.Controlled);
                     }
                 }
-                else if ((shiftHeld && PlayerInput.SecondaryMouseButtonClicked()) ||
-                         (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.P)))
+                else if (shiftHeld && PlayerInput.SecondaryMouseButtonClicked())
+                {
+                    Character.Controlled?.ClearInput(InputType.Deselect);
+                    if (entry.TotalCount > 0 && !ItemPrefab.Prefabs.ContainsKey(entry.Key.Identifier))
+                    {
+                        XeCommandBus.RequestPurgeMissingItem(terminalId, entry.Key, Character.Controlled);
+                    }
+                    else
+                    {
+                        viewModel.ToggleManualPin(entry.Key.Identifier);
+                    }
+                }
+                else if (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.P))
                 {
                     Character.Controlled?.ClearInput(InputType.Deselect);
                     viewModel.ToggleManualPin(entry.Key.Identifier);
@@ -396,6 +413,14 @@ namespace XenoEnergistics.UI
             var statusParts = new List<string>(4);
             var statusPlainParts = new List<string>(4);
             tooltipStatusColor = GUIStyle.Orange;
+            if (prefab == null && entry.TotalCount > 0)
+            {
+                string missingLabel = TextManager.Get("xe.ui.missingmod.tip")
+                    .Fallback("Missing mod item (Shift+RMB to purge)").Value;
+                statusParts.Add($"‖color:#ff8250‖{missingLabel}‖color:end‖");
+                statusPlainParts.Add(missingLabel);
+                tooltipStatusColor = new Color(255, 130, 80, 255);
+            }
             if (parsedVariant.IsIllicit)
             {
                 string illicitLabel = TextManager.Get("xe.ui.variant.illicit").Fallback("Restricted / Stolen").Value;
@@ -977,6 +1002,14 @@ namespace XenoEnergistics.UI
                 Vector2 center = new Vector2(cellRect.Center.X, cellRect.Center.Y - 2f);
                 icon.Draw(spriteBatch, center, iconColor, icon.Origin, rotate: 0f, scale: scale);
             }
+            else if (prefab == null)
+            {
+                var qFont = GUIStyle.LargeFont ?? GUIStyle.SubHeadingFont ?? GUIStyle.Font;
+                Vector2 qSize = qFont.MeasureString("?");
+                Vector2 qPos = new Vector2(cellRect.Center.X - qSize.X * 0.5f, cellRect.Center.Y - qSize.Y * 0.5f - 2f);
+                qFont.DrawString(spriteBatch, "?", qPos + new Vector2(1f, 1f), Color.Black * 0.85f);
+                qFont.DrawString(spriteBatch, "?", qPos, new Color(255, 150, 90, 240));
+            }
 
             bool manuallyPinned = viewModel.IsManuallyPinned(entry.Key.Identifier);
             if (item.IsCraftable && entry.TotalCount > 0)
@@ -1088,6 +1121,14 @@ namespace XenoEnergistics.UI
                 float scale = Math.Min((float)iconBox / icon.size.X, (float)iconBox / icon.size.Y);
                 Vector2 iconCenter = new Vector2(rowRect.X + 6 + iconBox * 0.5f, rowRect.Center.Y);
                 icon.Draw(spriteBatch, iconCenter, iconColor, icon.Origin, rotate: 0f, scale: scale);
+            }
+            else if (prefab == null)
+            {
+                var qFont = GUIStyle.SubHeadingFont ?? GUIStyle.Font;
+                Vector2 qSize = qFont.MeasureString("?");
+                Vector2 qPos = new Vector2(rowRect.X + 6 + iconBox * 0.5f - qSize.X * 0.5f, rowRect.Center.Y - qSize.Y * 0.5f);
+                qFont.DrawString(spriteBatch, "?", qPos + new Vector2(1f, 1f), Color.Black * 0.85f);
+                qFont.DrawString(spriteBatch, "?", qPos, new Color(255, 150, 90, 240));
             }
 
             string displayName = viewModel.GetLocalizedName(entry.Key.Identifier, prefab);

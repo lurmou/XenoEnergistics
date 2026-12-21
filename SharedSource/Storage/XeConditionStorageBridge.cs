@@ -46,20 +46,51 @@ namespace XenoEnergistics.Storage
 
     /// <summary>
     /// Zero-dependency reflection bridge for external Item IO Framework (&lt;ConditionStorage /&gt;) containers.
-    /// Keeps IO box entities intact in-place while allowing XE networks to read, deposit into, and extract/craft from them.
+    /// Supports both single-slot IO boxes and multi-slot IO steel cabinets (multiple ConditionStorage components
+    /// on one Item), with case-insensitive property/field accessors cached per component Type.
     /// </summary>
     public static class XeConditionStorageBridge
     {
+        private readonly struct MemberSlot
+        {
+            private readonly PropertyInfo? _prop;
+            private readonly FieldInfo? _field;
+
+            public MemberSlot(PropertyInfo? prop, FieldInfo? field)
+            {
+                _prop = prop;
+                _field = field;
+            }
+
+            public bool Exists => _prop != null || _field != null;
+            public bool CanRead => _prop != null ? _prop.CanRead : _field != null;
+            public bool CanWrite => _prop != null ? _prop.CanWrite : (_field != null && !_field.IsInitOnly);
+
+            public object? GetValue(object target)
+            {
+                if (_prop != null) { return _prop.GetValue(target); }
+                if (_field != null) { return _field.GetValue(target); }
+                return null;
+            }
+
+            public void SetValue(object target, object? value)
+            {
+                if (_prop != null) { _prop.SetValue(target, value); }
+                else if (_field != null) { _field.SetValue(target, value); }
+            }
+        }
+
         private sealed class MemberAccessors
         {
-            public readonly PropertyInfo? SlotIndexProp;
-            public readonly PropertyInfo? MaxItemCountProp;
-            public readonly PropertyInfo? CurrentItemCountProp;
-            public readonly PropertyInfo? ItemIdentifierProp;
-            public readonly PropertyInfo? QualityStackedProp;
-            public readonly PropertyInfo? ConditionStackedProp;
-            public readonly FieldInfo? ItemTypeField;
-            public readonly FieldInfo? FlagRemoveNoSpawnField;
+            public readonly MemberSlot SlotIndex;
+            public readonly MemberSlot MaxItemCount;
+            public readonly MemberSlot CurrentItemCount;
+            public readonly MemberSlot ItemIdentifier;
+            public readonly MemberSlot QualityStacked;
+            public readonly MemberSlot ConditionStacked;
+            public readonly MemberSlot ItemType;
+            public readonly MemberSlot FlagRemoveNoSpawn;
+            public readonly MethodInfo? SyncItemCountMethod;
 #if SERVER
             public readonly MethodInfo? CreateServerEventMethod;
 #endif
@@ -67,15 +98,20 @@ namespace XenoEnergistics.Storage
 
             public MemberAccessors(Type type)
             {
-                const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
-                SlotIndexProp = type.GetProperty("slotIndex", flags);
-                MaxItemCountProp = type.GetProperty("maxItemCount", flags);
-                CurrentItemCountProp = type.GetProperty("currentItemCount", flags);
-                ItemIdentifierProp = type.GetProperty("ItemIdentifier", flags);
-                QualityStackedProp = type.GetProperty("QualityStacked", flags);
-                ConditionStackedProp = type.GetProperty("ConditionStacked", flags);
-                ItemTypeField = type.GetField("itemType", flags);
-                FlagRemoveNoSpawnField = type.GetField("flag_remove_no_spawn", flags);
+                SlotIndex = FindMember(type, "slotIndex");
+                MaxItemCount = FindMember(type, "maxItemCount");
+                CurrentItemCount = FindMember(type, "currentItemCount");
+                ItemIdentifier = FindMember(type, "ItemIdentifier");
+                QualityStacked = FindMember(type, "QualityStacked");
+                ConditionStacked = FindMember(type, "ConditionStacked");
+                ItemType = FindMember(type, "itemType");
+                FlagRemoveNoSpawn = FindMember(type, "flag_remove_no_spawn");
+                SyncItemCountMethod = type.GetMethod(
+                    "SyncItemCount",
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.IgnoreCase,
+                    null,
+                    Type.EmptyTypes,
+                    null);
 #if SERVER
                 if (typeof(ItemComponent).IsAssignableFrom(type) &&
                     typeof(Barotrauma.Networking.IServerSerializable).IsAssignableFrom(type))
@@ -90,15 +126,28 @@ namespace XenoEnergistics.Storage
                 }
 #endif
                 HasRequiredMembers =
-                    SlotIndexProp != null &&
-                    MaxItemCountProp != null &&
-                    CurrentItemCountProp != null &&
-                    CurrentItemCountProp.CanRead &&
-                    CurrentItemCountProp.CanWrite;
+                    SlotIndex.CanRead &&
+                    MaxItemCount.CanRead &&
+                    CurrentItemCount.CanRead &&
+                    CurrentItemCount.CanWrite;
+            }
+
+            private static MemberSlot FindMember(Type type, string name)
+            {
+                const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.IgnoreCase;
+                for (Type? cur = type; cur != null && cur != typeof(object); cur = cur.BaseType)
+                {
+                    var prop = cur.GetProperty(name, flags | BindingFlags.DeclaredOnly);
+                    if (prop != null) { return new MemberSlot(prop, null); }
+                    var field = cur.GetField(name, flags | BindingFlags.DeclaredOnly);
+                    if (field != null) { return new MemberSlot(null, field); }
+                }
+                return default;
             }
         }
 
-        private static readonly Identifier ConditionStorageCompName = new("ConditionStorage");
+        private const string ConditionStorageName = "ConditionStorage";
+        private static readonly Identifier ConditionStorageCompName = new(ConditionStorageName);
         private static readonly Dictionary<Type, MemberAccessors> AccessorCache = new();
         private static readonly object CacheLock = new();
 
@@ -113,6 +162,41 @@ namespace XenoEnergistics.Storage
                 }
                 return acc;
             }
+        }
+
+        public static bool IsConditionStorageComponent(ItemComponent? comp)
+        {
+            if (comp == null) { return false; }
+            for (Type? cur = comp.GetType(); cur != null && cur != typeof(ItemComponent) && cur != typeof(object); cur = cur.BaseType)
+            {
+                if (string.Equals(cur.Name, ConditionStorageName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public static bool HasAnyConditionStorageComponent(Item? item)
+        {
+            if (item == null || item.Removed)
+            {
+                return false;
+            }
+
+            var comps = item.Components;
+            if (comps != null)
+            {
+                for (int i = 0; i < comps.Count; i++)
+                {
+                    if (IsConditionStorageComponent(comps[i]))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return item.GetComponentByName(ConditionStorageCompName) != null;
         }
 
         public static ItemComponent? FindConditionStorageComponent(Item? item)
@@ -133,7 +217,7 @@ namespace XenoEnergistics.Storage
                 for (int i = 0; i < comps.Count; i++)
                 {
                     var comp = comps[i];
-                    if (comp != null && string.Equals(comp.GetType().Name, ConditionStorageCompName.Value, StringComparison.Ordinal))
+                    if (IsConditionStorageComponent(comp))
                     {
                         return comp;
                     }
@@ -141,6 +225,33 @@ namespace XenoEnergistics.Storage
             }
 
             return null;
+        }
+
+        public static void FindConditionStorageComponents(Item? item, List<ItemComponent> outComponents)
+        {
+            outComponents.Clear();
+            if (item == null || item.Removed)
+            {
+                return;
+            }
+
+            var comps = item.Components;
+            if (comps != null)
+            {
+                for (int i = 0; i < comps.Count; i++)
+                {
+                    var comp = comps[i];
+                    if (IsConditionStorageComponent(comp))
+                    {
+                        outComponents.Add(comp);
+                    }
+                }
+            }
+
+            if (outComponents.Count == 0 && item.GetComponentByName(ConditionStorageCompName) is { } direct)
+            {
+                outComponents.Add(direct);
+            }
         }
 
         public static bool TryReadComponentState(
@@ -172,35 +283,80 @@ namespace XenoEnergistics.Storage
 
             try
             {
-                slotIndex = Convert.ToInt32(acc.SlotIndexProp!.GetValue(comp));
-                maxItemCount = Math.Max(0, Convert.ToInt32(acc.MaxItemCountProp!.GetValue(comp)));
-                currentItemCount = Math.Max(0, Convert.ToInt32(acc.CurrentItemCountProp!.GetValue(comp)));
+                slotIndex = Convert.ToInt32(acc.SlotIndex.GetValue(comp));
+                maxItemCount = Math.Max(0, Convert.ToInt32(acc.MaxItemCount.GetValue(comp)));
+                currentItemCount = Math.Max(0, Convert.ToInt32(acc.CurrentItemCount.GetValue(comp)));
 
-                if (acc.ItemIdentifierProp?.GetValue(comp) is Identifier idVal)
+                if (acc.ItemIdentifier.CanRead)
                 {
-                    itemIdentifier = idVal;
-                }
-                else if (acc.ItemIdentifierProp?.GetValue(comp) is string strId && !string.IsNullOrWhiteSpace(strId))
-                {
-                    itemIdentifier = new Identifier(strId);
-                }
-                else if (acc.ItemTypeField?.GetValue(comp) is ItemPrefab prefabVal)
-                {
-                    itemIdentifier = prefabVal.Identifier;
-                }
-
-                if (acc.QualityStackedProp != null)
-                {
-                    quality = Math.Max(0, Convert.ToInt32(acc.QualityStackedProp.GetValue(comp)));
+                    object? rawId = acc.ItemIdentifier.GetValue(comp);
+                    if (rawId is Identifier idVal && !idVal.IsEmpty)
+                    {
+                        itemIdentifier = idVal;
+                    }
+                    else if (rawId is string strId && !string.IsNullOrWhiteSpace(strId))
+                    {
+                        itemIdentifier = new Identifier(strId);
+                    }
                 }
 
-                if (acc.ConditionStackedProp != null &&
-                    acc.ConditionStackedProp.GetValue(comp) is float condFloat)
+                if (itemIdentifier.IsEmpty && acc.ItemType.CanRead)
+                {
+                    object? rawType = acc.ItemType.GetValue(comp);
+                    if (rawType is ItemPrefab prefabVal)
+                    {
+                        itemIdentifier = prefabVal.Identifier;
+                    }
+                    else if (rawType is Identifier typeIdVal && !typeIdVal.IsEmpty)
+                    {
+                        itemIdentifier = typeIdVal;
+                    }
+                    else if (rawType is string typeStr && !string.IsNullOrWhiteSpace(typeStr))
+                    {
+                        itemIdentifier = new Identifier(typeStr);
+                    }
+                }
+
+                if (acc.QualityStacked.CanRead)
+                {
+                    object? rawQual = acc.QualityStacked.GetValue(comp);
+                    if (rawQual != null)
+                    {
+                        quality = Math.Max(0, Convert.ToInt32(rawQual));
+                    }
+                }
+
+                if (acc.ConditionStacked.CanRead &&
+                    acc.ConditionStacked.GetValue(comp) is float condFloat)
                 {
                     conditionStacked = condFloat;
                 }
 
                 return maxItemCount > 0;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static bool TryInvokeSyncItemCount(object? comp)
+        {
+            if (comp == null)
+            {
+                return false;
+            }
+
+            var acc = GetAccessors(comp.GetType());
+            if (acc.SyncItemCountMethod == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                acc.SyncItemCountMethod.Invoke(comp, null);
+                return true;
             }
             catch
             {
@@ -223,23 +379,26 @@ namespace XenoEnergistics.Storage
 
             try
             {
-                int maxCount = Math.Max(0, Convert.ToInt32(acc.MaxItemCountProp!.GetValue(comp)));
+                int maxCount = Math.Max(0, Convert.ToInt32(acc.MaxItemCount.GetValue(comp)));
                 int clamped = Math.Clamp(newCount, 0, maxCount);
-                acc.CurrentItemCountProp!.SetValue(comp, clamped);
+                acc.CurrentItemCount.SetValue(comp, clamped);
 #if SERVER
-                if (GameMain.NetworkMember is { IsServer: true } &&
-                    acc.CreateServerEventMethod != null &&
-                    comp is ItemComponent ic &&
-                    ic.Item != null &&
-                    !ic.Item.Removed)
+                if (GameMain.NetworkMember is { IsServer: true })
                 {
-                    try
+                    if (!TryInvokeSyncItemCount(comp) &&
+                        acc.CreateServerEventMethod != null &&
+                        comp is ItemComponent ic &&
+                        ic.Item != null &&
+                        !ic.Item.Removed)
                     {
-                        acc.CreateServerEventMethod.Invoke(ic.Item, new object[] { ic });
-                    }
-                    catch
-                    {
-                        // Best-effort MP sync if third-party ConditionStorage handles networking separately
+                        try
+                        {
+                            acc.CreateServerEventMethod.Invoke(ic.Item, new object[] { ic });
+                        }
+                        catch
+                        {
+                            // Best-effort MP sync if third-party ConditionStorage handles networking separately
+                        }
                     }
                 }
 #endif
@@ -251,11 +410,70 @@ namespace XenoEnergistics.Storage
             }
         }
 
-        public static bool TryInspect(Item? ioItem, out XeConditionStorageInfo info)
+        private static ItemInventory? ResolveTargetInventoryForSlot(Item ioItem, int slotIndex)
+        {
+            if (slotIndex < 0)
+            {
+                return null;
+            }
+
+            if (ioItem.OwnInventory is { } primary && slotIndex < primary.Capacity)
+            {
+                return primary;
+            }
+
+            foreach (var ic in ioItem.GetComponents<ItemContainer>())
+            {
+                if (ic?.Inventory is { } inv && slotIndex < inv.Capacity)
+                {
+                    return inv;
+                }
+            }
+
+            return null;
+        }
+
+        private static Item? FindFirstPhysicalItemAtSlot(Item ioItem, int slotIndex)
+        {
+            if (slotIndex < 0)
+            {
+                return null;
+            }
+
+            if (ioItem.OwnInventory is { } primary && slotIndex < primary.Capacity)
+            {
+                foreach (var slotItem in primary.GetItemsAt(slotIndex))
+                {
+                    if (slotItem != null && !slotItem.Removed)
+                    {
+                        return slotItem;
+                    }
+                }
+            }
+
+            foreach (var ic in ioItem.GetComponents<ItemContainer>())
+            {
+                var inv = ic?.Inventory;
+                if (inv == null || ReferenceEquals(inv, ioItem.OwnInventory) || slotIndex >= inv.Capacity)
+                {
+                    continue;
+                }
+                foreach (var slotItem in inv.GetItemsAt(slotIndex))
+                {
+                    if (slotItem != null && !slotItem.Removed)
+                    {
+                        return slotItem;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        public static bool TryInspectComponent(Item? ioItem, ItemComponent? comp, out XeConditionStorageInfo info)
         {
             info = default;
-            var comp = FindConditionStorageComponent(ioItem);
-            if (ioItem == null || comp == null)
+            if (ioItem == null || ioItem.Removed || comp == null)
             {
                 return false;
             }
@@ -279,19 +497,11 @@ namespace XenoEnergistics.Storage
             }
 
             // Fallback: when itemType hasn't been persisted until first overflow, infer from physical slot item.
-            if (prefab == null &&
-                ioItem.OwnInventory is { } ownInv &&
-                slotIndex >= 0 &&
-                slotIndex < ownInv.Capacity)
+            if (prefab == null && FindFirstPhysicalItemAtSlot(ioItem, slotIndex) is { } slotItem)
             {
-                foreach (var slotItem in ownInv.GetItemsAt(slotIndex))
-                {
-                    if (slotItem == null || slotItem.Removed) { continue; }
-                    prefab = slotItem.Prefab;
-                    quality = slotItem.Quality;
-                    condStacked = slotItem.Condition;
-                    break;
-                }
+                prefab = slotItem.Prefab;
+                quality = slotItem.Quality;
+                condStacked = slotItem.Condition;
             }
 
             float condPct = 100f;
@@ -321,6 +531,42 @@ namespace XenoEnergistics.Storage
                 condPct,
                 condRaw);
             return info.IsValid;
+        }
+
+        public static bool TryInspect(Item? ioItem, out XeConditionStorageInfo info)
+        {
+            var comp = FindConditionStorageComponent(ioItem);
+            return TryInspectComponent(ioItem, comp, out info);
+        }
+
+        public static void TryInspectAll(Item? ioItem, List<XeConditionStorageInfo> outInfos)
+        {
+            outInfos.Clear();
+            if (ioItem == null || ioItem.Removed)
+            {
+                return;
+            }
+
+            var comps = ioItem.Components;
+            if (comps != null)
+            {
+                for (int i = 0; i < comps.Count; i++)
+                {
+                    var comp = comps[i];
+                    if (IsConditionStorageComponent(comp) &&
+                        TryInspectComponent(ioItem, comp, out var info))
+                    {
+                        outInfos.Add(info);
+                    }
+                }
+            }
+
+            if (outInfos.Count == 0 &&
+                ioItem.GetComponentByName(ConditionStorageCompName) is { } direct &&
+                TryInspectComponent(ioItem, direct, out var fallbackInfo))
+            {
+                outInfos.Add(fallbackInfo);
+            }
         }
 
         public static bool CanAcceptDeposit(in XeConditionStorageInfo info, Item? incomingItem)
@@ -376,9 +622,7 @@ namespace XenoEnergistics.Storage
             }
 
             // 1. Prefer putting directly into slotIndex so Item IO Framework's PutItemPatch handles preserve-count & MP sync natively.
-            if (info.IoItem.OwnInventory is { } ioInv &&
-                info.SlotIndex >= 0 &&
-                info.SlotIndex < ioInv.Capacity)
+            if (ResolveTargetInventoryForSlot(info.IoItem, info.SlotIndex) is { } ioInv)
             {
                 if (ioInv.TryPutItem(incomingItem, info.SlotIndex, allowSwapping: false, allowCombine: true, user: null, createNetworkEvent: true))
                 {

@@ -139,7 +139,8 @@ namespace Barotrauma.Items.Components
         public static bool IsVanillaFabricator(Item? item)
         {
             if (item == null || item.Removed) { return false; }
-            return item.GetComponent<Fabricator>() != null;
+            var fab = item.GetComponent<Fabricator>();
+            return fab != null && fab.InputContainer?.Inventory is { Capacity: > 0 };
         }
 
         public static bool IsVanillaDeconstructor(Item? item)

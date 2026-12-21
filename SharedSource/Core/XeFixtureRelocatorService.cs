@@ -275,6 +275,10 @@ namespace XenoEnergistics.Core
             {
                 return false;
             }
+            if (XenoEnergistics.Compat.XeExternalStorageRegistry.IsExternalStorageItem(target))
+            {
+                return false;
+            }
 
             if (target.GetComponent<Reactor>() != null ||
                 target.GetComponent<Engine>() != null ||

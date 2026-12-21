@@ -83,6 +83,7 @@ namespace XenoEnergistics.UI
 
         public string SearchQuery { get; set; } = string.Empty;
         public MapEntityCategory? CategoryFilter { get; set; }
+        public bool WhitelistOnlyFilter { get; set; }
         public TerminalStatusFilter StatusFilter { get; set; } = TerminalStatusFilter.All;
         public TerminalContentFilter ContentFilter { get; set; } = TerminalContentFilter.StoredOnly;
         public TerminalSortMode SortMode { get; set; } = TerminalSortMode.CountDesc;
@@ -109,11 +110,79 @@ namespace XenoEnergistics.UI
                 Header = default;
                 FeedbackText = string.Empty;
                 FeedbackExpiresAt = 0;
+                ApplyTerminalOpenPreset(terminalId);
                 Version++;
                 HeaderVersion++;
                 AutomationHudVersion++;
                 FeedbackVersion++;
             }
+        }
+
+        public void ApplyTerminalOpenPreset(ushort terminalId)
+        {
+            if (Entity.FindEntityByID(terminalId) is not Item item ||
+                item.Removed ||
+                item.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>() is not { } term)
+            {
+                return;
+            }
+
+            if (term.IsAccessPanel)
+            {
+                ActiveTab = TerminalTab.Storage;
+            }
+
+            string preset = Barotrauma.Items.Components.XeTerminalComponent.NormalizeDefaultOpenFilter(term.DefaultOpenFilter);
+            if (string.IsNullOrEmpty(preset))
+            {
+                return;
+            }
+
+            if (string.Equals(preset, "all", StringComparison.OrdinalIgnoreCase))
+            {
+                CategoryFilter = null;
+                WhitelistOnlyFilter = false;
+            }
+            else if (string.Equals(preset, "whitelist", StringComparison.OrdinalIgnoreCase))
+            {
+                CategoryFilter = null;
+                WhitelistOnlyFilter = true;
+            }
+            else if (Enum.TryParse<MapEntityCategory>(preset, ignoreCase: true, out var cat))
+            {
+                CategoryFilter = cat;
+                WhitelistOnlyFilter = false;
+            }
+        }
+
+        public HashSet<Identifier> GetActiveTerminalPinnedIds()
+        {
+            if (ActiveTerminalId != 0 &&
+                Entity.FindEntityByID(ActiveTerminalId) is Item item &&
+                !item.Removed &&
+                item.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>() is { } term)
+            {
+                return Barotrauma.Items.Components.XeTerminalComponent.ParsePinnedFilterIds(term.PinnedFilterIds);
+            }
+            return new HashSet<Identifier>();
+        }
+
+        public bool ToggleItemInTerminalWhitelist(ushort terminalId, Identifier itemId)
+        {
+            if (terminalId == 0 || itemId.IsEmpty) { return false; }
+            if (Entity.FindEntityByID(terminalId) is not Item item ||
+                item.Removed ||
+                item.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>() is not { } term)
+            {
+                return false;
+            }
+            string updated = Barotrauma.Items.Components.XeTerminalComponent.TogglePinnedFilterId(term.PinnedFilterIds, itemId, out bool added);
+            term.PinnedFilterIds = updated;
+            XeCommandBus.RequestUpdateTerminalPreset(terminalId, term.DefaultOpenFilter, updated);
+            string msgKey = added ? "xe.msg.whitelistadded" : "xe.msg.whitelistremoved";
+            SetFeedback(terminalId, XeCommandResult.Ok(1, msgKey));
+            Version++;
+            return added;
         }
 
         public void ClearActiveTerminal(ushort terminalId)
@@ -673,6 +742,15 @@ namespace XenoEnergistics.UI
 
                         ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out ItemPrefab? prefab);
 
+                        if (WhitelistOnlyFilter)
+                        {
+                            var wl = GetActiveTerminalPinnedIds();
+                            if (!wl.Contains(entry.Key.Identifier))
+                            {
+                                continue;
+                            }
+                        }
+
                         if (CategoryFilter.HasValue && (prefab == null || !prefab.Category.HasFlag(CategoryFilter.Value)))
                         {
                             continue;
@@ -732,6 +810,14 @@ namespace XenoEnergistics.UI
                     if (CategoryFilter.HasValue && !prefab.Category.HasFlag(CategoryFilter.Value))
                     {
                         continue;
+                    }
+                    if (WhitelistOnlyFilter)
+                    {
+                        var wl = GetActiveTerminalPinnedIds();
+                        if (!wl.Contains(craftId))
+                        {
+                            continue;
+                        }
                     }
                     if (query.Length > 0)
                     {
@@ -863,6 +949,7 @@ namespace XenoEnergistics.UI
             ActiveJobCount = 0;
             SearchQuery = string.Empty;
             CategoryFilter = null;
+            WhitelistOnlyFilter = false;
             StatusFilter = TerminalStatusFilter.All;
             ContentFilter = TerminalContentFilter.StoredOnly;
             SortMode = TerminalSortMode.CountDesc;

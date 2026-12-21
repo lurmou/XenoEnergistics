@@ -196,6 +196,22 @@ namespace XenoEnergistics.Network
                 : Array.Empty<ushort>();
         }
 
+        public bool HasContainerLink(ushort containerItemId)
+        {
+            return _containerToBuses.TryGetValue(containerItemId, out var list) && list.Count > 0;
+        }
+
+        public bool TryGetPrimaryBusForContainer(ushort containerItemId, out ushort busId)
+        {
+            if (_containerToBuses.TryGetValue(containerItemId, out var list) && list.Count > 0)
+            {
+                busId = list[0];
+                return true;
+            }
+            busId = 0;
+            return false;
+        }
+
         public IReadOnlyList<(ushort BusId, ushort ContainerItemId)> GetAllLinks()
         {
             if (_busToContainers.Count == 0) { return Array.Empty<(ushort, ushort)>(); }

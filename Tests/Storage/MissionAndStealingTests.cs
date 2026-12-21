@@ -176,6 +176,22 @@ namespace XenoEnergistics.Tests.Storage
             Assert.True(XeVaultSerializer.ShouldRestoreOutpostRoundFlags("outpost_seed_abc", "outpost_seed_abc"));
             Assert.False(XeVaultSerializer.ShouldRestoreOutpostRoundFlags("outpost_seed_abc", "next_biome_seed_xyz"));
             Assert.True(XeVaultSerializer.ShouldRestoreOutpostRoundFlags(null, "next_biome_seed_xyz"));
+
+            // Standalone StolenDuringRound on a normal owned item (vanilla HumanAIController.ItemTaken sets this
+            // on every player-picked item) must NEVER classify the item as illicit or paint a stolen badge.
+            var normalTouchedNode = new XElement("V",
+                new XElement("Item", new XAttribute("identifier", "fuelrod")));
+            XeVaultSerializer.CaptureOriginAndStealingAttributes(
+                normalTouchedNode,
+                allowStealing: true,
+                spawnedInNonPlayerOutpostOrSubmarine: false,
+                stolenDuringRound: true,
+                allowSellingIfSpawnedInCurrentOutpost: false,
+                originalLocationSeed: null);
+            Assert.False(XeVaultSerializer.IsVaultNodeIllicit(normalTouchedNode));
+            Assert.False(XeVaultSerializer.IsVaultNodeStolenDisplay(normalTouchedNode, "outpost_seed_abc", isLoadedTeam1Outpost: false));
+            Assert.Equal(string.Empty, XeItemVariantHelper.InspectVaultXml(normalTouchedNode, "fuelrod".ToIdentifier(), "outpost_seed_abc").VariantKey);
+            Assert.True(XeVaultSerializer.CanAutoMigrateVaultNodeToL1(normalTouchedNode, "fuelrod".ToIdentifier(), "outpost_seed_abc"));
         }
 
         private static string CompressXml(XElement element)

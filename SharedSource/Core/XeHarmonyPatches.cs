@@ -31,6 +31,11 @@ namespace XenoEnergistics.Core
         private static object? _quickUsePutToContainer;
 #endif
 
+        private static bool TryPatch(Harmony h, MethodBase? original, HarmonyMethod? prefix = null, HarmonyMethod? postfix = null)
+        {
+            return XeHarmonyPatchRunner.TryPatch(h, original, prefix: prefix, postfix: postfix);
+        }
+
         public static void Apply(IHarmonyProvider provider)
         {
             if (patched) { return; }
@@ -43,10 +48,7 @@ namespace XenoEnergistics.Core
                 nameof(Wire.Connect),
                 new[] { typeof(Connection), typeof(int), typeof(bool), typeof(bool) });
             var wireConnectPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnWireConnectedPostfix));
-            if (wireConnect != null)
-            {
-                harmony.Patch(wireConnect, postfix: wireConnectPostfix);
-            }
+            TryPatch(harmony, wireConnect, postfix: wireConnectPostfix);
 
             var wireRemoveByItem = AccessTools.Method(
                 typeof(Wire),
@@ -58,153 +60,114 @@ namespace XenoEnergistics.Core
                 new[] { typeof(Connection) });
             var wireRemoveByItemPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnWireRemovedByItemPostfix));
             var wireRemoveByConnPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnWireRemovedByConnPostfix));
-            if (wireRemoveByItem != null)
-            {
-                harmony.Patch(wireRemoveByItem, postfix: wireRemoveByItemPostfix);
-            }
-            if (wireRemoveByConn != null)
-            {
-                harmony.Patch(wireRemoveByConn, postfix: wireRemoveByConnPostfix);
-            }
+            TryPatch(harmony, wireRemoveByItem, postfix: wireRemoveByItemPostfix);
+            TryPatch(harmony, wireRemoveByConn, postfix: wireRemoveByConnPostfix);
 
             var itemRemove = AccessTools.Method(typeof(Item), nameof(Item.Remove), Type.EmptyTypes);
             var itemRemovePostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnItemRemovedPostfix));
-            if (itemRemove != null)
-            {
-                harmony.Patch(itemRemove, postfix: itemRemovePostfix);
-            }
+            TryPatch(harmony, itemRemove, postfix: itemRemovePostfix);
 
             var aiHandlePotentialItems = AccessTools.Method(typeof(AIObjectiveGetItem), "HandlePotentialItems", new[] { typeof(float) });
             var aiHandlePotentialItemsPrefix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnAiGetItemHandlePotentialItemsPrefix));
-            if (aiHandlePotentialItems != null)
-            {
-                harmony.Patch(aiHandlePotentialItems, prefix: aiHandlePotentialItemsPrefix);
-            }
+            TryPatch(harmony, aiHandlePotentialItems, prefix: aiHandlePotentialItemsPrefix);
 
             var poweredUpdatePower = AccessTools.Method(typeof(Powered), nameof(Powered.UpdatePower), new[] { typeof(float) });
             var poweredUpdatePowerPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnPoweredUpdatePowerPostfix));
-            if (poweredUpdatePower != null)
-            {
-                harmony.Patch(poweredUpdatePower, postfix: poweredUpdatePowerPostfix);
-            }
+            TryPatch(harmony, poweredUpdatePower, postfix: poweredUpdatePowerPostfix);
 
             var validPowerConn = AccessTools.Method(typeof(Powered), nameof(Powered.ValidPowerConnection), new[] { typeof(Connection), typeof(Connection) });
             var validPowerConnPrefix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnValidPowerConnectionPrefix));
-            if (validPowerConn != null)
-            {
-                harmony.Patch(validPowerConn, prefix: validPowerConnPrefix);
-            }
+            TryPatch(harmony, validPowerConn, prefix: validPowerConnPrefix);
 
             var updateGrids = AccessTools.Method(typeof(Powered), nameof(Powered.UpdateGrids), new[] { typeof(bool) });
             var updateGridsPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnPoweredUpdateGridsPostfix));
-            if (updateGrids != null)
-            {
-                harmony.Patch(updateGrids, postfix: updateGridsPostfix);
-            }
+            TryPatch(harmony, updateGrids, postfix: updateGridsPostfix);
 
             var getAttachPos = AccessTools.Method(typeof(Holdable), "GetAttachPosition", new[] { typeof(Character), typeof(bool) });
             var getAttachPosPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnHoldableGetAttachPositionPostfix));
             if (getAttachPos != null)
             {
-                _holdableGetAttachPosDelegate = (Func<Holdable, Character, bool, Vector2>)Delegate.CreateDelegate(
-                    typeof(Func<Holdable, Character, bool, Vector2>),
-                    getAttachPos);
-                harmony.Patch(getAttachPos, postfix: getAttachPosPostfix);
+                try
+                {
+                    _holdableGetAttachPosDelegate = (Func<Holdable, Character, bool, Vector2>)Delegate.CreateDelegate(
+                        typeof(Func<Holdable, Character, bool, Vector2>),
+                        getAttachPos);
+                }
+                catch
+                {
+                    _holdableGetAttachPosDelegate = null;
+                }
+                TryPatch(harmony, getAttachPos, postfix: getAttachPosPostfix);
             }
 
             var canBeAttached = typeof(Holdable).GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
                 .FirstOrDefault(m => m.Name == "CanBeAttached" && m.GetParameters().Length == 3);
             var canBeAttachedPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnHoldableCanBeAttachedPostfix));
-            if (canBeAttached != null)
-            {
-                harmony.Patch(canBeAttached, postfix: canBeAttachedPostfix);
-            }
+            TryPatch(harmony, canBeAttached, postfix: canBeAttachedPostfix);
 
             var mineralMissionType = AccessTools.TypeByName("Barotrauma.MineralMission");
             if (mineralMissionType != null)
             {
                 var mineralEnough = AccessTools.Method(mineralMissionType, "EnoughHaveBeenCollected", Type.EmptyTypes);
-                if (mineralEnough != null)
-                {
-                    harmony.Patch(
-                        mineralEnough,
-                        postfix: new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnMineralEnoughCollectedPostfix)));
-                }
+                TryPatch(
+                    harmony,
+                    mineralEnough,
+                    postfix: new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnMineralEnoughCollectedPostfix)));
 
                 var mineralAnyUncollected = AccessTools.Method(mineralMissionType, "AnyAreUncollected", new[] { typeof(System.Collections.Generic.IEnumerable<Item>) });
-                if (mineralAnyUncollected != null)
-                {
-                    harmony.Patch(
-                        mineralAnyUncollected,
-                        postfix: new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnMineralAnyUncollectedPostfix)));
-                }
+                TryPatch(
+                    harmony,
+                    mineralAnyUncollected,
+                    postfix: new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnMineralAnyUncollectedPostfix)));
 
                 var mineralEndSpecific = AccessTools.Method(mineralMissionType, "EndMissionSpecific", new[] { typeof(bool) });
-                if (mineralEndSpecific != null)
-                {
-                    harmony.Patch(
-                        mineralEndSpecific,
-                        prefix: new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnMineralEndSpecificPrefix)),
-                        postfix: new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnMineralEndSpecificPostfix)));
-                }
+                TryPatch(
+                    harmony,
+                    mineralEndSpecific,
+                    prefix: new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnMineralEndSpecificPrefix)),
+                    postfix: new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnMineralEndSpecificPostfix)));
             }
 
 #if CLIENT
             var updateDragging = AccessTools.Method(typeof(Inventory), nameof(Inventory.UpdateDragging), Type.EmptyTypes);
             var updateDraggingPrefix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnUpdateDraggingPrefix));
-            if (updateDragging != null)
-            {
-                harmony.Patch(updateDragging, prefix: updateDraggingPrefix);
-            }
+            TryPatch(harmony, updateDragging, prefix: updateDraggingPrefix);
 
             var hudDraw = AccessTools.Method(typeof(CharacterHUD), nameof(CharacterHUD.Draw), new[] { typeof(SpriteBatch), typeof(Character), typeof(Camera) });
             var hudDrawPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnCharacterHudDrawPostfix));
-            if (hudDraw != null)
-            {
-                harmony.Patch(hudDraw, postfix: hudDrawPostfix);
-            }
+            TryPatch(harmony, hudDraw, postfix: hudDrawPostfix);
 
             var hudUpdate = AccessTools.Method(typeof(CharacterHUD), nameof(CharacterHUD.Update), new[] { typeof(float), typeof(Character), typeof(Camera) });
             var hudUpdatePostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnCharacterHudUpdatePostfix));
-            if (hudUpdate != null)
-            {
-                harmony.Patch(hudUpdate, postfix: hudUpdatePostfix);
-            }
+            TryPatch(harmony, hudUpdate, postfix: hudUpdatePostfix);
 
             var hudAddGui = AccessTools.Method(typeof(CharacterHUD), nameof(CharacterHUD.AddToGUIUpdateList), new[] { typeof(Character) });
             var hudAddGuiPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnCharacterHudAddToGUIUpdateListPostfix));
-            if (hudAddGui != null)
-            {
-                harmony.Patch(hudAddGui, postfix: hudAddGuiPostfix);
-            }
+            TryPatch(harmony, hudAddGui, postfix: hudAddGuiPostfix);
 
-            var fabCreateGui = AccessTools.Method(typeof(Fabricator), "CreateGUI", Type.EmptyTypes);
-            var fabCreateGuiPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnFabricatorCreateGuiPostfix));
-            if (fabCreateGui != null)
-            {
-                harmony.Patch(fabCreateGui, postfix: fabCreateGuiPostfix);
-            }
+            var fabSelect = AccessTools.Method(typeof(Fabricator), nameof(Fabricator.Select), new[] { typeof(Character) });
+            var fabSelectPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnFabricatorSelectPostfix));
+            TryPatch(harmony, fabSelect, postfix: fabSelectPostfix);
 
             var fabUpdateHud = AccessTools.Method(typeof(Fabricator), nameof(Fabricator.UpdateHUDComponentSpecific), new[] { typeof(Character), typeof(float), typeof(Camera) });
             var fabUpdateHudPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnFabricatorUpdateHudPostfix));
-            if (fabUpdateHud != null)
-            {
-                harmony.Patch(fabUpdateHud, postfix: fabUpdateHudPostfix);
-            }
+            TryPatch(harmony, fabUpdateHud, postfix: fabUpdateHudPostfix);
+
+            var itemContSelect = AccessTools.Method(typeof(ItemContainer), nameof(ItemContainer.Select), new[] { typeof(Character) });
+            var itemContSelectPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnItemContainerSelectPostfix));
+            TryPatch(harmony, itemContSelect, postfix: itemContSelectPostfix);
+
+            var itemContUpdateHud = AccessTools.Method(typeof(ItemContainer), nameof(ItemContainer.UpdateHUDComponentSpecific), new[] { typeof(Character), typeof(float), typeof(Camera) });
+            var itemContUpdateHudPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnItemContainerUpdateHudPostfix));
+            TryPatch(harmony, itemContUpdateHud, postfix: itemContUpdateHudPostfix);
 
             var miniMapCreateGui = AccessTools.Method(typeof(MiniMap), "CreateGUI", Type.EmptyTypes);
             var miniMapCreateGuiPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnMiniMapCreateGuiPostfix));
-            if (miniMapCreateGui != null)
-            {
-                harmony.Patch(miniMapCreateGui, postfix: miniMapCreateGuiPostfix);
-            }
+            TryPatch(harmony, miniMapCreateGui, postfix: miniMapCreateGuiPostfix);
 
             var miniMapSearch = AccessTools.Method(typeof(MiniMap), "SearchItems", new[] { typeof(string) });
             var miniMapSearchPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnMiniMapSearchItemsPostfix));
-            if (miniMapSearch != null)
-            {
-                harmony.Patch(miniMapSearch, postfix: miniMapSearchPostfix);
-            }
+            TryPatch(harmony, miniMapSearch, postfix: miniMapSearchPostfix);
 
             var getQuickUseAction = AccessTools.Method(
                 typeof(CharacterInventory),
@@ -212,40 +175,44 @@ namespace XenoEnergistics.Core
                 new[] { typeof(Item), typeof(bool), typeof(bool), typeof(bool) });
             var getQuickUseActionPrefix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnGetQuickUseActionPrefix));
             var getQuickUseActionPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnGetQuickUseActionPostfix));
-            if (getQuickUseAction != null)
-            {
-                harmony.Patch(getQuickUseAction, prefix: getQuickUseActionPrefix, postfix: getQuickUseActionPostfix);
-            }
+            TryPatch(harmony, getQuickUseAction, prefix: getQuickUseActionPrefix, postfix: getQuickUseActionPostfix);
 
             var itemTryInteract = AccessTools.Method(
                 typeof(Item),
                 nameof(Item.TryInteract),
                 new[] { typeof(Character), typeof(bool), typeof(bool), typeof(bool) });
             var itemTryInteractPrefix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnItemTryInteractPrefix));
-            if (itemTryInteract != null)
-            {
-                harmony.Patch(itemTryInteract, prefix: itemTryInteractPrefix);
-            }
+            TryPatch(harmony, itemTryInteract, prefix: itemTryInteractPrefix);
 
             var moveCamera = AccessTools.Method(
                 typeof(Camera),
                 nameof(Camera.MoveCamera),
                 new[] { typeof(float), typeof(bool), typeof(bool), typeof(bool), typeof(bool?) });
             var moveCameraPrefix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnCameraMovePrefix));
-            if (moveCamera != null)
-            {
-                harmony.Patch(moveCamera, prefix: moveCameraPrefix);
-            }
+            TryPatch(harmony, moveCamera, prefix: moveCameraPrefix);
 
             var guiUpdate = AccessTools.Method(typeof(GUI), nameof(GUI.Update), new[] { typeof(float) });
             var guiUpdatePostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnGuiUpdatePostfix));
-            if (guiUpdate != null)
-            {
-                harmony.Patch(guiUpdate, postfix: guiUpdatePostfix);
-            }
+            TryPatch(harmony, guiUpdate, postfix: guiUpdatePostfix);
 #endif
 
-            XeVanillaIntegrationBridge.ApplyPatches(harmony);
+            try
+            {
+                XeVanillaIntegrationBridge.ApplyPatches(harmony);
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    PluginServiceProvider.GetService<IDebugConsole>()?.ThrowError(
+                        $"[XenoEnergistics] XeVanillaIntegrationBridge.ApplyPatches failed: {ex.Message}",
+                        ex);
+                }
+                catch
+                {
+                    // Ignore logging failures in stripped test hosts
+                }
+            }
         }
 
         public static void Unpatch()
@@ -417,6 +384,7 @@ namespace XenoEnergistics.Core
         {
             XenoEnergistics.UI.XeWirelessHotkeyController.HandleUpdate(deltaTime, character, cam);
             XenoEnergistics.UI.XeVanillaDisplayUiBuilder.HandleUpdate(deltaTime, character);
+            XenoEnergistics.UI.XeCabinetQuickRuleOverlay.HandleUpdate(deltaTime, character);
             XenoEnergistics.HudOverlay.XeHudOverlayController.HandleUpdate(deltaTime, character);
             XenoEnergistics.Rendering.XeDisplayWorldRenderer.HandleWorldClick(character, cam);
         }
@@ -425,6 +393,7 @@ namespace XenoEnergistics.Core
         {
             XenoEnergistics.UI.XeWirelessHotkeyController.HandleAddToGUIUpdateList(character);
             XenoEnergistics.UI.XeVanillaDisplayUiBuilder.HandleAddToGUIUpdateList(character);
+            XenoEnergistics.UI.XeCabinetQuickRuleOverlay.HandleAddToGUIUpdateList(character);
             XenoEnergistics.HudOverlay.XeHudOverlayController.HandleAddToGUIUpdateList(character);
         }
 
@@ -435,16 +404,27 @@ namespace XenoEnergistics.Core
             XenoEnergistics.Rendering.XeCabinetLocatorOverlay.Draw(spriteBatch, character, cam);
             XenoEnergistics.UI.XeWirelessHotkeyController.HandleDraw(spriteBatch, character, cam);
             XenoEnergistics.UI.XeVanillaDisplayUiBuilder.HandleDraw(spriteBatch);
+            XenoEnergistics.UI.XeCabinetQuickRuleOverlay.HandleDraw(spriteBatch);
         }
 
-        private static void OnFabricatorCreateGuiPostfix(Fabricator __instance)
+        private static void OnFabricatorSelectPostfix(Fabricator __instance, Character character)
         {
-            XenoEnergistics.UI.XeFabricatorBridge.OnCreateGuiPostfix(__instance);
+            XenoEnergistics.UI.XeFabricatorBridge.OnSelectPostfix(__instance, character);
         }
 
         private static void OnFabricatorUpdateHudPostfix(Fabricator __instance, Character character, float deltaTime, Camera cam)
         {
             XenoEnergistics.UI.XeFabricatorBridge.OnUpdateHudPostfix(__instance, character, deltaTime, cam);
+        }
+
+        private static void OnItemContainerSelectPostfix(ItemContainer __instance, Character character)
+        {
+            XenoEnergistics.UI.XeCabinetQuickRuleOverlay.OnSelectPostfix(__instance, character);
+        }
+
+        private static void OnItemContainerUpdateHudPostfix(ItemContainer __instance, Character character, float deltaTime, Camera cam)
+        {
+            XenoEnergistics.UI.XeCabinetQuickRuleOverlay.OnUpdateHudPostfix(__instance, character, deltaTime, cam);
         }
 
         private static void OnMiniMapCreateGuiPostfix(MiniMap __instance)

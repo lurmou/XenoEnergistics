@@ -806,4 +806,56 @@
   <orderdialog.xe_cleanup_to_me>[name], guarde os itens soltos no terminal XE!</orderdialog.xe_cleanup_to_me>
   <orderdialogself.xe_cleanup_to_me>Guardando itens soltos no terminal XE!</orderdialogself.xe_cleanup_to_me>
   <orderdialog.dismissed.xe_cleanup_to_me>[name], valeu por guardar tudo no terminal XE!</orderdialog.dismissed.xe_cleanup_to_me>
+  <entityname.xe_access_panel>Painel de Acesso de Parede XE</entityname.xe_access_panel>
+  <entitydescription.xe_access_panel>Terminal de parede compacto para acesso rápido ao estoque em eclusas ou enfermaria. Conecte xe_data_in ou use o AP sem fio; a IA também utiliza. Suporta filtro padrão e lista branca.</entitydescription.xe_access_panel>
+  <xe.bus.keeplist>Manter</xe.bus.keeplist>
+  <xe.bus.keeplist.tip>IDs/tags separados por vírgula com quantidade opcional (ex. underwaterscooter:2). Permanecem no armário ao importar/ordenar.</xe.bus.keeplist.tip>
+  <xe.bus.invertkeep>Inverter</xe.bus.invertkeep>
+  <xe.bus.invertkeep.tip>Inverter: itens da lista podem ser importados/ordenados e o restante permanece no armário.</xe.bus.invertkeep.tip>
+  <xe.ui.whitelist.btn>Lista</xe.ui.whitelist.btn>
+  <xe.ui.whitelist.tip>Mostrar apenas a lista branca deste terminal. Ctrl+Shift+Clique dir. (ou W).</xe.ui.whitelist.tip>
+  <xe.ui.defaultpreset.tip>Alternar a visualização padrão ao abrir este terminal (salvo por terminal).</xe.ui.defaultpreset.tip>
+  <xe.ui.defaultpreset.auto>Abrir: Auto</xe.ui.defaultpreset.auto>
+  <xe.ui.defaultpreset.all>Abrir: Tudo</xe.ui.defaultpreset.all>
+  <xe.ui.defaultpreset.whitelist>Abrir: Lista</xe.ui.defaultpreset.whitelist>
+  <xe.ui.defaultpreset.cat>Abrir: %1</xe.ui.defaultpreset.cat>
+  <xe.msg.whitelistadded>Adicionado à lista branca deste terminal.</xe.msg.whitelistadded>
+  <xe.msg.whitelistremoved>Removido da lista branca deste terminal.</xe.msg.whitelistremoved>
+  <xe.msg.rebalanced>Armário balanceado (%1 movidos)</xe.msg.rebalanced>
+  <xe.bus.evictempty.short>Troca 0%</xe.bus.evictempty.short>
+  <xe.bus.autoreclaim.short>Recolher excesso</xe.bus.autoreclaim.short>
+  <xe.bus.autoreclaim.tip>Recolher automaticamente o excesso dos itens da cota</xe.bus.autoreclaim.tip>
+  <xe.bus.reclaimunlisted.short>Limpar extras</xe.bus.reclaimunlisted.short>
+  <xe.bus.reclaimunlisted.tip>Recolher também itens fora da cota (desativado por padrão)</xe.bus.reclaimunlisted.tip>
+  <xe.bus.quota.drophint>Soltar → Cota (E+1 / D-1)</xe.bus.quota.drophint>
+  <xe.bus.keep.drophint>Soltar → Manter (E+1 / D-1)</xe.bus.keep.drophint>
+  <xe.bus.rebalance>Balancear</xe.bus.rebalance>
+  <xe.bus.rebalance.tip>Recolher excessos e repor faltas imediatamente</xe.bus.rebalance.tip>
+  <xe.bus.ghostexact.hint>Soltar → Item exato (E: Permitir/Negar, D: Tag)</xe.bus.ghostexact.hint>
+  <xe.ui.rawexpr.toggle.tip>Alternar editor de expressões em texto</xe.ui.rawexpr.toggle.tip>
+  <xe.ui.chip.remove>Remover</xe.ui.chip.remove>
+  <xe.ui.state.allow>Permitir</xe.ui.state.allow>
+  <xe.ui.state.deny>Negar</xe.ui.state.deny>
+  <xe.ui.state.none>Desligado</xe.ui.state.none>
+  <xe.ui.cat.cycle.tip>Clique: Desligado -&gt; Permitir -&gt; Negar -&gt; Desligado</xe.ui.cat.cycle.tip>
+  <xe.ui.match.exact>Item Exato</xe.ui.match.exact>
+  <xe.ui.match.tag>Tag / Categoria</xe.ui.match.tag>
+  <xe.ui.chip.exact.tip>E: Permitir/Negar | D: Mudar p/ Tag | Shift+Clique: Remover</xe.ui.chip.exact.tip>
+  <xe.ui.chip.tag.tip>E: Permitir/Negar | D / Shift+Clique: Remover</xe.ui.chip.tag.tip>
+  <xe.ui.countchip.tip>E: +1 | D: -1 | Roda: ±1 | Shift+Clique: Remover</xe.ui.countchip.tip>
+  <xe.ui.cabxe.tip>Regras rápidas XE: %1
+Clique para configurar Apenas manter / Cota de estoque</xe.ui.cabxe.tip>
+  <xe.ui.cabxe.mode.keep.tip>Manter itens listados neste armário ao organizar</xe.ui.cabxe.mode.keep.tip>
+  <xe.ui.cabxe.mode.quota>Cota de estoque</xe.ui.cabxe.mode.quota>
+  <xe.ui.cabxe.mode.quota.tip>Manter cota alvo: repõe faltas e recolhe excessos automaticamente</xe.ui.cabxe.mode.quota.tip>
+  <xe.ui.cabxe.drophint>Solte o item aqui para adicionar regra</xe.ui.cabxe.drophint>
+  <xe.msg.purgedmissing>Removido(s) %1 item(ns) de mod ausente</xe.msg.purgedmissing>
+  <xe.ui.missingmod.tip>Item de mod ausente (Shift+RMB para remover)</xe.ui.missingmod.tip>
+  <xe.ui.cabxe.mode.keep>Apenas manter</xe.ui.cabxe.mode.keep>
+  <xe.bus.cellsonly.short>Só células</xe.bus.cellsonly.short>
+  <xe.bus.cellsonly.tip>Repor apenas de células virtuais sem puxar itens de outros armários físicos</xe.bus.cellsonly.tip>
+  <xe.store.delivertoxe>Enviar ao terminal XE</xe.store.delivertoxe>
+  <xe.store.delivertoxe.tip>Depositar suprimentos comprados direto na rede XE online do submarino (o excedente vai ao inventário)</xe.store.delivertoxe.tip>
+  <xe.store.delivertoxe.done>%1 item(ns) comprado(s) enviado(s) diretamente ao terminal XE</xe.store.delivertoxe.done>
+  <xe.store.delivertoxe.partial>%1 item(ns) enviado(s) ao terminal XE; %2 movido(s) ao inventário por falta de espaço</xe.store.delivertoxe.partial>
 </infotexts>

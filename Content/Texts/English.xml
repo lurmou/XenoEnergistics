@@ -807,4 +807,56 @@
   <orderdialog.xe_cleanup_to_me>[name], store loose items into the XE terminal!</orderdialog.xe_cleanup_to_me>
   <orderdialogself.xe_cleanup_to_me>Storing loose items into the XE terminal!</orderdialogself.xe_cleanup_to_me>
   <orderdialog.dismissed.xe_cleanup_to_me>[name], thanks for storing everything in the XE terminal!</orderdialog.dismissed.xe_cleanup_to_me>
+  <entityname.xe_access_panel>XE Wall Access Panel</entityname.xe_access_panel>
+  <entitydescription.xe_access_panel>Compact wall-mounted terminal for quick storage access from airlocks, medbays, or gunnery corridors. Wire xe_data_in or use AP wireless coverage; AI crew can also retrieve and deposit items here. Supports per-panel default open filters and personal whitelists.</entitydescription.xe_access_panel>
+  <xe.bus.keeplist>Keep</xe.bus.keeplist>
+  <xe.bus.keeplist.tip>Comma-separated IDs/tags with optional counts (e.g. underwaterscooter:2, plasmacutter:1, oxygentank). Items on this list stay in the cabinet during Import/Sort unless Invert is enabled.</xe.bus.keeplist.tip>
+  <xe.bus.invertkeep>Invert</xe.bus.invertkeep>
+  <xe.bus.invertkeep.tip>Invert Keep List: listed items MAY be imported/sorted back into the network while everything else stays in the cabinet.</xe.bus.invertkeep.tip>
+  <xe.ui.whitelist.btn>List</xe.ui.whitelist.btn>
+  <xe.ui.whitelist.tip>Show only items pinned to this terminal's whitelist. Hover an item and press Ctrl+Shift+Right-Click (or W) to add/remove.</xe.ui.whitelist.tip>
+  <xe.ui.defaultpreset.tip>Click to cycle the default view applied whenever this terminal is opened (saved per terminal).</xe.ui.defaultpreset.tip>
+  <xe.ui.defaultpreset.auto>Open: Auto</xe.ui.defaultpreset.auto>
+  <xe.ui.defaultpreset.all>Open: All</xe.ui.defaultpreset.all>
+  <xe.ui.defaultpreset.whitelist>Open: List</xe.ui.defaultpreset.whitelist>
+  <xe.ui.defaultpreset.cat>Open: %1</xe.ui.defaultpreset.cat>
+  <xe.msg.whitelistadded>Added to this terminal's whitelist.</xe.msg.whitelistadded>
+  <xe.msg.whitelistremoved>Removed from this terminal's whitelist.</xe.msg.whitelistremoved>
+  <xe.msg.rebalanced>Balanced cabinet (%1 moved)</xe.msg.rebalanced>
+  <xe.bus.evictempty.short>0% Swap</xe.bus.evictempty.short>
+  <xe.bus.autoreclaim.short>Reclaim Excess</xe.bus.autoreclaim.short>
+  <xe.bus.autoreclaim.tip>Automatically reclaim excess listed quota items back to the network</xe.bus.autoreclaim.tip>
+  <xe.bus.reclaimunlisted.short>Clear Junk</xe.bus.reclaimunlisted.short>
+  <xe.bus.reclaimunlisted.tip>Also reclaim items not in the quota list (off by default)</xe.bus.reclaimunlisted.tip>
+  <xe.bus.quota.drophint>Drop item -&gt; Quota (+1/-1)</xe.bus.quota.drophint>
+  <xe.bus.keep.drophint>Drop item -&gt; Keep (+1/-1)</xe.bus.keep.drophint>
+  <xe.bus.rebalance>Balance Now</xe.bus.rebalance>
+  <xe.bus.rebalance.tip>Immediately reclaim excess and restock missing items for this cabinet</xe.bus.rebalance.tip>
+  <xe.bus.ghostexact.hint>Drop item -&gt; Exact match (LMB Allow/Deny, RMB Tag)</xe.bus.ghostexact.hint>
+  <xe.ui.rawexpr.toggle.tip>Toggle advanced raw text expression editor</xe.ui.rawexpr.toggle.tip>
+  <xe.ui.chip.remove>Remove</xe.ui.chip.remove>
+  <xe.ui.state.allow>Allow</xe.ui.state.allow>
+  <xe.ui.state.deny>Deny</xe.ui.state.deny>
+  <xe.ui.state.none>Unset</xe.ui.state.none>
+  <xe.ui.cat.cycle.tip>Click: Unset -&gt; Allow -&gt; Deny -&gt; Unset</xe.ui.cat.cycle.tip>
+  <xe.ui.match.exact>Exact Item</xe.ui.match.exact>
+  <xe.ui.match.tag>Tag / Category</xe.ui.match.tag>
+  <xe.ui.chip.exact.tip>LMB: Allow/Deny | RMB: Switch to Tag | Shift+Click: Remove</xe.ui.chip.exact.tip>
+  <xe.ui.chip.tag.tip>LMB: Allow/Deny | RMB / Shift+Click: Remove</xe.ui.chip.tag.tip>
+  <xe.ui.countchip.tip>LMB: +1 | RMB: -1 | Wheel: +/-1 | Shift+Click: Remove</xe.ui.countchip.tip>
+  <xe.ui.cabxe.tip>XE Quick Rules: %1
+Click to configure Keep Only / Stock Quota</xe.ui.cabxe.tip>
+  <xe.ui.cabxe.mode.keep.tip>Keep listed items in this cabinet during sorting/importing</xe.ui.cabxe.mode.keep.tip>
+  <xe.ui.cabxe.mode.quota>Stock Quota</xe.ui.cabxe.mode.quota>
+  <xe.ui.cabxe.mode.quota.tip>Maintain target stock quota: auto-restock deficits and reclaim excess</xe.ui.cabxe.mode.quota.tip>
+  <xe.ui.cabxe.drophint>Drop item here to add rule</xe.ui.cabxe.drophint>
+  <xe.msg.purgedmissing>Purged %1 missing-mod item(s)</xe.msg.purgedmissing>
+  <xe.ui.missingmod.tip>Missing mod item (Shift+RMB to purge)</xe.ui.missingmod.tip>
+  <xe.ui.cabxe.mode.keep>Keep Only</xe.ui.cabxe.mode.keep>
+  <xe.bus.cellsonly.short>Cells Only</xe.bus.cellsonly.short>
+  <xe.bus.cellsonly.tip>Restock only from ME virtual storage cells without pulling from other physical cabinets</xe.bus.cellsonly.tip>
+  <xe.store.delivertoxe>Deliver to XE Terminal</xe.store.delivertoxe>
+  <xe.store.delivertoxe.tip>Deposit purchased supplies directly into the submarine's online XE network (overflow goes to inventory)</xe.store.delivertoxe.tip>
+  <xe.store.delivertoxe.done>Delivered %1 purchased item(s) directly to the XE Terminal</xe.store.delivertoxe.done>
+  <xe.store.delivertoxe.partial>Delivered %1 item(s) to the XE Terminal; %2 overflow item(s) moved to inventory</xe.store.delivertoxe.partial>
 </infotexts>

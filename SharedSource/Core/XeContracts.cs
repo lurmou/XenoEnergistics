@@ -233,6 +233,11 @@ namespace XenoEnergistics.Core
         public bool EvictEmptyItems { get; set; }
         public bool AutoCraftMissing { get; set; }
         public string StockQuota { get; set; } = string.Empty;
+        public string KeepList { get; set; } = string.Empty;
+        public bool InvertKeepList { get; set; }
+        public bool AutoReclaimExcess { get; set; }
+        public bool ReclaimUnlisted { get; set; }
+        public bool RestockFromCellsOnly { get; set; }
 
         public XeBusConfig Clone()
         {
@@ -245,8 +250,18 @@ namespace XenoEnergistics.Core
                 DenyTags = DenyTags ?? string.Empty,
                 EvictEmptyItems = EvictEmptyItems,
                 AutoCraftMissing = AutoCraftMissing,
-                StockQuota = StockQuota ?? string.Empty
+                StockQuota = StockQuota ?? string.Empty,
+                KeepList = KeepList ?? string.Empty,
+                InvertKeepList = InvertKeepList,
+                AutoReclaimExcess = AutoReclaimExcess,
+                ReclaimUnlisted = ReclaimUnlisted,
+                RestockFromCellsOnly = RestockFromCellsOnly
             };
+        }
+
+        public string ToSignature()
+        {
+            return $"{Priority}:{(int)Role}:{(int)AccessMode}:{EvictEmptyItems}:{AutoCraftMissing}:{InvertKeepList}:{AutoReclaimExcess}:{ReclaimUnlisted}:{RestockFromCellsOnly}:{AllowTags ?? ""}|{DenyTags ?? ""}|{StockQuota ?? ""}|{KeepList ?? ""}";
         }
     }
 
@@ -404,6 +419,9 @@ namespace XenoEnergistics.Core
 
         IReadOnlyList<ushort> GetLinkedContainers(ushort busId);
         IReadOnlyList<ushort> GetBusesForContainer(ushort containerItemId);
+        bool IsContainerManaged(ushort containerItemId);
+        bool TryGetPrimaryHostForContainer(ushort containerItemId, out ushort hostId);
+        bool IsFabricatorManaged(ushort fabricatorItemId);
         IReadOnlyList<(ushort BusId, ushort ContainerItemId)> GetAllActiveDynamicLinks();
 
         void ApplyRemoteLinkDelta(ushort busId, ushort containerItemId, bool isLinked);
@@ -439,10 +457,12 @@ namespace XenoEnergistics.Core
         XeCommandResult ExecuteImportCabinetsToDrives(Character? actor, ushort terminalId);
         XeCommandResult ExecuteUnpackContainers(Character? actor, ushort terminalId, IReadOnlyList<ushort> containerItemIds);
         XeCommandResult ExecuteToggleAiLock(Character? actor, ushort terminalId, XeItemKey key);
+        XeCommandResult ExecutePurgeMissingItem(Character? actor, ushort terminalId, XeItemKey key);
         bool IsKeyAiLocked(ushort gridId, XeItemKey key);
         int VacuumContainerIntoGrid(ushort gridId, Item sourceContainer, Character? actor, out int remainingCount, out XeResultCode lastFailCode);
         XeCommandResult ExecuteUpdateBusConfig(Character? actor, ushort busId, XeBusConfig config);
         XeCommandResult ExecuteAutoZoneBus(Character? actor, ushort busId);
+        XeCommandResult ExecuteRebalanceCabinet(Character? actor, ushort busId);
         XeCommandResult ExecuteUpdateDriveConfig(Character? actor, ushort driveId, XeDriveConfig config);
         XeCommandResult ExecutePullFabricatorIngredients(Character? actor, ushort fabricatorItemId, uint recipeHash, int cycles);
 
@@ -558,6 +578,7 @@ namespace XenoEnergistics.Core
         public static Action<XeNetTerminalAction>? ClientSendTerminalAction;
         public static Action<XeNetBusConfigUpdate>? ClientSendBusConfigUpdate;
         public static Action<ushort, ushort>? ClientSendBusAutoZone;
+        public static Action<ushort, ushort>? ClientSendBusRebalance;
         public static Action<ushort, ushort, bool>? ClientSendLinkAction;
         public static Action<ushort>? ClientSendGridDirectoryRequest;
         public static Action<ushort, XeItemKey>? ClientSendLocateItem;
@@ -579,12 +600,46 @@ namespace XenoEnergistics.Core
         public static Action<XeNetPackFixtureRequest>? ClientSendPackFixture;
         public static Action<XeNetDeployFixtureRequest>? ClientSendDeployFixture;
         public static Action<XeNetHudTelemetrySubscribe>? ClientSendHudTelemetrySubscribe;
+        public static Action<XeNetTerminalPresetUpdate>? ClientSendTerminalPresetUpdate;
+        public static Action<Identifier>? ClientSendStoreDeliverToXeIntent;
 
         public static event Action<ushort, XeCommandResult>? OnCommandFeedback;
         public static event Action<XeNetGridDirectorySync>? OnGridDirectoryReady;
         public static event Action<XeNetLocateResult>? OnLocateResult;
         public static event Action<XeNetAutomationStateSync>? OnAutomationStateReady;
         public static event Action<ushort, List<XenoEnergistics.Display.XeDisplayDirectoryEntry>>? OnDisplayDirectoryReady;
+        public static event Action<ushort, string, string>? OnTerminalPresetSynced;
+
+        public static void NotifyTerminalPresetSynced(ushort terminalId, string defaultOpenFilter, string pinnedFilterIds)
+        {
+            OnTerminalPresetSynced?.Invoke(terminalId, defaultOpenFilter ?? string.Empty, pinnedFilterIds ?? string.Empty);
+        }
+
+        public static void RequestUpdateTerminalPreset(ushort terminalId, string defaultOpenFilter, string pinnedFilterIds)
+        {
+            string normFilter = Barotrauma.Items.Components.XeTerminalComponent.NormalizeDefaultOpenFilter(defaultOpenFilter);
+            string normPinned = pinnedFilterIds ?? string.Empty;
+            if (Authority.IsServerAuthority)
+            {
+                if (Entity.FindEntityByID(terminalId) is Item item &&
+                    !item.Removed &&
+                    item.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>() is { } term)
+                {
+                    term.DefaultOpenFilter = normFilter;
+                    term.PinnedFilterIds = normPinned;
+                    NotifyTerminalPresetSynced(terminalId, normFilter, normPinned);
+                }
+            }
+            else
+            {
+                ClientSendTerminalPresetUpdate?.Invoke(new XeNetTerminalPresetUpdate
+                {
+                    TerminalId = terminalId,
+                    DefaultOpenFilter = normFilter,
+                    PinnedFilterIds = normPinned
+                });
+            }
+        }
 
         public static void NotifyFeedback(ushort entityId, XeCommandResult result)
         {
@@ -964,6 +1019,30 @@ namespace XenoEnergistics.Core
             }
         }
 
+        public static void RequestPurgeMissingItem(ushort terminalId, XeItemKey key, Character? actor = null)
+        {
+            if (terminalId == 0 || key.Identifier.IsEmpty) { return; }
+            if (Authority.IsServerAuthority)
+            {
+                if (XeServices.Storage == null) { return; }
+                var res = XeServices.Storage.ExecutePurgeMissingItem(actor, terminalId, key);
+                NotifyFeedback(terminalId, res);
+            }
+            else
+            {
+                ClientSendTerminalAction?.Invoke(new XeNetTerminalAction
+                {
+                    TerminalId = terminalId,
+                    ActionType = XeTerminalActionType.PurgeMissingItem,
+                    ItemIdentifier = key.Identifier,
+                    Quality = key.Quality,
+                    VariantKey = key.NormalizedVariantKey,
+                    Count = 0,
+                    ItemIds = Array.Empty<ushort>()
+                });
+            }
+        }
+
         public static void RequestDepositHeldItem(ushort terminalId, Character? actor = null)
         {
             if (Authority.IsServerAuthority)
@@ -1244,14 +1323,7 @@ namespace XenoEnergistics.Core
                     busList.Add(new XeNetBusDirectoryEntry
                     {
                         BusId = cabId,
-                        Priority = cfg.Priority,
-                        Role = cfg.Role,
-                        AccessMode = cfg.AccessMode,
-                        AllowTags = cfg.AllowTags ?? string.Empty,
-                        DenyTags = cfg.DenyTags ?? string.Empty,
-                        EvictEmptyItems = cfg.EvictEmptyItems,
-                        AutoCraftMissing = cfg.AutoCraftMissing,
-                        StockQuota = cfg.StockQuota ?? string.Empty,
+                        Rule = XeNetBusRulePayload.FromConfig(cfg),
                         LinkedContainerIds = new[] { cabId },
                         UsedSlots = usedSlots,
                         TotalSlots = totalSlots,
@@ -1547,16 +1619,40 @@ namespace XenoEnergistics.Core
                 ClientSendBusConfigUpdate?.Invoke(new XeNetBusConfigUpdate
                 {
                     BusId = busId,
-                    Priority = config.Priority,
-                    Role = config.Role,
-                    AccessMode = config.AccessMode,
-                    AllowTags = config.AllowTags ?? string.Empty,
-                    DenyTags = config.DenyTags ?? string.Empty,
-                    EvictEmptyItems = config.EvictEmptyItems,
-                    AutoCraftMissing = config.AutoCraftMissing,
-                    StockQuota = config.StockQuota ?? string.Empty,
+                    Rule = XeNetBusRulePayload.FromConfig(config),
                     SourceTerminalId = sourceTerminalId
                 });
+            }
+        }
+
+        public static void RequestStoreDeliverToXeIntent(Identifier storeIdentifier)
+        {
+            if (storeIdentifier.IsEmpty) { return; }
+            if (Authority.IsServerAuthority)
+            {
+                XeVanillaIntegrationBridge.ArmDeliverToXeIntent(0, storeIdentifier);
+            }
+            else
+            {
+                ClientSendStoreDeliverToXeIntent?.Invoke(storeIdentifier);
+            }
+        }
+
+        public static void RequestRebalanceBus(ushort busId, Character? actor = null, ushort sourceTerminalId = 0)
+        {
+            if (Authority.IsServerAuthority)
+            {
+                if (XeServices.Storage == null) { return; }
+                var res = XeServices.Storage.ExecuteRebalanceCabinet(actor, busId);
+                NotifyFeedback(busId, res);
+                if (sourceTerminalId != 0 && sourceTerminalId != busId)
+                {
+                    NotifyFeedback(sourceTerminalId, res);
+                }
+            }
+            else
+            {
+                ClientSendBusRebalance?.Invoke(busId, sourceTerminalId);
             }
         }
 
@@ -1603,10 +1699,15 @@ namespace XenoEnergistics.Core
                 counts[key] = prev + amount;
             }
 
-            if (XenoEnergistics.Storage.XeConditionStorageBridge.TryInspect(cabItem, out var selfIo) &&
-                selfIo.IsValid && selfIo.CurrentItemCount > 0 && selfIo.ItemPrefab != null)
+            var ioSlots = new List<XenoEnergistics.Compat.XeExternalStorageSlot>();
+            XenoEnergistics.Compat.XeExternalStorageRegistry.CollectSlots(cabItem, ioSlots);
+            for (int i = 0; i < ioSlots.Count; i++)
             {
-                AddCount(selfIo.ItemPrefab.Identifier, XeNetBusItemFlags.IoOverflow, selfIo.CurrentItemCount);
+                var selfIo = ioSlots[i];
+                if (selfIo.IsValid && selfIo.CurrentCount > 0 && selfIo.ItemPrefab != null)
+                {
+                    AddCount(selfIo.ItemPrefab.Identifier, XeNetBusItemFlags.IoOverflow, selfIo.CurrentCount);
+                }
             }
 
             foreach (var ic in cabItem.GetComponents<Barotrauma.Items.Components.ItemContainer>())
@@ -1623,11 +1724,14 @@ namespace XenoEnergistics.Core
                         if (it == null || it.Removed) { continue; }
                         slotOccupied = true;
 
-                        bool isNestedIo = XenoEnergistics.Storage.XeConditionStorageBridge.TryInspect(it, out var nestedIo) &&
-                                          nestedIo.IsValid;
-                        if (isNestedIo && nestedIo.CurrentItemCount > 0 && nestedIo.ItemPrefab != null)
+                        XenoEnergistics.Compat.XeExternalStorageRegistry.CollectSlots(it, ioSlots);
+                        for (int i = 0; i < ioSlots.Count; i++)
                         {
-                            AddCount(nestedIo.ItemPrefab.Identifier, XeNetBusItemFlags.IoOverflow, nestedIo.CurrentItemCount);
+                            var nestedIo = ioSlots[i];
+                            if (nestedIo.IsValid && nestedIo.CurrentCount > 0 && nestedIo.ItemPrefab != null)
+                            {
+                                AddCount(nestedIo.ItemPrefab.Identifier, XeNetBusItemFlags.IoOverflow, nestedIo.CurrentCount);
+                            }
                         }
 
                         bool degraded = it.MaxCondition > 0f && it.ConditionPercentage < 99f;
@@ -1774,6 +1878,7 @@ namespace XenoEnergistics.Core
             ClientSendTerminalAction = null;
             ClientSendBusConfigUpdate = null;
             ClientSendBusAutoZone = null;
+            ClientSendBusRebalance = null;
             ClientSendLinkAction = null;
             ClientSendGridDirectoryRequest = null;
             ClientSendLocateItem = null;
@@ -1795,11 +1900,13 @@ namespace XenoEnergistics.Core
             ClientSendPackFixture = null;
             ClientSendDeployFixture = null;
             ClientSendHudTelemetrySubscribe = null;
+            ClientSendTerminalPresetUpdate = null;
             OnCommandFeedback = null;
             OnGridDirectoryReady = null;
             OnLocateResult = null;
             OnAutomationStateReady = null;
             OnDisplayDirectoryReady = null;
+            OnTerminalPresetSynced = null;
         }
 
         private static XeResultCode MapLinkReason(XeLinkFailReason reason) => reason switch

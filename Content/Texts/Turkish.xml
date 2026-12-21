@@ -806,4 +806,56 @@
   <orderdialog.xe_cleanup_to_me>[name], dağınık eşyaları XE terminaline kaldır!</orderdialog.xe_cleanup_to_me>
   <orderdialogself.xe_cleanup_to_me>Eşyalar XE terminaline kaldırılıyor!</orderdialogself.xe_cleanup_to_me>
   <orderdialog.dismissed.xe_cleanup_to_me>[name], her şeyi XE terminaline kaldırdığın için teşekkürler!</orderdialog.dismissed.xe_cleanup_to_me>
+  <entityname.xe_access_panel>XE Duvar Erişim Paneli</entityname.xe_access_panel>
+  <entitydescription.xe_access_panel>Hava kilidi veya revirden hızlı depo erişimi için kompakt duvar terminali. xe_data_in veya AP kablosuz kapsamıyla çalışır; yapay zekâ mürettebat da kullanır. Varsayılan filtre ve beyaz liste destekler.</entitydescription.xe_access_panel>
+  <xe.bus.keeplist>Tut</xe.bus.keeplist>
+  <xe.bus.keeplist.tip>İsteğe bağlı adetli virgülle ayrılmış ID/etiketler (örn. underwaterscooter:2). İçe aktarma/sıralama sırasında dolapta kalır.</xe.bus.keeplist.tip>
+  <xe.bus.invertkeep>Tersine</xe.bus.invertkeep>
+  <xe.bus.invertkeep.tip>Tersine çevir: listedeki eşyalar ağa alınabilir/sıralanabilir, diğerleri dolapta kalır.</xe.bus.invertkeep.tip>
+  <xe.ui.whitelist.btn>Liste</xe.ui.whitelist.btn>
+  <xe.ui.whitelist.tip>Yalnızca bu terminalin beyaz listesini göster. Ctrl+Shift+Sağ tık (veya W).</xe.ui.whitelist.tip>
+  <xe.ui.defaultpreset.tip>Bu terminal açıldığında uygulanacak varsayılan görünümü değiştir (terminal başına kaydedilir).</xe.ui.defaultpreset.tip>
+  <xe.ui.defaultpreset.auto>Açılış: Oto</xe.ui.defaultpreset.auto>
+  <xe.ui.defaultpreset.all>Açılış: Tümü</xe.ui.defaultpreset.all>
+  <xe.ui.defaultpreset.whitelist>Açılış: Liste</xe.ui.defaultpreset.whitelist>
+  <xe.ui.defaultpreset.cat>Açılış: %1</xe.ui.defaultpreset.cat>
+  <xe.msg.whitelistadded>Bu terminalin beyaz listesine eklendi.</xe.msg.whitelistadded>
+  <xe.msg.whitelistremoved>Bu terminalin beyaz listesinden çıkarıldı.</xe.msg.whitelistremoved>
+  <xe.msg.rebalanced>Dolap dengelendi (%1 taşındı)</xe.msg.rebalanced>
+  <xe.bus.evictempty.short>%0 Değiş</xe.bus.evictempty.short>
+  <xe.bus.autoreclaim.short>Fazlayı geri al</xe.bus.autoreclaim.short>
+  <xe.bus.autoreclaim.tip>Kota listesindeki fazla eşyaları otomatik olarak ağa geri al</xe.bus.autoreclaim.tip>
+  <xe.bus.reclaimunlisted.short>Diğerleri Al</xe.bus.reclaimunlisted.short>
+  <xe.bus.reclaimunlisted.tip>Kota listesinde olmayan eşyaları da geri al (varsayılan kapalı)</xe.bus.reclaimunlisted.tip>
+  <xe.bus.quota.drophint>Bırak → Kota (Sol+1 / Sağ-1)</xe.bus.quota.drophint>
+  <xe.bus.keep.drophint>Bırak → Tut (Sol+1 / Sağ-1)</xe.bus.keep.drophint>
+  <xe.bus.rebalance>Dengele</xe.bus.rebalance>
+  <xe.bus.rebalance.tip>Fazlaları hemen geri al ve eksikleri tamamla</xe.bus.rebalance.tip>
+  <xe.bus.ghostexact.hint>Bırak → Tam eşleşme (Sol: İzin/Hariç, Sağ: Etiket)</xe.bus.ghostexact.hint>
+  <xe.ui.rawexpr.toggle.tip>Gelişmiş metin kural ifadesi düzenleyiciyi aç/kapat</xe.ui.rawexpr.toggle.tip>
+  <xe.ui.chip.remove>Kaldır</xe.ui.chip.remove>
+  <xe.ui.state.allow>İzin Ver</xe.ui.state.allow>
+  <xe.ui.state.deny>Hariç Tut</xe.ui.state.deny>
+  <xe.ui.state.none>Kapalı</xe.ui.state.none>
+  <xe.ui.cat.cycle.tip>Tıkla: Kapalı -&gt; İzin -&gt; Hariç -&gt; Kapalı</xe.ui.cat.cycle.tip>
+  <xe.ui.match.exact>Tam Eşya</xe.ui.match.exact>
+  <xe.ui.match.tag>Etiket / Kategori</xe.ui.match.tag>
+  <xe.ui.chip.exact.tip>Sol: İzin/Hariç | Sağ: Etikete çevir | Shift+Tık: Kaldır</xe.ui.chip.exact.tip>
+  <xe.ui.chip.tag.tip>Sol: İzin/Hariç | Sağ / Shift+Tık: Kaldır</xe.ui.chip.tag.tip>
+  <xe.ui.countchip.tip>Sol: +1 | Sağ: -1 | Tekerlek: ±1 | Shift+Tık: Kaldır</xe.ui.countchip.tip>
+  <xe.ui.cabxe.tip>XE Hızlı Kuralları: %1
+Yalnızca Tut / Stok Kotası yapılandırmak için tıklayın</xe.ui.cabxe.tip>
+  <xe.ui.cabxe.mode.keep.tip>Düzenlerken listedeki eşyaları bu dolapta tut</xe.ui.cabxe.mode.keep.tip>
+  <xe.ui.cabxe.mode.quota>Stok Kotası</xe.ui.cabxe.mode.quota>
+  <xe.ui.cabxe.mode.quota.tip>Hedef stok kotasını koru: eksikleri otomatik tamamla ve fazlayı geri al</xe.ui.cabxe.mode.quota.tip>
+  <xe.ui.cabxe.drophint>Kural eklemek için eşyayı buraya bırakın</xe.ui.cabxe.drophint>
+  <xe.msg.purgedmissing>%1 eksik mod eşyası temizlendi</xe.msg.purgedmissing>
+  <xe.ui.missingmod.tip>Eksik mod eşyası (temizlemek için Shift+Sağ Tık)</xe.ui.missingmod.tip>
+  <xe.ui.cabxe.mode.keep>Sadece koru</xe.ui.cabxe.mode.keep>
+  <xe.bus.cellsonly.short>Yalnızca Hücre</xe.bus.cellsonly.short>
+  <xe.bus.cellsonly.tip>Diğer fiziksel dolaplardan çekmeden yalnızca sanal depolama hücrelerinden ikmal yap</xe.bus.cellsonly.tip>
+  <xe.store.delivertoxe>XE Terminaline Aktar</xe.store.delivertoxe>
+  <xe.store.delivertoxe.tip>Satın alınan malzemeleri doğrudan denizaltının çevrimiçi XE ağına bırak (sığmayanlar envantere gider)</xe.store.delivertoxe.tip>
+  <xe.store.delivertoxe.done>%1 satın alınan eşya doğrudan XE Terminaline aktarıldı</xe.store.delivertoxe.done>
+  <xe.store.delivertoxe.partial>%1 eşya XE Terminaline aktarıldı; %2 eşya yer yetersizliğinden envantere taşındı</xe.store.delivertoxe.partial>
 </infotexts>

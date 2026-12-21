@@ -981,6 +981,86 @@
 
   </Item>
 
+  <!-- XE Wall-Mounted Access Panel -->
+
+  <Item name="" identifier="xe_access_panel" tags="smallitem,xe_access_panel,xe_terminal,xe_node" category="Electrical" description="" scale="0.45" damagedbyexplosions="true" explosiondamagemultiplier="0.2" linkable="true" impactsoundtag="impact_metal_light" isshootable="true" GrabWhenSelected="true" AllowRotatingInEditor="false">
+
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="160,650,64,64" origin="0.5,0.5" />
+
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" depth="0.8" sourcerect="4,650,144,128" origin="0.5,0.5" canflipx="false" />
+
+    <Body width="128" height="112" density="18" />
+
+    <Deconstruct time="10">
+
+      <Item identifier="fpgacircuit" />
+
+      <Item identifier="copper" />
+
+    </Deconstruct>
+
+    <Fabricate suitablefabricators="fabricator" requiredtime="10">
+
+      <RequiredSkill identifier="electrical" level="35" />
+
+      <RequiredItem identifier="fpgacircuit" />
+
+      <RequiredItem identifier="copper" amount="2" />
+
+      <RequiredItem identifier="steel" />
+
+    </Fabricate>
+
+    <Price baseprice="320" minleveldifficulty="5">
+
+      <Price storeidentifier="merchantoutpost" />
+
+      <Price storeidentifier="merchantcity" multiplier="0.9" />
+
+      <Price storeidentifier="merchantresearch" multiplier="1.15" />
+
+      <Price storeidentifier="merchantengineering" multiplier="0.9" />
+
+    </Price>
+
+    <Powered powerconsumption="20" minvoltage="0.5" IsOn="true" canbeselected="false" />
+
+    <XeTerminalComponent IsAccessPanel="true" selectkey="Select" canbeselected="true" msg="ItemMsgInteractSelect">
+
+      <GuiFrame relativesize="0.68,0.74" minsize="780,500" maxsize="1180,780" anchor="Center" style="ItemUI" />
+
+    </XeTerminalComponent>
+
+    <Holdable selectkey="Select" pickkey="Use" slots="Any,RightHand,LeftHand" msg="ItemMsgDetachWrench" MsgWhenDropped="ItemMsgPickupSelect" PickingTime="4.0" aimpos="65,-10" handle1="0,0" attachable="true" AllowAttachInsideDoors="false" AllowInGameSpriteDepthEditing="true" aimable="true" DisallowAttachingOverTags="xe_controller,xe_terminal,xe_drive,xe_auto_assembler,container,reactor,engine,command,fabricator,deconstructor,medicalfabricator,researchstation">
+
+      <RequiredItem items="wrench,deattachtool" excludeditems="multitool" type="Equipped" />
+
+    </Holdable>
+
+    <ConnectionPanel selectkey="Action" canbeselected="true" msg="ItemMsgRewireScrewdriver" hudpriority="10">
+
+      <GuiFrame relativesize="0.2,0.32" minsize="400,350" maxsize="480,420" anchor="Center" style="ConnectionPanel" />
+
+      <RequiredItem identifier="screwdriver" type="Equipped" />
+
+      <input name="power_in" displayname="connection.powerin" />
+
+      <input name="xe_data_in" displayname="connection.xedatain" maxwires="4" />
+
+    </ConnectionPanel>
+
+    <Repairable selectkey="Action" header="electricalrepairsheader" deteriorationspeed="0.05" mindeteriorationdelay="180" maxdeteriorationdelay="720" mindeteriorationcondition="0" RepairThreshold="80" fixDurationHighSkill="5" fixDurationLowSkill="20" msg="ItemMsgRepairScrewdriver" hudpriority="10">
+
+      <GuiFrame relativesize="0.2,0.16" minsize="400,180" maxsize="480,280" anchor="Center" style="ItemUI" />
+
+      <RequiredSkill identifier="electrical" level="40" />
+
+      <RequiredItem identifier="screwdriver" type="Equipped" />
+
+    </Repairable>
+
+  </Item>
+
 
 
   <!-- XE Modular Wall Display Panel -->

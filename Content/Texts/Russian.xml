@@ -806,4 +806,56 @@
   <orderdialog.xe_cleanup_to_me>[name], убери разбросанные вещи в терминал XE!</orderdialog.xe_cleanup_to_me>
   <orderdialogself.xe_cleanup_to_me>Убираю вещи в терминал XE!</orderdialogself.xe_cleanup_to_me>
   <orderdialog.dismissed.xe_cleanup_to_me>[name], спасибо за уборку в терминал XE!</orderdialog.dismissed.xe_cleanup_to_me>
+  <entityname.xe_access_panel>Настенная панель доступа XE</entityname.xe_access_panel>
+  <entitydescription.xe_access_panel>Компактный настенный терминал для быстрого доступа к складу из шлюза или медотсека. Подключается по xe_data_in или через AP; ИИ-экипаж также использует его. Поддерживает фильтры по умолчанию и белый список.</entitydescription.xe_access_panel>
+  <xe.bus.keeplist>Оставить</xe.bus.keeplist>
+  <xe.bus.keeplist.tip>ID/теги через запятую с опц. количеством (напр. underwaterscooter:2, plasmacutter:1). По умолчанию остаются в шкафу при импорте/сортировке.</xe.bus.keeplist.tip>
+  <xe.bus.invertkeep>Инверс.</xe.bus.invertkeep>
+  <xe.bus.invertkeep.tip>Инвертировать список: указанные предметы можно забирать/сортировать, остальные остаются в шкафу.</xe.bus.invertkeep.tip>
+  <xe.ui.whitelist.btn>Список</xe.ui.whitelist.btn>
+  <xe.ui.whitelist.tip>Показать только белый список этого терминала. Ctrl+Shift+ПКМ (или W) для добавления/удаления.</xe.ui.whitelist.tip>
+  <xe.ui.defaultpreset.tip>Переключить вид по умолчанию при открытии этого терминала (сохраняется отдельно).</xe.ui.defaultpreset.tip>
+  <xe.ui.defaultpreset.auto>Откр.: Авто</xe.ui.defaultpreset.auto>
+  <xe.ui.defaultpreset.all>Откр.: Всё</xe.ui.defaultpreset.all>
+  <xe.ui.defaultpreset.whitelist>Откр.: Сп.</xe.ui.defaultpreset.whitelist>
+  <xe.ui.defaultpreset.cat>Откр.: %1</xe.ui.defaultpreset.cat>
+  <xe.msg.whitelistadded>Добавлено в белый список терминала.</xe.msg.whitelistadded>
+  <xe.msg.whitelistremoved>Удалено из белого списка терминала.</xe.msg.whitelistremoved>
+  <xe.msg.rebalanced>Шкаф сбалансирован (перемещено: %1)</xe.msg.rebalanced>
+  <xe.bus.evictempty.short>Замена 0%</xe.bus.evictempty.short>
+  <xe.bus.autoreclaim.short>Возврат излишка</xe.bus.autoreclaim.short>
+  <xe.bus.autoreclaim.tip>Автоматически забирать излишки предметов из квоты обратно в сеть</xe.bus.autoreclaim.tip>
+  <xe.bus.reclaimunlisted.short>Чистка</xe.bus.reclaimunlisted.short>
+  <xe.bus.reclaimunlisted.tip>Также забирать предметы вне списка квоты (выкл. по умолчанию)</xe.bus.reclaimunlisted.tip>
+  <xe.bus.quota.drophint>Сюда → Квота (ЛКМ+1 / ПКМ-1)</xe.bus.quota.drophint>
+  <xe.bus.keep.drophint>Сюда → Оставлять (ЛКМ+1 / ПКМ-1)</xe.bus.keep.drophint>
+  <xe.bus.rebalance>Баланс сейчас</xe.bus.rebalance>
+  <xe.bus.rebalance.tip>Немедленно вернуть излишки и пополнить нехватку</xe.bus.rebalance.tip>
+  <xe.bus.ghostexact.hint>Перетащите → точное совпадение (ЛКМ: +/-, ПКМ: тег)</xe.bus.ghostexact.hint>
+  <xe.ui.rawexpr.toggle.tip>Показать/скрыть текстовые выражения правил</xe.ui.rawexpr.toggle.tip>
+  <xe.ui.chip.remove>Удалить</xe.ui.chip.remove>
+  <xe.ui.state.allow>Разреш.</xe.ui.state.allow>
+  <xe.ui.state.deny>Запрет</xe.ui.state.deny>
+  <xe.ui.state.none>Нет</xe.ui.state.none>
+  <xe.ui.cat.cycle.tip>Клик: Нет -&gt; Разрешить -&gt; Запретить -&gt; Нет</xe.ui.cat.cycle.tip>
+  <xe.ui.match.exact>Точный предмет</xe.ui.match.exact>
+  <xe.ui.match.tag>Тег / Категория</xe.ui.match.tag>
+  <xe.ui.chip.exact.tip>ЛКМ: +/- | ПКМ: В тег | Shift+клик: Удалить</xe.ui.chip.exact.tip>
+  <xe.ui.chip.tag.tip>ЛКМ: +/- | ПКМ / Shift+клик: Удалить</xe.ui.chip.tag.tip>
+  <xe.ui.countchip.tip>ЛКМ: +1 | ПКМ: -1 | Колесо: ±1 | Shift+клик: Удалить</xe.ui.countchip.tip>
+  <xe.ui.cabxe.tip>Быстрые правила XE: %1
+Нажмите для настройки: Только хранение / Квота запаса</xe.ui.cabxe.tip>
+  <xe.ui.cabxe.mode.keep.tip>Оставлять указанные предметы при сортировке</xe.ui.cabxe.mode.keep.tip>
+  <xe.ui.cabxe.mode.quota>Квота запаса</xe.ui.cabxe.mode.quota>
+  <xe.ui.cabxe.mode.quota.tip>Поддержание целевой квоты: автопополнение недостачи и возврат излишка</xe.ui.cabxe.mode.quota.tip>
+  <xe.ui.cabxe.drophint>Перетащите предмет сюда, чтобы добавить правило</xe.ui.cabxe.drophint>
+  <xe.msg.purgedmissing>Удалено %1 предм. от отсутствующих модов</xe.msg.purgedmissing>
+  <xe.ui.missingmod.tip>Предмет из удалённого мода (Shift+ПКМ — удалить)</xe.ui.missingmod.tip>
+  <xe.ui.cabxe.mode.keep>Только хранить</xe.ui.cabxe.mode.keep>
+  <xe.bus.cellsonly.short>Только ячейки</xe.bus.cellsonly.short>
+  <xe.bus.cellsonly.tip>Пополнять только из виртуальных ячеек памяти, не затрагивая другие физические шкафы</xe.bus.cellsonly.tip>
+  <xe.store.delivertoxe>В терминал XE</xe.store.delivertoxe>
+  <xe.store.delivertoxe.tip>Поместить купленные припасы напрямую в онлайн-сеть XE субмарины (излишек попадёт в инвентарь)</xe.store.delivertoxe.tip>
+  <xe.store.delivertoxe.done>Доставлено в терминал XE: %1 шт.</xe.store.delivertoxe.done>
+  <xe.store.delivertoxe.partial>В терминал XE помещено: %1 шт.; в инвентарь из-за нехватки места: %2 шт.</xe.store.delivertoxe.partial>
 </infotexts>

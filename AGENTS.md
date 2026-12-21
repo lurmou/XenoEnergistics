@@ -12,6 +12,7 @@ Before designing, modifying, or reviewing any code in this repository:
    - Verify 100% key parity between `Content/Texts/ChineseSimplified.xml` and `Content/Texts/English.xml` (`KEY_DIFF = 0`).
    - Verify `Content/` contains zero `<Override` tags (`OVERRIDE_COUNT = 0`).
    - Verify `bin/Server/XenoEnergistics.Server.dll` TypeRefs contain zero Client-only UI/Graphics/Input types (only `Barotrauma.Camera` from `ItemComponent.Update`).
+   - **Mandatory UX / Aesthetics / Icon-First Gate (Always Review & Remind)**: Before finalizing any player-facing feature or UI change, explicitly evaluate usability, visual polish, and compactness — **prefer native Barotrauma icons (`CategoryButton.<Cat>`, `ItemPrefab.InventoryIcon`, status lamps) over text labels/buttons, move detailed instructions/IDs/rules into hover tooltips, avoid forcing players to memorize or copy-paste raw English identifiers/tags (support direct item icons, pickers, and drag-to-match exact item OR category), and proactively remind the user of any remaining UX friction or rough spots before shipping.**
 
 ## Code Intelligence Workflow (Serena + rg/ast-grep + Stop Gate)
 

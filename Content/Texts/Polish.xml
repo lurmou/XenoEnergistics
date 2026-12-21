@@ -806,4 +806,56 @@
   <orderdialog.xe_cleanup_to_me>[name], odłóż luźne przedmioty do terminala XE!</orderdialog.xe_cleanup_to_me>
   <orderdialogself.xe_cleanup_to_me>Odkładam przedmioty do terminala XE!</orderdialogself.xe_cleanup_to_me>
   <orderdialog.dismissed.xe_cleanup_to_me>[name], dzięki za odłożenie wszystkiego do terminala XE!</orderdialog.dismissed.xe_cleanup_to_me>
+  <entityname.xe_access_panel>Ścienny Panel Dostępu XE</entityname.xe_access_panel>
+  <entitydescription.xe_access_panel>Kompaktowy terminal ścienny do szybkiego dostępu do magazynu ze śluzy lub ambulatorium. Przez xe_data_in lub zasięg AP; używany też przez AI. Obsługuje domyślny filtr i białą listę.</entitydescription.xe_access_panel>
+  <xe.bus.keeplist>Zachowaj</xe.bus.keeplist>
+  <xe.bus.keeplist.tip>ID/tagi oddzielone przecinkami z opcjonalną liczbą (np. underwaterscooter:2). Zostają w szafce podczas importu/sortowania.</xe.bus.keeplist.tip>
+  <xe.bus.invertkeep>Odwróć</xe.bus.invertkeep>
+  <xe.bus.invertkeep.tip>Odwróć: wymienione przedmioty można importować/sortować, reszta zostaje w szafce.</xe.bus.invertkeep.tip>
+  <xe.ui.whitelist.btn>Lista</xe.ui.whitelist.btn>
+  <xe.ui.whitelist.tip>Pokaż tylko białą listę tego terminala. Ctrl+Shift+PPM (lub W).</xe.ui.whitelist.tip>
+  <xe.ui.defaultpreset.tip>Przełącz domyślny widok po otwarciu tego terminala (zapisywany osobno).</xe.ui.defaultpreset.tip>
+  <xe.ui.defaultpreset.auto>Start: Auto</xe.ui.defaultpreset.auto>
+  <xe.ui.defaultpreset.all>Start: Wszystko</xe.ui.defaultpreset.all>
+  <xe.ui.defaultpreset.whitelist>Start: Lista</xe.ui.defaultpreset.whitelist>
+  <xe.ui.defaultpreset.cat>Start: %1</xe.ui.defaultpreset.cat>
+  <xe.msg.whitelistadded>Dodano do białej listy terminala.</xe.msg.whitelistadded>
+  <xe.msg.whitelistremoved>Usunięto z białej listy terminala.</xe.msg.whitelistremoved>
+  <xe.msg.rebalanced>Szafka zbalansowana (przeniesiono: %1)</xe.msg.rebalanced>
+  <xe.bus.evictempty.short>Wym. 0%</xe.bus.evictempty.short>
+  <xe.bus.autoreclaim.short>Odbierz nadmiar</xe.bus.autoreclaim.short>
+  <xe.bus.autoreclaim.tip>Automatycznie zabieraj nadmiar przedmiotów z limitu do sieci</xe.bus.autoreclaim.tip>
+  <xe.bus.reclaimunlisted.short>Wyczyść resztę</xe.bus.reclaimunlisted.short>
+  <xe.bus.reclaimunlisted.tip>Zabieraj także przedmioty spoza limitu (domyślnie wył.)</xe.bus.reclaimunlisted.tip>
+  <xe.bus.quota.drophint>Upuść → Limit (L+1 / P-1)</xe.bus.quota.drophint>
+  <xe.bus.keep.drophint>Upuść → Zachowaj (L+1 / P-1)</xe.bus.keep.drophint>
+  <xe.bus.rebalance>Balansuj</xe.bus.rebalance>
+  <xe.bus.rebalance.tip>Natychmiast odbierz nadmiar i uzupełnij braki</xe.bus.rebalance.tip>
+  <xe.bus.ghostexact.hint>Upuść → dokładny przedmiot (L: Zezwól/Wyklucz, P: Tag)</xe.bus.ghostexact.hint>
+  <xe.ui.rawexpr.toggle.tip>Pokaż/ukryj edytor wyrażeń tekstowych</xe.ui.rawexpr.toggle.tip>
+  <xe.ui.chip.remove>Usuń</xe.ui.chip.remove>
+  <xe.ui.state.allow>Zezwól</xe.ui.state.allow>
+  <xe.ui.state.deny>Wyklucz</xe.ui.state.deny>
+  <xe.ui.state.none>Brak</xe.ui.state.none>
+  <xe.ui.cat.cycle.tip>Klik: Brak -&gt; Zezwól -&gt; Wyklucz -&gt; Brak</xe.ui.cat.cycle.tip>
+  <xe.ui.match.exact>Dokładny przedmiot</xe.ui.match.exact>
+  <xe.ui.match.tag>Tag / Kategoria</xe.ui.match.tag>
+  <xe.ui.chip.exact.tip>L: Zezwól/Wyklucz | P: Na tag | Shift+Klik: Usuń</xe.ui.chip.exact.tip>
+  <xe.ui.chip.tag.tip>L: Zezwól/Wyklucz | P / Shift+Klik: Usuń</xe.ui.chip.tag.tip>
+  <xe.ui.countchip.tip>L: +1 | P: -1 | Kółko: ±1 | Shift+Klik: Usuń</xe.ui.countchip.tip>
+  <xe.ui.cabxe.tip>Szybkie reguły XE: %1
+Kliknij, aby skonfigurować Tylko zachowaj / Limit zapasu</xe.ui.cabxe.tip>
+  <xe.ui.cabxe.mode.keep.tip>Zachowaj wskazane przedmioty podczas sortowania</xe.ui.cabxe.mode.keep.tip>
+  <xe.ui.cabxe.mode.quota>Limit zapasu</xe.ui.cabxe.mode.quota>
+  <xe.ui.cabxe.mode.quota.tip>Utrzymuj docelowy zapas: automatycznie uzupełnia braki i odbiera nadmiar</xe.ui.cabxe.mode.quota.tip>
+  <xe.ui.cabxe.drophint>Upuść przedmiot tutaj, aby dodać regułę</xe.ui.cabxe.drophint>
+  <xe.msg.purgedmissing>Usunięto %1 przedmiot(ów) z brakującego moda</xe.msg.purgedmissing>
+  <xe.ui.missingmod.tip>Brakujący przedmiot z moda (Shift+PPM, aby usunąć)</xe.ui.missingmod.tip>
+  <xe.ui.cabxe.mode.keep>Tylko zachowaj</xe.ui.cabxe.mode.keep>
+  <xe.bus.cellsonly.short>Tylko dyski</xe.bus.cellsonly.short>
+  <xe.bus.cellsonly.tip>Uzupełniaj wyłącznie z wirtualnych dysków pamięci, nie pobierając z innych szafek</xe.bus.cellsonly.tip>
+  <xe.store.delivertoxe>Do terminala XE</xe.store.delivertoxe>
+  <xe.store.delivertoxe.tip>Umieść kupione zapasy bezpośrednio w sieci XE okrętu (nadmiar trafi do ekwipunku)</xe.store.delivertoxe.tip>
+  <xe.store.delivertoxe.done>Dostarczono %1 zakupionych przedmiotów bezpośrednio do terminala XE</xe.store.delivertoxe.done>
+  <xe.store.delivertoxe.partial>Dostarczono %1 przedmiot(ów) do terminala XE; %2 przeniesiono do ekwipunku z braku miejsca</xe.store.delivertoxe.partial>
 </infotexts>

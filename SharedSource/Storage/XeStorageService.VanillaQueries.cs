@@ -1,0 +1,324 @@
+using System;
+using System.Collections.Generic;
+using Barotrauma;
+using Barotrauma.Items.Components;
+using XenoEnergistics.Automation;
+using XenoEnergistics.Compat;
+using XenoEnergistics.Core;
+using XenoEnergistics.Protocol;
+using Microsoft.Xna.Framework;
+
+namespace XenoEnergistics.Storage
+{
+    public sealed partial class XeStorageService
+    {
+        public int CountPlayerSubVirtualStock(Identifier itemIdentifier)
+        {
+            if (itemIdentifier.IsEmpty) { return 0; }
+            EnsureNetworkBound();
+            EnterMountsScope();
+            try
+            {
+                int total = 0;
+                foreach (var cellMc in _mountedCells.Values)
+                {
+                    if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
+                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                    total += cellMc.Cell.Store.CountTotalItemsForIdentifier(itemIdentifier);
+                }
+                return total;
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+        }
+
+        public int TryConsumeVirtualForMission(Identifier itemIdentifier, int requestedCount)
+        {
+            if (itemIdentifier.IsEmpty || requestedCount <= 0) { return 0; }
+            EnsureNetworkBound();
+            EnterMountsScope();
+            try
+            {
+                int remaining = requestedCount;
+                var modifiedCells = new List<MountedCell>();
+                foreach (var cellMc in _mountedCells.Values)
+                {
+                    if (remaining <= 0) { break; }
+                    if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
+                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+
+                    int took = cellMc.Cell.Store.TryConsumeForMission(itemIdentifier, remaining);
+                    if (took > 0)
+                    {
+                        remaining -= took;
+                        modifiedCells.Add(cellMc);
+                    }
+                }
+
+                for (int i = 0; i < modifiedCells.Count; i++)
+                {
+                    var cellMc = modifiedCells[i];
+                    MarkCellDirtyForSync(cellMc);
+                    cellMc.Cell.SyncPayloadFromStore(force: true);
+                }
+
+                return requestedCount - remaining;
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+        }
+
+        public void AccumulatePlayerSubVirtualOwnedCounts(Dictionary<Identifier, (int NonEmpty, int Total)> dest)
+        {
+            if (dest == null) { return; }
+            EnsureNetworkBound();
+            EnterMountsScope();
+            try
+            {
+                foreach (var cellMc in _mountedCells.Values)
+                {
+                    if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
+                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                    cellMc.Cell.Store.AccumulateOwnedCounts(dest);
+                }
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+        }
+
+        public void CollectPlayerSubVirtualL1Counts(Dictionary<Identifier, int> dest, bool excludeAiLocked = true, bool usableOnly = true)
+        {
+            if (dest == null) { return; }
+            EnsureNetworkBound();
+            EnterMountsScope();
+            try
+            {
+                foreach (var cellMc in _mountedCells.Values)
+                {
+                    if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
+                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                    ushort gid = cellMc.GridId;
+                    cellMc.Cell.Store.CollectL1CountsByIdentifier(
+                        dest,
+                        excludeAiLocked ? k => !IsKeyAiLocked(gid, k) : null,
+                        usableOnly);
+                }
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+        }
+
+        public int CountPlayerSubVirtualL1Matching(Func<ItemPrefab, bool> prefabPredicate, bool excludeAiLocked = true, bool usableOnly = true)
+        {
+            if (prefabPredicate == null) { return 0; }
+            EnsureNetworkBound();
+            EnterMountsScope();
+            try
+            {
+                int total = 0;
+                foreach (var cellMc in _mountedCells.Values)
+                {
+                    if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
+                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                    ushort gid = cellMc.GridId;
+                    total += cellMc.Cell.Store.CountL1Matching(k =>
+                    {
+                        if (excludeAiLocked && IsKeyAiLocked(gid, k)) { return false; }
+                        return ItemPrefab.Prefabs.TryGet(k.Identifier, out var pf) && pf != null && prefabPredicate(pf);
+                    }, usableOnly);
+                }
+                return total;
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+        }
+
+        private static int GetMinSellCondition10(Identifier id)
+        {
+            return ItemPrefab.Prefabs.TryGet(id, out var pf) && pf != null && pf.AllowSellingWhenBroken ? 0 : 900;
+        }
+
+        public void CollectPlayerSubVirtualSellableCounts(Dictionary<Identifier, int> dest)
+        {
+            if (dest == null) { return; }
+            EnsureNetworkBound();
+            EnterMountsScope();
+            try
+            {
+                string? currentLevelSeed = GameMain.GameSession?.LevelData?.Seed;
+                foreach (var cellMc in _mountedCells.Values)
+                {
+                    if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
+                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                    ushort gid = cellMc.GridId;
+                    Func<XeItemKey, bool> predicate = k => !IsKeyAiLocked(gid, k);
+                    cellMc.Cell.Store.CollectL1CountsByIdentifier(
+                        dest,
+                        predicate,
+                        usableOnly: true,
+                        minCondition10ById: GetMinSellCondition10);
+                    cellMc.Cell.Store.CollectSellableStatelessVaultCounts(
+                        dest,
+                        predicate,
+                        GetMinSellCondition10,
+                        currentLevelSeed);
+                }
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+        }
+
+        public int TryConsumePlayerSubVirtualSellableMatching(Func<ItemPrefab, bool> prefabPredicate, int requestedCount)
+        {
+            if (prefabPredicate == null || requestedCount <= 0) { return 0; }
+            EnsureNetworkBound();
+            EnterMountsScope();
+            try
+            {
+                int remaining = requestedCount;
+                var modifiedCells = new HashSet<MountedCell>();
+                string? currentLevelSeed = GameMain.GameSession?.LevelData?.Seed;
+
+                // Pass 1: consume L1 bulk items first (lower quality first inside each cell).
+                foreach (var cellMc in _mountedCells.Values)
+                {
+                    if (remaining <= 0) { break; }
+                    if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
+                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                    ushort gid = cellMc.GridId;
+                    int took = cellMc.Cell.Store.TryConsumeL1Matching(k =>
+                    {
+                        if (IsKeyAiLocked(gid, k)) { return false; }
+                        return ItemPrefab.Prefabs.TryGet(k.Identifier, out var pf) && pf != null && prefabPredicate(pf);
+                    }, remaining, usableOnly: true, minCondition10ById: GetMinSellCondition10);
+                    if (took > 0)
+                    {
+                        remaining -= took;
+                        modifiedCells.Add(cellMc);
+                    }
+                }
+
+                // Pass 2: fallback for clean stateless items still sitting in ArmoryCells.
+                if (remaining > 0)
+                {
+                    foreach (var cellMc in _mountedCells.Values)
+                    {
+                        if (remaining <= 0) { break; }
+                        if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
+                        if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                        ushort gid = cellMc.GridId;
+                        int took = cellMc.Cell.Store.TryConsumeSellableStatelessVaultMatching(k =>
+                        {
+                            if (IsKeyAiLocked(gid, k)) { return false; }
+                            return ItemPrefab.Prefabs.TryGet(k.Identifier, out var pf) && pf != null && prefabPredicate(pf);
+                        }, remaining, GetMinSellCondition10, currentLevelSeed);
+                        if (took > 0)
+                        {
+                            remaining -= took;
+                            modifiedCells.Add(cellMc);
+                        }
+                    }
+                }
+
+                foreach (var cellMc in modifiedCells)
+                {
+                    MarkCellDirtyForSync(cellMc);
+                    cellMc.Cell.SyncPayloadFromStore(force: true);
+                }
+
+                return requestedCount - remaining;
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+        }
+
+        public int TryConsumePlayerSubVirtualL1Matching(Func<ItemPrefab, bool> prefabPredicate, int requestedCount, bool excludeAiLocked = true, bool usableOnly = true)
+        {
+            if (prefabPredicate == null || requestedCount <= 0) { return 0; }
+            EnsureNetworkBound();
+            EnterMountsScope();
+            try
+            {
+                int remaining = requestedCount;
+                var modifiedCells = new List<MountedCell>();
+                foreach (var cellMc in _mountedCells.Values)
+                {
+                    if (remaining <= 0) { break; }
+                    if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
+                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                    ushort gid = cellMc.GridId;
+                    int took = cellMc.Cell.Store.TryConsumeL1Matching(k =>
+                    {
+                        if (excludeAiLocked && IsKeyAiLocked(gid, k)) { return false; }
+                        return ItemPrefab.Prefabs.TryGet(k.Identifier, out var pf) && pf != null && prefabPredicate(pf);
+                    }, remaining, usableOnly);
+                    if (took > 0)
+                    {
+                        remaining -= took;
+                        modifiedCells.Add(cellMc);
+                    }
+                }
+
+                for (int i = 0; i < modifiedCells.Count; i++)
+                {
+                    var cellMc = modifiedCells[i];
+                    MarkCellDirtyForSync(cellMc);
+                    cellMc.Cell.SyncPayloadFromStore(force: true);
+                }
+
+                return requestedCount - remaining;
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+        }
+
+        private void MarkCellDirtyForSync(MountedCell mc)
+        {
+            mc.Cell.MarkPayloadDirty();
+            _dirtyPayloadCells.Add(mc.Cell);
+            if (mc.AccountedInTerminal)
+            {
+                UpdateAccountingForCell(mc);
+            }
+            BumpGridInventoryVersion(mc.GridId);
+        }
+
+        private void FlushDirtyCellPayloads()
+        {
+            if (_dirtyPayloadCells.Count == 0) { return; }
+
+            _payloadFlushBuffer.Clear();
+            foreach (var cell in _dirtyPayloadCells)
+            {
+                _payloadFlushBuffer.Add(cell);
+            }
+            _dirtyPayloadCells.Clear();
+
+            for (int i = 0; i < _payloadFlushBuffer.Count; i++)
+            {
+                var cell = _payloadFlushBuffer[i];
+                if (cell.Item != null && !cell.Item.Removed)
+                {
+                    cell.SyncPayloadFromStore(force: false);
+                }
+            }
+        }
+
+    }
+}

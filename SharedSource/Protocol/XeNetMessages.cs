@@ -50,7 +50,12 @@ namespace XenoEnergistics.Protocol
         PackFixtureRequest = 43,
         DeployFixtureRequest = 44,
         HudTelemetrySubscribe = 45,
-        PackedFixtureSync = 46
+        PackedFixtureSync = 46,
+        TerminalPresetUpdate = 47,
+        TerminalPresetSync = 48,
+        BusRebalance = 49,
+        StoreDeliverToXeIntent = 50,
+        StoreDeliverToXeResult = 51
     }
 
     public enum XeTerminalActionType
@@ -62,7 +67,8 @@ namespace XenoEnergistics.Protocol
         SortContainers = 4,
         ImportCabinetsToDrives = 5,
         UnpackContainers = 6,
-        ToggleAiLock = 7
+        ToggleAiLock = 7,
+        PurgeMissingItem = 8
     }
 
     [NetworkSerialize]
@@ -101,11 +107,8 @@ namespace XenoEnergistics.Protocol
     }
 
     [NetworkSerialize]
-    public struct XeNetBusConfigUpdate : INetSerializableStruct
+    public struct XeNetBusRulePayload : INetSerializableStruct
     {
-        [NetworkSerialize]
-        public ushort BusId;
-
         [NetworkSerialize]
         public int Priority;
 
@@ -129,6 +132,99 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public string StockQuota;
+
+        [NetworkSerialize]
+        public string KeepList;
+
+        [NetworkSerialize]
+        public bool InvertKeepList;
+
+        [NetworkSerialize]
+        public bool AutoReclaimExcess;
+
+        [NetworkSerialize]
+        public bool ReclaimUnlisted;
+
+        [NetworkSerialize]
+        public bool RestockFromCellsOnly;
+
+        public static XeNetBusRulePayload FromConfig(XeBusConfig? config)
+        {
+            if (config == null)
+            {
+                return new XeNetBusRulePayload
+                {
+                    Role = XeBusRole.Storage,
+                    AccessMode = XeAccessMode.ReadWrite,
+                    AllowTags = string.Empty,
+                    DenyTags = string.Empty,
+                    StockQuota = string.Empty,
+                    KeepList = string.Empty
+                };
+            }
+
+            return new XeNetBusRulePayload
+            {
+                Priority = config.Priority,
+                Role = config.Role,
+                AccessMode = config.AccessMode,
+                AllowTags = config.AllowTags ?? string.Empty,
+                DenyTags = config.DenyTags ?? string.Empty,
+                EvictEmptyItems = config.EvictEmptyItems,
+                AutoCraftMissing = config.AutoCraftMissing,
+                StockQuota = config.StockQuota ?? string.Empty,
+                KeepList = config.KeepList ?? string.Empty,
+                InvertKeepList = config.InvertKeepList,
+                AutoReclaimExcess = config.AutoReclaimExcess,
+                ReclaimUnlisted = config.ReclaimUnlisted,
+                RestockFromCellsOnly = config.RestockFromCellsOnly
+            };
+        }
+
+        public readonly XeBusConfig ToConfig()
+        {
+            return new XeBusConfig
+            {
+                Priority = Priority,
+                Role = Role,
+                AccessMode = AccessMode,
+                AllowTags = AllowTags ?? string.Empty,
+                DenyTags = DenyTags ?? string.Empty,
+                EvictEmptyItems = EvictEmptyItems,
+                AutoCraftMissing = AutoCraftMissing,
+                StockQuota = StockQuota ?? string.Empty,
+                KeepList = KeepList ?? string.Empty,
+                InvertKeepList = InvertKeepList,
+                AutoReclaimExcess = AutoReclaimExcess,
+                ReclaimUnlisted = ReclaimUnlisted,
+                RestockFromCellsOnly = RestockFromCellsOnly
+            };
+        }
+
+        public readonly string ToSignature()
+        {
+            return $"{Priority}:{(int)Role}:{(int)AccessMode}:{EvictEmptyItems}:{AutoCraftMissing}:{InvertKeepList}:{AutoReclaimExcess}:{ReclaimUnlisted}:{RestockFromCellsOnly}:{AllowTags ?? ""}|{DenyTags ?? ""}|{StockQuota ?? ""}|{KeepList ?? ""}";
+        }
+    }
+
+    [NetworkSerialize]
+    public struct XeNetBusConfigUpdate : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort BusId;
+
+        [NetworkSerialize]
+        public XeNetBusRulePayload Rule;
+
+        [NetworkSerialize]
+        public ushort SourceTerminalId;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetBusRebalance : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort BusId;
 
         [NetworkSerialize]
         public ushort SourceTerminalId;
@@ -295,28 +391,7 @@ namespace XenoEnergistics.Protocol
         public ushort BusId;
 
         [NetworkSerialize]
-        public int Priority;
-
-        [NetworkSerialize]
-        public XeBusRole Role;
-
-        [NetworkSerialize]
-        public XeAccessMode AccessMode;
-
-        [NetworkSerialize]
-        public string AllowTags;
-
-        [NetworkSerialize]
-        public string DenyTags;
-
-        [NetworkSerialize]
-        public bool EvictEmptyItems;
-
-        [NetworkSerialize]
-        public bool AutoCraftMissing;
-
-        [NetworkSerialize]
-        public string StockQuota;
+        public XeNetBusRulePayload Rule;
 
         [NetworkSerialize]
         public ushort[] LinkedContainerIds;
@@ -410,28 +485,7 @@ namespace XenoEnergistics.Protocol
         public ushort BusId;
 
         [NetworkSerialize]
-        public int Priority;
-
-        [NetworkSerialize]
-        public XeBusRole Role;
-
-        [NetworkSerialize]
-        public XeAccessMode AccessMode;
-
-        [NetworkSerialize]
-        public string AllowTags;
-
-        [NetworkSerialize]
-        public string DenyTags;
-
-        [NetworkSerialize]
-        public bool EvictEmptyItems;
-
-        [NetworkSerialize]
-        public bool AutoCraftMissing;
-
-        [NetworkSerialize]
-        public string StockQuota;
+        public XeNetBusRulePayload Rule;
 
         [NetworkSerialize]
         public ushort[] LinkedContainerIds;
@@ -1203,5 +1257,48 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public string SavedColorRgba;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetTerminalPresetUpdate : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public string DefaultOpenFilter;
+
+        [NetworkSerialize]
+        public string PinnedFilterIds;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetTerminalPresetSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public string DefaultOpenFilter;
+
+        [NetworkSerialize]
+        public string PinnedFilterIds;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetStoreDeliverToXeIntent : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public Identifier StoreIdentifier;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetStoreDeliverToXeResult : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public int DepositedCount;
+
+        [NetworkSerialize]
+        public int OverflowCount;
     }
 }

@@ -806,4 +806,56 @@
   <orderdialog.xe_cleanup_to_me>[name]，把散落的物品收到 XE 终端里！</orderdialog.xe_cleanup_to_me>
   <orderdialogself.xe_cleanup_to_me>正在把物品整理进 XE 终端！</orderdialogself.xe_cleanup_to_me>
   <orderdialog.dismissed.xe_cleanup_to_me>[name]，谢谢你把东西收进 XE 终端！</orderdialog.dismissed.xe_cleanup_to_me>
+  <entityname.xe_access_panel>XE 壁挂存取面板</entityname.xe_access_panel>
+  <entitydescription.xe_access_panel>小巧的壁挂式纯存取分机，适合安装在气闸室、医疗室或炮塔走廊。接入 xe_data_in 数据线或位于 AP 无线覆盖内即可访问全船仓库；船内 AI 船员也会自动使用。支持按面板独立固定打开筛选与专属白名单。</entitydescription.xe_access_panel>
+  <xe.bus.keeplist>保留</xe.bus.keeplist>
+  <xe.bus.keeplist.tip>逗号分隔的物品 ID/标签，可带数量（如 underwaterscooter:2, plasmacutter:1, oxygentank）。默认模式下清单内物品留在柜中，不被一键入盘或整理吸走。</xe.bus.keeplist.tip>
+  <xe.bus.invertkeep>翻转</xe.bus.invertkeep>
+  <xe.bus.invertkeep.tip>翻转为不保留模式：清单内物品允许被吸走/整理回主网，清单外物品全部留在柜中不动。</xe.bus.invertkeep.tip>
+  <xe.ui.whitelist.btn>白名单</xe.ui.whitelist.btn>
+  <xe.ui.whitelist.tip>仅显示加入此终端专属白名单的物品。悬停物品按 Ctrl+Shift+右键（或 W）可加入/移出。</xe.ui.whitelist.tip>
+  <xe.ui.defaultpreset.tip>点击切换每次打开此终端时自动应用的默认视图（每个终端独立保存）。</xe.ui.defaultpreset.tip>
+  <xe.ui.defaultpreset.auto>打开: 记忆</xe.ui.defaultpreset.auto>
+  <xe.ui.defaultpreset.all>打开: 全部</xe.ui.defaultpreset.all>
+  <xe.ui.defaultpreset.whitelist>打开: 白名单</xe.ui.defaultpreset.whitelist>
+  <xe.ui.defaultpreset.cat>打开: %1</xe.ui.defaultpreset.cat>
+  <xe.msg.whitelistadded>已加入此终端白名单。</xe.msg.whitelistadded>
+  <xe.msg.whitelistremoved>已移出此终端白名单。</xe.msg.whitelistremoved>
+  <xe.msg.rebalanced>柜体已平衡（转移 %1 件）</xe.msg.rebalanced>
+  <xe.bus.evictempty.short>0% 换充</xe.bus.evictempty.short>
+  <xe.bus.autoreclaim.short>超额回收</xe.bus.autoreclaim.short>
+  <xe.bus.autoreclaim.tip>配额清单内超出数量的物品自动回收到网络</xe.bus.autoreclaim.tip>
+  <xe.bus.reclaimunlisted.short>清空杂物</xe.bus.reclaimunlisted.short>
+  <xe.bus.reclaimunlisted.tip>同时回收不在配额清单内的其他物品（默认关闭）</xe.bus.reclaimunlisted.tip>
+  <xe.bus.quota.drophint>拖入物品 → 配额（左+1 / 右-1）</xe.bus.quota.drophint>
+  <xe.bus.keep.drophint>拖入物品 → 保留（左+1 / 右-1）</xe.bus.keep.drophint>
+  <xe.bus.rebalance>立即平衡</xe.bus.rebalance>
+  <xe.bus.rebalance.tip>立即对当前柜体执行多余回收与缺额补充</xe.bus.rebalance.tip>
+  <xe.bus.ghostexact.hint>拖入物品按精确匹配添加（左键切允许/排除，右键转标签）</xe.bus.ghostexact.hint>
+  <xe.ui.rawexpr.toggle.tip>展开/收起高级文本规则表达式</xe.ui.rawexpr.toggle.tip>
+  <xe.ui.chip.remove>移除</xe.ui.chip.remove>
+  <xe.ui.state.allow>允许</xe.ui.state.allow>
+  <xe.ui.state.deny>排除</xe.ui.state.deny>
+  <xe.ui.state.none>未设置</xe.ui.state.none>
+  <xe.ui.cat.cycle.tip>点击切换：未设置 → 允许 → 排除 → 未设置</xe.ui.cat.cycle.tip>
+  <xe.ui.match.exact>精确物品</xe.ui.match.exact>
+  <xe.ui.match.tag>标签 / 分类</xe.ui.match.tag>
+  <xe.ui.chip.exact.tip>左键：允许/排除 | 右键：转为标签 | Shift+点击：移除</xe.ui.chip.exact.tip>
+  <xe.ui.chip.tag.tip>左键：允许/排除 | 右键 / Shift+点击：移除</xe.ui.chip.tag.tip>
+  <xe.ui.countchip.tip>左键：+1 | 右键：-1 | 滚轮：±1 | Shift+点击：移除</xe.ui.countchip.tip>
+  <xe.ui.cabxe.tip>XE 快捷规则：%1
+点击配置仅保留 / 定量配额</xe.ui.cabxe.tip>
+  <xe.ui.cabxe.mode.keep.tip>整理或入库时将清单物品留在本柜体</xe.ui.cabxe.mode.keep.tip>
+  <xe.ui.cabxe.mode.quota>定量配额</xe.ui.cabxe.mode.quota>
+  <xe.ui.cabxe.mode.quota.tip>按配额维持目标数量：不足自动补给，超额自动回收</xe.ui.cabxe.mode.quota.tip>
+  <xe.ui.cabxe.drophint>拖入物品以添加规则</xe.ui.cabxe.drophint>
+  <xe.msg.purgedmissing>已清除 %1 个缺失模组残留物品</xe.msg.purgedmissing>
+  <xe.ui.missingmod.tip>缺失模组物品（Shift+右键清除）</xe.ui.missingmod.tip>
+  <xe.ui.cabxe.mode.keep>仅保留</xe.ui.cabxe.mode.keep>
+  <xe.bus.cellsonly.short>仅限磁盘</xe.bus.cellsonly.short>
+  <xe.bus.cellsonly.tip>仅从虚拟存储磁盘调货补给，不从其他物理储物柜抽调物品</xe.bus.cellsonly.tip>
+  <xe.store.delivertoxe>存入 XE 终端</xe.store.delivertoxe>
+  <xe.store.delivertoxe.tip>直接将购买的补给品存入潜艇在线 XE 网络（空间不足的物品自动转入随身物品栏）</xe.store.delivertoxe.tip>
+  <xe.store.delivertoxe.done>已将 %1 件补给品直接存入 XE 终端</xe.store.delivertoxe.done>
+  <xe.store.delivertoxe.partial>已将 %1 件补给品存入 XE 终端，%2 件因容量不足转入随身物品栏</xe.store.delivertoxe.partial>
 </infotexts>

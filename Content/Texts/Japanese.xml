@@ -806,4 +806,56 @@
   <orderdialog.xe_cleanup_to_me>[name]、散らばった物をXE端末に収納してくれ！</orderdialog.xe_cleanup_to_me>
   <orderdialogself.xe_cleanup_to_me>XE端末に片付けています！</orderdialogself.xe_cleanup_to_me>
   <orderdialog.dismissed.xe_cleanup_to_me>[name]、XE端末への片付けありがとう！</orderdialog.dismissed.xe_cleanup_to_me>
+  <entityname.xe_access_panel>XE 壁掛けアクセスパネル</entityname.xe_access_panel>
+  <entitydescription.xe_access_panel>エアロックや医務室向けの小型壁掛けアクセス端末。xe_data_in 配線または AP 無線範囲内で利用でき、AI クルーも自動で利用します。パネルごとの初期フィルタとホワイトリストを保存可能。</entitydescription.xe_access_panel>
+  <xe.bus.keeplist>保持</xe.bus.keeplist>
+  <xe.bus.keeplist.tip>カンマ区切りの ID/タグ（例: underwaterscooter:2, plasmacutter:1）。通常モードではこのリスト内のアイテムを保管庫に残します。</xe.bus.keeplist.tip>
+  <xe.bus.invertkeep>反転</xe.bus.invertkeep>
+  <xe.bus.invertkeep.tip>反転モード: リスト内のアイテムのみ取り込み/整理を許可し、それ以外を保管庫に残します。</xe.bus.invertkeep.tip>
+  <xe.ui.whitelist.btn>リスト</xe.ui.whitelist.btn>
+  <xe.ui.whitelist.tip>この端末のホワイトリストのみ表示。Ctrl+Shift+右クリック（または W）で追加/削除。</xe.ui.whitelist.tip>
+  <xe.ui.defaultpreset.tip>クリックでこの端末を開いた時の初期表示を切替（端末別に保存）。</xe.ui.defaultpreset.tip>
+  <xe.ui.defaultpreset.auto>初期: 自動</xe.ui.defaultpreset.auto>
+  <xe.ui.defaultpreset.all>初期: 全て</xe.ui.defaultpreset.all>
+  <xe.ui.defaultpreset.whitelist>初期: リスト</xe.ui.defaultpreset.whitelist>
+  <xe.ui.defaultpreset.cat>初期: %1</xe.ui.defaultpreset.cat>
+  <xe.msg.whitelistadded>この端末のホワイトリストに追加しました。</xe.msg.whitelistadded>
+  <xe.msg.whitelistremoved>この端末のホワイトリストから削除しました。</xe.msg.whitelistremoved>
+  <xe.msg.rebalanced>キャビネットを均衡化しました（%1 件移動）</xe.msg.rebalanced>
+  <xe.bus.evictempty.short>0% 交換</xe.bus.evictempty.short>
+  <xe.bus.autoreclaim.short>超過回収</xe.bus.autoreclaim.short>
+  <xe.bus.autoreclaim.tip>割当リストの超過分を自動でネットワークへ回収</xe.bus.autoreclaim.tip>
+  <xe.bus.reclaimunlisted.short>未登録回収</xe.bus.reclaimunlisted.short>
+  <xe.bus.reclaimunlisted.tip>割当リストにないアイテムも回収（初期設定オフ）</xe.bus.reclaimunlisted.tip>
+  <xe.bus.quota.drophint>ドロップ → 割当（左+1 / 右-1）</xe.bus.quota.drophint>
+  <xe.bus.keep.drophint>ドロップ → 保持（左+1 / 右-1）</xe.bus.keep.drophint>
+  <xe.bus.rebalance>今すぐ均衡</xe.bus.rebalance>
+  <xe.bus.rebalance.tip>このキャビネットの余剰回収と不足補充を即時実行</xe.bus.rebalance.tip>
+  <xe.bus.ghostexact.hint>ドロップで完全一致追加（左:許可/除外 右:タグ変換）</xe.bus.ghostexact.hint>
+  <xe.ui.rawexpr.toggle.tip>高度なテキスト式エディタを開閉</xe.ui.rawexpr.toggle.tip>
+  <xe.ui.chip.remove>削除</xe.ui.chip.remove>
+  <xe.ui.state.allow>許可</xe.ui.state.allow>
+  <xe.ui.state.deny>除外</xe.ui.state.deny>
+  <xe.ui.state.none>未設定</xe.ui.state.none>
+  <xe.ui.cat.cycle.tip>クリック: 未設定 → 許可 → 除外 → 未設定</xe.ui.cat.cycle.tip>
+  <xe.ui.match.exact>完全一致</xe.ui.match.exact>
+  <xe.ui.match.tag>タグ / カテゴリ</xe.ui.match.tag>
+  <xe.ui.chip.exact.tip>左: 許可/除外 | 右: タグ変換 | Shift+クリック: 削除</xe.ui.chip.exact.tip>
+  <xe.ui.chip.tag.tip>左: 許可/除外 | 右 / Shift+クリック: 削除</xe.ui.chip.tag.tip>
+  <xe.ui.countchip.tip>左: +1 | 右: -1 | ホイール: ±1 | Shift+クリック: 削除</xe.ui.countchip.tip>
+  <xe.ui.cabxe.tip>XE クイックルール：%1
+クリックして保持のみ / 定量割当を設定</xe.ui.cabxe.tip>
+  <xe.ui.cabxe.mode.keep.tip>整理・収納時に指定アイテムをこのキャビネットに保持</xe.ui.cabxe.mode.keep.tip>
+  <xe.ui.cabxe.mode.quota>定量割当</xe.ui.cabxe.mode.quota>
+  <xe.ui.cabxe.mode.quota.tip>目標数量を維持：不足分を自動補充し、超過分を自動回収します</xe.ui.cabxe.mode.quota.tip>
+  <xe.ui.cabxe.drophint>ここにアイテムをドロップしてルールを追加</xe.ui.cabxe.drophint>
+  <xe.msg.purgedmissing>不足MODアイテムを %1 個削除しました</xe.msg.purgedmissing>
+  <xe.ui.missingmod.tip>不足MODアイテム（Shift+右クリックで削除）</xe.ui.missingmod.tip>
+  <xe.ui.cabxe.mode.keep>保持のみ</xe.ui.cabxe.mode.keep>
+  <xe.bus.cellsonly.short>セル限定</xe.bus.cellsonly.short>
+  <xe.bus.cellsonly.tip>他の物理保管庫からは引き出さず、仮想ストレージセルからのみ補充します</xe.bus.cellsonly.tip>
+  <xe.store.delivertoxe>XE ターミナルへ配送</xe.store.delivertoxe>
+  <xe.store.delivertoxe.tip>購入した物資を潜水艦のオンライン XE ネットワークに直接格納します（空き不足分は所持品へ）</xe.store.delivertoxe.tip>
+  <xe.store.delivertoxe.done>%1 個の購入物資を XE ターミナルに直接格納しました</xe.store.delivertoxe.done>
+  <xe.store.delivertoxe.partial>%1 個を XE ターミナルに格納しました。%2 個は容量不足のため所持品へ移動しました</xe.store.delivertoxe.partial>
 </infotexts>

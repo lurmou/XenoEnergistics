@@ -5,7 +5,13 @@ using System.Linq;
 using System.Reflection;
 using Barotrauma;
 using Barotrauma.Items.Components;
+using Barotrauma.Networking;
 using HarmonyLib;
+using Microsoft.Xna.Framework;
+#if CLIENT
+using XenoEnergistics.Net;
+using XenoEnergistics.UI;
+#endif
 using XenoEnergistics.Storage;
 
 namespace XenoEnergistics.Core
@@ -13,11 +19,12 @@ namespace XenoEnergistics.Core
     /// <summary>
     /// Lightweight, on-demand hooks bridging vanilla Barotrauma inventory readers with XE virtual ME cells:
     /// - Store "Owned" counts (Client, zero fake items, zero double-count of linked physical cabinets)
+    /// - Outpost Store "Sell from Sub" (SP + MP unified via vanilla SoldItem(ID=0, Origin=Submarine), zero custom net packets, marks Removed=true to block buyback exploits)
     /// - Outpost Mechanic submarine/item upgrades (HasResources + TryTakeResources atomically on SP/Server)
     /// - Submarine.CheckFuel() and AI missing-resource chatter (fuel rods, oxygen tanks, welding fuel, ammo boxes)
     /// Zero per-frame overhead: runs only when those vanilla UI panels, purchases, or rare checks execute.
     /// </summary>
-    public static class XeVanillaIntegrationBridge
+    public static partial class XeVanillaIntegrationBridge
     {
         private static readonly Identifier ReactorFuelTag = new("reactorfuel");
         private static readonly Identifier OxygenSourceTag = new("oxygensource");
@@ -26,7 +33,7 @@ namespace XenoEnergistics.Core
         private static readonly Identifier XeCellTag = new("xe_storage_cell");
 
         private static readonly MethodInfo? UpgradeGetAppliesMethod =
-            AccessTools.Method(typeof(UpgradeResourceCost), nameof(UpgradeResourceCost.AppliesForLevel), new[] { typeof(int?) });
+            AccessTools.Method(typeof(UpgradeResourceCost), nameof(UpgradeResourceCost.AppliesForLevel), new[] { typeof(int) });
         private static readonly MethodInfo? UpgradeMatchesItemMethod =
             AccessTools.Method(typeof(UpgradeResourceCost), nameof(UpgradeResourceCost.MatchesItem), new[] { typeof(Item) });
         private static readonly MethodInfo? UpgradeMatchesPrefabMethod =
@@ -35,10 +42,109 @@ namespace XenoEnergistics.Core
             AccessTools.Field(typeof(UpgradeResourceCost), "Amount");
         private static readonly MethodInfo? FindAllAllowedSubItemsMethod =
             AccessTools.Method(typeof(CargoManager), "FindAllItemsOnPlayerAndAllowedSubs");
+        private static readonly FieldInfo? CargoCampaignField =
+            AccessTools.Field(typeof(CargoManager), "campaign");
+        private static readonly FieldInfo? CargoOnSoldItemsChangedField =
+            AccessTools.Field(typeof(CargoManager), "OnSoldItemsChanged");
+        private static readonly MethodInfo? LocationNotifyStoresChangedMethod =
+            AccessTools.Method(typeof(Location), "NotifyStoresChanged", Type.EmptyTypes);
+        private static readonly MethodInfo? CargoItemSpawnedMethod =
+            AccessTools.Method(typeof(CargoManager), "ItemSpawned", new[] { typeof(PurchasedItem), typeof(Item), typeof(CargoManager) });
+
+        private static readonly Dictionary<byte, (Identifier StoreId, double ExpiresAt)> PendingDeliverToXeIntents = new();
+        private static List<ushort>? _activeDeliverToXeGridIds;
+        private static Client? _activeDeliverToXeClient;
+
+        public static Action<Client, int, int>? ServerNotifyStoreDeliverResult;
+
+#if CLIENT
+        private static readonly MethodInfo? CargoGetSoldEntitiesMethod =
+            AccessTools.PropertyGetter(typeof(CargoManager), "SoldEntities");
+        private static readonly Type? SoldEntityType =
+            typeof(CargoManager).GetNestedType("SoldEntity", BindingFlags.NonPublic | BindingFlags.Public);
+        private static readonly Type? SellStatusType =
+            SoldEntityType?.GetNestedType("SellStatus", BindingFlags.NonPublic | BindingFlags.Public);
+        private static readonly ConstructorInfo? SoldEntityPrefabCtor =
+            SellStatusType != null ? SoldEntityType?.GetConstructor(new[] { typeof(ItemPrefab), SellStatusType }) : null;
+        private static readonly object? SellStatusLocalValue =
+            SellStatusType != null && Enum.TryParse(SellStatusType, "Local", out var parsedSellStatus)
+                ? parsedSellStatus
+                : null;
+#endif
+
+        private static int GetMinSellCondition10(Identifier id)
+        {
+            return ItemPrefab.Prefabs.TryGet(id, out var pf) && pf != null && pf.AllowSellingWhenBroken ? 0 : 900;
+        }
+
+        /// <summary>
+        /// Validates that every cached reflection binding against Barotrauma.dll / DedicatedServer.dll
+        /// exists with the expected static/instance signature. Returns an empty list when all bindings are healthy.
+        /// </summary>
+        public static IReadOnlyList<string> ValidateReflectionBindings()
+        {
+            var errors = new List<string>();
+            static void Check(List<string> list, string name, object? member, bool? expectStatic = null)
+            {
+                if (member == null)
+                {
+                    list.Add($"Missing reflection target: {name}");
+                    return;
+                }
+                if (expectStatic.HasValue)
+                {
+                    bool? actualStatic = member switch
+                    {
+                        MethodInfo mi => mi.IsStatic,
+                        FieldInfo fi => fi.IsStatic,
+                        ConstructorInfo ci => ci.IsStatic,
+                        _ => null
+                    };
+                    if (actualStatic.HasValue && actualStatic.Value != expectStatic.Value)
+                    {
+                        list.Add($"Static mismatch on {name}: expected IsStatic={expectStatic.Value}, got {actualStatic.Value}");
+                    }
+                }
+            }
+
+            Check(errors, "UpgradeResourceCost.AppliesForLevel", UpgradeGetAppliesMethod, expectStatic: false);
+            Check(errors, "UpgradeResourceCost.MatchesItem(Item)", UpgradeMatchesItemMethod, expectStatic: false);
+            Check(errors, "UpgradeResourceCost.MatchesItem(ItemPrefab)", UpgradeMatchesPrefabMethod, expectStatic: false);
+            Check(errors, "UpgradeResourceCost.Amount", UpgradeAmountField, expectStatic: false);
+            Check(errors, "CargoManager.FindAllItemsOnPlayerAndAllowedSubs", FindAllAllowedSubItemsMethod, expectStatic: true);
+            Check(errors, "CargoManager.campaign", CargoCampaignField, expectStatic: false);
+            Check(errors, "CargoManager.OnSoldItemsChanged", CargoOnSoldItemsChangedField, expectStatic: false);
+            Check(errors, "Location.NotifyStoresChanged", LocationNotifyStoresChangedMethod, expectStatic: false);
+            Check(errors, "CargoManager.ItemSpawned", CargoItemSpawnedMethod, expectStatic: true);
+#if CLIENT
+            Check(errors, "CargoManager.get_SoldEntities", CargoGetSoldEntitiesMethod, expectStatic: false);
+            Check(errors, "CargoManager+SoldEntity", SoldEntityType);
+            Check(errors, "CargoManager+SoldEntity+SellStatus", SellStatusType);
+            Check(errors, "CargoManager+SoldEntity(ItemPrefab, SellStatus)", SoldEntityPrefabCtor, expectStatic: false);
+            Check(errors, "CargoManager+SoldEntity+SellStatus.Local", SellStatusLocalValue);
+            Check(errors, "Store.get_OwnedItems", StoreGetOwnedItemsMethod, expectStatic: false);
+            Check(errors, "Store.get_ActiveStore", StoreGetActiveStoreMethod, expectStatic: false);
+            Check(errors, "Store.get_CargoManager", StoreGetCargoManagerMethod, expectStatic: false);
+            Check(errors, "Store.deliveryPrompt", StoreDeliveryPromptField, expectStatic: false);
+            Check(errors, "Store.itemsToSellFromSub", StoreItemsToSellFromSubField, expectStatic: false);
+            Check(errors, "Store+ItemQuantity", StoreItemQuantityType);
+            Check(errors, "Store+ItemQuantity.Add", ItemQuantityAddMethod, expectStatic: false);
+            Check(errors, "Store+ItemQuantity(int, bool)", ItemQuantityCtor, expectStatic: false);
+#endif
+            return errors;
+        }
 
 #if CLIENT
         private static readonly MethodInfo? StoreGetOwnedItemsMethod =
             AccessTools.PropertyGetter(typeof(Store), "OwnedItems");
+        private static readonly MethodInfo? StoreGetActiveStoreMethod =
+            AccessTools.PropertyGetter(typeof(Store), "ActiveStore");
+        private static readonly MethodInfo? StoreGetCargoManagerMethod =
+            AccessTools.PropertyGetter(typeof(Store), "CargoManager");
+        private static readonly FieldInfo? StoreDeliveryPromptField =
+            AccessTools.Field(typeof(Store), "deliveryPrompt");
+        private static readonly FieldInfo? StoreItemsToSellFromSubField =
+            AccessTools.Field(typeof(Store), "itemsToSellFromSub");
         private static readonly Type? StoreItemQuantityType =
             typeof(Store).GetNestedType("ItemQuantity", BindingFlags.NonPublic | BindingFlags.Public);
         private static readonly MethodInfo? ItemQuantityAddMethod =
@@ -47,25 +153,24 @@ namespace XenoEnergistics.Core
             StoreItemQuantityType?.GetConstructor(new[] { typeof(int), typeof(bool) });
 #endif
 
+        private static bool TryPatch(Harmony harmony, MethodBase? original, HarmonyMethod? prefix = null, HarmonyMethod? postfix = null, HarmonyMethod? finalizer = null)
+        {
+            return XeHarmonyPatchRunner.TryPatch(harmony, original, prefix: prefix, postfix: postfix, finalizer: finalizer);
+        }
+
         public static void ApplyPatches(Harmony harmony)
         {
             if (harmony == null) { return; }
 
             var checkFuel = AccessTools.Method(typeof(Submarine), nameof(Submarine.CheckFuel), Type.EmptyTypes);
-            if (checkFuel != null)
-            {
-                harmony.Patch(checkFuel, postfix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnSubmarineCheckFuelPostfix)));
-            }
+            TryPatch(harmony, checkFuel, postfix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnSubmarineCheckFuelPostfix)));
 
             // Upgrade material checks & atomic deduction (Server + SP; HasResources also runs on Client UI preview)
             var hasRes = AccessTools.Method(
                 typeof(UpgradeResourceCost),
                 nameof(UpgradeResourceCost.HasResources),
                 new[] { typeof(IEnumerable<UpgradeResourceCost>), typeof(Character), typeof(int?), typeof(IEnumerable<Item>) });
-            if (hasRes != null)
-            {
-                harmony.Patch(hasRes, postfix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnUpgradeHasResourcesPostfix)));
-            }
+            TryPatch(harmony, hasRes, postfix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnUpgradeHasResourcesPostfix)));
 
             var tryTake = AccessTools.Method(
                 typeof(UpgradeResourceCost),
@@ -77,10 +182,7 @@ namespace XenoEnergistics.Core
                     typeof(IReadOnlyList<ItemPrefab>).MakeByRefType(),
                     typeof(int?)
                 });
-            if (tryTake != null)
-            {
-                harmony.Patch(tryTake, prefix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnUpgradeTryTakeResourcesPrefix)));
-            }
+            TryPatch(harmony, tryTake, prefix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnUpgradeTryTakeResourcesPrefix)));
 
             // Suppress false AI chatter when virtual ME disks hold ample fuel/oxygen/welding fuel/ammo
             PatchAiReportMethod(harmony, "Barotrauma.AIObjectiveFindDivingGear", "ReportOxygenTankCount", nameof(OnReportOxygenTankCountPrefix));
@@ -88,13 +190,140 @@ namespace XenoEnergistics.Core
             PatchAiReportNestedMethod(harmony, "Barotrauma.Items.Components.ReactorBase", "ReportFuelRodCount", nameof(OnReportFuelRodPrefix));
             PatchAiReportNestedMethod(harmony, "Barotrauma.Items.Components.Turret", "CheckRemainingAmmo", nameof(OnCheckRemainingAmmoPrefix));
 
+            var serverSellItems = AccessTools.Method(
+                typeof(CargoManager),
+                nameof(CargoManager.SellItems),
+                new[] { typeof(Identifier), typeof(List<SoldItem>), typeof(Client) });
+            TryPatch(harmony, serverSellItems, prefix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnServerSellItemsPrefix)));
+
+            var purchaseItems = AccessTools.Method(
+                typeof(CargoManager),
+                nameof(CargoManager.PurchaseItems),
+                new[] { typeof(Identifier), typeof(List<PurchasedItem>), typeof(bool), typeof(Client) });
+            TryPatch(
+                harmony,
+                purchaseItems,
+                prefix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnCargoPurchaseItemsPrefix)),
+                finalizer: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnCargoPurchaseItemsFinalizer)));
+
+            var deliverToChar = AccessTools.Method(
+                typeof(CargoManager),
+                nameof(CargoManager.DeliverItemsToCharacter),
+                new[] { typeof(IEnumerable<PurchasedItem>), typeof(Character), typeof(CargoManager) });
+            TryPatch(harmony, deliverToChar, prefix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnDeliverItemsToCharacterPrefix)));
+
 #if CLIENT
             var updateOwned = AccessTools.Method(typeof(Store), "UpdateOwnedItems", Type.EmptyTypes);
-            if (updateOwned != null)
-            {
-                harmony.Patch(updateOwned, postfix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnStoreUpdateOwnedItemsPostfix)));
-            }
+            TryPatch(harmony, updateOwned, postfix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnStoreUpdateOwnedItemsPostfix)));
+
+            var refreshSellSub = AccessTools.Method(typeof(Store), "RefreshItemsToSellFromSub", Type.EmptyTypes);
+            TryPatch(
+                harmony,
+                refreshSellSub,
+                prefix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnStoreRefreshItemsToSellFromSubPrefix)),
+                postfix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnStoreRefreshItemsToSellFromSubPostfix)) { priority = Priority.Last });
+
+            var storeBuyItems = AccessTools.Method(typeof(Store), "BuyItems", Type.EmptyTypes);
+            TryPatch(harmony, storeBuyItems, postfix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnStoreBuyItemsPostfix)));
+
+            var clientSellItems = AccessTools.Method(
+                typeof(CargoManager),
+                nameof(CargoManager.SellItems),
+                new[] { typeof(Identifier), typeof(List<PurchasedItem>), typeof(Store.StoreTab) });
+            TryPatch(harmony, clientSellItems, prefix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnClientSellItemsPrefix)));
 #endif
+        }
+
+        public static void Reset()
+        {
+            PendingDeliverToXeIntents.Clear();
+            _activeDeliverToXeGridIds = null;
+            _activeDeliverToXeClient = null;
+        }
+
+        public static void ArmDeliverToXeIntent(byte clientKey, Identifier storeIdentifier)
+        {
+            if (storeIdentifier.IsEmpty) { return; }
+            PendingDeliverToXeIntents[clientKey] = (storeIdentifier, Timing.TotalTime + 10.0);
+        }
+
+        public static void ClearDeliverToXeIntent(byte clientKey)
+        {
+            PendingDeliverToXeIntents.Remove(clientKey);
+        }
+
+        private static bool TryConsumeDeliverToXeIntent(byte clientKey, Identifier storeIdentifier)
+        {
+            if (!PendingDeliverToXeIntents.TryGetValue(clientKey, out var entry))
+            {
+                return false;
+            }
+            PendingDeliverToXeIntents.Remove(clientKey);
+            return entry.ExpiresAt >= Timing.TotalTime && entry.StoreId == storeIdentifier;
+        }
+
+        /// <summary>
+        /// Pure test-friendly helper that restores sell-from-sub crate entries erroneously pruned by
+        /// vanilla Store.RefreshItemsToSellFromSub before XE virtual stock was appended.
+        /// Reuses the original PurchasedItem instance when re-adding to preserve BuyerCharacterInfoIdentifier.
+        /// </summary>
+        public static int RestorePrunedSellFromSubCrate(
+            IList<PurchasedItem>? liveCrate,
+            IReadOnlyList<PurchasedItem>? availableSellList,
+            IReadOnlyList<(PurchasedItem Item, int SavedQuantity)>? savedCrate)
+        {
+            if (liveCrate == null || availableSellList == null || savedCrate == null || savedCrate.Count == 0)
+            {
+                return 0;
+            }
+
+            int restored = 0;
+            for (int i = 0; i < savedCrate.Count; i++)
+            {
+                var (savedItem, savedQty) = savedCrate[i];
+                if (savedItem == null || savedItem.ItemPrefabIdentifier.IsEmpty || savedQty <= 0) { continue; }
+
+                int avail = 0;
+                for (int a = 0; a < availableSellList.Count; a++)
+                {
+                    var p = availableSellList[a];
+                    if (p != null && p.ItemPrefabIdentifier == savedItem.ItemPrefabIdentifier && p.Quantity > 0)
+                    {
+                        avail += p.Quantity;
+                    }
+                }
+
+                int targetQty = Math.Min(savedQty, avail);
+                if (targetQty <= 0) { continue; }
+
+                PurchasedItem? live = null;
+                for (int l = 0; l < liveCrate.Count; l++)
+                {
+                    var candidate = liveCrate[l];
+                    if (candidate != null && candidate.ItemPrefabIdentifier == savedItem.ItemPrefabIdentifier)
+                    {
+                        live = candidate;
+                        break;
+                    }
+                }
+
+                if (live != null)
+                {
+                    if (live.Quantity < targetQty)
+                    {
+                        restored += targetQty - live.Quantity;
+                        live.Quantity = targetQty;
+                    }
+                }
+                else
+                {
+                    savedItem.Quantity = targetQty;
+                    liveCrate.Add(savedItem);
+                    restored += targetQty;
+                }
+            }
+
+            return restored;
         }
 
         public static bool IsSafeVirtualL1SaleOrUpgradePrefab(ItemPrefab? prefab)
@@ -129,359 +358,32 @@ namespace XenoEnergistics.Core
             return true;
         }
 
-        private static void PatchAiReportMethod(Harmony harmony, string ownerTypeName, string namePart, string prefixName)
+        /// <summary>
+        /// Splits a requested SellFromSub quantity into physical items (handled by vanilla) and
+        /// virtual L1 deficit (clamped by store balance and available L1 stock).
+        /// </summary>
+        public static void ComputeSellFromSubSplit(
+            int requested,
+            int physicalAvailable,
+            int virtualAvailable,
+            int unitPrice,
+            int storeBalance,
+            out int physToSell,
+            out int virtToSell)
         {
-            var t = AccessTools.TypeByName(ownerTypeName);
-            if (t == null) { return; }
-            var method = t.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static)
-                .FirstOrDefault(m => m.Name.Contains(namePart, StringComparison.Ordinal));
-            if (method != null)
-            {
-                harmony.Patch(method, prefix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), prefixName));
-            }
+            int safeReq = Math.Max(0, requested);
+            int safePhys = Math.Max(0, physicalAvailable);
+            int safeVirt = Math.Max(0, virtualAvailable);
+            int safePrice = Math.Max(0, unitPrice);
+            int safeBalance = Math.Max(0, storeBalance);
+
+            physToSell = Math.Min(safeReq, safePhys);
+            int maxByBalance = safePrice > 0 ? safeBalance / safePrice : 0;
+            int remainingBalanceAfterPhys = Math.Max(0, safeBalance - physToSell * safePrice);
+            int maxVirtByBalance = safePrice > 0 ? remainingBalanceAfterPhys / safePrice : 0;
+            int remainingReq = safeReq - physToSell;
+            virtToSell = Math.Min(remainingReq, Math.Min(safeVirt, Math.Min(maxByBalance, maxVirtByBalance)));
         }
 
-        private static void PatchAiReportNestedMethod(Harmony harmony, string ownerTypeName, string namePart, string prefixName)
-        {
-            var t = AccessTools.TypeByName(ownerTypeName);
-            if (t == null) { return; }
-            foreach (var nt in t.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
-            {
-                var method = nt.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static)
-                    .FirstOrDefault(m => m.Name.Contains(namePart, StringComparison.Ordinal));
-                if (method != null)
-                {
-                    harmony.Patch(method, prefix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), prefixName));
-                    return;
-                }
-            }
-        }
-
-        private static void CollectAvailableVirtualOwnedCounts(Dictionary<Identifier, (int NonEmpty, int Total)> dest)
-        {
-            dest.Clear();
-            if (Authority.IsServerAuthority && XeServices.Storage is XeStorageService storage)
-            {
-                storage.AccumulatePlayerSubVirtualOwnedCounts(dest);
-                return;
-            }
-
-            // Pure MP client fallback: read synced cell payloads on MainSub/connected player subs (no double-count of physical lockers)
-            if (Submarine.MainSub == null || Item.ItemList == null) { return; }
-            var allowedSubs = Submarine.MainSub.GetConnectedSubs();
-            for (int i = 0; i < Item.ItemList.Count; i++)
-            {
-                var it = Item.ItemList[i];
-                if (it == null || it.Removed || it.Submarine == null || !allowedSubs.Contains(it.Submarine)) { continue; }
-                var cell = it.GetComponent<XeStorageCellComponent>();
-                if (cell == null) { continue; }
-                cell.Store.AccumulateOwnedCounts(dest);
-            }
-        }
-
-        private static bool HasVirtualUsableWithTag(Identifier tag)
-        {
-            if (XeServices.Storage is not XeStorageService storage) { return false; }
-            return storage.CountPlayerSubVirtualL1Matching(pf => pf.Tags.Contains(tag), excludeAiLocked: false, usableOnly: true) > 0;
-        }
-
-        private static void OnSubmarineCheckFuelPostfix(Submarine __instance, ref bool __result)
-        {
-            if (__result || __instance == null || __instance.Info?.Type != SubmarineType.Player) { return; }
-            if (!Authority.IsServerAuthority) { return; }
-            if (HasVirtualUsableWithTag(ReactorFuelTag))
-            {
-                __result = true;
-            }
-        }
-
-        private static bool OnReportOxygenTankCountPrefix(ref int __result)
-        {
-            if (!Authority.IsServerAuthority || XeServices.Storage is not XeStorageService storage) { return true; }
-            int count = storage.CountPlayerSubVirtualL1Matching(pf => pf.Tags.Contains(OxygenSourceTag), excludeAiLocked: false, usableOnly: true);
-            if (count > 0)
-            {
-                __result = count;
-                return false;
-            }
-            return true;
-        }
-
-        private static bool OnReportWeldingFuelPrefix()
-        {
-            if (!Authority.IsServerAuthority) { return true; }
-            return !HasVirtualUsableWithTag(WeldingFuelTag);
-        }
-
-        private static bool OnReportFuelRodPrefix()
-        {
-            if (!Authority.IsServerAuthority) { return true; }
-            return !HasVirtualUsableWithTag(ReactorFuelTag);
-        }
-
-        private static bool OnCheckRemainingAmmoPrefix()
-        {
-            if (!Authority.IsServerAuthority) { return true; }
-            return !HasVirtualUsableWithTag(AmmoBoxTag);
-        }
-
-        private static void OnUpgradeHasResourcesPostfix(
-            IEnumerable<UpgradeResourceCost>? resourceCosts,
-            Character? character,
-            int? currentLevel,
-            IEnumerable<Item>? availableResources,
-            ref bool __result)
-        {
-            if (__result || resourceCosts == null || XeServices.Storage is not XeStorageService storage) { return; }
-            if (!Authority.IsServerAuthority) { return; }
-
-            var costs = resourceCosts.Where(c => AppliesForLevel(c, currentLevel)).ToList();
-            if (costs.Count == 0) { return; }
-
-            var physItems = availableResources?.Where(it => it != null && !it.Removed).ToList() ?? new List<Item>();
-            var usedPhys = new HashSet<ushort>();
-            var virtualCounts = new Dictionary<Identifier, int>();
-            storage.CollectPlayerSubVirtualL1Counts(virtualCounts, excludeAiLocked: true, usableOnly: true);
-            if (virtualCounts.Count == 0) { return; }
-
-            for (int c = 0; c < costs.Count; c++)
-            {
-                var cost = costs[c];
-                int req = GetUpgradeCostAmount(cost);
-                if (req <= 0) { continue; }
-
-                int satisfied = 0;
-                for (int i = 0; i < physItems.Count && satisfied < req; i++)
-                {
-                    var it = physItems[i];
-                    if (usedPhys.Contains(it.ID)) { continue; }
-                    if (CostMatchesItem(cost, it))
-                    {
-                        usedPhys.Add(it.ID);
-                        satisfied++;
-                    }
-                }
-
-                if (satisfied < req)
-                {
-                    foreach (var keyId in virtualCounts.Keys.ToList())
-                    {
-                        if (satisfied >= req) { break; }
-                        int avail = virtualCounts[keyId];
-                        if (avail <= 0) { continue; }
-                        if (!ItemPrefab.Prefabs.TryGet(keyId, out var pf) || pf == null || !IsSafeVirtualL1SaleOrUpgradePrefab(pf)) { continue; }
-                        if (!CostMatchesPrefab(cost, pf)) { continue; }
-                        int take = Math.Min(req - satisfied, avail);
-                        virtualCounts[keyId] = avail - take;
-                        satisfied += take;
-                    }
-                }
-
-                if (satisfied < req)
-                {
-                    return;
-                }
-            }
-
-            __result = true;
-        }
-
-        private static bool OnUpgradeTryTakeResourcesPrefix(
-            IEnumerable<UpgradeResourceCost>? resourceCosts,
-            Character? character,
-            out IReadOnlyList<ItemPrefab> resourcesTaken,
-            int? currentLevel,
-            ref bool __result)
-        {
-            resourcesTaken = Array.Empty<ItemPrefab>();
-            if (!Authority.IsServerAuthority || resourceCosts == null || XeServices.Storage is not XeStorageService storage)
-            {
-                return true;
-            }
-
-            var costs = resourceCosts.Where(c => AppliesForLevel(c, currentLevel)).ToList();
-            if (costs.Count == 0) { return true; }
-
-            var physItems = (FindAllAllowedSubItemsMethod?.Invoke(null, new object?[] { character }) as IEnumerable<Item>)
-                ?.Where(it => it != null && !it.Removed).ToList()
-                ?? new List<Item>();
-
-            // Fast check: if physical items alone cover all costs, let vanilla handle completely untouched.
-            var checkPhysUsed = new HashSet<ushort>();
-            bool physicalCoversAll = true;
-            for (int c = 0; c < costs.Count; c++)
-            {
-                var cost = costs[c];
-                int req = GetUpgradeCostAmount(cost);
-                int got = 0;
-                for (int i = 0; i < physItems.Count && got < req; i++)
-                {
-                    if (!checkPhysUsed.Contains(physItems[i].ID) && CostMatchesItem(cost, physItems[i]))
-                    {
-                        checkPhysUsed.Add(physItems[i].ID);
-                        got++;
-                    }
-                }
-                if (got < req)
-                {
-                    physicalCoversAll = false;
-                    break;
-                }
-            }
-            if (physicalCoversAll)
-            {
-                return true;
-            }
-
-            // Verify physical + virtual L1 covers every cost atomically before consuming anything.
-            var virtualCounts = new Dictionary<Identifier, int>();
-            storage.CollectPlayerSubVirtualL1Counts(virtualCounts, excludeAiLocked: true, usableOnly: true);
-            if (virtualCounts.Count == 0) { return true; }
-
-            var physToConsume = new List<Item>();
-            var physUsed = new HashSet<ushort>();
-            var virtualToConsume = new List<(Identifier Id, int Count)>();
-
-            for (int c = 0; c < costs.Count; c++)
-            {
-                var cost = costs[c];
-                int req = GetUpgradeCostAmount(cost);
-                int got = 0;
-
-                for (int i = 0; i < physItems.Count && got < req; i++)
-                {
-                    var it = physItems[i];
-                    if (physUsed.Contains(it.ID)) { continue; }
-                    if (CostMatchesItem(cost, it))
-                    {
-                        physUsed.Add(it.ID);
-                        physToConsume.Add(it);
-                        got++;
-                    }
-                }
-
-                if (got < req)
-                {
-                    foreach (var keyId in virtualCounts.Keys.ToList())
-                    {
-                        if (got >= req) { break; }
-                        int avail = virtualCounts[keyId];
-                        if (avail <= 0) { continue; }
-                        if (!ItemPrefab.Prefabs.TryGet(keyId, out var pf) || pf == null || !IsSafeVirtualL1SaleOrUpgradePrefab(pf)) { continue; }
-                        if (!CostMatchesPrefab(cost, pf)) { continue; }
-                        int take = Math.Min(req - got, avail);
-                        virtualCounts[keyId] = avail - take;
-                        virtualToConsume.Add((keyId, take));
-                        got += take;
-                    }
-                }
-
-                if (got < req)
-                {
-                    return true;
-                }
-            }
-
-            var takenPrefabs = new List<ItemPrefab>(physToConsume.Count + virtualToConsume.Count);
-            for (int i = 0; i < physToConsume.Count; i++)
-            {
-                var it = physToConsume[i];
-                if (it.Prefab != null) { takenPrefabs.Add(it.Prefab); }
-                if (Entity.Spawner != null)
-                {
-                    Entity.Spawner.AddItemToRemoveQueue(it);
-                }
-                else
-                {
-                    it.Remove();
-                }
-            }
-
-            for (int i = 0; i < virtualToConsume.Count; i++)
-            {
-                var (id, cnt) = virtualToConsume[i];
-                if (!ItemPrefab.Prefabs.TryGet(id, out var pf) || pf == null) { continue; }
-                int consumed = storage.TryConsumePlayerSubVirtualL1Matching(p => p.Identifier.Equals(id), cnt, excludeAiLocked: true, usableOnly: true);
-                for (int n = 0; n < consumed; n++)
-                {
-                    takenPrefabs.Add(pf);
-                }
-            }
-
-            resourcesTaken = takenPrefabs;
-            __result = true;
-            return false;
-        }
-
-        private static bool AppliesForLevel(UpgradeResourceCost cost, int? level)
-        {
-            if (UpgradeGetAppliesMethod == null) { return true; }
-            return UpgradeGetAppliesMethod.Invoke(cost, new object?[] { level }) is true;
-        }
-
-        private static int GetUpgradeCostAmount(UpgradeResourceCost cost)
-        {
-            object? val = UpgradeAmountField?.GetValue(cost);
-            return val is int i ? i : 0;
-        }
-
-        private static bool CostMatchesItem(UpgradeResourceCost cost, Item item)
-        {
-            if (UpgradeMatchesItemMethod == null) { return false; }
-            return UpgradeMatchesItemMethod.Invoke(cost, new object?[] { item }) is true;
-        }
-
-        private static bool CostMatchesPrefab(UpgradeResourceCost cost, ItemPrefab prefab)
-        {
-            if (UpgradeMatchesPrefabMethod == null) { return false; }
-            return UpgradeMatchesPrefabMethod.Invoke(cost, new object?[] { prefab }) is true;
-        }
-
-#if CLIENT
-        private static void OnStoreUpdateOwnedItemsPostfix()
-        {
-            if (StoreGetOwnedItemsMethod?.Invoke(null, null) is not IDictionary ownedDict ||
-                StoreItemQuantityType == null ||
-                ItemQuantityCtor == null ||
-                ItemQuantityAddMethod == null)
-            {
-                return;
-            }
-
-            var virtualCounts = new Dictionary<Identifier, (int NonEmpty, int Total)>();
-            CollectAvailableVirtualOwnedCounts(virtualCounts);
-            if (virtualCounts.Count == 0) { return; }
-
-            foreach (var kvp in virtualCounts)
-            {
-                if (!ItemPrefab.Prefabs.TryGet(kvp.Key, out var prefab) || prefab == null) { continue; }
-                int empty = Math.Max(0, kvp.Value.Total - kvp.Value.NonEmpty);
-                int nonEmpty = kvp.Value.NonEmpty;
-
-                if (ownedDict.Contains(prefab) && ownedDict[prefab] is { } existingQty)
-                {
-                    if (nonEmpty > 0) { ItemQuantityAddMethod.Invoke(existingQty, new object[] { nonEmpty, true }); }
-                    if (empty > 0) { ItemQuantityAddMethod.Invoke(existingQty, new object[] { empty, false }); }
-                }
-                else
-                {
-                    object? qtyObj = null;
-                    if (nonEmpty > 0)
-                    {
-                        qtyObj = ItemQuantityCtor.Invoke(new object[] { nonEmpty, true });
-                        if (empty > 0) { ItemQuantityAddMethod.Invoke(qtyObj, new object[] { empty, false }); }
-                    }
-                    else if (empty > 0)
-                    {
-                        qtyObj = ItemQuantityCtor.Invoke(new object[] { empty, false });
-                    }
-                    if (qtyObj != null)
-                    {
-                        ownedDict[prefab] = qtyObj;
-                    }
-                }
-            }
-        }
-#endif
     }
 }

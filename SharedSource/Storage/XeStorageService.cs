@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Barotrauma;
 using Barotrauma.Items.Components;
 using XenoEnergistics.Automation;
+using XenoEnergistics.Compat;
 using XenoEnergistics.Core;
 using XenoEnergistics.Protocol;
 using Microsoft.Xna.Framework;
@@ -14,7 +15,7 @@ namespace XenoEnergistics.Storage
     /// 100% real Item conservation, priority/2-pass routing, deposit tray absorption,
     /// BUFFER_IN auto-sort, PICKUP_OUT restocking, and throttled terminal delta pushes.
     /// </summary>
-    public sealed class XeStorageService : IStorageService
+    public sealed partial class XeStorageService : IStorageService
     {
         public const int MaxBufferInStacksPerTick = 2;
         public const int MaxPickupOutMovesPerTick = 2;
@@ -68,6 +69,8 @@ namespace XenoEnergistics.Storage
         private static readonly Identifier ArtifactTag = new("alienartifact");
         private static readonly Identifier GeneticTag = new("geneticmaterial");
         private static readonly Identifier DontTakeTag = new("donttakeitems");
+        private static readonly Identifier IoBoxTag = new("io_box");
+        private static readonly Identifier ItemStorageBoxTag = new("item_storage_box");
 
         private sealed class MountedContainer
         {
@@ -95,7 +98,8 @@ namespace XenoEnergistics.Storage
         {
             public Item? PhysicalItem { get; }
             public MountedCell? VirtualCell { get; }
-            public Item? IoBoxItem { get; }
+            public XeExternalStorageSlot ExternalSlot { get; }
+            public bool HasExternalSlot { get; }
             public float ConditionPercentage { get; }
             public bool IsVaultRecord { get; }
 
@@ -103,7 +107,8 @@ namespace XenoEnergistics.Storage
             {
                 PhysicalItem = physicalItem;
                 VirtualCell = null;
-                IoBoxItem = null;
+                ExternalSlot = default;
+                HasExternalSlot = false;
                 ConditionPercentage = 100f;
                 IsVaultRecord = false;
             }
@@ -112,17 +117,19 @@ namespace XenoEnergistics.Storage
             {
                 PhysicalItem = null;
                 VirtualCell = virtualCell;
-                IoBoxItem = null;
+                ExternalSlot = default;
+                HasExternalSlot = false;
                 ConditionPercentage = conditionPercentage;
                 IsVaultRecord = isVaultRecord;
             }
 
-            public ExtractSource(Item ioBoxItem, float conditionPercentage)
+            public ExtractSource(in XeExternalStorageSlot externalSlot)
             {
                 PhysicalItem = null;
                 VirtualCell = null;
-                IoBoxItem = ioBoxItem;
-                ConditionPercentage = conditionPercentage;
+                ExternalSlot = externalSlot;
+                HasExternalSlot = externalSlot.IsValid;
+                ConditionPercentage = externalSlot.ConditionPercentage;
                 IsVaultRecord = false;
             }
         }
@@ -131,14 +138,16 @@ namespace XenoEnergistics.Storage
         {
             public MountedContainer? Physical { get; }
             public MountedCell? VirtualCell { get; }
-            public Item? IoBoxItem { get; }
+            public XeExternalStorageSlot ExternalSlot { get; }
+            public bool HasExternalSlot { get; }
             public ushort ParentContainerId { get; }
 
             public InsertDestination(MountedContainer physical)
             {
                 Physical = physical;
                 VirtualCell = null;
-                IoBoxItem = null;
+                ExternalSlot = default;
+                HasExternalSlot = false;
                 ParentContainerId = physical.ContainerId;
             }
 
@@ -146,15 +155,17 @@ namespace XenoEnergistics.Storage
             {
                 Physical = null;
                 VirtualCell = virtualCell;
-                IoBoxItem = null;
+                ExternalSlot = default;
+                HasExternalSlot = false;
                 ParentContainerId = 0;
             }
 
-            public InsertDestination(Item ioBoxItem, ushort parentContainerId)
+            public InsertDestination(in XeExternalStorageSlot externalSlot, ushort parentContainerId)
             {
                 Physical = null;
                 VirtualCell = null;
-                IoBoxItem = ioBoxItem;
+                ExternalSlot = externalSlot;
+                HasExternalSlot = externalSlot.IsValid;
                 ParentContainerId = parentContainerId;
             }
         }
@@ -198,6 +209,7 @@ namespace XenoEnergistics.Storage
         private readonly HashSet<ushort> _pendingVirtualRemoveIds = new();
         private readonly HashSet<ushort> _pendingUnmountContainerIds = new();
         private readonly HashSet<ushort> _pendingUnmountCellIds = new();
+        private readonly HashSet<ushort> _migratedArmoryCellIds = new();
         private readonly XePendingSpawnTracker _pendingActorSpawns = new();
         private readonly List<ushort> _dirtyDrainBuffer = new();
         private readonly Queue<MountOp> _queuedOperations = new();
@@ -499,6 +511,137 @@ namespace XenoEnergistics.Storage
             return XeCommandResult.Ok(1, nowLocked ? "xe.msg.ailocked" : "xe.msg.aiunlocked");
         }
 
+        public XeCommandResult ExecutePurgeMissingItem(Character? actor, ushort terminalId, XeItemKey key)
+        {
+            EnsureNetworkBound();
+            if (!ValidateTerminalInteraction(actor, terminalId, out _, out var grid, out var fail))
+            {
+                return fail;
+            }
+            if (key.Identifier.IsEmpty || grid == null)
+            {
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+            }
+            if (actor != null && _boundNetwork != null && !_boundNetwork.HasAdminPermission(actor, grid.GridId))
+            {
+                return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
+            }
+            if (ItemPrefab.Prefabs.ContainsKey(key.Identifier))
+            {
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+            }
+
+            int purged = 0;
+            var dirtyCells = new HashSet<MountedCell>();
+            EnterMountsScope();
+            try
+            {
+                if (_gridDrives(grid.GridId) is List<ushort> driveIds)
+                {
+                    for (int d = 0; d < driveIds.Count; d++)
+                    {
+                        if (!_driveToCells.TryGetValue(driveIds[d], out var cellIds)) { continue; }
+                        for (int c = 0; c < cellIds.Count; c++)
+                        {
+                            if (!_mountedCells.TryGetValue(cellIds[c], out var mc) || mc.Item.Removed) { continue; }
+                            int removed = mc.Cell.Store.TryPurgeKey(key);
+                            if (removed > 0)
+                            {
+                                purged += removed;
+                                dirtyCells.Add(mc);
+                            }
+                        }
+                    }
+                }
+
+                foreach (var dirtyCell in dirtyCells)
+                {
+                    MarkCellDirtyForSync(dirtyCell);
+                }
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+
+            if (purged > 0)
+            {
+                FlushDirtyContainers();
+                BumpGridInventoryVersion(grid.GridId);
+                _interestTracker.MarkAllViewersNeedSnapshot();
+            }
+            return XeCommandResult.Ok(purged, "xe.msg.purgedmissing");
+        }
+
+        public int PurgeAllMissingPrefabsOnPlayerSub()
+        {
+            EnsureNetworkBound();
+            int purged = 0;
+            var dirtyCells = new HashSet<MountedCell>();
+            var touchedGrids = new HashSet<ushort>();
+            var seenCellIds = new HashSet<ushort>();
+            var allowedSubs = Submarine.MainSub != null ? new HashSet<Submarine>(Submarine.MainSub.GetConnectedSubs()) : null;
+
+            EnterMountsScope();
+            try
+            {
+                foreach (var mc in _mountedCells.Values)
+                {
+                    if (mc.Item == null || mc.Item.Removed) { continue; }
+                    if (mc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                    if (allowedSubs != null && !allowedSubs.Contains(mc.Item.Submarine)) { continue; }
+                    seenCellIds.Add(mc.CellId);
+
+                    int removed = mc.Cell.Store.PurgeMissingPrefabs(id => ItemPrefab.Prefabs.ContainsKey(id));
+                    if (removed > 0)
+                    {
+                        purged += removed;
+                        dirtyCells.Add(mc);
+                        if (mc.GridId != 0) { touchedGrids.Add(mc.GridId); }
+                    }
+                }
+
+                foreach (var dirtyCell in dirtyCells)
+                {
+                    MarkCellDirtyForSync(dirtyCell);
+                }
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+
+            if (Item.ItemList != null)
+            {
+                for (int i = 0; i < Item.ItemList.Count; i++)
+                {
+                    var it = Item.ItemList[i];
+                    if (it == null || it.Removed || seenCellIds.Contains(it.ID)) { continue; }
+                    if (it.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                    if (allowedSubs != null && !allowedSubs.Contains(it.Submarine)) { continue; }
+                    if (it.GetComponent<XeStorageCellComponent>() is not { } cellComp) { continue; }
+                    int removed = cellComp.Store.PurgeMissingPrefabs(id => ItemPrefab.Prefabs.ContainsKey(id));
+                    if (removed > 0)
+                    {
+                        purged += removed;
+                        cellComp.MarkPayloadDirty();
+                        _dirtyPayloadCells.Add(cellComp);
+                    }
+                }
+            }
+
+            if (purged > 0)
+            {
+                FlushDirtyContainers();
+                foreach (ushort gid in touchedGrids)
+                {
+                    BumpGridInventoryVersion(gid);
+                }
+                _interestTracker.MarkAllViewersNeedSnapshot();
+            }
+            return purged;
+        }
+
         public XeStorageCapacity GetGridCapacity(ushort gridId)
         {
             return _accounting.GetGridCapacity(gridId);
@@ -517,211 +660,6 @@ namespace XenoEnergistics.Storage
             VirtualStorageEpoch++;
             if (gridId == 0) { return; }
             _gridInventoryVersions[gridId] = GetGridInventoryVersion(gridId) + 1;
-        }
-
-        public int CountPlayerSubVirtualStock(Identifier itemIdentifier)
-        {
-            if (itemIdentifier.IsEmpty) { return 0; }
-            EnsureNetworkBound();
-            EnterMountsScope();
-            try
-            {
-                int total = 0;
-                foreach (var cellMc in _mountedCells.Values)
-                {
-                    if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
-                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
-                    total += cellMc.Cell.Store.CountTotalItemsForIdentifier(itemIdentifier);
-                }
-                return total;
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-        }
-
-        public int TryConsumeVirtualForMission(Identifier itemIdentifier, int requestedCount)
-        {
-            if (itemIdentifier.IsEmpty || requestedCount <= 0) { return 0; }
-            EnsureNetworkBound();
-            EnterMountsScope();
-            try
-            {
-                int remaining = requestedCount;
-                var modifiedCells = new List<MountedCell>();
-                foreach (var cellMc in _mountedCells.Values)
-                {
-                    if (remaining <= 0) { break; }
-                    if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
-                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
-
-                    int took = cellMc.Cell.Store.TryConsumeForMission(itemIdentifier, remaining);
-                    if (took > 0)
-                    {
-                        remaining -= took;
-                        modifiedCells.Add(cellMc);
-                    }
-                }
-
-                for (int i = 0; i < modifiedCells.Count; i++)
-                {
-                    var cellMc = modifiedCells[i];
-                    MarkCellDirtyForSync(cellMc);
-                    cellMc.Cell.SyncPayloadFromStore(force: true);
-                }
-
-                return requestedCount - remaining;
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-        }
-
-        public void AccumulatePlayerSubVirtualOwnedCounts(Dictionary<Identifier, (int NonEmpty, int Total)> dest)
-        {
-            if (dest == null) { return; }
-            EnsureNetworkBound();
-            EnterMountsScope();
-            try
-            {
-                foreach (var cellMc in _mountedCells.Values)
-                {
-                    if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
-                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
-                    cellMc.Cell.Store.AccumulateOwnedCounts(dest);
-                }
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-        }
-
-        public void CollectPlayerSubVirtualL1Counts(Dictionary<Identifier, int> dest, bool excludeAiLocked = true, bool usableOnly = true)
-        {
-            if (dest == null) { return; }
-            EnsureNetworkBound();
-            EnterMountsScope();
-            try
-            {
-                foreach (var cellMc in _mountedCells.Values)
-                {
-                    if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
-                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
-                    ushort gid = cellMc.GridId;
-                    cellMc.Cell.Store.CollectL1CountsByIdentifier(
-                        dest,
-                        excludeAiLocked ? k => !IsKeyAiLocked(gid, k) : null,
-                        usableOnly);
-                }
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-        }
-
-        public int CountPlayerSubVirtualL1Matching(Func<ItemPrefab, bool> prefabPredicate, bool excludeAiLocked = true, bool usableOnly = true)
-        {
-            if (prefabPredicate == null) { return 0; }
-            EnsureNetworkBound();
-            EnterMountsScope();
-            try
-            {
-                int total = 0;
-                foreach (var cellMc in _mountedCells.Values)
-                {
-                    if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
-                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
-                    ushort gid = cellMc.GridId;
-                    total += cellMc.Cell.Store.CountL1Matching(k =>
-                    {
-                        if (excludeAiLocked && IsKeyAiLocked(gid, k)) { return false; }
-                        return ItemPrefab.Prefabs.TryGet(k.Identifier, out var pf) && pf != null && prefabPredicate(pf);
-                    }, usableOnly);
-                }
-                return total;
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-        }
-
-        public int TryConsumePlayerSubVirtualL1Matching(Func<ItemPrefab, bool> prefabPredicate, int requestedCount, bool excludeAiLocked = true, bool usableOnly = true)
-        {
-            if (prefabPredicate == null || requestedCount <= 0) { return 0; }
-            EnsureNetworkBound();
-            EnterMountsScope();
-            try
-            {
-                int remaining = requestedCount;
-                var modifiedCells = new List<MountedCell>();
-                foreach (var cellMc in _mountedCells.Values)
-                {
-                    if (remaining <= 0) { break; }
-                    if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
-                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
-                    ushort gid = cellMc.GridId;
-                    int took = cellMc.Cell.Store.TryConsumeL1Matching(k =>
-                    {
-                        if (excludeAiLocked && IsKeyAiLocked(gid, k)) { return false; }
-                        return ItemPrefab.Prefabs.TryGet(k.Identifier, out var pf) && pf != null && prefabPredicate(pf);
-                    }, remaining, usableOnly);
-                    if (took > 0)
-                    {
-                        remaining -= took;
-                        modifiedCells.Add(cellMc);
-                    }
-                }
-
-                for (int i = 0; i < modifiedCells.Count; i++)
-                {
-                    var cellMc = modifiedCells[i];
-                    MarkCellDirtyForSync(cellMc);
-                    cellMc.Cell.SyncPayloadFromStore(force: true);
-                }
-
-                return requestedCount - remaining;
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-        }
-
-        private void MarkCellDirtyForSync(MountedCell mc)
-        {
-            mc.Cell.MarkPayloadDirty();
-            _dirtyPayloadCells.Add(mc.Cell);
-            if (mc.AccountedInTerminal)
-            {
-                UpdateAccountingForCell(mc);
-            }
-            BumpGridInventoryVersion(mc.GridId);
-        }
-
-        private void FlushDirtyCellPayloads()
-        {
-            if (_dirtyPayloadCells.Count == 0) { return; }
-
-            _payloadFlushBuffer.Clear();
-            foreach (var cell in _dirtyPayloadCells)
-            {
-                _payloadFlushBuffer.Add(cell);
-            }
-            _dirtyPayloadCells.Clear();
-
-            for (int i = 0; i < _payloadFlushBuffer.Count; i++)
-            {
-                var cell = _payloadFlushBuffer[i];
-                if (cell.Item != null && !cell.Item.Removed)
-                {
-                    cell.SyncPayloadFromStore(force: false);
-                }
-            }
         }
 
         public XeBusConfig? GetBusConfig(ushort busId)
@@ -797,30 +735,34 @@ namespace XenoEnergistics.Storage
             {
                 var candidates = new List<ExtractCandidate<ExtractSource>>();
 
+                var extSlotsBuf = new List<XeExternalStorageSlot>();
+                var seenNestedPhysicalSlots = new HashSet<int>();
+
                 void CollectCabinetExtractCandidates(
                     Inventory inv,
                     ushort containerId,
                     ushort busId,
                     int busPriority)
                 {
-                    if (inv.Owner is Item ownerItem &&
-                        XeConditionStorageBridge.TryInspect(ownerItem, out var selfIo) &&
-                        selfIo.ItemPrefab != null &&
-                        selfIo.Key == key &&
-                        selfIo.CurrentItemCount > 0 &&
-                        Entity.Spawner != null)
+                    if (inv.Owner is Item ownerItem && Entity.Spawner != null)
                     {
-                        int overflowAdd = Math.Min(count, selfIo.CurrentItemCount);
-                        for (int k = 0; k < overflowAdd; k++)
+                        XeExternalStorageRegistry.CollectSlots(ownerItem, extSlotsBuf);
+                        for (int s = 0; s < extSlotsBuf.Count; s++)
                         {
-                            candidates.Add(new ExtractCandidate<ExtractSource>(
-                                new ExtractSource(ownerItem, selfIo.ConditionPercentage),
-                                busPriority,
-                                busId,
-                                containerId,
-                                slotIndex: -1,
-                                itemId: ownerItem.ID,
-                                conditionPercentage: selfIo.ConditionPercentage));
+                            var selfIo = extSlotsBuf[s];
+                            if (selfIo.ItemPrefab == null || selfIo.Key != key || selfIo.CurrentCount <= 0) { continue; }
+                            int overflowAdd = Math.Min(count, selfIo.CurrentCount);
+                            for (int k = 0; k < overflowAdd; k++)
+                            {
+                                candidates.Add(new ExtractCandidate<ExtractSource>(
+                                    new ExtractSource(in selfIo),
+                                    busPriority,
+                                    busId,
+                                    containerId,
+                                    slotIndex: -1,
+                                    itemId: ownerItem.ID,
+                                    conditionPercentage: selfIo.ConditionPercentage));
+                            }
                         }
                     }
 
@@ -830,17 +772,21 @@ namespace XenoEnergistics.Storage
                         {
                             if (candidate == null || candidate.Removed || candidate.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(candidate.ID)) { continue; }
 
-                            if (XeConditionStorageBridge.TryInspect(candidate, out var nestedIo))
+                            XeExternalStorageRegistry.CollectSlots(candidate, extSlotsBuf);
+                            if (extSlotsBuf.Count > 0)
                             {
-                                if (nestedIo.ItemPrefab != null && nestedIo.Key == key)
+                                seenNestedPhysicalSlots.Clear();
+                                for (int s = 0; s < extSlotsBuf.Count; s++)
                                 {
-                                    if (nestedIo.CurrentItemCount > 0 && Entity.Spawner != null)
+                                    var nestedIo = extSlotsBuf[s];
+                                    if (nestedIo.ItemPrefab == null || nestedIo.Key != key) { continue; }
+                                    if (nestedIo.CurrentCount > 0 && Entity.Spawner != null)
                                     {
-                                        int overflowAdd = Math.Min(count, nestedIo.CurrentItemCount);
+                                        int overflowAdd = Math.Min(count, nestedIo.CurrentCount);
                                         for (int k = 0; k < overflowAdd; k++)
                                         {
                                             candidates.Add(new ExtractCandidate<ExtractSource>(
-                                                new ExtractSource(candidate, nestedIo.ConditionPercentage),
+                                                new ExtractSource(in nestedIo),
                                                 busPriority,
                                                 busId,
                                                 containerId,
@@ -851,10 +797,11 @@ namespace XenoEnergistics.Storage
                                     }
 
                                     if (candidate.OwnInventory is { } ioInv &&
-                                        nestedIo.SlotIndex >= 0 &&
-                                        nestedIo.SlotIndex < ioInv.Capacity)
+                                        nestedIo.PhysicalSlotIndex >= 0 &&
+                                        nestedIo.PhysicalSlotIndex < ioInv.Capacity &&
+                                        seenNestedPhysicalSlots.Add(nestedIo.PhysicalSlotIndex))
                                     {
-                                        foreach (var inner in ioInv.GetItemsAt(nestedIo.SlotIndex))
+                                        foreach (var inner in ioInv.GetItemsAt(nestedIo.PhysicalSlotIndex))
                                         {
                                             if (inner == null || inner.Removed || inner.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(inner.ID)) { continue; }
                                             if (inner.Prefab.Identifier != key.Identifier || inner.Quality != key.Quality) { continue; }
@@ -863,7 +810,7 @@ namespace XenoEnergistics.Storage
                                                 busPriority,
                                                 busId,
                                                 containerId,
-                                                slotIndex: nestedIo.SlotIndex,
+                                                slotIndex: nestedIo.PhysicalSlotIndex,
                                                 itemId: inner.ID,
                                                 conditionPercentage: GetSafeConditionPercentage(inner)));
                                         }
@@ -872,7 +819,7 @@ namespace XenoEnergistics.Storage
                                 continue;
                             }
 
-                            if (XeVaultSerializer.IsExternalVirtualStorageItem(candidate)) { continue; }
+                            if (XeExternalStorageRegistry.IsExternalStorageItem(candidate)) { continue; }
                             if (candidate.Prefab.Identifier != key.Identifier || candidate.Quality != key.Quality) { continue; }
                             if (XeItemVariantHelper.BuildItemKey(candidate, out _) != key) { continue; }
 
@@ -1005,17 +952,17 @@ namespace XenoEnergistics.Storage
                     for (int i = 0; i < picked.Count; i++)
                     {
                         var src = picked[i];
-                        bool isIo = src.IoBoxItem != null;
+                        bool isIo = src.HasExternalSlot;
                         if (isIo != ioPass) { continue; }
 
-                        if (src.IoBoxItem is { } ioBox)
+                        if (src.HasExternalSlot)
                         {
                             if (virtualPrefab == null || Entity.Spawner == null) { break; }
 
-                            if (!XeConditionStorageBridge.TryInspect(ioBox, out var liveIo) ||
+                            if (!XeExternalStorageRegistry.TryRefreshSlot(src.ExternalSlot, out var liveIo) ||
                                 liveIo.ItemPrefab == null ||
                                 liveIo.Key != key ||
-                                liveIo.CurrentItemCount <= 0)
+                                liveIo.CurrentCount <= 0)
                             {
                                 continue;
                             }
@@ -1037,11 +984,12 @@ namespace XenoEnergistics.Storage
                                 }
                             }
 
-                            if (XeConditionStorageBridge.TryConsumeOverflow(liveIo, 1) <= 0)
+                            if (XeExternalStorageRegistry.TryConsume(liveIo, 1) <= 0)
                             {
                                 continue;
                             }
 
+                            var ioBox = liveIo.HostItem;
                             _dirtyQueue.Enqueue(ioBox.ID);
                             if (ioBox.ParentInventory?.Owner is Item parentCabinet && !parentCabinet.Removed)
                             {
@@ -1526,606 +1474,6 @@ namespace XenoEnergistics.Storage
             }
 
             return FailFromCode(lastFail);
-        }
-
-        private readonly struct SortableContainerEntry
-        {
-            public MountedContainer Mounted { get; }
-            public XeBusConfig? Config { get; }
-            public ushort BusId { get; }
-            public int Priority { get; }
-
-            public SortableContainerEntry(MountedContainer mounted, XeBusConfig? config, ushort busId, int priority)
-            {
-                Mounted = mounted;
-                Config = config;
-                BusId = busId;
-                Priority = priority;
-            }
-        }
-
-        private List<SortableContainerEntry> CollectSortableStorageContainers(
-            ushort gridId,
-            Character? actor,
-            bool skipSuitLockers)
-        {
-            var byContainerId = new Dictionary<ushort, SortableContainerEntry>();
-
-            var cabinetIds = _gridLinkedCabinets(gridId);
-            if (cabinetIds != null)
-            {
-                for (int c = 0; c < cabinetIds.Count; c++)
-                {
-                    ushort containerId = cabinetIds[c];
-                    if (!ResolveCabinetHostAndConfig(containerId, out _, out var cfg) ||
-                        cfg.Role != XeBusRole.Storage ||
-                        cfg.AccessMode != XeAccessMode.ReadWrite)
-                    {
-                        continue;
-                    }
-
-                    if (!_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
-                    if (mc.Container.Inventory == null) { continue; }
-                    if (IsAnyRefillStation(mc.Item) || mc.Item.HasTag(DontTakeTag)) { continue; }
-                    if (skipSuitLockers && IsDivingSuitLocker(mc.Item)) { continue; }
-                    if (!XeDebugMode.Enabled && actor != null && !mc.Container.HasRequiredItems(actor, addMessage: false)) { continue; }
-                    if (IsContainerSelectedByAnyCharacter(mc.Item)) { continue; }
-
-                    if (!byContainerId.TryGetValue(containerId, out var existing) || cfg.Priority > existing.Priority)
-                    {
-                        byContainerId[containerId] = new SortableContainerEntry(mc, cfg, containerId, cfg.Priority);
-                    }
-                }
-            }
-
-            if (_debugVirtualContainersByGrid.TryGetValue(gridId, out var virtualIds))
-            {
-                for (int c = 0; c < virtualIds.Count; c++)
-                {
-                    ushort containerId = virtualIds[c];
-                    if (byContainerId.ContainsKey(containerId)) { continue; }
-                    if (!_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
-                    if (mc.Container.Inventory == null) { continue; }
-                    if (IsAnyRefillStation(mc.Item) || mc.Item.HasTag(DontTakeTag)) { continue; }
-                    if (skipSuitLockers && IsDivingSuitLocker(mc.Item)) { continue; }
-                    if (!XeDebugMode.Enabled && actor != null && !mc.Container.HasRequiredItems(actor, addMessage: false)) { continue; }
-                    if (IsContainerSelectedByAnyCharacter(mc.Item)) { continue; }
-
-                    byContainerId[containerId] = new SortableContainerEntry(mc, config: null, busId: 0, priority: 0);
-                }
-            }
-
-            var result = new List<SortableContainerEntry>(byContainerId.Values);
-            result.Sort(static (a, b) => a.Mounted.ContainerId.CompareTo(b.Mounted.ContainerId));
-            return result;
-        }
-
-        public XeCommandResult ExecuteSortContainers(Character? actor, ushort terminalId)
-        {
-            EnsureNetworkBound();
-            if (!ValidateTerminalInteraction(actor, terminalId, out _, out var grid, out var fail))
-            {
-                return fail;
-            }
-
-            var containers = CollectSortableStorageContainers(grid!.GridId, actor, skipSuitLockers: false);
-            if (containers.Count <= 1)
-            {
-                return XeCommandResult.Ok(0, "xe.msg.alreadysorted");
-            }
-
-            const int maxSortMoves = 256;
-            int moved = 0;
-
-            EnterMountsScope();
-            try
-            {
-                for (int s = 0; s < containers.Count && moved < maxSortMoves; s++)
-                {
-                    var src = containers[s];
-                    var srcInv = src.Mounted.Container.Inventory;
-                    if (srcInv == null || srcInv.IsEmpty()) { continue; }
-
-                    var items = SnapshotInventoryItems(srcInv);
-                    for (int i = 0; i < items.Count && moved < maxSortMoves; i++)
-                    {
-                        var item = items[i];
-                        if (item.Removed || item.HasTag(DontTakeTag)) { continue; }
-
-                        int currentTier = ComputeContainerPreferenceTier(src.Config, src.Mounted.Container, item);
-                        int currentPriority = src.Priority;
-
-                        var destCandidates = new List<(int Tier, int Priority, ushort ContainerId, MountedContainer DestMc)>();
-                        for (int d = 0; d < containers.Count; d++)
-                        {
-                            var dst = containers[d];
-                            if (dst.Mounted.ContainerId == src.Mounted.ContainerId) { continue; }
-                            if (dst.Config != null && !CabinetMatchesItem(dst.Config, item)) { continue; }
-                            if (!dst.Mounted.Container.CanBeContained(item)) { continue; }
-
-                            int destTier = ComputeContainerPreferenceTier(dst.Config, dst.Mounted.Container, item);
-                            int destPriority = dst.Priority;
-                            bool strictlyBetter = destTier > currentTier ||
-                                                  (destTier == currentTier && destPriority > currentPriority);
-                            if (strictlyBetter)
-                            {
-                                destCandidates.Add((destTier, destPriority, dst.Mounted.ContainerId, dst.Mounted));
-                            }
-                        }
-
-                        if (destCandidates.Count == 0) { continue; }
-
-                        destCandidates.Sort(static (a, b) =>
-                        {
-                            int tierCmp = b.Tier.CompareTo(a.Tier);
-                            if (tierCmp != 0) { return tierCmp; }
-                            int prioCmp = b.Priority.CompareTo(a.Priority);
-                            if (prioCmp != 0) { return prioCmp; }
-                            return a.ContainerId.CompareTo(b.ContainerId);
-                        });
-
-                        for (int k = 0; k < destCandidates.Count; k++)
-                        {
-                            var destInv = destCandidates[k].DestMc.Container.Inventory;
-                            if (destInv == null || ReferenceEquals(destInv, srcInv)) { continue; }
-
-                            if (destInv.TryPutItem(item, actor, allowedSlots: null, createNetworkEvent: true))
-                            {
-                                SyncSourceInventoryInMp(srcInv, destInv);
-                                moved++;
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-
-            if (moved > 0)
-            {
-                FlushDirtyContainers();
-                return XeCommandResult.Ok(moved, "xe.msg.sorted");
-            }
-
-            return XeCommandResult.Ok(0, "xe.msg.alreadysorted");
-        }
-
-        public XeCommandResult ExecuteImportCabinetsToDrives(Character? actor, ushort terminalId)
-        {
-            EnsureNetworkBound();
-            if (!ValidateTerminalInteraction(actor, terminalId, out _, out var grid, out var fail))
-            {
-                return fail;
-            }
-
-            var driveIds = _gridDrives(grid!.GridId);
-            var writableDrives = new List<(ushort DriveId, XeDriveComponent Drive, List<ushort> CellIds)>();
-            if (driveIds != null)
-            {
-                for (int d = 0; d < driveIds.Count; d++)
-                {
-                    ushort driveId = driveIds[d];
-                    var drive = FindDriveComponent(driveId);
-                    if (drive == null || drive.AccessMode == XeAccessMode.ReadOnly) { continue; }
-                    if (!_driveToCells.TryGetValue(driveId, out var cellIds) || cellIds.Count == 0) { continue; }
-                    writableDrives.Add((driveId, drive, cellIds));
-                }
-            }
-
-            if (writableDrives.Count == 0)
-            {
-                return XeCommandResult.Fail(XeResultCode.NoMatchingBus, "xe.msg.nodrives");
-            }
-
-            var containers = CollectSortableStorageContainers(grid.GridId, actor, skipSuitLockers: true);
-            if (containers.Count == 0)
-            {
-                return XeCommandResult.Ok(0, "xe.msg.nothingtoimport");
-            }
-
-            const int maxImportItems = 512;
-            int moved = 0;
-            bool sawFull = false;
-
-            EnterMountsScope();
-            try
-            {
-                for (int s = 0; s < containers.Count && moved < maxImportItems; s++)
-                {
-                    var src = containers[s];
-                    var srcInv = src.Mounted.Container.Inventory;
-                    if (srcInv == null || srcInv.IsEmpty()) { continue; }
-
-                    var items = SnapshotInventoryItems(srcInv);
-                    for (int i = 0; i < items.Count && moved < maxImportItems; i++)
-                    {
-                        var item = items[i];
-                        if (item.Removed || item.IsInRemoveQueue || item.HasTag(DontTakeTag) || item.OrderedToBeIgnored || item.HasTag(Tags.IgnoredByAI) || _pendingVirtualRemoveIds.Contains(item.ID))
-                        {
-                            continue;
-                        }
-                        if (!CanStoreInAnyVirtualCell(item, out bool requiresVault, out int vaultSubCount)) { continue; }
-
-                        var key = requiresVault
-                            ? XeItemVariantHelper.BuildItemKey(item, out _)
-                            : new XeItemKey(item.Prefab.Identifier, item.Quality);
-                        var cellCandidates = new List<InsertBusSlotCandidate<InsertDestination>>();
-                        bool sawMatchedDrive = CollectVirtualCellInsertCandidates(
-                            writableDrives,
-                            item,
-                            key,
-                            requiresVault,
-                            vaultSubCount,
-                            cellCandidates);
-
-                        if (cellCandidates.Count == 0)
-                        {
-                            if (sawMatchedDrive) { sawFull = true; }
-                            continue;
-                        }
-
-                        var ordered = SmartItemPicker.OrderInsertCandidates(cellCandidates);
-                        for (int k = 0; k < ordered.Count; k++)
-                        {
-                            if (ordered[k].Container.VirtualCell is { } cellMc &&
-                                TryInsertItemIntoVirtualCell(cellMc, item, key, requiresVault))
-                            {
-                                moved++;
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-
-            if (moved > 0)
-            {
-                FlushDirtyContainers();
-                return XeCommandResult.Ok(moved, sawFull ? "xe.msg.importedpartial" : "xe.msg.importedtodrives");
-            }
-
-            if (sawFull)
-            {
-                return XeCommandResult.Fail(XeResultCode.ContainerFull, "xe.result.containerfull");
-            }
-
-            return XeCommandResult.Ok(0, "xe.msg.nothingtoimport");
-        }
-
-        private static readonly Identifier CrateTag = new("crate");
-        private static readonly Identifier CargoContainerTag = new("cargocontainer");
-
-        public static bool IsSafeAutoUnpackCrateFlags(
-            bool hasCrateOrCargoTag,
-            bool hasDontTakeTag,
-            bool isConditionStorage,
-            bool isProtectedMissionItem,
-            bool isHiddenSynthetic,
-            bool isIgnoredByAi)
-        {
-            return hasCrateOrCargoTag &&
-                   !hasDontTakeTag &&
-                   !isConditionStorage &&
-                   !isProtectedMissionItem &&
-                   !isHiddenSynthetic &&
-                   !isIgnoredByAi;
-        }
-
-        public static bool IsSafeAutoUnpackCrate(Item? item)
-        {
-            if (item == null || item.Removed || item.IsInRemoveQueue) { return false; }
-            return IsSafeAutoUnpackCrateFlags(
-                hasCrateOrCargoTag: item.HasTag(CrateTag) || item.HasTag(CargoContainerTag),
-                hasDontTakeTag: item.HasTag(DontTakeTag),
-                isConditionStorage: XeVaultSerializer.IsExternalVirtualStorageItem(item),
-                isProtectedMissionItem: XeMissionBridge.IsProtectedMissionItem(item),
-                isHiddenSynthetic: XeItemVariantHelper.IsHiddenSyntheticContainer(item),
-                isIgnoredByAi: item.OrderedToBeIgnored || item.HasTag(Tags.IgnoredByAI));
-        }
-
-        public XeCommandResult ExecuteUnpackContainers(Character? actor, ushort terminalId, IReadOnlyList<ushort> containerItemIds)
-        {
-            EnsureNetworkBound();
-            if (!ValidateTerminalInteraction(actor, terminalId, out _, out var grid, out var fail))
-            {
-                return fail;
-            }
-
-            if (containerItemIds == null || containerItemIds.Count == 0)
-            {
-                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
-            }
-
-            int limit = Math.Min(containerItemIds.Count, 32);
-            var seen = new HashSet<ushort>(limit);
-            int moved = 0;
-            bool sawNonEmpty = false;
-            XeResultCode lastFail = XeResultCode.ItemNotFound;
-
-            EnterMountsScope();
-            try
-            {
-                for (int i = 0; i < limit; i++)
-                {
-                    ushort containerItemId = containerItemIds[i];
-                    if (containerItemId == 0 || containerItemId == terminalId || !seen.Add(containerItemId))
-                    {
-                        continue;
-                    }
-
-                    if (Entity.FindEntityByID(containerItemId) is not Item containerItem || containerItem.Removed || containerItem.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(containerItem.ID))
-                    {
-                        continue;
-                    }
-
-                    if (!IsActorAllowedToDepositItem(actor!, containerItem))
-                    {
-                        lastFail = XeResultCode.Unauthorized;
-                        continue;
-                    }
-
-                    if (containerItem.OwnInventory is not { } own || own.IsEmpty() ||
-                        XeItemVariantHelper.IsHiddenSyntheticContainer(containerItem))
-                    {
-                        continue;
-                    }
-
-                    sawNonEmpty = true;
-                    var childItems = SnapshotInventoryItems(own);
-                    for (int c = 0; c < childItems.Count; c++)
-                    {
-                        var child = childItems[c];
-                        if (child.Removed || child.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(child.ID) || child.HasTag(DontTakeTag)) { continue; }
-
-                        // Safe 2-level unpack for nested cargo crates (e.g. unitloaddevice -> metalcrate -> supplies).
-                        if (IsSafeAutoUnpackCrate(child) && child.OwnInventory is { } nestedOwn && !nestedOwn.IsEmpty())
-                        {
-                            var nestedItems = SnapshotInventoryItems(nestedOwn);
-                            for (int n = 0; n < nestedItems.Count; n++)
-                            {
-                                var inner = nestedItems[n];
-                                if (inner.Removed || inner.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(inner.ID) || inner.HasTag(DontTakeTag)) { continue; }
-                                if (TryInsertItemIntoGrid(grid!.GridId, inner, actor, excludeContainerId: terminalId, out var innerCode))
-                                {
-                                    moved++;
-                                }
-                                else
-                                {
-                                    lastFail = innerCode;
-                                }
-                            }
-                            continue;
-                        }
-
-                        if (TryInsertItemIntoGrid(grid!.GridId, child, actor, excludeContainerId: terminalId, out var code))
-                        {
-                            moved++;
-                        }
-                        else
-                        {
-                            lastFail = code;
-                        }
-                    }
-                }
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-
-            if (moved > 0)
-            {
-                FlushDirtyContainers();
-                return XeCommandResult.Ok(moved, "xe.msg.unpacked");
-            }
-
-            if (!sawNonEmpty)
-            {
-                return XeCommandResult.Ok(0, "xe.msg.nothingtounpack");
-            }
-
-            return FailFromCode(lastFail);
-        }
-
-        public XeCommandResult ExecutePullFabricatorIngredients(Character? actor, ushort fabricatorItemId, uint recipeHash, int cycles)
-        {
-            EnsureNetworkBound();
-            if (!ValidateActorBase(actor, out var fail))
-            {
-                return fail;
-            }
-
-            if (recipeHash == 0 ||
-                Entity.FindEntityByID(fabricatorItemId) is not Item fabItem ||
-                fabItem.Removed ||
-                fabItem.GetComponent<Fabricator>() is not { } fab ||
-                fab.InputContainer?.Inventory == null)
-            {
-                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
-            }
-
-            if (!ValidateActorReachAndTeam(actor!, fabItem, out fail))
-            {
-                return fail;
-            }
-
-            var grid = ResolveOnlineGridForFabricator(fabItem);
-            if (grid == null)
-            {
-                return XeCommandResult.Fail(XeResultCode.NetworkOffline, "xe.result.networkoffline");
-            }
-
-            if (!VanillaFabricatorAdapter.TryGetRecipe(fab, recipeHash, out var recipe) ||
-                recipe == null ||
-                recipe.RequiredItems.Length == 0)
-            {
-                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
-            }
-
-            var inputInv = fab.InputContainer.Inventory;
-            int targetCycles = Math.Clamp(cycles, 1, 20);
-            var pullRequests = BuildMissingFabricatorPullRequests(recipe, inputInv, targetCycles, out int totalMissing);
-            if (totalMissing == 0)
-            {
-                return XeCommandResult.Ok(0, "xe.msg.fabready");
-            }
-
-            bool pulled = TryPullItemsForMachine(
-                grid.GridId,
-                pullRequests,
-                inputInv,
-                out int immediateMoved,
-                out int pendingVirtualSpawns);
-
-            if (!pulled && targetCycles > 1)
-            {
-                var oneCycleRequests = BuildMissingFabricatorPullRequests(recipe, inputInv, 1, out int oneMissing);
-                if (oneMissing == 0)
-                {
-                    return XeCommandResult.Ok(0, "xe.msg.fabready");
-                }
-
-                pulled = TryPullItemsForMachine(
-                    grid.GridId,
-                    oneCycleRequests,
-                    inputInv,
-                    out immediateMoved,
-                    out pendingVirtualSpawns);
-            }
-
-            if (pulled && immediateMoved + pendingVirtualSpawns > 0)
-            {
-                FlushDirtyContainers();
-                return XeCommandResult.Ok(immediateMoved + pendingVirtualSpawns, "xe.msg.fabpulled");
-            }
-
-            return XeCommandResult.Fail(XeResultCode.ItemNotFound, "xe.msg.fabmissing");
-        }
-
-        private XeGridSnapshot? ResolveOnlineGridForFabricator(Item fabItem)
-        {
-            if (_boundNetwork == null || fabItem == null || fabItem.Removed) { return null; }
-
-            var direct = _boundNetwork.GetGridForEntity(fabItem.ID);
-            if (direct != null && direct.IsOnline)
-            {
-                return direct;
-            }
-
-            var grids = _boundNetwork.GetAllGrids();
-            var fabSub = fabItem.Submarine;
-            for (int i = 0; i < grids.Count; i++)
-            {
-                var g = grids[i];
-                if (!g.IsOnline) { continue; }
-                for (int f = 0; f < g.OnlineFabricatorIds.Count; f++)
-                {
-                    if (g.OnlineFabricatorIds[f] == fabItem.ID)
-                    {
-                        return g;
-                    }
-                }
-            }
-
-            if (fabSub == null) { return null; }
-
-            for (int i = 0; i < grids.Count; i++)
-            {
-                var g = grids[i];
-                if (!g.IsOnline) { continue; }
-                if (g.ControllerId != 0 &&
-                    Entity.FindEntityByID(g.ControllerId) is Item ctrlItem &&
-                    !ctrlItem.Removed &&
-                    fabSub.IsEntityFoundOnThisSub(ctrlItem, includingConnectedSubs: true))
-                {
-                    return g;
-                }
-            }
-
-            return null;
-        }
-
-        private static List<XeMachinePullRequest> BuildMissingFabricatorPullRequests(
-            FabricationRecipe recipe,
-            Inventory inputInv,
-            int cycles,
-            out int totalMissing)
-        {
-            totalMissing = 0;
-            var requests = new List<XeMachinePullRequest>(recipe.RequiredItems.Length);
-            var consumedItemIds = new HashSet<ushort>();
-
-            for (int i = 0; i < recipe.RequiredItems.Length; i++)
-            {
-                var req = recipe.RequiredItems[i];
-                var accepted = new List<Identifier>();
-                foreach (var p in req.ItemPrefabs)
-                {
-                    if (p != null && !p.Identifier.IsEmpty)
-                    {
-                        accepted.Add(p.Identifier);
-                    }
-                }
-                if (accepted.Count == 0 && !req.DefaultItem.IsEmpty)
-                {
-                    accepted.Add(req.DefaultItem);
-                }
-                if (accepted.Count == 0 || req.Amount <= 0) { continue; }
-
-                int needed = req.Amount * cycles;
-                int existingCount = 0;
-                bool checkCond = req.MinCondition > 0f || req.MaxCondition < 1f;
-                float minPct = Math.Clamp(req.MinCondition * 100f, 0f, 100f);
-                float maxPct = Math.Clamp(req.MaxCondition * 100f, 0f, 100f);
-
-                foreach (var it in inputInv.AllItems)
-                {
-                    if (it == null || it.Removed || consumedItemIds.Contains(it.ID)) { continue; }
-                    bool idMatch = false;
-                    for (int a = 0; a < accepted.Count; a++)
-                    {
-                        if (it.Prefab.Identifier == accepted[a])
-                        {
-                            idMatch = true;
-                            break;
-                        }
-                    }
-                    if (!idMatch) { continue; }
-
-                    if (checkCond)
-                    {
-                        float condPct = it.MaxCondition <= 0f ? 100f : it.ConditionPercentage;
-                        if (condPct + 0.05f < minPct || condPct - 0.05f > maxPct) { continue; }
-                    }
-
-                    consumedItemIds.Add(it.ID);
-                    existingCount++;
-                    if (existingCount >= needed) { break; }
-                }
-
-                int missing = Math.Max(0, needed - existingCount);
-                if (missing > 0)
-                {
-                    totalMissing += missing;
-                    requests.Add(new XeMachinePullRequest
-                    {
-                        AcceptedIdentifiers = accepted,
-                        Amount = missing,
-                        MinCondition = req.MinCondition,
-                        MaxCondition = req.MaxCondition,
-                        ExactQuality = null
-                    });
-                }
-            }
-
-            return requests;
         }
 
         public IReadOnlyList<ushort> FindDrivesHoldingItem(Submarine? submarine, Identifier itemIdentifier)
@@ -2735,108 +2083,6 @@ namespace XenoEnergistics.Storage
             return false;
         }
 
-        public XeCommandResult ExecuteUpdateDriveConfig(Character? actor, ushort driveId, XeDriveConfig config)
-        {
-            EnsureNetworkBound();
-            if (config == null)
-            {
-                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
-            }
-
-            var driveItem = Entity.FindEntityByID(driveId) as Item;
-            var drive = driveItem?.GetComponent<XeDriveComponent>();
-            if (driveItem == null || driveItem.Removed || drive == null)
-            {
-                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
-            }
-
-            if (actor != null)
-            {
-                if (!ValidateActorBase(actor, out var fail))
-                {
-                    return fail;
-                }
-                if (!ValidateActorReachAndTeam(actor, driveItem, out fail) &&
-                    !CanActorAccessDriveViaTerminal(actor, driveId))
-                {
-                    return fail;
-                }
-
-                var driveGrid = _boundNetwork?.GetGridForEntity(driveId);
-                if (driveGrid != null && !_boundNetwork!.HasAdminPermission(actor, driveGrid.GridId))
-                {
-                    return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
-                }
-            }
-
-            drive.ApplyConfig(config);
-            ReconcileMountsSafe();
-            FlushDirtyContainers();
-            _interestTracker.MarkAllViewersNeedSnapshot();
-
-            return XeCommandResult.Ok(0, "xe.msg.driveupdated");
-        }
-
-        public XeCommandResult ExecuteUpdateBusConfig(Character? actor, ushort busId, XeBusConfig config)
-        {
-            EnsureNetworkBound();
-            if (config == null)
-            {
-                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
-            }
-
-            if (!ValidateCabinetRuleInteraction(actor, busId, out var hostCtrl, out _, out var fail))
-            {
-                return fail;
-            }
-
-            if (actor != null && _boundNetwork?.GetGridForEntity(hostCtrl!.Item.ID) is { } hostGrid && !_boundNetwork.HasAdminPermission(actor, hostGrid.GridId))
-            {
-                return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
-            }
-
-            hostCtrl!.SetCabinetConfig(busId, config);
-
-            // AccessMode / Role changes can affect which containers are visible in terminal accounting.
-            ReconcileMountsSafe();
-            FlushDirtyContainers();
-
-            OnBusConfigSynced?.Invoke(busId, hostCtrl.GetCabinetConfig(busId), new[] { busId });
-
-            return XeCommandResult.Ok(0, "xe.msg.busupdated");
-        }
-
-        public XeCommandResult ExecuteAutoZoneBus(Character? actor, ushort busId)
-        {
-            EnsureNetworkBound();
-            if (!ValidateCabinetRuleInteraction(actor, busId, out var hostCtrl, out var cabinetItem, out var fail))
-            {
-                return fail;
-            }
-
-            if (actor != null && _boundNetwork?.GetGridForEntity(hostCtrl!.Item.ID) is { } hostGrid && !_boundNetwork.HasAdminPermission(actor, hostGrid.GridId))
-            {
-                return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
-            }
-
-            var container = cabinetItem?.GetComponent<ItemContainer>();
-            if (container == null)
-            {
-                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
-            }
-
-            string computed = AutoZoningService.ComputeAllowTags(new[] { container });
-            var updatedCfg = hostCtrl!.GetCabinetConfig(busId);
-            if (!string.IsNullOrEmpty(computed))
-            {
-                updatedCfg.AllowTags = computed;
-                hostCtrl.SetCabinetConfig(busId, updatedCfg);
-            }
-
-            OnBusConfigSynced?.Invoke(busId, hostCtrl.GetCabinetConfig(busId), new[] { busId });
-            return XeCommandResult.Ok(0, "xe.msg.autozoned");
-        }
-
         public void Reset()
         {
             FlushDirtyCellPayloads();
@@ -2865,6 +2111,7 @@ namespace XenoEnergistics.Storage
             _pendingVirtualRemoveIds.Clear();
             _pendingUnmountContainerIds.Clear();
             _pendingUnmountCellIds.Clear();
+            _migratedArmoryCellIds.Clear();
             _pendingActorSpawns.Clear();
             _inTransferOp = false;
             _dirtyDrainBuffer.Clear();
@@ -3225,12 +2472,107 @@ namespace XenoEnergistics.Storage
                         AccountedInTerminal = meta.Accounted
                     };
                     _mountedCells[cellId] = mc;
+                    if (!meta.Cell.IsArmoryCell)
+                    {
+                        _migratedArmoryCellIds.Clear();
+                    }
                     if (meta.Accounted)
                     {
                         UpdateAccountingForCell(mc);
                     }
                 }
             }
+
+            if (Authority.IsServerAuthority)
+            {
+                MigrateMisclassifiedArmoryItemsToStandardCells();
+            }
+        }
+
+        private void MigrateMisclassifiedArmoryItemsToStandardCells()
+        {
+            if (_mountedCells.Count < 2) { return; }
+
+            string? currentLevelSeed = GameMain.GameSession?.LevelData?.Seed;
+            var armoryCells = new List<MountedCell>();
+            foreach (var mc in _mountedCells.Values)
+            {
+                if (mc.Item == null || mc.Item.Removed) { continue; }
+                if (mc.Cell.IsArmoryCell && mc.Cell.Store.VaultItemCount > 0 && !_migratedArmoryCellIds.Contains(mc.CellId))
+                {
+                    armoryCells.Add(mc);
+                }
+            }
+            if (armoryCells.Count == 0) { return; }
+
+            var modifiedStdCells = new HashSet<MountedCell>();
+            for (int a = 0; a < armoryCells.Count; a++)
+            {
+                var src = armoryCells[a];
+                var stdCells = new List<MountedCell>();
+                foreach (var other in _mountedCells.Values)
+                {
+                    if (other.Item == null || other.Item.Removed) { continue; }
+                    if (other.GridId == src.GridId && !other.Cell.IsArmoryCell && other.Drive != null && other.Drive.AccessMode != XeAccessMode.ReadOnly)
+                    {
+                        stdCells.Add(other);
+                    }
+                }
+                if (stdCells.Count == 0)
+                {
+                    continue;
+                }
+
+                stdCells.Sort(static (x, y) =>
+                {
+                    int p = y.Drive.Priority.CompareTo(x.Drive.Priority);
+                    return p != 0 ? p : x.CellId.CompareTo(y.CellId);
+                });
+
+                int moved = src.Cell.Store.ExtractMigratableVaultRecords(currentLevelSeed, rec => TryPlaceMigratedL1(stdCells, rec, modifiedStdCells));
+                if (moved > 0)
+                {
+                    MarkCellDirtyForSync(src);
+                    src.Cell.SyncPayloadFromStore(force: true);
+                }
+                _migratedArmoryCellIds.Add(src.CellId);
+            }
+
+            foreach (var std in modifiedStdCells)
+            {
+                MarkCellDirtyForSync(std);
+                std.Cell.SyncPayloadFromStore(force: true);
+            }
+        }
+
+        private static bool TryPlaceMigratedL1(
+            List<MountedCell> stdCells,
+            XeVaultRecord rec,
+            HashSet<MountedCell> modifiedStdCells)
+        {
+            var l1Key = new XeItemKey(rec.Key.Identifier, rec.Key.Quality);
+            bool hasPrefab = ItemPrefab.Prefabs.TryGet(rec.Key.Identifier, out var prefab) && prefab != null;
+            string catStr = hasPrefab ? prefab!.Category.ToString() : string.Empty;
+            var tags = hasPrefab ? prefab!.Tags : null;
+
+            for (int i = 0; i < stdCells.Count; i++)
+            {
+                var target = stdCells[i];
+                if (hasPrefab && !XeTagFilter.MatchesExpressions(prefab!.Identifier.Value, catStr, tags, target.Drive.AllowTags, target.Drive.DenyTags))
+                {
+                    continue;
+                }
+                if (!target.Cell.Store.CanInsert(l1Key, 1))
+                {
+                    continue;
+                }
+                if (target.Cell.Store.TryInsert(l1Key, rec.ConditionPercentage, 1))
+                {
+                    modifiedStdCells.Add(target);
+                    return true;
+                }
+            }
+            return false;
         }
 
         private void UnmountCellInternal(ushort cellId)
@@ -3246,6 +2588,7 @@ namespace XenoEnergistics.Storage
             }
             _mountedCells.Remove(cellId);
             _pendingUnmountCellIds.Remove(cellId);
+            _migratedArmoryCellIds.Remove(cellId);
             _accounting.UnmountContainer(cellId);
         }
 
@@ -3330,19 +2673,26 @@ namespace XenoEnergistics.Storage
             bool hasIo = false;
             var items = new List<ItemSnapshot>();
 
-            if (XeConditionStorageBridge.TryInspect(mc.Item, out var selfIo))
+            var extSlotsBuf = new List<XeExternalStorageSlot>();
+            XeExternalStorageRegistry.CollectSlots(mc.Item, extSlotsBuf);
+            if (extSlotsBuf.Count > 0 || XeExternalStorageRegistry.IsExternalStorageItem(mc.Item))
             {
                 hasIo = true;
-                if (selfIo.CurrentItemCount > 0 && selfIo.ItemPrefab != null)
+                for (int s = 0; s < extSlotsBuf.Count; s++)
                 {
-                    items.Add(new ItemSnapshot(
-                        selfIo.Key,
-                        selfIo.ConditionPercentage,
-                        Math.Max(1, selfIo.ItemPrefab.MaxStackSize),
-                        count: selfIo.CurrentItemCount));
+                    var selfIo = extSlotsBuf[s];
+                    if (selfIo.CurrentCount > 0 && selfIo.ItemPrefab != null)
+                    {
+                        items.Add(new ItemSnapshot(
+                            selfIo.Key,
+                            selfIo.ConditionPercentage,
+                            Math.Max(1, selfIo.ItemPrefab.MaxStackSize),
+                            count: selfIo.CurrentCount));
+                    }
                 }
             }
 
+            var seenInnerSlots = new HashSet<int>();
             for (int slot = 0; slot < inv.Capacity; slot++)
             {
                 bool slotOccupied = false;
@@ -3351,31 +2701,38 @@ namespace XenoEnergistics.Storage
                     if (it == null || it.Removed) { continue; }
                     slotOccupied = true;
 
-                    if (XeConditionStorageBridge.TryInspect(it, out var nestedIo))
+                    XeExternalStorageRegistry.CollectSlots(it, extSlotsBuf);
+                    if (extSlotsBuf.Count > 0)
                     {
                         hasIo = true;
-                        if (it.OwnInventory is { } ioInv &&
-                            nestedIo.SlotIndex >= 0 &&
-                            nestedIo.SlotIndex < ioInv.Capacity)
+                        seenInnerSlots.Clear();
+                        for (int s = 0; s < extSlotsBuf.Count; s++)
                         {
-                            foreach (var inner in ioInv.GetItemsAt(nestedIo.SlotIndex))
+                            var nestedIo = extSlotsBuf[s];
+                            if (it.OwnInventory is { } ioInv &&
+                                nestedIo.PhysicalSlotIndex >= 0 &&
+                                nestedIo.PhysicalSlotIndex < ioInv.Capacity &&
+                                seenInnerSlots.Add(nestedIo.PhysicalSlotIndex))
                             {
-                                if (inner == null || inner.Removed) { continue; }
-                                int innerMaxStack = Math.Min(inner.Prefab.GetMaxStackSize(ioInv), nestedIo.MaxItemCount);
-                                items.Add(new ItemSnapshot(
-                                    new XeItemKey(inner.Prefab.Identifier, inner.Quality),
-                                    GetSafeConditionPercentage(inner),
-                                    Math.Max(1, innerMaxStack)));
+                                foreach (var inner in ioInv.GetItemsAt(nestedIo.PhysicalSlotIndex))
+                                {
+                                    if (inner == null || inner.Removed) { continue; }
+                                    int innerMaxStack = Math.Min(inner.Prefab.GetMaxStackSize(ioInv), nestedIo.MaxCount);
+                                    items.Add(new ItemSnapshot(
+                                        new XeItemKey(inner.Prefab.Identifier, inner.Quality),
+                                        GetSafeConditionPercentage(inner),
+                                        Math.Max(1, innerMaxStack)));
+                                }
                             }
-                        }
 
-                        if (nestedIo.CurrentItemCount > 0 && nestedIo.ItemPrefab != null)
-                        {
-                            items.Add(new ItemSnapshot(
-                                nestedIo.Key,
-                                nestedIo.ConditionPercentage,
-                                Math.Max(1, nestedIo.ItemPrefab.MaxStackSize),
-                                count: nestedIo.CurrentItemCount));
+                            if (nestedIo.CurrentCount > 0 && nestedIo.ItemPrefab != null)
+                            {
+                                items.Add(new ItemSnapshot(
+                                    nestedIo.Key,
+                                    nestedIo.ConditionPercentage,
+                                    Math.Max(1, nestedIo.ItemPrefab.MaxStackSize),
+                                    count: nestedIo.CurrentCount));
+                            }
                         }
                         continue;
                     }
@@ -3439,531 +2796,6 @@ namespace XenoEnergistics.Storage
             }
 
             _dirtyQueue.SetRecharging(mc.ContainerId, hasRecharging);
-        }
-
-        private void ProcessBufferInTick()
-        {
-            if (_cachedBufferInCabinets.Count == 0) { return; }
-
-            var bufferCabinets = new List<(int Priority, ushort CabinetId, ushort GridId, XeBusConfig Config)>(_cachedBufferInCabinets.Count);
-            for (int i = 0; i < _cachedBufferInCabinets.Count; i++)
-            {
-                var (gridId, cabinetId) = _cachedBufferInCabinets[i];
-                if (!ResolveCabinetHostAndConfig(cabinetId, out _, out var cfg) ||
-                    cfg.Role != XeBusRole.BufferIn ||
-                    cfg.AccessMode == XeAccessMode.WriteOnly)
-                {
-                    continue;
-                }
-                bufferCabinets.Add((cfg.Priority, cabinetId, gridId, cfg));
-            }
-
-            if (bufferCabinets.Count == 0) { return; }
-
-            bufferCabinets.Sort(static (a, b) =>
-            {
-                int prioCmp = b.Priority.CompareTo(a.Priority);
-                return prioCmp != 0 ? prioCmp : a.CabinetId.CompareTo(b.CabinetId);
-            });
-
-            int stacksMoved = 0;
-            EnterMountsScope();
-            try
-            {
-                for (int b = 0; b < bufferCabinets.Count && stacksMoved < MaxBufferInStacksPerTick; b++)
-                {
-                    var (_, containerId, gridId, cfg) = bufferCabinets[b];
-                    if (!_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
-                    if (IsContainerSelectedByAnyCharacter(mc.Item)) { continue; }
-
-                    var inv = mc.Container.Inventory;
-                    if (inv == null || inv.IsEmpty()) { continue; }
-
-                    for (int slot = 0; slot < inv.Capacity && stacksMoved < MaxBufferInStacksPerTick; slot++)
-                    {
-                        if (inv.IsSlotEmpty(slot)) { continue; }
-
-                        var stackItems = new List<Item>();
-                        foreach (var it in inv.GetItemsAt(slot))
-                        {
-                            if (it != null && !it.Removed && !it.IsInRemoveQueue && !it.OrderedToBeIgnored && !it.HasTag(Tags.IgnoredByAI) && !XeVaultSerializer.IsExternalVirtualStorageItem(it) && CabinetMatchesItem(cfg, it))
-                            {
-                                stackItems.Add(it);
-                            }
-                        }
-
-                        if (stackItems.Count == 0) { continue; }
-
-                        bool movedAnyFromStack = false;
-                        for (int i = 0; i < stackItems.Count; i++)
-                        {
-                            var it = stackItems[i];
-                            if (it.Removed) { continue; }
-
-                            // If a BufferIn container holds a non-empty cargo crate (e.g. unitloaddevice -> metalcrate),
-                            // unpack the crate contents directly into the network instead of storing the whole crate into L2 Vault.
-                            if (IsSafeAutoUnpackCrate(it) && it.OwnInventory is { } crateInv && !crateInv.IsEmpty())
-                            {
-                                var crateChildren = SnapshotInventoryItems(crateInv);
-                                for (int c = 0; c < crateChildren.Count; c++)
-                                {
-                                    var child = crateChildren[c];
-                                    if (child.Removed || child.IsInRemoveQueue || child.OrderedToBeIgnored || child.HasTag(Tags.IgnoredByAI) || child.HasTag(DontTakeTag) || XeVaultSerializer.IsExternalVirtualStorageItem(child))
-                                    {
-                                        continue;
-                                    }
-                                    if (TryInsertItemIntoGrid(gridId, child, actor: null, excludeContainerId: containerId, out _))
-                                    {
-                                        movedAnyFromStack = true;
-                                        stacksMoved++;
-                                        if (stacksMoved >= MaxBufferInStacksPerTick) { break; }
-                                    }
-                                }
-                                // Keep the crate itself in BufferIn while it still has items; once empty, leave it to avoid Vault bloat.
-                                continue;
-                            }
-
-                            if (TryInsertItemIntoGrid(gridId, it, actor: null, excludeContainerId: containerId, out _))
-                            {
-                                movedAnyFromStack = true;
-                            }
-                        }
-
-                        if (movedAnyFromStack && stacksMoved < MaxBufferInStacksPerTick)
-                        {
-                            stacksMoved++;
-                        }
-                    }
-                }
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-        }
-
-        private void ProcessPickupOutTick()
-        {
-            if (_cachedPickupOutCabinets.Count == 0) { return; }
-
-            var pickupCabinets = new List<(int Priority, ushort CabinetId, ushort GridId, XeBusConfig Config)>(_cachedPickupOutCabinets.Count);
-            for (int i = 0; i < _cachedPickupOutCabinets.Count; i++)
-            {
-                var (gridId, cabinetId) = _cachedPickupOutCabinets[i];
-                if (!ResolveCabinetHostAndConfig(cabinetId, out _, out var cfg) ||
-                    cfg.Role != XeBusRole.PickupOut ||
-                    cfg.AccessMode == XeAccessMode.ReadOnly)
-                {
-                    continue;
-                }
-                bool hasAllow = !string.IsNullOrWhiteSpace(cfg.AllowTags);
-                bool hasQuota = !string.IsNullOrWhiteSpace(cfg.StockQuota);
-                if (!hasAllow && !hasQuota && !cfg.EvictEmptyItems) { continue; }
-                pickupCabinets.Add((cfg.Priority, cabinetId, gridId, cfg));
-            }
-
-            if (pickupCabinets.Count == 0) { return; }
-
-            pickupCabinets.Sort(static (a, b) =>
-            {
-                int prioCmp = b.Priority.CompareTo(a.Priority);
-                return prioCmp != 0 ? prioCmp : a.CabinetId.CompareTo(b.CabinetId);
-            });
-
-            int moved = 0;
-            var dirtyCells = new HashSet<MountedCell>();
-            var destSlotTrackers = new Dictionary<ushort, (int FreeSlots, Dictionary<(Identifier Id, int Quality, int Cond10), int> StackSpace)>();
-
-            EnterMountsScope();
-            try
-            {
-                for (int b = 0; b < pickupCabinets.Count && moved < MaxPickupOutMovesPerTick; b++)
-                {
-                    var (_, destId, gridId, cfg) = pickupCabinets[b];
-                    int curGridVer = GetGridInventoryVersion(gridId);
-                    if (_pickupOutBackoff.TryGetValue(destId, out var backoff) &&
-                        backoff.GridVersion == curGridVer &&
-                        Timing.TotalTime < backoff.RetryAfter)
-                    {
-                        continue;
-                    }
-
-                    int busMovesBefore = moved;
-                    if (_mountedContainers.TryGetValue(destId, out var destMc) &&
-                        !destMc.Item.Removed &&
-                        !IsContainerSelectedByAnyCharacter(destMc.Item) &&
-                        destMc.Container.Inventory is { } destInv &&
-                        (XeDebugMode.Enabled || destMc.Container.HasRequiredItems(null, addMessage: false)))
-                    {
-                        // Pass 1: evict 0% empty depletable items back to main storage before restocking
-                        if (cfg.EvictEmptyItems && !destInv.IsEmpty())
-                        {
-                            var toEvict = new List<Item>();
-                            foreach (var it in destInv.AllItems)
-                            {
-                                if (IsEmptyDepletableItem(it))
-                                {
-                                    toEvict.Add(it);
-                                    if (toEvict.Count >= MaxPickupOutMovesPerTick - moved) { break; }
-                                }
-                            }
-                            for (int e = 0; e < toEvict.Count && moved < MaxPickupOutMovesPerTick; e++)
-                            {
-                                if (TryInsertItemIntoGrid(gridId, toEvict[e], actor: null, excludeContainerId: destId, out _))
-                                {
-                                    moved++;
-                                }
-                            }
-                        }
-
-                        var parsedQuota = XeTagFilter.ParseStockQuota(cfg.StockQuota);
-                        bool hasAllow = !string.IsNullOrWhiteSpace(cfg.AllowTags);
-                        bool hasQuota = parsedQuota.Length > 0;
-
-                        if (moved < MaxPickupOutMovesPerTick &&
-                            !destInv.IsFull(takeStacksIntoAccount: true) &&
-                            (hasAllow || hasQuota))
-                        {
-                            Dictionary<Identifier, int>? quotaDeficit = null;
-                            if (hasQuota)
-                            {
-                                quotaDeficit = new Dictionary<Identifier, int>(parsedQuota.Length);
-                                AccumulatePickupOutQuotaDeficits(destInv, parsedQuota, quotaDeficit);
-                            }
-
-                            if (quotaDeficit == null || quotaDeficit.Count > 0)
-                            {
-                                bool requireUsable = cfg.EvictEmptyItems || hasQuota;
-                                var sourceCandidates = CollectRestockCandidates(gridId, cfg, destMc.Container, destId, quotaDeficit, requireUsable);
-                                if (sourceCandidates.Count > 0)
-                                {
-                                    if (!destSlotTrackers.TryGetValue(destId, out var slotTracker))
-                                    {
-                                        slotTracker = (CountEmptySlots(destInv), new Dictionary<(Identifier, int, int), int>());
-                                    }
-
-                                    var ordered = SmartItemPicker.PickForExtract(sourceCandidates, MaxPickupOutMovesPerTick - moved);
-                                    for (int i = 0; i < ordered.Count && moved < MaxPickupOutMovesPerTick; i++)
-                                    {
-                                        var src = ordered[i];
-                                        if (src.PhysicalItem is { } srcItem)
-                                        {
-                                            if (srcItem.Removed) { continue; }
-                                            var id = srcItem.Prefab.Identifier;
-                                            if (quotaDeficit != null && (!quotaDeficit.TryGetValue(id, out int rem) || rem <= 0)) { continue; }
-                                            var srcInv = srcItem.ParentInventory;
-                                            if (destInv.TryPutItem(srcItem, user: null, allowedSlots: null, createNetworkEvent: true))
-                                            {
-                                                SyncSourceInventoryInMp(srcInv, destInv);
-                                                slotTracker.FreeSlots = CountEmptySlots(destInv);
-                                                moved++;
-                                                if (quotaDeficit != null && quotaDeficit.TryGetValue(id, out int prev))
-                                                {
-                                                    quotaDeficit[id] = prev - 1;
-                                                }
-                                            }
-                                        }
-                                        else if (src.VirtualCell is { } cellMc)
-                                        {
-                                            var id = src.VirtualKey.Identifier;
-                                            if (quotaDeficit != null && (!quotaDeficit.TryGetValue(id, out int rem) || rem <= 0)) { continue; }
-                                            if (Entity.Spawner == null ||
-                                                !ItemPrefab.Prefabs.TryGet(id, out var prefab) ||
-                                                prefab == null)
-                                            {
-                                                continue;
-                                            }
-
-                                            float actualPct = src.ConditionPercentage;
-                                            int cond10 = XeVirtualCellStore.QuantizeCondition(actualPct);
-                                            float? spawnCond = prefab.Health > 0f ? prefab.Health * (actualPct / 100f) : null;
-                                            if (destInv.HowManyCanBePut(prefab, spawnCond) <= 0) { continue; }
-
-                                            int freeSlots = slotTracker.FreeSlots;
-                                            if (!TryReserveTargetSlot(destInv, prefab, src.VirtualKey.Quality, cond10, ref freeSlots, slotTracker.StackSpace))
-                                            {
-                                                continue;
-                                            }
-                                            slotTracker.FreeSlots = freeSlots;
-
-                                            if (!cellMc.Cell.Store.TryExtractBucket(src.VirtualKey, actualPct))
-                                            {
-                                                continue;
-                                            }
-
-                                            dirtyCells.Add(cellMc);
-                                            moved++;
-                                            if (quotaDeficit != null && quotaDeficit.TryGetValue(id, out int prev))
-                                            {
-                                                quotaDeficit[id] = prev - 1;
-                                            }
-
-                                            int quality = src.VirtualKey.Quality;
-                                            Entity.Spawner.AddItemToSpawnQueue(
-                                                prefab,
-                                                destInv,
-                                                condition: spawnCond,
-                                                quality: quality,
-                                                onSpawned: spawned =>
-                                                {
-                                                    if (spawned != null && !spawned.Removed && spawned.MaxCondition > 0f)
-                                                    {
-                                                        spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * (actualPct / 100f), 0f, spawned.MaxCondition);
-                                                    }
-                                                    XeMissionBridge.NotifyVirtualItemExtractedToWorld(spawned, destInv.Owner?.Submarine, null);
-                                                },
-                                                spawnIfInventoryFull: false);
-                                        }
-                                    }
-
-                                    destSlotTrackers[destId] = slotTracker;
-                                }
-                            }
-                        }
-                    }
-
-                    if (moved > busMovesBefore)
-                    {
-                        _pickupOutBackoff.Remove(destId);
-                    }
-                    else if (moved < MaxPickupOutMovesPerTick)
-                    {
-                        _pickupOutBackoff[destId] = (curGridVer, Timing.TotalTime + 4.0);
-                    }
-                }
-
-                foreach (var dirtyCell in dirtyCells)
-                {
-                    MarkCellDirtyForSync(dirtyCell);
-                }
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-        }
-
-        public Dictionary<Identifier, int> GetPickupOutAutoCraftDeficits(ushort gridId)
-        {
-            var result = new Dictionary<Identifier, int>();
-            if (gridId == 0 || _cachedPickupOutCabinets.Count == 0) { return result; }
-
-            EnterMountsScope();
-            try
-            {
-                for (int i = 0; i < _cachedPickupOutCabinets.Count; i++)
-                {
-                    var (cabGridId, cabinetId) = _cachedPickupOutCabinets[i];
-                    if (cabGridId != gridId) { continue; }
-                    if (!ResolveCabinetHostAndConfig(cabinetId, out _, out var cfg) ||
-                        cfg.Role != XeBusRole.PickupOut ||
-                        cfg.AccessMode == XeAccessMode.ReadOnly ||
-                        !cfg.AutoCraftMissing)
-                    {
-                        continue;
-                    }
-
-                    var quotas = XeTagFilter.ParseStockQuota(cfg.StockQuota);
-                    if (quotas.Length == 0) { continue; }
-
-                    if (!_mountedContainers.TryGetValue(cabinetId, out var destMc) || destMc.Item.Removed) { continue; }
-                    var destInv = destMc.Container.Inventory;
-                    if (destInv == null) { continue; }
-                    if (!XeDebugMode.Enabled && !destMc.Container.HasRequiredItems(null, addMessage: false)) { continue; }
-                    AccumulatePickupOutQuotaDeficits(destInv, quotas, result);
-                }
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-
-            return result;
-        }
-
-        private static void AccumulatePickupOutQuotaDeficits(
-            Inventory destInv,
-            IReadOnlyList<(Identifier Identifier, int TargetCount)> quotas,
-            Dictionary<Identifier, int> destination)
-        {
-            if (quotas.Count == 0) { return; }
-
-            var currentUsable = new Dictionary<Identifier, int>();
-            foreach (var it in destInv.AllItems)
-            {
-                if (it == null || it.Removed || IsEmptyDepletableItem(it)) { continue; }
-                var id = it.Prefab.Identifier;
-                currentUsable.TryGetValue(id, out int cur);
-                currentUsable[id] = cur + 1;
-            }
-
-            for (int q = 0; q < quotas.Count; q++)
-            {
-                var (qId, qTarget) = quotas[q];
-                int cur = currentUsable.TryGetValue(qId, out int c) ? c : 0;
-                if (qTarget > cur)
-                {
-                    destination.TryGetValue(qId, out int existing);
-                    destination[qId] = existing + (qTarget - cur);
-                }
-            }
-        }
-
-        private static bool IsEmptyDepletableItem(Item? item)
-        {
-            return item != null && !item.Removed && item.MaxCondition > 0f && item.ConditionPercentage <= 0.01f;
-        }
-
-        private List<ExtractCandidate<RestockSource>> CollectRestockCandidates(
-            ushort gridId,
-            XeBusConfig pickupConfig,
-            ItemContainer destContainer,
-            ushort destContainerId,
-            IReadOnlyDictionary<Identifier, int>? quotaDeficit,
-            bool requireUsable)
-        {
-            var candidates = new List<ExtractCandidate<RestockSource>>();
-            if (_gridLinkedCabinets(gridId) is List<ushort> cabinetIds)
-            {
-                for (int c = 0; c < cabinetIds.Count; c++)
-                {
-                    ushort srcContId = cabinetIds[c];
-                    if (srcContId == destContainerId) { continue; }
-                    if (!ResolveCabinetHostAndConfig(srcContId, out _, out var srcCfg) ||
-                        srcCfg.Role != XeBusRole.Storage ||
-                        srcCfg.AccessMode == XeAccessMode.WriteOnly)
-                    {
-                        continue;
-                    }
-
-                    if (!_mountedContainers.TryGetValue(srcContId, out var srcMc) || srcMc.Item.Removed) { continue; }
-                    if (!XeDebugMode.Enabled && !srcMc.Container.HasRequiredItems(null, addMessage: false)) { continue; }
-
-                    var srcInv = srcMc.Container.Inventory;
-                    if (srcInv == null || srcInv.IsEmpty()) { continue; }
-
-                    for (int slot = 0; slot < srcInv.Capacity; slot++)
-                    {
-                        foreach (var item in srcInv.GetItemsAt(slot))
-                        {
-                            if (item == null || item.Removed) { continue; }
-                            if (requireUsable && IsEmptyDepletableItem(item)) { continue; }
-                            if (quotaDeficit != null
-                                ? (!quotaDeficit.TryGetValue(item.Prefab.Identifier, out int need) || need <= 0)
-                                : !CabinetMatchesItem(pickupConfig, item))
-                            {
-                                continue;
-                            }
-                            if (!destContainer.CanBeContained(item)) { continue; }
-                            if (destContainer.Inventory.FindAllowedSlot(item) < 0) { continue; }
-
-                            candidates.Add(new ExtractCandidate<RestockSource>(
-                                new RestockSource(item),
-                                srcCfg.Priority,
-                                srcContId,
-                                srcContId,
-                                slot,
-                                item.ID,
-                                GetSafeConditionPercentage(item)));
-                        }
-                    }
-                }
-            }
-
-            if (_debugVirtualContainersByGrid.TryGetValue(gridId, out var virtualContIds))
-            {
-                for (int c = 0; c < virtualContIds.Count; c++)
-                {
-                    ushort srcContId = virtualContIds[c];
-                    if (srcContId == destContainerId) { continue; }
-                    if (!_mountedContainers.TryGetValue(srcContId, out var srcMc) || srcMc.Item.Removed) { continue; }
-
-                    var srcInv = srcMc.Container.Inventory;
-                    if (srcInv == null || srcInv.IsEmpty()) { continue; }
-
-                    for (int slot = 0; slot < srcInv.Capacity; slot++)
-                    {
-                        foreach (var item in srcInv.GetItemsAt(slot))
-                        {
-                            if (item == null || item.Removed) { continue; }
-                            if (requireUsable && IsEmptyDepletableItem(item)) { continue; }
-                            if (quotaDeficit != null
-                                ? (!quotaDeficit.TryGetValue(item.Prefab.Identifier, out int need) || need <= 0)
-                                : !CabinetMatchesItem(pickupConfig, item))
-                            {
-                                continue;
-                            }
-                            if (!destContainer.CanBeContained(item)) { continue; }
-                            if (destContainer.Inventory.FindAllowedSlot(item) < 0) { continue; }
-
-                            candidates.Add(new ExtractCandidate<RestockSource>(
-                                new RestockSource(item),
-                                busPriority: 0,
-                                busId: 0,
-                                srcContId,
-                                slot,
-                                item.ID,
-                                GetSafeConditionPercentage(item)));
-                        }
-                    }
-                }
-            }
-
-            if (_gridDrives(gridId) is List<ushort> driveIds)
-            {
-                var cellKeys = new List<XeItemKey>();
-                for (int d = 0; d < driveIds.Count; d++)
-                {
-                    ushort driveId = driveIds[d];
-                    var drive = FindDriveComponent(driveId);
-                    if (drive == null || drive.AccessMode == XeAccessMode.WriteOnly) { continue; }
-                    if (!_driveToCells.TryGetValue(driveId, out var cellIds)) { continue; }
-
-                    for (int c = 0; c < cellIds.Count; c++)
-                    {
-                        ushort cellId = cellIds[c];
-                        if (!_mountedCells.TryGetValue(cellId, out var cellMc) || cellMc.Item.Removed) { continue; }
-
-                        cellMc.Cell.Store.CollectAllKeys(cellKeys);
-                        for (int k = 0; k < cellKeys.Count; k++)
-                        {
-                            var key = cellKeys[k];
-                            if (!ItemPrefab.Prefabs.TryGet(key.Identifier, out var prefab) || prefab == null) { continue; }
-                            if (quotaDeficit != null
-                                ? (!quotaDeficit.TryGetValue(key.Identifier, out int need) || need <= 0)
-                                : !CabinetMatchesPrefab(pickupConfig, prefab))
-                            {
-                                continue;
-                            }
-
-                            var buckets = cellMc.Cell.Store.PeekExtractOrder(key);
-                            for (int bk = 0; bk < buckets.Count; bk++)
-                            {
-                                var (condPct, bucketCount) = buckets[bk];
-                                if (requireUsable && prefab.Health > 0f && condPct <= 0.01f) { continue; }
-                                float? checkCond = prefab.Health > 0f ? prefab.Health * (condPct / 100f) : null;
-                                int canPut = destContainer.Inventory.HowManyCanBePut(prefab, checkCond);
-                                if (canPut <= 0) { continue; }
-
-                                int toAdd = Math.Min(MaxPickupOutMovesPerTick, bucketCount);
-                                for (int t = 0; t < toAdd; t++)
-                                {
-                                    candidates.Add(new ExtractCandidate<RestockSource>(
-                                        new RestockSource(cellMc, key, condPct),
-                                        drive.Priority,
-                                        driveId,
-                                        cellId,
-                                        slotIndex: 0,
-                                        itemId: cellId,
-                                        conditionPercentage: condPct));
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            return candidates;
         }
 
         private bool TryInsertItemIntoGrid(
@@ -4043,32 +2875,43 @@ namespace XenoEnergistics.Storage
                         continue;
                     }
 
-                    if (XeConditionStorageBridge.TryInspect(mc.Item, out var selfIo) &&
-                        XeConditionStorageBridge.CanAcceptDeposit(selfIo, item))
+                    var insertExtSlots = new List<XeExternalStorageSlot>();
+                    XeExternalStorageRegistry.CollectSlots(mc.Item, insertExtSlots);
+                    bool addedSelfIo = false;
+                    for (int s = 0; s < insertExtSlots.Count; s++)
                     {
-                        candidates.Add(new InsertBusSlotCandidate<InsertDestination>(
-                            new InsertDestination(mc.Item, containerId),
-                            cfg.Priority,
-                            containerId,
-                            containerId,
-                            preferenceTier: 9));
+                        var selfIo = insertExtSlots[s];
+                        if (XeExternalStorageRegistry.CanAcceptDeposit(selfIo, item))
+                        {
+                            candidates.Add(new InsertBusSlotCandidate<InsertDestination>(
+                                new InsertDestination(in selfIo, containerId),
+                                cfg.Priority,
+                                containerId,
+                                containerId,
+                                preferenceTier: 9));
+                            addedSelfIo = true;
+                        }
                     }
-                    else if (mc.HasConditionStorage)
+                    if (!addedSelfIo && mc.HasConditionStorage)
                     {
                         var inv = mc.Container.Inventory;
                         for (int slot = 0; slot < inv.Capacity; slot++)
                         {
                             foreach (var nested in inv.GetItemsAt(slot))
                             {
-                                if (XeConditionStorageBridge.TryInspect(nested, out var nestedIo) &&
-                                    XeConditionStorageBridge.CanAcceptDeposit(nestedIo, item))
+                                XeExternalStorageRegistry.CollectSlots(nested, insertExtSlots);
+                                for (int s = 0; s < insertExtSlots.Count; s++)
                                 {
-                                    candidates.Add(new InsertBusSlotCandidate<InsertDestination>(
-                                        new InsertDestination(nested!, containerId),
-                                        cfg.Priority,
-                                        containerId,
-                                        containerId,
-                                        preferenceTier: 9));
+                                    var nestedIo = insertExtSlots[s];
+                                    if (XeExternalStorageRegistry.CanAcceptDeposit(nestedIo, item))
+                                    {
+                                        candidates.Add(new InsertBusSlotCandidate<InsertDestination>(
+                                            new InsertDestination(in nestedIo, containerId),
+                                            cfg.Priority,
+                                            containerId,
+                                            containerId,
+                                            preferenceTier: 9));
+                                    }
                                 }
                             }
                         }
@@ -4097,32 +2940,43 @@ namespace XenoEnergistics.Storage
                     if (excludeRefillStations && IsAnyRefillStation(mc.Item)) { continue; }
                     if (mc.Container.Inventory == null) { continue; }
 
-                    if (XeConditionStorageBridge.TryInspect(mc.Item, out var selfIo) &&
-                        XeConditionStorageBridge.CanAcceptDeposit(selfIo, item))
+                    var insertExtSlotsV = new List<XeExternalStorageSlot>();
+                    XeExternalStorageRegistry.CollectSlots(mc.Item, insertExtSlotsV);
+                    bool addedSelfIoV = false;
+                    for (int s = 0; s < insertExtSlotsV.Count; s++)
                     {
-                        candidates.Add(new InsertBusSlotCandidate<InsertDestination>(
-                            new InsertDestination(mc.Item, containerId),
-                            priority: 0,
-                            busId: 0,
-                            containerId,
-                            preferenceTier: 9));
+                        var selfIo = insertExtSlotsV[s];
+                        if (XeExternalStorageRegistry.CanAcceptDeposit(selfIo, item))
+                        {
+                            candidates.Add(new InsertBusSlotCandidate<InsertDestination>(
+                                new InsertDestination(in selfIo, containerId),
+                                priority: 0,
+                                busId: 0,
+                                containerId,
+                                preferenceTier: 9));
+                            addedSelfIoV = true;
+                        }
                     }
-                    else if (mc.HasConditionStorage)
+                    if (!addedSelfIoV && mc.HasConditionStorage)
                     {
                         var inv = mc.Container.Inventory;
                         for (int slot = 0; slot < inv.Capacity; slot++)
                         {
                             foreach (var nested in inv.GetItemsAt(slot))
                             {
-                                if (XeConditionStorageBridge.TryInspect(nested, out var nestedIo) &&
-                                    XeConditionStorageBridge.CanAcceptDeposit(nestedIo, item))
+                                XeExternalStorageRegistry.CollectSlots(nested, insertExtSlotsV);
+                                for (int s = 0; s < insertExtSlotsV.Count; s++)
                                 {
-                                    candidates.Add(new InsertBusSlotCandidate<InsertDestination>(
-                                        new InsertDestination(nested!, containerId),
-                                        priority: 0,
-                                        busId: 0,
-                                        containerId,
-                                        preferenceTier: 9));
+                                    var nestedIo = insertExtSlotsV[s];
+                                    if (XeExternalStorageRegistry.CanAcceptDeposit(nestedIo, item))
+                                    {
+                                        candidates.Add(new InsertBusSlotCandidate<InsertDestination>(
+                                            new InsertDestination(in nestedIo, containerId),
+                                            priority: 0,
+                                            busId: 0,
+                                            containerId,
+                                            preferenceTier: 9));
+                                    }
                                 }
                             }
                         }
@@ -4222,17 +3076,17 @@ namespace XenoEnergistics.Storage
                         return true;
                     }
                 }
-                else if (dest.IoBoxItem is { } ioBox)
+                else if (dest.HasExternalSlot)
                 {
                     var sourceInv = item.ParentInventory;
-                    if (XeConditionStorageBridge.TryInspect(ioBox, out var liveIo) &&
-                        XeConditionStorageBridge.TryDepositItem(liveIo, item))
+                    if (XeExternalStorageRegistry.TryRefreshSlot(dest.ExternalSlot, out var liveIo) &&
+                        XeExternalStorageRegistry.TryDeposit(liveIo, item))
                     {
                         if (dest.ParentContainerId != 0)
                         {
                             _dirtyQueue.Enqueue(dest.ParentContainerId);
                         }
-                        SyncSourceInventoryInMp(sourceInv, ioBox.OwnInventory);
+                        SyncSourceInventoryInMp(sourceInv, liveIo.HostItem?.OwnInventory);
                         failCode = XeResultCode.Ok;
                         return true;
                     }
@@ -4485,300 +3339,6 @@ namespace XenoEnergistics.Storage
             isOxygen = item.HasTag(RefillableOxygenTag);
             isBattery = !isOxygen && item.HasTag(MobileBatteryTag);
             return isOxygen || isBattery;
-        }
-
-        private void ProcessRefillStationsTick()
-        {
-            if (_boundNetwork == null) { return; }
-
-            var grids = _boundNetwork.GetAllGrids();
-            if (grids.Count == 0) { return; }
-
-            int moved = 0;
-            var dirtyCells = new HashSet<MountedCell>();
-            EnterMountsScope();
-            try
-            {
-                for (int g = 0; g < grids.Count && moved < MaxRefillStationMovesPerTick; g++)
-                {
-                    var grid = grids[g];
-                    if (!grid.IsOnline) { continue; }
-
-                    var oxygenStations = new List<MountedContainer>();
-                    var batteryStations = new List<MountedContainer>();
-                    var seenStations = new HashSet<ushort>();
-
-                    void ConsiderStation(ushort containerId)
-                    {
-                        if (!seenStations.Add(containerId)) { return; }
-                        if (!_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { return; }
-                        if (mc.Container.Inventory == null) { return; }
-                        if (IsContainerSelectedByAnyCharacter(mc.Item)) { return; }
-                        if (!IsStationPowered(mc.Item)) { return; }
-
-                        if (IsOxygenRefillStation(mc.Item))
-                        {
-                            oxygenStations.Add(mc);
-                        }
-                        else if (IsBatteryRechargeStation(mc.Item))
-                        {
-                            batteryStations.Add(mc);
-                        }
-                    }
-
-                    if (_gridLinkedCabinets(grid.GridId) is List<ushort> linkedCabinets)
-                    {
-                        for (int c = 0; c < linkedCabinets.Count; c++)
-                        {
-                            ushort cabinetId = linkedCabinets[c];
-                            if (!ResolveCabinetHostAndConfig(cabinetId, out _, out var cfg) ||
-                                cfg.Role != XeBusRole.Storage ||
-                                cfg.AccessMode == XeAccessMode.ReadOnly)
-                            {
-                                continue;
-                            }
-                            ConsiderStation(cabinetId);
-                        }
-                    }
-
-                    if (_debugVirtualContainersByGrid.TryGetValue(grid.GridId, out var virtualContIds))
-                    {
-                        for (int c = 0; c < virtualContIds.Count; c++)
-                        {
-                            ConsiderStation(virtualContIds[c]);
-                        }
-                    }
-
-                    if (oxygenStations.Count > 0 && moved < MaxRefillStationMovesPerTick)
-                    {
-                        CycleRefillStations(grid.GridId, oxygenStations, RefillableOxygenTag, isOxygenStation: true, dirtyCells, ref moved);
-                    }
-                    if (batteryStations.Count > 0 && moved < MaxRefillStationMovesPerTick)
-                    {
-                        CycleRefillStations(grid.GridId, batteryStations, MobileBatteryTag, isOxygenStation: false, dirtyCells, ref moved);
-                    }
-                }
-
-                foreach (var dirtyCell in dirtyCells)
-                {
-                    MarkCellDirtyForSync(dirtyCell);
-                }
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-        }
-
-        private bool GetGridAutoRefillEnabled(ushort gridId)
-        {
-            var grid = _boundNetwork?.GetGridById(gridId);
-            if (grid != null && grid.ControllerId != 0 &&
-                Entity.FindEntityByID(grid.ControllerId) is Item ctrlItem &&
-                !ctrlItem.Removed &&
-                ctrlItem.GetComponent<XeControllerComponent>() is { } ctrl)
-            {
-                return ctrl.AutoRefillEmpty;
-            }
-            return true;
-        }
-
-        private float GetGridRefillCutoffPct(ushort gridId)
-        {
-            var grid = _boundNetwork?.GetGridById(gridId);
-            int pct = 99;
-            if (grid != null && grid.ControllerId != 0 &&
-                Entity.FindEntityByID(grid.ControllerId) is Item ctrlItem &&
-                !ctrlItem.Removed &&
-                ctrlItem.GetComponent<XeControllerComponent>() is { } ctrl)
-            {
-                pct = ctrl.AutoRefillThresholdPct;
-            }
-            return Math.Max(0.5f, Math.Clamp(pct, 0, 99));
-        }
-
-        private void CycleRefillStations(
-            ushort gridId,
-            List<MountedContainer> stations,
-            Identifier itemTag,
-            bool isOxygenStation,
-            HashSet<MountedCell> dirtyCells,
-            ref int moved)
-        {
-            if (!GetGridAutoRefillEnabled(gridId)) { return; }
-            float refillCutoffPct = GetGridRefillCutoffPct(gridId);
-            var waiting = new List<(float CondPct, Item? PhysicalItem, MountedCell? CellMc, XeItemKey VirtualKey)>();
-            var seenItemIds = new HashSet<ushort>();
-
-            void CollectFromContainer(ushort contId)
-            {
-                if (!_mountedContainers.TryGetValue(contId, out var mc) || mc.Item.Removed) { return; }
-                bool samePoweredStation = (isOxygenStation ? IsOxygenRefillStation(mc.Item) : IsBatteryRechargeStation(mc.Item))
-                                          && IsStationPowered(mc.Item);
-                if (samePoweredStation) { return; }
-                if (IsContainerSelectedByAnyCharacter(mc.Item)) { return; }
-
-                var inv = mc.Container.Inventory;
-                if (inv == null || inv.IsEmpty()) { return; }
-
-                for (int slot = 0; slot < inv.Capacity; slot++)
-                {
-                    foreach (var it in inv.GetItemsAt(slot))
-                    {
-                        if (it == null || it.Removed || it.MaxCondition <= 0f || it.ConditionPercentage >= refillCutoffPct) { continue; }
-                        if (!it.HasTag(itemTag)) { continue; }
-                        if (!seenItemIds.Add(it.ID)) { continue; }
-                        waiting.Add((it.ConditionPercentage, it, null, default));
-                    }
-                }
-            }
-
-            if (_gridLinkedCabinets(gridId) is List<ushort> linkedCabinets)
-            {
-                for (int c = 0; c < linkedCabinets.Count; c++)
-                {
-                    ushort cabinetId = linkedCabinets[c];
-                    if (!ResolveCabinetHostAndConfig(cabinetId, out _, out var cfg) ||
-                        cfg.Role != XeBusRole.Storage ||
-                        cfg.AccessMode == XeAccessMode.WriteOnly)
-                    {
-                        continue;
-                    }
-                    CollectFromContainer(cabinetId);
-                }
-            }
-
-            if (_debugVirtualContainersByGrid.TryGetValue(gridId, out var virtualContIds))
-            {
-                for (int c = 0; c < virtualContIds.Count; c++)
-                {
-                    CollectFromContainer(virtualContIds[c]);
-                }
-            }
-
-            if (_gridDrives(gridId) is List<ushort> driveIds)
-            {
-                var cellKeys = new List<XeItemKey>();
-                for (int d = 0; d < driveIds.Count; d++)
-                {
-                    ushort driveId = driveIds[d];
-                    var drive = FindDriveComponent(driveId);
-                    if (drive == null || drive.AccessMode == XeAccessMode.WriteOnly) { continue; }
-                    if (!_driveToCells.TryGetValue(driveId, out var cellIds)) { continue; }
-
-                    for (int c = 0; c < cellIds.Count; c++)
-                    {
-                        ushort cellId = cellIds[c];
-                        if (!_mountedCells.TryGetValue(cellId, out var cellMc) || cellMc.Item.Removed) { continue; }
-
-                        cellMc.Cell.Store.CollectAllKeys(cellKeys);
-                        for (int k = 0; k < cellKeys.Count; k++)
-                        {
-                            var key = cellKeys[k];
-                            if (!ItemPrefab.Prefabs.TryGet(key.Identifier, out var prefab) || prefab == null || prefab.Health <= 0f) { continue; }
-                            if (!prefab.Tags.Contains(itemTag)) { continue; }
-
-                            var buckets = cellMc.Cell.Store.PeekExtractOrder(key);
-                            for (int bk = 0; bk < buckets.Count; bk++)
-                            {
-                                var (condPct, bucketCount) = buckets[bk];
-                                if (condPct >= refillCutoffPct) { continue; }
-                                int take = Math.Min(bucketCount, MaxRefillStationMovesPerTick);
-                                for (int t = 0; t < take; t++)
-                                {
-                                    waiting.Add((condPct, null, cellMc, key));
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (waiting.Count == 0) { return; }
-
-            waiting.Sort(static (a, b) => a.CondPct.CompareTo(b.CondPct));
-            int waitIdx = 0;
-
-            for (int s = 0; s < stations.Count && waitIdx < waiting.Count && moved < MaxRefillStationMovesPerTick; s++)
-            {
-                var stationMc = stations[s];
-                var destInv = stationMc.Container.Inventory;
-                if (destInv == null) { continue; }
-
-                // Evict one already-full item if the station is full and waiting items need charging/refilling
-                if (destInv.IsFull(takeStacksIntoAccount: true))
-                {
-                    Item? fullItem = null;
-                    foreach (var it in destInv.AllItems)
-                    {
-                        if (it != null && !it.Removed && it.MaxCondition > 0f && it.ConditionPercentage >= 99.9f)
-                        {
-                            fullItem = it;
-                            break;
-                        }
-                    }
-
-                    if (fullItem != null &&
-                        TryInsertItemIntoGrid(gridId, fullItem, actor: null, excludeContainerId: stationMc.ContainerId, out _, excludeRefillStations: true))
-                    {
-                        moved++;
-                        if (moved >= MaxRefillStationMovesPerTick) { break; }
-                    }
-                }
-
-                if (destInv.IsFull(takeStacksIntoAccount: true)) { continue; }
-
-                while (waitIdx < waiting.Count && moved < MaxRefillStationMovesPerTick && !destInv.IsFull(takeStacksIntoAccount: true))
-                {
-                    var cand = waiting[waitIdx++];
-                    if (cand.PhysicalItem is { } srcItem)
-                    {
-                        if (srcItem.Removed) { continue; }
-                        if (!stationMc.Container.CanBeContained(srcItem)) { continue; }
-                        if (destInv.FindAllowedSlot(srcItem) < 0) { continue; }
-
-                        var srcInv = srcItem.ParentInventory;
-                        if (destInv.TryPutItem(srcItem, user: null, allowedSlots: null, createNetworkEvent: true))
-                        {
-                            SyncSourceInventoryInMp(srcInv, destInv);
-                            moved++;
-                        }
-                    }
-                    else if (cand.CellMc is { } cellMc)
-                    {
-                        if (Entity.Spawner == null ||
-                            !ItemPrefab.Prefabs.TryGet(cand.VirtualKey.Identifier, out var prefab) ||
-                            prefab == null)
-                        {
-                            continue;
-                        }
-
-                        float actualPct = cand.CondPct;
-                        float? spawnCond = prefab.Health > 0f ? prefab.Health * (actualPct / 100f) : null;
-                        if (destInv.HowManyCanBePut(prefab, spawnCond) <= 0) { continue; }
-                        if (CountEmptySlots(destInv) <= 0) { continue; }
-                        if (!cellMc.Cell.Store.TryExtractBucket(cand.VirtualKey, actualPct)) { continue; }
-
-                        dirtyCells.Add(cellMc);
-                        moved++;
-
-                        int quality = cand.VirtualKey.Quality;
-                        Entity.Spawner.AddItemToSpawnQueue(
-                            prefab,
-                            destInv,
-                            condition: spawnCond,
-                            quality: quality,
-                            onSpawned: spawned =>
-                            {
-                                if (spawned != null && !spawned.Removed && spawned.MaxCondition > 0f)
-                                {
-                                    spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * (actualPct / 100f), 0f, spawned.MaxCondition);
-                                }
-                            },
-                            spawnIfInventoryFull: false);
-                    }
-                }
-            }
         }
 
         private static readonly HashSet<string> SpecializedContainerTags = new(StringComparer.OrdinalIgnoreCase)
@@ -5334,10 +3894,53 @@ namespace XenoEnergistics.Storage
 
         private static bool ContainerContainsKey(Inventory inv, XeItemKey key)
         {
+            var extSlots = new List<XeExternalStorageSlot>();
+            if (inv.Owner is Item ownerItem)
+            {
+                XeExternalStorageRegistry.CollectSlots(ownerItem, extSlots);
+                for (int s = 0; s < extSlots.Count; s++)
+                {
+                    var slot = extSlots[s];
+                    if (slot.CurrentCount > 0 && slot.ItemPrefab != null && slot.Key == key)
+                    {
+                        return true;
+                    }
+                }
+            }
+
             foreach (var item in inv.AllItems)
             {
-                if (item != null && !item.Removed &&
-                    item.Prefab.Identifier == key.Identifier &&
+                if (item == null || item.Removed) { continue; }
+                XeExternalStorageRegistry.CollectSlots(item, extSlots);
+                if (extSlots.Count > 0)
+                {
+                    for (int s = 0; s < extSlots.Count; s++)
+                    {
+                        var slot = extSlots[s];
+                        if (slot.CurrentCount > 0 && slot.ItemPrefab != null && slot.Key == key)
+                        {
+                            return true;
+                        }
+                        if (item.OwnInventory is { } ioInv &&
+                            slot.PhysicalSlotIndex >= 0 &&
+                            slot.PhysicalSlotIndex < ioInv.Capacity)
+                        {
+                            foreach (var inner in ioInv.GetItemsAt(slot.PhysicalSlotIndex))
+                            {
+                                if (inner != null && !inner.Removed &&
+                                    inner.Prefab.Identifier == key.Identifier &&
+                                    inner.Quality == key.Quality &&
+                                    XeItemVariantHelper.BuildItemKey(inner, out _) == key)
+                                {
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                    continue;
+                }
+
+                if (item.Prefab.Identifier == key.Identifier &&
                     item.Quality == key.Quality &&
                     XeItemVariantHelper.BuildItemKey(item, out _) == key)
                 {
@@ -5463,1796 +4066,5 @@ namespace XenoEnergistics.Storage
             _ => XeCommandResult.Fail(XeResultCode.NetworkOffline, "xe.result.networkoffline")
         };
 
-        public Dictionary<Identifier, int> GetUsableItemCountsByIdentifier(ushort gridId)
-        {
-            var counts = new Dictionary<Identifier, int>();
-            if (gridId == 0) { return counts; }
-
-            var entries = _accounting.GetAggregatedEntries(gridId);
-            for (int i = 0; i < entries.Count; i++)
-            {
-                var entry = entries[i];
-                if (entry.UsableCount <= 0 || entry.Key.Identifier.IsEmpty) { continue; }
-                counts.TryGetValue(entry.Key.Identifier, out int existing);
-                counts[entry.Key.Identifier] = existing + entry.UsableCount;
-            }
-            return counts;
-        }
-
-        public Dictionary<Identifier, int> GetTotalItemCountsByIdentifier(ushort gridId)
-        {
-            var counts = new Dictionary<Identifier, int>();
-            if (gridId == 0) { return counts; }
-
-            var entries = _accounting.GetAggregatedEntries(gridId);
-            for (int i = 0; i < entries.Count; i++)
-            {
-                var entry = entries[i];
-                if (entry.TotalCount <= 0 || entry.Key.Identifier.IsEmpty) { continue; }
-                counts.TryGetValue(entry.Key.Identifier, out int existing);
-                counts[entry.Key.Identifier] = existing + entry.TotalCount;
-            }
-            return counts;
-        }
-
-        public int CountItemsMatchingCondition(ushort gridId, Identifier identifier, float minCondition, float maxCondition)
-        {
-            if (gridId == 0 || identifier.IsEmpty) { return 0; }
-
-            float minPct = Math.Clamp(minCondition * 100f, 0f, 100f);
-            float maxPct = Math.Clamp(maxCondition * 100f, 0f, 100f);
-
-            EnsureNetworkBound();
-            EnterMountsScope();
-            try
-            {
-                var grid = _boundNetwork?.GetGridById(gridId);
-                if (grid == null || !grid.IsOnline)
-                {
-                    return 0;
-                }
-
-                int total = 0;
-                var countedPhysicalIds = new HashSet<ushort>();
-                var linkedCabinets = _gridLinkedCabinets(gridId);
-                if (linkedCabinets != null)
-                {
-                    for (int c = 0; c < linkedCabinets.Count; c++)
-                    {
-                        ushort containerId = linkedCabinets[c];
-                        if (!ResolveCabinetHostAndConfig(containerId, out _, out var cfg) ||
-                            cfg.Role == XeBusRole.BufferIn ||
-                            cfg.AccessMode == XeAccessMode.WriteOnly)
-                        {
-                            continue;
-                        }
-                        if (_pendingUnmountContainerIds.Contains(containerId) || !_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
-                        if (!XeDebugMode.Enabled && !mc.Container.HasRequiredItems(null, addMessage: false)) { continue; }
-                        var inv = mc.Container.Inventory;
-                        if (inv == null) { continue; }
-
-                        total += CountMatchingPhysicalItemsInInventory(inv, identifier, minPct, maxPct, countedPhysicalIds);
-                    }
-                }
-
-                if (_debugVirtualContainersByGrid.TryGetValue(gridId, out var virtualContainers))
-                {
-                    for (int c = 0; c < virtualContainers.Count; c++)
-                    {
-                        ushort containerId = virtualContainers[c];
-                        if (_pendingUnmountContainerIds.Contains(containerId) || !_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
-                        var inv = mc.Container.Inventory;
-                        if (inv == null) { continue; }
-
-                        total += CountMatchingPhysicalItemsInInventory(inv, identifier, minPct, maxPct, countedPhysicalIds);
-                    }
-                }
-
-                var gridDrives = _gridDrives(gridId);
-                if (gridDrives != null)
-                {
-                    var acceptedIds = new[] { identifier };
-                    var matchedCellKeys = new List<XeItemKey>();
-                    for (int d = 0; d < gridDrives.Count; d++)
-                    {
-                        ushort driveId = gridDrives[d];
-                        var drive = FindDriveComponent(driveId);
-                        if (drive == null || drive.AccessMode == XeAccessMode.WriteOnly) { continue; }
-                        if (!_driveToCells.TryGetValue(driveId, out var cellIds)) { continue; }
-
-                        for (int c = 0; c < cellIds.Count; c++)
-                        {
-                            ushort cellId = cellIds[c];
-                            if (!_mountedCells.TryGetValue(cellId, out var mc) || mc.Item.Removed) { continue; }
-
-                            mc.Cell.Store.CollectMatchingKeys(acceptedIds, exactQuality: null, matchedCellKeys);
-                            for (int k = 0; k < matchedCellKeys.Count; k++)
-                            {
-                                var buckets = mc.Cell.Store.PeekExtractOrder(matchedCellKeys[k]);
-                                for (int bk = 0; bk < buckets.Count; bk++)
-                                {
-                                    var (condPct, bucketCount) = buckets[bk];
-                                    if (condPct + 0.05f >= minPct && condPct - 0.05f <= maxPct)
-                                    {
-                                        total += bucketCount;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                return total;
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-        }
-
-        public Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int> CountItemsMatchingConditionsBatch(
-            ushort gridId,
-            IReadOnlyList<(Identifier Id, float MinCondition, float MaxCondition, int MinCondPermille, int MaxCondPermille)> queries,
-            IReadOnlyDictionary<Identifier, int> totalStock)
-        {
-            var result = new Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int>();
-            if (gridId == 0 || queries == null || queries.Count == 0 || totalStock == null || totalStock.Count == 0)
-            {
-                return result;
-            }
-
-            Dictionary<Identifier, List<(float MinPct, float MaxPct, (Identifier Id, int MinP, int MaxP) Key)>>? queriesById = null;
-            List<Identifier>? activeIds = null;
-            for (int i = 0; i < queries.Count; i++)
-            {
-                var q = queries[i];
-                if (q.Id.IsEmpty || !totalStock.TryGetValue(q.Id, out int stockCount) || stockCount <= 0)
-                {
-                    continue;
-                }
-
-                queriesById ??= new Dictionary<Identifier, List<(float, float, (Identifier, int, int))>>();
-                if (!queriesById.TryGetValue(q.Id, out var qList))
-                {
-                    qList = new List<(float, float, (Identifier, int, int))>(1);
-                    queriesById[q.Id] = qList;
-                    activeIds ??= new List<Identifier>();
-                    activeIds.Add(q.Id);
-                }
-
-                float minPct = Math.Clamp(q.MinCondition * 100f, 0f, 100f);
-                float maxPct = Math.Clamp(q.MaxCondition * 100f, 0f, 100f);
-                qList.Add((minPct, maxPct, (q.Id, q.MinCondPermille, q.MaxCondPermille)));
-            }
-
-            if (queriesById == null || activeIds == null || activeIds.Count == 0)
-            {
-                return result;
-            }
-
-            EnsureNetworkBound();
-            EnterMountsScope();
-            try
-            {
-                var grid = _boundNetwork?.GetGridById(gridId);
-                if (grid == null || !grid.IsOnline)
-                {
-                    return result;
-                }
-
-                static void AccumulateBucket(
-                    Dictionary<Identifier, List<(float MinPct, float MaxPct, (Identifier Id, int MinP, int MaxP) Key)>> byId,
-                    Identifier id,
-                    float condPct,
-                    int addCount,
-                    Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int> outTotals)
-                {
-                    if (addCount <= 0 || !byId.TryGetValue(id, out var list))
-                    {
-                        return;
-                    }
-
-                    for (int i = 0; i < list.Count; i++)
-                    {
-                        var (minPct, maxPct, key) = list[i];
-                        if (condPct + 0.05f >= minPct && condPct - 0.05f <= maxPct)
-                        {
-                            outTotals[key] = outTotals.TryGetValue(key, out int prev) ? prev + addCount : addCount;
-                        }
-                    }
-                }
-
-                static void ScanInventory(
-                    Inventory inv,
-                    Dictionary<Identifier, List<(float MinPct, float MaxPct, (Identifier Id, int MinP, int MaxP) Key)>> byId,
-                    HashSet<ushort> countedIds,
-                    Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int> outTotals)
-                {
-                    if (inv.Owner is Item ownerItem &&
-                        XeConditionStorageBridge.TryInspect(ownerItem, out var selfIo) &&
-                        selfIo.ItemPrefab != null &&
-                        selfIo.CurrentItemCount > 0)
-                    {
-                        AccumulateBucket(byId, selfIo.ItemPrefab.Identifier, selfIo.ConditionPercentage, selfIo.CurrentItemCount, outTotals);
-                    }
-
-                    for (int slot = 0; slot < inv.Capacity; slot++)
-                    {
-                        foreach (var item in inv.GetItemsAt(slot))
-                        {
-                            if (item == null || item.Removed) { continue; }
-
-                            if (XeConditionStorageBridge.TryInspect(item, out var nestedIo))
-                            {
-                                if (nestedIo.ItemPrefab != null && byId.ContainsKey(nestedIo.ItemPrefab.Identifier))
-                                {
-                                    if (nestedIo.CurrentItemCount > 0)
-                                    {
-                                        AccumulateBucket(byId, nestedIo.ItemPrefab.Identifier, nestedIo.ConditionPercentage, nestedIo.CurrentItemCount, outTotals);
-                                    }
-
-                                    if (item.OwnInventory is { } ioInv &&
-                                        nestedIo.SlotIndex >= 0 &&
-                                        nestedIo.SlotIndex < ioInv.Capacity)
-                                    {
-                                        foreach (var inner in ioInv.GetItemsAt(nestedIo.SlotIndex))
-                                        {
-                                            if (inner == null || inner.Removed || !byId.ContainsKey(inner.Prefab.Identifier)) { continue; }
-                                            if (!IsSafeForMachineConsumption(inner)) { continue; }
-                                            if (countedIds.Add(inner.ID))
-                                            {
-                                                AccumulateBucket(byId, inner.Prefab.Identifier, GetSafeConditionPercentage(inner), 1, outTotals);
-                                            }
-                                        }
-                                    }
-                                }
-                                continue;
-                            }
-
-                            if (!byId.ContainsKey(item.Prefab.Identifier) || !IsSafeForMachineConsumption(item)) { continue; }
-                            if (countedIds.Add(item.ID))
-                            {
-                                AccumulateBucket(byId, item.Prefab.Identifier, GetSafeConditionPercentage(item), 1, outTotals);
-                            }
-                        }
-                    }
-                }
-
-                var countedPhysicalIds = new HashSet<ushort>();
-                var linkedCabinets = _gridLinkedCabinets(gridId);
-                if (linkedCabinets != null)
-                {
-                    for (int c = 0; c < linkedCabinets.Count; c++)
-                    {
-                        ushort containerId = linkedCabinets[c];
-                        if (!ResolveCabinetHostAndConfig(containerId, out _, out var cfg) ||
-                            cfg.Role == XeBusRole.BufferIn ||
-                            cfg.AccessMode == XeAccessMode.WriteOnly)
-                        {
-                            continue;
-                        }
-                        if (_pendingUnmountContainerIds.Contains(containerId) || !_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
-                        if (!XeDebugMode.Enabled && !mc.Container.HasRequiredItems(null, addMessage: false)) { continue; }
-                        var inv = mc.Container.Inventory;
-                        if (inv == null) { continue; }
-
-                        ScanInventory(inv, queriesById, countedPhysicalIds, result);
-                    }
-                }
-
-                if (_debugVirtualContainersByGrid.TryGetValue(gridId, out var virtualContainers))
-                {
-                    for (int c = 0; c < virtualContainers.Count; c++)
-                    {
-                        ushort containerId = virtualContainers[c];
-                        if (_pendingUnmountContainerIds.Contains(containerId) || !_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
-                        var inv = mc.Container.Inventory;
-                        if (inv == null) { continue; }
-
-                        ScanInventory(inv, queriesById, countedPhysicalIds, result);
-                    }
-                }
-
-                var gridDrives = _gridDrives(gridId);
-                if (gridDrives != null)
-                {
-                    var matchedCellKeys = new List<XeItemKey>();
-                    for (int d = 0; d < gridDrives.Count; d++)
-                    {
-                        ushort driveId = gridDrives[d];
-                        var drive = FindDriveComponent(driveId);
-                        if (drive == null || drive.AccessMode == XeAccessMode.WriteOnly) { continue; }
-                        if (!_driveToCells.TryGetValue(driveId, out var cellIds)) { continue; }
-
-                        for (int c = 0; c < cellIds.Count; c++)
-                        {
-                            ushort cellId = cellIds[c];
-                            if (!_mountedCells.TryGetValue(cellId, out var mc) || mc.Item.Removed) { continue; }
-
-                            mc.Cell.Store.CollectMatchingKeys(activeIds, exactQuality: null, matchedCellKeys);
-                            for (int k = 0; k < matchedCellKeys.Count; k++)
-                            {
-                                var key = matchedCellKeys[k];
-                                var buckets = mc.Cell.Store.PeekExtractOrder(key);
-                                for (int bk = 0; bk < buckets.Count; bk++)
-                                {
-                                    var (condPct, bucketCount) = buckets[bk];
-                                    AccumulateBucket(queriesById, key.Identifier, condPct, bucketCount, result);
-                                }
-                            }
-                        }
-                    }
-                }
-
-                return result;
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-        }
-
-        private static int CountMatchingPhysicalItemsInInventory(
-            Inventory inv,
-            Identifier identifier,
-            float minPct,
-            float maxPct,
-            HashSet<ushort> countedPhysicalIds)
-        {
-            int count = 0;
-            if (inv.Owner is Item ownerItem &&
-                XeConditionStorageBridge.TryInspect(ownerItem, out var selfIo) &&
-                selfIo.ItemPrefab != null &&
-                selfIo.ItemPrefab.Identifier == identifier &&
-                selfIo.CurrentItemCount > 0 &&
-                selfIo.ConditionPercentage + 0.05f >= minPct &&
-                selfIo.ConditionPercentage - 0.05f <= maxPct)
-            {
-                count += selfIo.CurrentItemCount;
-            }
-
-            for (int slot = 0; slot < inv.Capacity; slot++)
-            {
-                foreach (var item in inv.GetItemsAt(slot))
-                {
-                    if (item == null || item.Removed) { continue; }
-
-                    if (XeConditionStorageBridge.TryInspect(item, out var nestedIo))
-                    {
-                        if (nestedIo.ItemPrefab != null && nestedIo.ItemPrefab.Identifier == identifier)
-                        {
-                            if (nestedIo.CurrentItemCount > 0 &&
-                                nestedIo.ConditionPercentage + 0.05f >= minPct &&
-                                nestedIo.ConditionPercentage - 0.05f <= maxPct)
-                            {
-                                count += nestedIo.CurrentItemCount;
-                            }
-
-                            if (item.OwnInventory is { } ioInv &&
-                                nestedIo.SlotIndex >= 0 &&
-                                nestedIo.SlotIndex < ioInv.Capacity)
-                            {
-                                foreach (var inner in ioInv.GetItemsAt(nestedIo.SlotIndex))
-                                {
-                                    if (inner == null || inner.Removed || inner.Prefab.Identifier != identifier) { continue; }
-                                    if (!IsSafeForMachineConsumption(inner)) { continue; }
-                                    float innerPct = GetSafeConditionPercentage(inner);
-                                    if (innerPct + 0.05f < minPct || innerPct - 0.05f > maxPct) { continue; }
-                                    if (countedPhysicalIds.Add(inner.ID))
-                                    {
-                                        count++;
-                                    }
-                                }
-                            }
-                        }
-                        continue;
-                    }
-
-                    if (item.Prefab.Identifier != identifier) { continue; }
-                    if (!IsSafeForMachineConsumption(item)) { continue; }
-
-                    float condPct = GetSafeConditionPercentage(item);
-                    if (condPct + 0.05f < minPct || condPct - 0.05f > maxPct) { continue; }
-                    if (countedPhysicalIds.Add(item.ID))
-                    {
-                        count++;
-                    }
-                }
-            }
-            return count;
-        }
-
-        public int GetSafeDeconstructableCount(ushort gridId, XeItemKey key)
-        {
-            if (gridId == 0 || key.Identifier.IsEmpty) { return 0; }
-            if (IsKeyAiLocked(gridId, key)) { return 0; }
-
-            int total = 0;
-            foreach (var mc in _mountedContainers.Values)
-            {
-                if (mc.GridId != gridId || !mc.AccountedInTerminal || mc.Item.Removed) { continue; }
-                var inv = mc.Container.Inventory;
-                if (inv == null || inv.IsEmpty()) { continue; }
-                foreach (var it in inv.AllItems)
-                {
-                    if (it == null || it.Removed) { continue; }
-                    if (it.Prefab.Identifier == key.Identifier &&
-                        it.Quality == key.Quality &&
-                        IsSafeForMachineConsumption(it))
-                    {
-                        total++;
-                    }
-                }
-            }
-
-            foreach (var cellMc in _mountedCells.Values)
-            {
-                if (cellMc.GridId != gridId || !cellMc.AccountedInTerminal || cellMc.Item.Removed) { continue; }
-                total += cellMc.Cell.Store.PeekL1AvailableCount(key);
-            }
-
-            return total;
-        }
-
-        public string? LastPullFailureReason { get; private set; }
-
-        public bool TryPullItemsForMachine(
-            ushort gridId,
-            IReadOnlyList<XeMachinePullRequest> requests,
-            Inventory targetInventory,
-            out int immediateMoved,
-            out int pendingVirtualSpawns,
-            Func<bool>? isStillValid = null)
-        {
-            immediateMoved = 0;
-            pendingVirtualSpawns = 0;
-            LastPullFailureReason = null;
-
-            if (gridId == 0 || requests == null || requests.Count == 0 || targetInventory == null)
-            {
-                LastPullFailureReason = $"invalid args (gridId={gridId}, reqCount={requests?.Count ?? -1}, targetInvNull={targetInventory == null})";
-                return false;
-            }
-
-            if (_inTransferOp)
-            {
-                LastPullFailureReason = "re-entrant storage transfer blocked";
-                return false;
-            }
-
-            EnsureNetworkBound();
-            _inTransferOp = true;
-            EnterMountsScope();
-            try
-            {
-                var grid = _boundNetwork?.GetGridById(gridId);
-                if (grid == null || !grid.IsOnline)
-                {
-                    LastPullFailureReason = $"grid #{gridId} offline/missing (status={grid?.Status.ToString() ?? "null"})";
-                    return false;
-                }
-
-                var reservedPhysicalIds = new HashSet<ushort>();
-                var reservedIoCounts = new Dictionary<ushort, int>();
-                var reservedVirtualBuckets = new Dictionary<(ushort CellId, XeItemKey Key, int Cond10), int>();
-                var queuedSpawnCounts = new Dictionary<(Identifier Id, int Quality), int>();
-                int simulatedFreeSlots = CountEmptySlots(targetInventory);
-                var simulatedStackSpace = new Dictionary<(Identifier Id, int Quality, int Cond10), int>();
-                var chosenPicks = new List<(ExtractSource Source, XeItemKey VirtualKey)>();
-                var consumedMissionIds = XeMissionBridge.HasActiveMineralMissions ? new HashSet<Identifier>() : null;
-                var matchedCellKeys = new List<XeItemKey>();
-                var linkedCabinets = _gridLinkedCabinets(gridId);
-                var gridDrives = _gridDrives(gridId);
-                _debugVirtualContainersByGrid.TryGetValue(gridId, out var virtualContainers);
-
-                for (int r = 0; r < requests.Count; r++)
-                {
-                    var req = requests[r];
-                    if (req == null || req.Amount <= 0 || req.AcceptedIdentifiers.Count == 0)
-                    {
-                        continue;
-                    }
-
-                    float minPct = Math.Clamp(req.MinCondition * 100f, 0f, 100f);
-                    float maxPct = Math.Clamp(req.MaxCondition * 100f, 0f, 100f);
-                    var candidates = new List<ExtractCandidate<(ExtractSource Source, XeItemKey VirtualKey)>>();
-                    int scannedBusConts = 0;
-                    int scannedVirtConts = 0;
-                    int scannedCells = 0;
-                    int diagMatchedId = 0;
-                    int diagRejectedUnsafe = 0;
-                    int diagRejectedCond = 0;
-                    float diagSampleRejectedCond = -1f;
-
-                    if (linkedCabinets != null)
-                    {
-                        for (int c = 0; c < linkedCabinets.Count; c++)
-                        {
-                            ushort containerId = linkedCabinets[c];
-                            if (!ResolveCabinetHostAndConfig(containerId, out _, out var cfg) ||
-                                cfg.Role == XeBusRole.BufferIn ||
-                                cfg.AccessMode == XeAccessMode.WriteOnly)
-                            {
-                                continue;
-                            }
-                            if (_pendingUnmountContainerIds.Contains(containerId) || !_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
-                            if (!XeDebugMode.Enabled && !mc.Container.HasRequiredItems(null, addMessage: false)) { continue; }
-                            var inv = mc.Container.Inventory;
-                            if (inv == null) { continue; }
-                            scannedBusConts++;
-
-                            CollectPhysicalMachinePullCandidates(
-                                inv, containerId, containerId, cfg.Priority,
-                                req, minPct, maxPct, reservedPhysicalIds, reservedIoCounts, candidates,
-                                ref diagMatchedId, ref diagRejectedUnsafe, ref diagRejectedCond, ref diagSampleRejectedCond);
-                        }
-                    }
-
-                    if (virtualContainers != null)
-                    {
-                        for (int c = 0; c < virtualContainers.Count; c++)
-                        {
-                            ushort containerId = virtualContainers[c];
-                            if (_pendingUnmountContainerIds.Contains(containerId) || !_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
-                            var inv = mc.Container.Inventory;
-                            if (inv == null) { continue; }
-                            scannedVirtConts++;
-
-                            CollectPhysicalMachinePullCandidates(
-                                inv, containerId, busId: 0, busPriority: 0,
-                                req, minPct, maxPct, reservedPhysicalIds, reservedIoCounts, candidates,
-                                ref diagMatchedId, ref diagRejectedUnsafe, ref diagRejectedCond, ref diagSampleRejectedCond);
-                        }
-                    }
-
-                    if (gridDrives != null)
-                    {
-                        for (int d = 0; d < gridDrives.Count; d++)
-                        {
-                            ushort driveId = gridDrives[d];
-                            var drive = FindDriveComponent(driveId);
-                            if (drive == null || drive.AccessMode == XeAccessMode.WriteOnly) { continue; }
-                            if (!_driveToCells.TryGetValue(driveId, out var cellIds)) { continue; }
-
-                            for (int c = 0; c < cellIds.Count; c++)
-                            {
-                                ushort cellId = cellIds[c];
-                                if (_pendingUnmountCellIds.Contains(cellId) || !_mountedCells.TryGetValue(cellId, out var mc) || mc.Item.Removed) { continue; }
-                                scannedCells++;
-
-                                mc.Cell.Store.CollectMatchingKeys(req.AcceptedIdentifiers, req.ExactQuality, matchedCellKeys);
-                                for (int k = 0; k < matchedCellKeys.Count; k++)
-                                {
-                                    var key = matchedCellKeys[k];
-                                    if (IsKeyAiLocked(gridId, key)) { continue; }
-                                    var buckets = mc.Cell.Store.PeekExtractOrder(key);
-                                    int remainingNeed = req.Amount;
-                                    for (int bk = 0; bk < buckets.Count && remainingNeed > 0; bk++)
-                                    {
-                                        var (condPct, bucketCount) = buckets[bk];
-                                        diagMatchedId += bucketCount;
-                                        if (condPct + 0.05f < minPct || condPct - 0.05f > maxPct)
-                                        {
-                                            diagRejectedCond += bucketCount;
-                                            if (diagSampleRejectedCond < 0f) { diagSampleRejectedCond = condPct; }
-                                            continue;
-                                        }
-
-                                        int cond10 = XeVirtualCellStore.QuantizeCondition(condPct);
-                                        var bucketKey = (cellId, key, cond10);
-                                        reservedVirtualBuckets.TryGetValue(bucketKey, out int reserved);
-                                        int available = Math.Max(0, bucketCount - reserved);
-                                        int take = Math.Min(remainingNeed, available);
-                                        for (int t = 0; t < take; t++)
-                                        {
-                                            candidates.Add(new ExtractCandidate<(ExtractSource, XeItemKey)>(
-                                                (new ExtractSource(mc, condPct), key),
-                                                drive.Priority,
-                                                driveId,
-                                                cellId,
-                                                slotIndex: 0,
-                                                itemId: cellId,
-                                                conditionPercentage: condPct));
-                                        }
-                                        remainingNeed -= take;
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    var ordered = SmartItemPicker.OrderExtractCandidates(candidates);
-                    int pulledForReq = 0;
-                    int diagRejectedCanBePut = 0;
-                    int diagRejectedHowMany = 0;
-                    int diagRejectedReserve = 0;
-                    for (int i = 0; i < ordered.Count && pulledForReq < req.Amount; i++)
-                    {
-                        var cand = ordered[i].Item;
-                        if (cand.Source.PhysicalItem is { } phys)
-                        {
-                            if (phys.Removed || phys.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(phys.ID) || reservedPhysicalIds.Contains(phys.ID)) { continue; }
-                            if (IsKeyAiLocked(gridId, XeItemVariantHelper.BuildItemKey(phys, out _))) { continue; }
-                            if (!targetInventory.CanBePut(phys))
-                            {
-                                diagRejectedCanBePut++;
-                                continue;
-                            }
-                            int cond10 = XeVirtualCellStore.QuantizeCondition(GetSafeConditionPercentage(phys));
-                            if (!TryReserveTargetSlot(targetInventory, phys.Prefab, phys.Quality, cond10, ref simulatedFreeSlots, simulatedStackSpace))
-                            {
-                                diagRejectedReserve++;
-                                continue;
-                            }
-                            reservedPhysicalIds.Add(phys.ID);
-                            chosenPicks.Add(cand);
-                            pulledForReq++;
-                        }
-                        else if (cand.Source.IoBoxItem is { } ioBox)
-                        {
-                            if (ioBox.Removed || ioBox.IsInRemoveQueue || IsKeyAiLocked(gridId, cand.VirtualKey)) { continue; }
-                            if (!ItemPrefab.Prefabs.TryGet(cand.VirtualKey.Identifier, out var prefab) || prefab == null) { continue; }
-                            float? checkCond = prefab.Health > 0f ? prefab.Health * (cand.Source.ConditionPercentage / 100f) : null;
-                            var spawnKey = (cand.VirtualKey.Identifier, cand.VirtualKey.Quality);
-                            queuedSpawnCounts.TryGetValue(spawnKey, out int alreadyQueued);
-                            if (targetInventory.HowManyCanBePut(prefab, checkCond) - alreadyQueued <= 0)
-                            {
-                                diagRejectedHowMany++;
-                                continue;
-                            }
-
-                            int cond10 = XeVirtualCellStore.QuantizeCondition(cand.Source.ConditionPercentage);
-                            if (!TryReserveTargetSlot(targetInventory, prefab, cand.VirtualKey.Quality, cond10, ref simulatedFreeSlots, simulatedStackSpace))
-                            {
-                                diagRejectedReserve++;
-                                continue;
-                            }
-
-                            reservedIoCounts[ioBox.ID] = reservedIoCounts.TryGetValue(ioBox.ID, out int ioRes) ? ioRes + 1 : 1;
-                            queuedSpawnCounts[spawnKey] = alreadyQueued + 1;
-                            chosenPicks.Add(cand);
-                            pulledForReq++;
-                        }
-                        else if (cand.Source.VirtualCell is { } cellMc)
-                        {
-                            if (!ItemPrefab.Prefabs.TryGet(cand.VirtualKey.Identifier, out var prefab) || prefab == null) { continue; }
-                            float? checkCond = prefab.Health > 0f ? prefab.Health * (cand.Source.ConditionPercentage / 100f) : null;
-                            var spawnKey = (cand.VirtualKey.Identifier, cand.VirtualKey.Quality);
-                            queuedSpawnCounts.TryGetValue(spawnKey, out int alreadyQueued);
-                            if (targetInventory.HowManyCanBePut(prefab, checkCond) - alreadyQueued <= 0)
-                            {
-                                diagRejectedHowMany++;
-                                continue;
-                            }
-
-                            int cond10 = XeVirtualCellStore.QuantizeCondition(cand.Source.ConditionPercentage);
-                            if (!TryReserveTargetSlot(targetInventory, prefab, cand.VirtualKey.Quality, cond10, ref simulatedFreeSlots, simulatedStackSpace))
-                            {
-                                diagRejectedReserve++;
-                                continue;
-                            }
-
-                            var bucketKey = (cellMc.CellId, cand.VirtualKey, cond10);
-                            reservedVirtualBuckets[bucketKey] = reservedVirtualBuckets.TryGetValue(bucketKey, out int resCnt) ? resCnt + 1 : 1;
-                            queuedSpawnCounts[spawnKey] = alreadyQueued + 1;
-                            chosenPicks.Add(cand);
-                            pulledForReq++;
-                        }
-                    }
-
-                    if (pulledForReq < req.Amount)
-                    {
-                        string reqId = req.AcceptedIdentifiers[0].Value;
-                        int trueFree = CountEmptySlots(targetInventory);
-                        string invInfo = targetInventory is ItemInventory ii && ii.Container != null
-                            ? $"cap={targetInventory.Capacity},free={trueFree},locked={targetInventory.Locked},dropAcc={ii.Container.AllowAccessWhenDropped},bodyEn={ii.Container.Item?.body?.Enabled}"
-                            : $"cap={targetInventory.Capacity},free={trueFree},locked={targetInventory.Locked}";
-                        string sampleStr = diagSampleRejectedCond >= 0f ? $",sampleCond={diagSampleRejectedCond:0.#}%" : string.Empty;
-                        LastPullFailureReason =
-                            $"req[{r}]={reqId} need={req.Amount} got={pulledForReq} cond=[{minPct:0.#}%..{maxPct:0.#}%] | " +
-                            $"scan(busC={scannedBusConts},virtC={scannedVirtConts},cells={scannedCells}) | " +
-                            $"matched={diagMatchedId},unsafe={diagRejectedUnsafe},condFail={diagRejectedCond}{sampleStr},cands={ordered.Count} | " +
-                            $"canBePutFail={diagRejectedCanBePut},howManyFail={diagRejectedHowMany},reserveFail={diagRejectedReserve} | target({invInfo})";
-                        return false;
-                    }
-                }
-
-                // Phase 2: All requests validated — execute real transfers atomically.
-                // Drain ConditionStorage overflow BEFORE extracting physical items from slotIndex.
-                var dirtyCells = new HashSet<MountedCell>();
-                int tryPutFailed = 0;
-                int virtualExtractFailed = 0;
-                for (int pass = 0; pass < 2; pass++)
-                {
-                    bool ioPass = pass == 0;
-                    for (int i = 0; i < chosenPicks.Count; i++)
-                    {
-                        var pick = chosenPicks[i];
-                        bool isIo = pick.Source.IoBoxItem != null;
-                        if (isIo != ioPass) { continue; }
-
-                        if (pick.Source.IoBoxItem is { } ioBox)
-                        {
-                            if (Entity.Spawner == null ||
-                                !ItemPrefab.Prefabs.TryGet(pick.VirtualKey.Identifier, out var prefab) ||
-                                prefab == null)
-                            {
-                                virtualExtractFailed++;
-                                continue;
-                            }
-
-                            if (!XeConditionStorageBridge.TryInspect(ioBox, out var liveIo) ||
-                                liveIo.ItemPrefab == null ||
-                                liveIo.Key != pick.VirtualKey ||
-                                XeConditionStorageBridge.TryConsumeOverflow(liveIo, 1) <= 0)
-                            {
-                                virtualExtractFailed++;
-                                continue;
-                            }
-
-                            _dirtyQueue.Enqueue(ioBox.ID);
-                            if (ioBox.ParentInventory?.Owner is Item parentCabinet && !parentCabinet.Removed)
-                            {
-                                _dirtyQueue.Enqueue(parentCabinet.ID);
-                            }
-
-                            pendingVirtualSpawns++;
-                            float actualPct = liveIo.ConditionPercentage;
-                            float? spawnCond = liveIo.ConditionRaw;
-                            int quality = pick.VirtualKey.Quality;
-
-                            Entity.Spawner.AddItemToSpawnQueue(
-                                prefab,
-                                targetInventory,
-                                condition: spawnCond,
-                                quality: quality,
-                                onSpawned: spawned =>
-                                {
-                                    if (spawned != null && !spawned.Removed && spawned.MaxCondition > 0f)
-                                    {
-                                        spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * (actualPct / 100f), 0f, spawned.MaxCondition);
-                                    }
-                                    if (isStillValid != null && !isStillValid() && spawned != null && !spawned.Removed)
-                                    {
-                                        TryDepositMachineOutput(gridId, spawned, out _);
-                                    }
-                                },
-                                spawnIfInventoryFull: true);
-                        }
-                        else if (pick.Source.PhysicalItem is { } itemToMove)
-                        {
-                            if (itemToMove.Removed) { continue; }
-                            var sourceInv = itemToMove.ParentInventory;
-                            if (targetInventory.TryPutItem(itemToMove, user: null, allowedSlots: null, createNetworkEvent: true))
-                            {
-                                SyncSourceInventoryInMp(sourceInv, targetInventory);
-                                immediateMoved++;
-                            }
-                            else
-                            {
-                                tryPutFailed++;
-                            }
-                        }
-                        else if (pick.Source.VirtualCell is { } cellMc)
-                        {
-                            if (Entity.Spawner == null ||
-                                !ItemPrefab.Prefabs.TryGet(pick.VirtualKey.Identifier, out var prefab) ||
-                                prefab == null)
-                            {
-                                virtualExtractFailed++;
-                                continue;
-                            }
-
-                            if (!cellMc.Cell.Store.TryExtractBucket(pick.VirtualKey, pick.Source.ConditionPercentage))
-                            {
-                                virtualExtractFailed++;
-                                continue;
-                            }
-
-                            consumedMissionIds?.Add(pick.VirtualKey.Identifier);
-
-                            dirtyCells.Add(cellMc);
-                            pendingVirtualSpawns++;
-
-                            float actualPct = pick.Source.ConditionPercentage;
-                            int quality = pick.VirtualKey.Quality;
-                            float? spawnCond = prefab.Health > 0f ? prefab.Health * (actualPct / 100f) : null;
-
-                            Entity.Spawner.AddItemToSpawnQueue(
-                                prefab,
-                                targetInventory,
-                                condition: spawnCond,
-                                quality: quality,
-                                onSpawned: spawned =>
-                                {
-                                    if (spawned != null && !spawned.Removed && spawned.MaxCondition > 0f)
-                                    {
-                                        spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * (actualPct / 100f), 0f, spawned.MaxCondition);
-                                    }
-                                    if (isStillValid != null && !isStillValid() && spawned != null && !spawned.Removed)
-                                    {
-                                        TryDepositMachineOutput(gridId, spawned, out _);
-                                    }
-                                },
-                                spawnIfInventoryFull: true);
-                        }
-                    }
-                }
-
-                foreach (var dirtyCell in dirtyCells)
-                {
-                    MarkCellDirtyForSync(dirtyCell);
-                }
-
-                if (consumedMissionIds != null && consumedMissionIds.Count > 0)
-                {
-                    XeMissionBridge.NotifyVirtualItemsConsumedByMachine(consumedMissionIds);
-                }
-
-                if (immediateMoved + pendingVirtualSpawns <= 0)
-                {
-                    LastPullFailureReason = $"phase2 moved 0 items (picks={chosenPicks.Count}, tryPutFailed={tryPutFailed}, virtualExtractFailed={virtualExtractFailed}, locked={targetInventory.Locked})";
-                    return false;
-                }
-
-                return true;
-            }
-            finally
-            {
-                _inTransferOp = false;
-                ExitMountsScope();
-            }
-        }
-
-        public bool TryDepositMachineOutput(ushort gridId, Item item, out XeResultCode failCode)
-        {
-            failCode = XeResultCode.InvalidTarget;
-            if (gridId == 0 || item == null || item.Removed)
-            {
-                return false;
-            }
-
-            EnsureNetworkBound();
-            EnterMountsScope();
-            try
-            {
-                return TryInsertItemIntoGrid(gridId, item, actor: null, excludeContainerId: 0, out failCode);
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-        }
-
-        public bool CanGridPotentiallyStoreItem(ushort gridId, Item item)
-        {
-            if (gridId == 0 || item == null || item.Removed) { return false; }
-
-            EnsureNetworkBound();
-            EnterMountsScope();
-            try
-            {
-                // 1. Check linked writable physical cabinets (ignoring current fullness!)
-                var cabinetIds = _gridLinkedCabinets(gridId);
-                if (cabinetIds != null)
-                {
-                    for (int c = 0; c < cabinetIds.Count; c++)
-                    {
-                        ushort containerId = cabinetIds[c];
-                        if (!ResolveCabinetHostAndConfig(containerId, out _, out var cfg) ||
-                            cfg.Role != XeBusRole.Storage ||
-                            cfg.AccessMode == XeAccessMode.ReadOnly)
-                        {
-                            continue;
-                        }
-                        if (!CabinetMatchesItem(cfg, item)) { continue; }
-                        if (_pendingUnmountContainerIds.Contains(containerId) || !_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
-                        if (IsAnyRefillStation(mc.Item) || mc.Container.Inventory == null) { continue; }
-                        if (mc.Container.CanBeContained(item))
-                        {
-                            return true;
-                        }
-                    }
-                }
-
-                if (_debugVirtualContainersByGrid.TryGetValue(gridId, out var virtualContainers) && virtualContainers.Count > 0)
-                {
-                    for (int c = 0; c < virtualContainers.Count; c++)
-                    {
-                        if (_mountedContainers.TryGetValue(virtualContainers[c], out var mc) &&
-                            !mc.Item.Removed &&
-                            !IsAnyRefillStation(mc.Item) &&
-                            mc.Container.Inventory != null &&
-                            mc.Container.CanBeContained(item))
-                        {
-                            return true;
-                        }
-                    }
-                }
-
-                // 2. Check mounted writable virtual ME cells
-                var driveIds = _gridDrives(gridId);
-                if (driveIds != null && driveIds.Count > 0 &&
-                    CanStoreInAnyVirtualCell(item, out bool requiresVault, out _))
-                {
-                    for (int d = 0; d < driveIds.Count; d++)
-                    {
-                        ushort driveId = driveIds[d];
-                        var drive = FindDriveComponent(driveId);
-                        if (drive == null || drive.AccessMode == XeAccessMode.ReadOnly || !drive.MatchesItem(item)) { continue; }
-                        if (!_driveToCells.TryGetValue(driveId, out var cellIds)) { continue; }
-                        for (int c = 0; c < cellIds.Count; c++)
-                        {
-                            if (_mountedCells.TryGetValue(cellIds[c], out var cellMc) &&
-                                !cellMc.Item.Removed &&
-                                (requiresVault || !cellMc.Cell.IsArmoryCell))
-                            {
-                                return true;
-                            }
-                        }
-                    }
-                }
-
-                return false;
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-        }
-
-        public bool CanGridPotentiallyStorePrefab(ushort gridId, ItemPrefab prefab)
-        {
-            if (gridId == 0 || prefab == null) { return false; }
-
-            EnsureNetworkBound();
-            EnterMountsScope();
-            try
-            {
-                var cabinetIds = _gridLinkedCabinets(gridId);
-                if (cabinetIds != null)
-                {
-                    for (int c = 0; c < cabinetIds.Count; c++)
-                    {
-                        ushort containerId = cabinetIds[c];
-                        if (!ResolveCabinetHostAndConfig(containerId, out _, out var cfg) ||
-                            cfg.Role != XeBusRole.Storage ||
-                            cfg.AccessMode == XeAccessMode.ReadOnly)
-                        {
-                            continue;
-                        }
-                        if (!CabinetMatchesPrefab(cfg, prefab)) { continue; }
-                        if (_pendingUnmountContainerIds.Contains(containerId) || !_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
-                        if (IsAnyRefillStation(mc.Item) || mc.Container.Inventory == null) { continue; }
-                        if (mc.Container.CanBeContained(prefab))
-                        {
-                            return true;
-                        }
-                    }
-                }
-
-                if (_debugVirtualContainersByGrid.TryGetValue(gridId, out var virtualContainers) && virtualContainers.Count > 0)
-                {
-                    for (int c = 0; c < virtualContainers.Count; c++)
-                    {
-                        if (_mountedContainers.TryGetValue(virtualContainers[c], out var mc) &&
-                            !mc.Item.Removed &&
-                            !IsAnyRefillStation(mc.Item) &&
-                            mc.Container.Inventory != null &&
-                            mc.Container.CanBeContained(prefab))
-                        {
-                            return true;
-                        }
-                    }
-                }
-
-                bool prefabForbiddenInCell =
-                    prefab.Tags.Contains(DontTakeTag) ||
-                    prefab.Tags.Contains(CellTag) ||
-                    prefab.Tags.Contains("xe_node".ToIdentifier()) ||
-                    prefab.Tags.Contains("xe_energy_cell".ToIdentifier());
-
-                if (!prefabForbiddenInCell)
-                {
-                    var driveIds = _gridDrives(gridId);
-                    if (driveIds != null && driveIds.Count > 0)
-                    {
-                        for (int d = 0; d < driveIds.Count; d++)
-                        {
-                            ushort driveId = driveIds[d];
-                            var drive = FindDriveComponent(driveId);
-                            if (drive == null || drive.AccessMode == XeAccessMode.ReadOnly) { continue; }
-                            if (!string.IsNullOrWhiteSpace(drive.AllowTags) || !string.IsNullOrWhiteSpace(drive.DenyTags))
-                            {
-                                if (!XeTagFilter.MatchesExpressions(
-                                    prefab.Identifier.Value,
-                                    prefab.Category.ToString(),
-                                    prefab.Tags,
-                                    drive.AllowTags,
-                                    drive.DenyTags))
-                                {
-                                    continue;
-                                }
-                            }
-                            if (!_driveToCells.TryGetValue(driveId, out var cellIds)) { continue; }
-                            for (int c = 0; c < cellIds.Count; c++)
-                            {
-                                if (_mountedCells.TryGetValue(cellIds[c], out var cellMc) &&
-                                    !cellMc.Item.Removed &&
-                                    !cellMc.Cell.IsArmoryCell)
-                                {
-                                    return true;
-                                }
-                            }
-                        }
-                    }
-                }
-
-                return false;
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-        }
-
-        public bool TryExtractOneForBenchmark(
-            ushort gridId,
-            XeItemKey key,
-            Submarine? sub,
-            Vector2 worldPos,
-            out Item? extractedItem,
-            out bool fromVault)
-        {
-            extractedItem = null;
-            fromVault = false;
-            if (gridId == 0 || key.Identifier.IsEmpty)
-            {
-                return false;
-            }
-
-            EnsureNetworkBound();
-            EnterMountsScope();
-            try
-            {
-                // 1. Virtual cells first (Vault L2, then Bulk L1)
-                if (_gridDrives(gridId) is List<ushort> driveIds)
-                {
-                    for (int d = 0; d < driveIds.Count; d++)
-                    {
-                        ushort driveId = driveIds[d];
-                        var drive = FindDriveComponent(driveId);
-                        if (drive == null || drive.AccessMode == XeAccessMode.WriteOnly) { continue; }
-                        if (!_driveToCells.TryGetValue(driveId, out var cellIds)) { continue; }
-
-                        for (int c = 0; c < cellIds.Count; c++)
-                        {
-                            if (!_mountedCells.TryGetValue(cellIds[c], out var cellMc) || cellMc.Item.Removed) { continue; }
-                            if (!cellMc.Cell.Store.HasKey(key)) { continue; }
-
-                            if (cellMc.Cell.Store.TryExtractVault(key, out var vaultRecord))
-                            {
-                                var restored = XeVaultSerializer.Restore(vaultRecord, sub, worldPos);
-                                if (restored != null && !restored.Removed)
-                                {
-                                    MarkCellDirtyForSync(cellMc);
-                                    extractedItem = restored;
-                                    fromVault = true;
-                                    return true;
-                                }
-                                cellMc.Cell.Store.TryInsertVault(vaultRecord);
-                            }
-
-                            var buckets = cellMc.Cell.Store.PeekExtractOrder(key);
-                            if (buckets.Count > 0 &&
-                                ItemPrefab.Prefabs.TryGet(key.Identifier, out var prefab) &&
-                                prefab != null &&
-                                cellMc.Cell.Store.TryExtractBucket(key, buckets[0].ConditionPercentage))
-                            {
-                                Vector2 localPos = sub != null ? (worldPos - sub.Position) : worldPos;
-                                var spawned = new Item(prefab, localPos, sub);
-                                if (spawned.MaxCondition > 0f)
-                                {
-                                    spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * (buckets[0].ConditionPercentage / 100f), 0f, spawned.MaxCondition);
-                                }
-                                spawned.Quality = key.Quality;
-                                MarkCellDirtyForSync(cellMc);
-                                extractedItem = spawned;
-                                fromVault = false;
-                                return true;
-                            }
-                        }
-                    }
-                }
-
-                // 2. Linked physical cabinets fallback
-                var cabIds = _gridLinkedCabinets(gridId);
-                if (cabIds != null)
-                {
-                    for (int i = 0; i < cabIds.Count; i++)
-                    {
-                        if (!_mountedContainers.TryGetValue(cabIds[i], out var mc) || mc.Item.Removed) { continue; }
-                        var inv = mc.Container.Inventory;
-                        if (inv == null) { continue; }
-
-                        Item? matched = null;
-                        foreach (var candidate in inv.AllItems)
-                        {
-                            if (candidate == null || candidate.Removed) { continue; }
-                            if (candidate.Prefab.Identifier == key.Identifier && candidate.Quality == key.Quality)
-                            {
-                                matched = candidate;
-                                break;
-                            }
-                        }
-                        if (matched != null)
-                        {
-                            inv.RemoveItem(matched);
-                            SyncSourceInventoryInMp(inv, null);
-                            _dirtyQueue.Enqueue(mc.ContainerId);
-                            extractedItem = matched;
-                            fromVault = XeVaultSerializer.RequiresVaultStorage(matched);
-                            return true;
-                        }
-                    }
-                }
-
-                return false;
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-        }
-
-        public int VacuumContainerIntoGrid(
-            ushort gridId,
-            Item sourceContainer,
-            Character? actor,
-            out int remainingCount,
-            out XeResultCode lastFailCode)
-        {
-            remainingCount = 0;
-            lastFailCode = XeResultCode.InvalidTarget;
-            if (gridId == 0 || sourceContainer == null || sourceContainer.Removed)
-            {
-                return 0;
-            }
-
-            if (sourceContainer.OwnInventory is not { } own)
-            {
-                return 0;
-            }
-
-            if (own.IsEmpty())
-            {
-                return 0;
-            }
-
-            EnsureNetworkBound();
-            int moved = 0;
-            EnterMountsScope();
-            try
-            {
-                var items = SnapshotInventoryItems(own);
-                for (int i = 0; i < items.Count; i++)
-                {
-                    var child = items[i];
-                    if (child == null || child.Removed || child.HasTag(DontTakeTag))
-                    {
-                        continue;
-                    }
-
-                    if (TryInsertItemIntoGrid(gridId, child, actor, excludeContainerId: sourceContainer.ID, out var code))
-                    {
-                        moved++;
-                    }
-                    else
-                    {
-                        lastFailCode = code;
-                    }
-                }
-            }
-            finally
-            {
-                ExitMountsScope();
-            }
-
-            if (moved > 0)
-            {
-                FlushDirtyContainers();
-            }
-
-            remainingCount = SnapshotInventoryItems(own).Count;
-            if (remainingCount == 0)
-            {
-                lastFailCode = XeResultCode.Ok;
-            }
-            return moved;
-        }
-
-        /// <summary>
-        /// Counts truly empty inventory slots directly via GetItemsAt(slot).
-        /// Avoids Barotrauma's vanilla Inventory.EmptySlotCount bug (which evaluates !s.Empty()).
-        /// </summary>
-        public static int CountEmptySlots(Inventory? inv)
-        {
-            if (inv == null || inv.Capacity <= 0) { return 0; }
-            int empty = 0;
-            for (int s = 0; s < inv.Capacity; s++)
-            {
-                bool hasItem = false;
-                foreach (var it in inv.GetItemsAt(s))
-                {
-                    if (it != null && !it.Removed)
-                    {
-                        hasItem = true;
-                        break;
-                    }
-                }
-                if (!hasItem) { empty++; }
-            }
-            return empty;
-        }
-
-        public static int CountUsedSlots(Inventory? inv)
-        {
-            if (inv == null || inv.Capacity <= 0) { return 0; }
-            return Math.Max(0, inv.Capacity - CountEmptySlots(inv));
-        }
-
-        private static bool TryReserveTargetSlot(
-            Inventory targetInventory,
-            ItemPrefab prefab,
-            int quality,
-            int cond10,
-            ref int freeSlots,
-            Dictionary<(Identifier Id, int Quality, int Cond10), int> stackSpace)
-        {
-            int maxStack = Math.Max(1, prefab.GetMaxStackSize(targetInventory));
-            var stackKey = (prefab.Identifier, quality, cond10);
-
-            if (maxStack > 1)
-            {
-                if (stackSpace.TryGetValue(stackKey, out int rem) && rem > 0)
-                {
-                    stackSpace[stackKey] = rem - 1;
-                    return true;
-                }
-
-                // Check if an existing partial stack in targetInventory already has space we haven't accounted for yet
-                if (!stackSpace.ContainsKey(stackKey))
-                {
-                    int existingFree = 0;
-                    for (int s = 0; s < targetInventory.Capacity; s++)
-                    {
-                        var itemsAtSlot = targetInventory.GetItemsAt(s);
-                        bool hasMatch = false;
-                        int slotCount = 0;
-                        foreach (var it in itemsAtSlot)
-                        {
-                            if (it == null || it.Removed) { continue; }
-                            slotCount++;
-                            if (it.Prefab == prefab &&
-                                it.Quality == quality &&
-                                XeVirtualCellStore.QuantizeCondition(GetSafeConditionPercentage(it)) == cond10)
-                            {
-                                hasMatch = true;
-                            }
-                        }
-                        if (hasMatch && slotCount < maxStack)
-                        {
-                            existingFree += maxStack - slotCount;
-                        }
-                    }
-
-                    if (existingFree > 0)
-                    {
-                        stackSpace[stackKey] = existingFree - 1;
-                        return true;
-                    }
-                }
-            }
-
-            if (freeSlots <= 0)
-            {
-                return false;
-            }
-
-            freeSlots--;
-            if (maxStack > 1)
-            {
-                stackSpace[stackKey] = maxStack - 1;
-            }
-            return true;
-        }
-
-        private static void CollectPhysicalMachinePullCandidates(
-            Inventory inv,
-            ushort containerId,
-            ushort busId,
-            int busPriority,
-            XeMachinePullRequest req,
-            float minPct,
-            float maxPct,
-            HashSet<ushort> reservedPhysicalIds,
-            Dictionary<ushort, int> reservedIoCounts,
-            List<ExtractCandidate<(ExtractSource Source, XeItemKey VirtualKey)>> candidates,
-            ref int diagMatchedId,
-            ref int diagRejectedUnsafe,
-            ref int diagRejectedCond,
-            ref float diagSampleRejectedCond)
-        {
-            static bool MatchesRequestId(Identifier id, XeMachinePullRequest r)
-            {
-                for (int a = 0; a < r.AcceptedIdentifiers.Count; a++)
-                {
-                    if (id == r.AcceptedIdentifiers[a])
-                    {
-                        return true;
-                    }
-                }
-                return false;
-            }
-
-            void TryCollectIoOverflow(
-                in XeConditionStorageInfo ioInfo,
-                ref int mId,
-                ref int rejCond,
-                ref float sampleCond)
-            {
-                if (!ioInfo.IsValid || ioInfo.ItemPrefab == null || ioInfo.CurrentItemCount <= 0 || Entity.Spawner == null)
-                {
-                    return;
-                }
-                if (req.ExactQuality.HasValue && ioInfo.Key.Quality != req.ExactQuality.Value) { return; }
-                if (!MatchesRequestId(ioInfo.Key.Identifier, req)) { return; }
-
-                reservedIoCounts.TryGetValue(ioInfo.IoItem.ID, out int alreadyReserved);
-                int available = Math.Max(0, ioInfo.CurrentItemCount - alreadyReserved);
-                if (available <= 0) { return; }
-
-                mId += available;
-                if (ioInfo.ConditionPercentage + 0.05f < minPct || ioInfo.ConditionPercentage - 0.05f > maxPct)
-                {
-                    rejCond += available;
-                    if (sampleCond < 0f) { sampleCond = ioInfo.ConditionPercentage; }
-                    return;
-                }
-
-                int take = Math.Min(req.Amount, available);
-                for (int t = 0; t < take; t++)
-                {
-                    candidates.Add(new ExtractCandidate<(ExtractSource, XeItemKey)>(
-                        (new ExtractSource(ioInfo.IoItem, ioInfo.ConditionPercentage), ioInfo.Key),
-                        busPriority,
-                        busId,
-                        containerId,
-                        slotIndex: -1,
-                        itemId: ioInfo.IoItem.ID,
-                        conditionPercentage: ioInfo.ConditionPercentage));
-                }
-            }
-
-            void TryCollectPhysical(
-                Item item,
-                int slot,
-                ref int mId,
-                ref int rejUnsafe,
-                ref int rejCond,
-                ref float sampleCond)
-            {
-                if (item == null || item.Removed || item.IsInRemoveQueue || reservedPhysicalIds.Contains(item.ID)) { return; }
-                if (req.ExactQuality.HasValue && item.Quality != req.ExactQuality.Value) { return; }
-                if (!MatchesRequestId(item.Prefab.Identifier, req)) { return; }
-
-                mId++;
-                if (!IsSafeForMachineConsumption(item))
-                {
-                    rejUnsafe++;
-                    return;
-                }
-
-                float condPct = GetSafeConditionPercentage(item);
-                if (condPct + 0.05f < minPct || condPct - 0.05f > maxPct)
-                {
-                    rejCond++;
-                    if (sampleCond < 0f) { sampleCond = condPct; }
-                    return;
-                }
-
-                candidates.Add(new ExtractCandidate<(ExtractSource, XeItemKey)>(
-                    (new ExtractSource(item), default),
-                    busPriority,
-                    busId,
-                    containerId,
-                    slot,
-                    item.ID,
-                    condPct));
-            }
-
-            if (inv.Owner is Item ownerItem && XeConditionStorageBridge.TryInspect(ownerItem, out var selfIo))
-            {
-                TryCollectIoOverflow(in selfIo, ref diagMatchedId, ref diagRejectedCond, ref diagSampleRejectedCond);
-            }
-
-            for (int slot = 0; slot < inv.Capacity; slot++)
-            {
-                foreach (var item in inv.GetItemsAt(slot))
-                {
-                    if (item == null || item.Removed) { continue; }
-
-                    if (XeConditionStorageBridge.TryInspect(item, out var nestedIo))
-                    {
-                        TryCollectIoOverflow(in nestedIo, ref diagMatchedId, ref diagRejectedCond, ref diagSampleRejectedCond);
-                        if (item.OwnInventory is { } ioInv &&
-                            nestedIo.SlotIndex >= 0 &&
-                            nestedIo.SlotIndex < ioInv.Capacity)
-                        {
-                            foreach (var inner in ioInv.GetItemsAt(nestedIo.SlotIndex))
-                            {
-                                TryCollectPhysical(inner, nestedIo.SlotIndex, ref diagMatchedId, ref diagRejectedUnsafe, ref diagRejectedCond, ref diagSampleRejectedCond);
-                            }
-                        }
-                        continue;
-                    }
-
-                    if (XeVaultSerializer.IsExternalVirtualStorageItem(item)) { continue; }
-                    TryCollectPhysical(item, slot, ref diagMatchedId, ref diagRejectedUnsafe, ref diagRejectedCond, ref diagSampleRejectedCond);
-                }
-            }
-        }
-
-        private static XeCommandResult FailFromCode(XeResultCode code) => code switch
-        {
-            XeResultCode.Unauthorized => XeCommandResult.Fail(code, "xe.result.unauthorized"),
-            XeResultCode.OutOfRange => XeCommandResult.Fail(code, "xe.result.outofrange"),
-            XeResultCode.NetworkOffline => XeCommandResult.Fail(code, "xe.result.networkoffline"),
-            XeResultCode.NoPower => XeCommandResult.Fail(code, "xe.result.nopower"),
-            XeResultCode.NoBandwidth => XeCommandResult.Fail(code, "xe.result.nobandwidth"),
-            XeResultCode.ContainerFull => XeCommandResult.Fail(code, "xe.result.containerfull"),
-            XeResultCode.ItemNotFound => XeCommandResult.Fail(code, "xe.result.itemnotfound"),
-            XeResultCode.AccessDenied => XeCommandResult.Fail(code, "xe.result.accessdenied"),
-            XeResultCode.CharacterIncapacitated => XeCommandResult.Fail(code, "xe.result.characterincapacitated"),
-            XeResultCode.InvalidTarget => XeCommandResult.Fail(code, "xe.result.invalidtarget"),
-            XeResultCode.CellCannotStoreItem => XeCommandResult.Fail(code, "xe.result.cellcannotstoreitem"),
-            XeResultCode.NoCompatibleMachine => XeCommandResult.Fail(code, "xe.result.nocompatiblemachine"),
-            XeResultCode.MissingIngredients => XeCommandResult.Fail(code, "xe.result.missingingredients"),
-            XeResultCode.QueueFull => XeCommandResult.Fail(code, "xe.result.queuefull"),
-            XeResultCode.RecipeLocked => XeCommandResult.Fail(code, "xe.result.recipelocked"),
-            XeResultCode.NotDeconstructable => XeCommandResult.Fail(code, "xe.result.notdeconstructable"),
-            XeResultCode.OutOfWirelessRange => XeCommandResult.Fail(code, "xe.result.outofwirelessrange"),
-            XeResultCode.PermissionDenied => XeCommandResult.Fail(code, "xe.result.permissiondenied"),
-            XeResultCode.ItemNotEmpty => XeCommandResult.Fail(code, "xe.result.itemnotempty"),
-            _ => XeCommandResult.Fail(XeResultCode.NoMatchingBus, "xe.result.nomatchingbus")
-        };
-
-        public static bool IsEmergencySurvivalItem(ItemPrefab? prefab)
-        {
-            if (prefab?.Tags == null) { return false; }
-            foreach (var tag in prefab.Tags)
-            {
-                if (tag == ReactorFuelTag ||
-                    tag == MobileBatteryTag ||
-                    tag == OxygenSourceTag ||
-                    tag == WeldingFuelTag)
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        private void CollectColdStartNodes(
-            Item terminalItem,
-            XeGridSnapshot? grid,
-            List<ushort> readableCabinetIds,
-            List<(ushort DriveId, Barotrauma.Items.Components.XeDriveComponent Drive)> drives)
-        {
-            var seenCabinets = new HashSet<ushort>();
-            var nodes = XenoEnergistics.Network.XeNodeRegistry.GetNodes();
-            for (int i = 0; i < nodes.Count; i++)
-            {
-                var node = nodes[i];
-                if (node == null || node.Removed || node.ParentInventory != null || node.Submarine != terminalItem.Submarine)
-                {
-                    continue;
-                }
-
-                if (grid != null && _boundNetwork != null)
-                {
-                    var nodeGrid = _boundNetwork.GetGridForEntity(node.ID);
-                    if (nodeGrid != null && nodeGrid.GridId != grid.GridId)
-                    {
-                        continue;
-                    }
-                }
-
-                if (node.GetComponent<Barotrauma.Items.Components.XeControllerComponent>() is { } hostCtrl)
-                {
-                    var linked = _boundNetwork?.GetLinkedContainers(node.ID);
-                    if (linked != null)
-                    {
-                        for (int c = 0; c < linked.Count; c++)
-                        {
-                            ushort cid = linked[c];
-                            var cfg = hostCtrl.GetCabinetConfig(cid);
-                            if (cfg.Role != XeBusRole.BufferIn &&
-                                cfg.AccessMode != XeAccessMode.WriteOnly &&
-                                seenCabinets.Add(cid))
-                            {
-                                readableCabinetIds.Add(cid);
-                            }
-                        }
-                    }
-                }
-
-                if (node.GetComponent<Barotrauma.Items.Components.XeDriveComponent>() is { } drive)
-                {
-                    if (drive.AccessMode != XeAccessMode.WriteOnly)
-                    {
-                        drives.Add((node.ID, drive));
-                    }
-                }
-            }
-        }
-
-        public IReadOnlyList<XeAggregatedEntry> GetEmergencyColdStartEntries(ushort terminalId)
-        {
-            EnsureNetworkBound();
-            var terminalItem = Entity.FindEntityByID(terminalId) as Item;
-            if (terminalItem == null || terminalItem.Removed || terminalItem.Submarine == null)
-            {
-                return Array.Empty<XeAggregatedEntry>();
-            }
-            if (terminalItem.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>()?.IsWireless == true)
-            {
-                return Array.Empty<XeAggregatedEntry>();
-            }
-
-            var grid = _boundNetwork?.GetGridForEntity(terminalId);
-            var readableCabinets = new List<ushort>();
-            var drives = new List<(ushort DriveId, Barotrauma.Items.Components.XeDriveComponent Drive)>();
-            CollectColdStartNodes(terminalItem, grid, readableCabinets, drives);
-
-            var aggregated = new Dictionary<XeItemKey, (int Usable, int Degraded, int MaxStack)>();
-            var visitedContainers = new HashSet<ushort>();
-
-            static void AddCount(
-                Dictionary<XeItemKey, (int Usable, int Degraded, int MaxStack)> map,
-                XeItemKey k,
-                bool isUsable,
-                int count,
-                int maxStack)
-            {
-                if (count <= 0) { return; }
-                map.TryGetValue(k, out var cur);
-                int maxS = Math.Max(1, Math.Max(cur.MaxStack, maxStack));
-                map[k] = isUsable
-                    ? (cur.Usable + count, cur.Degraded, maxS)
-                    : (cur.Usable, cur.Degraded + count, maxS);
-            }
-
-            for (int c = 0; c < readableCabinets.Count; c++)
-            {
-                ushort cid = readableCabinets[c];
-                if (!visitedContainers.Add(cid)) { continue; }
-                if (Entity.FindEntityByID(cid) is not Item cItem || cItem.Removed || XeLinkerComponent.IsAutomationMachine(cItem)) { continue; }
-                if (cItem.HasTag(DontTakeTag)) { continue; }
-                var inv = cItem.GetComponent<ItemContainer>()?.Inventory;
-                if (inv == null) { continue; }
-
-                for (int slot = 0; slot < inv.Capacity; slot++)
-                {
-                    foreach (var candidate in inv.GetItemsAt(slot))
-                    {
-                        if (candidate == null || candidate.Removed || !IsEmergencySurvivalItem(candidate.Prefab)) { continue; }
-                        var key = XeItemVariantHelper.BuildItemKey(candidate, out _);
-                        bool usable = GetSafeConditionPercentage(candidate) >= 10f;
-                        AddCount(aggregated, key, usable, 1, candidate.Prefab.MaxStackSize);
-                    }
-                }
-            }
-
-            for (int d = 0; d < drives.Count; d++)
-            {
-                var cellItems = drives[d].Drive.GetPluggedCellItems();
-                for (int c = 0; c < cellItems.Count; c++)
-                {
-                    var cellComp = cellItems[c]?.GetComponent<Barotrauma.Items.Components.XeStorageCellComponent>();
-                    if (cellComp == null) { continue; }
-                    var snaps = cellComp.Store.BuildItemSnapshots(static id =>
-                        ItemPrefab.Prefabs.TryGet(id, out var pf) ? Math.Max(1, pf.MaxStackSize) : 1);
-                    for (int s = 0; s < snaps.Count; s++)
-                    {
-                        var sn = snaps[s];
-                        if (!ItemPrefab.Prefabs.TryGet(sn.Key.Identifier, out var pf) || !IsEmergencySurvivalItem(pf))
-                        {
-                            continue;
-                        }
-                        AddCount(aggregated, sn.Key, sn.ConditionPercentage >= 10f, sn.Count, sn.MaxStackSize);
-                    }
-                }
-            }
-
-            if (aggregated.Count == 0)
-            {
-                return Array.Empty<XeAggregatedEntry>();
-            }
-
-            var list = new List<XeAggregatedEntry>(aggregated.Count);
-            foreach (var kv in aggregated)
-            {
-                list.Add(new XeAggregatedEntry(kv.Key, kv.Value.Usable, kv.Value.Degraded, kv.Value.MaxStack));
-            }
-            list.Sort(static (a, b) =>
-            {
-                int cntCmp = b.TotalCount.CompareTo(a.TotalCount);
-                if (cntCmp != 0) { return cntCmp; }
-                return string.Compare(a.Key.Identifier.Value, b.Key.Identifier.Value, StringComparison.OrdinalIgnoreCase);
-            });
-            return list;
-        }
-
-        private XeCommandResult ExecuteEmergencyColdStartExtract(
-            Character? actor,
-            Item terminalItem,
-            XeGridSnapshot? grid,
-            XeItemKey key)
-        {
-            if (actor == null || actor.Inventory == null)
-            {
-                return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
-            }
-            if (!ValidateActorReachAndTeam(actor, terminalItem, out var reachFail))
-            {
-                return reachFail;
-            }
-            if (key.Identifier.IsEmpty || !ItemPrefab.Prefabs.TryGet(key.Identifier, out ItemPrefab? prefab) || !IsEmergencySurvivalItem(prefab))
-            {
-                return XeCommandResult.Fail(XeResultCode.NoPower, "xe.result.nopower");
-            }
-
-            var readableCabinets = new List<ushort>();
-            var drives = new List<(ushort DriveId, Barotrauma.Items.Components.XeDriveComponent Drive)>();
-            CollectColdStartNodes(terminalItem, grid, readableCabinets, drives);
-
-            bool sawLockedMatch = false;
-            Item? bestPhysical = null;
-            float bestCond = -1f;
-            var visitedContainers = new HashSet<ushort>();
-
-            for (int c = 0; c < readableCabinets.Count; c++)
-            {
-                ushort cid = readableCabinets[c];
-                if (!visitedContainers.Add(cid)) { continue; }
-                if (Entity.FindEntityByID(cid) is not Item cItem || cItem.Removed || XeLinkerComponent.IsAutomationMachine(cItem)) { continue; }
-                if (cItem.HasTag(DontTakeTag)) { continue; }
-                var mcCont = cItem.GetComponent<ItemContainer>();
-                var inv = mcCont?.Inventory;
-                if (mcCont == null || inv == null) { continue; }
-
-                if (!XeDebugMode.Enabled && !mcCont.HasRequiredItems(actor, addMessage: false))
-                {
-                    if (ContainerContainsKey(inv, key)) { sawLockedMatch = true; }
-                    continue;
-                }
-
-                for (int slot = 0; slot < inv.Capacity; slot++)
-                {
-                    foreach (var candidate in inv.GetItemsAt(slot))
-                    {
-                        if (candidate == null || candidate.Removed) { continue; }
-                        if (candidate.Prefab.Identifier != key.Identifier || candidate.Quality != key.Quality) { continue; }
-                        if (XeItemVariantHelper.BuildItemKey(candidate, out _) != key) { continue; }
-                        float condPct = GetSafeConditionPercentage(candidate);
-                        if (condPct > bestCond)
-                        {
-                            bestCond = condPct;
-                            bestPhysical = candidate;
-                        }
-                    }
-                }
-            }
-
-            if (bestPhysical != null && !bestPhysical.Removed)
-            {
-                var sourceInv = bestPhysical.ParentInventory;
-                if (!TryPutIntoCharacterInventory(actor, bestPhysical))
-                {
-                    if (!AllowsAnySlot(bestPhysical))
-                    {
-                        DropItemAtActorFeet(bestPhysical, actor);
-                        SyncSourceInventoryInMp(sourceInv, null);
-                        return XeCommandResult.Ok(1, "xe.msg.coldstartextracted");
-                    }
-                    return XeCommandResult.Fail(XeResultCode.ContainerFull, "xe.result.containerfull");
-                }
-                SyncSourceInventoryInMp(sourceInv, actor.Inventory);
-                return XeCommandResult.Ok(1, "xe.msg.coldstartextracted");
-            }
-
-            for (int d = 0; d < drives.Count; d++)
-            {
-                var cellItems = drives[d].Drive.GetPluggedCellItems();
-                for (int c = 0; c < cellItems.Count; c++)
-                {
-                    var cellComp = cellItems[c]?.GetComponent<Barotrauma.Items.Components.XeStorageCellComponent>();
-                    if (cellComp == null) { continue; }
-
-                    var vaultOrder = cellComp.Store.PeekVaultExtractOrder(key);
-                    if (vaultOrder.Count > 0 && cellComp.Store.TryExtractVault(key, out var vaultRecord))
-                    {
-                        var restored = XeVaultSerializer.Restore(vaultRecord, actor.Submarine, actor.WorldPosition);
-                        if (restored != null && !restored.Removed)
-                        {
-                            if (!TryPutIntoCharacterInventory(actor, restored))
-                            {
-                                if (!AllowsAnySlot(restored))
-                                {
-                                    DropItemAtActorFeet(restored, actor);
-                                }
-                                else
-                                {
-                                    cellComp.Store.TryInsertVault(vaultRecord);
-                                    RemoveItemTree(restored);
-                                    return XeCommandResult.Fail(XeResultCode.ContainerFull, "xe.result.containerfull");
-                                }
-                            }
-                            XeMissionBridge.NotifyVirtualItemExtractedToWorld(restored, actor.Submarine, actor);
-                            cellComp.MarkPayloadDirty();
-                            cellComp.SyncPayloadFromStore(force: true);
-                            _dirtyPayloadCells.Add(cellComp);
-                            return XeCommandResult.Ok(1, "xe.msg.coldstartextracted");
-                        }
-                        cellComp.Store.TryInsertVault(vaultRecord);
-                    }
-
-                    var buckets = cellComp.Store.PeekExtractOrder(key);
-                    if (buckets.Count > 0)
-                    {
-                        var extractedBuckets = new List<(float ConditionPercentage, int Count)>(1);
-                        int extracted = cellComp.Store.Extract(key, 1, extractedBuckets);
-                        if (extracted > 0 && extractedBuckets.Count > 0)
-                        {
-                            float actualPct = extractedBuckets[0].ConditionPercentage;
-                            float? spawnCond = prefab!.Health > 0f
-                                ? prefab.Health * (actualPct / 100f)
-                                : null;
-                            var (allowsAny, _) = GetPrefabSlotProfile(prefab);
-                            if (allowsAny && actor.Inventory.HowManyCanBePut(prefab, spawnCond) <= 0)
-                            {
-                                cellComp.Store.TryInsert(key, actualPct, 1);
-                                return XeCommandResult.Fail(XeResultCode.ContainerFull, "xe.result.containerfull");
-                            }
-
-                            cellComp.MarkPayloadDirty();
-                            cellComp.SyncPayloadFromStore(force: true);
-                            _dirtyPayloadCells.Add(cellComp);
-
-                            Entity.Spawner.AddItemToSpawnQueue(
-                                prefab,
-                                actor.Inventory,
-                                condition: spawnCond,
-                                quality: key.Quality,
-                                onSpawned: spawned =>
-                                {
-                                    if (spawned != null && !spawned.Removed && spawned.MaxCondition > 0f)
-                                    {
-                                        spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * (actualPct / 100f), 0f, spawned.MaxCondition);
-                                    }
-                                    XeMissionBridge.NotifyVirtualItemExtractedToWorld(spawned, actor.Submarine, actor);
-                                },
-                                spawnIfInventoryFull: true);
-                            return XeCommandResult.Ok(1, "xe.msg.coldstartextracted");
-                        }
-                    }
-                }
-            }
-
-            return sawLockedMatch
-                ? XeCommandResult.Fail(XeResultCode.AccessDenied, "xe.result.accessdenied")
-                : XeCommandResult.Fail(XeResultCode.ItemNotFound, "xe.result.itemnotfound");
-        }
     }
 }

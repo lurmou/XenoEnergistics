@@ -120,7 +120,12 @@ namespace XenoEnergistics.Storage
                    !cfg.AutoCraftMissing &&
                    string.IsNullOrWhiteSpace(cfg.AllowTags) &&
                    string.IsNullOrWhiteSpace(cfg.DenyTags) &&
-                   string.IsNullOrWhiteSpace(cfg.StockQuota);
+                   string.IsNullOrWhiteSpace(cfg.StockQuota) &&
+                   string.IsNullOrWhiteSpace(cfg.KeepList) &&
+                   !cfg.InvertKeepList &&
+                   !cfg.AutoReclaimExcess &&
+                   !cfg.ReclaimUnlisted &&
+                   !cfg.RestockFromCellsOnly;
         }
     }
 
@@ -537,6 +542,280 @@ namespace XenoEnergistics.Storage
                 }
             }
             return list.Count == 0 ? Array.Empty<string>() : list.ToArray();
+        }
+
+        public readonly struct XeKeepRule
+        {
+            public readonly string Token;
+            public readonly int MaxCount; // int.MaxValue means keep/exclude all matching items
+
+            public XeKeepRule(string token, int maxCount)
+            {
+                Token = token;
+                MaxCount = maxCount;
+            }
+        }
+
+        public static XeKeepRule[] ParseKeepList(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) { return Array.Empty<XeKeepRule>(); }
+            var tokens = raw.Split(TagSeparators, StringSplitOptions.RemoveEmptyEntries);
+            if (tokens.Length == 0) { return Array.Empty<XeKeepRule>(); }
+
+            var list = new List<XeKeepRule>(tokens.Length);
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                string part = tokens[i].Trim();
+                if (string.IsNullOrEmpty(part)) { continue; }
+                int sep = part.IndexOf(':');
+                if (sep < 0) { sep = part.IndexOf('='); }
+                if (sep > 0 && sep < part.Length - 1)
+                {
+                    string tokenRaw = part.Substring(0, sep).Trim();
+                    string countRaw = part.Substring(sep + 1).Trim();
+                    if (!string.IsNullOrEmpty(tokenRaw) && int.TryParse(countRaw, out int count) && count > 0)
+                    {
+                        list.Add(new XeKeepRule(tokenRaw, count));
+                        continue;
+                    }
+                }
+                list.Add(new XeKeepRule(part, int.MaxValue));
+            }
+            return list.Count == 0 ? Array.Empty<XeKeepRule>() : list.ToArray();
+        }
+
+        /// <summary>
+        /// Evaluates whether an item inside a cabinet should stay in place during Import/Sort.
+        /// Empty KeepList is always a no-op (returns false) regardless of invertKeepList.
+        /// - Keep mode (invertKeepList = false): items matching KeepList (up to MaxCount per id) STAY in the cabinet.
+        /// - Invert mode (invertKeepList = true): items matching KeepList (up to MaxCount per id) MAY leave; all others STAY.
+        /// </summary>
+        public static bool ShouldKeepInCabinet(
+            XeKeepRule[] rules,
+            bool invertKeepList,
+            Identifier itemId,
+            MapEntityCategory itemCategory,
+            IEnumerable<Identifier>? itemTags,
+            Dictionary<Identifier, int> matchedCountsById)
+        {
+            if (rules == null || rules.Length == 0) { return false; }
+
+            bool matchedExact = false;
+            int exactMax = 0;
+            bool matchedBroad = false;
+            int broadMax = 0;
+            for (int i = 0; i < rules.Length; i++)
+            {
+                var r = rules[i];
+                if (string.Equals(r.Token, itemId.Value, StringComparison.OrdinalIgnoreCase))
+                {
+                    matchedExact = true;
+                    if (r.MaxCount == int.MaxValue) { exactMax = int.MaxValue; }
+                    else if (exactMax != int.MaxValue && r.MaxCount > exactMax) { exactMax = r.MaxCount; }
+                }
+                else if (MatchesSingleToken(itemId.Value, itemCategory.ToString(), itemTags, r.Token))
+                {
+                    matchedBroad = true;
+                    if (r.MaxCount == int.MaxValue) { broadMax = int.MaxValue; }
+                    else if (broadMax != int.MaxValue && r.MaxCount > broadMax) { broadMax = r.MaxCount; }
+                }
+            }
+
+            if (!matchedExact && !matchedBroad)
+            {
+                return invertKeepList;
+            }
+
+            int maxAllowed = matchedExact ? exactMax : broadMax;
+
+            if (maxAllowed == int.MaxValue)
+            {
+                return !invertKeepList;
+            }
+
+            matchedCountsById.TryGetValue(itemId, out int seen);
+            bool withinQuota = seen < maxAllowed;
+            if (withinQuota)
+            {
+                matchedCountsById[itemId] = seen + 1;
+            }
+            return invertKeepList ? !withinQuota : withinQuota;
+        }
+
+        /// <summary>
+        /// Evaluates whether an item currently inside a restock cabinet should be reclaimed back into the grid.
+        /// Callers must pass usable items sorted descending by condition so the fullest items stay within quota.
+        /// Empty depletable items are left to EvictEmptyItems (returns false here).
+        /// Option A: unlisted items are left untouched unless reclaimUnlisted is explicitly enabled.
+        /// </summary>
+        public static bool ShouldReclaimExcess(
+            IReadOnlyDictionary<Identifier, int> quotaTargets,
+            bool reclaimUnlisted,
+            Identifier itemId,
+            bool isEmptyDepletable,
+            Dictionary<Identifier, int> keptUsableById)
+        {
+            if (isEmptyDepletable)
+            {
+                return false;
+            }
+
+            if (quotaTargets != null && quotaTargets.TryGetValue(itemId, out int target) && target > 0)
+            {
+                keptUsableById.TryGetValue(itemId, out int kept);
+                if (kept < target)
+                {
+                    keptUsableById[itemId] = kept + 1;
+                    return false;
+                }
+                return true;
+            }
+
+            return reclaimUnlisted;
+        }
+
+        /// <summary>
+        /// Cycles a filter token through 3 states: None -> Allow -> Deny -> None.
+        /// </summary>
+        public static void CycleTokenThreeState(
+            string? allowRaw,
+            string? denyRaw,
+            string token,
+            out string newAllow,
+            out string newDeny)
+        {
+            var allowList = new List<string>(ParseTokens(allowRaw));
+            var denyList = new List<string>(ParseTokens(denyRaw));
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                newAllow = string.Join(", ", allowList);
+                newDeny = string.Join(", ", denyList);
+                return;
+            }
+
+            int allowIdx = FindTokenIndexInList(allowList, token);
+            int denyIdx = FindTokenIndexInList(denyList, token);
+
+            if (allowIdx >= 0)
+            {
+                allowList.RemoveAt(allowIdx);
+                if (denyIdx < 0) { denyList.Add(token); }
+            }
+            else if (denyIdx >= 0)
+            {
+                denyList.RemoveAt(denyIdx);
+            }
+            else
+            {
+                allowList.Add(token);
+            }
+
+            newAllow = string.Join(", ", allowList);
+            newDeny = string.Join(", ", denyList);
+        }
+
+        public static string ToggleTokenInList(string? raw, string token)
+        {
+            var list = new List<string>(ParseTokens(raw));
+            if (string.IsNullOrWhiteSpace(token)) { return string.Join(", ", list); }
+            int idx = FindTokenIndexInList(list, token);
+            if (idx >= 0) { list.RemoveAt(idx); }
+            else { list.Add(token); }
+            return string.Join(", ", list);
+        }
+
+        public static string SetQuotaCount(string? raw, string itemId, int count)
+        {
+            var parsed = ParseStockQuota(raw);
+            var ordered = new List<string>(parsed.Length + 1);
+            var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < parsed.Length; i++)
+            {
+                string key = parsed[i].Identifier.Value;
+                if (!map.ContainsKey(key)) { ordered.Add(key); }
+                map[key] = parsed[i].TargetCount;
+            }
+
+            if (!string.IsNullOrWhiteSpace(itemId))
+            {
+                string clean = itemId.Trim();
+                if (count <= 0)
+                {
+                    if (map.Remove(clean))
+                    {
+                        int idx = FindTokenIndexInList(ordered, clean);
+                        if (idx >= 0) { ordered.RemoveAt(idx); }
+                    }
+                }
+                else
+                {
+                    int clamped = Math.Clamp(count, 1, 999);
+                    if (!map.ContainsKey(clean)) { ordered.Add(clean); }
+                    map[clean] = clamped;
+                }
+            }
+
+            if (ordered.Count == 0) { return string.Empty; }
+            var parts = new string[ordered.Count];
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                string k = ordered[i];
+                parts[i] = $"{k}:{map[k]}";
+            }
+            return string.Join(", ", parts);
+        }
+
+        public static string SetKeepRuleCount(string? raw, string token, int maxCount)
+        {
+            var parsed = ParseKeepList(raw);
+            var ordered = new List<string>(parsed.Length + 1);
+            var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < parsed.Length; i++)
+            {
+                string key = parsed[i].Token;
+                if (!map.ContainsKey(key)) { ordered.Add(key); }
+                map[key] = parsed[i].MaxCount;
+            }
+
+            if (!string.IsNullOrWhiteSpace(token))
+            {
+                string clean = token.Trim();
+                if (maxCount <= 0)
+                {
+                    if (map.Remove(clean))
+                    {
+                        int idx = FindTokenIndexInList(ordered, clean);
+                        if (idx >= 0) { ordered.RemoveAt(idx); }
+                    }
+                }
+                else
+                {
+                    if (!map.ContainsKey(clean)) { ordered.Add(clean); }
+                    map[clean] = maxCount == int.MaxValue ? int.MaxValue : Math.Clamp(maxCount, 1, 999);
+                }
+            }
+
+            if (ordered.Count == 0) { return string.Empty; }
+            var parts = new string[ordered.Count];
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                string k = ordered[i];
+                int v = map[k];
+                parts[i] = v == int.MaxValue ? k : $"{k}:{v}";
+            }
+            return string.Join(", ", parts);
+        }
+
+        private static int FindTokenIndexInList(List<string> tokens, string candidate)
+        {
+            for (int i = 0; i < tokens.Count; i++)
+            {
+                if (string.Equals(tokens[i], candidate, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+            return -1;
         }
     }
 }

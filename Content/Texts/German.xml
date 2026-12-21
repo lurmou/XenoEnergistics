@@ -806,4 +806,56 @@
   <orderdialog.xe_cleanup_to_me>[name], räume lose Gegenstände ins XE-Terminal!</orderdialog.xe_cleanup_to_me>
   <orderdialogself.xe_cleanup_to_me>Räume Gegenstände ins XE-Terminal!</orderdialogself.xe_cleanup_to_me>
   <orderdialog.dismissed.xe_cleanup_to_me>[name], danke fürs Aufräumen ins XE-Terminal!</orderdialog.dismissed.xe_cleanup_to_me>
+  <entityname.xe_access_panel>XE-Wandzugriffspanel</entityname.xe_access_panel>
+  <entitydescription.xe_access_panel>Kompaktes Wandterminal für schnellen Lagerzugriff in Schleuse oder Krankenstation. Per xe_data_in oder AP-Funk nutzbar; auch für KI-Crew. Unterstützt Standardfilter und Whitelist je Panel.</entitydescription.xe_access_panel>
+  <xe.bus.keeplist>Behalten</xe.bus.keeplist>
+  <xe.bus.keeplist.tip>Kommagetrennte IDs/Tags mit optionaler Anzahl (z. B. underwaterscooter:2). Bleiben beim Import/Sortieren im Schrank.</xe.bus.keeplist.tip>
+  <xe.bus.invertkeep>Umkehren</xe.bus.invertkeep>
+  <xe.bus.invertkeep.tip>Liste umkehren: gelistete Gegenstände dürfen importiert/sortiert werden, alle anderen bleiben im Schrank.</xe.bus.invertkeep.tip>
+  <xe.ui.whitelist.btn>Liste</xe.ui.whitelist.btn>
+  <xe.ui.whitelist.tip>Nur Einträge der Whitelist dieses Terminals anzeigen. Strg+Umschalt+Rechtsklick (oder W).</xe.ui.whitelist.tip>
+  <xe.ui.defaultpreset.tip>Standardansicht beim Öffnen dieses Terminals umschalten (pro Terminal gespeichert).</xe.ui.defaultpreset.tip>
+  <xe.ui.defaultpreset.auto>Start: Auto</xe.ui.defaultpreset.auto>
+  <xe.ui.defaultpreset.all>Start: Alle</xe.ui.defaultpreset.all>
+  <xe.ui.defaultpreset.whitelist>Start: Liste</xe.ui.defaultpreset.whitelist>
+  <xe.ui.defaultpreset.cat>Start: %1</xe.ui.defaultpreset.cat>
+  <xe.msg.whitelistadded>Zur Terminal-Whitelist hinzugefügt.</xe.msg.whitelistadded>
+  <xe.msg.whitelistremoved>Von der Terminal-Whitelist entfernt.</xe.msg.whitelistremoved>
+  <xe.msg.rebalanced>Schrank ausgeglichen (%1 bewegt)</xe.msg.rebalanced>
+  <xe.bus.evictempty.short>0% Tausch</xe.bus.evictempty.short>
+  <xe.bus.autoreclaim.short>Überschuss zurück</xe.bus.autoreclaim.short>
+  <xe.bus.autoreclaim.tip>Überschüssige gelistete Quoten-Items automatisch ins Netz rückholen</xe.bus.autoreclaim.tip>
+  <xe.bus.reclaimunlisted.short>Rest räumen</xe.bus.reclaimunlisted.short>
+  <xe.bus.reclaimunlisted.tip>Auch nicht gelistete Items rückholen (standardmäßig aus)</xe.bus.reclaimunlisted.tip>
+  <xe.bus.quota.drophint>Ablegen → Quote (L+1 / R-1)</xe.bus.quota.drophint>
+  <xe.bus.keep.drophint>Ablegen → Behalten (L+1 / R-1)</xe.bus.keep.drophint>
+  <xe.bus.rebalance>Jetzt ausgl.</xe.bus.rebalance>
+  <xe.bus.rebalance.tip>Überschuss sofort rückholen und Fehlbestand auffüllen</xe.bus.rebalance.tip>
+  <xe.bus.ghostexact.hint>Ablegen → Exakter Treffer (L: Zulassen/Sperren, R: Tag)</xe.bus.ghostexact.hint>
+  <xe.ui.rawexpr.toggle.tip>Erweiterten Text-Ausdruckseditor umschalten</xe.ui.rawexpr.toggle.tip>
+  <xe.ui.chip.remove>Entfernen</xe.ui.chip.remove>
+  <xe.ui.state.allow>Erlauben</xe.ui.state.allow>
+  <xe.ui.state.deny>Sperren</xe.ui.state.deny>
+  <xe.ui.state.none>Aus</xe.ui.state.none>
+  <xe.ui.cat.cycle.tip>Klick: Aus -&gt; Erlauben -&gt; Sperren -&gt; Aus</xe.ui.cat.cycle.tip>
+  <xe.ui.match.exact>Exaktes Item</xe.ui.match.exact>
+  <xe.ui.match.tag>Tag / Kategorie</xe.ui.match.tag>
+  <xe.ui.chip.exact.tip>L: Erlauben/Sperren | R: Zu Tag | Shift+Klick: Löschen</xe.ui.chip.exact.tip>
+  <xe.ui.chip.tag.tip>L: Erlauben/Sperren | R / Shift+Klick: Löschen</xe.ui.chip.tag.tip>
+  <xe.ui.countchip.tip>L: +1 | R: -1 | Rad: ±1 | Shift+Klick: Löschen</xe.ui.countchip.tip>
+  <xe.ui.cabxe.tip>XE-Schnellregeln: %1
+Klicken für Nur behalten / Soll-Bestand</xe.ui.cabxe.tip>
+  <xe.ui.cabxe.mode.keep.tip>Gelistete Items beim Sortieren im Schrank behalten</xe.ui.cabxe.mode.keep.tip>
+  <xe.ui.cabxe.mode.quota>Soll-Bestand</xe.ui.cabxe.mode.quota>
+  <xe.ui.cabxe.mode.quota.tip>Zielbestand halten: Fehlmenge automatisch auffüllen und Überschuss zurückfordern</xe.ui.cabxe.mode.quota.tip>
+  <xe.ui.cabxe.drophint>Gegenstand hier ablegen, um Regel hinzuzufügen</xe.ui.cabxe.drophint>
+  <xe.msg.purgedmissing>%1 fehlende Mod-Gegenstände entfernt</xe.msg.purgedmissing>
+  <xe.ui.missingmod.tip>Fehlendes Mod-Item (Umschalt+Rechtsklick zum Löschen)</xe.ui.missingmod.tip>
+  <xe.ui.cabxe.mode.keep>Nur behalten</xe.ui.cabxe.mode.keep>
+  <xe.bus.cellsonly.short>Nur Zellen</xe.bus.cellsonly.short>
+  <xe.bus.cellsonly.tip>Nur aus virtuellen Speicherzellen auffüllen, ohne andere Schränke anzuzapfen</xe.bus.cellsonly.tip>
+  <xe.store.delivertoxe>Ins XE-Terminal</xe.store.delivertoxe>
+  <xe.store.delivertoxe.tip>Gekaufte Vorräte direkt ins verbundene XE-Netzwerk einlagern (Überhang geht ins Inventar)</xe.store.delivertoxe.tip>
+  <xe.store.delivertoxe.done>%1 gekaufte(r) Gegenstand/Gegenstände direkt im XE-Terminal eingelagert</xe.store.delivertoxe.done>
+  <xe.store.delivertoxe.partial>%1 Gegenstand/Gegenstände im XE-Terminal eingelagert; %2 wegen Platzmangels ins Inventar verschoben</xe.store.delivertoxe.partial>
 </infotexts>

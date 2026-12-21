@@ -1,0 +1,267 @@
+#if CLIENT
+using System;
+using System.Collections.Generic;
+using Barotrauma;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace XenoEnergistics.UI
+{
+    /// <summary>
+    /// Shared icon-first, tooltip-first helpers for cabinet and ME Drive filter rules,
+    /// used by both XeNetworkManagerTab and XeCabinetQuickRuleOverlay.
+    /// </summary>
+    internal static class XeRuleIconHelper
+    {
+        public readonly struct CategoryIconDef
+        {
+            public readonly string Tag;
+            public readonly string LangKey;
+            public readonly string Fallback;
+            public readonly string StyleName;
+            public readonly string SamplePrefabId;
+
+            public CategoryIconDef(string tag, string langKey, string fallback, string styleName, string samplePrefabId)
+            {
+                Tag = tag;
+                LangKey = langKey;
+                Fallback = fallback;
+                StyleName = styleName;
+                SamplePrefabId = samplePrefabId;
+            }
+        }
+
+        public static readonly CategoryIconDef[] QuickCategories =
+        {
+            new("medical", "xe.cat.medical", "Medical", "", "antibleeding1"),
+            new("ammobox", "xe.cat.ammobox", "Ammo", "", "smgmagazine"),
+            new("fuel", "xe.cat.fuel", "Fuel", "", "fuelrod"),
+            new("material", "xe.cat.material", "Material", "CategoryButton.Material", "steel"),
+            new("diving", "xe.cat.diving", "Diving", "", "divingsuit"),
+            new("weapon", "xe.cat.weapon", "Weapon", "", "revolver"),
+            new("tool", "xe.cat.tool", "Tool", "", "wrench"),
+            new("electrical", "xe.cat.electrical", "Electrical", "CategoryButton.Electrical", "fpgacircuit")
+        };
+
+        public static readonly Color AllowColor = new(110, 232, 152);
+        public static readonly Color DenyColor = new(245, 118, 92);
+        public static readonly Color QuotaColor = new(115, 215, 245);
+        public static readonly Color KeepColor = new(245, 205, 105);
+        public static readonly Color NeutralDim = new(155, 175, 178, 170);
+
+        private static readonly HashSet<string> NoisyTags = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "smallitem", "mediumitem", "largeitem", "provocative", "donttakeitems",
+            "allowcleanup", "item", "container", "noninteractable"
+        };
+
+        private static Sprite? cachedXeHeaderIcon;
+        private static Texture2D? cachedXeHeaderTex;
+
+        public static void ResetCache()
+        {
+            cachedXeHeaderIcon = null;
+            cachedXeHeaderTex = null;
+        }
+
+        public static Sprite? GetXeHeaderIconSprite()
+        {
+            if (cachedXeHeaderIcon != null && cachedXeHeaderTex != null && !cachedXeHeaderTex.IsDisposed)
+            {
+                return cachedXeHeaderIcon;
+            }
+            if (ItemPrefab.Prefabs != null &&
+                ItemPrefab.Prefabs.TryGet("xe_terminal".ToIdentifier(), out ItemPrefab? termPrefab) &&
+                termPrefab?.Sprite?.Texture is { IsDisposed: false } tex)
+            {
+                cachedXeHeaderTex = tex;
+                cachedXeHeaderIcon = new Sprite(tex, new Rectangle(960, 0, 64, 64), newOffset: Vector2.Zero)
+                {
+                    RelativeOrigin = new Vector2(0.5f, 0.5f)
+                };
+                return cachedXeHeaderIcon;
+            }
+            return GetBalanceIconSprite();
+        }
+
+        public static Sprite? GetEditPencilSprite()
+        {
+            return GUIStyle.GetComponentStyle("WorkshopMenu.EditButton")?.GetDefaultSprite();
+        }
+
+        public static Sprite? GetBalanceIconSprite()
+        {
+            return GUIStyle.GetComponentStyle("MergeStacksButton")?.GetDefaultSprite();
+        }
+
+        public static Sprite? GetMiscFallbackSprite()
+        {
+            return GUIStyle.GetComponentStyle("CategoryButton.Misc")?.GetDefaultSprite()
+                   ?? GUIStyle.GetComponentStyle("CategoryButton.Equipment")?.GetDefaultSprite();
+        }
+
+        public static Sprite? ResolveCategorySprite(CategoryIconDef def, out Color tint)
+        {
+            tint = Color.White;
+            if (!string.IsNullOrEmpty(def.StyleName))
+            {
+                var s = GUIStyle.GetComponentStyle(def.StyleName)?.GetDefaultSprite();
+                if (s != null) { return s; }
+            }
+            if (!string.IsNullOrEmpty(def.SamplePrefabId) &&
+                ItemPrefab.Prefabs.TryGet(def.SamplePrefabId.ToIdentifier(), out var pf) && pf != null)
+            {
+                if (pf.InventoryIcon != null)
+                {
+                    tint = pf.InventoryIconColor;
+                    return pf.InventoryIcon;
+                }
+                if (pf.Sprite != null)
+                {
+                    tint = pf.SpriteColor;
+                    return pf.Sprite;
+                }
+            }
+            return GetMiscFallbackSprite();
+        }
+
+        public static Sprite? ResolveTokenSprite(string token, out Color tint, out bool isExactPrefab)
+        {
+            tint = Color.White;
+            isExactPrefab = false;
+            if (string.IsNullOrWhiteSpace(token)) { return GetMiscFallbackSprite(); }
+
+            string trimmed = token.Trim();
+            if (ItemPrefab.Prefabs.TryGet(trimmed.ToIdentifier(), out var pf) && pf != null)
+            {
+                isExactPrefab = true;
+                if (pf.InventoryIcon != null)
+                {
+                    tint = pf.InventoryIconColor;
+                    return pf.InventoryIcon;
+                }
+                if (pf.Sprite != null)
+                {
+                    tint = pf.SpriteColor;
+                    return pf.Sprite;
+                }
+            }
+
+            for (int i = 0; i < QuickCategories.Length; i++)
+            {
+                if (string.Equals(QuickCategories[i].Tag, trimmed, StringComparison.OrdinalIgnoreCase))
+                {
+                    return ResolveCategorySprite(QuickCategories[i], out tint);
+                }
+            }
+
+            var catStyle = GUIStyle.GetComponentStyle("CategoryButton." + trimmed);
+            if (catStyle?.GetDefaultSprite() is { } catSprite)
+            {
+                return catSprite;
+            }
+
+            return GetMiscFallbackSprite();
+        }
+
+        public static string ResolveTokenDisplayName(string token)
+        {
+            if (string.IsNullOrWhiteSpace(token)) { return string.Empty; }
+            string trimmed = token.Trim();
+            if (ItemPrefab.Prefabs.TryGet(trimmed.ToIdentifier(), out var pf) && pf?.Name?.Value is { Length: > 0 } nm)
+            {
+                return nm;
+            }
+            for (int i = 0; i < QuickCategories.Length; i++)
+            {
+                if (string.Equals(QuickCategories[i].Tag, trimmed, StringComparison.OrdinalIgnoreCase))
+                {
+                    return TextManager.Get(QuickCategories[i].LangKey).Fallback(QuickCategories[i].Fallback).Value;
+                }
+            }
+            return trimmed;
+        }
+
+        public static List<string> CollectUsefulTags(ItemPrefab? prefab)
+        {
+            var result = new List<string>();
+            if (prefab == null) { return result; }
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var tag in prefab.Tags)
+            {
+                if (tag.IsEmpty) { continue; }
+                string val = tag.Value.Trim();
+                if (val.Length == 0 || NoisyTags.Contains(val)) { continue; }
+                if (string.Equals(val, prefab.Identifier.Value, StringComparison.OrdinalIgnoreCase)) { continue; }
+                if (seen.Add(val))
+                {
+                    result.Add(val);
+                }
+            }
+
+            string catStr = prefab.Category.ToString();
+            if (!string.IsNullOrWhiteSpace(catStr) && !string.Equals(catStr, "None", StringComparison.OrdinalIgnoreCase))
+            {
+                var parts = catStr.Split(',', StringSplitOptions.RemoveEmptyEntries);
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    string c = parts[i].Trim();
+                    if (c.Length > 0 && !string.Equals(c, "None", StringComparison.OrdinalIgnoreCase) && seen.Add(c))
+                    {
+                        result.Add(c);
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        public static string GetShortChipLabel(string token)
+        {
+            if (string.IsNullOrWhiteSpace(token)) { return "?"; }
+            string name = ResolveTokenDisplayName(token);
+            return name.Length > 4 ? name.Substring(0, 4) : name;
+        }
+
+        public static string FormatCategoryTooltip(CategoryIconDef def, int state)
+        {
+            string name = TextManager.Get(def.LangKey).Fallback(def.Fallback).Value;
+            string stateLabel = state switch
+            {
+                1 => TextManager.Get("xe.ui.state.allow").Fallback("Allow").Value,
+                2 => TextManager.Get("xe.ui.state.deny").Fallback("Deny").Value,
+                _ => TextManager.Get("xe.ui.state.none").Fallback("Unset").Value
+            };
+            string hint = TextManager.Get("xe.ui.cat.cycle.tip").Fallback("Click: None -> Allow -> Deny -> None").Value;
+            return $"{name} ({def.Tag}): {stateLabel}\n{hint}";
+        }
+
+        public static string FormatFilterChipTooltip(string token, bool isDeny, bool isExactPrefab)
+        {
+            string name = ResolveTokenDisplayName(token);
+            string ruleLabel = isDeny
+                ? TextManager.Get("xe.ui.state.deny").Fallback("Deny").Value
+                : TextManager.Get("xe.ui.state.allow").Fallback("Allow").Value;
+            string matchKind = isExactPrefab
+                ? TextManager.Get("xe.ui.match.exact").Fallback("Exact Item").Value
+                : TextManager.Get("xe.ui.match.tag").Fallback("Tag / Category").Value;
+            string hint = isExactPrefab
+                ? TextManager.Get("xe.ui.chip.exact.tip").Fallback("LMB: Allow/Deny | RMB: Switch to Tag | Shift+Click: Remove").Value
+                : TextManager.Get("xe.ui.chip.tag.tip").Fallback("LMB: Allow/Deny | RMB / Shift+Click: Remove").Value;
+            return $"{name} [{token}]\n{ruleLabel} · {matchKind}\n{hint}";
+        }
+
+        public static string FormatCountChipTooltip(string token, int count, bool isQuota)
+        {
+            string name = ResolveTokenDisplayName(token);
+            string modeLabel = isQuota
+                ? TextManager.Get("xe.bus.stockquota").Fallback("Quota").Value
+                : TextManager.Get("xe.bus.keeplist").Fallback("Keep").Value;
+            string qtyText = count == int.MaxValue ? "∞" : $"x{count}";
+            string hint = TextManager.Get("xe.ui.countchip.tip").Fallback("LMB: +1 | RMB: -1 | Wheel: ±1 | Shift+Click: Remove").Value;
+            return $"{name} [{token}]\n{modeLabel}: {qtyText}\n{hint}";
+        }
+    }
+}
+#endif

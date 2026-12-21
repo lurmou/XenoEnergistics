@@ -38,6 +38,14 @@ namespace XenoEnergistics.Storage
         private static readonly Identifier MaterialIoTag = new("materialio");
         private static readonly Identifier IoStorageTag = new("iostorage");
         private static readonly Identifier IoBoxTag = new("io_box");
+        private static readonly Identifier DataCardTag = new("data_card");
+        private static readonly Identifier DisposableDataCardTag = new("disposable_data_card");
+        private static readonly Identifier ItemStorageBoxTag = new("item_storage_box");
+        private static readonly Identifier AllowCleanupTag = new("allowcleanup");
+        private static readonly Assembly BarotraumaAssembly = typeof(Item).Assembly;
+        private static readonly Assembly XeAssembly = typeof(XeVaultSerializer).Assembly;
+        private static readonly Dictionary<Type, bool> ThirdPartySaveableComponentCache = new();
+        private static readonly object ThirdPartyCompCacheLock = new();
         private static readonly PropertyInfo? MemoryValueProp =
             typeof(ItemComponent).Assembly.GetType("Barotrauma.Items.Components.MemoryComponent")
                 ?.GetProperty("Value", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
@@ -46,9 +54,19 @@ namespace XenoEnergistics.Storage
         {
             if (item == null || item.Removed) { return false; }
             return item.Illegitimate ||
-                   item.StolenDuringRound ||
                    (!item.AllowStealing && item.SpawnedInNonPlayerOutpostOrSubmarine) ||
                    (item.SpawnedInNonPlayerOutpostOrSubmarine && !item.AllowSellingIfSpawnedInCurrentOutpost);
+        }
+
+        /// <summary>
+        /// UI display predicate matching vanilla Inventory.DrawSlot (Item.Illegitimate).
+        /// Never treats standalone StolenDuringRound as stolen because vanilla HumanAIController.ItemTaken
+        /// sets StolenDuringRound=true on every player-picked item regardless of legitimacy.
+        /// </summary>
+        public static bool HasStolenDisplayBadge(Item? item)
+        {
+            if (item == null || item.Removed) { return false; }
+            return item.Illegitimate;
         }
 
         public static bool ShouldRestoreOutpostRoundFlags(string? savedSeed, string? currentSeed)
@@ -150,12 +168,240 @@ namespace XenoEnergistics.Storage
                 vaultNode,
                 out bool allowStealing,
                 out bool spawnedInNonPlayer,
-                out bool stolenDuringRound,
+                out _,
                 out bool allowSellingInCurrentOutpost,
                 out _);
-            return stolenDuringRound ||
-                   (!allowStealing && spawnedInNonPlayer) ||
+            return (!allowStealing && spawnedInNonPlayer) ||
                    (spawnedInNonPlayer && !allowSellingInCurrentOutpost);
+        }
+
+        /// <summary>
+        /// UI display predicate for a captured L2 vault node matching vanilla Item.Illegitimate,
+        /// and respecting round-seed expiration so items from earlier outposts never display stale stolen badges.
+        /// </summary>
+        public static bool IsVaultNodeStolenDisplay(
+            XElement? vaultNode,
+            string? currentLevelSeed,
+            bool isLoadedTeam1Outpost = false)
+        {
+            if (vaultNode == null) { return false; }
+            ReadOriginAndStealingMetadata(
+                vaultNode,
+                out bool allowStealing,
+                out bool spawnedInNonPlayer,
+                out _,
+                out _,
+                out string? savedLocationSeed);
+            if (!ShouldRestoreOutpostRoundFlags(savedLocationSeed, currentLevelSeed))
+            {
+                return false;
+            }
+            return !allowStealing && spawnedInNonPlayer && !isLoadedTeam1Outpost;
+        }
+
+        private static readonly HashSet<string> VaultRequiredComponentNames = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "IdCard",
+            "PowerContainer",
+            "XePackedFixtureComponent",
+            "Terminal",
+            "ItemLabel",
+            "CustomInterface",
+            "GeneticMaterial",
+            "CircuitBox",
+            "ConditionStorage",
+            "SlotStackManager",
+            "XeStorageCellComponent",
+            "XeDriveComponent",
+            "XeControllerComponent",
+            "XeAutoAssemblerComponent",
+            "XeTerminalComponent",
+            "XeDisplayPanelComponent",
+            "XeEnergyCellComponent"
+        };
+
+        private static readonly HashSet<string> VaultRequiredTagNames = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "alienartifact",
+            "geneticmaterial",
+            "idcard",
+            "donttakeitems",
+            "xe_storage_cell",
+            "conditionstorage",
+            "itemio",
+            "materialio",
+            "iostorage",
+            "io_box",
+            "data_card",
+            "disposable_data_card",
+            "item_storage_box"
+        };
+
+        public static bool CanAutoMigrateVaultPayloadToL1(
+            string? payloadBase64,
+            Identifier rootIdentifier,
+            string? currentLevelSeed)
+        {
+            if (string.IsNullOrWhiteSpace(payloadBase64) || rootIdentifier.IsEmpty) { return false; }
+            try
+            {
+                string xml = DecompressFromBase64(payloadBase64);
+                if (string.IsNullOrWhiteSpace(xml)) { return false; }
+                var rootNode = XElement.Parse(xml, LoadOptions.None);
+                return CanAutoMigrateVaultNodeToL1(rootNode, rootIdentifier, currentLevelSeed);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static bool CanAutoMigrateVaultNodeToL1(
+            XElement? rootVaultNode,
+            Identifier rootIdentifier,
+            string? currentLevelSeed,
+            bool treatRootAsHiddenSynthetic = false)
+        {
+            if (rootVaultNode == null || rootIdentifier.IsEmpty) { return false; }
+            var itemEl = rootVaultNode.Element("Item");
+            if (itemEl == null) { return false; }
+
+            if (string.Equals(rootVaultNode.Attribute("xe_ignored")?.Value, "1", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            ReadOriginAndStealingMetadata(
+                rootVaultNode,
+                out bool allowStealing,
+                out bool spawnedInNonPlayer,
+                out _,
+                out _,
+                out string? savedLocationSeed);
+            if (!allowStealing) { return false; }
+            if (spawnedInNonPlayer)
+            {
+                bool roundExpired = !string.IsNullOrWhiteSpace(savedLocationSeed) &&
+                                    !string.IsNullOrWhiteSpace(currentLevelSeed) &&
+                                    !ShouldRestoreOutpostRoundFlags(savedLocationSeed, currentLevelSeed);
+                if (!roundExpired)
+                {
+                    return false;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(itemEl.Attribute("name")?.Value))
+            {
+                return false;
+            }
+
+            if (string.Equals(rootVaultNode.Attribute("xe_custom_meta")?.Value, "1", StringComparison.Ordinal) ||
+                !string.IsNullOrEmpty(rootVaultNode.Attribute("xe_desc")?.Value) ||
+                !string.IsNullOrEmpty(rootVaultNode.Attribute("xe_override_name")?.Value) ||
+                !string.IsNullOrEmpty(rootVaultNode.Attribute("xe_override_desc")?.Value))
+            {
+                return false;
+            }
+
+            foreach (var attr in itemEl.Attributes())
+            {
+                string attrName = attr.Name.LocalName;
+                if (attrName.Equals("descriptiontag", StringComparison.OrdinalIgnoreCase) &&
+                    !string.IsNullOrEmpty(attr.Value))
+                {
+                    return false;
+                }
+                if (attrName.Equals("pendingswap", StringComparison.OrdinalIgnoreCase) &&
+                    !string.IsNullOrEmpty(attr.Value))
+                {
+                    return false;
+                }
+                if (attrName.Equals("healthmultiplier", StringComparison.OrdinalIgnoreCase) &&
+                    float.TryParse(attr.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out float hm) &&
+                    MathF.Abs(hm - 1.0f) > 0.001f)
+                {
+                    return false;
+                }
+            }
+
+            foreach (var compEl in itemEl.Elements())
+            {
+                string localName = compEl.Name.LocalName;
+                if (localName.Equals("Upgrade", StringComparison.OrdinalIgnoreCase) ||
+                    VaultRequiredComponentNames.Contains(localName))
+                {
+                    return false;
+                }
+                if (localName.Equals("MemoryComponent", StringComparison.OrdinalIgnoreCase))
+                {
+                    foreach (var attr in compEl.Attributes())
+                    {
+                        if (attr.Name.LocalName.Equals("Value", StringComparison.OrdinalIgnoreCase) &&
+                            !string.IsNullOrEmpty(attr.Value))
+                        {
+                            return false;
+                        }
+                    }
+                }
+            }
+
+            string? tagsRaw = null;
+            foreach (var attr in itemEl.Attributes())
+            {
+                if (attr.Name.LocalName.Equals("Tags", StringComparison.OrdinalIgnoreCase))
+                {
+                    tagsRaw = attr.Value;
+                    break;
+                }
+            }
+            if (!string.IsNullOrWhiteSpace(tagsRaw))
+            {
+                var tags = tagsRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                for (int i = 0; i < tags.Length; i++)
+                {
+                    if (VaultRequiredTagNames.Contains(tags[i]))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            if (ItemPrefab.Prefabs.TryGet(rootIdentifier, out var pf) && pf?.Tags != null)
+            {
+                foreach (var tag in pf.Tags)
+                {
+                    if (!tag.IsEmpty && VaultRequiredTagNames.Contains(tag.Value))
+                    {
+                        return false;
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(tagsRaw))
+                {
+                    var tags = tagsRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    var parsedIds = new List<Identifier>(tags.Length);
+                    for (int i = 0; i < tags.Length; i++)
+                    {
+                        parsedIds.Add(tags[i].ToIdentifier());
+                    }
+                    if (HasExtraRuntimeTags(parsedIds, pf.Tags))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            bool hasSub = rootVaultNode.Element("Sub") != null || System.Linq.Enumerable.Any(rootVaultNode.Descendants("Sub"));
+            if (hasSub)
+            {
+                bool isSynthetic = treatRootAsHiddenSynthetic || XeItemVariantHelper.IsHiddenSyntheticContainerPrefab(rootIdentifier);
+                if (!isSynthetic)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         public static int CountSubItemsMatchingIdentifier(string? payloadBase64, Identifier targetId)
@@ -186,11 +432,121 @@ namespace XenoEnergistics.Storage
             }
         }
 
+        public static bool HasExtraRuntimeTags(IEnumerable<Identifier>? instanceTags, IReadOnlySet<Identifier>? prefabTags)
+        {
+            if (instanceTags == null) { return false; }
+            foreach (var tag in instanceTags)
+            {
+                if (tag.IsEmpty || tag == AllowCleanupTag || tag == Tags.IgnoredByAI)
+                {
+                    continue;
+                }
+                if (prefabTags == null || !prefabTags.Contains(tag))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public static bool HasCustomRuntimeText(
+            string? descriptionTag,
+            string? overrideName,
+            string? overrideDescription,
+            string? instanceDescription,
+            string? prefabDescription)
+        {
+            if (!string.IsNullOrEmpty(descriptionTag) ||
+                !string.IsNullOrEmpty(overrideName) ||
+                !string.IsNullOrEmpty(overrideDescription))
+            {
+                return true;
+            }
+            return !string.IsNullOrEmpty(instanceDescription) &&
+                   !string.Equals(instanceDescription, prefabDescription ?? string.Empty, StringComparison.Ordinal);
+        }
+
+        public static bool HasSaveableSerializedProperties(Type? componentType)
+        {
+            if (componentType == null) { return false; }
+            lock (ThirdPartyCompCacheLock)
+            {
+                if (ThirdPartySaveableComponentCache.TryGetValue(componentType, out bool cached))
+                {
+                    return cached;
+                }
+            }
+
+            bool found = false;
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+            for (Type? cur = componentType; cur != null && cur != typeof(ItemComponent) && cur != typeof(object); cur = cur.BaseType)
+            {
+                foreach (var prop in cur.GetProperties(flags))
+                {
+                    if (Attribute.GetCustomAttribute(prop, typeof(Serialize), inherit: false) is Serialize ser &&
+                        ser.IsSaveable == IsPropertySaveable.Yes)
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+                if (found) { break; }
+            }
+
+            lock (ThirdPartyCompCacheLock)
+            {
+                ThirdPartySaveableComponentCache[componentType] = found;
+            }
+            return found;
+        }
+
+        public static bool HasSaveableThirdPartyComponent(Item? item)
+        {
+            var comps = item?.Components;
+            if (comps == null) { return false; }
+            for (int i = 0; i < comps.Count; i++)
+            {
+                var comp = comps[i];
+                if (comp == null) { continue; }
+                var compType = comp.GetType();
+                var asm = compType.Assembly;
+                if (asm == BarotraumaAssembly || asm == XeAssembly)
+                {
+                    continue;
+                }
+                if (HasSaveableSerializedProperties(compType))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public static bool HasCustomRuntimeMetadata(Item? item)
+        {
+            if (item == null || item.Removed) { return false; }
+            if (HasExtraRuntimeTags(item.GetTags(), item.Prefab?.Tags)) { return true; }
+            if (HasCustomRuntimeText(
+                    item.DescriptionTag,
+                    item.OverrideName?.Value,
+                    item.OverrideDescription?.Value,
+                    item.Description,
+                    item.Prefab?.Description.Value))
+            {
+                return true;
+            }
+            if (HasSaveableThirdPartyComponent(item)) { return true; }
+            if (MathF.Abs(item.HealthMultiplier - 1.0f) > 0.001f) { return true; }
+            if (item.PendingItemSwap != null) { return true; }
+            if (item.GetUpgrades() is { Count: > 0 }) { return true; }
+            return false;
+        }
+
         public static bool RequiresVaultStorage(Item? item)
         {
             if (item == null || item.Removed) { return false; }
             if (HasRestrictedOriginOrStealingFlags(item)) { return true; }
-            if (item.OwnInventory is { } own && !own.IsEmpty()) { return true; }
+            if (item.OwnInventory is { } own && !own.IsEmpty() && !XeItemVariantHelper.IsHiddenSyntheticContainer(item)) { return true; }
             if (item.HasTag(ArtifactTag) || item.HasTag(GeneticTag) || item.HasTag(IdCardTag)) { return true; }
             if (item.GetComponent<IdCard>() != null || item.GetComponent<PowerContainer>() != null || item.GetComponent<XePackedFixtureComponent>() != null) { return true; }
             if (item.GetComponentByName(TerminalCompName) != null ||
@@ -203,6 +559,10 @@ namespace XenoEnergistics.Storage
             if (item.GetComponentByName(MemoryCompName) is { } memComp &&
                 MemoryValueProp?.GetValue(memComp) is string memVal &&
                 !string.IsNullOrEmpty(memVal))
+            {
+                return true;
+            }
+            if (HasCustomRuntimeMetadata(item))
             {
                 return true;
             }
@@ -294,7 +654,10 @@ namespace XenoEnergistics.Storage
                         string.Equals(tag, ItemIoTag.Value, StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(tag, MaterialIoTag.Value, StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(tag, IoStorageTag.Value, StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(tag, IoBoxTag.Value, StringComparison.OrdinalIgnoreCase))
+                        string.Equals(tag, IoBoxTag.Value, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(tag, DataCardTag.Value, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(tag, DisposableDataCardTag.Value, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(tag, ItemStorageBoxTag.Value, StringComparison.OrdinalIgnoreCase))
                     {
                         return true;
                     }
@@ -306,17 +669,7 @@ namespace XenoEnergistics.Storage
 
         public static bool IsExternalVirtualStorageItem(Item? item)
         {
-            if (item == null || item.Removed)
-            {
-                return false;
-            }
-
-            return item.GetComponentByName(ConditionStorageCompName) != null ||
-                   item.HasTag(ConditionStorageTag) ||
-                   item.HasTag(ItemIoTag) ||
-                   item.HasTag(MaterialIoTag) ||
-                   item.HasTag(IoStorageTag) ||
-                   item.HasTag(IoBoxTag);
+            return XenoEnergistics.Compat.XeExternalStorageRegistry.IsExternalStorageItem(item);
         }
 
         public static XeVaultRecord Capture(Item rootItem)
@@ -360,7 +713,9 @@ namespace XenoEnergistics.Storage
                 if (string.IsNullOrWhiteSpace(xml)) { return false; }
                 var rootNode = XElement.Parse(xml, LoadOptions.None);
                 isIgnoredByAi = string.Equals(rootNode.Attribute("xe_ignored")?.Value, "1", StringComparison.Ordinal);
-                variantInfo = XeItemVariantHelper.InspectVaultXml(rootNode, rootIdentifier);
+                string? currentLevelSeed = GameMain.GameSession?.LevelData?.Seed;
+                bool isTeam1Outpost = Level.IsLoadedTeam1Outpost;
+                variantInfo = XeItemVariantHelper.InspectVaultXml(rootNode, rootIdentifier, currentLevelSeed, isTeam1Outpost);
                 return true;
             }
             catch
@@ -376,11 +731,29 @@ namespace XenoEnergistics.Storage
             {
                 tempParent.SetAttributeValue("xe_ignored", "1");
             }
+            if (HasCustomRuntimeMetadata(item))
+            {
+                tempParent.SetAttributeValue("xe_custom_meta", "1");
+            }
+            if (item.OverrideName != null && !string.IsNullOrEmpty(item.OverrideName.Value))
+            {
+                tempParent.SetAttributeValue("xe_override_name", item.OverrideName.Value);
+            }
+            if (item.OverrideDescription != null && !string.IsNullOrEmpty(item.OverrideDescription.Value))
+            {
+                tempParent.SetAttributeValue("xe_override_desc", item.OverrideDescription.Value);
+            }
+            else if (string.IsNullOrEmpty(item.DescriptionTag) &&
+                     !string.IsNullOrEmpty(item.Description) &&
+                     !string.Equals(item.Description, item.Prefab?.Description.Value ?? string.Empty, StringComparison.Ordinal))
+            {
+                tempParent.SetAttributeValue("xe_desc", item.Description);
+            }
             CaptureOriginAndStealingAttributes(
                 tempParent,
                 item.AllowStealing,
                 item.SpawnedInNonPlayerOutpostOrSubmarine,
-                item.StolenDuringRound,
+                stolenDuringRound: item.StolenDuringRound && (!item.AllowStealing || item.SpawnedInNonPlayerOutpostOrSubmarine),
                 item.AllowSellingIfSpawnedInCurrentOutpost,
                 item.OriginalLocationSeed);
             XElement savedItem = item.Save(tempParent);
@@ -455,6 +828,18 @@ namespace XenoEnergistics.Storage
             if (string.Equals(vaultNode.Attribute("xe_ignored")?.Value, "1", StringComparison.Ordinal))
             {
                 restored.OrderedToBeIgnored = true;
+            }
+            if (vaultNode.Attribute("xe_override_name")?.Value is { Length: > 0 } ovNameVal)
+            {
+                restored.OverrideName = (LocalizedString)ovNameVal;
+            }
+            if (vaultNode.Attribute("xe_override_desc")?.Value is { Length: > 0 } ovDescVal)
+            {
+                restored.OverrideDescription = (LocalizedString)ovDescVal;
+            }
+            if (vaultNode.Attribute("xe_desc")?.Value is { Length: > 0 } customDescVal)
+            {
+                restored.Description = customDescVal;
             }
 
             ReadOriginAndStealingMetadata(

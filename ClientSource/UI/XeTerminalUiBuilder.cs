@@ -382,6 +382,8 @@ namespace XenoEnergistics.UI
         private GUIButton? viewModeButton;
         private GUIDropDown? statusFilterDropDown;
         private GUIButton? sortButton;
+        private GUIButton? whitelistFilterButton;
+        private GUIButton? defaultPresetButton;
         private GUITickBox? freezeLayoutTick;
         private GUITextBlock? feedbackBanner;
         private GUIButton? footerSortBtn;
@@ -635,6 +637,18 @@ namespace XenoEnergistics.UI
                 }
             };
             powerCoreTabButton.TextBlock.AutoScaleHorizontal = true;
+
+            bool isAccessPanel = (Entity.FindEntityByID(terminalId) as Item)?.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>()?.IsAccessPanel == true;
+            if (isAccessPanel)
+            {
+                craftingTabButton.Visible = false;
+                craftingTabButton.IgnoreLayoutGroups = true;
+                networkTabButton.Visible = false;
+                networkTabButton.IgnoreLayoutGroups = true;
+                powerCoreTabButton.Visible = false;
+                powerCoreTabButton.IgnoreLayoutGroups = true;
+                storageTabButton.RectTransform.RelativeSize = new Vector2(1f, 1f);
+            }
         }
 
         private void BuildTabBody(GUILayoutGroup parent)
@@ -778,7 +792,7 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.01f
             };
 
-            var catIconsRow = new GUILayoutGroup(new RectTransform(new Vector2(0.82f, 1f), catRow.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var catIconsRow = new GUILayoutGroup(new RectTransform(new Vector2(0.56f, 1f), catRow.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 RelativeSpacing = 0.01f
             };
@@ -786,7 +800,7 @@ namespace XenoEnergistics.UI
             var allBtn = new GUIButton(new RectTransform(Vector2.One, catIconsRow.RectTransform, Anchor.CenterLeft, null, null, null, ScaleBasis.BothHeight), Alignment.Center, "CategoryButton.All")
             {
                 ToolTip = TextManager.Get("MapEntityCategory.All"),
-                Selected = !viewModel.CategoryFilter.HasValue,
+                Selected = !viewModel.CategoryFilter.HasValue && !viewModel.WhitelistOnlyFilter,
                 UserData = null,
                 OnClicked = OnCategoryClicked
             };
@@ -798,14 +812,52 @@ namespace XenoEnergistics.UI
                 var catBtn = new GUIButton(new RectTransform(Vector2.One, catIconsRow.RectTransform, Anchor.CenterLeft, null, null, null, ScaleBasis.BothHeight), Alignment.Center, "CategoryButton." + cat)
                 {
                     ToolTip = TextManager.Get("MapEntityCategory." + cat),
-                    Selected = viewModel.CategoryFilter == cat,
+                    Selected = viewModel.CategoryFilter == cat && !viewModel.WhitelistOnlyFilter,
                     UserData = cat,
                     OnClicked = OnCategoryClicked
                 };
                 categoryButtons.Add(catBtn);
             }
 
-            freezeLayoutTick = new GUITickBox(new RectTransform(new Vector2(0.18f, 1f), catRow.RectTransform), TextManager.Get("xe.ui.freezelayout.label").Fallback("Lock Order"), GUIStyle.SmallFont)
+            whitelistFilterButton = new GUIButton(new RectTransform(new Vector2(0.11f, 1f), catRow.RectTransform), TextManager.Get("xe.ui.whitelist.btn").Fallback("Whitelist"), Alignment.Center, "GUIButtonSmall")
+            {
+                Selected = viewModel.WhitelistOnlyFilter,
+                ToolTip = TextManager.Get("xe.ui.whitelist.tip"),
+                OnClicked = (_, _) =>
+                {
+                    viewModel.WhitelistOnlyFilter = !viewModel.WhitelistOnlyFilter;
+                    if (viewModel.WhitelistOnlyFilter)
+                    {
+                        viewModel.CategoryFilter = null;
+                    }
+                    UpdateFilterPresetButtons();
+                    storageGridView.ResetScroll();
+                    filterDirty = true;
+                    return true;
+                }
+            };
+            whitelistFilterButton.TextBlock.AutoScaleHorizontal = true;
+
+            defaultPresetButton = new GUIButton(new RectTransform(new Vector2(0.15f, 1f), catRow.RectTransform), string.Empty, Alignment.Center, "GUIButtonSmall")
+            {
+                ToolTip = TextManager.Get("xe.ui.defaultpreset.tip"),
+                OnClicked = (_, _) =>
+                {
+                    if (Entity.FindEntityByID(terminalId) is Item item &&
+                        !item.Removed &&
+                        item.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>() is { } term)
+                    {
+                        string next = Barotrauma.Items.Components.XeTerminalComponent.CycleDefaultOpenFilter(term.DefaultOpenFilter);
+                        term.DefaultOpenFilter = next;
+                        XeCommandBus.RequestUpdateTerminalPreset(terminalId, next, term.PinnedFilterIds);
+                        UpdateFilterPresetButtons();
+                    }
+                    return true;
+                }
+            };
+            defaultPresetButton.TextBlock.AutoScaleHorizontal = true;
+
+            freezeLayoutTick = new GUITickBox(new RectTransform(new Vector2(0.16f, 1f), catRow.RectTransform), TextManager.Get("xe.ui.freezelayout.label").Fallback("Lock Order"), GUIStyle.SmallFont)
             {
                 Selected = viewModel.IsLayoutFrozen,
                 ToolTip = TextManager.Get("xe.ui.freezelayout.tip"),
@@ -820,6 +872,7 @@ namespace XenoEnergistics.UI
                 }
             };
             freezeLayoutTick.TextBlock.AutoScaleHorizontal = true;
+            UpdateFilterPresetButtons();
 
             var gridHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.855f), layout.RectTransform), null);
             storageGridView.Build(gridHost);
@@ -928,21 +981,44 @@ namespace XenoEnergistics.UI
             RefreshFeedbackBanner();
         }
 
-        private bool OnCategoryClicked(GUIButton button, object userData)
+        private void UpdateFilterPresetButtons()
         {
-            MapEntityCategory? chosen = userData is MapEntityCategory c ? c : null;
-            if (chosen.HasValue && viewModel.CategoryFilter == chosen)
-            {
-                chosen = null;
-            }
-            viewModel.CategoryFilter = chosen;
-
             for (int i = 0; i < categoryButtons.Count; i++)
             {
                 var b = categoryButtons[i];
                 MapEntityCategory? bCat = b.UserData is MapEntityCategory c2 ? c2 : null;
-                b.Selected = bCat == chosen;
+                b.Selected = !viewModel.WhitelistOnlyFilter && bCat == viewModel.CategoryFilter;
             }
+            if (whitelistFilterButton != null)
+            {
+                whitelistFilterButton.Selected = viewModel.WhitelistOnlyFilter;
+            }
+            if (defaultPresetButton != null)
+            {
+                string rawPreset = (Entity.FindEntityByID(terminalId) as Item)?.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>()?.DefaultOpenFilter ?? string.Empty;
+                string norm = Barotrauma.Items.Components.XeTerminalComponent.NormalizeDefaultOpenFilter(rawPreset);
+                string label = norm switch
+                {
+                    "" => TextManager.Get("xe.ui.defaultpreset.auto").Fallback("Open: Auto").Value,
+                    "all" => TextManager.Get("xe.ui.defaultpreset.all").Fallback("Open: All").Value,
+                    "whitelist" => TextManager.Get("xe.ui.defaultpreset.whitelist").Fallback("Open: List").Value,
+                    _ => TextManager.GetWithVariable("xe.ui.defaultpreset.cat", "%1", TextManager.Get("MapEntityCategory." + norm).Fallback(norm)).Fallback("Open: " + norm).Value
+                };
+                defaultPresetButton.Text = label;
+            }
+        }
+
+        private bool OnCategoryClicked(GUIButton button, object userData)
+        {
+            MapEntityCategory? chosen = userData is MapEntityCategory c ? c : null;
+            if (chosen.HasValue && viewModel.CategoryFilter == chosen && !viewModel.WhitelistOnlyFilter)
+            {
+                chosen = null;
+            }
+            viewModel.WhitelistOnlyFilter = false;
+            viewModel.CategoryFilter = chosen;
+
+            UpdateFilterPresetButtons();
 
             storageGridView.ResetScroll();
             filterDirty = true;
@@ -1003,6 +1079,7 @@ namespace XenoEnergistics.UI
             {
                 RefreshHeader();
                 RefreshEnergyHeader();
+                UpdateFilterPresetButtons();
                 lastHeaderVersion = viewModel.HeaderVersion;
                 lastDebugMode = debugNow;
             }

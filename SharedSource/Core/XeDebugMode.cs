@@ -83,6 +83,11 @@ namespace XenoEnergistics.Core
 
         public static void Dispose()
         {
+            if (_debugSetting != null)
+            {
+                // Break plugin-assembly delegate reference before ALC unload (cf. Barotrauma #18640)
+                _debugSetting.IsAllowedToSet = null!;
+            }
             _settingsService = null;
             _debugSetting = null;
             _fallbackEnabled = false;

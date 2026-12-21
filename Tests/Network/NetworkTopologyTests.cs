@@ -548,5 +548,74 @@ namespace XenoEnergistics.Tests.Network
             Assert.True((entry.PreviewItems[1].Flags & XenoEnergistics.Protocol.XeNetBusItemFlags.Degraded) != 0);
             Assert.True((entry.PreviewItems[1].Flags & XenoEnergistics.Protocol.XeNetBusItemFlags.IoOverflow) == 0);
         }
+
+        [Fact]
+        public void XeNetBusRulePayload_NestedPackets_RoundTripOverNetMessage()
+        {
+            var cfg = new XeBusConfig
+            {
+                Priority = 7,
+                Role = XeBusRole.PickupOut,
+                AccessMode = XeAccessMode.ReadOnly,
+                AllowTags = "medical, diving",
+                DenyTags = "weapon",
+                EvictEmptyItems = true,
+                AutoCraftMissing = true,
+                StockQuota = "oxygentank:2",
+                KeepList = "divingknife:1",
+                InvertKeepList = true,
+                AutoReclaimExcess = true,
+                ReclaimUnlisted = true,
+                RestockFromCellsOnly = true
+            };
+
+            var payload = XenoEnergistics.Protocol.XeNetBusRulePayload.FromConfig(cfg);
+            Assert.Equal(cfg.ToSignature(), payload.ToSignature());
+
+            static T RoundTrip<T>(T value) where T : struct, INetSerializableStruct
+            {
+                var w = new Barotrauma.Networking.WriteOnlyMessage();
+                value.Write(w);
+                var readMsgType = typeof(Barotrauma.Networking.WriteOnlyMessage).Assembly.GetType("Barotrauma.Networking.ReadOnlyMessage")!;
+                var r = (Barotrauma.Networking.IReadMessage)Activator.CreateInstance(
+                    readMsgType,
+                    new object?[] { w.Buffer, false, 0, w.LengthBytes, null })!;
+                return INetSerializableStruct.Read<T>(r);
+            }
+
+            var updateOut = RoundTrip(new XenoEnergistics.Protocol.XeNetBusConfigUpdate
+            {
+                BusId = 42,
+                Rule = payload,
+                SourceTerminalId = 99
+            });
+            Assert.Equal(42, updateOut.BusId);
+            Assert.Equal(99, updateOut.SourceTerminalId);
+            Assert.Equal(cfg.ToSignature(), updateOut.Rule.ToSignature());
+
+            var syncOut = RoundTrip(new XenoEnergistics.Protocol.XeNetBusConfigSync
+            {
+                BusId = 43,
+                Rule = payload,
+                LinkedContainerIds = new ushort[] { 10, 20 }
+            });
+            Assert.Equal(43, syncOut.BusId);
+            Assert.Equal(new ushort[] { 10, 20 }, syncOut.LinkedContainerIds);
+            Assert.Equal(cfg.ToSignature(), syncOut.Rule.ToSignature());
+
+            var dirOut = RoundTrip(new XenoEnergistics.Protocol.XeNetBusDirectoryEntry
+            {
+                BusId = 44,
+                Rule = payload,
+                LinkedContainerIds = new ushort[] { 44 },
+                UsedSlots = 3,
+                TotalSlots = 20,
+                ExtraItemTypeCount = 1,
+                PreviewItems = Array.Empty<XenoEnergistics.Protocol.XeNetBusItemSummary>()
+            });
+            Assert.Equal(44, dirOut.BusId);
+            Assert.Equal(cfg.ToSignature(), dirOut.Rule.ToSignature());
+            Assert.True(dirOut.Rule.ToConfig().RestockFromCellsOnly);
+        }
     }
 }

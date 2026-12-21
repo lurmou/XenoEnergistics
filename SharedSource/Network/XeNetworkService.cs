@@ -42,6 +42,7 @@ namespace XenoEnergistics.Network
         private readonly List<Item> _cachedNormalDeconstructors = new();
         private double _lastNormalMachineScanTime = double.NegativeInfinity;
         private List<XeGridSnapshot> _allGrids = new();
+        private HashSet<ushort> _managedFabricatorIds = new();
 
         private bool _topologyDirty;
         private bool _hydratedInitialLinks;
@@ -211,7 +212,17 @@ namespace XenoEnergistics.Network
             }
 
             var termComp = terminalItem.GetComponent<XeTerminalComponent>();
-            if (termComp == null || !termComp.IsWireless)
+            if (termComp == null)
+            {
+                return GetGridForEntity(terminalId);
+            }
+
+            if (termComp.IsAccessPanel)
+            {
+                var wired = GetGridForEntity(terminalId);
+                if (wired != null) { return wired; }
+            }
+            else if (!termComp.IsWireless)
             {
                 return GetGridForEntity(terminalId);
             }
@@ -862,6 +873,26 @@ namespace XenoEnergistics.Network
             return _linkJournal.GetBusesForContainer(containerItemId);
         }
 
+        public bool IsContainerManaged(ushort containerItemId)
+        {
+            return containerItemId != 0 && _linkJournal.HasContainerLink(containerItemId);
+        }
+
+        public bool TryGetPrimaryHostForContainer(ushort containerItemId, out ushort hostId)
+        {
+            if (containerItemId == 0)
+            {
+                hostId = 0;
+                return false;
+            }
+            return _linkJournal.TryGetPrimaryBusForContainer(containerItemId, out hostId);
+        }
+
+        public bool IsFabricatorManaged(ushort fabricatorItemId)
+        {
+            return fabricatorItemId != 0 && _managedFabricatorIds.Contains(fabricatorItemId);
+        }
+
         public IReadOnlyList<(ushort BusId, ushort ContainerItemId)> GetAllActiveDynamicLinks()
         {
             return _linkJournal.GetAllLinks();
@@ -966,6 +997,7 @@ namespace XenoEnergistics.Network
             _controllersBuffer.Clear();
             _lastHubSupplyState.Clear();
             _allGrids.Clear();
+            _managedFabricatorIds.Clear();
             _topologyDirty = false;
             _hydratedInitialLinks = false;
             _lastDebugMode = false;
@@ -1697,6 +1729,17 @@ namespace XenoEnergistics.Network
                 getNormalAutoContainers: null);
 
             _allGrids = new List<XeGridSnapshot>(buildResult.Grids);
+            var nextManagedFabs = new HashSet<ushort>();
+            for (int i = 0; i < _allGrids.Count; i++)
+            {
+                var g = _allGrids[i];
+                if (!g.IsOnline && g.ControllerId == 0) { continue; }
+                for (int f = 0; f < g.OnlineFabricatorIds.Count; f++)
+                {
+                    nextManagedFabs.Add(g.OnlineFabricatorIds[f]);
+                }
+            }
+            _managedFabricatorIds = nextManagedFabs;
             _gridsById = new Dictionary<ushort, XeGridSnapshot>(buildResult.GridById);
             _gridByEntityId = new Dictionary<ushort, XeGridSnapshot>(buildResult.GridByEntityId);
             _nodeStates = new Dictionary<ushort, XeNodeRuntimeState>(buildResult.NodeStates);
@@ -1744,7 +1787,7 @@ namespace XenoEnergistics.Network
                 return false;
             }
 
-            if (item.HasTag(IoBoxTag) || item.HasTag(ConditionStorageTag) || HasConditionStorageComponent(item))
+            if (XenoEnergistics.Compat.XeExternalStorageRegistry.IsExternalStorageItem(item))
             {
                 return true;
             }
@@ -1763,7 +1806,7 @@ namespace XenoEnergistics.Network
             if (item == null || item.Removed || item.ParentInventory != null) { return false; }
             if (item.HasTag(HiddenTag)) { return false; }
             return isFabricator
-                ? item.GetComponent<Fabricator>() != null
+                ? XeLinkerComponent.IsVanillaFabricator(item)
                 : item.GetComponent<Deconstructor>() != null;
         }
 
@@ -1776,12 +1819,18 @@ namespace XenoEnergistics.Network
 
             var clusterSubIds = new HashSet<int>();
             var clusterTeams = new HashSet<CharacterTeamType>();
+            bool clusterHasPlayerSub = false;
             for (int i = 0; i < clusterNodes.Count; i++)
             {
                 if (clusterNodes[i].Submarine is { } subInfo)
                 {
                     clusterSubIds.Add(subInfo.SubId);
                     clusterTeams.Add(subInfo.TeamId);
+                    if (subById.TryGetValue(subInfo.SubId, out var cNodeSub) &&
+                        cNodeSub.Info?.Type == SubmarineType.Player)
+                    {
+                        clusterHasPlayerSub = true;
+                    }
                 }
             }
 
@@ -1793,6 +1842,7 @@ namespace XenoEnergistics.Network
                     var c = debugContainers[i];
                     var cSub = c.Submarine;
                     if (cSub == null) { continue; }
+                    if (clusterHasPlayerSub && cSub.Info?.Type != SubmarineType.Player) { continue; }
 
                     bool include = clusterSubIds.Contains(cSub.ID);
                     if (!include && clusterTeams.Contains(cSub.TeamID))
@@ -1831,23 +1881,6 @@ namespace XenoEnergistics.Network
 
         private static readonly Identifier TerminalPrefabId = "xe_terminal".ToIdentifier();
         private static readonly Identifier TerminalComponentName = "XeTerminalComponent".ToIdentifier();
-        private static readonly Identifier ConditionStorageCompTag = "ConditionStorage".ToIdentifier();
-        private static readonly Identifier ConditionStorageTag = "conditionstorage".ToIdentifier();
-        private static readonly Identifier IoBoxTag = "io_box".ToIdentifier();
-
-        private static bool HasConditionStorageComponent(Item item)
-        {
-            if (item.GetComponentByName(ConditionStorageCompTag) != null) { return true; }
-            for (int i = 0; i < item.Components.Count; i++)
-            {
-                var comp = item.Components[i];
-                if (comp != null && string.Equals(comp.GetType().Name, ConditionStorageCompTag.Value, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
 
         private static bool IsTerminal(Item item)
         {

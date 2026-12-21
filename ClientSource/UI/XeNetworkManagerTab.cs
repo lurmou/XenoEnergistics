@@ -52,32 +52,24 @@ namespace XenoEnergistics.UI
             }
         }
 
-        private readonly struct ChipControl
+        private sealed class ChipControl
         {
-            public readonly string Tag;
+            public readonly XeRuleIconHelper.CategoryIconDef Def;
+            public readonly GUIFrame Frame;
             public readonly GUIButton Button;
+            public readonly GUIImage Icon;
 
-            public ChipControl(string tag, GUIButton button)
+            public ChipControl(XeRuleIconHelper.CategoryIconDef def, GUIFrame frame, GUIButton button, GUIImage icon)
             {
-                Tag = tag;
+                Def = def;
+                Frame = frame;
                 Button = button;
+                Icon = icon;
             }
         }
 
-        private static readonly (string Tag, string Key, string Fallback)[] QuickCategoryDefs =
-        {
-            ("medical", "xe.cat.medical", "Medical"),
-            ("ammobox", "xe.cat.ammobox", "Ammo"),
-            ("fuel", "xe.cat.fuel", "Fuel"),
-            ("material", "xe.cat.material", "Material"),
-            ("diving", "xe.cat.diving", "Diving"),
-            ("weapon", "xe.cat.weapon", "Weapon"),
-            ("tool", "xe.cat.tool", "Tool"),
-            ("electrical", "xe.cat.electrical", "Electrical")
-        };
-
-        private static readonly Color ChipAllowColor = new(120, 235, 155);
-        private static readonly Color ChipDenyColor = new(245, 175, 85);
+        private static readonly Color ChipAllowColor = XeRuleIconHelper.AllowColor;
+        private static readonly Color ChipDenyColor = XeRuleIconHelper.DenyColor;
         private static readonly Color HeaderAccentColor = new(135, 220, 235);
         private static readonly Color DimHintColor = new(150, 175, 185);
         private static readonly Color UnlinkTextColor = new(255, 145, 130);
@@ -136,8 +128,13 @@ namespace XenoEnergistics.UI
         private string leftRoomFilter = string.Empty;
         private bool roomPopoverJustOpened;
         private bool suppressControlEvents;
-        private bool tagClickAddsToDeny;
+        private bool rawExprExpanded;
+        private bool tagSwapJustOpened;
         private bool radarExpanded;
+        private string lastDriveChipSig = string.Empty;
+        private string lastBusChipSig = string.Empty;
+        private string lastBusContextChipSig = string.Empty;
+        private string lastBusKeepChipSig = string.Empty;
 
         private XeDriveConfig workingDrive = new();
         private XeDriveConfig committedDrive = new();
@@ -162,6 +159,11 @@ namespace XenoEnergistics.UI
         // Side room-picker popover (anchored beside left Room Filter button)
         private GUIFrame? roomPickerPopover;
         private XeSubmarineMinimapWidget? roomPickerMap;
+
+        // Floating tag-swap popover (RMB on exact-item chip)
+        private GUIFrame? tabRootFrame;
+        private GUIFrame? tagSwapPopover;
+        private GUIListBox? tagSwapList;
 
         // Right header widgets
         private GUIImage? selectedIconImage;
@@ -193,10 +195,13 @@ namespace XenoEnergistics.UI
         private GUITextBlock? drivePriorityLabel;
         private GUIButton? driveRwBtn;
         private GUIButton? driveRoBtn;
-        private GUIButton? driveTagTargetBtn;
+        private GUIButton? driveRawToggleBtn;
+        private GUILayoutGroup? driveRawExprRow;
         private GUITextBox? driveAllowBox;
         private GUITextBox? driveDenyBox;
         private GUIFrame? driveGhostZone;
+        private GUIListBox? driveChipStrip;
+        private GUITextBlock? driveDropHintLabel;
 
         // Bus editor group
         private GUILayoutGroup? busConfigGroup;
@@ -208,14 +213,27 @@ namespace XenoEnergistics.UI
         private GUIButton? busRoBtn;
         private GUIButton? busWoBtn;
         private GUITickBox? busEvictEmptyTick;
-        private GUIButton? busTagTargetBtn;
+        private GUITickBox? busAutoReclaimTick;
+        private GUITickBox? busReclaimUnlistedTick;
+        private GUIButton? busRawToggleBtn;
+        private GUILayoutGroup? busRawExprRow;
         private GUITextBox? busAllowBox;
         private GUITextBox? busDenyBox;
+        private GUIFrame? busContextHost;
         private GUILayoutGroup? busPickupRow;
+        private GUIListBox? busContextChipStrip;
+        private GUITextBlock? busQuotaHintLabel;
         private GUITextBox? busStockQuotaBox;
         private GUITickBox? busAutoCraftTick;
+        private GUITickBox? busCellsOnlyTick;
         private GUILayoutGroup? busNonPickupHintRow;
+        private GUIListBox? busKeepChipStrip;
+        private GUITextBlock? busKeepHintLabel;
+        private GUITextBox? busKeepListBox;
+        private GUITickBox? busInvertKeepTick;
         private GUIFrame? busGhostZone;
+        private GUIListBox? busChipStrip;
+        private GUITextBlock? busDropHintLabel;
 
         // Bridge editor group
         private GUILayoutGroup? bridgeConfigGroup;
@@ -240,6 +258,11 @@ namespace XenoEnergistics.UI
             lastLeftStructureSignature = string.Empty;
             lastDetailsSignature = string.Empty;
             lastDetailsStructureSignature = string.Empty;
+            lastDriveChipSig = string.Empty;
+            lastBusChipSig = string.Empty;
+            lastBusContextChipSig = string.Empty;
+            lastBusKeepChipSig = string.Empty;
+            tabRootFrame = root;
 
             var mainRow = new GUILayoutGroup(new RectTransform(Vector2.One, root.RectTransform), isHorizontal: true, Anchor.TopLeft)
             {
@@ -250,6 +273,7 @@ namespace XenoEnergistics.UI
             BuildLeftPanel(mainRow);
             BuildRightPanel(mainRow);
             BuildRoomPickerPopover(root);
+            BuildTagSwapPopover(root);
             SyncEditorVisibility();
         }
 
@@ -916,38 +940,39 @@ namespace XenoEnergistics.UI
                 CommitDriveConfig();
             });
 
-            // Row 2: Quick category chips + Allow/Deny mode switch + Clear
-            driveTagTargetBtn = BuildCategoryChipsRow(driveConfigGroup, 0.22f, driveChips, isBus: false);
+            // Row 2: 3-state native icon category bar + pencil raw-expr toggle + clear
+            driveRawToggleBtn = BuildCategoryChipsRow(driveConfigGroup, 0.24f, driveChips, isBus: false);
 
-            // Row 3: Allow / Deny side-by-side + inline OK
-            var row3 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.22f), driveConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            // Row 3: Visual icon chip strip & exact-item drag-drop zone
+            driveGhostZone = BuildVisualFilterStrip(driveConfigGroup, 0.30f, out driveChipStrip, out driveDropHintLabel);
+
+            // Row 4: Collapsed raw boolean expression editors (toggled via pencil icon)
+            driveRawExprRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.20f), driveConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.008f
+                RelativeSpacing = 0.008f,
+                Visible = rawExprExpanded
             };
-            CreateRowLabel(row3, 0.115f, "xe.bus.allowtags", "Allow");
-            driveAllowBox = CreateAutoCommitTextBox(row3, 0.31f, "xe.bus.tagexpr.tip", text =>
+            CreateRowLabel(driveRawExprRow, 0.115f, "xe.bus.allowtags", "Allow");
+            driveAllowBox = CreateAutoCommitTextBox(driveRawExprRow, 0.31f, "xe.bus.tagexpr.tip", text =>
             {
                 if (suppressControlEvents) { return; }
                 workingDrive.AllowTags = text;
                 CommitDriveConfig();
             });
-            CreateRowLabel(row3, 0.115f, "xe.bus.denytags", "Deny");
-            driveDenyBox = CreateAutoCommitTextBox(row3, 0.31f, "xe.bus.tagexpr.tip", text =>
+            CreateRowLabel(driveRawExprRow, 0.115f, "xe.bus.denytags", "Deny");
+            driveDenyBox = CreateAutoCommitTextBox(driveRawExprRow, 0.31f, "xe.bus.tagexpr.tip", text =>
             {
                 if (suppressControlEvents) { return; }
                 workingDrive.DenyTags = text;
                 CommitDriveConfig();
             });
-            CreateCompactButton(row3, 0.105f, "xe.net.applyshort", "OK", () =>
+            CreateCompactButton(driveRawExprRow, 0.105f, "xe.net.applyshort", "OK", () =>
             {
                 if (driveAllowBox != null) { workingDrive.AllowTags = driveAllowBox.Text ?? string.Empty; }
                 if (driveDenyBox != null) { workingDrive.DenyTags = driveDenyBox.Text ?? string.Empty; }
                 CommitDriveConfig();
             });
-
-            // Row 4: Ghost drop zone for dragging any item to pick its tag
-            driveGhostZone = BuildGhostDropZone(driveConfigGroup, 0.22f);
         }
 
         private void BuildBusEditor(GUIFrame parent)
@@ -979,22 +1004,23 @@ namespace XenoEnergistics.UI
             };
             CreateCompactButton(row1, 0.052f, "", "+", () => AdjustBusPriority(1));
 
-            // Row 2: Access mode + Evict 0% empty checkbox
+            // Row 2: Access mode + Evict 0% empty + Auto-reclaim toggles
             var row2 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.15f), busConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.01f
+                RelativeSpacing = 0.008f
             };
-            CreateRowLabel(row2, 0.085f, "xe.bus.access", "Access");
-            busRwBtn = CreateCompactButton(row2, 0.16f, "xe.bus.access.rw", "Read/Write", () => SetBusAccess(XeAccessMode.ReadWrite));
-            busRoBtn = CreateCompactButton(row2, 0.16f, "xe.bus.access.ro", "Read-Only", () => SetBusAccess(XeAccessMode.ReadOnly));
-            busWoBtn = CreateCompactButton(row2, 0.16f, "xe.bus.access.wo", "Write-Only", () => SetBusAccess(XeAccessMode.WriteOnly));
+            CreateRowLabel(row2, 0.075f, "xe.bus.access", "Access");
+            busRwBtn = CreateCompactButton(row2, 0.13f, "xe.bus.access.rw", "Read/Write", () => SetBusAccess(XeAccessMode.ReadWrite));
+            busRoBtn = CreateCompactButton(row2, 0.13f, "xe.bus.access.ro", "Read-Only", () => SetBusAccess(XeAccessMode.ReadOnly));
+            busWoBtn = CreateCompactButton(row2, 0.13f, "xe.bus.access.wo", "Write-Only", () => SetBusAccess(XeAccessMode.WriteOnly));
 
             busEvictEmptyTick = new GUITickBox(
-                new RectTransform(new Vector2(0.38f, 1f), row2.RectTransform),
-                TextManager.Get("xe.bus.evictempty").Fallback("Evict 0% Empty"),
+                new RectTransform(new Vector2(0.17f, 1f), row2.RectTransform),
+                TextManager.Get("xe.bus.evictempty.short").Fallback("0% Swap"),
                 GUIStyle.SmallFont)
             {
+                ToolTip = TextManager.Get("xe.bus.evictempty").Fallback("Evict 0% Empty"),
                 OnSelected = tb =>
                 {
                     if (suppressControlEvents) { return true; }
@@ -1005,38 +1031,46 @@ namespace XenoEnergistics.UI
             };
             busEvictEmptyTick.TextBlock.AutoScaleHorizontal = true;
 
-            // Row 3: Quick category chips + Allow/Deny mode switch + Clear
-            busTagTargetBtn = BuildCategoryChipsRow(busConfigGroup, 0.15f, busChips, isBus: true);
-
-            // Row 4: Allow / Deny side-by-side + inline OK
-            var row4 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.15f), busConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            busAutoReclaimTick = new GUITickBox(
+                new RectTransform(new Vector2(0.17f, 1f), row2.RectTransform),
+                TextManager.Get("xe.bus.autoreclaim.short").Fallback("Reclaim Excess"),
+                GUIStyle.SmallFont)
             {
-                Stretch = true,
-                RelativeSpacing = 0.008f
+                ToolTip = TextManager.Get("xe.bus.autoreclaim.tip").Fallback("Automatically reclaim excess listed quota items back to the network"),
+                OnSelected = tb =>
+                {
+                    if (suppressControlEvents) { return true; }
+                    workingBus.AutoReclaimExcess = tb.Selected;
+                    CommitBusConfig();
+                    return true;
+                }
             };
-            CreateRowLabel(row4, 0.115f, "xe.bus.allowtags", "Allow");
-            busAllowBox = CreateAutoCommitTextBox(row4, 0.31f, "xe.bus.tagexpr.tip", text =>
-            {
-                if (suppressControlEvents) { return; }
-                workingBus.AllowTags = text;
-                CommitBusConfig();
-            });
-            CreateRowLabel(row4, 0.115f, "xe.bus.denytags", "Deny");
-            busDenyBox = CreateAutoCommitTextBox(row4, 0.31f, "xe.bus.tagexpr.tip", text =>
-            {
-                if (suppressControlEvents) { return; }
-                workingBus.DenyTags = text;
-                CommitBusConfig();
-            });
-            CreateCompactButton(row4, 0.105f, "xe.net.applyshort", "OK", () =>
-            {
-                if (busAllowBox != null) { workingBus.AllowTags = busAllowBox.Text ?? string.Empty; }
-                if (busDenyBox != null) { workingBus.DenyTags = busDenyBox.Text ?? string.Empty; }
-                CommitBusConfig();
-            });
+            busAutoReclaimTick.TextBlock.AutoScaleHorizontal = true;
 
-            // Row 5: Plain host so PickupOut controls & tip never compete in Stretch
-            var busContextHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.15f), busConfigGroup.RectTransform), null)
+            busReclaimUnlistedTick = new GUITickBox(
+                new RectTransform(new Vector2(0.16f, 1f), row2.RectTransform),
+                TextManager.Get("xe.bus.reclaimunlisted.short").Fallback("Clear Junk"),
+                GUIStyle.SmallFont)
+            {
+                ToolTip = TextManager.Get("xe.bus.reclaimunlisted.tip").Fallback("Also reclaim items not in the quota list (off by default)"),
+                OnSelected = tb =>
+                {
+                    if (suppressControlEvents) { return true; }
+                    workingBus.ReclaimUnlisted = tb.Selected;
+                    CommitBusConfig();
+                    return true;
+                }
+            };
+            busReclaimUnlistedTick.TextBlock.AutoScaleHorizontal = true;
+
+            // Row 3: 3-state native icon category bar + pencil raw-expr toggle + clear
+            busRawToggleBtn = BuildCategoryChipsRow(busConfigGroup, 0.16f, busChips, isBus: true);
+
+            // Row 4: Visual filter icon chip strip + exact-item drag-drop zone
+            busGhostZone = BuildVisualFilterStrip(busConfigGroup, 0.19f, out busChipStrip, out busDropHintLabel);
+
+            // Row 5: Plain host for Quota / Keep icon chip strips + balance button
+            busContextHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.19f), busConfigGroup.RectTransform), null)
             {
                 CanBeFocused = false
             };
@@ -1047,23 +1081,57 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.008f,
                 Visible = false
             };
-            CreateRowLabel(busPickupRow, 0.08f, "xe.bus.stockquota", "Quota");
-            busStockQuotaBox = CreateAutoCommitTextBox(busPickupRow, 0.38f, "xe.bus.stockquota", text =>
+            var quotaDropHost = new GUIFrame(new RectTransform(new Vector2(0.45f, 0.96f), busPickupRow.RectTransform), "InnerFrameDark")
             {
-                if (suppressControlEvents) { return; }
-                workingBus.StockQuota = text;
-                CommitBusConfig();
-            });
-            CreateCompactButton(busPickupRow, 0.085f, "xe.net.applyshort", "OK", () =>
+                OutlineColor = new Color(75, 160, 185, 160),
+                CanBeFocused = false
+            };
+            busContextChipStrip = new GUIListBox(new RectTransform(new Vector2(0.98f, 0.92f), quotaDropHost.RectTransform, Anchor.Center), isHorizontal: true)
             {
-                if (busStockQuotaBox != null) { workingBus.StockQuota = busStockQuotaBox.Text ?? string.Empty; }
-                CommitBusConfig();
-            });
-            var copyQuotaBtn = CreateCompactButton(busPickupRow, 0.165f, "xe.bus.copyquota", "From Cab", CopyQuotaFromSelectedBus);
+                Spacing = 4
+            };
+            busQuotaHintLabel = new GUITextBlock(
+                new RectTransform(new Vector2(0.94f, 0.90f), quotaDropHost.RectTransform, Anchor.Center),
+                TextManager.Get("xe.bus.quota.drophint").Fallback("Drop item -> Quota (+1/-1)"),
+                DimHintColor,
+                GUIStyle.SmallFont,
+                Alignment.Center)
+            {
+                AutoScaleHorizontal = true,
+                CanBeFocused = false
+            };
+
+            var copyQuotaBtn = CreateCompactButton(busPickupRow, 0.11f, "xe.bus.copyquota", "From Cab", CopyQuotaFromSelectedBus);
             copyQuotaBtn.ToolTip = TextManager.Get("xe.bus.copyquota.tip");
 
+            var balanceQuotaBtn = CreateIconActionButton(busPickupRow, 0.065f, XeRuleIconHelper.GetBalanceIconSprite(),
+                TextManager.Get("xe.bus.rebalance.tip").Fallback("Rebalance cabinet now").Value, () =>
+                {
+                    if (selectedKind == SourceKind.Bus && selectedEntityId != 0)
+                    {
+                        XeCommandBus.RequestRebalanceBus(selectedEntityId, Character.Controlled, terminalId);
+                    }
+                });
+            _ = balanceQuotaBtn;
+
+            busCellsOnlyTick = new GUITickBox(
+                new RectTransform(new Vector2(0.17f, 1f), busPickupRow.RectTransform),
+                TextManager.Get("xe.bus.cellsonly.short").Fallback("Cells Only"),
+                GUIStyle.SmallFont)
+            {
+                ToolTip = TextManager.Get("xe.bus.cellsonly.tip").Fallback("Restock only from ME virtual storage cells without pulling from other physical cabinets"),
+                OnSelected = tb =>
+                {
+                    if (suppressControlEvents) { return true; }
+                    workingBus.RestockFromCellsOnly = tb.Selected;
+                    CommitBusConfig();
+                    return true;
+                }
+            };
+            busCellsOnlyTick.TextBlock.AutoScaleHorizontal = true;
+
             busAutoCraftTick = new GUITickBox(
-                new RectTransform(new Vector2(0.25f, 1f), busPickupRow.RectTransform),
+                new RectTransform(new Vector2(0.17f, 1f), busPickupRow.RectTransform),
                 TextManager.Get("xe.bus.autocraftmissing.label").Fallback("Auto-Craft"),
                 GUIStyle.SmallFont)
             {
@@ -1081,21 +1149,98 @@ namespace XenoEnergistics.UI
             busNonPickupHintRow = new GUILayoutGroup(new RectTransform(Vector2.One, busContextHost.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
+                RelativeSpacing = 0.008f,
                 Visible = true
             };
-            new GUITextBlock(
-                new RectTransform(Vector2.One, busNonPickupHintRow.RectTransform),
-                TextManager.Get("xe.net.pickuphint").Fallback("Tip: Switch role to Pickup Out to configure supply quotas and auto-crafting"),
+            var keepDropHost = new GUIFrame(new RectTransform(new Vector2(0.68f, 0.96f), busNonPickupHintRow.RectTransform), "InnerFrameDark")
+            {
+                OutlineColor = new Color(185, 155, 80, 160),
+                CanBeFocused = false
+            };
+            busKeepChipStrip = new GUIListBox(new RectTransform(new Vector2(0.98f, 0.92f), keepDropHost.RectTransform, Anchor.Center), isHorizontal: true)
+            {
+                Spacing = 4
+            };
+            busKeepHintLabel = new GUITextBlock(
+                new RectTransform(new Vector2(0.94f, 0.90f), keepDropHost.RectTransform, Anchor.Center),
+                TextManager.Get("xe.bus.keep.drophint").Fallback("Drop item -> Keep (+1/-1)"),
                 DimHintColor,
                 GUIStyle.SmallFont,
-                Alignment.CenterLeft)
+                Alignment.Center)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
 
-            // Row 6: Ghost drop zone
-            busGhostZone = BuildGhostDropZone(busConfigGroup, 0.15f);
+            var balanceKeepBtn = CreateIconActionButton(busNonPickupHintRow, 0.07f, XeRuleIconHelper.GetBalanceIconSprite(),
+                TextManager.Get("xe.bus.rebalance.tip").Fallback("Rebalance cabinet now").Value, () =>
+                {
+                    if (selectedKind == SourceKind.Bus && selectedEntityId != 0)
+                    {
+                        XeCommandBus.RequestRebalanceBus(selectedEntityId, Character.Controlled, terminalId);
+                    }
+                });
+            _ = balanceKeepBtn;
+
+            busInvertKeepTick = new GUITickBox(
+                new RectTransform(new Vector2(0.22f, 1f), busNonPickupHintRow.RectTransform),
+                TextManager.Get("xe.bus.invertkeep").Fallback("Invert"),
+                GUIStyle.SmallFont)
+            {
+                ToolTip = TextManager.Get("xe.bus.invertkeep.tip"),
+                OnSelected = tb =>
+                {
+                    if (suppressControlEvents) { return true; }
+                    workingBus.InvertKeepList = tb.Selected;
+                    CommitBusConfig();
+                    return true;
+                }
+            };
+            busInvertKeepTick.TextBlock.AutoScaleHorizontal = true;
+
+            // Row 6: Collapsed raw expression boxes (toggled via pencil icon)
+            busRawExprRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.14f), busConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.005f,
+                Visible = rawExprExpanded
+            };
+            busAllowBox = CreateAutoCommitTextBox(busRawExprRow, 0.22f, "xe.bus.allowtags", text =>
+            {
+                if (suppressControlEvents) { return; }
+                workingBus.AllowTags = text;
+                CommitBusConfig();
+            });
+            busAllowBox.ToolTip = TextManager.Get("xe.bus.allowtags").Fallback("Allow") + " — " + TextManager.Get("xe.bus.tagexpr.tip").Fallback("");
+            busDenyBox = CreateAutoCommitTextBox(busRawExprRow, 0.22f, "xe.bus.denytags", text =>
+            {
+                if (suppressControlEvents) { return; }
+                workingBus.DenyTags = text;
+                CommitBusConfig();
+            });
+            busDenyBox.ToolTip = TextManager.Get("xe.bus.denytags").Fallback("Deny") + " — " + TextManager.Get("xe.bus.tagexpr.tip").Fallback("");
+            busStockQuotaBox = CreateAutoCommitTextBox(busRawExprRow, 0.22f, "xe.bus.stockquota", text =>
+            {
+                if (suppressControlEvents) { return; }
+                workingBus.StockQuota = text;
+                CommitBusConfig();
+            });
+            busStockQuotaBox.ToolTip = TextManager.Get("xe.bus.stockquota").Fallback("Quota");
+            busKeepListBox = CreateAutoCommitTextBox(busRawExprRow, 0.22f, "xe.bus.keeplist", text =>
+            {
+                if (suppressControlEvents) { return; }
+                workingBus.KeepList = text;
+                CommitBusConfig();
+            });
+            busKeepListBox.ToolTip = TextManager.Get("xe.bus.keeplist.tip");
+            CreateCompactButton(busRawExprRow, 0.085f, "xe.net.applyshort", "OK", () =>
+            {
+                if (busAllowBox != null) { workingBus.AllowTags = busAllowBox.Text ?? string.Empty; }
+                if (busDenyBox != null) { workingBus.DenyTags = busDenyBox.Text ?? string.Empty; }
+                if (busStockQuotaBox != null) { workingBus.StockQuota = busStockQuotaBox.Text ?? string.Empty; }
+                if (busKeepListBox != null) { workingBus.KeepList = busKeepListBox.Text ?? string.Empty; }
+                CommitBusConfig();
+            });
         }
 
         private void BuildBridgeEditor(GUIFrame parent)
@@ -1126,38 +1271,55 @@ namespace XenoEnergistics.UI
 
         private GUIButton BuildCategoryChipsRow(GUILayoutGroup parent, float heightRatio, List<ChipControl> chipList, bool isBus)
         {
+            chipList.Clear();
             var row = new GUILayoutGroup(new RectTransform(new Vector2(1f, heightRatio), parent.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.005f
+                RelativeSpacing = 0.008f
             };
 
-            var modeBtn = new GUIButton(
-                new RectTransform(new Vector2(0.165f, 0.88f), row.RectTransform),
-                TextManager.Get("xe.net.tags.modeallow").Fallback("Click->Allow"),
-                Alignment.Center,
-                "GUIButtonSmallFreeScale")
+            var defs = XeRuleIconHelper.QuickCategories;
+            float iconSlotW = 0.78f / defs.Length;
+            for (int i = 0; i < defs.Length; i++)
             {
-                TextColor = ChipAllowColor,
-                OnClicked = (_, _) =>
-                {
-                    tagClickAddsToDeny = !tagClickAddsToDeny;
-                    UpdateTagTargetButtonVisuals();
-                    return true;
-                }
-            };
-            modeBtn.TextBlock.AutoScaleHorizontal = true;
-
-            float chipW = 0.704f / QuickCategoryDefs.Length;
-            for (int i = 0; i < QuickCategoryDefs.Length; i++)
-            {
-                var def = QuickCategoryDefs[i];
+                var def = defs[i];
                 string tagVal = def.Tag;
-                var chipBtn = CreateCompactButton(row, chipW, def.Key, def.Fallback, () => ToggleQuickCategoryTag(tagVal, isBus));
-                chipList.Add(new ChipControl(tagVal, chipBtn));
+
+                var frame = new GUIFrame(new RectTransform(new Vector2(iconSlotW, 0.94f), row.RectTransform), "InnerFrameDark")
+                {
+                    OutlineColor = Color.Transparent
+                };
+                var sprite = XeRuleIconHelper.ResolveCategorySprite(def, out Color tint);
+                var icon = new GUIImage(new RectTransform(new Vector2(0.80f, 0.80f), frame.RectTransform, Anchor.Center), sprite, scaleToFit: true)
+                {
+                    Color = tint,
+                    CanBeFocused = false
+                };
+                var btn = new GUIButton(new RectTransform(Vector2.One, frame.RectTransform), string.Empty, style: null)
+                {
+                    ToolTip = XeRuleIconHelper.FormatCategoryTooltip(def, 0),
+                    OnClicked = (_, _) =>
+                    {
+                        ToggleQuickCategoryTag(tagVal, isBus);
+                        return true;
+                    }
+                };
+                chipList.Add(new ChipControl(def, frame, btn, icon));
             }
 
-            var clearBtn = CreateCompactButton(row, 0.085f, "xe.net.tags.clear", "Clear", () =>
+            var pencilBtn = CreateIconActionButton(row, 0.095f, XeRuleIconHelper.GetEditPencilSprite(),
+                TextManager.Get("xe.ui.rawexpr.toggle.tip").Fallback("Toggle raw text expressions").Value,
+                () =>
+                {
+                    rawExprExpanded = !rawExprExpanded;
+                    if (driveRawExprRow != null) { driveRawExprRow.Visible = rawExprExpanded; }
+                    if (busRawExprRow != null) { busRawExprRow.Visible = rawExprExpanded; }
+                    if (driveRawToggleBtn != null) { driveRawToggleBtn.Selected = rawExprExpanded; }
+                    if (busRawToggleBtn != null) { busRawToggleBtn.Selected = rawExprExpanded; }
+                });
+            pencilBtn.Selected = rawExprExpanded;
+
+            var clearBtn = CreateCompactButton(row, 0.095f, "", "×", () =>
             {
                 if (isBus)
                 {
@@ -1174,19 +1336,48 @@ namespace XenoEnergistics.UI
             });
             clearBtn.ToolTip = TextManager.Get("xe.net.tags.clear.tip");
 
-            return modeBtn;
+            return pencilBtn;
         }
 
-        private GUIFrame BuildGhostDropZone(GUILayoutGroup parent, float heightRatio)
+        private static GUIButton CreateIconActionButton(GUILayoutGroup parent, float widthRatio, Sprite? sprite, string tooltip, Action onClick)
+        {
+            var btn = new GUIButton(new RectTransform(new Vector2(widthRatio, 0.94f), parent.RectTransform), string.Empty, Alignment.Center, "GUIButtonSmallFreeScale")
+            {
+                ToolTip = tooltip,
+                OnClicked = (_, _) =>
+                {
+                    onClick();
+                    return true;
+                }
+            };
+            if (sprite != null)
+            {
+                new GUIImage(new RectTransform(new Vector2(0.76f, 0.76f), btn.RectTransform, Anchor.Center), sprite, scaleToFit: true)
+                {
+                    CanBeFocused = false
+                };
+            }
+            else
+            {
+                btn.Text = "≡";
+            }
+            return btn;
+        }
+
+        private static GUIFrame BuildVisualFilterStrip(GUILayoutGroup parent, float heightRatio, out GUIListBox chipStrip, out GUITextBlock hintLabel)
         {
             var frame = new GUIFrame(new RectTransform(new Vector2(1f, heightRatio), parent.RectTransform), "InnerFrameDark")
             {
                 OutlineColor = new Color(70, 130, 145, 160),
                 CanBeFocused = false
             };
-            new GUITextBlock(
+            chipStrip = new GUIListBox(new RectTransform(new Vector2(0.98f, 0.92f), frame.RectTransform, Anchor.Center), isHorizontal: true)
+            {
+                Spacing = 4
+            };
+            hintLabel = new GUITextBlock(
                 new RectTransform(new Vector2(0.96f, 0.88f), frame.RectTransform, Anchor.Center),
-                TextManager.Get("xe.bus.ghosttags.hint").Fallback("Drop Item -> Pick Tag"),
+                TextManager.Get("xe.bus.ghostexact.hint").Fallback("Drop item -> Exact match (LMB Allow/Deny, RMB Tag)"),
                 DimHintColor,
                 GUIStyle.SmallFont,
                 Alignment.Center)
@@ -1197,9 +1388,81 @@ namespace XenoEnergistics.UI
             return frame;
         }
 
+        private void BuildTagSwapPopover(GUIFrame root)
+        {
+            tagSwapPopover = new GUIFrame(new RectTransform(new Point(GUI.IntScale(190f), GUI.IntScale(180f)), root.RectTransform), "GUIFrame")
+            {
+                IgnoreLayoutGroups = true,
+                Visible = false,
+                CanBeFocused = true
+            };
+            tagSwapList = new GUIListBox(new RectTransform(new Vector2(0.92f, 0.90f), tagSwapPopover.RectTransform, Anchor.Center))
+            {
+                Spacing = 3
+            };
+        }
+
+        private void OpenTagSwapPopover(string exactItemId, bool isBus, bool isDeny, Vector2 anchorPos)
+        {
+            if (tagSwapPopover == null || tagSwapList == null || tabRootFrame == null) { return; }
+            if (!ItemPrefab.Prefabs.TryGet(exactItemId.ToIdentifier(), out var prefab) || prefab == null) { return; }
+
+            var tags = XeRuleIconHelper.CollectUsefulTags(prefab);
+            if (tags.Count == 0)
+            {
+                RemoveFilterToken(exactItemId, isBus, isDeny);
+                return;
+            }
+
+            tagSwapList.ClearChildren();
+            int rowH = GUI.IntScale(26f);
+            for (int i = 0; i < tags.Count; i++)
+            {
+                string pickedTag = tags[i];
+                var btn = new GUIButton(new RectTransform(new Point(tagSwapList.Content.Rect.Width - 6, rowH), tagSwapList.Content.RectTransform),
+                    XeRuleIconHelper.ResolveTokenDisplayName(pickedTag) + (string.Equals(XeRuleIconHelper.ResolveTokenDisplayName(pickedTag), pickedTag, StringComparison.OrdinalIgnoreCase) ? "" : $" ({pickedTag})"),
+                    Alignment.CenterLeft,
+                    "GUIButtonSmallFreeScale")
+                {
+                    OnClicked = (_, _) =>
+                    {
+                        ReplaceFilterToken(exactItemId, pickedTag, isBus, isDeny);
+                        tagSwapPopover.Visible = false;
+                        return true;
+                    }
+                };
+                btn.TextBlock.AutoScaleHorizontal = true;
+            }
+
+            var delBtn = new GUIButton(new RectTransform(new Point(tagSwapList.Content.Rect.Width - 6, rowH), tagSwapList.Content.RectTransform),
+                TextManager.Get("xe.ui.chip.remove").Fallback("Remove"),
+                Alignment.CenterLeft,
+                "GUIButtonSmallFreeScale")
+            {
+                TextColor = UnlinkTextColor,
+                OnClicked = (_, _) =>
+                {
+                    RemoveFilterToken(exactItemId, isBus, isDeny);
+                    tagSwapPopover.Visible = false;
+                    return true;
+                }
+            };
+            _ = delBtn;
+
+            int height = Math.Min(GUI.IntScale(220f), Math.Max(GUI.IntScale(64f), (tags.Count + 1) * (rowH + 3) + GUI.IntScale(18f)));
+            tagSwapPopover.RectTransform.NonScaledSize = new Point(GUI.IntScale(210f), height);
+            int relX = Math.Clamp((int)anchorPos.X - tabRootFrame.Rect.X, 4, Math.Max(4, tabRootFrame.Rect.Width - GUI.IntScale(216f)));
+            int relY = Math.Clamp((int)anchorPos.Y - tabRootFrame.Rect.Y - height - 6, 4, Math.Max(4, tabRootFrame.Rect.Height - height - 4));
+            tagSwapPopover.RectTransform.AbsoluteOffset = new Point(relX, relY);
+            tagSwapPopover.Visible = true;
+            tagSwapJustOpened = true;
+            XeUiChromeHelper.FlushLayout(tagSwapPopover, commitVisible: true);
+        }
+
         public void OnTabActivated()
         {
             CloseRoomPickerPopover();
+            if (tagSwapPopover != null) { tagSwapPopover.Visible = false; }
             if (!directoryRequested)
             {
                 RequestDirectory();
@@ -1261,15 +1524,35 @@ namespace XenoEnergistics.UI
                 }
             }
 
+            if (tagSwapPopover != null && tagSwapPopover.Visible)
+            {
+                if (tagSwapJustOpened)
+                {
+                    tagSwapJustOpened = false;
+                }
+                else if (PlayerInput.PrimaryMouseButtonClicked() && !tagSwapPopover.Rect.Contains(PlayerInput.MousePosition))
+                {
+                    tagSwapPopover.Visible = false;
+                }
+            }
+
             if (XeDragDropBridge.IsDraggingValidItem && configDrawerExpanded && configEditorHost != null && configEditorHost.Visible)
             {
+                Vector2 mouse = PlayerInput.MousePosition;
                 if (selectedKind == SourceKind.Drive && driveGhostZone != null && driveGhostZone.Visible && driveGhostZone.Rect.Width > 0)
                 {
                     XeDragDropBridge.SetActiveGhostDropZone(driveGhostZone.Rect, OnItemDroppedToTagPicker);
                 }
-                else if (selectedKind == SourceKind.Bus && busGhostZone != null && busGhostZone.Visible && busGhostZone.Rect.Width > 0)
+                else if (selectedKind == SourceKind.Bus)
                 {
-                    XeDragDropBridge.SetActiveGhostDropZone(busGhostZone.Rect, OnItemDroppedToTagPicker);
+                    if (busContextHost != null && busContextHost.Visible && busContextHost.Rect.Width > 0 && busContextHost.Rect.Contains(mouse))
+                    {
+                        XeDragDropBridge.SetActiveGhostDropZone(busContextHost.Rect, OnItemDroppedToContextStrip);
+                    }
+                    else if (busGhostZone != null && busGhostZone.Visible && busGhostZone.Rect.Width > 0)
+                    {
+                        XeDragDropBridge.SetActiveGhostDropZone(busGhostZone.Rect, OnItemDroppedToTagPicker);
+                    }
                 }
             }
 
@@ -1426,13 +1709,16 @@ namespace XenoEnergistics.UI
                 string allow = busAllowBox?.Text ?? workingBus.AllowTags;
                 string deny = busDenyBox?.Text ?? workingBus.DenyTags;
                 string quota = busStockQuotaBox?.Text ?? workingBus.StockQuota;
+                string keep = busKeepListBox?.Text ?? workingBus.KeepList;
                 if (!string.Equals(allow, committedBus.AllowTags, StringComparison.Ordinal) ||
                     !string.Equals(deny, committedBus.DenyTags, StringComparison.Ordinal) ||
-                    !string.Equals(quota, committedBus.StockQuota, StringComparison.Ordinal))
+                    !string.Equals(quota, committedBus.StockQuota, StringComparison.Ordinal) ||
+                    !string.Equals(keep, committedBus.KeepList, StringComparison.Ordinal))
                 {
                     workingBus.AllowTags = allow;
                     workingBus.DenyTags = deny;
                     workingBus.StockQuota = quota;
+                    workingBus.KeepList = keep;
                     CommitBusConfig();
                 }
             }
@@ -1465,12 +1751,12 @@ namespace XenoEnergistics.UI
             {
                 var b = buses[i];
                 GetBusSlotSummary(b, out int usedSlots, out int totalSlots);
-                bool hasFilter = !string.IsNullOrWhiteSpace(b.AllowTags) || !string.IsNullOrWhiteSpace(b.DenyTags);
-                structSb.Append('B').Append(b.BusId).Append(':').Append(b.Priority).Append(':').Append((int)b.Role)
-                        .Append(':').Append((int)b.AccessMode).Append(':').Append(hasFilter ? '1' : '0')
+                bool hasFilter = !string.IsNullOrWhiteSpace(b.Rule.AllowTags) || !string.IsNullOrWhiteSpace(b.Rule.DenyTags);
+                structSb.Append('B').Append(b.BusId).Append(':').Append(b.Rule.Priority).Append(':').Append((int)b.Rule.Role)
+                        .Append(':').Append((int)b.Rule.AccessMode).Append(':').Append(hasFilter ? '1' : '0')
                         .Append(':').Append(totalSlots > 0 ? '1' : '0').Append(';');
-                sb.Append('B').Append(b.BusId).Append(':').Append(b.Priority).Append(':').Append((int)b.Role)
-                  .Append(':').Append((int)b.AccessMode).Append(':').Append(hasFilter ? '1' : '0')
+                sb.Append('B').Append(b.BusId).Append(':').Append(b.Rule.Priority).Append(':').Append((int)b.Rule.Role)
+                  .Append(':').Append((int)b.Rule.AccessMode).Append(':').Append(hasFilter ? '1' : '0')
                   .Append(':').Append(usedSlots).Append('/').Append(totalSlots).Append(';');
             }
 
@@ -1526,7 +1812,7 @@ namespace XenoEnergistics.UI
                             refs,
                             usedSlots,
                             totalSlots,
-                            BuildNodeTooltip(GetBusDisplayName(b), GetRoomName(b.BusId), FormatAccessBadge(b.AccessMode), FormatBusRoleBadge(b), b.Priority, b.AllowTags, b.DenyTags, usedSlots, totalSlots));
+                            BuildNodeTooltip(GetBusDisplayName(b), GetRoomName(b.BusId), FormatAccessBadge(b.Rule.AccessMode), FormatBusRoleBadge(b), b.Rule.Priority, b.Rule.AllowTags, b.Rule.DenyTags, usedSlots, totalSlots));
                     }
                 }
                 SyncLeftListSelectionHighlight();
@@ -1642,7 +1928,7 @@ namespace XenoEnergistics.UI
                     for (int i = 0; i < buses.Length; i++)
                     {
                         var b = buses[i];
-                        if (MatchesLeftQuery(GetBusDisplayName(b), GetRoomName(b.BusId), b.AllowTags, b.DenyTags))
+                        if (MatchesLeftQuery(GetBusDisplayName(b), GetRoomName(b.BusId), b.Rule.AllowTags, b.Rule.DenyTags))
                         {
                             matchedBuses.Add(b);
                         }
@@ -1663,32 +1949,32 @@ namespace XenoEnergistics.UI
                             var b = matchedBuses[i];
                             string cabName = GetBusDisplayName(b);
                             string room = GetRoomName(b.BusId);
-                            bool hasFilter = !string.IsNullOrWhiteSpace(b.AllowTags) || !string.IsNullOrWhiteSpace(b.DenyTags);
-                            bool isReadOnly = b.AccessMode == XeAccessMode.ReadOnly;
-                            bool isWriteOnly = b.AccessMode == XeAccessMode.WriteOnly;
+                            bool hasFilter = !string.IsNullOrWhiteSpace(b.Rule.AllowTags) || !string.IsNullOrWhiteSpace(b.Rule.DenyTags);
+                            bool isReadOnly = b.Rule.AccessMode == XeAccessMode.ReadOnly;
+                            bool isWriteOnly = b.Rule.AccessMode == XeAccessMode.WriteOnly;
                             GetBusSlotSummary(b, out int usedSlots, out int totalSlots);
 
-                            string roleBadge = b.Role switch
+                            string roleBadge = b.Rule.Role switch
                             {
                                 XeBusRole.BufferIn => TextManager.Get("xe.net.badge.buffer").Fallback("Buffer").Value,
                                 XeBusRole.PickupOut => TextManager.Get("xe.net.badge.pickup").Fallback("Restock").Value,
                                 _ => isWriteOnly ? TextManager.Get("xe.net.badge.wo").Fallback("Write").Value : string.Empty
                             };
-                            Color roleBadgeColor = b.Role switch
+                            Color roleBadgeColor = b.Rule.Role switch
                             {
                                 XeBusRole.BufferIn => Color.LightGoldenrodYellow,
                                 XeBusRole.PickupOut => ChipAllowColor,
                                 _ => ChipDenyColor
                             };
-                            string priText = b.Priority != 0 ? FormatPriorityBadge(b.Priority) : string.Empty;
-                            Color nameColor = b.Role switch
+                            string priText = b.Rule.Priority != 0 ? FormatPriorityBadge(b.Rule.Priority) : string.Empty;
+                            Color nameColor = b.Rule.Role switch
                             {
                                 XeBusRole.BufferIn => Color.LightGoldenrodYellow,
                                 XeBusRole.PickupOut => Color.LightGreen,
                                 _ => hasFilter ? new Color(175, 230, 248) : GUIStyle.TextColorNormal
                             };
                             var prefab = ResolveBusVisualPrefab(b);
-                            string tip = BuildNodeTooltip(cabName, room, FormatAccessBadge(b.AccessMode), FormatBusRoleBadge(b), b.Priority, b.AllowTags, b.DenyTags, usedSlots, totalSlots);
+                            string tip = BuildNodeTooltip(cabName, room, FormatAccessBadge(b.Rule.AccessMode), FormatBusRoleBadge(b), b.Rule.Priority, b.Rule.AllowTags, b.Rule.DenyTags, usedSlots, totalSlots);
 
                             var card = AddLeftRichCard(
                                 listWidth,
@@ -1705,7 +1991,7 @@ namespace XenoEnergistics.UI
                                 roleBadge: roleBadge,
                                 roleBadgeColor: roleBadgeColor,
                                 priorityText: priText,
-                                priorityColor: b.Priority > 0 ? Color.LightGoldenrodYellow : DimHintColor,
+                                priorityColor: b.Rule.Priority > 0 ? Color.LightGoldenrodYellow : DimHintColor,
                                 tooltip: tip,
                                 sel: new SourceSelection(SourceKind.Bus, b.BusId),
                                 isSelected: selectedKind == SourceKind.Bus && selectedEntityId == b.BusId);
@@ -2339,17 +2625,7 @@ namespace XenoEnergistics.UI
             }
             else if (selectedKind == SourceKind.Bus && FindBusEntry(dir, selectedEntityId, out var bus))
             {
-                workingBus = new XeBusConfig
-                {
-                    Priority = bus.Priority,
-                    Role = bus.Role,
-                    AccessMode = bus.AccessMode,
-                    AllowTags = bus.AllowTags ?? string.Empty,
-                    DenyTags = bus.DenyTags ?? string.Empty,
-                    EvictEmptyItems = bus.EvictEmptyItems,
-                    AutoCraftMissing = bus.AutoCraftMissing,
-                    StockQuota = bus.StockQuota ?? string.Empty
-                };
+                workingBus = bus.Rule.ToConfig();
                 committedBus = workingBus.Clone();
 
                 SetSelectedHeaderIcon(ResolveBusVisualPrefab(bus));
@@ -2418,7 +2694,7 @@ namespace XenoEnergistics.UI
             }
             if (selectedKind == SourceKind.Bus && FindBusEntry(dir, selectedEntityId, out var bus))
             {
-                return $"B:{bus.BusId}:{bus.Priority}:{(int)bus.Role}:{(int)bus.AccessMode}:{bus.EvictEmptyItems}:{bus.AutoCraftMissing}:{bus.AllowTags ?? ""}|{bus.DenyTags ?? ""}|{bus.StockQuota ?? ""}";
+                return $"B:{bus.BusId}:{bus.Rule.ToSignature()}";
             }
             if (selectedKind == SourceKind.WirelessBridge && FindBridgeEntry(dir, selectedEntityId, out var bridge))
             {
@@ -2610,8 +2886,8 @@ namespace XenoEnergistics.UI
                     driveDenyBox.Text = workingDrive.DenyTags ?? string.Empty;
                 }
 
-                UpdateTagTargetButtonVisuals();
                 UpdateChipHighlights(driveChips, workingDrive.AllowTags, workingDrive.DenyTags);
+                RebuildFilterChipStrip(driveChipStrip, driveDropHintLabel, workingDrive.AllowTags, workingDrive.DenyTags, isBus: false, ref lastDriveChipSig);
                 if (configSummaryLabel != null)
                 {
                     configSummaryLabel.SetRichText(BuildDriveSummaryText(workingDrive));
@@ -2641,9 +2917,15 @@ namespace XenoEnergistics.UI
                 if (busRoBtn != null) { busRoBtn.Selected = workingBus.AccessMode == XeAccessMode.ReadOnly; }
                 if (busWoBtn != null) { busWoBtn.Selected = workingBus.AccessMode == XeAccessMode.WriteOnly; }
                 if (busEvictEmptyTick != null) { busEvictEmptyTick.Selected = workingBus.EvictEmptyItems; }
+                if (busAutoReclaimTick != null) { busAutoReclaimTick.Selected = workingBus.AutoReclaimExcess; }
+                if (busReclaimUnlistedTick != null) { busReclaimUnlistedTick.Selected = workingBus.ReclaimUnlisted; }
+                if (busCellsOnlyTick != null) { busCellsOnlyTick.Selected = workingBus.RestockFromCellsOnly; }
                 if (busAutoCraftTick != null) { busAutoCraftTick.Selected = workingBus.AutoCraftMissing; }
 
                 bool isPickup = workingBus.Role == XeBusRole.PickupOut;
+                if (busAutoReclaimTick != null) { busAutoReclaimTick.Enabled = isPickup; }
+                if (busReclaimUnlistedTick != null) { busReclaimUnlistedTick.Enabled = isPickup; }
+                if (busCellsOnlyTick != null) { busCellsOnlyTick.Enabled = isPickup; }
                 if (busPickupRow != null) { busPickupRow.Visible = isPickup; }
                 if (busNonPickupHintRow != null) { busNonPickupHintRow.Visible = !isPickup; }
 
@@ -2659,9 +2941,19 @@ namespace XenoEnergistics.UI
                 {
                     busStockQuotaBox.Text = workingBus.StockQuota ?? string.Empty;
                 }
+                if (busKeepListBox != null && !busKeepListBox.Selected)
+                {
+                    busKeepListBox.Text = workingBus.KeepList ?? string.Empty;
+                }
+                if (busInvertKeepTick != null)
+                {
+                    busInvertKeepTick.Selected = workingBus.InvertKeepList;
+                }
 
-                UpdateTagTargetButtonVisuals();
                 UpdateChipHighlights(busChips, workingBus.AllowTags, workingBus.DenyTags);
+                RebuildFilterChipStrip(busChipStrip, busDropHintLabel, workingBus.AllowTags, workingBus.DenyTags, isBus: true, ref lastBusChipSig);
+                RebuildQuotaChipStrip(busContextChipStrip, busQuotaHintLabel, workingBus.StockQuota, ref lastBusContextChipSig);
+                RebuildKeepChipStrip(busKeepChipStrip, busKeepHintLabel, workingBus.KeepList, ref lastBusKeepChipSig);
                 if (configSummaryLabel != null)
                 {
                     configSummaryLabel.SetRichText(BuildBusSummaryText(workingBus));
@@ -2673,25 +2965,6 @@ namespace XenoEnergistics.UI
             }
         }
 
-        private void UpdateTagTargetButtonVisuals()
-        {
-            string key = tagClickAddsToDeny ? "xe.net.tags.modedeny" : "xe.net.tags.modeallow";
-            string fallback = tagClickAddsToDeny ? "Click->Deny" : "Click->Allow";
-            string text = TextManager.Get(key).Fallback(fallback).Value;
-            Color color = tagClickAddsToDeny ? ChipDenyColor : ChipAllowColor;
-
-            if (driveTagTargetBtn != null)
-            {
-                driveTagTargetBtn.Text = text;
-                driveTagTargetBtn.TextColor = color;
-            }
-            if (busTagTargetBtn != null)
-            {
-                busTagTargetBtn.Text = text;
-                busTagTargetBtn.TextColor = color;
-            }
-        }
-
         private static void UpdateChipHighlights(List<ChipControl> chips, string? allowRaw, string? denyRaw)
         {
             var allowSet = new HashSet<string>(XeTagFilter.ParseTokens(allowRaw), StringComparer.OrdinalIgnoreCase);
@@ -2700,28 +2973,184 @@ namespace XenoEnergistics.UI
             for (int i = 0; i < chips.Count; i++)
             {
                 var chip = chips[i];
-                bool inAllow = allowSet.Contains(chip.Tag);
-                bool inDeny = denySet.Contains(chip.Tag);
+                bool inAllow = allowSet.Contains(chip.Def.Tag);
+                bool inDeny = denySet.Contains(chip.Def.Tag);
+                int state = inDeny ? 2 : (inAllow ? 1 : 0);
 
-                if (inAllow)
+                chip.Button.ToolTip = XeRuleIconHelper.FormatCategoryTooltip(chip.Def, state);
+                if (state == 1)
                 {
-                    chip.Button.Selected = true;
-                    chip.Button.TextColor = ChipAllowColor;
-                    chip.Button.OutlineColor = ChipAllowColor;
+                    chip.Frame.OutlineColor = ChipAllowColor;
+                    chip.Frame.Color = new Color(36, 82, 54, 210);
+                    chip.Icon.Color = Color.White;
                 }
-                else if (inDeny)
+                else if (state == 2)
                 {
-                    chip.Button.Selected = true;
-                    chip.Button.TextColor = ChipDenyColor;
-                    chip.Button.OutlineColor = ChipDenyColor;
+                    chip.Frame.OutlineColor = ChipDenyColor;
+                    chip.Frame.Color = new Color(88, 38, 32, 210);
+                    chip.Icon.Color = new Color(255, 190, 175);
                 }
                 else
                 {
-                    chip.Button.Selected = false;
-                    chip.Button.TextColor = GUIStyle.TextColorNormal;
-                    chip.Button.OutlineColor = Color.Transparent;
+                    chip.Frame.OutlineColor = new Color(80, 95, 100, 90);
+                    chip.Frame.Color = new Color(22, 28, 30, 160);
+                    chip.Icon.Color = XeRuleIconHelper.NeutralDim;
                 }
             }
+        }
+
+        private void RebuildFilterChipStrip(GUIListBox? strip, GUITextBlock? hintLabel, string? allowRaw, string? denyRaw, bool isBus, ref string lastSig)
+        {
+            if (strip == null) { return; }
+            string sig = $"{isBus}|{allowRaw ?? ""}|{denyRaw ?? ""}";
+            if (string.Equals(sig, lastSig, StringComparison.Ordinal)) { return; }
+            lastSig = sig;
+
+            strip.ClearChildren();
+            var allowTokens = XeTagFilter.ParseTokens(allowRaw);
+            var denyTokens = XeTagFilter.ParseTokens(denyRaw);
+            bool empty = allowTokens.Length == 0 && denyTokens.Length == 0;
+            if (hintLabel != null) { hintLabel.Visible = empty; }
+            if (empty) { return; }
+
+            int size = XeRuleChipStrip.ComputeChipSize(strip, minPx: 28, maxPx: 38, verticalInsetPx: 4);
+            for (int i = 0; i < allowTokens.Length; i++)
+            {
+                AddFilterChip(strip, size, allowTokens[i], isDeny: false, isBus);
+            }
+            for (int i = 0; i < denyTokens.Length; i++)
+            {
+                AddFilterChip(strip, size, denyTokens[i], isDeny: true, isBus);
+            }
+            XeUiChromeHelper.FlushListBox(strip, 0f);
+        }
+
+        private void AddFilterChip(GUIListBox strip, int size, string token, bool isDeny, bool isBus)
+        {
+            XeRuleChipStrip.AddFilterChip(
+                strip,
+                size,
+                token,
+                isDeny,
+                isDeny ? ChipDenyColor : ChipAllowColor,
+                onPrimaryClick: _ =>
+                {
+                    if (PlayerInput.IsShiftDown())
+                    {
+                        RemoveFilterToken(token, isBus, isDeny);
+                    }
+                    else
+                    {
+                        FlipFilterToken(token, isBus, isDeny);
+                    }
+                },
+                onSecondaryClick: isExactPrefab =>
+                {
+                    if (isExactPrefab)
+                    {
+                        OpenTagSwapPopover(token, isBus, isDeny, PlayerInput.MousePosition);
+                    }
+                    else
+                    {
+                        RemoveFilterToken(token, isBus, isDeny);
+                    }
+                });
+        }
+
+        private void RebuildQuotaChipStrip(GUIListBox? strip, GUITextBlock? hintLabel, string? quotaRaw, ref string lastSig)
+        {
+            if (strip == null) { return; }
+            string sig = quotaRaw ?? string.Empty;
+            if (string.Equals(sig, lastSig, StringComparison.Ordinal)) { return; }
+            lastSig = sig;
+
+            strip.ClearChildren();
+            var parsed = XeTagFilter.ParseStockQuota(quotaRaw);
+            bool empty = parsed.Length == 0;
+            if (hintLabel != null) { hintLabel.Visible = empty; }
+            if (empty) { return; }
+
+            int size = XeRuleChipStrip.ComputeChipSize(strip, minPx: 28, maxPx: 38, verticalInsetPx: 4);
+            for (int i = 0; i < parsed.Length; i++)
+            {
+                string id = parsed[i].Identifier.Value;
+                int count = parsed[i].TargetCount;
+                AddCountChip(strip, size, id, count, isQuota: true);
+            }
+            XeUiChromeHelper.FlushListBox(strip, 0f);
+        }
+
+        private void RebuildKeepChipStrip(GUIListBox? strip, GUITextBlock? hintLabel, string? keepRaw, ref string lastSig)
+        {
+            if (strip == null) { return; }
+            string sig = keepRaw ?? string.Empty;
+            if (string.Equals(sig, lastSig, StringComparison.Ordinal)) { return; }
+            lastSig = sig;
+
+            strip.ClearChildren();
+            var parsed = XeTagFilter.ParseKeepList(keepRaw);
+            bool empty = parsed.Length == 0;
+            if (hintLabel != null) { hintLabel.Visible = empty; }
+            if (empty) { return; }
+
+            int size = XeRuleChipStrip.ComputeChipSize(strip, minPx: 28, maxPx: 38, verticalInsetPx: 4);
+            for (int i = 0; i < parsed.Length; i++)
+            {
+                string token = parsed[i].Token;
+                int maxCount = parsed[i].MaxCount;
+                AddCountChip(strip, size, token, maxCount, isQuota: false);
+            }
+            XeUiChromeHelper.FlushListBox(strip, 0f);
+        }
+
+        private void AddCountChip(GUIListBox strip, int size, string token, int count, bool isQuota)
+        {
+            XeRuleChipStrip.AddCountChip(
+                strip,
+                size,
+                token,
+                count,
+                isQuota,
+                onPrimaryClick: () =>
+                {
+                    if (PlayerInput.IsShiftDown())
+                    {
+                        AdjustContextCount(token, 0, isQuota, remove: true);
+                    }
+                    else
+                    {
+                        AdjustContextCount(token, 1, isQuota, remove: false);
+                    }
+                },
+                onSecondaryClick: () => AdjustContextCount(token, -1, isQuota, remove: false));
+        }
+
+        private void AdjustContextCount(string token, int delta, bool isQuota, bool remove)
+        {
+            if (selectedKind != SourceKind.Bus || selectedEntityId == 0) { return; }
+            if (isQuota)
+            {
+                int cur = 0;
+                var parsed = XeTagFilter.ParseStockQuota(workingBus.StockQuota);
+                for (int i = 0; i < parsed.Length; i++)
+                {
+                    if (string.Equals(parsed[i].Identifier.Value, token, StringComparison.OrdinalIgnoreCase)) { cur = parsed[i].TargetCount; break; }
+                }
+                int next = remove ? 0 : Math.Max(0, cur + delta);
+                workingBus.StockQuota = XeTagFilter.SetQuotaCount(workingBus.StockQuota, token, next);
+            }
+            else
+            {
+                int cur = 1;
+                var parsed = XeTagFilter.ParseKeepList(workingBus.KeepList);
+                for (int i = 0; i < parsed.Length; i++)
+                {
+                    if (string.Equals(parsed[i].Token, token, StringComparison.OrdinalIgnoreCase)) { cur = parsed[i].MaxCount; break; }
+                }
+                int next = remove ? 0 : (cur == int.MaxValue ? (delta < 0 ? 1 : int.MaxValue) : Math.Max(0, cur + delta));
+                workingBus.KeepList = XeTagFilter.SetKeepRuleCount(workingBus.KeepList, token, next);
+            }
+            CommitBusConfig();
         }
 
         private void ToggleQuickCategoryTag(string tag, bool isBus)
@@ -2729,20 +3158,72 @@ namespace XenoEnergistics.UI
             if (string.IsNullOrWhiteSpace(tag)) { return; }
             if (isBus)
             {
-                var allowList = new List<string>(XeTagFilter.ParseTokens(workingBus.AllowTags));
-                var denyList = new List<string>(XeTagFilter.ParseTokens(workingBus.DenyTags));
-                ApplyTagToggle(tag, tagClickAddsToDeny, allowList, denyList);
+                XeTagFilter.CycleTokenThreeState(workingBus.AllowTags, workingBus.DenyTags, tag, out string newAllow, out string newDeny);
+                workingBus.AllowTags = newAllow;
+                workingBus.DenyTags = newDeny;
+                CommitBusConfig();
+            }
+            else
+            {
+                XeTagFilter.CycleTokenThreeState(workingDrive.AllowTags, workingDrive.DenyTags, tag, out string newAllow, out string newDeny);
+                workingDrive.AllowTags = newAllow;
+                workingDrive.DenyTags = newDeny;
+                CommitDriveConfig();
+            }
+        }
+
+        private void FlipFilterToken(string token, bool isBus, bool currentlyDeny)
+        {
+            var allowList = new List<string>(XeTagFilter.ParseTokens(isBus ? workingBus.AllowTags : workingDrive.AllowTags));
+            var denyList = new List<string>(XeTagFilter.ParseTokens(isBus ? workingBus.DenyTags : workingDrive.DenyTags));
+            ApplyTagToggle(token, addToDeny: !currentlyDeny, allowList, denyList);
+            if (isBus)
+            {
                 workingBus.AllowTags = string.Join(", ", allowList);
                 workingBus.DenyTags = string.Join(", ", denyList);
                 CommitBusConfig();
             }
             else
             {
-                var allowList = new List<string>(XeTagFilter.ParseTokens(workingDrive.AllowTags));
-                var denyList = new List<string>(XeTagFilter.ParseTokens(workingDrive.DenyTags));
-                ApplyTagToggle(tag, tagClickAddsToDeny, allowList, denyList);
                 workingDrive.AllowTags = string.Join(", ", allowList);
                 workingDrive.DenyTags = string.Join(", ", denyList);
+                CommitDriveConfig();
+            }
+        }
+
+        private void RemoveFilterToken(string token, bool isBus, bool fromDeny)
+        {
+            var list = new List<string>(XeTagFilter.ParseTokens(isBus ? (fromDeny ? workingBus.DenyTags : workingBus.AllowTags) : (fromDeny ? workingDrive.DenyTags : workingDrive.AllowTags)));
+            int idx = FindTokenIndex(list, token);
+            if (idx >= 0) { list.RemoveAt(idx); }
+            string updated = string.Join(", ", list);
+            if (isBus)
+            {
+                if (fromDeny) { workingBus.DenyTags = updated; } else { workingBus.AllowTags = updated; }
+                CommitBusConfig();
+            }
+            else
+            {
+                if (fromDeny) { workingDrive.DenyTags = updated; } else { workingDrive.AllowTags = updated; }
+                CommitDriveConfig();
+            }
+        }
+
+        private void ReplaceFilterToken(string oldToken, string newToken, bool isBus, bool inDeny)
+        {
+            var list = new List<string>(XeTagFilter.ParseTokens(isBus ? (inDeny ? workingBus.DenyTags : workingBus.AllowTags) : (inDeny ? workingDrive.DenyTags : workingDrive.AllowTags)));
+            int idx = FindTokenIndex(list, oldToken);
+            if (idx >= 0) { list.RemoveAt(idx); }
+            if (FindTokenIndex(list, newToken) < 0) { list.Add(newToken); }
+            string updated = string.Join(", ", list);
+            if (isBus)
+            {
+                if (inDeny) { workingBus.DenyTags = updated; } else { workingBus.AllowTags = updated; }
+                CommitBusConfig();
+            }
+            else
+            {
+                if (inDeny) { workingDrive.DenyTags = updated; } else { workingDrive.AllowTags = updated; }
                 CommitDriveConfig();
             }
         }
@@ -2786,24 +3267,15 @@ namespace XenoEnergistics.UI
                 return;
             }
 
-            string pickedTag = prefab.Identifier.Value;
-            foreach (var tag in prefab.Tags)
-            {
-                if (!tag.IsEmpty &&
-                    !string.Equals(tag.Value, "smallitem", StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(tag.Value, "mediumitem", StringComparison.OrdinalIgnoreCase))
-                {
-                    pickedTag = tag.Value;
-                    break;
-                }
-            }
-
+            // Default to exact item ID match (user can RMB chip anytime to swap to a broad tag)
+            string exactId = prefab.Identifier.Value;
             if (selectedKind == SourceKind.Drive && selectedEntityId != 0)
             {
                 var allowList = new List<string>(XeTagFilter.ParseTokens(workingDrive.AllowTags));
                 var denyList = new List<string>(XeTagFilter.ParseTokens(workingDrive.DenyTags));
-                var target = tagClickAddsToDeny ? denyList : allowList;
-                if (FindTokenIndex(target, pickedTag) < 0) { target.Add(pickedTag); }
+                int denyIdx = FindTokenIndex(denyList, exactId);
+                if (denyIdx >= 0) { denyList.RemoveAt(denyIdx); }
+                if (FindTokenIndex(allowList, exactId) < 0) { allowList.Add(exactId); }
                 workingDrive.AllowTags = string.Join(", ", allowList);
                 workingDrive.DenyTags = string.Join(", ", denyList);
                 CommitDriveConfig();
@@ -2812,12 +3284,40 @@ namespace XenoEnergistics.UI
             {
                 var allowList = new List<string>(XeTagFilter.ParseTokens(workingBus.AllowTags));
                 var denyList = new List<string>(XeTagFilter.ParseTokens(workingBus.DenyTags));
-                var target = tagClickAddsToDeny ? denyList : allowList;
-                if (FindTokenIndex(target, pickedTag) < 0) { target.Add(pickedTag); }
+                int denyIdx = FindTokenIndex(denyList, exactId);
+                if (denyIdx >= 0) { denyList.RemoveAt(denyIdx); }
+                if (FindTokenIndex(allowList, exactId) < 0) { allowList.Add(exactId); }
                 workingBus.AllowTags = string.Join(", ", allowList);
                 workingBus.DenyTags = string.Join(", ", denyList);
                 CommitBusConfig();
             }
+        }
+
+        private void OnItemDroppedToContextStrip(Identifier itemId)
+        {
+            if (selectedKind != SourceKind.Bus || selectedEntityId == 0 || itemId.IsEmpty) { return; }
+            string exactId = itemId.Value;
+            if (workingBus.Role == XeBusRole.PickupOut)
+            {
+                int cur = 0;
+                var parsed = XeTagFilter.ParseStockQuota(workingBus.StockQuota);
+                for (int i = 0; i < parsed.Length; i++)
+                {
+                    if (string.Equals(parsed[i].Identifier.Value, exactId, StringComparison.OrdinalIgnoreCase)) { cur = parsed[i].TargetCount; break; }
+                }
+                workingBus.StockQuota = XeTagFilter.SetQuotaCount(workingBus.StockQuota, exactId, cur + 1);
+            }
+            else
+            {
+                int cur = 0;
+                var parsed = XeTagFilter.ParseKeepList(workingBus.KeepList);
+                for (int i = 0; i < parsed.Length; i++)
+                {
+                    if (string.Equals(parsed[i].Token, exactId, StringComparison.OrdinalIgnoreCase)) { cur = parsed[i].MaxCount == int.MaxValue ? 1 : parsed[i].MaxCount; break; }
+                }
+                workingBus.KeepList = XeTagFilter.SetKeepRuleCount(workingBus.KeepList, exactId, cur + 1);
+            }
+            CommitBusConfig();
         }
 
         private void AdjustDrivePriority(int delta)
@@ -3748,7 +4248,7 @@ namespace XenoEnergistics.UI
                     beacons.Add(new XeMinimapBeacon
                     {
                         EntityId = b.BusId,
-                        Color = b.Role == XeBusRole.PickupOut ? Color.LightGreen : (b.Role == XeBusRole.BufferIn ? Color.Yellow : Color.LightBlue),
+                        Color = b.Rule.Role == XeBusRole.PickupOut ? Color.LightGreen : (b.Rule.Role == XeBusRole.BufferIn ? Color.Yellow : Color.LightBlue),
                         Label = GetBusDisplayName(b),
                         FillRatio = cap > 0 ? Math.Clamp((float)used / cap, 0f, 1f) : 0f
                     });
@@ -3914,11 +4414,11 @@ namespace XenoEnergistics.UI
 
         private static string FormatBusRoleBadge(XeNetBusDirectoryEntry bus)
         {
-            return bus.Role switch
+            return bus.Rule.Role switch
             {
                 XeBusRole.BufferIn => TextManager.Get("xe.net.badge.buffer").Fallback("Buffer").Value,
                 XeBusRole.PickupOut => TextManager.Get("xe.net.badge.pickup").Fallback("Restock").Value,
-                _ => !string.IsNullOrWhiteSpace(bus.AllowTags) || !string.IsNullOrWhiteSpace(bus.DenyTags)
+                _ => !string.IsNullOrWhiteSpace(bus.Rule.AllowTags) || !string.IsNullOrWhiteSpace(bus.Rule.DenyTags)
                     ? TextManager.Get("xe.net.badge.filtered").Fallback("Filter").Value
                     : TextManager.Get("xe.net.badge.storage").Fallback("Store").Value
             };

@@ -155,5 +155,121 @@ namespace XenoEnergistics.Tests.Storage
             Assert.Equal(0, store.CountL1Matching(k => k.Identifier.Equals(oxyId), usableOnly: true));
             Assert.Equal(1, store.VaultItemCount);
         }
+
+        [Fact]
+        public void ComputeSellFromSubSplit_SplitsPhysicalVirtualAndClampsByBalance()
+        {
+            // Pure physical
+            XeVanillaIntegrationBridge.ComputeSellFromSubSplit(requested: 3, physicalAvailable: 5, virtualAvailable: 10, unitPrice: 100, storeBalance: 1000, out int p1, out int v1);
+            Assert.Equal(3, p1);
+            Assert.Equal(0, v1);
+
+            // Mixed physical + virtual, clamped by store balance after physical cost
+            XeVanillaIntegrationBridge.ComputeSellFromSubSplit(requested: 6, physicalAvailable: 2, virtualAvailable: 10, unitPrice: 100, storeBalance: 450, out int p2, out int v2);
+            Assert.Equal(2, p2);
+            Assert.Equal(2, v2);
+
+            // Zero price -> virtual never sold
+            XeVanillaIntegrationBridge.ComputeSellFromSubSplit(requested: 4, physicalAvailable: 0, virtualAvailable: 5, unitPrice: 0, storeBalance: 500, out int p3, out int v3);
+            Assert.Equal(0, p3);
+            Assert.Equal(0, v3);
+
+            // Clamped by virtual stock
+            XeVanillaIntegrationBridge.ComputeSellFromSubSplit(requested: 10, physicalAvailable: 1, virtualAvailable: 3, unitPrice: 50, storeBalance: 9999, out int p4, out int v4);
+            Assert.Equal(1, p4);
+            Assert.Equal(3, v4);
+        }
+
+        [Fact]
+        public void RestorePrunedSellFromSubCrate_PreservesVirtualAndClampsToAvailable()
+        {
+            var idVirtual = new Identifier("xe_test_virtual");
+            var idMixed = new Identifier("xe_test_mixed");
+            var idGone = new Identifier("xe_test_gone");
+
+            var savedVirtualItem = new PurchasedItem(idVirtual, 3, (Barotrauma.Networking.Client)null!);
+            var savedMixedItem = new PurchasedItem(idMixed, 5, (Barotrauma.Networking.Client)null!);
+            var savedGoneItem = new PurchasedItem(idGone, 2, (Barotrauma.Networking.Client)null!);
+
+            // Simulate vanilla RefreshItemsToSellFromSub having wiped virtual-only & gone items and clamped mixed to physical=1
+            var liveCrate = new List<PurchasedItem>
+            {
+                new PurchasedItem(idMixed, 1, (Barotrauma.Networking.Client)null!)
+            };
+            var availAfterXePostfix = new List<PurchasedItem>
+            {
+                new PurchasedItem(idVirtual, 4, (Barotrauma.Networking.Client)null!),
+                new PurchasedItem(idMixed, 3, (Barotrauma.Networking.Client)null!)
+            };
+            var savedSnapshot = new List<(PurchasedItem Item, int SavedQuantity)>
+            {
+                (savedVirtualItem, 3),
+                (savedMixedItem, 5),
+                (savedGoneItem, 2)
+            };
+
+            int restored = XeVanillaIntegrationBridge.RestorePrunedSellFromSubCrate(liveCrate, availAfterXePostfix, savedSnapshot);
+
+            Assert.Equal(5, restored); // +3 virtual-only, +2 mixed (1 -> 3 clamped)
+            Assert.Equal(2, liveCrate.Count);
+            Assert.Same(savedVirtualItem, liveCrate[1]); // Original instance reused
+            Assert.Equal(3, liveCrate[1].Quantity);
+            Assert.Equal(3, liveCrate[0].Quantity);
+            Assert.DoesNotContain(liveCrate, p => p.ItemPrefabIdentifier == idGone);
+        }
+
+        [Fact]
+        public void KeepList_RespectsQuotaTagAndInvertMode()
+        {
+            var scooterId = new Identifier("underwaterscooter");
+            var steelId = new Identifier("steel");
+            var oxyId = new Identifier("oxygentank");
+            var divingTags = new[] { new Identifier("diving") };
+
+            // Empty list is always a no-op even when inverted
+            var emptyRules = XeTagFilter.ParseKeepList("");
+            var seenEmpty = new Dictionary<Identifier, int>();
+            Assert.False(XeTagFilter.ShouldKeepInCabinet(emptyRules, invertKeepList: false, steelId, MapEntityCategory.Material, null, seenEmpty));
+            Assert.False(XeTagFilter.ShouldKeepInCabinet(emptyRules, invertKeepList: true, steelId, MapEntityCategory.Material, null, seenEmpty));
+
+            // Keep mode: keep 1 scooter, release 2nd scooter & steel; keep tagged diving item
+            var keepRules = XeTagFilter.ParseKeepList("underwaterscooter:1, diving");
+            var seenKeep = new Dictionary<Identifier, int>();
+            Assert.True(XeTagFilter.ShouldKeepInCabinet(keepRules, invertKeepList: false, scooterId, MapEntityCategory.Diving, null, seenKeep));
+            Assert.False(XeTagFilter.ShouldKeepInCabinet(keepRules, invertKeepList: false, scooterId, MapEntityCategory.Diving, null, seenKeep));
+            Assert.True(XeTagFilter.ShouldKeepInCabinet(keepRules, invertKeepList: false, oxyId, MapEntityCategory.Equipment, divingTags, seenKeep));
+            Assert.False(XeTagFilter.ShouldKeepInCabinet(keepRules, invertKeepList: false, steelId, MapEntityCategory.Material, null, seenKeep));
+
+            // Invert mode: allow up to 1 steel to leave, keep 2nd steel & everything else
+            var invRules = XeTagFilter.ParseKeepList("steel:1");
+            var seenInv = new Dictionary<Identifier, int>();
+            Assert.False(XeTagFilter.ShouldKeepInCabinet(invRules, invertKeepList: true, steelId, MapEntityCategory.Material, null, seenInv));
+            Assert.True(XeTagFilter.ShouldKeepInCabinet(invRules, invertKeepList: true, steelId, MapEntityCategory.Material, null, seenInv));
+            Assert.True(XeTagFilter.ShouldKeepInCabinet(invRules, invertKeepList: true, scooterId, MapEntityCategory.Diving, null, seenInv));
+        }
+
+        [Fact]
+        public void TerminalPreset_CycleAndToggleWhitelist()
+        {
+            Assert.Equal("all", Barotrauma.Items.Components.XeTerminalComponent.CycleDefaultOpenFilter(""));
+            Assert.Equal("whitelist", Barotrauma.Items.Components.XeTerminalComponent.CycleDefaultOpenFilter("all"));
+            Assert.Equal("Diving", Barotrauma.Items.Components.XeTerminalComponent.CycleDefaultOpenFilter("whitelist"));
+            Assert.Equal("", Barotrauma.Items.Components.XeTerminalComponent.CycleDefaultOpenFilter("Misc"));
+
+            string list = Barotrauma.Items.Components.XeTerminalComponent.TogglePinnedFilterId("", new Identifier("UnderwaterScooter"), out bool added1);
+            Assert.True(added1);
+            Assert.Equal("underwaterscooter", list);
+
+            list = Barotrauma.Items.Components.XeTerminalComponent.TogglePinnedFilterId(list, new Identifier("oxygentank"), out bool added2);
+            Assert.True(added2);
+            var parsed = Barotrauma.Items.Components.XeTerminalComponent.ParsePinnedFilterIds(list);
+            Assert.Equal(2, parsed.Count);
+            Assert.Contains(new Identifier("underwaterscooter"), parsed);
+            Assert.Contains(new Identifier("oxygentank"), parsed);
+
+            list = Barotrauma.Items.Components.XeTerminalComponent.TogglePinnedFilterId(list, new Identifier("underwaterscooter"), out bool added3);
+            Assert.False(added3);
+            Assert.Equal("oxygentank", list);
+        }
     }
 }
