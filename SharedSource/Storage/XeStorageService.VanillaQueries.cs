@@ -294,7 +294,7 @@ namespace XenoEnergistics.Storage
             _dirtyPayloadCells.Add(mc.Cell);
             if (mc.AccountedInTerminal)
             {
-                UpdateAccountingForCell(mc);
+                _dirtyAccountingCellIds.Add(mc.CellId);
             }
             BumpGridInventoryVersion(mc.GridId);
         }

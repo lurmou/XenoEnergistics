@@ -290,7 +290,7 @@ namespace XenoEnergistics.UI
             if (added == 0)
             {
                 new GUITextBlock(
-                    new RectTransform(new Point(rowWidth, rowH), _resultsList.Content.RectTransform),
+                    new RectTransform(new Point(rowWidth, rowH), _resultsList.Content.RectTransform, isFixedSize: true),
                     TextManager.Get("xe.display.picker.noresults").Fallback("No matching items"),
                     GUIStyle.TextColorDim,
                     GUIStyle.SmallFont,

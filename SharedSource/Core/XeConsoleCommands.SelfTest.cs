@@ -502,7 +502,7 @@ namespace XenoEnergistics.Core
                         Priority = 3,
                         Role = XeBusRole.Storage,
                         AccessMode = XeAccessMode.ReadWrite,
-                        EvictEmptyItems = true,
+                        EvictEmptyItems = false,
                         StockQuota = "steel:2"
                     });
                     var drv = _stDriveId != 0

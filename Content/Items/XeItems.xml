@@ -413,7 +413,7 @@
 
 
 
-  <!-- XE Armory Storage Cell (L2 stateful/nested equipment vault, up to 512 distinct equipment types) -->
+  <!-- XE Armory Storage Cell (L2 stateful/nested equipment vault, 256 types, 256 unit capacity at 1 item = 1 unit) -->
 
   <Item name="" identifier="xe_armory_cell" tags="smallitem,xe_storage_cell,xe_armory_cell" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light">
 
@@ -461,7 +461,7 @@
 
     <Holdable slots="Any,RightHand,LeftHand" aimpos="30,0" handle1="0,0" msg="ItemMsgPickUpSelect" />
 
-    <XeStorageCellComponent canbeselected="false" IsArmoryCell="true" MaxBytes="4096" MaxTypes="512" BytesPerType="1" />
+    <XeStorageCellComponent canbeselected="false" IsArmoryCell="true" MaxBytes="256" MaxTypes="256" BytesPerType="0" />
 
   </Item>
 

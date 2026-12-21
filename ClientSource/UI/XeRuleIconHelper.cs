@@ -7,6 +7,21 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace XenoEnergistics.UI
 {
+    internal enum XeUiIcon
+    {
+        SortCount,
+        ViewGrid,
+        ViewList,
+        HudOverlay,
+        DepositHeld,
+        QuickDeposit,
+        LocateTarget,
+        RadarMap,
+        AutoZone,
+        UnlinkChain,
+        PinCorner
+    }
+
     /// <summary>
     /// Shared icon-first, tooltip-first helpers for cabinet and ME Drive filter rules,
     /// used by both XeNetworkManagerTab and XeCabinetQuickRuleOverlay.
@@ -49,6 +64,14 @@ namespace XenoEnergistics.UI
         public static readonly Color KeepColor = new(245, 205, 105);
         public static readonly Color NeutralDim = new(155, 175, 178, 170);
 
+        public static readonly Color VanillaIconNormal = new(169, 212, 187, 255);
+        public static readonly Color VanillaFramedIconNormal = new(202, 224, 210, 255);
+        public static readonly Color VanillaIconHover = new(220, 220, 220, 255);
+        public static readonly Color VanillaIconSelected = Color.White;
+        public static readonly Color GoldActive = new(235, 208, 128, 255);
+        public static readonly Color CyanActive = new(195, 232, 216, 255);
+        public static readonly Color DangerIconTint = new(218, 122, 114, 255);
+
         private static readonly HashSet<string> NoisyTags = new(StringComparer.OrdinalIgnoreCase)
         {
             "smallitem", "mediumitem", "largeitem", "provocative", "donttakeitems",
@@ -57,11 +80,99 @@ namespace XenoEnergistics.UI
 
         private static Sprite? cachedXeHeaderIcon;
         private static Texture2D? cachedXeHeaderTex;
+        private static Texture2D? cachedUiIconTex;
+        private static Sprite? cachedClockSprite;
+        private static Texture2D? cachedClockTex;
+        private static readonly Dictionary<XeUiIcon, Sprite> CachedUiIcons = new();
 
         public static void ResetCache()
         {
             cachedXeHeaderIcon = null;
             cachedXeHeaderTex = null;
+            cachedUiIconTex = null;
+            cachedClockSprite = null;
+            cachedClockTex = null;
+            CachedUiIcons.Clear();
+        }
+
+        public static Sprite? GetUiIconSprite(XeUiIcon icon)
+        {
+            Texture2D? tex = null;
+            if (ItemPrefab.Prefabs != null &&
+                ItemPrefab.Prefabs.TryGet("xe_terminal".ToIdentifier(), out ItemPrefab? termPrefab) &&
+                termPrefab?.Sprite?.Texture is { IsDisposed: false } t)
+            {
+                tex = t;
+            }
+            if (tex == null)
+            {
+                return GetMiscFallbackSprite();
+            }
+
+            if (cachedUiIconTex != tex || cachedUiIconTex.IsDisposed)
+            {
+                cachedUiIconTex = tex;
+                CachedUiIcons.Clear();
+            }
+
+            if (CachedUiIcons.TryGetValue(icon, out var existing))
+            {
+                return existing;
+            }
+
+            int col = (int)icon;
+            var sprite = new Sprite(tex, new Rectangle(256 + col * 64, 672, 64, 64), newOffset: Vector2.Zero)
+            {
+                RelativeOrigin = new Vector2(0.5f, 0.5f)
+            };
+            CachedUiIcons[icon] = sprite;
+            return sprite;
+        }
+
+        public static Sprite? GetStarIconSprite()
+        {
+            return GUIStyle.GetComponentStyle("GUIStarIconBright")?.GetDefaultSprite();
+        }
+
+        public static Sprite? GetLockIconSprite(bool locked)
+        {
+            return GUIStyle.GetComponentStyle(locked ? "LockIcon" : "UnlockIcon")?.GetDefaultSprite();
+        }
+
+        public static Sprite? GetSortNameIconSprite()
+        {
+            return GUIStyle.GetComponentStyle("SortItemsButton")?.GetDefaultSprite();
+        }
+
+        public static Sprite? GetRecentlyUsedIconSprite()
+        {
+            // Slice the pure standalone clock (629,397,64,64) from vanilla InventoryUIAtlas
+            // (shared with CategoryButton.All) to avoid RecentlyUsedButton's baked dropdown strip.
+            var atlasSprite = GUIStyle.GetComponentStyle("CategoryButton.All")?.GetDefaultSprite();
+            if (atlasSprite?.Texture is { IsDisposed: false } tex && tex.Width >= 693 && tex.Height >= 461)
+            {
+                if (cachedClockSprite == null || cachedClockTex != tex || cachedClockTex.IsDisposed)
+                {
+                    cachedClockTex = tex;
+                    cachedClockSprite = new Sprite(tex, new Rectangle(629, 397, 64, 64), newOffset: Vector2.Zero)
+                    {
+                        RelativeOrigin = new Vector2(0.5f, 0.5f)
+                    };
+                }
+                return cachedClockSprite;
+            }
+            return GUIStyle.GetComponentStyle("RecentlyUsedButton")?.GetDefaultSprite();
+        }
+
+        public static Sprite? GetSettingsGearSprite()
+        {
+            return GUIStyle.GetComponentStyle("GUIButtonSettings")?.GetDefaultSprite();
+        }
+
+        public static Sprite? GetCategoryStyleSprite(string catName)
+        {
+            if (string.IsNullOrWhiteSpace(catName)) { return null; }
+            return GUIStyle.GetComponentStyle("CategoryButton." + catName.Trim())?.GetDefaultSprite();
         }
 
         public static Sprite? GetXeHeaderIconSprite()
@@ -247,8 +358,8 @@ namespace XenoEnergistics.UI
                 ? TextManager.Get("xe.ui.match.exact").Fallback("Exact Item").Value
                 : TextManager.Get("xe.ui.match.tag").Fallback("Tag / Category").Value;
             string hint = isExactPrefab
-                ? TextManager.Get("xe.ui.chip.exact.tip").Fallback("LMB: Allow/Deny | RMB: Switch to Tag | Shift+Click: Remove").Value
-                : TextManager.Get("xe.ui.chip.tag.tip").Fallback("LMB: Allow/Deny | RMB / Shift+Click: Remove").Value;
+                ? TextManager.Get("xe.ui.chip.exact.tip").Fallback("LMB: Allow/Deny | Ctrl+Click: Switch to Tag | Shift+Click: Remove").Value
+                : TextManager.Get("xe.ui.chip.tag.tip").Fallback("LMB: Allow/Deny | Shift+Click: Remove").Value;
             return $"{name} [{token}]\n{ruleLabel} · {matchKind}\n{hint}";
         }
 
@@ -259,7 +370,7 @@ namespace XenoEnergistics.UI
                 ? TextManager.Get("xe.bus.stockquota").Fallback("Quota").Value
                 : TextManager.Get("xe.bus.keeplist").Fallback("Keep").Value;
             string qtyText = count == int.MaxValue ? "∞" : $"x{count}";
-            string hint = TextManager.Get("xe.ui.countchip.tip").Fallback("LMB: +1 | RMB: -1 | Wheel: ±1 | Shift+Click: Remove").Value;
+            string hint = TextManager.Get("xe.ui.countchip.tip").Fallback("LMB: +1 | Ctrl+Click: -1 | Wheel: +/-1 | Shift+Click: Remove").Value;
             return $"{name} [{token}]\n{modeLabel}: {qtyText}\n{hint}";
         }
     }

@@ -86,6 +86,7 @@ namespace XenoEnergistics.Storage
 
         public XeCommandResult ExecuteSortContainers(Character? actor, ushort terminalId)
         {
+            // xe-physical-only: cabinet-to-cabinet physical sorting explicitly skips external overflow containers (IoBox/ItemStorageBox).
             EnsureNetworkBound();
             if (!ValidateTerminalInteraction(actor, terminalId, out _, out var grid, out var fail))
             {
@@ -229,12 +230,65 @@ namespace XenoEnergistics.Storage
                 {
                     var src = containers[s];
                     var srcInv = src.Mounted.Container.Inventory;
-                    if (srcInv == null || srcInv.IsEmpty()) { continue; }
+                    if (srcInv == null) { continue; }
 
-                    var items = SnapshotInventoryItems(srcInv);
+                    var extSlots = new List<XeExternalStorageSlot>();
+                    XeExternalStorageRegistry.CollectSlots(src.Mounted.Item, extSlots);
+                    if (srcInv.IsEmpty() && extSlots.Count == 0) { continue; }
+
                     var keepRules = src.Config != null ? XeTagFilter.ParseKeepList(src.Config.KeepList) : Array.Empty<XeTagFilter.XeKeepRule>();
                     bool invertKeep = src.Config?.InvertKeepList == true;
                     var keepSeen = keepRules.Length > 0 ? new Dictionary<Identifier, int>() : null;
+                    var items = SnapshotInventoryItems(srcInv);
+                    var keepPhysical = new HashSet<ushort>();
+                    if (keepSeen != null)
+                    {
+                        for (int i = 0; i < items.Count; i++)
+                        {
+                            var item = items[i];
+                            if (item.Removed || item.IsInRemoveQueue || item.Prefab == null || item.HasTag(DontTakeTag) || item.OrderedToBeIgnored || item.HasTag(Tags.IgnoredByAI) || _pendingVirtualRemoveIds.Contains(item.ID))
+                            {
+                                continue;
+                            }
+                            if (XeTagFilter.ShouldKeepInCabinet(keepRules, invertKeep, item.Prefab.Identifier, item.Prefab.Category, item.Prefab.Tags, keepSeen))
+                            {
+                                keepPhysical.Add(item.ID);
+                            }
+                        }
+                    }
+
+                    var remainingVirtualBySlot = BuildVirtualCountBySlot(extSlots);
+                    // Step 1: Bulk-import non-kept external virtual overflow directly into ME cells first.
+                    for (int e = 0; e < extSlots.Count && moved < maxImportItems; e++)
+                    {
+                        var ext = extSlots[e];
+                        if (ext.CurrentCount <= 0 || ext.ItemPrefab == null) { continue; }
+                        int allowedKeepVirtual = 0;
+                        if (keepSeen != null)
+                        {
+                            for (int u = 0; u < ext.CurrentCount; u++)
+                            {
+                                if (XeTagFilter.ShouldKeepInCabinet(keepRules, invertKeep, ext.ItemPrefab.Identifier, ext.ItemPrefab.Category, ext.ItemPrefab.Tags, keepSeen))
+                                {
+                                    allowedKeepVirtual++;
+                                }
+                            }
+                        }
+                        int takeCount = Math.Min(ext.CurrentCount - allowedKeepVirtual, maxImportItems - moved);
+                        if (takeCount <= 0) { continue; }
+                        int drained = TryTransferExternalSlotUnitsToGrid(grid.GridId, src.Mounted.ContainerId, ext, takeCount, dirtyCells: null, cellsOnly: true);
+                        if (drained > 0)
+                        {
+                            DecrementVirtualCountBySlot(remainingVirtualBySlot, ext.PhysicalSlotIndex, drained);
+                            moved += drained;
+                        }
+                        else if (CanStorePrefabInVirtualCell(ext.ItemPrefab))
+                        {
+                            sawFull = true;
+                        }
+                    }
+
+                    // Step 2: Import physical items only when their slot has zero remaining external virtual overflow.
                     for (int i = 0; i < items.Count && moved < maxImportItems; i++)
                     {
                         var item = items[i];
@@ -242,8 +296,11 @@ namespace XenoEnergistics.Storage
                         {
                             continue;
                         }
-                        if (keepSeen != null &&
-                            XeTagFilter.ShouldKeepInCabinet(keepRules, invertKeep, item.Prefab.Identifier, item.Prefab.Category, item.Prefab.Tags, keepSeen))
+                        if (HasRemainingVirtualAtSlot(remainingVirtualBySlot, srcInv.FindIndex(item)))
+                        {
+                            continue;
+                        }
+                        if (keepPhysical.Contains(item.ID))
                         {
                             continue;
                         }
@@ -332,6 +389,7 @@ namespace XenoEnergistics.Storage
 
         public XeCommandResult ExecuteUnpackContainers(Character? actor, ushort terminalId, IReadOnlyList<ushort> containerItemIds)
         {
+            // xe-physical-only: unpacking mobile cargo crates operates on their physical nested sub-inventories.
             EnsureNetworkBound();
             if (!ValidateTerminalInteraction(actor, terminalId, out _, out var grid, out var fail))
             {
@@ -559,6 +617,7 @@ namespace XenoEnergistics.Storage
             int cycles,
             out int totalMissing)
         {
+            // xe-physical-only: inspects vanilla Fabricator input chamber slots directly.
             totalMissing = 0;
             var requests = new List<XeMachinePullRequest>(recipe.RequiredItems.Length);
             var consumedItemIds = new HashSet<ushort>();

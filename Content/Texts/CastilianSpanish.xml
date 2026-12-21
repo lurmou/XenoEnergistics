@@ -91,7 +91,7 @@
   <xe.ui.view.grid>Cuadrícula</xe.ui.view.grid>
   <xe.ui.view.list>Lista</xe.ui.view.list>
   <xe.ui.dropdeposit>Soltar para depositar (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>BI: x1/Fab  Shift+BI: Pila  Alt+BI: Fab  Alt+BD: Ubicar  Shift+BD/P: Fijar  Ctrl+BD/L: Bloq. IA  Shift+Rueda: x1</xe.ui.gridhint>
+  <xe.ui.gridhint>BI: x1/Fab  Shift+BI: Pila  Alt+BI: Fab  F: Ubicar  P: Fijar  L: Bloq. IA  K: Lista bl.  Shift+Rueda: x1</xe.ui.gridhint>
   <xe.ui.locate>Ubicar</xe.ui.locate>
   <xe.ui.refresh>Actualizar</xe.ui.refresh>
   <xe.ui.virtualcabs>Armarios del submarino automontados</xe.ui.virtualcabs>
@@ -180,7 +180,7 @@
   <entityname.xe_module_wireless_bridge>Tarjeta puente inalámbrico XE</entityname.xe_module_wireless_bridge>
   <entitydescription.xe_module_wireless_bridge>Tarjeta de expansión del anfitrión: une redes XE del mismo canal (‖color:gui.yellow‖1–99‖color:end‖) en submarinos aliados/acoplados.</entitydescription.xe_module_wireless_bridge>
   <entityname.xe_wireless_terminal>Terminal inalámbrico portátil XE</entityname.xe_wireless_terminal>
-  <entitydescription.xe_wireless_terminal>Terminal logístico portátil para acceso instantáneo dentro del alcance de la Tarjeta de acceso. Pulsa ‖color:gui.blue‖[V]‖color:end‖ para abrir.</entitydescription.xe_wireless_terminal>
+  <entitydescription.xe_wireless_terminal>Terminal logístico portátil para acceso instantáneo dentro del alcance de la Tarjeta de acceso. Pulsa ‖color:gui.blue‖[O]‖color:end‖ para abrir.</entitydescription.xe_wireless_terminal>
 
   <xe.status.outofrange>Sin señal</xe.status.outofrange>
   <xe.status.wireless>Inalámbrico</xe.status.wireless>
@@ -249,7 +249,7 @@
   <xe.ui.content.craftable>Fabricable</xe.ui.content.craftable>
   <xe.ui.badge.craft>Fab</xe.ui.badge.craft>
   <xe.ui.shiftlocked>ORDEN FIJADO</xe.ui.shiftlocked>
-  <xe.ui.searchtip>Búsqueda avanzada: espacio=Y | |=O | #etiqueta | $descripción | *id | BD borra</xe.ui.searchtip>
+  <xe.ui.searchtip>Búsqueda avanzada: espacio=Y | |=O | #etiqueta | $descripción | *id</xe.ui.searchtip>
   <xe.craft.qtytip>Admite fórmulas (ej. 4*6) y =N (completar hasta N en total); Intro para encolar</xe.craft.qtytip>
 
   <xe.linker.selectpowerhub>Haz clic en el Terminal anfitrión y luego en un armario, consumidor o supercondensador para enlazar</xe.linker.selectpowerhub>
@@ -277,14 +277,14 @@
   <xe.msg.importedpartial>Se importaron %1 objeto(s) a unidades ME (llenas; el resto sigue en armarios)</xe.msg.importedpartial>
   <xe.msg.nothingtoimport>No hay objetos elegibles para importar a unidades ME</xe.msg.nothingtoimport>
   <xe.msg.nodrives>No hay ninguna unidad ME escribible con celdas en línea</xe.msg.nodrives>
-  <xe.hotkey.nowireless>Lleva un Terminal inalámbrico XE en tu inventario para abrir con V</xe.hotkey.nowireless>
+  <xe.hotkey.nowireless>Lleva un Terminal inalámbrico XE en tu inventario para abrir con O</xe.hotkey.nowireless>
 
   <xe.ui.freezelayout.tip>Bloquea la posición de iconos al sacar o depositar (mantén Ctrl temporalmente)</xe.ui.freezelayout.tip>
   <xe.craft.deconstructnote>Autodesconstrucción: envía los objetos elegidos a los desconstructores</xe.craft.deconstructnote>
   <xe.craft.autorulenote>Auto-reglas: mantiene el stock objetivo o recicla el excedente</xe.craft.autorulenote>
 
   <entityname.xe_armory_cell>Celda de armería XE</entityname.xe_armory_cell>
-  <entitydescription.xe_armory_cell>Celda de alta densidad para trajes de buceo, armas cargadas, genes, tarjetas ID y cajas (hasta ‖color:gui.yellow‖512 tipos‖color:end‖ a mínimo coste). Guarda materiales a granel en celdas estándar.</entitydescription.xe_armory_cell>
+  <entitydescription.xe_armory_cell>Celda para trajes de buceo, propulsores, armas cargadas, genes, tarjetas ID y cajas (‖color:gui.yellow‖256 tipos · capacidad 256‖color:end‖, 1 unidad por objeto y contenido, ~128 equipos). Guarda el material a granel en celdas estándar.</entitydescription.xe_armory_cell>
   <xe.ui.dropstorewhole>Soltar izquierda: Guardar entero (con contenido)</xe.ui.dropstorewhole>
   <xe.ui.dropunpack>Soltar derecha: Vaciar contenido en la red</xe.ui.dropunpack>
   <xe.msg.unpacked>Se vaciaron %1 objeto(s) del contenedor a la red</xe.msg.unpacked>
@@ -551,7 +551,7 @@
   <xe.display.canvas.hint>Arrastra para mover · Esquina inferior derecha redimensiona · Abajo a bandeja</xe.display.canvas.hint>
 
   <xe.ui.freezelayout.label>Fijar orden</xe.ui.freezelayout.label>
-  <xe.ui.help.storage>Atajos del terminal:\nBI: Sacar 1 (o abrir Fab si stock 0)\nShift+BI: Sacar pila\nAlt+BI: Ir a Fabricación\nAlt+BD: Ubicar contenedor\nShift+BD / P: Fijar / Desfijar\nShift+Rueda: Sacar x1 · Arrastrar aquí: Depositar</xe.ui.help.storage>
+  <xe.ui.help.storage>Atajos del terminal:\nBI: Sacar 1 (o abrir Fab si stock 0)\nShift+BI: Sacar pila (o eliminar objeto ausente)\nAlt+BI: Ir a Fabricación · F: Ubicar contenedor\nCursor + P: Fijar · L: Bloq. IA · K: Lista blanca · Supr: Eliminar\nShift+Rueda: Sacar x1 · Arrastrar aquí: Depositar</xe.ui.help.storage>
   <xe.bus.autocraftmissing.label>Autofabricar faltantes</xe.bus.autocraftmissing.label>
   <xe.power.legend.charge>Carga</xe.power.legend.charge>
   <xe.power.legend.gen>Total</xe.power.legend.gen>
@@ -813,8 +813,8 @@
   <xe.bus.invertkeep>Invertir</xe.bus.invertkeep>
   <xe.bus.invertkeep.tip>Invertir: los objetos listados sí se pueden importar/ordenar y el resto se queda en el armario.</xe.bus.invertkeep.tip>
   <xe.ui.whitelist.btn>Lista</xe.ui.whitelist.btn>
-  <xe.ui.whitelist.tip>Mostrar solo la lista blanca de este terminal. Ctrl+Mayús+Clic der. (o W).</xe.ui.whitelist.tip>
-  <xe.ui.defaultpreset.tip>Cambiar la vista predeterminada al abrir este terminal (guardado por terminal).</xe.ui.defaultpreset.tip>
+  <xe.ui.whitelist.tip>Mostrar solo la lista blanca de este terminal. Cursor + K para añadir/quitar.</xe.ui.whitelist.tip>
+  <xe.ui.defaultpreset.tip>Haz clic para elegir la vista predeterminada al abrir este terminal (guardado por terminal).</xe.ui.defaultpreset.tip>
   <xe.ui.defaultpreset.auto>Abrir: Auto</xe.ui.defaultpreset.auto>
   <xe.ui.defaultpreset.all>Abrir: Todo</xe.ui.defaultpreset.all>
   <xe.ui.defaultpreset.whitelist>Abrir: Lista</xe.ui.defaultpreset.whitelist>
@@ -827,11 +827,11 @@
   <xe.bus.autoreclaim.tip>Recuperar automáticamente el exceso de artículos de la cuota</xe.bus.autoreclaim.tip>
   <xe.bus.reclaimunlisted.short>Vaciar resto</xe.bus.reclaimunlisted.short>
   <xe.bus.reclaimunlisted.tip>Recuperar también artículos fuera de la cuota (apagado por defecto)</xe.bus.reclaimunlisted.tip>
-  <xe.bus.quota.drophint>Soltar → Cuota (I+1 / D-1)</xe.bus.quota.drophint>
-  <xe.bus.keep.drophint>Soltar → Mantener (I+1 / D-1)</xe.bus.keep.drophint>
+  <xe.bus.quota.drophint>Soltar objeto para añadir cuota</xe.bus.quota.drophint>
+  <xe.bus.keep.drophint>Soltar objeto para mantener</xe.bus.keep.drophint>
   <xe.bus.rebalance>Equilibrar</xe.bus.rebalance>
   <xe.bus.rebalance.tip>Recuperar excesos y reponer faltantes al instante</xe.bus.rebalance.tip>
-  <xe.bus.ghostexact.hint>Soltar → Objeto exacto (I: Permitir/Excluir, D: Etiqueta)</xe.bus.ghostexact.hint>
+  <xe.bus.ghostexact.hint>Soltar objeto para añadir filtro</xe.bus.ghostexact.hint>
   <xe.ui.rawexpr.toggle.tip>Mostrar/ocultar editor de expresiones de texto</xe.ui.rawexpr.toggle.tip>
   <xe.ui.chip.remove>Quitar</xe.ui.chip.remove>
   <xe.ui.state.allow>Permitir</xe.ui.state.allow>
@@ -840,9 +840,9 @@
   <xe.ui.cat.cycle.tip>Clic: Sin definir -&gt; Permitir -&gt; Excluir -&gt; Sin definir</xe.ui.cat.cycle.tip>
   <xe.ui.match.exact>Objeto exacto</xe.ui.match.exact>
   <xe.ui.match.tag>Etiqueta / Categoría</xe.ui.match.tag>
-  <xe.ui.chip.exact.tip>I: Permitir/Excluir | D: A etiqueta | Mayús+Clic: Quitar</xe.ui.chip.exact.tip>
-  <xe.ui.chip.tag.tip>I: Permitir/Excluir | D / Mayús+Clic: Quitar</xe.ui.chip.tag.tip>
-  <xe.ui.countchip.tip>I: +1 | D: -1 | Rueda: ±1 | Mayús+Clic: Quitar</xe.ui.countchip.tip>
+  <xe.ui.chip.exact.tip>I: Permitir/Excluir | Ctrl+Clic: A etiqueta | Mayús+Clic: Quitar</xe.ui.chip.exact.tip>
+  <xe.ui.chip.tag.tip>I: Permitir/Excluir | Mayús+Clic: Quitar</xe.ui.chip.tag.tip>
+  <xe.ui.countchip.tip>I: +1 | Ctrl+Clic: -1 | Rueda: ±1 | Mayús+Clic: Quitar</xe.ui.countchip.tip>
   <xe.ui.cabxe.tip>Reglas rápidas XE: %1
 Haz clic para configurar Solo mantener / Cupo de existencias</xe.ui.cabxe.tip>
   <xe.ui.cabxe.mode.keep.tip>Mantener objetos listados en este armario al ordenar</xe.ui.cabxe.mode.keep.tip>
@@ -850,7 +850,7 @@ Haz clic para configurar Solo mantener / Cupo de existencias</xe.ui.cabxe.tip>
   <xe.ui.cabxe.mode.quota.tip>Mantener el cupo objetivo: repone faltantes y recupera el exceso automáticamente</xe.ui.cabxe.mode.quota.tip>
   <xe.ui.cabxe.drophint>Suelta un objeto aquí para añadir regla</xe.ui.cabxe.drophint>
   <xe.msg.purgedmissing>Eliminado(s) %1 objeto(s) de mod ausente</xe.msg.purgedmissing>
-  <xe.ui.missingmod.tip>Objeto de mod ausente (Mayús+clic der. para eliminar)</xe.ui.missingmod.tip>
+  <xe.ui.missingmod.tip>Objeto de mod ausente (Mayús+clic / Supr para eliminar)</xe.ui.missingmod.tip>
   <xe.ui.cabxe.mode.keep>Solo mantener</xe.ui.cabxe.mode.keep>
   <xe.bus.cellsonly.short>Solo celdas</xe.bus.cellsonly.short>
   <xe.bus.cellsonly.tip>Reponer únicamente desde celdas virtuales sin retirar objetos de otros armarios físicos</xe.bus.cellsonly.tip>
@@ -858,4 +858,15 @@ Haz clic para configurar Solo mantener / Cupo de existencias</xe.ui.cabxe.tip>
   <xe.store.delivertoxe.tip>Depositar los suministros comprados directamente en la red XE del submarino (el sobrante va al inventario)</xe.store.delivertoxe.tip>
   <xe.store.delivertoxe.done>Se entregaron %1 artículo(s) directamente al terminal XE</xe.store.delivertoxe.done>
   <xe.store.delivertoxe.partial>Se entregaron %1 artículo(s) al terminal XE; %2 pasaron al inventario por falta de espacio</xe.store.delivertoxe.partial>
+  <xe.bus.filterstrip.label>Filtros</xe.bus.filterstrip.label>
+  <xe.net.quickadd.filter>+Flt</xe.net.quickadd.filter>
+  <xe.net.quickadd.filter.tip>Añadir este objeto a las reglas de filtro</xe.net.quickadd.filter.tip>
+  <xe.net.quickadd.keep>+Mant</xe.net.quickadd.keep>
+  <xe.net.quickadd.keep.tip>Añadir este objeto a la lista de reserva (+1)</xe.net.quickadd.keep.tip>
+  <xe.net.quickadd.quota>+Cuota</xe.net.quickadd.quota>
+  <xe.net.quickadd.quota.tip>Añadir este objeto a la cuota de stock (+1)</xe.net.quickadd.quota.tip>
+  <xe.ui.defaultpreset.title>Vista inicial</xe.ui.defaultpreset.title>
+  <xe.ui.defaultpreset.opt.auto>Recordar</xe.ui.defaultpreset.opt.auto>
+  <xe.ui.freezelayout.state.locked>Orden: bloqueado</xe.ui.freezelayout.state.locked>
+  <xe.ui.freezelayout.state.unlocked>Orden: libre</xe.ui.freezelayout.state.unlocked>
 </infotexts>

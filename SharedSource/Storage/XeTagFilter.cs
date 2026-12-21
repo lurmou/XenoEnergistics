@@ -116,7 +116,6 @@ namespace XenoEnergistics.Storage
             return cfg.Priority == 0 &&
                    cfg.Role == XeBusRole.Storage &&
                    cfg.AccessMode == XeAccessMode.ReadWrite &&
-                   !cfg.EvictEmptyItems &&
                    !cfg.AutoCraftMissing &&
                    string.IsNullOrWhiteSpace(cfg.AllowTags) &&
                    string.IsNullOrWhiteSpace(cfg.DenyTags) &&
@@ -189,35 +188,32 @@ namespace XenoEnergistics.Storage
 
         public static string BuildQuotaFromContainer(ItemContainer? container)
         {
-            var inv = container?.Inventory;
-            if (inv == null) { return string.Empty; }
+            if (container == null) { return string.Empty; }
 
-            var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            var fallbackAll = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var countsId = new Dictionary<Identifier, int>();
+            var fallbackAllId = new Dictionary<Identifier, int>();
+            XenoEnergistics.Compat.XeContainerLogicalStock.AccumulateLogicalCounts(container.Item, container.Inventory, countsId, fallbackAllId);
 
-            foreach (var it in inv.AllItems)
-            {
-                if (it == null || it.Removed) { continue; }
-                string id = it.Prefab.Identifier.Value;
-                fallbackAll.TryGetValue(id, out int totalAll);
-                fallbackAll[id] = totalAll + 1;
-
-                if (it.MaxCondition > 0f && it.ConditionPercentage <= 0.01f) { continue; }
-                counts.TryGetValue(id, out int totalUsable);
-                counts[id] = totalUsable + 1;
-            }
-
-            var source = counts.Count > 0 ? counts : fallbackAll;
+            var source = countsId.Count > 0 ? countsId : fallbackAllId;
             if (source.Count == 0) { return string.Empty; }
 
-            var orderedKeys = new List<string>(source.Keys);
+            var orderedKeys = new List<string>(source.Count);
+            var countsByName = new Dictionary<string, int>(source.Count, StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in source)
+            {
+                string key = kv.Key.Value;
+                if (string.IsNullOrEmpty(key)) { continue; }
+                countsByName.TryGetValue(key, out int prev);
+                countsByName[key] = prev + kv.Value;
+            }
+            orderedKeys.AddRange(countsByName.Keys);
             orderedKeys.Sort(StringComparer.OrdinalIgnoreCase);
 
             var parts = new string[orderedKeys.Count];
             for (int i = 0; i < orderedKeys.Count; i++)
             {
                 string key = orderedKeys[i];
-                parts[i] = $"{key}:{source[key]}";
+                parts[i] = $"{key}:{countsByName[key]}";
             }
             return string.Join(",", parts);
         }
@@ -232,39 +228,36 @@ namespace XenoEnergistics.Storage
                     : string.Empty;
             }
 
-            var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            var fallbackAll = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var countsId = new Dictionary<Identifier, int>();
+            var fallbackAllId = new Dictionary<Identifier, int>();
 
             for (int i = 0; i < containerIds.Count; i++)
             {
                 if (Entity.FindEntityByID(containerIds[i]) is not Item item || item.Removed) { continue; }
                 var inv = item.GetComponent<ItemContainer>()?.Inventory;
-                if (inv == null) { continue; }
-
-                foreach (var it in inv.AllItems)
-                {
-                    if (it == null || it.Removed) { continue; }
-                    string id = it.Prefab.Identifier.Value;
-                    fallbackAll.TryGetValue(id, out int totalAll);
-                    fallbackAll[id] = totalAll + 1;
-
-                    if (it.MaxCondition > 0f && it.ConditionPercentage <= 0.01f) { continue; }
-                    counts.TryGetValue(id, out int totalUsable);
-                    counts[id] = totalUsable + 1;
-                }
+                XenoEnergistics.Compat.XeContainerLogicalStock.AccumulateLogicalCounts(item, inv, countsId, fallbackAllId);
             }
 
-            var source = counts.Count > 0 ? counts : fallbackAll;
+            var source = countsId.Count > 0 ? countsId : fallbackAllId;
             if (source.Count == 0) { return string.Empty; }
 
-            var orderedKeys = new List<string>(source.Keys);
+            var countsByName = new Dictionary<string, int>(source.Count, StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in source)
+            {
+                string key = kv.Key.Value;
+                if (string.IsNullOrEmpty(key)) { continue; }
+                countsByName.TryGetValue(key, out int prev);
+                countsByName[key] = prev + kv.Value;
+            }
+
+            var orderedKeys = new List<string>(countsByName.Keys);
             orderedKeys.Sort(StringComparer.OrdinalIgnoreCase);
 
             var parts = new string[orderedKeys.Count];
             for (int i = 0; i < orderedKeys.Count; i++)
             {
                 string key = orderedKeys[i];
-                parts[i] = $"{key}:{source[key]}";
+                parts[i] = $"{key}:{countsByName[key]}";
             }
             return string.Join(",", parts);
         }

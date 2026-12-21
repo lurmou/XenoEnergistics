@@ -207,7 +207,8 @@ namespace XenoEnergistics.UI
 
             monitorViewHost = new GUIFrame(new RectTransform(Vector2.One, root.RectTransform), style: null)
             {
-                Visible = false
+                Visible = false,
+                IgnoreLayoutGroups = true
             };
             BuildFullProductionMonitor(monitorViewHost);
 
@@ -307,20 +308,6 @@ namespace XenoEnergistics.UI
         public void RefreshIfNeeded()
         {
             double now = Timing.TotalTime;
-            var activeSearch = GetActiveSearchBox();
-            if (activeSearch != null &&
-                activeSearch.Rect.Contains(PlayerInput.MousePosition) &&
-                PlayerInput.SecondaryMouseButtonClicked())
-            {
-                if (!string.IsNullOrEmpty(activeSearch.Text))
-                {
-                    SyncSearchBoxTexts(string.Empty);
-                }
-                searchQuery = string.Empty;
-                catalogPendingRebuild = true;
-                nextCatalogRebuildTime = 0;
-                activeSearch.Select();
-            }
 
             if (!stateRequested)
             {
@@ -1320,7 +1307,7 @@ namespace XenoEnergistics.UI
                 for (int i = 0; i < rows.Count; i++)
                 {
                     var r = rows[i];
-                    var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), catalogListBox.Content.RectTransform), "ListBoxElement")
+                    var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), catalogListBox.Content.RectTransform, isFixedSize: true), "ListBoxElement")
                     {
                         UserData = r.Spec,
                         Selected = selectedRecipeHash == r.Spec.RecipeHash
@@ -1417,7 +1404,7 @@ namespace XenoEnergistics.UI
                 for (int i = 0; i < rows.Count; i++)
                 {
                     var r = rows[i];
-                    var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), catalogListBox.Content.RectTransform), "ListBoxElement")
+                    var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), catalogListBox.Content.RectTransform, isFixedSize: true), "ListBoxElement")
                     {
                         UserData = r.Entry.Key,
                         Selected = selectedDeconstructKey == r.Entry.Key
@@ -1512,7 +1499,7 @@ namespace XenoEnergistics.UI
                 for (int i = 0; i < matchedRules.Count; i++)
                 {
                     var (rule, prefab, itemName, kindTag) = matchedRules[i];
-                    var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), catalogListBox.Content.RectTransform), "ListBoxElement")
+                    var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), catalogListBox.Content.RectTransform, isFixedSize: true), "ListBoxElement")
                     {
                         UserData = rule,
                         Selected = selectedRuleId == rule.RuleId
@@ -1557,7 +1544,7 @@ namespace XenoEnergistics.UI
 
                 if (matchedRules.Count == 0)
                 {
-                    new GUITextBlock(new RectTransform(new Point(rowW, rowH), catalogListBox.Content.RectTransform), TextManager.Get("xe.craft.autorule.emptyshort").Fallback("No custom rules"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center)
+                    new GUITextBlock(new RectTransform(new Point(rowW, rowH), catalogListBox.Content.RectTransform, isFixedSize: true), TextManager.Get("xe.craft.autorule.emptyshort").Fallback("No custom rules"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center)
                     {
                         CanBeFocused = false
                     };
@@ -2212,7 +2199,7 @@ namespace XenoEnergistics.UI
 
         private void AddDetailSectionHeader(int width, int height, LocalizedString text, Color color)
         {
-            var bar = new GUIFrame(new RectTransform(new Point(width, height), detailListBox!.Content.RectTransform), null)
+            var bar = new GUIFrame(new RectTransform(new Point(width, height), detailListBox!.Content.RectTransform, isFixedSize: true), null)
             {
                 Color = new Color(16, 28, 34, 145),
                 CanBeFocused = false,
@@ -2249,7 +2236,7 @@ namespace XenoEnergistics.UI
             int gap = Math.Max(4, GUI.IntScale(5f));
             int tileW = Math.Max(100, (rowW - gap * (cols - 1)) / cols);
 
-            var rowHost = new GUIFrame(new RectTransform(new Point(rowW, tileH), detailListBox!.Content.RectTransform), style: null)
+            var rowHost = new GUIFrame(new RectTransform(new Point(rowW, tileH), detailListBox!.Content.RectTransform, isFixedSize: true), style: null)
             {
                 CanBeFocused = false,
                 UserData = null
@@ -2258,7 +2245,7 @@ namespace XenoEnergistics.UI
             for (int c = 0; c < count; c++)
             {
                 var spec = specs[startIdx + c];
-                var tileRect = new RectTransform(new Point(tileW, tileH), rowHost.RectTransform, Anchor.TopLeft)
+                var tileRect = new RectTransform(new Point(tileW, tileH), rowHost.RectTransform, Anchor.TopLeft, isFixedSize: true)
                 {
                     AbsoluteOffset = new Point(c * (tileW + gap), 0)
                 };
@@ -2342,7 +2329,7 @@ namespace XenoEnergistics.UI
 
         private GUITextBlock AddDetailTextLine(int width, int height, LocalizedString text, Color color)
         {
-            var tb = new GUITextBlock(new RectTransform(new Point(width, height), detailListBox!.Content.RectTransform), string.Empty, color, GUIStyle.SmallFont, Alignment.CenterLeft)
+            var tb = new GUITextBlock(new RectTransform(new Point(width, height), detailListBox!.Content.RectTransform, isFixedSize: true), string.Empty, color, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 Padding = new Vector4(4, 0, 4, 0),
                 AutoScaleHorizontal = true,
@@ -2455,14 +2442,14 @@ namespace XenoEnergistics.UI
 
                     if (machines.Length == 0)
                     {
-                        new GUITextBlock(new RectTransform(new Point(rowW, allRowH * 2), machineListBox.Content.RectTransform), TextManager.Get("xe.craft.nomachines").Fallback("No assemblers, fabricators, or deconstructors online"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center, wrap: true)
+                        new GUITextBlock(new RectTransform(new Point(rowW, allRowH * 2), machineListBox.Content.RectTransform, isFixedSize: true), TextManager.Get("xe.craft.nomachines").Fallback("No assemblers, fabricators, or deconstructors online"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center, wrap: true)
                         {
                             CanBeFocused = false
                         };
                     }
                     else
                     {
-                        var allFrame = new GUIFrame(new RectTransform(new Point(rowW, allRowH), machineListBox.Content.RectTransform), "ListBoxElement")
+                        var allFrame = new GUIFrame(new RectTransform(new Point(rowW, allRowH), machineListBox.Content.RectTransform, isFixedSize: true), "ListBoxElement")
                         {
                             Color = new Color(210, 235, 240, 120),
                             UserData = (ushort)0,
@@ -2480,7 +2467,7 @@ namespace XenoEnergistics.UI
                         {
                             var m = machines[i];
                             var (titleText, subText, color, lampStyle, lampLit) = FormatMachineRow(m, machineNames);
-                            var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), machineListBox.Content.RectTransform), "ListBoxElement")
+                            var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), machineListBox.Content.RectTransform, isFixedSize: true), "ListBoxElement")
                             {
                                 Color = new Color(210, 235, 240, 120),
                                 UserData = m.EntityId,
@@ -2627,7 +2614,7 @@ namespace XenoEnergistics.UI
                         LocalizedString emptyMsg = selectedMachineFilterId == 0
                             ? TextManager.Get("xe.craft.nojobs").Fallback("No active automation jobs")
                             : TextManager.Get("xe.craft.nomachinejobs").Fallback("No active jobs on this machine");
-                        new GUITextBlock(new RectTransform(new Point(rowW, rowH), jobListBox.Content.RectTransform), emptyMsg, GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center)
+                        new GUITextBlock(new RectTransform(new Point(rowW, rowH), jobListBox.Content.RectTransform, isFixedSize: true), emptyMsg, GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center)
                         {
                             CanBeFocused = false
                         };
@@ -2641,7 +2628,7 @@ namespace XenoEnergistics.UI
                             bool isWaitingStorage = j.State == XeJobState.WaitingStorage;
                             int rowIndent = isSub ? Math.Max(14, GUI.IntScale(16f)) : 0;
 
-                            var rowHost = new GUIFrame(new RectTransform(new Point(rowW, rowH), jobListBox.Content.RectTransform), style: null)
+                            var rowHost = new GUIFrame(new RectTransform(new Point(rowW, rowH), jobListBox.Content.RectTransform, isFixedSize: true), style: null)
                             {
                                 Color = Color.Transparent,
                                 CanBeFocused = false
@@ -2649,7 +2636,7 @@ namespace XenoEnergistics.UI
                             if (isSub)
                             {
                                 // Subtle cyan tree branch guide bar on left edge for prerequisite sub-craft steps
-                                new GUIFrame(new RectTransform(new Point(2, Math.Max(16, rowH - 8)), rowHost.RectTransform, Anchor.CenterLeft)
+                                new GUIFrame(new RectTransform(new Point(2, Math.Max(16, rowH - 8)), rowHost.RectTransform, Anchor.CenterLeft, isFixedSize: true)
                                 {
                                     AbsoluteOffset = new Point(Math.Max(4, rowIndent / 2 - 2), 0)
                                 }, null)
@@ -2659,7 +2646,7 @@ namespace XenoEnergistics.UI
                                 };
                             }
 
-                            var rowFrame = new GUIFrame(new RectTransform(new Point(Math.Max(120, rowW - rowIndent), rowH), rowHost.RectTransform, Anchor.CenterRight), "ListBoxElement")
+                            var rowFrame = new GUIFrame(new RectTransform(new Point(Math.Max(120, rowW - rowIndent), rowH), rowHost.RectTransform, Anchor.CenterRight, isFixedSize: true), "ListBoxElement")
                             {
                                 Color = isSub ? new Color(185, 225, 235, 100) : new Color(210, 235, 240, 120)
                             };
@@ -3327,13 +3314,17 @@ namespace XenoEnergistics.UI
 
         private int GetDisplayedIngredientCount(XeRecipeIngredient ing)
         {
-            bool useCond = ing.HasConditionConstraint;
+            bool useCond = ing.HasConditionConstraint && (!ing.IsDefaultFullCondition || conditionStock.Count > 0);
             int Lookup(Identifier id)
             {
                 if (id.IsEmpty) { return 0; }
                 if (useCond)
                 {
                     return conditionStock.TryGetValue((id, ing.MinCondPermille, ing.MaxCondPermille), out int c) ? c : 0;
+                }
+                if (ing.MinCondition > 0.0001f)
+                {
+                    return stockByIdentifier.TryGetValue(id, out int u) ? u : 0;
                 }
                 return totalStockByIdentifier.TryGetValue(id, out int t) ? t : 0;
             }

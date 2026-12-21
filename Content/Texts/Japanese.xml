@@ -91,7 +91,7 @@
   <xe.ui.view.grid>グリッド</xe.ui.view.grid>
   <xe.ui.view.list>リスト</xe.ui.view.list>
   <xe.ui.dropdeposit>離してネットワークに収納 (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>左クリック: x1/製造  Shift+左: スタック  Alt+左: 製造  Alt+右: 位置特定  Shift+右/P: 固定  Ctrl+右/L: AIロック  Shift+ホイール: x1</xe.ui.gridhint>
+  <xe.ui.gridhint>左: x1/製造  Shift+左: スタック  Alt+左: 製造  F: 特定  P: 固定  L: AIロック  K: 白リスト  Shift+ホイール: x1</xe.ui.gridhint>
   <xe.ui.locate>位置特定</xe.ui.locate>
   <xe.ui.refresh>更新</xe.ui.refresh>
   <xe.ui.virtualcabs>自動マウント済艦内キャビネット</xe.ui.virtualcabs>
@@ -180,7 +180,7 @@
   <entityname.xe_module_wireless_bridge>XE 無線ブリッジカード</entityname.xe_module_wireless_bridge>
   <entitydescription.xe_module_wireless_bridge>ホスト拡張カード：同一チャンネル（‖color:gui.yellow‖1–99‖color:end‖）の友好・ドッキング済潜水艦の XE ネットワークを自動統合します。</entitydescription.xe_module_wireless_bridge>
   <entityname.xe_wireless_terminal>XE 携帯無線ターミナル</entityname.xe_wireless_terminal>
-  <entitydescription.xe_wireless_terminal>ホストの無線アクセスカード範囲内で即座に倉庫へアクセスできる携帯端末。‖color:gui.blue‖[V]‖color:end‖ キーで素早く開閉できます。</entitydescription.xe_wireless_terminal>
+  <entitydescription.xe_wireless_terminal>ホストの無線アクセスカード範囲内で即座に倉庫へアクセスできる携帯端末。‖color:gui.blue‖[O]‖color:end‖ キーで素早く開閉できます。</entitydescription.xe_wireless_terminal>
 
   <xe.status.outofrange>圏外</xe.status.outofrange>
   <xe.status.wireless>無線</xe.status.wireless>
@@ -249,7 +249,7 @@
   <xe.ui.content.craftable>製造可のみ</xe.ui.content.craftable>
   <xe.ui.badge.craft>製造</xe.ui.badge.craft>
   <xe.ui.shiftlocked>配置ロック中</xe.ui.shiftlocked>
-  <xe.ui.searchtip>詳細検索: スペース=AND | |=OR | #タグ | $説明 | *ID | 右クリックで消去</xe.ui.searchtip>
+  <xe.ui.searchtip>詳細検索: スペース=AND | |=OR | #タグ | $説明 | *ID</xe.ui.searchtip>
   <xe.craft.qtytip>数式（例: 4*6）や =N（合計 N 個まで補充）に対応。Enter で発注</xe.craft.qtytip>
 
   <xe.linker.selectpowerhub>ホストターミナルをクリックした後、キャビネット・機器・スーパーキャパシタをクリックしてリンク</xe.linker.selectpowerhub>
@@ -277,14 +277,14 @@
   <xe.msg.importedpartial>%1 個を ME ドライブへ取り込みました（満杯のため残りはキャビネットに保持）</xe.msg.importedpartial>
   <xe.msg.nothingtoimport>ME ドライブへ取り込める対象アイテムがありません</xe.msg.nothingtoimport>
   <xe.msg.nodrives>書き込み可能なストレージセル入り ME ドライブがオンラインではありません</xe.msg.nodrives>
-  <xe.hotkey.nowireless>V キーで開くには XE 無線ターミナルを所持してください</xe.hotkey.nowireless>
+  <xe.hotkey.nowireless>O キーで開くには XE 無線ターミナルを所持してください</xe.hotkey.nowireless>
 
   <xe.ui.freezelayout.tip>出し入れ中にグリッド上のアイテム位置を固定します（Ctrl 長押しで一時固定）</xe.ui.freezelayout.tip>
   <xe.craft.deconstructnote>自動分解：選択したアイテムをデコンストラクターへ送り素材を回収します</xe.craft.deconstructnote>
   <xe.craft.autorulenote>自動ルール：目標在庫の維持や余剰アイテムの自動分解を行います</xe.craft.autorulenote>
 
   <entityname.xe_armory_cell>XE 武器庫ストレージセル</entityname.xe_armory_cell>
-  <entitydescription.xe_armory_cell>潜水服・装填済武器・遺伝子・ID カード・中身入りクレート向けの高密度セル（最小バイト消費で最大 ‖color:gui.yellow‖512 種類‖color:end‖）。大量の素材は通常セル推奨。</entitydescription.xe_armory_cell>
+  <entitydescription.xe_armory_cell>潜水服・スクーター・装填済武器・遺伝子・ID カード・クレート向けセル（‖color:gui.yellow‖256 種類・容量 256‖color:end‖、本体と中身各 1 消費・装備約 128 点）。大量素材は通常セル推奨。</entitydescription.xe_armory_cell>
   <xe.ui.dropstorewhole>左側にドロップ: 容器ごと保管（中身保持）</xe.ui.dropstorewhole>
   <xe.ui.dropunpack>右側にドロップ: 中身を展開して収納</xe.ui.dropunpack>
   <xe.msg.unpacked>コンテナから %1 個のアイテムをネットワークへ展開収納しました</xe.msg.unpacked>
@@ -551,7 +551,7 @@
   <xe.display.canvas.hint>ドラッグで移動/入替 · 右下角ドラッグでリサイズ · 下へドロップで仮置き</xe.display.canvas.hint>
 
   <xe.ui.freezelayout.label>並び固定</xe.ui.freezelayout.label>
-  <xe.ui.help.storage>ターミナルショートカット:\n左クリック: 1個取得（在庫0で製造可なら製造を開く）\nShift+左クリック: スタック取得\nAlt+左クリック: 自動製造へ移動\nAlt+右クリック: コンテナ位置特定\nShift+右クリック / P: ピン留め切替\nShift+ホイール: 1個ずつ取得 · ドラッグ＆ドロップ: 収納</xe.ui.help.storage>
+  <xe.ui.help.storage>ターミナルショートカット:\n左クリック: 1個取得（在庫0で製造可なら製造を開く）\nShift+左クリック: スタック取得（不足MOD品は削除）\nAlt+左クリック: 自動製造へ移動 · F: コンテナ位置特定\nホバー + P: 固定 · L: AIロック · K: ホワイトリスト · Del: 不足品削除\nShift+ホイール: 1個ずつ取得 · ドラッグ＆ドロップ: 収納</xe.ui.help.storage>
   <xe.bus.autocraftmissing.label>不足分を自動製造</xe.bus.autocraftmissing.label>
   <xe.power.legend.charge>残量</xe.power.legend.charge>
   <xe.power.legend.gen>総発電</xe.power.legend.gen>
@@ -813,8 +813,8 @@
   <xe.bus.invertkeep>反転</xe.bus.invertkeep>
   <xe.bus.invertkeep.tip>反転モード: リスト内のアイテムのみ取り込み/整理を許可し、それ以外を保管庫に残します。</xe.bus.invertkeep.tip>
   <xe.ui.whitelist.btn>リスト</xe.ui.whitelist.btn>
-  <xe.ui.whitelist.tip>この端末のホワイトリストのみ表示。Ctrl+Shift+右クリック（または W）で追加/削除。</xe.ui.whitelist.tip>
-  <xe.ui.defaultpreset.tip>クリックでこの端末を開いた時の初期表示を切替（端末別に保存）。</xe.ui.defaultpreset.tip>
+  <xe.ui.whitelist.tip>この端末のホワイトリストのみ表示。ホバーして K で追加/削除。</xe.ui.whitelist.tip>
+  <xe.ui.defaultpreset.tip>クリックしてこの端末を開いた時の初期表示を選択（端末別に保存）。</xe.ui.defaultpreset.tip>
   <xe.ui.defaultpreset.auto>初期: 自動</xe.ui.defaultpreset.auto>
   <xe.ui.defaultpreset.all>初期: 全て</xe.ui.defaultpreset.all>
   <xe.ui.defaultpreset.whitelist>初期: リスト</xe.ui.defaultpreset.whitelist>
@@ -827,11 +827,11 @@
   <xe.bus.autoreclaim.tip>割当リストの超過分を自動でネットワークへ回収</xe.bus.autoreclaim.tip>
   <xe.bus.reclaimunlisted.short>未登録回収</xe.bus.reclaimunlisted.short>
   <xe.bus.reclaimunlisted.tip>割当リストにないアイテムも回収（初期設定オフ）</xe.bus.reclaimunlisted.tip>
-  <xe.bus.quota.drophint>ドロップ → 割当（左+1 / 右-1）</xe.bus.quota.drophint>
-  <xe.bus.keep.drophint>ドロップ → 保持（左+1 / 右-1）</xe.bus.keep.drophint>
+  <xe.bus.quota.drophint>アイテムをドロップして割当追加</xe.bus.quota.drophint>
+  <xe.bus.keep.drophint>アイテムをドロップして保持追加</xe.bus.keep.drophint>
   <xe.bus.rebalance>今すぐ均衡</xe.bus.rebalance>
   <xe.bus.rebalance.tip>このキャビネットの余剰回収と不足補充を即時実行</xe.bus.rebalance.tip>
-  <xe.bus.ghostexact.hint>ドロップで完全一致追加（左:許可/除外 右:タグ変換）</xe.bus.ghostexact.hint>
+  <xe.bus.ghostexact.hint>アイテムをドロップしてフィルタ追加</xe.bus.ghostexact.hint>
   <xe.ui.rawexpr.toggle.tip>高度なテキスト式エディタを開閉</xe.ui.rawexpr.toggle.tip>
   <xe.ui.chip.remove>削除</xe.ui.chip.remove>
   <xe.ui.state.allow>許可</xe.ui.state.allow>
@@ -840,9 +840,9 @@
   <xe.ui.cat.cycle.tip>クリック: 未設定 → 許可 → 除外 → 未設定</xe.ui.cat.cycle.tip>
   <xe.ui.match.exact>完全一致</xe.ui.match.exact>
   <xe.ui.match.tag>タグ / カテゴリ</xe.ui.match.tag>
-  <xe.ui.chip.exact.tip>左: 許可/除外 | 右: タグ変換 | Shift+クリック: 削除</xe.ui.chip.exact.tip>
-  <xe.ui.chip.tag.tip>左: 許可/除外 | 右 / Shift+クリック: 削除</xe.ui.chip.tag.tip>
-  <xe.ui.countchip.tip>左: +1 | 右: -1 | ホイール: ±1 | Shift+クリック: 削除</xe.ui.countchip.tip>
+  <xe.ui.chip.exact.tip>左: 許可/除外 | Ctrl+クリック: タグ変換 | Shift+クリック: 削除</xe.ui.chip.exact.tip>
+  <xe.ui.chip.tag.tip>左: 許可/除外 | Shift+クリック: 削除</xe.ui.chip.tag.tip>
+  <xe.ui.countchip.tip>左: +1 | Ctrl+クリック: -1 | ホイール: ±1 | Shift+クリック: 削除</xe.ui.countchip.tip>
   <xe.ui.cabxe.tip>XE クイックルール：%1
 クリックして保持のみ / 定量割当を設定</xe.ui.cabxe.tip>
   <xe.ui.cabxe.mode.keep.tip>整理・収納時に指定アイテムをこのキャビネットに保持</xe.ui.cabxe.mode.keep.tip>
@@ -850,7 +850,7 @@
   <xe.ui.cabxe.mode.quota.tip>目標数量を維持：不足分を自動補充し、超過分を自動回収します</xe.ui.cabxe.mode.quota.tip>
   <xe.ui.cabxe.drophint>ここにアイテムをドロップしてルールを追加</xe.ui.cabxe.drophint>
   <xe.msg.purgedmissing>不足MODアイテムを %1 個削除しました</xe.msg.purgedmissing>
-  <xe.ui.missingmod.tip>不足MODアイテム（Shift+右クリックで削除）</xe.ui.missingmod.tip>
+  <xe.ui.missingmod.tip>不足MODアイテム（Shift+クリック / Delete で削除）</xe.ui.missingmod.tip>
   <xe.ui.cabxe.mode.keep>保持のみ</xe.ui.cabxe.mode.keep>
   <xe.bus.cellsonly.short>セル限定</xe.bus.cellsonly.short>
   <xe.bus.cellsonly.tip>他の物理保管庫からは引き出さず、仮想ストレージセルからのみ補充します</xe.bus.cellsonly.tip>
@@ -858,4 +858,15 @@
   <xe.store.delivertoxe.tip>購入した物資を潜水艦のオンライン XE ネットワークに直接格納します（空き不足分は所持品へ）</xe.store.delivertoxe.tip>
   <xe.store.delivertoxe.done>%1 個の購入物資を XE ターミナルに直接格納しました</xe.store.delivertoxe.done>
   <xe.store.delivertoxe.partial>%1 個を XE ターミナルに格納しました。%2 個は容量不足のため所持品へ移動しました</xe.store.delivertoxe.partial>
+  <xe.bus.filterstrip.label>フィルタ規則</xe.bus.filterstrip.label>
+  <xe.net.quickadd.filter>+濾</xe.net.quickadd.filter>
+  <xe.net.quickadd.filter.tip>このアイテムをフィルタ規則に追加</xe.net.quickadd.filter.tip>
+  <xe.net.quickadd.keep>+保</xe.net.quickadd.keep>
+  <xe.net.quickadd.keep.tip>このアイテムを保持リストに追加 (+1)</xe.net.quickadd.keep.tip>
+  <xe.net.quickadd.quota>+配</xe.net.quickadd.quota>
+  <xe.net.quickadd.quota.tip>このアイテムを定数割当に追加 (+1)</xe.net.quickadd.quota.tip>
+  <xe.ui.defaultpreset.title>起動時の表示</xe.ui.defaultpreset.title>
+  <xe.ui.defaultpreset.opt.auto>前回を記憶</xe.ui.defaultpreset.opt.auto>
+  <xe.ui.freezelayout.state.locked>並び固定：オン</xe.ui.freezelayout.state.locked>
+  <xe.ui.freezelayout.state.unlocked>並び固定：オフ</xe.ui.freezelayout.state.unlocked>
 </infotexts>

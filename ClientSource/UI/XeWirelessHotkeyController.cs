@@ -67,7 +67,7 @@ namespace XenoEnergistics.UI
                 }
             }
 
-            if (!isTyping && PlayerInput.KeyHit(Keys.V))
+            if (!isTyping && PlayerInput.KeyHit(Keys.O))
             {
                 if (ActiveTerminalId != 0)
                 {
@@ -78,7 +78,7 @@ namespace XenoEnergistics.UI
                     var found = FindCarriedWirelessTerminal(character);
                     if (found == null)
                     {
-                        ShowToast(TextManager.Get("xe.hotkey.nowireless").Fallback("Carry an XE Wireless Terminal in your inventory to open with V").Value);
+                        ShowToast(TextManager.Get("xe.hotkey.nowireless").Fallback("Carry an XE Wireless Terminal in your inventory to open with O").Value);
                     }
                     else
                     {

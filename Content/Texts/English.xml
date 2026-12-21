@@ -91,7 +91,7 @@
   <xe.ui.view.grid>Grid</xe.ui.view.grid>
   <xe.ui.view.list>List</xe.ui.view.list>
   <xe.ui.dropdeposit>Drop to Deposit (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>LMB: x1/Craft  Shift+LMB: Stack  Alt+LMB: Craft  Alt+RMB: Locate  Shift+RMB/P: Pin  Ctrl+RMB/L: AI Lock  Shift+Wheel: x1</xe.ui.gridhint>
+  <xe.ui.gridhint>LMB: x1/Craft  Shift+LMB: Stack  Alt+LMB: Craft  F: Locate  P: Pin  L: AI Lock  K: Whitelist  Shift+Wheel: x1</xe.ui.gridhint>
   <xe.ui.locate>Locate</xe.ui.locate>
   <xe.ui.refresh>Refresh</xe.ui.refresh>
   <xe.ui.virtualcabs>Auto-Mounted Ship Cabinets</xe.ui.virtualcabs>
@@ -180,7 +180,7 @@
   <entityname.xe_module_wireless_bridge>XE Wireless Bridge Card</entityname.xe_module_wireless_bridge>
   <entitydescription.xe_module_wireless_bridge>Host Expansion slot card: merges XE grids across same-channel (‖color:gui.yellow‖1–99‖color:end‖) Host Terminals on friendly/docked submarines.</entitydescription.xe_module_wireless_bridge>
   <entityname.xe_wireless_terminal>XE Handheld Wireless Terminal</entityname.xe_wireless_terminal>
-  <entitydescription.xe_wireless_terminal>Portable logistics terminal for instant wireless grid access within Host Wireless Access Card range. Press ‖color:gui.blue‖[V]‖color:end‖ to toggle quickly.</entitydescription.xe_wireless_terminal>
+  <entitydescription.xe_wireless_terminal>Portable logistics terminal for instant wireless grid access within Host Wireless Access Card range. Press ‖color:gui.blue‖[O]‖color:end‖ to toggle quickly.</entitydescription.xe_wireless_terminal>
 
   <xe.status.outofrange>No Signal</xe.status.outofrange>
   <xe.status.wireless>Wireless</xe.status.wireless>
@@ -249,7 +249,7 @@
   <xe.ui.content.craftable>Craftable</xe.ui.content.craftable>
   <xe.ui.badge.craft>Craft</xe.ui.badge.craft>
   <xe.ui.shiftlocked>LAYOUT LOCKED</xe.ui.shiftlocked>
-  <xe.ui.searchtip>Advanced Search: space=AND | |=OR | #tag | $description | *id | RClick to clear</xe.ui.searchtip>
+  <xe.ui.searchtip>Advanced Search: space=AND | |=OR | #tag | $description | *id</xe.ui.searchtip>
   <xe.craft.qtytip>Supports math (e.g. 4*6) and =N (craft missing up to N total stock); press Enter to queue</xe.craft.qtytip>
 
   <xe.linker.selectpowerhub>Click Host Terminal, then click a cabinet, consumer, or Supercapacitor to link</xe.linker.selectpowerhub>
@@ -277,14 +277,14 @@
   <xe.msg.importedpartial>Imported %1 item(s) into ME Drives (drives full; remaining items kept in cabinets)</xe.msg.importedpartial>
   <xe.msg.nothingtoimport>No eligible items found to import into ME Drives</xe.msg.nothingtoimport>
   <xe.msg.nodrives>No writable ME Drive with inserted storage cells is online</xe.msg.nodrives>
-  <xe.hotkey.nowireless>Carry an XE Wireless Terminal in your inventory to open with V</xe.hotkey.nowireless>
+  <xe.hotkey.nowireless>Carry an XE Wireless Terminal in your inventory to open with O</xe.hotkey.nowireless>
 
   <xe.ui.freezelayout.tip>Lock grid item positions while extracting or depositing (hold Ctrl to lock temporarily)</xe.ui.freezelayout.tip>
   <xe.craft.deconstructnote>Auto-deconstruct: sends selected items to deconstructors for raw materials</xe.craft.deconstructnote>
   <xe.craft.autorulenote>Auto-rules: maintains target stock levels or recycles surplus items</xe.craft.autorulenote>
 
   <entityname.xe_armory_cell>XE Armory Storage Cell</entityname.xe_armory_cell>
-  <entitydescription.xe_armory_cell>High-density cell specialized for diving suits, loaded weapons, genes, ID cards, and packed crates (up to ‖color:gui.yellow‖512 types‖color:end‖ at minimal byte cost). Store bulk materials in standard cells.</entitydescription.xe_armory_cell>
+  <entitydescription.xe_armory_cell>Specialized cell for diving suits, scooters, loaded weapons, genes, ID cards, and packed crates (‖color:gui.yellow‖256 types · 256 capacity‖color:end‖, 1 unit per item and sub-item, ~128 geared items). Store bulk materials in standard cells.</entitydescription.xe_armory_cell>
   <xe.ui.dropstorewhole>Drop Left: Store Whole (Keep Contents)</xe.ui.dropstorewhole>
   <xe.ui.dropunpack>Drop Right: Unpack Contents into Network</xe.ui.dropunpack>
   <xe.msg.unpacked>Unpacked %1 item(s) from container(s) into network</xe.msg.unpacked>
@@ -552,7 +552,7 @@
   <xe.display.canvas.hint>Drag widget to move/swap · Drag bottom-right corner to resize · Drop below to stage</xe.display.canvas.hint>
 
   <xe.ui.freezelayout.label>Lock Order</xe.ui.freezelayout.label>
-  <xe.ui.help.storage>Terminal Shortcuts:\nLMB: Take 1 (or open Craft when out of stock)\nShift+LMB: Take Stack\nAlt+LMB: Jump to Crafting\nAlt+RMB: Locate Container\nShift+RMB / P: Pin / Unpin\nShift+Wheel: Take x1 · Drag Item Here: Deposit</xe.ui.help.storage>
+  <xe.ui.help.storage>Terminal Shortcuts:\nLMB: Take 1 (or open Craft when out of stock)\nShift+LMB: Take Stack (or Purge missing mod item)\nAlt+LMB: Jump to Crafting · F: Locate Container\nHover + P: Pin · L: AI Lock · K: Whitelist · Del: Purge Missing\nShift+Wheel: Take x1 · Drag Item Here: Deposit</xe.ui.help.storage>
   <xe.bus.autocraftmissing.label>Auto-Craft Missing</xe.bus.autocraftmissing.label>
   <xe.power.legend.charge>Charge</xe.power.legend.charge>
   <xe.power.legend.gen>Total</xe.power.legend.gen>
@@ -814,8 +814,8 @@
   <xe.bus.invertkeep>Invert</xe.bus.invertkeep>
   <xe.bus.invertkeep.tip>Invert Keep List: listed items MAY be imported/sorted back into the network while everything else stays in the cabinet.</xe.bus.invertkeep.tip>
   <xe.ui.whitelist.btn>List</xe.ui.whitelist.btn>
-  <xe.ui.whitelist.tip>Show only items pinned to this terminal's whitelist. Hover an item and press Ctrl+Shift+Right-Click (or W) to add/remove.</xe.ui.whitelist.tip>
-  <xe.ui.defaultpreset.tip>Click to cycle the default view applied whenever this terminal is opened (saved per terminal).</xe.ui.defaultpreset.tip>
+  <xe.ui.whitelist.tip>Show only items pinned to this terminal's whitelist. Hover an item and press K to add/remove.</xe.ui.whitelist.tip>
+  <xe.ui.defaultpreset.tip>Click to choose the default view applied whenever this terminal is opened (saved per terminal).</xe.ui.defaultpreset.tip>
   <xe.ui.defaultpreset.auto>Open: Auto</xe.ui.defaultpreset.auto>
   <xe.ui.defaultpreset.all>Open: All</xe.ui.defaultpreset.all>
   <xe.ui.defaultpreset.whitelist>Open: List</xe.ui.defaultpreset.whitelist>
@@ -828,11 +828,11 @@
   <xe.bus.autoreclaim.tip>Automatically reclaim excess listed quota items back to the network</xe.bus.autoreclaim.tip>
   <xe.bus.reclaimunlisted.short>Clear Junk</xe.bus.reclaimunlisted.short>
   <xe.bus.reclaimunlisted.tip>Also reclaim items not in the quota list (off by default)</xe.bus.reclaimunlisted.tip>
-  <xe.bus.quota.drophint>Drop item -&gt; Quota (+1/-1)</xe.bus.quota.drophint>
-  <xe.bus.keep.drophint>Drop item -&gt; Keep (+1/-1)</xe.bus.keep.drophint>
+  <xe.bus.quota.drophint>Drop item to add quota</xe.bus.quota.drophint>
+  <xe.bus.keep.drophint>Drop item to add keep</xe.bus.keep.drophint>
   <xe.bus.rebalance>Balance Now</xe.bus.rebalance>
   <xe.bus.rebalance.tip>Immediately reclaim excess and restock missing items for this cabinet</xe.bus.rebalance.tip>
-  <xe.bus.ghostexact.hint>Drop item -&gt; Exact match (LMB Allow/Deny, RMB Tag)</xe.bus.ghostexact.hint>
+  <xe.bus.ghostexact.hint>Drop item to add filter</xe.bus.ghostexact.hint>
   <xe.ui.rawexpr.toggle.tip>Toggle advanced raw text expression editor</xe.ui.rawexpr.toggle.tip>
   <xe.ui.chip.remove>Remove</xe.ui.chip.remove>
   <xe.ui.state.allow>Allow</xe.ui.state.allow>
@@ -841,9 +841,9 @@
   <xe.ui.cat.cycle.tip>Click: Unset -&gt; Allow -&gt; Deny -&gt; Unset</xe.ui.cat.cycle.tip>
   <xe.ui.match.exact>Exact Item</xe.ui.match.exact>
   <xe.ui.match.tag>Tag / Category</xe.ui.match.tag>
-  <xe.ui.chip.exact.tip>LMB: Allow/Deny | RMB: Switch to Tag | Shift+Click: Remove</xe.ui.chip.exact.tip>
-  <xe.ui.chip.tag.tip>LMB: Allow/Deny | RMB / Shift+Click: Remove</xe.ui.chip.tag.tip>
-  <xe.ui.countchip.tip>LMB: +1 | RMB: -1 | Wheel: +/-1 | Shift+Click: Remove</xe.ui.countchip.tip>
+  <xe.ui.chip.exact.tip>LMB: Allow/Deny | Ctrl+Click: Switch to Tag | Shift+Click: Remove</xe.ui.chip.exact.tip>
+  <xe.ui.chip.tag.tip>LMB: Allow/Deny | Shift+Click: Remove</xe.ui.chip.tag.tip>
+  <xe.ui.countchip.tip>LMB: +1 | Ctrl+Click: -1 | Wheel: +/-1 | Shift+Click: Remove</xe.ui.countchip.tip>
   <xe.ui.cabxe.tip>XE Quick Rules: %1
 Click to configure Keep Only / Stock Quota</xe.ui.cabxe.tip>
   <xe.ui.cabxe.mode.keep.tip>Keep listed items in this cabinet during sorting/importing</xe.ui.cabxe.mode.keep.tip>
@@ -851,7 +851,7 @@ Click to configure Keep Only / Stock Quota</xe.ui.cabxe.tip>
   <xe.ui.cabxe.mode.quota.tip>Maintain target stock quota: auto-restock deficits and reclaim excess</xe.ui.cabxe.mode.quota.tip>
   <xe.ui.cabxe.drophint>Drop item here to add rule</xe.ui.cabxe.drophint>
   <xe.msg.purgedmissing>Purged %1 missing-mod item(s)</xe.msg.purgedmissing>
-  <xe.ui.missingmod.tip>Missing mod item (Shift+RMB to purge)</xe.ui.missingmod.tip>
+  <xe.ui.missingmod.tip>Missing mod item (Shift+Click / Del to purge)</xe.ui.missingmod.tip>
   <xe.ui.cabxe.mode.keep>Keep Only</xe.ui.cabxe.mode.keep>
   <xe.bus.cellsonly.short>Cells Only</xe.bus.cellsonly.short>
   <xe.bus.cellsonly.tip>Restock only from ME virtual storage cells without pulling from other physical cabinets</xe.bus.cellsonly.tip>
@@ -859,4 +859,15 @@ Click to configure Keep Only / Stock Quota</xe.ui.cabxe.tip>
   <xe.store.delivertoxe.tip>Deposit purchased supplies directly into the submarine's online XE network (overflow goes to inventory)</xe.store.delivertoxe.tip>
   <xe.store.delivertoxe.done>Delivered %1 purchased item(s) directly to the XE Terminal</xe.store.delivertoxe.done>
   <xe.store.delivertoxe.partial>Delivered %1 item(s) to the XE Terminal; %2 overflow item(s) moved to inventory</xe.store.delivertoxe.partial>
+  <xe.bus.filterstrip.label>Filter Rules</xe.bus.filterstrip.label>
+  <xe.net.quickadd.filter>+Flt</xe.net.quickadd.filter>
+  <xe.net.quickadd.filter.tip>Add this item to filter rules</xe.net.quickadd.filter.tip>
+  <xe.net.quickadd.keep>+Keep</xe.net.quickadd.keep>
+  <xe.net.quickadd.keep.tip>Add this item to keep list (+1)</xe.net.quickadd.keep.tip>
+  <xe.net.quickadd.quota>+Qty</xe.net.quickadd.quota>
+  <xe.net.quickadd.quota.tip>Add this item to stock quota (+1)</xe.net.quickadd.quota.tip>
+  <xe.ui.defaultpreset.title>Default Open View</xe.ui.defaultpreset.title>
+  <xe.ui.defaultpreset.opt.auto>Remember Last</xe.ui.defaultpreset.opt.auto>
+  <xe.ui.freezelayout.state.locked>Order Lock: Locked</xe.ui.freezelayout.state.locked>
+  <xe.ui.freezelayout.state.unlocked>Order Lock: Unlocked</xe.ui.freezelayout.state.unlocked>
 </infotexts>

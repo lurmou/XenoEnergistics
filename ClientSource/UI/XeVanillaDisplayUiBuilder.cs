@@ -219,7 +219,7 @@ namespace XenoEnergistics.UI
             if (added == 0)
             {
                 new GUITextBlock(
-                    new RectTransform(new Point(rowW, 26), _cloneList.Content.RectTransform),
+                    new RectTransform(new Point(rowW, 26), _cloneList.Content.RectTransform, isFixedSize: true),
                     TextManager.Get("xe.display.clone.empty").Fallback("No configured displays found on sub"),
                     GUIStyle.TextColorDim,
                     GUIStyle.SmallFont,
@@ -442,6 +442,7 @@ namespace XenoEnergistics.UI
             _cloneOverlay = new GUIFrame(new RectTransform(new Vector2(0.88f, 0.64f), _rootFrame.RectTransform, Anchor.Center), style: "GUIFrame")
             {
                 Visible = false,
+                IgnoreLayoutGroups = true,
                 CanBeFocused = true
             };
             new GUIFrame(new RectTransform(new Vector2(0.984f, 0.972f), _cloneOverlay.RectTransform, Anchor.Center), null)

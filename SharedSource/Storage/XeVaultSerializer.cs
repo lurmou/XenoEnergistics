@@ -245,7 +245,7 @@ namespace XenoEnergistics.Storage
             if (string.IsNullOrWhiteSpace(payloadBase64) || rootIdentifier.IsEmpty) { return false; }
             try
             {
-                string xml = DecompressFromBase64(payloadBase64);
+                string? xml = TryDecodePayloadToXml(payloadBase64);
                 if (string.IsNullOrWhiteSpace(xml)) { return false; }
                 var rootNode = XElement.Parse(xml, LoadOptions.None);
                 return CanAutoMigrateVaultNodeToL1(rootNode, rootIdentifier, currentLevelSeed);
@@ -404,32 +404,57 @@ namespace XenoEnergistics.Storage
             return true;
         }
 
-        public static int CountSubItemsMatchingIdentifier(string? payloadBase64, Identifier targetId)
+        public static Dictionary<Identifier, int>? ExtractSubItemCounts(string? payload)
         {
-            if (string.IsNullOrWhiteSpace(payloadBase64) || targetId.IsEmpty) { return 0; }
+            if (string.IsNullOrWhiteSpace(payload)) { return null; }
             try
             {
-                string xml = DecompressFromBase64(payloadBase64);
-                if (string.IsNullOrWhiteSpace(xml)) { return 0; }
+                string? xml = TryDecodePayloadToXml(payload);
+                if (string.IsNullOrWhiteSpace(xml)) { return null; }
 
                 var rootNode = XElement.Parse(xml, LoadOptions.None);
-                int count = 0;
+                Dictionary<Identifier, int>? counts = null;
                 foreach (var sub in rootNode.Descendants("Sub"))
                 {
                     var childV = sub.Element("V");
                     var childItem = childV?.Element("Item");
                     string? idStr = childItem?.Attribute("identifier")?.Value;
-                    if (!string.IsNullOrEmpty(idStr) && targetId.Equals(idStr.ToIdentifier()))
-                    {
-                        count++;
-                    }
+                    if (string.IsNullOrEmpty(idStr)) { continue; }
+                    var subId = idStr.ToIdentifier();
+                    counts ??= new Dictionary<Identifier, int>();
+                    counts.TryGetValue(subId, out int prev);
+                    counts[subId] = prev + 1;
                 }
-                return count;
+                return counts;
             }
             catch
             {
-                return 0;
+                return null;
             }
+        }
+
+        public static int CountSubItemsMatchingIdentifier(string? payloadBase64, Identifier targetId)
+        {
+            if (string.IsNullOrWhiteSpace(payloadBase64) || targetId.IsEmpty) { return 0; }
+            var counts = ExtractSubItemCounts(payloadBase64);
+            return counts != null && counts.TryGetValue(targetId, out int qty) ? qty : 0;
+        }
+
+        public static void NormalizeElementRectToOrigin(XElement itemElement)
+        {
+            var rectAttr = itemElement.Attribute("rect");
+            if (rectAttr == null) { return; }
+            string raw = rectAttr.Value;
+            if (string.IsNullOrWhiteSpace(raw)) { return; }
+
+            var parts = raw.Split(',');
+            if (parts.Length != 4) { return; }
+            if (!int.TryParse(parts[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out _)) { return; }
+            if (!int.TryParse(parts[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out _)) { return; }
+            if (!int.TryParse(parts[2].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int w)) { return; }
+            if (!int.TryParse(parts[3].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int h)) { return; }
+
+            rectAttr.Value = $"0,0,{w.ToString(CultureInfo.InvariantCulture)},{h.ToString(CultureInfo.InvariantCulture)}";
         }
 
         public static bool HasExtraRuntimeTags(IEnumerable<Identifier>? instanceTags, IReadOnlySet<Identifier>? prefabTags)
@@ -676,15 +701,14 @@ namespace XenoEnergistics.Storage
         {
             int subCount = 0;
             XElement vaultNode = CaptureNode(rootItem, ref subCount, isRoot: true);
-            string xml = vaultNode.ToString(SaveOptions.DisableFormatting);
-            string compressedB64 = CompressToBase64(xml);
+            string canonicalXml = vaultNode.ToString(SaveOptions.DisableFormatting);
             float condPct = rootItem.MaxCondition <= 0f ? 100f : Math.Clamp(rootItem.ConditionPercentage, 0f, 100f);
             var key = XeItemVariantHelper.BuildItemKey(rootItem, out var variantInfo);
             return new XeVaultRecord(
                 key,
                 condPct,
                 subCount,
-                compressedB64,
+                canonicalXml,
                 variantInfo.VariantItemId,
                 variantInfo.AmmoCount,
                 variantInfo.AmmoCapacity,
@@ -709,7 +733,7 @@ namespace XenoEnergistics.Storage
             if (string.IsNullOrWhiteSpace(payloadBase64)) { return false; }
             try
             {
-                string xml = DecompressFromBase64(payloadBase64);
+                string? xml = TryDecodePayloadToXml(payloadBase64);
                 if (string.IsNullOrWhiteSpace(xml)) { return false; }
                 var rootNode = XElement.Parse(xml, LoadOptions.None);
                 isIgnoredByAi = string.Equals(rootNode.Attribute("xe_ignored")?.Value, "1", StringComparison.Ordinal);
@@ -760,6 +784,7 @@ namespace XenoEnergistics.Storage
 
             savedItem.Attribute("ID")?.Remove();
             savedItem.Attribute("linked")?.Remove();
+            NormalizeElementRectToOrigin(savedItem);
 
             foreach (var child in savedItem.Elements())
             {
@@ -797,7 +822,7 @@ namespace XenoEnergistics.Storage
         {
             if (string.IsNullOrWhiteSpace(record.PayloadBase64)) { return null; }
 
-            string xml = DecompressFromBase64(record.PayloadBase64);
+            string? xml = TryDecodePayloadToXml(record.PayloadBase64);
             if (string.IsNullOrWhiteSpace(xml)) { return null; }
 
             var rootNode = XElement.Parse(xml, LoadOptions.None);
@@ -969,6 +994,18 @@ namespace XenoEnergistics.Storage
                 gzip.Write(raw, 0, raw.Length);
             }
             return Convert.ToBase64String(ms.ToArray());
+        }
+
+        private static string? TryDecodePayloadToXml(string? payload)
+        {
+            if (string.IsNullOrWhiteSpace(payload)) { return null; }
+            string trimmed = payload.TrimStart();
+            if (trimmed.Length == 0) { return null; }
+            if (trimmed[0] == '<')
+            {
+                return trimmed;
+            }
+            return DecompressFromBase64(payload);
         }
 
         private static string DecompressFromBase64(string base64)

@@ -2,17 +2,17 @@
 
 [English](README.md) | [简体中文](README_ZH.md)
 
-**XenoEnergistics (XE)** is an open-source **.NET 8 `IBarotraumaPlugin`** C# mod for **Barotrauma** (`1.15.33.2`). It delivers unified submarine storage, virtual ME drives, automated crafting & stock maintenance, 1×1 auto-merging wall telemetry displays, a free-layout player HUD canvas (`Alt+H`), Item IO Framework (`<ConditionStorage />`) compatibility, bidirectional ship energy storage & wireless power distribution, and zero-override structural cabinet/junction refitting—built with **100% real item conservation** and **zero vanilla `<Override>` XML edits**.
+**XenoEnergistics (XE)** is an open-source **.NET 8 `IBarotraumaPlugin`** C# mod for **Barotrauma** (`1.15.40.0`). It delivers unified submarine storage, high-scale virtual ME drives, automated crafting & stock maintenance, 1×1 auto-merging wall telemetry displays, a free-layout player HUD canvas (`Alt+H`), **IO Storage / IO Storage - Cabinets** & Item IO Framework compatibility, outpost store XE delivery, bidirectional ship energy storage & wireless power distribution, and zero-override structural cabinet/junction refitting—built with **100% real item conservation** and **zero vanilla `<Override>` XML edits**.
 
 ---
 
 ## Core Architecture & Design Guarantees
 
-- **Zero Vanilla `<Override>` Tags (`0` Overrides)**: All `22` XE items (`Content/Items/XeItems.xml`, with custom submarine-native sprite atlas `Content/Items/XeSprites.png`) are purely additive. Vanilla prefabs, submarines, and third-party mods are never overwritten.
-- **100% Real Item Conservation**: Items stored in physical linked cabinets or virtual ME drive cells (`1k / 4k / 16k / 64k / Armory`) retain their real Barotrauma prefab, stack/condition/quality state, contained sub-items, and serialized component metadata (`XeVaultSerializer`, GZip + Base64 in memory).
-- **Third-Party Storage Compatibility**: Compatible with **Item IO Framework / IO Boxes** (`<ConditionStorage />`) via `XeConditionStorageBridge`—reads, extracts from, and deposits into IO overflow boxes directly without draining their contents out of the box.
+- **Zero Vanilla `<Override>` Tags (`0` Overrides)**: All `23` XE items (`Content/Items/XeItems.xml`, with custom submarine-native sprite & UI icon atlas `Content/Items/XeSprites.png`) are purely additive. Vanilla prefabs, submarines, and third-party mods are never overwritten.
+- **100% Real Item Conservation & 300k-Scale Unified Engine**: Items stored in physical linked cabinets or unified virtual ME drive cells (`1k / 4k / 16k / 64k` + `256`-capacity 1:1 `Armory` cell) retain their real Barotrauma prefab, stack/condition/quality state, contained sub-items, and serialized component metadata (`XeVaultSerializer`, GZip + Base64 in memory).
+- **Third-Party Storage Compatibility**: Compatible with **IO Storage / IO Storage - Cabinets** (`SlotStackManager`) and **Item IO Framework / IO Boxes** (`<ConditionStorage />`) via `IoStorageSlotStackAdapter` & `XeConditionStorageBridge`—supporting virtual-first accounting, extraction, deposit, reclaim, quotas, and relocator vacuum without emptying boxes.
 - **Singleplayer & Multiplayer Parity**: Clean Client/Server split (`XenoEnergistics.Client.dll` + `XenoEnergistics.Server.dll`) over Barotrauma's `IPluginGameNetwork` with server-authoritative mutation, compressed delta/snapshot sync, and server-only TypeRef isolation (`0` UI/Graphics/Input client types leaked into `XenoEnergistics.Server.dll`).
-- **Full Localization Parity**: `742` paired English (`Content/Texts/English.xml`) and Simplified Chinese (`Content/Texts/ChineseSimplified.xml`) string keys (`KEY_DIFF = 0`).
+- **Full 13-Language Localization Parity**: `813` synchronized keys across all `13` official Barotrauma language packs (`Content/Texts/*.xml`, `KEY_DIFF = 0`, `PLACEHOLDER_DIFF = 0`).
 
 ---
 
@@ -20,12 +20,12 @@
 
 ### 1. All-in-One Host Terminal (`xe_terminal` & `xe_wireless_terminal`)
 - **Unified Host Hardware**: `xe_terminal` combines the network controller, terminal interface, built-in ME drive bay, core tier upgrade slot (`xe_core_module_2` / `xe_core_module_3`), modular expansion slots (`xe_module_wireless_power`, `xe_module_wireless_ap`, `xe_module_wireless_bridge`), and an integrated `mobilebattery` emergency UPS slot into one compact wall unit.
-- **Persistent Header Telemetry**: Live network status (`Online / No Power / No Bandwidth / No Signal / Emergency Cold-Start`), slot & byte capacity bar, **Energy Pool gauge** (charge %, net flow kW, amber reserve floor), and one-click `HUD` editor shortcut.
-- **4 Dedicated Tabs**:
-  1. **Storage**: Virtualized zero-flicker Grid/List view (`XeStorageGridView`), English & PinIn-style full/initials/polyphone Chinese Pinyin search, boolean tag expressions (`&`, `|`, `!`, parentheses) + Ghost Tag Picker, weapon/tool/container loadout separation with vanilla-style bottom fill bars & `[Shift]` full-sprite payload tooltips, AI Item Lock (`Ctrl+RMB` / `L`, synced with vanilla `OrderedToBeIgnored`), manual item pinning (`*`), direct drag-and-drop, double-click & both-hands deposit, `Shift+Scroll` single-item extraction, and `Ctrl`-freeze layout.
+- **Persistent Header Telemetry**: Live network status (`Online / No Power / No Bandwidth / No Signal / Emergency Cold-Start`), slot & byte capacity bar, **Energy Pool gauge** (charge %, net flow kW, amber reserve floor), and an icon-first `HUD` editor shortcut.
+- **4 Dedicated Tabs (Barotrauma-Style Icon Toolbar)**:
+  1. **Storage**: Virtualized zero-flicker Grid/List view (`XeStorageGridView`), English & PinIn-style full/initials/polyphone Chinese Pinyin search, boolean tag expressions (`&`, `|`, `!`, parentheses) + Ghost Tag Picker, weapon/tool/container loadout separation with vanilla-style bottom fill bars & `[Shift]` full-sprite payload tooltips, **selectable Default-Open View dropdown menu** (`Remember Last / All / Whitelist / 8 categories`), frameless whitelist star (`K`), padlock Order Lock (`Hold Ctrl` temporarily), AI Item Lock (`L`, synced with vanilla `OrderedToBeIgnored`), manual item pinning (`P`), container locate (`F`), wireless toggle (`O`), direct drag-and-drop deposit, `Shift+Wheel` single-item extraction, and icon-only footer actions (Sort / Deposit Held / Quick Deposit).
   2. **Crafting**: Recipe search & queue management for `xe_auto_assembler`, `xe_auto_medical_assembler`, `xe_auto_deconstructor`, and vanilla `Fabricator` / `Deconstructor` bridges, plus automated rules (`MaintainStock`, `AutoRefill`, `AutoDeconstruct`).
-  3. **Drives & Containers**: One-click **Link All Containers / Unlink All** for the entire submarine (and docked vessels, skipping crew-locked & turret-ammo cabinets), zero-flicker differential refresh with **server-synced live container contents** (including IO box overflow & nested sub-container preview), Priority, Access Mode (`Read/Write`, `Read-Only`, `Write-Only`), Role (`Storage`, `Auto-Sort`, `Restock`), category quick-tag chips, supply quotas (`From Cab` + `Auto-Craft Missing` + `Evict 0% Empty`), Auto-Zone, full-sub `Import -> Drives`, interactive **Submarine Spatial Radar** minimap with **Hold-to-Pan** camera locate, and Wireless Bridge channel tuning.
-  4. **Power & Core**: Dedicated energy & ship power cockpit (detailed below).
+  3. **Drives & Containers**: One-click **Link All Containers / Unlink All** for the entire submarine (and docked vessels, skipping crew-locked & turret-ammo cabinets), zero-flicker differential refresh with **server-synced live container contents** (including IO box overflow & nested sub-container preview), Priority, Access Mode (`Read/Write`, `Read-Only`, `Write-Only`), Role (`Storage`, `Buffer-In`, `Restock`), category quick-tag chips, supply quotas (`From Cab` + `Auto-Craft Missing` + `Evict 0% Empty`), Auto-Zone, **vanilla container tag auto-sync**, in-cabinet **`[XE]` quick rule popover**, full-sub `Import -> Drives`, interactive **Submarine Spatial Radar** minimap with **Hold-to-Pan** camera locate, and Wireless Bridge channel tuning.
+  4. **Power & Core**: Dedicated energy & ship power cockpit with uniform Barotrauma-style icon actions (locate reticles, gear settings, pencil permissions).
 - **AI Crew Integration**: Submarine bots automatically query and requisition needed items from mounted virtual ME drives and wireless terminals via `XeAiRequisitionBridge`.
 
 ### 2. Bidirectional Energy Matrix, UPS & Anti-Deadlock Protection
@@ -116,7 +116,7 @@ rg -n "<Override" Content/
 
 ### Requirements
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-- Barotrauma (`1.15.33.2` or compatible) installed locally
+- Barotrauma (`1.15.40.0` or compatible) installed locally
 
 ### Automatic Path Resolution
 The `.csproj` files automatically resolve `BarotraumaCore.dll` / `Barotrauma.dll` / `DedicatedServer.dll` in order from:
@@ -135,7 +135,7 @@ cd XenoEnergistics
 # Option B: Cloned elsewhere, pass your Barotrauma install folder
 ./build.ps1 -BarotraumaDir "D:\SteamLibrary\steamapps\common\Barotrauma"
 ```
-This compiles `bin/Client/XenoEnergistics.Client.dll`, `bin/Server/XenoEnergistics.Server.dll`, and runs the full `XenoEnergistics.Tests` xUnit suite (`161` tests). Enable **XenoEnergistics** in Barotrauma's Mods menu after building.
+This compiles `bin/Client/XenoEnergistics.Client.dll`, `bin/Server/XenoEnergistics.Server.dll`, and runs the full `XenoEnergistics.Tests` xUnit suite (`209` tests). Enable **XenoEnergistics** in Barotrauma's Mods menu after building.
 
 ---
 

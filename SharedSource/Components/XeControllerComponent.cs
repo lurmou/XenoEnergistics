@@ -546,6 +546,11 @@ namespace Barotrauma.Items.Components
             return _cabinetRules ??= XeCabinetRuleCodec.Deserialize(_cabinetRulesBlob);
         }
 
+        public bool HasCabinetConfig(ushort cabinetId)
+        {
+            return cabinetId != 0 && EnsureCabinetRules().ContainsKey(cabinetId);
+        }
+
         public XeBusConfig GetCabinetConfig(ushort cabinetId)
         {
             if (cabinetId != 0 && EnsureCabinetRules().TryGetValue(cabinetId, out var cfg) && cfg != null)

@@ -313,6 +313,63 @@ namespace XenoEnergistics.Tests.Automation
         }
 
         [Fact]
+        public void DefaultFullConditionIngredient_FallsBackToUsableStockWhenConditionStockEmpty_WhileNonDefaultDoesNot()
+        {
+            var rDefaultFull = new XeRecipeSpec(
+                81,
+                new Identifier("xe_module_wireless_ap"),
+                1,
+                8f,
+                null,
+                new[] { Fab },
+                new[]
+                {
+                    new XeRecipeIngredient(new Identifier("fpgacircuit"), new[] { new Identifier("fpgacircuit") }, 1, minCondition: 1f, maxCondition: 1f, useCondition: true),
+                    new XeRecipeIngredient(new Identifier("copper"), new[] { new Identifier("copper") }, 2, minCondition: 1f, maxCondition: 1f, useCondition: true)
+                });
+            var rRefillEmpty = new XeRecipeSpec(
+                82,
+                new Identifier("oxygenitetank"),
+                1,
+                5f,
+                null,
+                new[] { Fab },
+                new[]
+                {
+                    new XeRecipeIngredient(new Identifier("oxygenitetank"), new[] { new Identifier("oxygenitetank") }, 1, minCondition: 0f, maxCondition: 0.1f, useCondition: true)
+                });
+
+            var catalog = new Dictionary<Identifier, IReadOnlyList<XeRecipeSpec>>
+            {
+                [rDefaultFull.TargetIdentifier] = new[] { rDefaultFull },
+                [rRefillEmpty.TargetIdentifier] = new[] { rRefillEmpty }
+            };
+            var totalStock = new Dictionary<Identifier, int>
+            {
+                [new Identifier("fpgacircuit")] = 2,
+                [new Identifier("copper")] = 4,
+                [new Identifier("oxygenitetank")] = 3
+            };
+            var usableStock = new Dictionary<Identifier, int>
+            {
+                [new Identifier("fpgacircuit")] = 2,
+                [new Identifier("copper")] = 4,
+                [new Identifier("oxygenitetank")] = 3
+            };
+            var emptyCondStock = new Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int>();
+
+            // Default 100%-condition vanilla recipes fall back to usableStock when conditionStock is empty
+            var defaultPlan = XeCraftingPlanner.PlanCraft(
+                rDefaultFull, 1, catalog, totalStock, DefaultMachines, usableOnlyStock: usableStock, conditionStock: emptyCondStock);
+            Assert.True(defaultPlan.CanCraft);
+
+            // Non-default custom condition recipe (empty tank refill) strictly respects empty conditionStock
+            var refillPlan = XeCraftingPlanner.PlanCraft(
+                rRefillEmpty, 1, catalog, totalStock, DefaultMachines, usableOnlyStock: usableStock, conditionStock: emptyCondStock);
+            Assert.False(refillPlan.CanCraft);
+        }
+
+        [Fact]
         public void CanAnyMissingIngredientBeSubCrafted_ReturnsFalseForRawOresOnly()
         {
             var rSub = Recipe(90, "coppercoil", 1, "fabricator", ("copper", 2));

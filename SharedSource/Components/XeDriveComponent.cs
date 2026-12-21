@@ -154,6 +154,22 @@ namespace Barotrauma.Items.Components
                 deny);
         }
 
+        public bool MatchesPrefab(ItemPrefab prefab)
+        {
+            if (prefab == null) { return false; }
+
+            var allow = GetParsedAllowTags();
+            var deny = GetParsedDenyTags();
+            if (allow.Count == 0 && deny.Count == 0) { return true; }
+
+            return XeTagFilter.MatchesTokens(
+                prefab.Identifier.Value,
+                prefab.Category.ToString(),
+                prefab.Tags,
+                allow,
+                deny);
+        }
+
         public List<Item> GetPluggedCellItems()
         {
             var result = new List<Item>();

@@ -18,17 +18,46 @@ namespace XenoEnergistics.UI
         public static readonly Color DenySlotBg = new(62, 22, 20, 230);
         public const float IconRelativeSize = 0.74f;
 
+        public static void ConfigureHorizontalChipStrip(GUIListBox strip, int spacing = 5)
+        {
+            strip.Spacing = spacing;
+            strip.ResizeContentToMakeSpaceForScrollBar = false;
+            strip.ScrollBarVisible = false;
+            strip.UpdateDimensions();
+        }
+
         public static int ComputeChipSize(GUIListBox strip, int minPx, int maxPx, int verticalInsetPx)
         {
+            int availH = strip.Content.Rect.Height > 0 ? strip.Content.Rect.Height : strip.Rect.Height;
             return Math.Clamp(
-                strip.Content.Rect.Height - GUI.IntScale(verticalInsetPx),
+                availH - GUI.IntScale(verticalInsetPx),
                 GUI.IntScale(minPx),
                 GUI.IntScale(maxPx));
         }
 
         public static GUIFrame CreateSlotFrame(GUIListBox strip, int size, Color backgroundColor, Color borderColor)
         {
-            return new GUIFrame(new RectTransform(new Point(size, size), strip.Content.RectTransform), style: null)
+            int hostH = Math.Max(size, strip.Content.Rect.Height > 0 ? strip.Content.Rect.Height : strip.Rect.Height);
+            var slotHost = new GUIFrame(
+                new RectTransform(new Point(size, hostH), strip.Content.RectTransform, isFixedSize: true)
+                {
+                    MinSize = new Point(size, hostH),
+                    MaxSize = new Point(size, hostH)
+                },
+                style: null)
+            {
+                Color = Color.Transparent,
+                OutlineColor = Color.Transparent,
+                CanBeFocused = false
+            };
+
+            return new GUIFrame(
+                new RectTransform(new Point(size, size), slotHost.RectTransform, Anchor.Center, isFixedSize: true)
+                {
+                    MinSize = new Point(size, size),
+                    MaxSize = new Point(size, size)
+                },
+                style: null)
             {
                 Color = backgroundColor,
                 OutlineColor = borderColor,
@@ -42,8 +71,7 @@ namespace XenoEnergistics.UI
             string token,
             bool isDeny,
             Color borderColor,
-            Action<bool> onPrimaryClick,
-            Action<bool> onSecondaryClick)
+            Action<bool> onPrimaryClick)
         {
             var sprite = XeRuleIconHelper.ResolveTokenSprite(token, out Color tint, out bool isExactPrefab);
             var frame = CreateSlotFrame(strip, size, isDeny ? DenySlotBg : AllowSlotBg, borderColor);
@@ -60,11 +88,6 @@ namespace XenoEnergistics.UI
                 {
                     onPrimaryClick(isExactPrefab);
                     return true;
-                },
-                OnSecondaryClicked = (_, _) =>
-                {
-                    onSecondaryClick(isExactPrefab);
-                    return true;
                 }
             };
         }
@@ -75,8 +98,7 @@ namespace XenoEnergistics.UI
             string token,
             int count,
             bool isQuota,
-            Action onPrimaryClick,
-            Action onSecondaryClick)
+            Action onPrimaryClick)
         {
             var sprite = XeRuleIconHelper.ResolveTokenSprite(token, out Color tint, out _);
             Color borderColor = isQuota ? XeRuleIconHelper.QuotaColor : XeRuleIconHelper.KeepColor;
@@ -87,10 +109,10 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
             string qtyBadge = count == int.MaxValue ? "∞" : count.ToString();
-            new GUITextBlock(new RectTransform(new Vector2(0.88f, 0.42f), frame.RectTransform, Anchor.BottomRight), qtyBadge, Color.White, GUIStyle.SmallFont, Alignment.BottomRight)
+            new GUITextBlock(new RectTransform(new Vector2(0.92f, 0.48f), frame.RectTransform, Anchor.BottomRight), qtyBadge, Color.White, GUIStyle.SmallFont, Alignment.BottomRight)
             {
                 AutoScaleHorizontal = true,
-                Padding = new Vector4(0f, 0f, 2f, 1f),
+                Padding = new Vector4(0f, 0f, 3f, 2f),
                 Shadow = true,
                 CanBeFocused = false
             };
@@ -101,11 +123,6 @@ namespace XenoEnergistics.UI
                 OnClicked = (_, _) =>
                 {
                     onPrimaryClick();
-                    return true;
-                },
-                OnSecondaryClicked = (_, _) =>
-                {
-                    onSecondaryClick();
                     return true;
                 }
             };

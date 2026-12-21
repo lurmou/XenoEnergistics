@@ -160,7 +160,7 @@ namespace XenoEnergistics.UI
         private GUIFrame? roomPickerPopover;
         private XeSubmarineMinimapWidget? roomPickerMap;
 
-        // Floating tag-swap popover (RMB on exact-item chip)
+        // Floating tag-swap popover (Ctrl+Click on exact-item chip)
         private GUIFrame? tabRootFrame;
         private GUIFrame? tagSwapPopover;
         private GUIListBox? tagSwapList;
@@ -168,7 +168,9 @@ namespace XenoEnergistics.UI
         // Right header widgets
         private GUIImage? selectedIconImage;
         private GUITextBlock? selectedTitleLabel;
+        private GUILayoutGroup? hdrActionsLayout;
         private GUIButton? radarToggleBtn;
+        private GUIImage? radarToggleIcon;
         private GUIButton? headerLocateBtn;
         private GUIButton? headerAutoZoneBtn;
         private GUIButton? headerUnlinkBtn;
@@ -212,7 +214,6 @@ namespace XenoEnergistics.UI
         private GUIButton? busRwBtn;
         private GUIButton? busRoBtn;
         private GUIButton? busWoBtn;
-        private GUITickBox? busEvictEmptyTick;
         private GUITickBox? busAutoReclaimTick;
         private GUITickBox? busReclaimUnlistedTick;
         private GUIButton? busRawToggleBtn;
@@ -502,7 +503,7 @@ namespace XenoEnergistics.UI
             };
 
             selectedTitleLabel = new GUITextBlock(
-                new RectTransform(new Vector2(0.448f, 1f), hdrRow.RectTransform),
+                new RectTransform(new Vector2(0.64f, 1f), hdrRow.RectTransform),
                 TextManager.Get("xe.bus.title").Fallback("Storage & Drives"),
                 HeaderAccentColor,
                 GUIStyle.SmallFont,
@@ -513,80 +514,62 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            var hdrActions = new GUIFrame(new RectTransform(new Vector2(0.495f, 1f), hdrRow.RectTransform), null)
+            hdrActionsLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.30f, 1f), hdrRow.RectTransform, Anchor.CenterRight), isHorizontal: true, Anchor.CenterRight)
             {
-                CanBeFocused = false
+                Stretch = false,
+                AbsoluteSpacing = 5
             };
 
-            radarToggleBtn = new GUIButton(
-                new RectTransform(new Vector2(0.22f, 0.88f), hdrActions.RectTransform, Anchor.CenterLeft, Pivot.CenterLeft),
-                TextManager.Get("xe.net.radar").Fallback("Radar"),
-                Alignment.Center,
-                "GUIButtonSmallFreeScale")
-            {
-                ToolTip = TextManager.Get("xe.minimap.title"),
-                OnClicked = (_, _) =>
+            radarToggleBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.92f, 0.92f), hdrActionsLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.RadarMap),
+                TextManager.Get("xe.minimap.title"),
+                () =>
                 {
                     radarExpanded = !radarExpanded;
                     SyncBottomDetailsLayout(force: true);
-                    return true;
-                }
-            };
-            radarToggleBtn.TextBlock.AutoScaleHorizontal = true;
+                },
+                out radarToggleIcon,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.76f);
 
-            headerLocateBtn = new GUIButton(
-                new RectTransform(new Vector2(0.22f, 0.88f), hdrActions.RectTransform, Anchor.CenterLeft, Pivot.CenterLeft),
-                TextManager.Get("xe.ui.locate").Fallback("Locate"),
-                Alignment.Center,
-                "GUIButtonSmallFreeScale")
-            {
-                ToolTip = TextManager.Get("xe.tip.locate"),
-                OnClicked = (_, _) =>
-                {
-                    LocateSelectedEntity();
-                    return true;
-                }
-            };
-            headerLocateBtn.TextBlock.AutoScaleHorizontal = true;
+            headerLocateBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.92f, 0.92f), hdrActionsLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.LocateTarget),
+                TextManager.Get("xe.tip.locate"),
+                LocateSelectedEntity,
+                out _,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.76f);
             XeCabinetLocatorOverlay.AttachHoldPan(
                 headerLocateBtn,
                 () => selectedKind == SourceKind.Drive || selectedKind == SourceKind.Bus || selectedKind == SourceKind.WirelessAp || selectedKind == SourceKind.WirelessBridge ? selectedEntityId : (ushort)0,
                 () => selectedTitleLabel?.Text.SanitizedValue ?? string.Empty);
 
-            headerAutoZoneBtn = new GUIButton(
-                new RectTransform(new Vector2(0.31f, 0.88f), hdrActions.RectTransform, Anchor.CenterLeft, Pivot.CenterLeft),
-                TextManager.Get("xe.net.autozone.short").Fallback("Auto-Zone"),
-                Alignment.Center,
-                "GUIButtonSmallFreeScale")
-            {
-                ToolTip = TextManager.Get("xe.bus.autozone"),
-                OnClicked = (_, _) =>
+            headerAutoZoneBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.92f, 0.92f), hdrActionsLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.AutoZone),
+                TextManager.Get("xe.bus.autozone"),
+                () =>
                 {
                     if (selectedKind == SourceKind.Bus && selectedEntityId != 0)
                     {
                         CommitPendingTextEdits();
                         XeCommandBus.RequestAutoZoneBus(selectedEntityId, Character.Controlled, terminalId);
                     }
-                    return true;
-                }
-            };
-            headerAutoZoneBtn.TextBlock.AutoScaleHorizontal = true;
+                },
+                out _,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.76f);
 
-            headerUnlinkBtn = new GUIButton(
-                new RectTransform(new Vector2(0.20f, 0.88f), hdrActions.RectTransform, Anchor.CenterLeft, Pivot.CenterLeft),
-                TextManager.Get("xe.net.unlinkshort").Fallback("Unlink"),
-                Alignment.Center,
-                "GUIButtonSmallFreeScale")
-            {
-                TextColor = UnlinkTextColor,
-                ToolTip = TextManager.Get("xe.net.unlinkcabinet"),
-                OnClicked = (_, _) =>
-                {
-                    UnlinkSelectedBus();
-                    return true;
-                }
-            };
-            headerUnlinkBtn.TextBlock.AutoScaleHorizontal = true;
+            headerUnlinkBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.92f, 0.92f), hdrActionsLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.UnlinkChain),
+                TextManager.Get("xe.net.unlinkcabinet"),
+                UnlinkSelectedBus,
+                out _,
+                XeRuleIconHelper.DangerIconTint,
+                iconScale: 0.76f);
 
             // 2) Collapsible inspector rule configuration drawer (default collapsed: 0.072f -> expands to 0.425f)
             configDrawerFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.072f), rightCol.RectTransform), "InnerFrameDark");
@@ -607,7 +590,8 @@ namespace XenoEnergistics.UI
             {
                 Stretch = true,
                 RelativeSpacing = 0.02f,
-                Visible = false
+                Visible = false,
+                IgnoreLayoutGroups = true
             };
 
             configSummaryStrip = new GUIFrame(new RectTransform(new Vector2(1f, 1f), activeConfigCol.RectTransform), null)
@@ -648,7 +632,7 @@ namespace XenoEnergistics.UI
             configDrawerToggleBtn.TextBlock.Padding = new Vector4(4, 0, 4, 0);
             configDrawerToggleBtn.TextBlock.AutoScaleHorizontal = true;
 
-            configEditorHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.85f), activeConfigCol.RectTransform), null)
+            configEditorHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.89f), activeConfigCol.RectTransform), null)
             {
                 CanBeFocused = false,
                 Visible = false,
@@ -707,6 +691,7 @@ namespace XenoEnergistics.UI
             roomPickerPopover = new GUIFrame(new RectTransform(new Vector2(0.618f, 0.68f), root.RectTransform, Anchor.TopLeft), "GUIFrame")
             {
                 Visible = false,
+                IgnoreLayoutGroups = true,
                 CanBeFocused = true
             };
             roomPickerPopover.RectTransform.RelativeOffset = new Vector2(0.368f, 0.025f);
@@ -891,7 +876,8 @@ namespace XenoEnergistics.UI
             {
                 Stretch = true,
                 RelativeSpacing = 0.04f,
-                Visible = false
+                Visible = false,
+                IgnoreLayoutGroups = true
             };
 
             // Row 1: Drive policy presets + priority stepper + RW/RO access
@@ -944,14 +930,15 @@ namespace XenoEnergistics.UI
             driveRawToggleBtn = BuildCategoryChipsRow(driveConfigGroup, 0.24f, driveChips, isBus: false);
 
             // Row 3: Visual icon chip strip & exact-item drag-drop zone
-            driveGhostZone = BuildVisualFilterStrip(driveConfigGroup, 0.30f, out driveChipStrip, out driveDropHintLabel);
+            driveGhostZone = BuildVisualFilterStrip(driveConfigGroup, 0.46f, out driveChipStrip, out driveDropHintLabel);
 
             // Row 4: Collapsed raw boolean expression editors (toggled via pencil icon)
-            driveRawExprRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.20f), driveConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            driveRawExprRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.18f), driveConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.008f,
-                Visible = rawExprExpanded
+                Visible = rawExprExpanded,
+                IgnoreLayoutGroups = !rawExprExpanded
             };
             CreateRowLabel(driveRawExprRow, 0.115f, "xe.bus.allowtags", "Allow");
             driveAllowBox = CreateAutoCommitTextBox(driveRawExprRow, 0.31f, "xe.bus.tagexpr.tip", text =>
@@ -981,11 +968,12 @@ namespace XenoEnergistics.UI
             {
                 Stretch = true,
                 RelativeSpacing = 0.02f,
-                Visible = false
+                Visible = false,
+                IgnoreLayoutGroups = true
             };
 
             // Row 1: Role + Priority stepper
-            var row1 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.15f), busConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var row1 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.14f), busConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.008f
@@ -1004,35 +992,19 @@ namespace XenoEnergistics.UI
             };
             CreateCompactButton(row1, 0.052f, "", "+", () => AdjustBusPriority(1));
 
-            // Row 2: Access mode + Evict 0% empty + Auto-reclaim toggles
-            var row2 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.15f), busConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            // Row 2: Access mode + Auto-reclaim toggles
+            var row2 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.14f), busConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.008f
             };
-            CreateRowLabel(row2, 0.075f, "xe.bus.access", "Access");
-            busRwBtn = CreateCompactButton(row2, 0.13f, "xe.bus.access.rw", "Read/Write", () => SetBusAccess(XeAccessMode.ReadWrite));
-            busRoBtn = CreateCompactButton(row2, 0.13f, "xe.bus.access.ro", "Read-Only", () => SetBusAccess(XeAccessMode.ReadOnly));
-            busWoBtn = CreateCompactButton(row2, 0.13f, "xe.bus.access.wo", "Write-Only", () => SetBusAccess(XeAccessMode.WriteOnly));
-
-            busEvictEmptyTick = new GUITickBox(
-                new RectTransform(new Vector2(0.17f, 1f), row2.RectTransform),
-                TextManager.Get("xe.bus.evictempty.short").Fallback("0% Swap"),
-                GUIStyle.SmallFont)
-            {
-                ToolTip = TextManager.Get("xe.bus.evictempty").Fallback("Evict 0% Empty"),
-                OnSelected = tb =>
-                {
-                    if (suppressControlEvents) { return true; }
-                    workingBus.EvictEmptyItems = tb.Selected;
-                    CommitBusConfig();
-                    return true;
-                }
-            };
-            busEvictEmptyTick.TextBlock.AutoScaleHorizontal = true;
+            CreateRowLabel(row2, 0.085f, "xe.bus.access", "Access");
+            busRwBtn = CreateCompactButton(row2, 0.155f, "xe.bus.access.rw", "Read/Write", () => SetBusAccess(XeAccessMode.ReadWrite));
+            busRoBtn = CreateCompactButton(row2, 0.155f, "xe.bus.access.ro", "Read-Only", () => SetBusAccess(XeAccessMode.ReadOnly));
+            busWoBtn = CreateCompactButton(row2, 0.155f, "xe.bus.access.wo", "Write-Only", () => SetBusAccess(XeAccessMode.WriteOnly));
 
             busAutoReclaimTick = new GUITickBox(
-                new RectTransform(new Vector2(0.17f, 1f), row2.RectTransform),
+                new RectTransform(new Vector2(0.21f, 1f), row2.RectTransform),
                 TextManager.Get("xe.bus.autoreclaim.short").Fallback("Reclaim Excess"),
                 GUIStyle.SmallFont)
             {
@@ -1048,7 +1020,7 @@ namespace XenoEnergistics.UI
             busAutoReclaimTick.TextBlock.AutoScaleHorizontal = true;
 
             busReclaimUnlistedTick = new GUITickBox(
-                new RectTransform(new Vector2(0.16f, 1f), row2.RectTransform),
+                new RectTransform(new Vector2(0.20f, 1f), row2.RectTransform),
                 TextManager.Get("xe.bus.reclaimunlisted.short").Fallback("Clear Junk"),
                 GUIStyle.SmallFont)
             {
@@ -1066,11 +1038,11 @@ namespace XenoEnergistics.UI
             // Row 3: 3-state native icon category bar + pencil raw-expr toggle + clear
             busRawToggleBtn = BuildCategoryChipsRow(busConfigGroup, 0.16f, busChips, isBus: true);
 
-            // Row 4: Visual filter icon chip strip + exact-item drag-drop zone
-            busGhostZone = BuildVisualFilterStrip(busConfigGroup, 0.19f, out busChipStrip, out busDropHintLabel);
+            // Row 4: Labeled visual filter icon chip strip + exact-item drag-drop zone
+            busGhostZone = BuildVisualFilterStrip(busConfigGroup, 0.27f, out busChipStrip, out busDropHintLabel);
 
-            // Row 5: Plain host for Quota / Keep icon chip strips + balance button
-            busContextHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.19f), busConfigGroup.RectTransform), null)
+            // Row 5: Labeled host for Quota / Keep icon chip strips + balance button
+            busContextHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.27f), busConfigGroup.RectTransform), null)
             {
                 CanBeFocused = false
             };
@@ -1078,21 +1050,21 @@ namespace XenoEnergistics.UI
             busPickupRow = new GUILayoutGroup(new RectTransform(Vector2.One, busContextHost.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.008f,
-                Visible = false
+                RelativeSpacing = 0.006f,
+                Visible = false,
+                IgnoreLayoutGroups = true
             };
-            var quotaDropHost = new GUIFrame(new RectTransform(new Vector2(0.45f, 0.96f), busPickupRow.RectTransform), "InnerFrameDark")
+            CreateRowLabel(busPickupRow, 0.125f, "xe.ui.cabxe.mode.quota", "Stock Quota");
+            var quotaDropHost = new GUIFrame(new RectTransform(new Vector2(0.425f, 0.96f), busPickupRow.RectTransform), "InnerFrameDark")
             {
                 OutlineColor = new Color(75, 160, 185, 160),
                 CanBeFocused = false
             };
-            busContextChipStrip = new GUIListBox(new RectTransform(new Vector2(0.98f, 0.92f), quotaDropHost.RectTransform, Anchor.Center), isHorizontal: true)
-            {
-                Spacing = 4
-            };
+            busContextChipStrip = new GUIListBox(new RectTransform(new Vector2(0.98f, 0.92f), quotaDropHost.RectTransform, Anchor.Center), isHorizontal: true);
+            XeRuleChipStrip.ConfigureHorizontalChipStrip(busContextChipStrip, spacing: 5);
             busQuotaHintLabel = new GUITextBlock(
                 new RectTransform(new Vector2(0.94f, 0.90f), quotaDropHost.RectTransform, Anchor.Center),
-                TextManager.Get("xe.bus.quota.drophint").Fallback("Drop item -> Quota (+1/-1)"),
+                TextManager.Get("xe.bus.quota.drophint").Fallback("Drop item or click [+Quota] below"),
                 DimHintColor,
                 GUIStyle.SmallFont,
                 Alignment.Center)
@@ -1101,10 +1073,10 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            var copyQuotaBtn = CreateCompactButton(busPickupRow, 0.11f, "xe.bus.copyquota", "From Cab", CopyQuotaFromSelectedBus);
+            var copyQuotaBtn = CreateCompactButton(busPickupRow, 0.095f, "xe.bus.copyquota", "From Cab", CopyQuotaFromSelectedBus);
             copyQuotaBtn.ToolTip = TextManager.Get("xe.bus.copyquota.tip");
 
-            var balanceQuotaBtn = CreateIconActionButton(busPickupRow, 0.065f, XeRuleIconHelper.GetBalanceIconSprite(),
+            var balanceQuotaBtn = CreateIconActionButton(busPickupRow, 0.055f, XeRuleIconHelper.GetBalanceIconSprite(),
                 TextManager.Get("xe.bus.rebalance.tip").Fallback("Rebalance cabinet now").Value, () =>
                 {
                     if (selectedKind == SourceKind.Bus && selectedEntityId != 0)
@@ -1115,7 +1087,7 @@ namespace XenoEnergistics.UI
             _ = balanceQuotaBtn;
 
             busCellsOnlyTick = new GUITickBox(
-                new RectTransform(new Vector2(0.17f, 1f), busPickupRow.RectTransform),
+                new RectTransform(new Vector2(0.135f, 1f), busPickupRow.RectTransform),
                 TextManager.Get("xe.bus.cellsonly.short").Fallback("Cells Only"),
                 GUIStyle.SmallFont)
             {
@@ -1131,7 +1103,7 @@ namespace XenoEnergistics.UI
             busCellsOnlyTick.TextBlock.AutoScaleHorizontal = true;
 
             busAutoCraftTick = new GUITickBox(
-                new RectTransform(new Vector2(0.17f, 1f), busPickupRow.RectTransform),
+                new RectTransform(new Vector2(0.135f, 1f), busPickupRow.RectTransform),
                 TextManager.Get("xe.bus.autocraftmissing.label").Fallback("Auto-Craft"),
                 GUIStyle.SmallFont)
             {
@@ -1149,21 +1121,21 @@ namespace XenoEnergistics.UI
             busNonPickupHintRow = new GUILayoutGroup(new RectTransform(Vector2.One, busContextHost.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.008f,
-                Visible = true
+                RelativeSpacing = 0.006f,
+                Visible = true,
+                IgnoreLayoutGroups = false
             };
-            var keepDropHost = new GUIFrame(new RectTransform(new Vector2(0.68f, 0.96f), busNonPickupHintRow.RectTransform), "InnerFrameDark")
+            CreateRowLabel(busNonPickupHintRow, 0.125f, "xe.bus.keeplist", "Keep List");
+            var keepDropHost = new GUIFrame(new RectTransform(new Vector2(0.615f, 0.96f), busNonPickupHintRow.RectTransform), "InnerFrameDark")
             {
                 OutlineColor = new Color(185, 155, 80, 160),
                 CanBeFocused = false
             };
-            busKeepChipStrip = new GUIListBox(new RectTransform(new Vector2(0.98f, 0.92f), keepDropHost.RectTransform, Anchor.Center), isHorizontal: true)
-            {
-                Spacing = 4
-            };
+            busKeepChipStrip = new GUIListBox(new RectTransform(new Vector2(0.98f, 0.92f), keepDropHost.RectTransform, Anchor.Center), isHorizontal: true);
+            XeRuleChipStrip.ConfigureHorizontalChipStrip(busKeepChipStrip, spacing: 5);
             busKeepHintLabel = new GUITextBlock(
                 new RectTransform(new Vector2(0.94f, 0.90f), keepDropHost.RectTransform, Anchor.Center),
-                TextManager.Get("xe.bus.keep.drophint").Fallback("Drop item -> Keep (+1/-1)"),
+                TextManager.Get("xe.bus.keep.drophint").Fallback("Drop item or click [+Keep] below"),
                 DimHintColor,
                 GUIStyle.SmallFont,
                 Alignment.Center)
@@ -1172,7 +1144,7 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            var balanceKeepBtn = CreateIconActionButton(busNonPickupHintRow, 0.07f, XeRuleIconHelper.GetBalanceIconSprite(),
+            var balanceKeepBtn = CreateIconActionButton(busNonPickupHintRow, 0.055f, XeRuleIconHelper.GetBalanceIconSprite(),
                 TextManager.Get("xe.bus.rebalance.tip").Fallback("Rebalance cabinet now").Value, () =>
                 {
                     if (selectedKind == SourceKind.Bus && selectedEntityId != 0)
@@ -1183,7 +1155,7 @@ namespace XenoEnergistics.UI
             _ = balanceKeepBtn;
 
             busInvertKeepTick = new GUITickBox(
-                new RectTransform(new Vector2(0.22f, 1f), busNonPickupHintRow.RectTransform),
+                new RectTransform(new Vector2(0.18f, 1f), busNonPickupHintRow.RectTransform),
                 TextManager.Get("xe.bus.invertkeep").Fallback("Invert"),
                 GUIStyle.SmallFont)
             {
@@ -1203,7 +1175,8 @@ namespace XenoEnergistics.UI
             {
                 Stretch = true,
                 RelativeSpacing = 0.005f,
-                Visible = rawExprExpanded
+                Visible = rawExprExpanded,
+                IgnoreLayoutGroups = !rawExprExpanded
             };
             busAllowBox = CreateAutoCommitTextBox(busRawExprRow, 0.22f, "xe.bus.allowtags", text =>
             {
@@ -1249,7 +1222,8 @@ namespace XenoEnergistics.UI
             {
                 Stretch = true,
                 RelativeSpacing = 0.04f,
-                Visible = false
+                Visible = false,
+                IgnoreLayoutGroups = true
             };
 
             var chRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.24f), bridgeConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
@@ -1312,10 +1286,26 @@ namespace XenoEnergistics.UI
                 () =>
                 {
                     rawExprExpanded = !rawExprExpanded;
-                    if (driveRawExprRow != null) { driveRawExprRow.Visible = rawExprExpanded; }
-                    if (busRawExprRow != null) { busRawExprRow.Visible = rawExprExpanded; }
+                    if (driveRawExprRow != null)
+                    {
+                        driveRawExprRow.Visible = rawExprExpanded;
+                        driveRawExprRow.IgnoreLayoutGroups = !rawExprExpanded;
+                    }
+                    if (busRawExprRow != null)
+                    {
+                        busRawExprRow.Visible = rawExprExpanded;
+                        busRawExprRow.IgnoreLayoutGroups = !rawExprExpanded;
+                    }
                     if (driveRawToggleBtn != null) { driveRawToggleBtn.Selected = rawExprExpanded; }
                     if (busRawToggleBtn != null) { busRawToggleBtn.Selected = rawExprExpanded; }
+                    if (driveConfigGroup != null) { XeUiChromeHelper.FlushLayout(driveConfigGroup, commitVisible: true); }
+                    if (busConfigGroup != null) { XeUiChromeHelper.FlushLayout(busConfigGroup, commitVisible: true); }
+                    lastDriveChipSig = string.Empty;
+                    lastBusChipSig = string.Empty;
+                    lastBusContextChipSig = string.Empty;
+                    lastBusKeepChipSig = string.Empty;
+                    if (selectedKind == SourceKind.Drive) { SyncDriveUiFromWorking(); }
+                    else if (selectedKind == SourceKind.Bus) { SyncBusUiFromWorking(); }
                 });
             pencilBtn.Selected = rawExprExpanded;
 
@@ -1366,18 +1356,22 @@ namespace XenoEnergistics.UI
 
         private static GUIFrame BuildVisualFilterStrip(GUILayoutGroup parent, float heightRatio, out GUIListBox chipStrip, out GUITextBlock hintLabel)
         {
-            var frame = new GUIFrame(new RectTransform(new Vector2(1f, heightRatio), parent.RectTransform), "InnerFrameDark")
+            var stripRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, heightRatio), parent.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.006f
+            };
+            CreateRowLabel(stripRow, 0.125f, "xe.bus.filterstrip.label", "Filter");
+            var frame = new GUIFrame(new RectTransform(new Vector2(0.869f, 0.96f), stripRow.RectTransform), "InnerFrameDark")
             {
                 OutlineColor = new Color(70, 130, 145, 160),
                 CanBeFocused = false
             };
-            chipStrip = new GUIListBox(new RectTransform(new Vector2(0.98f, 0.92f), frame.RectTransform, Anchor.Center), isHorizontal: true)
-            {
-                Spacing = 4
-            };
+            chipStrip = new GUIListBox(new RectTransform(new Vector2(0.98f, 0.92f), frame.RectTransform, Anchor.Center), isHorizontal: true);
+            XeRuleChipStrip.ConfigureHorizontalChipStrip(chipStrip, spacing: 5);
             hintLabel = new GUITextBlock(
                 new RectTransform(new Vector2(0.96f, 0.88f), frame.RectTransform, Anchor.Center),
-                TextManager.Get("xe.bus.ghostexact.hint").Fallback("Drop item -> Exact match (LMB Allow/Deny, RMB Tag)"),
+                TextManager.Get("xe.bus.ghostexact.hint").Fallback("Drop item or click [+Filter] below"),
                 DimHintColor,
                 GUIStyle.SmallFont,
                 Alignment.Center)
@@ -1419,7 +1413,7 @@ namespace XenoEnergistics.UI
             for (int i = 0; i < tags.Count; i++)
             {
                 string pickedTag = tags[i];
-                var btn = new GUIButton(new RectTransform(new Point(tagSwapList.Content.Rect.Width - 6, rowH), tagSwapList.Content.RectTransform),
+                var btn = new GUIButton(new RectTransform(new Point(tagSwapList.Content.Rect.Width - 6, rowH), tagSwapList.Content.RectTransform, isFixedSize: true),
                     XeRuleIconHelper.ResolveTokenDisplayName(pickedTag) + (string.Equals(XeRuleIconHelper.ResolveTokenDisplayName(pickedTag), pickedTag, StringComparison.OrdinalIgnoreCase) ? "" : $" ({pickedTag})"),
                     Alignment.CenterLeft,
                     "GUIButtonSmallFreeScale")
@@ -1434,7 +1428,7 @@ namespace XenoEnergistics.UI
                 btn.TextBlock.AutoScaleHorizontal = true;
             }
 
-            var delBtn = new GUIButton(new RectTransform(new Point(tagSwapList.Content.Rect.Width - 6, rowH), tagSwapList.Content.RectTransform),
+            var delBtn = new GUIButton(new RectTransform(new Point(tagSwapList.Content.Rect.Width - 6, rowH), tagSwapList.Content.RectTransform, isFixedSize: true),
                 TextManager.Get("xe.ui.chip.remove").Fallback("Remove"),
                 Alignment.CenterLeft,
                 "GUIButtonSmallFreeScale")
@@ -1552,6 +1546,26 @@ namespace XenoEnergistics.UI
                     else if (busGhostZone != null && busGhostZone.Visible && busGhostZone.Rect.Width > 0)
                     {
                         XeDragDropBridge.SetActiveGhostDropZone(busGhostZone.Rect, OnItemDroppedToTagPicker);
+                    }
+                }
+            }
+
+            if (configDrawerExpanded && selectedKind == SourceKind.Bus && PlayerInput.ScrollWheelSpeed != 0)
+            {
+                GUIListBox? activeCountStrip = busPickupRow is { Visible: true }
+                    ? busContextChipStrip
+                    : (busNonPickupHintRow is { Visible: true } ? busKeepChipStrip : null);
+                if (activeCountStrip != null)
+                {
+                    bool isQuotaStrip = ReferenceEquals(activeCountStrip, busContextChipStrip);
+                    Vector2 wheelMouse = PlayerInput.MousePosition;
+                    foreach (var btn in activeCountStrip.Content.GetAllChildren<GUIButton>())
+                    {
+                        if (btn != null && btn.Visible && btn.UserData is string tok && btn.Rect.Contains(wheelMouse))
+                        {
+                            AdjustContextCount(tok, PlayerInput.ScrollWheelSpeed > 0 ? 1 : -1, isQuotaStrip, remove: false);
+                            break;
+                        }
                     }
                 }
             }
@@ -1910,7 +1924,7 @@ namespace XenoEnergistics.UI
                             listWidth);
                     }
                     var emptyRow = new GUITextBlock(
-                        new RectTransform(new Point(listWidth, 42), sourceListBox.Content.RectTransform),
+                        new RectTransform(new Point(listWidth, 42), sourceListBox.Content.RectTransform, isFixedSize: true),
                         TextManager.Get("xe.ui.nobuses").Fallback("No linked cabinets yet. Click Link All Containers below."),
                         DimHintColor,
                         GUIStyle.SmallFont,
@@ -2125,7 +2139,7 @@ namespace XenoEnergistics.UI
             if (renderedCards == 0 && (hasQuery || leftFilterMode != LeftFilterMode.All))
             {
                 new GUITextBlock(
-                    new RectTransform(new Point(listWidth, 42), sourceListBox.Content.RectTransform),
+                    new RectTransform(new Point(listWidth, 42), sourceListBox.Content.RectTransform, isFixedSize: true),
                     TextManager.Get("xe.net.search.empty").Fallback("No matching drives or containers"),
                     DimHintColor,
                     GUIStyle.SmallFont,
@@ -2341,7 +2355,7 @@ namespace XenoEnergistics.UI
         private void AddLeftSectionHeader(string title, int count, int width)
         {
             if (sourceListBox == null) { return; }
-            var hdrBar = new GUIFrame(new RectTransform(new Point(width, 22), sourceListBox.Content.RectTransform), null)
+            var hdrBar = new GUIFrame(new RectTransform(new Point(width, 22), sourceListBox.Content.RectTransform, isFixedSize: true), null)
             {
                 Color = new Color(18, 32, 38, 175),
                 CanBeFocused = false,
@@ -2404,7 +2418,7 @@ namespace XenoEnergistics.UI
         {
             EnsureVanillaStyleSprites();
 
-            var rowFrame = new GUIFrame(new RectTransform(new Point(width, 58), sourceListBox!.Content.RectTransform), "ListBoxElement")
+            var rowFrame = new GUIFrame(new RectTransform(new Point(width, 58), sourceListBox!.Content.RectTransform, isFixedSize: true), "ListBoxElement")
             {
                 Color = new Color(210, 235, 240, 125),
                 UserData = sel,
@@ -2766,62 +2780,66 @@ namespace XenoEnergistics.UI
             }
             if (configDrawerFrame != null)
             {
-                configDrawerFrame.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.425f : 0.072f);
+                configDrawerFrame.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.61f : 0.072f);
             }
             if (activeConfigCol != null)
             {
-                activeConfigCol.RectTransform.RelativeSize = expanded ? new Vector2(0.96f, 0.93f) : new Vector2(0.96f, 0.80f);
+                activeConfigCol.RectTransform.RelativeSize = expanded ? new Vector2(0.97f, 0.94f) : new Vector2(0.96f, 0.80f);
             }
             if (configSummaryStrip != null)
             {
-                configSummaryStrip.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.13f : 1f);
+                configSummaryStrip.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.095f : 1f);
             }
             if (configEditorHost != null)
             {
+                configEditorHost.RectTransform.RelativeSize = new Vector2(1f, 0.89f);
                 configEditorHost.Visible = expanded;
                 configEditorHost.IgnoreLayoutGroups = !expanded;
             }
             if (detailSectionFrame != null)
             {
-                detailSectionFrame.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.479f : 0.832f);
+                detailSectionFrame.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.294f : 0.832f);
             }
             if (detailsHeaderLabel != null)
             {
-                detailsHeaderLabel.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.095f : 0.056f);
+                detailsHeaderLabel.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.145f : 0.056f);
             }
             if (detailSectionBodyHost != null)
             {
-                detailSectionBodyHost.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.885f : 0.926f);
+                detailSectionBodyHost.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.835f : 0.926f);
             }
 
             XeUiChromeHelper.FlushLayout(rightColLayout, commitVisible: true);
+            if (expanded)
+            {
+                lastDriveChipSig = string.Empty;
+                lastBusChipSig = string.Empty;
+                lastBusContextChipSig = string.Empty;
+                lastBusKeepChipSig = string.Empty;
+                if (selectedKind == SourceKind.Drive) { SyncDriveUiFromWorking(); }
+                else if (selectedKind == SourceKind.Bus) { SyncBusUiFromWorking(); }
+            }
         }
 
         private void SyncHeaderActionsLayout(bool canLocate)
         {
-            if (selectedKind == SourceKind.Bus)
+            bool isBus = selectedKind == SourceKind.Bus;
+            if (headerLocateBtn != null)
             {
-                SetRelBounds(radarToggleBtn, 0.005f, 0.22f);
-                SetRelBounds(headerLocateBtn, 0.24f, 0.22f);
-                SetRelBounds(headerAutoZoneBtn, 0.475f, 0.31f);
-                SetRelBounds(headerUnlinkBtn, 0.80f, 0.20f);
+                headerLocateBtn.Visible = canLocate;
+                headerLocateBtn.IgnoreLayoutGroups = !canLocate;
             }
-            else if (canLocate)
+            if (headerAutoZoneBtn != null)
             {
-                SetRelBounds(radarToggleBtn, 0.525f, 0.22f);
-                SetRelBounds(headerLocateBtn, 0.76f, 0.24f);
+                headerAutoZoneBtn.Visible = isBus;
+                headerAutoZoneBtn.IgnoreLayoutGroups = !isBus;
             }
-            else
+            if (headerUnlinkBtn != null)
             {
-                SetRelBounds(radarToggleBtn, 0.78f, 0.22f);
+                headerUnlinkBtn.Visible = isBus;
+                headerUnlinkBtn.IgnoreLayoutGroups = !isBus;
             }
-        }
-
-        private static void SetRelBounds(GUIComponent? comp, float x, float w)
-        {
-            if (comp == null) { return; }
-            comp.RectTransform.RelativeOffset = new Vector2(x, 0f);
-            comp.RectTransform.RelativeSize = new Vector2(w, 0.88f);
+            hdrActionsLayout?.Recalculate();
         }
 
         private void SyncBottomDetailsLayout(bool force = false)
@@ -2842,7 +2860,10 @@ namespace XenoEnergistics.UI
             if (radarToggleBtn != null)
             {
                 radarToggleBtn.Selected = radarExpanded;
-                radarToggleBtn.TextColor = radarExpanded ? Color.LightCyan : GUIStyle.TextColorNormal;
+            }
+            if (radarToggleIcon != null)
+            {
+                radarToggleIcon.Color = radarExpanded ? XeRuleIconHelper.CyanActive : XeRuleIconHelper.VanillaFramedIconNormal;
             }
 
             if (layoutChanged && detailsListBox?.Parent is { } host)
@@ -2916,7 +2937,6 @@ namespace XenoEnergistics.UI
                 if (busRwBtn != null) { busRwBtn.Selected = workingBus.AccessMode == XeAccessMode.ReadWrite; }
                 if (busRoBtn != null) { busRoBtn.Selected = workingBus.AccessMode == XeAccessMode.ReadOnly; }
                 if (busWoBtn != null) { busWoBtn.Selected = workingBus.AccessMode == XeAccessMode.WriteOnly; }
-                if (busEvictEmptyTick != null) { busEvictEmptyTick.Selected = workingBus.EvictEmptyItems; }
                 if (busAutoReclaimTick != null) { busAutoReclaimTick.Selected = workingBus.AutoReclaimExcess; }
                 if (busReclaimUnlistedTick != null) { busReclaimUnlistedTick.Selected = workingBus.ReclaimUnlisted; }
                 if (busCellsOnlyTick != null) { busCellsOnlyTick.Selected = workingBus.RestockFromCellsOnly; }
@@ -2926,8 +2946,16 @@ namespace XenoEnergistics.UI
                 if (busAutoReclaimTick != null) { busAutoReclaimTick.Enabled = isPickup; }
                 if (busReclaimUnlistedTick != null) { busReclaimUnlistedTick.Enabled = isPickup; }
                 if (busCellsOnlyTick != null) { busCellsOnlyTick.Enabled = isPickup; }
-                if (busPickupRow != null) { busPickupRow.Visible = isPickup; }
-                if (busNonPickupHintRow != null) { busNonPickupHintRow.Visible = !isPickup; }
+                if (busPickupRow != null)
+                {
+                    busPickupRow.Visible = isPickup;
+                    busPickupRow.IgnoreLayoutGroups = !isPickup;
+                }
+                if (busNonPickupHintRow != null)
+                {
+                    busNonPickupHintRow.Visible = !isPickup;
+                    busNonPickupHintRow.IgnoreLayoutGroups = isPickup;
+                }
 
                 if (busAllowBox != null && !busAllowBox.Selected)
                 {
@@ -3013,7 +3041,8 @@ namespace XenoEnergistics.UI
             if (hintLabel != null) { hintLabel.Visible = empty; }
             if (empty) { return; }
 
-            int size = XeRuleChipStrip.ComputeChipSize(strip, minPx: 28, maxPx: 38, verticalInsetPx: 4);
+            strip.UpdateDimensions();
+            int size = XeRuleChipStrip.ComputeChipSize(strip, minPx: 32, maxPx: 44, verticalInsetPx: 6);
             for (int i = 0; i < allowTokens.Length; i++)
             {
                 AddFilterChip(strip, size, allowTokens[i], isDeny: false, isBus);
@@ -3033,26 +3062,26 @@ namespace XenoEnergistics.UI
                 token,
                 isDeny,
                 isDeny ? ChipDenyColor : ChipAllowColor,
-                onPrimaryClick: _ =>
+                onPrimaryClick: isExactPrefab =>
                 {
                     if (PlayerInput.IsShiftDown())
                     {
                         RemoveFilterToken(token, isBus, isDeny);
                     }
+                    else if (PlayerInput.IsCtrlDown())
+                    {
+                        if (isExactPrefab)
+                        {
+                            OpenTagSwapPopover(token, isBus, isDeny, PlayerInput.MousePosition);
+                        }
+                        else
+                        {
+                            RemoveFilterToken(token, isBus, isDeny);
+                        }
+                    }
                     else
                     {
                         FlipFilterToken(token, isBus, isDeny);
-                    }
-                },
-                onSecondaryClick: isExactPrefab =>
-                {
-                    if (isExactPrefab)
-                    {
-                        OpenTagSwapPopover(token, isBus, isDeny, PlayerInput.MousePosition);
-                    }
-                    else
-                    {
-                        RemoveFilterToken(token, isBus, isDeny);
                     }
                 });
         }
@@ -3070,7 +3099,8 @@ namespace XenoEnergistics.UI
             if (hintLabel != null) { hintLabel.Visible = empty; }
             if (empty) { return; }
 
-            int size = XeRuleChipStrip.ComputeChipSize(strip, minPx: 28, maxPx: 38, verticalInsetPx: 4);
+            strip.UpdateDimensions();
+            int size = XeRuleChipStrip.ComputeChipSize(strip, minPx: 32, maxPx: 44, verticalInsetPx: 6);
             for (int i = 0; i < parsed.Length; i++)
             {
                 string id = parsed[i].Identifier.Value;
@@ -3093,7 +3123,8 @@ namespace XenoEnergistics.UI
             if (hintLabel != null) { hintLabel.Visible = empty; }
             if (empty) { return; }
 
-            int size = XeRuleChipStrip.ComputeChipSize(strip, minPx: 28, maxPx: 38, verticalInsetPx: 4);
+            strip.UpdateDimensions();
+            int size = XeRuleChipStrip.ComputeChipSize(strip, minPx: 32, maxPx: 44, verticalInsetPx: 6);
             for (int i = 0; i < parsed.Length; i++)
             {
                 string token = parsed[i].Token;
@@ -3117,12 +3148,15 @@ namespace XenoEnergistics.UI
                     {
                         AdjustContextCount(token, 0, isQuota, remove: true);
                     }
+                    else if (PlayerInput.IsCtrlDown())
+                    {
+                        AdjustContextCount(token, -1, isQuota, remove: false);
+                    }
                     else
                     {
                         AdjustContextCount(token, 1, isQuota, remove: false);
                     }
-                },
-                onSecondaryClick: () => AdjustContextCount(token, -1, isQuota, remove: false));
+                });
         }
 
         private void AdjustContextCount(string token, int delta, bool isQuota, bool remove)
@@ -3267,7 +3301,7 @@ namespace XenoEnergistics.UI
                 return;
             }
 
-            // Default to exact item ID match (user can RMB chip anytime to swap to a broad tag)
+            // Default to exact item ID match (user can Ctrl+Click chip anytime to swap to a broad tag)
             string exactId = prefab.Identifier.Value;
             if (selectedKind == SourceKind.Drive && selectedEntityId != 0)
             {
@@ -3336,6 +3370,11 @@ namespace XenoEnergistics.UI
         {
             workingBus.Role = role;
             CommitBusConfig();
+            if (configDrawerExpanded)
+            {
+                lastDetailsSignature = string.Empty;
+                RebuildDetailsPane(force: true);
+            }
         }
 
         private void SetBusAccess(XeAccessMode mode)
@@ -3661,7 +3700,7 @@ namespace XenoEnergistics.UI
             if (occupiedCount == 0)
             {
                 new GUITextBlock(
-                    new RectTransform(new Point(width, 32), detailsListBox.Content.RectTransform),
+                    new RectTransform(new Point(width, 32), detailsListBox.Content.RectTransform, isFixedSize: true),
                     TextManager.Get("xe.net.drivecells.empty").Fallback("No ME storage cells inserted in this drive"),
                     DimHintColor,
                     GUIStyle.SmallFont,
@@ -3676,7 +3715,7 @@ namespace XenoEnergistics.UI
                 int firstEmpty = Math.Max(1, totalSlots - emptySlots + 1);
                 string rangeText = emptySlots == 1 ? $"{firstEmpty}" : $"{firstEmpty}..{totalSlots} (×{emptySlots})";
                 new GUITextBlock(
-                    new RectTransform(new Point(width, 26), detailsListBox.Content.RectTransform),
+                    new RectTransform(new Point(width, 26), detailsListBox.Content.RectTransform, isFixedSize: true),
                     TextManager.GetWithVariable("xe.net.cell.emptyname", "%1", rangeText)
                         .Fallback($"Empty Cell Slot(s): {emptySlots}"),
                     DimHintColor,
@@ -3693,7 +3732,7 @@ namespace XenoEnergistics.UI
         private void AddStorageCellGaugeRow(int slotNum, string cellName, ItemPrefab? prefab, XeNetCellSummary sum, int width)
         {
             if (detailsListBox == null) { return; }
-            var card = new GUIFrame(new RectTransform(new Point(width, 46), detailsListBox.Content.RectTransform) { MinSize = new Point(0, 46), MaxSize = new Point(int.MaxValue, 46) }, "ListBoxElement")
+            var card = new GUIFrame(new RectTransform(new Point(width, 46), detailsListBox.Content.RectTransform, isFixedSize: true) { MinSize = new Point(0, 46), MaxSize = new Point(int.MaxValue, 46) }, "ListBoxElement")
             {
                 CanBeFocused = false
             };
@@ -3789,7 +3828,7 @@ namespace XenoEnergistics.UI
         private void AddEnergyCellGaugeRow(int slotNum, string cellName, ItemPrefab? prefab, float chargeRatio, float storedWMin, float capWMin, int width)
         {
             if (detailsListBox == null) { return; }
-            var card = new GUIFrame(new RectTransform(new Point(width, 46), detailsListBox.Content.RectTransform) { MinSize = new Point(0, 46), MaxSize = new Point(int.MaxValue, 46) }, "ListBoxElement")
+            var card = new GUIFrame(new RectTransform(new Point(width, 46), detailsListBox.Content.RectTransform, isFixedSize: true) { MinSize = new Point(0, 46), MaxSize = new Point(int.MaxValue, 46) }, "ListBoxElement")
             {
                 CanBeFocused = false
             };
@@ -3899,11 +3938,15 @@ namespace XenoEnergistics.UI
             }
 
             int width = Math.Max(220, detailsListBox!.Content.Rect.Width - 10);
+            bool showQuickAdd = configDrawerExpanded;
+            bool isQuotaRole = workingBus.Role == XeBusRole.PickupOut;
             var sigSb = new StringBuilder(160);
             var structSb = new StringBuilder(160);
             structSb.Append("BUS:").Append(bus.BusId).Append(':').Append(containerReachable ? '1' : '0')
+                    .Append(':').Append(showQuickAdd ? 'Q' : 'N').Append(isQuotaRole ? 'P' : 'K')
                     .Append(':').Append(items.Length).Append(':').Append(extraTypes).Append(':').Append(width).Append('|');
             sigSb.Append("BUS:").Append(bus.BusId).Append(':').Append(containerReachable ? '1' : '0')
+                 .Append(':').Append(showQuickAdd ? 'Q' : 'N').Append(isQuotaRole ? 'P' : 'K')
                  .Append(':').Append(usedSlots).Append('/').Append(totalSlots)
                  .Append(':').Append(extraTypes).Append('|');
 
@@ -3972,7 +4015,7 @@ namespace XenoEnergistics.UI
             if (!containerReachable)
             {
                 new GUITextBlock(
-                    new RectTransform(new Point(width, 32), detailsListBox.Content.RectTransform),
+                    new RectTransform(new Point(width, 32), detailsListBox.Content.RectTransform, isFixedSize: true),
                     TextManager.Get("xe.net.cabcontents.offline").Fallback("(Container instance unavailable or unloaded)"),
                     DimHintColor,
                     GUIStyle.SmallFont,
@@ -3987,7 +4030,7 @@ namespace XenoEnergistics.UI
             if (items.Length == 0)
             {
                 new GUITextBlock(
-                    new RectTransform(new Point(width, 32), detailsListBox.Content.RectTransform),
+                    new RectTransform(new Point(width, 32), detailsListBox.Content.RectTransform, isFixedSize: true),
                     TextManager.Get("xe.net.cabcontents.empty").Fallback("(Container is currently empty)"),
                     DimHintColor,
                     GUIStyle.SmallFont,
@@ -4014,7 +4057,7 @@ namespace XenoEnergistics.UI
                 if (isIoOverflow)
                 {
                     var tb = new GUITextBlock(
-                        new RectTransform(new Point(width, 28), detailsListBox.Content.RectTransform),
+                        new RectTransform(new Point(width, 28), detailsListBox.Content.RectTransform, isFixedSize: true),
                         string.Empty,
                         GUIStyle.Orange,
                         GUIStyle.SmallFont,
@@ -4033,7 +4076,7 @@ namespace XenoEnergistics.UI
                     continue;
                 }
 
-                var rowFrame = new GUIFrame(new RectTransform(new Point(width, 28), detailsListBox.Content.RectTransform), "ListBoxElement")
+                var rowFrame = new GUIFrame(new RectTransform(new Point(width, 28), detailsListBox.Content.RectTransform, isFixedSize: true), "ListBoxElement")
                 {
                     CanBeFocused = false
                 };
@@ -4067,23 +4110,66 @@ namespace XenoEnergistics.UI
                     ? ChipDenyColor
                     : (isNested ? new Color(165, 205, 215) : GUIStyle.TextColorNormal);
 
-                new GUITextBlock(new RectTransform(new Vector2(itemSprite != null ? 0.72f : 0.78f, 1f), rowLayout.RectTransform), itemLabel, itemColor, GUIStyle.SmallFont, Alignment.CenterLeft)
+                bool rowQuickAdd = showQuickAdd && !entry.PrefabId.IsEmpty;
+                float nameRelW = rowQuickAdd
+                    ? (itemSprite != null ? 0.50f : 0.56f)
+                    : (itemSprite != null ? 0.72f : 0.78f);
+                float countRelW = rowQuickAdd ? 0.12f : 0.19f;
+
+                new GUITextBlock(new RectTransform(new Vector2(nameRelW, 1f), rowLayout.RectTransform), itemLabel, itemColor, GUIStyle.SmallFont, Alignment.CenterLeft)
                 {
                     AutoScaleHorizontal = true,
                     CanBeFocused = false
                 };
-                var countLbl = new GUITextBlock(new RectTransform(new Vector2(0.19f, 1f), rowLayout.RectTransform), $"×{entry.Count}", isNested ? new Color(155, 210, 220) : Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterRight)
+                var countLbl = new GUITextBlock(new RectTransform(new Vector2(countRelW, 1f), rowLayout.RectTransform), $"×{entry.Count}", isNested ? new Color(155, 210, 220) : Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterRight)
                 {
                     AutoScaleHorizontal = true,
                     CanBeFocused = false
                 };
+                if (rowQuickAdd)
+                {
+                    Identifier capturedId = entry.PrefabId;
+                    var addFilterBtn = new GUIButton(
+                        new RectTransform(new Vector2(0.135f, 0.90f), rowLayout.RectTransform),
+                        TextManager.Get("xe.net.quickadd.filter").Fallback("+Filter"),
+                        Alignment.Center,
+                        "GUIButtonSmallFreeScale")
+                    {
+                        ToolTip = TextManager.Get("xe.net.quickadd.filter.tip").Fallback("Add to storage filter above"),
+                        OnClicked = (_, _) =>
+                        {
+                            OnItemDroppedToTagPicker(capturedId);
+                            return true;
+                        }
+                    };
+                    addFilterBtn.TextBlock.AutoScaleHorizontal = true;
+
+                    string ctxKey = isQuotaRole ? "xe.net.quickadd.quota" : "xe.net.quickadd.keep";
+                    string ctxFallback = isQuotaRole ? "+Quota" : "+Keep";
+                    string ctxTipKey = isQuotaRole ? "xe.net.quickadd.quota.tip" : "xe.net.quickadd.keep.tip";
+                    string ctxTipFallback = isQuotaRole ? "Add to stock quota above (+1)" : "Add to keep list above (+1)";
+                    var addCtxBtn = new GUIButton(
+                        new RectTransform(new Vector2(0.135f, 0.90f), rowLayout.RectTransform),
+                        TextManager.Get(ctxKey).Fallback(ctxFallback),
+                        Alignment.Center,
+                        "GUIButtonSmallFreeScale")
+                    {
+                        ToolTip = TextManager.Get(ctxTipKey).Fallback(ctxTipFallback),
+                        OnClicked = (_, _) =>
+                        {
+                            OnItemDroppedToContextStrip(capturedId);
+                            return true;
+                        }
+                    };
+                    addCtxBtn.TextBlock.AutoScaleHorizontal = true;
+                }
                 busItemRowCache.Add(new BusItemRowRefs { IsIoOverflow = false, CountLabel = countLbl });
             }
 
             if (extraTypes > 0)
             {
                 new GUITextBlock(
-                    new RectTransform(new Point(width, 26), detailsListBox.Content.RectTransform),
+                    new RectTransform(new Point(width, 26), detailsListBox.Content.RectTransform, isFixedSize: true),
                     TextManager.GetWithVariable("xe.net.cabcontents.more", "%1", extraTypes.ToString(CultureInfo.InvariantCulture))
                         .Fallback($"... +{extraTypes} more item type(s)"),
                     DimHintColor,
@@ -4191,7 +4277,7 @@ namespace XenoEnergistics.UI
             for (int i = 0; i < limit; i++)
             {
                 ushort cabId = virt[i];
-                var row = new GUILayoutGroup(new RectTransform(new Point(width, 28), detailsListBox.Content.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+                var row = new GUILayoutGroup(new RectTransform(new Point(width, 28), detailsListBox.Content.RectTransform, isFixedSize: true), isHorizontal: true, Anchor.CenterLeft)
                 {
                     Stretch = true
                 };

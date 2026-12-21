@@ -43,6 +43,26 @@ namespace XenoEnergistics.Storage
         private static readonly Identifier GeneticMaterialCompName = new("GeneticMaterial");
         private static readonly Identifier MemoryCompName = new("MemoryComponent");
         private static readonly Dictionary<Identifier, (bool AllowsAny, bool IsDivingSuit)> PrefabSlotProfileCache = new();
+        private static readonly Dictionary<Identifier, bool> PrefabVirtualCellCache = new();
+        private static readonly HashSet<string> BlockedVirtualCellComponentNames = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "XeStorageCellComponent", "XeStorageCell",
+            "XeEnergyCellComponent", "XeEnergyCell",
+            "XeDriveComponent", "XeDrive",
+            "XeControllerComponent", "XeController",
+            "XeAutoAssemblerComponent", "XeAutoAssembler",
+            "XeTerminalComponent", "XeTerminal",
+            "XeDisplayPanelComponent", "XeDisplayPanel",
+            "IdCard",
+            "PowerContainer",
+            "Terminal",
+            "ItemLabel",
+            "CustomInterface",
+            "GeneticMaterial",
+            "MemoryComponent",
+            "ConditionStorage",
+            "SlotStackManager"
+        };
         private static readonly System.Reflection.PropertyInfo? MemoryValueProp =
             typeof(ItemComponent).Assembly.GetType("Barotrauma.Items.Components.MemoryComponent")
                 ?.GetProperty("Value", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
@@ -81,6 +101,8 @@ namespace XenoEnergistics.Storage
             public bool AccountedInTerminal;
             public bool HasPoweredHost;
             public bool HasConditionStorage;
+            public int LastTagsVersion;
+            public string LastVanillaDerivedTags = string.Empty;
         }
 
         private sealed class MountedCell
@@ -174,6 +196,9 @@ namespace XenoEnergistics.Storage
         {
             public Item? PhysicalItem { get; }
             public MountedCell? VirtualCell { get; }
+            public XeExternalStorageSlot ExternalSlot { get; }
+            public bool HasExternalSlot { get; }
+            public ushort SourceContainerId { get; }
             public XeItemKey VirtualKey { get; }
             public float ConditionPercentage { get; }
 
@@ -181,6 +206,9 @@ namespace XenoEnergistics.Storage
             {
                 PhysicalItem = physicalItem;
                 VirtualCell = null;
+                ExternalSlot = default;
+                HasExternalSlot = false;
+                SourceContainerId = 0;
                 VirtualKey = default;
                 ConditionPercentage = 100f;
             }
@@ -189,8 +217,22 @@ namespace XenoEnergistics.Storage
             {
                 PhysicalItem = null;
                 VirtualCell = virtualCell;
+                ExternalSlot = default;
+                HasExternalSlot = false;
+                SourceContainerId = 0;
                 VirtualKey = virtualKey;
                 ConditionPercentage = conditionPercentage;
+            }
+
+            public RestockSource(in XeExternalStorageSlot externalSlot, ushort sourceContainerId)
+            {
+                PhysicalItem = null;
+                VirtualCell = null;
+                ExternalSlot = externalSlot;
+                HasExternalSlot = externalSlot.IsValid;
+                SourceContainerId = sourceContainerId;
+                VirtualKey = externalSlot.Key;
+                ConditionPercentage = externalSlot.ConditionPercentage;
             }
         }
 
@@ -217,6 +259,8 @@ namespace XenoEnergistics.Storage
         private readonly List<(ushort GridId, ushort CabinetId)> _cachedPickupOutCabinets = new();
         private readonly HashSet<XeStorageCellComponent> _dirtyPayloadCells = new();
         private readonly List<XeStorageCellComponent> _payloadFlushBuffer = new();
+        private readonly HashSet<ushort> _dirtyAccountingCellIds = new();
+        private readonly List<ushort> _dirtyCellDrainBuffer = new(16);
         private readonly Dictionary<ushort, int> _gridInventoryVersions = new();
         private readonly Dictionary<ushort, (int GridVersion, double RetryAfter)> _pickupOutBackoff = new();
         private readonly HashSet<Inventory> _deferredMpSyncInventories = new();
@@ -387,6 +431,7 @@ namespace XenoEnergistics.Storage
             if (_automationBusAccum >= AutomationBusIntervalSeconds)
             {
                 _automationBusAccum = 0f;
+                SyncChangedVanillaContainerTags();
                 if (_cachedBufferInCabinets.Count > 0)
                 {
                     ProcessBufferInTick();
@@ -416,6 +461,7 @@ namespace XenoEnergistics.Storage
             }
 
             // 4. Throttled ~100ms DeltaUpdate push to viewing clients
+            FlushDirtyCellAccounting();
             _interestTracker.Flush(
                 deltaTime,
                 ResolveGridForTerminal,
@@ -426,6 +472,10 @@ namespace XenoEnergistics.Storage
 
         public IReadOnlyList<XeAggregatedEntry> GetAggregatedEntries(ushort gridId)
         {
+            if (_dirtyAccountingCellIds.Count > 0)
+            {
+                FlushDirtyCellAccounting();
+            }
             var list = _accounting.GetAggregatedEntries(gridId);
             if (gridId == 0 || list.Count == 0) { return list; }
             for (int i = 0; i < list.Count; i++)
@@ -2120,6 +2170,8 @@ namespace XenoEnergistics.Storage
             _cachedPickupOutCabinets.Clear();
             _dirtyPayloadCells.Clear();
             _payloadFlushBuffer.Clear();
+            _dirtyAccountingCellIds.Clear();
+            _dirtyCellDrainBuffer.Clear();
             _gridInventoryVersions.Clear();
             _pickupOutBackoff.Clear();
             _dirtyQueue.Clear();
@@ -2254,7 +2306,7 @@ namespace XenoEnergistics.Storage
                                  cfg.AccessMode != XeAccessMode.ReadOnly &&
                                  (!string.IsNullOrWhiteSpace(cfg.AllowTags) ||
                                   !string.IsNullOrWhiteSpace(cfg.StockQuota) ||
-                                  cfg.EvictEmptyItems))
+                                  (cfg.AutoReclaimExcess && cfg.ReclaimUnlisted)))
                         {
                             desiredPickupOutCabinets.Add((grid.GridId, containerId));
                         }
@@ -2419,7 +2471,9 @@ namespace XenoEnergistics.Storage
                         Container = container,
                         GridId = newGridId,
                         AccountedInTerminal = shouldAccount,
-                        HasPoweredHost = container.Item.GetComponent<Powered>() != null
+                        HasPoweredHost = container.Item.GetComponent<Powered>() != null,
+                        LastTagsVersion = container.Item.TagsVersion,
+                        LastVanillaDerivedTags = AutoZoningService.ComputeTagsFromVanillaContainerTags(container)
                     };
                     _mountedContainers[containerId] = mc;
                     container.OnContainedItemsChanged.RegisterOverwriteExisting(StorageChangedListenerId, OnMountedContainerChanged);
@@ -2584,6 +2638,7 @@ namespace XenoEnergistics.Storage
                     mc.Cell.SyncPayloadFromStore(force: false);
                 }
                 _dirtyPayloadCells.Remove(mc.Cell);
+                _dirtyAccountingCellIds.Remove(cellId);
                 BumpGridInventoryVersion(mc.GridId);
             }
             _mountedCells.Remove(cellId);
@@ -2635,8 +2690,55 @@ namespace XenoEnergistics.Storage
             }
         }
 
+        private void SyncChangedVanillaContainerTags()
+        {
+            foreach (var mc in _mountedContainers.Values)
+            {
+                if (mc.Item == null || mc.Item.Removed) { continue; }
+                int ver = mc.Item.TagsVersion;
+                if (ver == mc.LastTagsVersion) { continue; }
+                mc.LastTagsVersion = ver;
+
+                if (!ResolveCabinetHostAndConfig(mc.ContainerId, out var hostCtrl, out var cfg) || hostCtrl == null) { continue; }
+                string syncedTags = AutoZoningService.ComputeTagsFromVanillaContainerTags(mc.Container);
+                if (string.Equals(syncedTags, mc.LastVanillaDerivedTags, StringComparison.Ordinal)) { continue; }
+                mc.LastVanillaDerivedTags = syncedTags;
+                if (!string.Equals(cfg.AllowTags, syncedTags, StringComparison.Ordinal))
+                {
+                    cfg.AllowTags = syncedTags;
+                    hostCtrl.SetCabinetConfig(mc.ContainerId, cfg);
+                    OnBusConfigSynced?.Invoke(mc.ContainerId, hostCtrl.GetCabinetConfig(mc.ContainerId), new[] { mc.ContainerId });
+                }
+            }
+        }
+
+        private void FlushDirtyCellAccounting()
+        {
+            if (_dirtyAccountingCellIds.Count == 0) { return; }
+
+            _dirtyCellDrainBuffer.Clear();
+            foreach (ushort cellId in _dirtyAccountingCellIds)
+            {
+                _dirtyCellDrainBuffer.Add(cellId);
+            }
+            _dirtyAccountingCellIds.Clear();
+
+            for (int i = 0; i < _dirtyCellDrainBuffer.Count; i++)
+            {
+                ushort cellId = _dirtyCellDrainBuffer[i];
+                if (_mountedCells.TryGetValue(cellId, out var mc) &&
+                    mc.AccountedInTerminal &&
+                    mc.Cell.Item != null &&
+                    !mc.Cell.Item.Removed)
+                {
+                    UpdateAccountingForCell(mc);
+                }
+            }
+        }
+
         private void FlushDirtyContainers()
         {
+            FlushDirtyCellAccounting();
             if (_dirtyQueue.PendingCount == 0) { return; }
 
             _dirtyDrainBuffer.Clear();
@@ -3229,6 +3331,43 @@ namespace XenoEnergistics.Storage
                 target.Remove();
                 _pendingVirtualRemoveIds.Remove(itemId);
             }
+        }
+
+        public static bool CanStorePrefabInVirtualCell(ItemPrefab? prefab)
+        {
+            if (prefab == null || prefab.Identifier.IsEmpty) { return false; }
+            if (PrefabVirtualCellCache.TryGetValue(prefab.Identifier, out bool cached))
+            {
+                return cached;
+            }
+
+            bool allowed = true;
+            var tags = prefab.Tags;
+            if (tags.Contains(CellTag) ||
+                tags.Contains(ArtifactTag) ||
+                tags.Contains(GeneticTag) ||
+                tags.Contains(DontTakeTag) ||
+                tags.Contains(IdCardTag) ||
+                tags.Contains(IoBoxTag) ||
+                tags.Contains(ItemStorageBoxTag) ||
+                XeVaultSerializer.IsExternalVirtualStorageSignature(false, System.Linq.Enumerable.Select(tags, static t => t.Value)))
+            {
+                allowed = false;
+            }
+            else if (prefab.ConfigElement != null)
+            {
+                foreach (var elem in prefab.ConfigElement.Elements())
+                {
+                    if (BlockedVirtualCellComponentNames.Contains(elem.Name.LocalName))
+                    {
+                        allowed = false;
+                        break;
+                    }
+                }
+            }
+
+            PrefabVirtualCellCache[prefab.Identifier] = allowed;
+            return allowed;
         }
 
         public static bool CanStoreInVirtualCell(Item? item)

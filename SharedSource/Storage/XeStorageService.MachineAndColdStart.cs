@@ -442,6 +442,7 @@ namespace XenoEnergistics.Storage
 
         public int GetSafeDeconstructableCount(ushort gridId, XeItemKey key)
         {
+            // xe-physical-only: auto-deconstruct safety count inspects real physical items plus L1 cell stock.
             if (gridId == 0 || key.Identifier.IsEmpty) { return 0; }
             if (IsKeyAiLocked(gridId, key)) { return 0; }
 
@@ -1156,6 +1157,7 @@ namespace XenoEnergistics.Storage
                         var inv = mc.Container.Inventory;
                         if (inv == null) { continue; }
 
+                        // xe-physical-only: benchmark helper removes a single physical entity from a linked cabinet.
                         Item? matched = null;
                         foreach (var candidate in inv.AllItems)
                         {
@@ -1205,21 +1207,45 @@ namespace XenoEnergistics.Storage
                 return 0;
             }
 
-            if (own.IsEmpty())
+            var extSlots = new List<XeExternalStorageSlot>();
+            XeExternalStorageRegistry.CollectSlots(sourceContainer, extSlots);
+            if (own.IsEmpty() && extSlots.Count == 0)
             {
                 return 0;
             }
 
             EnsureNetworkBound();
             int moved = 0;
+            var remainingVirtualBySlot = BuildVirtualCountBySlot(extSlots);
             EnterMountsScope();
             try
             {
+                // Step 1: Drain external virtual overflow slots first so VirtualCount hits 0 before physical anchors move.
+                for (int s = 0; s < extSlots.Count; s++)
+                {
+                    var ext = extSlots[s];
+                    if (ext.CurrentCount <= 0) { continue; }
+                    int drained = TryTransferExternalSlotUnitsToGrid(gridId, sourceContainer.ID, ext, ext.CurrentCount, dirtyCells: null, cellsOnly: false);
+                    if (drained > 0)
+                    {
+                        DecrementVirtualCountBySlot(remainingVirtualBySlot, ext.PhysicalSlotIndex, drained);
+                        moved += drained;
+                    }
+                    else
+                    {
+                        lastFailCode = XeResultCode.ContainerFull;
+                    }
+                }
+
                 var items = SnapshotInventoryItems(own);
                 for (int i = 0; i < items.Count; i++)
                 {
                     var child = items[i];
                     if (child == null || child.Removed || child.HasTag(DontTakeTag))
+                    {
+                        continue;
+                    }
+                    if (HasRemainingVirtualAtSlot(remainingVirtualBySlot, own.FindIndex(child)))
                     {
                         continue;
                     }
@@ -1244,7 +1270,17 @@ namespace XenoEnergistics.Storage
                 FlushDirtyContainers();
             }
 
-            remainingCount = SnapshotInventoryItems(own).Count;
+            int remainingExternal = 0;
+            var afterExt = new List<XeExternalStorageSlot>();
+            XeExternalStorageRegistry.CollectSlots(sourceContainer, afterExt);
+            for (int s = 0; s < afterExt.Count; s++)
+            {
+                if (afterExt[s].CurrentCount > 0)
+                {
+                    remainingExternal += afterExt[s].CurrentCount;
+                }
+            }
+            remainingCount = SnapshotInventoryItems(own).Count + remainingExternal;
             if (remainingCount == 0)
             {
                 lastFailCode = XeResultCode.Ok;
@@ -1258,6 +1294,7 @@ namespace XenoEnergistics.Storage
         /// </summary>
         public static int CountEmptySlots(Inventory? inv)
         {
+            // xe-physical-only: counts empty physical Inventory slots directly.
             if (inv == null || inv.Capacity <= 0) { return 0; }
             int empty = 0;
             for (int s = 0; s < inv.Capacity; s++)
@@ -1290,6 +1327,7 @@ namespace XenoEnergistics.Storage
             ref int freeSlots,
             Dictionary<(Identifier Id, int Quality, int Cond10), int> stackSpace)
         {
+            // xe-physical-only: reserves physical target Inventory slot stack space before spawning.
             int maxStack = Math.Max(1, prefab.GetMaxStackSize(targetInventory));
             var stackKey = (prefab.Identifier, quality, cond10);
 
@@ -1720,6 +1758,7 @@ namespace XenoEnergistics.Storage
             XeGridSnapshot? grid,
             XeItemKey key)
         {
+            // xe-physical-only: unpowered cold-start survival extraction takes only real physical items.
             if (actor == null || actor.Inventory == null)
             {
                 return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");

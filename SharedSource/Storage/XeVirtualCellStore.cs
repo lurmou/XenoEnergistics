@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.IO.Compression;
 using System.Text;
 using Barotrauma;
 using XenoEnergistics.Core;
@@ -48,16 +50,78 @@ namespace XenoEnergistics.Storage
     /// <summary>
     /// Hybrid AE2-style digital storage cell engine:
     /// - L1: ultra-compact quantized count buckets for stackable/stateless items
-    /// - L2: Stateful Vault for lossless XML capture of items with internal inventories/NBT state
-    /// Supports both Standard Cells (1k..64k) and specialized Armory Cells (high-density L2 storage).
+    /// - L2: v3 template-pooled, count-folded Vault for lossless capture of stateful items
+    ///       with whole-cell Deflate compression, inline display metadata (0 XML parses on load),
+    ///       and cached sub-item counts.
+    /// Unified capacity rule across all cells: 1 real item (root or sub-item) = 1 unit capacity.
     /// </summary>
     public sealed class XeVirtualCellStore
     {
         private const string PayloadV1Prefix = "v1;";
         private const string PayloadV2Prefix = "v2;";
+        private const string PayloadV3Prefix = "v3;";
+        private const byte BinaryFormatV3 = 3;
+
+        private readonly struct VaultDedupeKey : IEquatable<VaultDedupeKey>
+        {
+            public readonly int Cond10;
+            public readonly int SubItemCount;
+            public readonly bool IsIgnoredByAi;
+            public readonly string Payload;
+
+            public VaultDedupeKey(int cond10, int subItemCount, bool isIgnoredByAi, string payload)
+            {
+                Cond10 = cond10;
+                SubItemCount = subItemCount;
+                IsIgnoredByAi = isIgnoredByAi;
+                Payload = payload;
+            }
+
+            public bool Equals(VaultDedupeKey other) =>
+                Cond10 == other.Cond10 &&
+                SubItemCount == other.SubItemCount &&
+                IsIgnoredByAi == other.IsIgnoredByAi &&
+                string.Equals(Payload, other.Payload, StringComparison.Ordinal);
+
+            public override bool Equals(object? obj) => obj is VaultDedupeKey other && Equals(other);
+
+            public override int GetHashCode()
+            {
+                return HashCode.Combine(Cond10, SubItemCount, IsIgnoredByAi, StringComparer.Ordinal.GetHashCode(Payload));
+            }
+        }
+
+        private sealed class VaultBucket
+        {
+            public XeVaultRecord Template;
+            public int Cond10;
+            public int Count;
+            public bool SubCountsComputed;
+            public Dictionary<Identifier, int>? SubItemCounts;
+        }
+
+        private sealed class VaultKeyGroup
+        {
+            public readonly List<VaultBucket> Buckets = new();
+            public readonly Dictionary<VaultDedupeKey, VaultBucket> ByDedupe = new();
+            public int TotalCount;
+            public int UsableCount;
+            public int LowCount;
+            public int CriticalCount;
+
+            public void AdjustBandCount(int cond10, int delta)
+            {
+                if (cond10 >= 200) { UsableCount = Math.Max(0, UsableCount + delta); }
+                else if (cond10 >= 100) { LowCount = Math.Max(0, LowCount + delta); }
+                else { CriticalCount = Math.Max(0, CriticalCount + delta); }
+            }
+        }
+
+        private static readonly Comparer<VaultBucket> VaultBucketPriorityComparer =
+            Comparer<VaultBucket>.Create(static (a, b) => CompareVaultBucketPreference(a, b));
 
         private readonly Dictionary<XeItemKey, SortedDictionary<int, int>> _entries = new();
-        private readonly Dictionary<XeItemKey, List<XeVaultRecord>> _vaultEntries = new();
+        private readonly Dictionary<XeItemKey, VaultKeyGroup> _vaultEntries = new();
         private int _l1ItemCount;
 
         public int MaxBytes { get; private set; } = 1024;
@@ -68,13 +132,11 @@ namespace XenoEnergistics.Storage
         public int VaultItemCount { get; private set; }
         public int VaultBytes { get; private set; }
 
-        public int UsedTypes => IsArmoryCell
-            ? _vaultEntries.Count
-            : _entries.Count + VaultItemCount;
+        public int UsedTypes => _entries.Count + _vaultEntries.Count;
 
         public int StoredItemCount => _l1ItemCount + VaultItemCount;
 
-        public int UsedBytes => (_entries.Count * BytesPerType + _l1ItemCount) + VaultBytes;
+        public int UsedBytes => ((_entries.Count + _vaultEntries.Count) * BytesPerType) + _l1ItemCount + VaultBytes;
 
         public int RemainingBytes => Math.Max(0, MaxBytes - UsedBytes);
         public bool IsEmpty => StoredItemCount == 0;
@@ -88,19 +150,18 @@ namespace XenoEnergistics.Storage
         {
             MaxBytes = Math.Max(1, maxBytes);
             MaxTypes = Math.Max(1, maxTypes);
-            BytesPerType = Math.Max(1, bytesPerType);
+            BytesPerType = Math.Max(0, bytesPerType);
             IsArmoryCell = isArmoryCell;
             RecomputeVaultBytes();
         }
 
         public static int ComputeVaultRecordBytes(int subItemCount, bool isArmoryCell)
         {
-            int subs = Math.Max(0, subItemCount);
-            return isArmoryCell ? (4 + subs * 2) : (16 + subs * 8);
+            return 1 + Math.Max(0, subItemCount);
         }
 
         public bool HasKey(XeItemKey key) =>
-            _entries.ContainsKey(key) || (_vaultEntries.TryGetValue(key, out var list) && list.Count > 0);
+            _entries.ContainsKey(key) || (_vaultEntries.TryGetValue(key, out var group) && group.TotalCount > 0);
 
         public int TryPurgeKey(XeItemKey key)
         {
@@ -115,13 +176,14 @@ namespace XenoEnergistics.Storage
                 _l1ItemCount = Math.Max(0, _l1ItemCount - removed);
             }
 
-            if (_vaultEntries.TryGetValue(key, out var vaultList))
+            if (_vaultEntries.TryGetValue(key, out var group))
             {
-                int vaultRemoved = vaultList.Count;
+                int vaultRemoved = group.TotalCount;
                 int vaultBytesRemoved = 0;
-                for (int i = 0; i < vaultList.Count; i++)
+                for (int i = 0; i < group.Buckets.Count; i++)
                 {
-                    vaultBytesRemoved += ComputeVaultRecordBytes(vaultList[i].SubItemCount, IsArmoryCell);
+                    var b = group.Buckets[i];
+                    vaultBytesRemoved += ComputeVaultRecordBytes(b.Template.SubItemCount, IsArmoryCell) * b.Count;
                 }
                 _vaultEntries.Remove(key);
                 removed += vaultRemoved;
@@ -145,7 +207,7 @@ namespace XenoEnergistics.Storage
             }
             foreach (var kvp in _vaultEntries)
             {
-                if (kvp.Value.Count > 0 && !prefabExists(kvp.Key.Identifier))
+                if (kvp.Value.TotalCount > 0 && !prefabExists(kvp.Key.Identifier))
                 {
                     toPurge.Add(kvp.Key);
                 }
@@ -172,7 +234,7 @@ namespace XenoEnergistics.Storage
             }
             foreach (var kvp in _vaultEntries)
             {
-                if (kvp.Value.Count > 0 && seen.Add(kvp.Key))
+                if (kvp.Value.TotalCount > 0 && seen.Add(kvp.Key))
                 {
                     outKeys.Add(kvp.Key);
                 }
@@ -259,6 +321,23 @@ namespace XenoEnergistics.Storage
             return Math.Clamp((int)MathF.Round(conditionPercentage * 10f), 0, 1000);
         }
 
+        public int GetMaxInsertableCount(XeItemKey key)
+        {
+            if (IsArmoryCell || key.Identifier.IsEmpty)
+            {
+                return 0;
+            }
+
+            bool isNewType = !_entries.ContainsKey(key);
+            if (isNewType && UsedTypes >= MaxTypes)
+            {
+                return 0;
+            }
+
+            int overhead = isNewType ? BytesPerType : 0;
+            return Math.Max(0, MaxBytes - UsedBytes - overhead);
+        }
+
         public bool CanInsert(XeItemKey key, int count = 1)
         {
             if (IsArmoryCell || count <= 0 || key.Identifier.IsEmpty)
@@ -303,23 +382,13 @@ namespace XenoEnergistics.Storage
                 return false;
             }
 
-            if (IsArmoryCell)
+            bool isNewType = !_vaultEntries.TryGetValue(key, out var existing) || existing.TotalCount == 0;
+            if (isNewType && UsedTypes >= MaxTypes)
             {
-                bool isNewType = !_vaultEntries.TryGetValue(key, out var existing) || existing.Count == 0;
-                if (isNewType && _vaultEntries.Count >= MaxTypes)
-                {
-                    return false;
-                }
-            }
-            else
-            {
-                if (UsedTypes >= MaxTypes)
-                {
-                    return false;
-                }
+                return false;
             }
 
-            int neededBytes = ComputeVaultRecordBytes(subItemCount, IsArmoryCell);
+            int neededBytes = (isNewType ? BytesPerType : 0) + ComputeVaultRecordBytes(subItemCount, IsArmoryCell);
             return UsedBytes + neededBytes <= MaxBytes;
         }
 
@@ -330,32 +399,95 @@ namespace XenoEnergistics.Storage
                 return false;
             }
 
-            if (!_vaultEntries.TryGetValue(record.Key, out var list))
+            AddVaultBucketRaw(record, count: 1, subCountsComputed: false, precomputedSubCounts: null);
+            return true;
+        }
+
+        private void AddVaultBucketRaw(
+            XeVaultRecord record,
+            int count,
+            bool subCountsComputed,
+            Dictionary<Identifier, int>? precomputedSubCounts)
+        {
+            if (count <= 0 || string.IsNullOrEmpty(record.PayloadBase64))
             {
-                list = new List<XeVaultRecord>();
-                _vaultEntries[record.Key] = list;
+                return;
             }
 
-            list.Add(record);
-            VaultItemCount++;
-            VaultBytes += ComputeVaultRecordBytes(record.SubItemCount, IsArmoryCell);
-            return true;
+            int cond10 = QuantizeCondition(record.ConditionPercentage);
+            var dedupeKey = new VaultDedupeKey(cond10, record.SubItemCount, record.IsIgnoredByAi, record.PayloadBase64);
+
+            if (!_vaultEntries.TryGetValue(record.Key, out var group))
+            {
+                group = new VaultKeyGroup();
+                _vaultEntries[record.Key] = group;
+            }
+
+            if (group.ByDedupe.TryGetValue(dedupeKey, out var existing))
+            {
+                existing.Count += count;
+                if (subCountsComputed && !existing.SubCountsComputed)
+                {
+                    existing.SubCountsComputed = true;
+                    existing.SubItemCounts = precomputedSubCounts;
+                }
+            }
+            else
+            {
+                var bucket = new VaultBucket
+                {
+                    Template = record,
+                    Cond10 = cond10,
+                    Count = count,
+                    SubCountsComputed = subCountsComputed,
+                    SubItemCounts = precomputedSubCounts
+                };
+
+                int idx = group.Buckets.BinarySearch(bucket, VaultBucketPriorityComparer);
+                if (idx < 0)
+                {
+                    idx = ~idx;
+                }
+                group.Buckets.Insert(idx, bucket);
+                group.ByDedupe[dedupeKey] = bucket;
+            }
+
+            group.TotalCount += count;
+            group.AdjustBandCount(cond10, count);
+            VaultItemCount += count;
+            VaultBytes += ComputeVaultRecordBytes(record.SubItemCount, IsArmoryCell) * count;
+        }
+
+        private static void DecrementVaultBucket(VaultKeyGroup group, int bucketIndex, int take, int unitBytes)
+        {
+            var bucket = group.Buckets[bucketIndex];
+            bucket.Count -= take;
+            group.TotalCount -= take;
+            group.AdjustBandCount(bucket.Cond10, -take);
+            if (bucket.Count <= 0)
+            {
+                var dedupeKey = new VaultDedupeKey(bucket.Cond10, bucket.Template.SubItemCount, bucket.Template.IsIgnoredByAi, bucket.Template.PayloadBase64);
+                group.ByDedupe.Remove(dedupeKey);
+                group.Buckets.RemoveAt(bucketIndex);
+            }
         }
 
         public List<(float ConditionPercentage, int SubItemCount)> PeekVaultExtractOrder(XeItemKey key, bool skipIgnoredByAi = false)
         {
             var result = new List<(float ConditionPercentage, int SubItemCount)>();
-            if (!_vaultEntries.TryGetValue(key, out var list) || list.Count == 0)
+            if (!_vaultEntries.TryGetValue(key, out var group) || group.TotalCount == 0)
             {
                 return result;
             }
 
-            var indices = BuildSortedVaultIndices(list);
-            for (int i = 0; i < indices.Count; i++)
+            for (int i = 0; i < group.Buckets.Count; i++)
             {
-                var rec = list[indices[i]];
-                if (skipIgnoredByAi && rec.IsIgnoredByAi) { continue; }
-                result.Add((rec.ConditionPercentage, rec.SubItemCount));
+                var bucket = group.Buckets[i];
+                if (skipIgnoredByAi && bucket.Template.IsIgnoredByAi) { continue; }
+                for (int c = 0; c < bucket.Count; c++)
+                {
+                    result.Add((bucket.Template.ConditionPercentage, bucket.Template.SubItemCount));
+                }
             }
             return result;
         }
@@ -363,18 +495,25 @@ namespace XenoEnergistics.Storage
         public bool TryExtractVault(XeItemKey key, out XeVaultRecord record, bool skipIgnoredByAi = false)
         {
             record = default;
-            if (!_vaultEntries.TryGetValue(key, out var list) || list.Count == 0)
+            if (!_vaultEntries.TryGetValue(key, out var group) || group.TotalCount == 0)
             {
                 return false;
             }
 
             int bestIdx = -1;
-            for (int i = 0; i < list.Count; i++)
+            if (!skipIgnoredByAi)
             {
-                if (skipIgnoredByAi && list[i].IsIgnoredByAi) { continue; }
-                if (bestIdx < 0 || CompareVaultPreference(list[i], list[bestIdx]) < 0)
+                bestIdx = 0;
+            }
+            else
+            {
+                for (int i = 0; i < group.Buckets.Count; i++)
                 {
-                    bestIdx = i;
+                    if (!group.Buckets[i].Template.IsIgnoredByAi)
+                    {
+                        bestIdx = i;
+                        break;
+                    }
                 }
             }
             if (bestIdx < 0)
@@ -382,41 +521,38 @@ namespace XenoEnergistics.Storage
                 return false;
             }
 
-            record = list[bestIdx];
-            list.RemoveAt(bestIdx);
-            if (list.Count == 0)
+            var bucket = group.Buckets[bestIdx];
+            record = bucket.Template;
+            int unitBytes = ComputeVaultRecordBytes(record.SubItemCount, IsArmoryCell);
+            DecrementVaultBucket(group, bestIdx, take: 1, unitBytes);
+
+            if (group.TotalCount <= 0)
             {
                 _vaultEntries.Remove(key);
             }
 
             VaultItemCount = Math.Max(0, VaultItemCount - 1);
-            VaultBytes = Math.Max(0, VaultBytes - ComputeVaultRecordBytes(record.SubItemCount, IsArmoryCell));
+            VaultBytes = Math.Max(0, VaultBytes - unitBytes);
             return true;
         }
 
-        private static List<int> BuildSortedVaultIndices(List<XeVaultRecord> list)
+        private static int CompareVaultBucketPreference(VaultBucket a, VaultBucket b)
         {
-            var indices = new List<int>(list.Count);
-            for (int i = 0; i < list.Count; i++)
-            {
-                indices.Add(i);
-            }
-
-            indices.Sort((a, b) => CompareVaultPreference(list[a], list[b]));
-            return indices;
-        }
-
-        private static int CompareVaultPreference(XeVaultRecord a, XeVaultRecord b)
-        {
-            bool aUsable = a.ConditionPercentage >= ContainerAccounting.DegradedConditionThreshold;
-            bool bUsable = b.ConditionPercentage >= ContainerAccounting.DegradedConditionThreshold;
+            bool aUsable = a.Template.ConditionPercentage >= ContainerAccounting.DegradedConditionThreshold;
+            bool bUsable = b.Template.ConditionPercentage >= ContainerAccounting.DegradedConditionThreshold;
             int usableCmp = bUsable.CompareTo(aUsable);
             if (usableCmp != 0) { return usableCmp; }
 
-            int condCmp = b.ConditionPercentage.CompareTo(a.ConditionPercentage);
+            int condCmp = b.Template.ConditionPercentage.CompareTo(a.Template.ConditionPercentage);
             if (condCmp != 0) { return condCmp; }
 
-            return b.SubItemCount.CompareTo(a.SubItemCount);
+            int subCmp = b.Template.SubItemCount.CompareTo(a.Template.SubItemCount);
+            if (subCmp != 0) { return subCmp; }
+
+            int ignCmp = a.Template.IsIgnoredByAi.CompareTo(b.Template.IsIgnoredByAi);
+            if (ignCmp != 0) { return ignCmp; }
+
+            return string.Compare(a.Template.PayloadBase64, b.Template.PayloadBase64, StringComparison.Ordinal);
         }
 
         public int PeekL1AvailableCount(XeItemKey key)
@@ -437,9 +573,9 @@ namespace XenoEnergistics.Storage
         public int PeekAvailableCount(XeItemKey key)
         {
             int sum = PeekL1AvailableCount(key);
-            if (_vaultEntries.TryGetValue(key, out var vaultList))
+            if (_vaultEntries.TryGetValue(key, out var group))
             {
-                sum += vaultList.Count;
+                sum += group.TotalCount;
             }
             return sum;
         }
@@ -452,7 +588,6 @@ namespace XenoEnergistics.Storage
                 return result;
             }
 
-            // Collect ordered keys descending: usable (>= 20% => cond10 >= 200) first, then degraded (< 200)
             var condKeys = new List<int>(buckets.Count);
             foreach (int k in buckets.Keys)
             {
@@ -496,7 +631,6 @@ namespace XenoEnergistics.Storage
             int remaining = requestedCount;
             int totalExtracted = 0;
 
-            // Pass 1: usable items (>= 20.0%), highest condition first
             for (int i = condKeys.Count - 1; i >= 0 && remaining > 0; i--)
             {
                 int cond10 = condKeys[i];
@@ -504,7 +638,6 @@ namespace XenoEnergistics.Storage
                 totalExtracted += TakeFromBucket(buckets, cond10, ref remaining, outExtracted);
             }
 
-            // Pass 2: degraded items (< 20.0%), highest condition first
             for (int i = condKeys.Count - 1; i >= 0 && remaining > 0; i--)
             {
                 int cond10 = condKeys[i];
@@ -537,18 +670,25 @@ namespace XenoEnergistics.Storage
 
             foreach (var kvp in _vaultEntries)
             {
-                var list = kvp.Value;
-                if (list == null || list.Count == 0) { continue; }
+                var group = kvp.Value;
+                if (group == null || group.TotalCount == 0) { continue; }
                 if (kvp.Key.Identifier.Equals(itemIdentifier))
                 {
-                    total += list.Count;
+                    total += group.TotalCount;
                 }
 
-                for (int i = 0; i < list.Count; i++)
+                for (int i = 0; i < group.Buckets.Count; i++)
                 {
-                    if (list[i].SubItemCount > 0)
+                    var bucket = group.Buckets[i];
+                    if (bucket.Template.SubItemCount <= 0) { continue; }
+                    if (!bucket.SubCountsComputed)
                     {
-                        total += XeVaultSerializer.CountSubItemsMatchingIdentifier(list[i].PayloadBase64, itemIdentifier);
+                        bucket.SubItemCounts = XeVaultSerializer.ExtractSubItemCounts(bucket.Template.PayloadBase64);
+                        bucket.SubCountsComputed = true;
+                    }
+                    if (bucket.SubItemCounts != null && bucket.SubItemCounts.TryGetValue(itemIdentifier, out int perUnit))
+                    {
+                        total += perUnit * bucket.Count;
                     }
                 }
             }
@@ -626,13 +766,14 @@ namespace XenoEnergistics.Storage
             foreach (var kvp in _vaultEntries)
             {
                 var id = kvp.Key.Identifier;
-                var list = kvp.Value;
-                if (id.IsEmpty || list == null || list.Count == 0) { continue; }
-                int addTotal = list.Count;
+                var group = kvp.Value;
+                if (id.IsEmpty || group == null || group.TotalCount == 0) { continue; }
+                int addTotal = group.TotalCount;
                 int addNonEmpty = 0;
-                for (int i = 0; i < list.Count; i++)
+                for (int i = 0; i < group.Buckets.Count; i++)
                 {
-                    if (list[i].ConditionPercentage > 0.05f) { addNonEmpty++; }
+                    var bucket = group.Buckets[i];
+                    if (bucket.Template.ConditionPercentage > 0.05f) { addNonEmpty += bucket.Count; }
                 }
                 dest.TryGetValue(id, out var prev);
                 dest[id] = (prev.NonEmpty + addNonEmpty, prev.Total + addTotal);
@@ -674,21 +815,20 @@ namespace XenoEnergistics.Storage
             foreach (var kvp in _vaultEntries)
             {
                 var key = kvp.Key;
-                var list = kvp.Value;
-                if (key.Identifier.IsEmpty || list == null || list.Count == 0 || !matches(key.Identifier)) { continue; }
+                var group = kvp.Value;
+                if (key.Identifier.IsEmpty || group == null || group.TotalCount == 0 || !matches(key.Identifier)) { continue; }
                 var parsed = XeItemVariantHelper.ParseVariantKey(key.NormalizedVariantKey);
-                int illicitCount = 0;
+                int illicitCount = parsed.IsIllicit ? group.TotalCount : 0;
                 int aiLockedCount = 0;
-                for (int i = 0; i < list.Count; i++)
+                for (int i = 0; i < group.Buckets.Count; i++)
                 {
-                    if (parsed.IsIllicit) { illicitCount++; }
-                    if (list[i].IsIgnoredByAi) { aiLockedCount++; }
+                    if (group.Buckets[i].Template.IsIgnoredByAi) { aiLockedCount += group.Buckets[i].Count; }
                 }
                 l2Illicit += illicitCount;
-                l2Clean += list.Count - illicitCount;
+                l2Clean += group.TotalCount - illicitCount;
                 string vk = string.IsNullOrEmpty(key.NormalizedVariantKey) ? "(none)" : key.NormalizedVariantKey;
                 string qText = key.Quality > 0 ? $" Q{key.Quality}" : string.Empty;
-                details.Add($"  [L2] {cellLabel}: {key.Identifier.Value}{qText} count={list.Count} variant={vk} aiLocked={aiLockedCount} stolenBadge={illicitCount}");
+                details.Add($"  [L2] {cellLabel}: {key.Identifier.Value}{qText} count={group.TotalCount} templates={group.Buckets.Count} variant={vk} aiLocked={aiLockedCount} stolenBadge={illicitCount}");
             }
         }
 
@@ -756,7 +896,6 @@ namespace XenoEnergistics.Storage
                 }
             }
 
-            // Always consume lower quality first (Q0 Normal -> Q3 Masterwork).
             keys.Sort(static (a, b) =>
             {
                 int q = a.Quality.CompareTo(b.Quality);
@@ -810,27 +949,33 @@ namespace XenoEnergistics.Storage
             for (int k = 0; k < keys.Count; k++)
             {
                 var key = keys[k];
-                if (!_vaultEntries.TryGetValue(key, out var list) || list == null || list.Count == 0) { continue; }
+                if (!_vaultEntries.TryGetValue(key, out var group) || group == null || group.TotalCount == 0) { continue; }
 
-                for (int i = list.Count - 1; i >= 0; i--)
+                for (int i = group.Buckets.Count - 1; i >= 0; i--)
                 {
-                    var rec = list[i];
-                    if (!XeVaultSerializer.CanAutoMigrateVaultPayloadToL1(rec.PayloadBase64, rec.Key.Identifier, currentLevelSeed))
-                    {
-                        continue;
-                    }
-                    if (!tryAccept(rec))
+                    var bucket = group.Buckets[i];
+                    if (!XeVaultSerializer.CanAutoMigrateVaultPayloadToL1(bucket.Template.PayloadBase64, bucket.Template.Key.Identifier, currentLevelSeed))
                     {
                         continue;
                     }
 
-                    list.RemoveAt(i);
-                    VaultItemCount = Math.Max(0, VaultItemCount - 1);
-                    VaultBytes = Math.Max(0, VaultBytes - ComputeVaultRecordBytes(rec.SubItemCount, IsArmoryCell));
-                    moved++;
+                    int accepted = 0;
+                    int origCount = bucket.Count;
+                    for (int c = 0; c < origCount; c++)
+                    {
+                        if (!tryAccept(bucket.Template)) { break; }
+                        accepted++;
+                    }
+                    if (accepted <= 0) { continue; }
+
+                    int unitBytes = ComputeVaultRecordBytes(bucket.Template.SubItemCount, IsArmoryCell);
+                    DecrementVaultBucket(group, i, accepted, unitBytes);
+                    VaultItemCount = Math.Max(0, VaultItemCount - accepted);
+                    VaultBytes = Math.Max(0, VaultBytes - unitBytes * accepted);
+                    moved += accepted;
                 }
 
-                if (list.Count == 0)
+                if (group.TotalCount <= 0)
                 {
                     _vaultEntries.Remove(key);
                 }
@@ -850,19 +995,19 @@ namespace XenoEnergistics.Storage
             foreach (var kvp in _vaultEntries)
             {
                 var key = kvp.Key;
-                var list = kvp.Value;
-                if (key.Identifier.IsEmpty || list == null || list.Count == 0) { continue; }
+                var group = kvp.Value;
+                if (key.Identifier.IsEmpty || group == null || group.TotalCount == 0) { continue; }
                 if (keyPredicate != null && !keyPredicate(key)) { continue; }
 
                 int minCond10 = Math.Max(0, minCondition10ById(key.Identifier));
                 int add = 0;
-                for (int i = 0; i < list.Count; i++)
+                for (int i = 0; i < group.Buckets.Count; i++)
                 {
-                    var rec = list[i];
-                    if (rec.IsIgnoredByAi) { continue; }
-                    if (QuantizeCondition(rec.ConditionPercentage) < minCond10) { continue; }
-                    if (!XeVaultSerializer.CanAutoMigrateVaultPayloadToL1(rec.PayloadBase64, rec.Key.Identifier, currentLevelSeed)) { continue; }
-                    add++;
+                    var bucket = group.Buckets[i];
+                    if (bucket.Template.IsIgnoredByAi) { continue; }
+                    if (bucket.Cond10 < minCond10) { continue; }
+                    if (!XeVaultSerializer.CanAutoMigrateVaultPayloadToL1(bucket.Template.PayloadBase64, bucket.Template.Key.Identifier, currentLevelSeed)) { continue; }
+                    add += bucket.Count;
                 }
                 if (add > 0)
                 {
@@ -892,7 +1037,6 @@ namespace XenoEnergistics.Storage
                 }
             }
 
-            // Consume lower quality first (Q0 Normal -> Q3 Masterwork).
             keys.Sort(static (a, b) =>
             {
                 int q = a.Quality.CompareTo(b.Quality);
@@ -905,40 +1049,46 @@ namespace XenoEnergistics.Storage
             for (int k = 0; k < keys.Count && remaining > 0; k++)
             {
                 var key = keys[k];
-                if (!_vaultEntries.TryGetValue(key, out var list) || list == null || list.Count == 0) { continue; }
+                if (!_vaultEntries.TryGetValue(key, out var group) || group == null || group.TotalCount == 0) { continue; }
                 int minCond10 = Math.Max(0, minCondition10ById(key.Identifier));
 
-                var eligible = new List<(int Index, float Condition)>();
-                for (int i = 0; i < list.Count; i++)
+                var eligibleIndices = new List<(int Index, float Condition)>();
+                for (int i = 0; i < group.Buckets.Count; i++)
                 {
-                    var rec = list[i];
-                    if (rec.IsIgnoredByAi) { continue; }
-                    if (QuantizeCondition(rec.ConditionPercentage) < minCond10) { continue; }
-                    if (!XeVaultSerializer.CanAutoMigrateVaultPayloadToL1(rec.PayloadBase64, rec.Key.Identifier, currentLevelSeed)) { continue; }
-                    eligible.Add((i, rec.ConditionPercentage));
+                    var bucket = group.Buckets[i];
+                    if (bucket.Template.IsIgnoredByAi) { continue; }
+                    if (bucket.Cond10 < minCond10) { continue; }
+                    if (!XeVaultSerializer.CanAutoMigrateVaultPayloadToL1(bucket.Template.PayloadBase64, bucket.Template.Key.Identifier, currentLevelSeed)) { continue; }
+                    eligibleIndices.Add((i, bucket.Template.ConditionPercentage));
                 }
-                if (eligible.Count == 0) { continue; }
+                if (eligibleIndices.Count == 0) { continue; }
 
-                // Within the same quality, consume highest condition first (matching vanilla L1 bucket behavior).
-                eligible.Sort(static (a, b) => b.Condition.CompareTo(a.Condition));
-                int takeCount = Math.Min(remaining, eligible.Count);
-                var removeIndices = new List<int>(takeCount);
-                for (int e = 0; e < takeCount; e++)
+                eligibleIndices.Sort(static (a, b) => b.Condition.CompareTo(a.Condition));
+
+                var takes = new List<(int Index, int Take)>(eligibleIndices.Count);
+                for (int e = 0; e < eligibleIndices.Count && remaining > 0; e++)
                 {
-                    removeIndices.Add(eligible[e].Index);
-                }
-                removeIndices.Sort(static (a, b) => b.CompareTo(a));
-                for (int e = 0; e < removeIndices.Count; e++)
-                {
-                    int idx = removeIndices[e];
-                    var rec = list[idx];
-                    list.RemoveAt(idx);
-                    VaultItemCount = Math.Max(0, VaultItemCount - 1);
-                    VaultBytes = Math.Max(0, VaultBytes - ComputeVaultRecordBytes(rec.SubItemCount, IsArmoryCell));
-                    remaining--;
+                    int idx = eligibleIndices[e].Index;
+                    int take = Math.Min(remaining, group.Buckets[idx].Count);
+                    if (take > 0)
+                    {
+                        takes.Add((idx, take));
+                        remaining -= take;
+                    }
                 }
 
-                if (list.Count == 0)
+                takes.Sort(static (a, b) => b.Index.CompareTo(a.Index));
+                for (int t = 0; t < takes.Count; t++)
+                {
+                    int idx = takes[t].Index;
+                    int take = takes[t].Take;
+                    int unitBytes = ComputeVaultRecordBytes(group.Buckets[idx].Template.SubItemCount, IsArmoryCell);
+                    DecrementVaultBucket(group, idx, take, unitBytes);
+                    VaultItemCount = Math.Max(0, VaultItemCount - take);
+                    VaultBytes = Math.Max(0, VaultBytes - unitBytes * take);
+                }
+
+                if (group.TotalCount <= 0)
                 {
                     _vaultEntries.Remove(key);
                 }
@@ -982,7 +1132,8 @@ namespace XenoEnergistics.Storage
                 return Array.Empty<ItemSnapshot>();
             }
 
-            var list = new List<ItemSnapshot>(_entries.Count + VaultItemCount);
+            var list = new List<ItemSnapshot>(Math.Max(4, _entries.Count + _vaultEntries.Count));
+
             foreach (var kvp in _entries)
             {
                 var key = kvp.Key;
@@ -996,22 +1147,49 @@ namespace XenoEnergistics.Storage
 
             foreach (var kvp in _vaultEntries)
             {
-                var records = kvp.Value;
-                if (records.Count == 0) { continue; }
+                var group = kvp.Value;
+                if (group.Buckets.Count == 0 || group.TotalCount <= 0) { continue; }
                 int maxStack = Math.Max(1, getMaxStackSize(kvp.Key.Identifier));
-                for (int i = 0; i < records.Count; i++)
+                var top = group.Buckets[0].Template;
+                if (group.UsableCount > 0)
                 {
-                    var rec = records[i];
+                    float repCond = top.ConditionPercentage >= 20f ? top.ConditionPercentage : 100f;
                     list.Add(new ItemSnapshot(
-                        rec.Key,
-                        rec.ConditionPercentage,
+                        top.Key,
+                        repCond,
                         maxStack,
-                        1,
-                        rec.VariantItemId,
-                        rec.AmmoCount,
-                        rec.AmmoCapacity,
-                        rec.AmmoFillPct,
-                        rec.PayloadSummary));
+                        group.UsableCount,
+                        top.VariantItemId,
+                        top.AmmoCount,
+                        top.AmmoCapacity,
+                        top.AmmoFillPct,
+                        top.PayloadSummary));
+                }
+                if (group.LowCount > 0)
+                {
+                    list.Add(new ItemSnapshot(
+                        top.Key,
+                        15f,
+                        maxStack,
+                        group.LowCount,
+                        top.VariantItemId,
+                        top.AmmoCount,
+                        top.AmmoCapacity,
+                        top.AmmoFillPct,
+                        top.PayloadSummary));
+                }
+                if (group.CriticalCount > 0)
+                {
+                    list.Add(new ItemSnapshot(
+                        top.Key,
+                        0f,
+                        maxStack,
+                        group.CriticalCount,
+                        top.VariantItemId,
+                        top.AmmoCount,
+                        top.AmmoCapacity,
+                        top.AmmoFillPct,
+                        top.PayloadSummary));
                 }
             }
 
@@ -1025,9 +1203,18 @@ namespace XenoEnergistics.Storage
                 return string.Empty;
             }
 
+            if (VaultItemCount == 0)
+            {
+                return SerializeV1();
+            }
+
+            return SerializeV3();
+        }
+
+        private string SerializeV1()
+        {
             var sb = new StringBuilder(256);
-            bool useV2 = VaultItemCount > 0;
-            sb.Append(useV2 ? PayloadV2Prefix : PayloadV1Prefix);
+            sb.Append(PayloadV1Prefix);
 
             var l1Keys = new List<XeItemKey>(_entries.Keys);
             l1Keys.Sort(static (a, b) =>
@@ -1043,10 +1230,6 @@ namespace XenoEnergistics.Storage
                 foreach (var bucket in buckets)
                 {
                     if (bucket.Value <= 0) { continue; }
-                    if (useV2)
-                    {
-                        sb.Append("L|");
-                    }
                     sb.Append(key.Identifier.Value)
                       .Append('|')
                       .Append(key.Quality.ToString(CultureInfo.InvariantCulture))
@@ -1058,43 +1241,136 @@ namespace XenoEnergistics.Storage
                 }
             }
 
-            if (useV2)
-            {
-                var vaultKeys = new List<XeItemKey>(_vaultEntries.Keys);
-                vaultKeys.Sort(static (a, b) =>
-                {
-                    int cmp = string.Compare(a.Identifier.Value, b.Identifier.Value, StringComparison.Ordinal);
-                    if (cmp != 0) { return cmp; }
-                    int qCmp = a.Quality.CompareTo(b.Quality);
-                    return qCmp != 0 ? qCmp : string.Compare(a.NormalizedVariantKey, b.NormalizedVariantKey, StringComparison.Ordinal);
-                });
+            return sb.Length <= PayloadV1Prefix.Length ? string.Empty : sb.ToString();
+        }
 
-                for (int i = 0; i < vaultKeys.Count; i++)
+        private string SerializeV3()
+        {
+            var l1Keys = new List<XeItemKey>(_entries.Keys);
+            l1Keys.Sort(static (a, b) =>
+            {
+                int cmp = string.Compare(a.Identifier.Value, b.Identifier.Value, StringComparison.Ordinal);
+                return cmp != 0 ? cmp : a.Quality.CompareTo(b.Quality);
+            });
+
+            var vaultKeys = new List<XeItemKey>(_vaultEntries.Keys);
+            vaultKeys.Sort(static (a, b) =>
+            {
+                int cmp = string.Compare(a.Identifier.Value, b.Identifier.Value, StringComparison.Ordinal);
+                if (cmp != 0) { return cmp; }
+                int qCmp = a.Quality.CompareTo(b.Quality);
+                return qCmp != 0 ? qCmp : string.Compare(a.NormalizedVariantKey, b.NormalizedVariantKey, StringComparison.Ordinal);
+            });
+
+            var templateIndexMap = new Dictionary<string, int>(StringComparer.Ordinal);
+            var templatePool = new List<string>();
+            int totalBuckets = 0;
+
+            for (int i = 0; i < vaultKeys.Count; i++)
+            {
+                var group = _vaultEntries[vaultKeys[i]];
+                for (int r = 0; r < group.Buckets.Count; r++)
                 {
-                    var key = vaultKeys[i];
-                    var records = _vaultEntries[key];
-                    for (int r = 0; r < records.Count; r++)
+                    var bucket = group.Buckets[r];
+                    if (bucket.Count <= 0 || string.IsNullOrEmpty(bucket.Template.PayloadBase64)) { continue; }
+                    totalBuckets++;
+                    if (!templateIndexMap.ContainsKey(bucket.Template.PayloadBase64))
                     {
-                        var rec = records[r];
-                        if (string.IsNullOrEmpty(rec.PayloadBase64)) { continue; }
-                        int cond10 = QuantizeCondition(rec.ConditionPercentage);
-                        sb.Append("V|")
-                          .Append(key.Identifier.Value)
-                          .Append('|')
-                          .Append(key.Quality.ToString(CultureInfo.InvariantCulture))
-                          .Append('|')
-                          .Append(cond10.ToString(CultureInfo.InvariantCulture))
-                          .Append('|')
-                          .Append(rec.SubItemCount.ToString(CultureInfo.InvariantCulture))
-                          .Append('|')
-                          .Append(rec.PayloadBase64)
-                          .Append(';');
+                        templateIndexMap[bucket.Template.PayloadBase64] = templatePool.Count;
+                        templatePool.Add(bucket.Template.PayloadBase64);
                     }
                 }
             }
 
-            int prefixLen = useV2 ? PayloadV2Prefix.Length : PayloadV1Prefix.Length;
-            return sb.Length <= prefixLen ? string.Empty : sb.ToString();
+            using var rawMs = new MemoryStream(Math.Max(256, templatePool.Count * 128 + totalBuckets * 48));
+            using (var writer = new BinaryWriter(rawMs, Encoding.UTF8, leaveOpen: true))
+            {
+                writer.Write(BinaryFormatV3);
+
+                // L1 section
+                writer.Write(l1Keys.Count);
+                for (int i = 0; i < l1Keys.Count; i++)
+                {
+                    var key = l1Keys[i];
+                    var buckets = _entries[key];
+                    writer.Write(key.Identifier.Value ?? string.Empty);
+                    writer.Write((byte)Math.Clamp(key.Quality, 0, byte.MaxValue));
+                    int validCount = 0;
+                    foreach (var b in buckets)
+                    {
+                        if (b.Value > 0) { validCount++; }
+                    }
+                    writer.Write(validCount);
+                    foreach (var b in buckets)
+                    {
+                        if (b.Value <= 0) { continue; }
+                        writer.Write((short)Math.Clamp(b.Key, 0, 1000));
+                        writer.Write(b.Value);
+                    }
+                }
+
+                // L2 template pool (unique canonical XML or legacy base64 blobs)
+                writer.Write(templatePool.Count);
+                for (int i = 0; i < templatePool.Count; i++)
+                {
+                    writer.Write(templatePool[i]);
+                }
+
+                // L2 buckets with inline metadata & optional cached sub-item counts
+                writer.Write(totalBuckets);
+                for (int i = 0; i < vaultKeys.Count; i++)
+                {
+                    var key = vaultKeys[i];
+                    var group = _vaultEntries[key];
+                    for (int r = 0; r < group.Buckets.Count; r++)
+                    {
+                        var bucket = group.Buckets[r];
+                        var rec = bucket.Template;
+                        if (bucket.Count <= 0 || string.IsNullOrEmpty(rec.PayloadBase64)) { continue; }
+
+                        writer.Write(key.Identifier.Value ?? string.Empty);
+                        writer.Write((byte)Math.Clamp(key.Quality, 0, byte.MaxValue));
+                        writer.Write(key.NormalizedVariantKey ?? string.Empty);
+                        writer.Write((short)Math.Clamp(bucket.Cond10, 0, 1000));
+                        writer.Write(rec.SubItemCount);
+                        writer.Write(bucket.Count);
+                        writer.Write(templateIndexMap[rec.PayloadBase64]);
+
+                        writer.Write(rec.VariantItemId.Value ?? string.Empty);
+                        writer.Write(rec.AmmoCount);
+                        writer.Write(rec.AmmoCapacity);
+                        writer.Write(rec.AmmoFillPct);
+                        writer.Write(rec.PayloadSummary ?? string.Empty);
+                        writer.Write(rec.IsIgnoredByAi);
+
+                        if (!bucket.SubCountsComputed)
+                        {
+                            writer.Write(-1);
+                        }
+                        else if (bucket.SubItemCounts == null || bucket.SubItemCounts.Count == 0)
+                        {
+                            writer.Write(0);
+                        }
+                        else
+                        {
+                            writer.Write(bucket.SubItemCounts.Count);
+                            foreach (var sub in bucket.SubItemCounts)
+                            {
+                                writer.Write(sub.Key.Value ?? string.Empty);
+                                writer.Write(sub.Value);
+                            }
+                        }
+                    }
+                }
+            }
+
+            using var compMs = new MemoryStream(Math.Max(128, (int)(rawMs.Length / 2)));
+            using (var deflate = new DeflateStream(compMs, CompressionLevel.Fastest, leaveOpen: true))
+            {
+                deflate.Write(rawMs.GetBuffer(), 0, (int)rawMs.Length);
+            }
+
+            return PayloadV3Prefix + Convert.ToBase64String(compMs.GetBuffer(), 0, (int)compMs.Length);
         }
 
         public void Deserialize(string? payload)
@@ -1103,6 +1379,12 @@ namespace XenoEnergistics.Storage
             if (string.IsNullOrWhiteSpace(payload)) { return; }
 
             string raw = payload.Trim();
+            if (raw.StartsWith(PayloadV3Prefix, StringComparison.Ordinal))
+            {
+                DeserializeV3(raw.Substring(PayloadV3Prefix.Length));
+                return;
+            }
+
             bool isV1 = raw.StartsWith(PayloadV1Prefix, StringComparison.Ordinal);
             bool isV2 = !isV1 && raw.StartsWith(PayloadV2Prefix, StringComparison.Ordinal);
             if (!isV1 && !isV2)
@@ -1138,9 +1420,6 @@ namespace XenoEnergistics.Storage
                         cond10 = Math.Clamp(cond10, 0, 1000);
                         Identifier rootId = idStr.ToIdentifier();
                         string? currentLevelSeed = GameMain.GameSession?.LevelData?.Seed;
-                        // Self-heal old saves: move clean stateless items (e.g. player-picked bulk items or fuel rods
-                        // with hidden synthetic ammo slots) back to L1 on standard cells. Armory cells keep vault format
-                        // until XeStorageService drains them into an available standard cell.
                         if (!IsArmoryCell && XeVaultSerializer.CanAutoMigrateVaultPayloadToL1(b64, rootId, currentLevelSeed))
                         {
                             var l1Key = new XeItemKey(rootId, quality);
@@ -1155,16 +1434,9 @@ namespace XenoEnergistics.Storage
                             continue;
                         }
 
-                        XeItemVariantInfo variantInfo = XeItemVariantInfo.Empty;
-                        XeVaultSerializer.TryInspectPayloadMetadata(b64, rootId, out variantInfo, out bool isIgnoredByAi);
+                        XeVaultSerializer.TryInspectPayloadMetadata(b64, rootId, out XeItemVariantInfo variantInfo, out bool isIgnoredByAi);
                         var key = new XeItemKey(rootId, quality, variantInfo.VariantKey);
-                        if (!_vaultEntries.TryGetValue(key, out var list))
-                        {
-                            list = new List<XeVaultRecord>();
-                            _vaultEntries[key] = list;
-                        }
-
-                        list.Add(new XeVaultRecord(
+                        var rec = new XeVaultRecord(
                             key,
                             cond10 / 10f,
                             subCount,
@@ -1174,11 +1446,141 @@ namespace XenoEnergistics.Storage
                             variantInfo.AmmoCapacity,
                             variantInfo.AmmoFillPct,
                             variantInfo.PayloadSummary,
-                            isIgnoredByAi));
-                        VaultItemCount++;
-                        VaultBytes += ComputeVaultRecordBytes(subCount, IsArmoryCell);
+                            isIgnoredByAi);
+                        AddVaultBucketRaw(rec, count: 1, subCountsComputed: false, precomputedSubCounts: null);
                     }
                 }
+            }
+        }
+
+        private void DeserializeV3(string base64)
+        {
+            if (string.IsNullOrWhiteSpace(base64)) { return; }
+
+            byte[] compressed;
+            try
+            {
+                compressed = Convert.FromBase64String(base64);
+            }
+            catch
+            {
+                return;
+            }
+
+            try
+            {
+                using var inMs = new MemoryStream(compressed);
+                using var deflate = new DeflateStream(inMs, CompressionMode.Decompress);
+                using var rawMs = new MemoryStream();
+                deflate.CopyTo(rawMs);
+                rawMs.Position = 0;
+
+                using var reader = new BinaryReader(rawMs, Encoding.UTF8, leaveOpen: true);
+                byte version = reader.ReadByte();
+                if (version != BinaryFormatV3) { return; }
+
+                // L1 section
+                int l1KeyCount = reader.ReadInt32();
+                for (int i = 0; i < l1KeyCount; i++)
+                {
+                    string idStr = reader.ReadString();
+                    int quality = reader.ReadByte();
+                    int bucketCount = reader.ReadInt32();
+                    if (string.IsNullOrEmpty(idStr) || bucketCount <= 0)
+                    {
+                        for (int skip = 0; skip < bucketCount; skip++)
+                        {
+                            _ = reader.ReadInt16();
+                            _ = reader.ReadInt32();
+                        }
+                        continue;
+                    }
+
+                    var key = new XeItemKey(idStr.ToIdentifier(), quality);
+                    if (!_entries.TryGetValue(key, out var buckets))
+                    {
+                        buckets = new SortedDictionary<int, int>();
+                        _entries[key] = buckets;
+                    }
+                    for (int b = 0; b < bucketCount; b++)
+                    {
+                        int cond10 = Math.Clamp((int)reader.ReadInt16(), 0, 1000);
+                        int count = reader.ReadInt32();
+                        if (count <= 0) { continue; }
+                        buckets.TryGetValue(cond10, out int existing);
+                        buckets[cond10] = existing + count;
+                        _l1ItemCount += count;
+                    }
+                }
+
+                // L2 template pool
+                int templateCount = reader.ReadInt32();
+                var templates = new string[Math.Max(0, templateCount)];
+                for (int i = 0; i < templateCount; i++)
+                {
+                    templates[i] = reader.ReadString();
+                }
+
+                // L2 buckets (ZERO XML parsing!)
+                int bucketTotal = reader.ReadInt32();
+                for (int i = 0; i < bucketTotal; i++)
+                {
+                    string idStr = reader.ReadString();
+                    int quality = reader.ReadByte();
+                    string variantKey = reader.ReadString();
+                    int cond10 = Math.Clamp((int)reader.ReadInt16(), 0, 1000);
+                    int subCount = Math.Max(0, reader.ReadInt32());
+                    int count = reader.ReadInt32();
+                    int templateIdx = reader.ReadInt32();
+
+                    string variantItemIdStr = reader.ReadString();
+                    int ammoCount = reader.ReadInt32();
+                    int ammoCapacity = reader.ReadInt32();
+                    float ammoFillPct = reader.ReadSingle();
+                    string payloadSummary = reader.ReadString();
+                    bool isIgnoredByAi = reader.ReadBoolean();
+
+                    int subMapState = reader.ReadInt32();
+                    bool subComputed = subMapState >= 0;
+                    Dictionary<Identifier, int>? subCounts = null;
+                    if (subMapState > 0)
+                    {
+                        subCounts = new Dictionary<Identifier, int>(subMapState);
+                        for (int s = 0; s < subMapState; s++)
+                        {
+                            string subIdStr = reader.ReadString();
+                            int subQty = reader.ReadInt32();
+                            if (!string.IsNullOrEmpty(subIdStr) && subQty > 0)
+                            {
+                                subCounts[subIdStr.ToIdentifier()] = subQty;
+                            }
+                        }
+                    }
+
+                    if (string.IsNullOrEmpty(idStr) || count <= 0 || templateIdx < 0 || templateIdx >= templates.Length)
+                    {
+                        continue;
+                    }
+
+                    var key = new XeItemKey(idStr.ToIdentifier(), quality, variantKey);
+                    var variantItemId = string.IsNullOrEmpty(variantItemIdStr) ? Identifier.Empty : variantItemIdStr.ToIdentifier();
+                    var rec = new XeVaultRecord(
+                        key,
+                        cond10 / 10f,
+                        subCount,
+                        templates[templateIdx],
+                        variantItemId,
+                        ammoCount,
+                        ammoCapacity,
+                        ammoFillPct,
+                        payloadSummary,
+                        isIgnoredByAi);
+                    AddVaultBucketRaw(rec, count, subComputed, subCounts);
+                }
+            }
+            catch
+            {
+                Clear();
             }
         }
 
@@ -1207,11 +1609,12 @@ namespace XenoEnergistics.Storage
         private void RecomputeVaultBytes()
         {
             int sum = 0;
-            foreach (var list in _vaultEntries.Values)
+            foreach (var group in _vaultEntries.Values)
             {
-                for (int i = 0; i < list.Count; i++)
+                for (int i = 0; i < group.Buckets.Count; i++)
                 {
-                    sum += ComputeVaultRecordBytes(list[i].SubItemCount, IsArmoryCell);
+                    var b = group.Buckets[i];
+                    sum += ComputeVaultRecordBytes(b.Template.SubItemCount, IsArmoryCell) * b.Count;
                 }
             }
             VaultBytes = sum;

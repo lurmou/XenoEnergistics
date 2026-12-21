@@ -2,17 +2,17 @@
 
 [English](README.md) | [简体中文](README_ZH.md)
 
-**异星应用能源（XenoEnergistics / XE）** 是一款面向《潜渊症（Barotrauma）》（`1.15.33.2`）的开源 **.NET 8 `IBarotraumaPlugin`** C# 模组。模组提供了全船统一存储、虚拟 ME 磁盘、自动制造与库存维护、1×1 磁吸拼接墙面监控大屏、玩家屏幕自由 HUD 画布（`Alt+H`）、Item IO Framework（`<ConditionStorage />` IO 箱）原生兼容、双向储能与全船无线配电，以及潜艇设施拆装搬迁功能，坚持 **100% 真实原件守恒** 与 **零 `<Override>` 原版 XML 修改**。
+**异星应用能源（XenoEnergistics / XE）** 是一款面向《潜渊症（Barotrauma）》（`1.15.40.0`）的开源 **.NET 8 `IBarotraumaPlugin`** C# 模组。模组提供了全船统一存储、高性能虚拟 ME 磁盘、自动制造与库存维护、1×1 磁吸拼接墙面监控大屏、玩家屏幕自由 HUD 画布（`Alt+H`）、**IO Storage / IO 钢柜** 与 Item IO Framework 深度兼容、前哨站商店一键送入 XE 网络、双向储能与全船无线配电，以及潜艇设施拆装搬迁功能，坚持 **100% 真实原件守恒** 与 **零 `<Override>` 原版 XML 修改**。
 
 ---
 
 ## 架构与设计原则
 
-- **零原版 `<Override>` 覆写（`0` 个 Override）**：`Content/Items/XeItems.xml` 内全部 `22` 种物品（配套潜艇原版风格专属贴图集 `Content/Items/XeSprites.png`）均为纯增量定义，绝不覆盖原版预设、潜艇存档或第三方模组。
-- **100% 真实原件守恒**：无论是物理接入的船柜，还是写入虚拟 ME 磁盘（`1k / 4k / 16k / 64k / Armory`）的物品，均通过内存状态序列化（`XeVaultSerializer`，内存级 GZip + Base64）无损保留耐久、品质、内含子物品及元件数据，绝不按类型凭空刷物。
-- **第三方存储模组兼容**：通过 `XeConditionStorageBridge` 原生兼容 **Item IO Framework / IO 箱**（`<ConditionStorage />`），支持直接读取、提取与存入溢流存储盒，无需把 IO 箱内物资吸干转存。
+- **零原版 `<Override>` 覆写（`0` 个 Override）**：`Content/Items/XeItems.xml` 内全部 `23` 种物品（配套潜艇原版风格贴图与 UI 图标集 `Content/Items/XeSprites.png`）均为纯增量定义，绝不覆盖原版预设、潜艇存档或第三方模组。
+- **100% 真实原件守恒与 30 万级统一存储引擎**：无论是物理接入的船柜，还是写入统一虚拟 ME 磁盘（`1k / 4k / 16k / 64k` 与 `256` 容量 1:1 计件 `Armory` 军械盘）的物品，均通过内存状态序列化（`XeVaultSerializer`，内存级 GZip + Base64）无损保留耐久、品质、内含子物品及元件数据，绝不按类型凭空刷物。
+- **第三方存储模组深度兼容**：通过 `IoStorageSlotStackAdapter` 与 `XeConditionStorageBridge` 深度兼容 **IO Storage / IO Storage - Cabinets**（`SlotStackManager`）与 **Item IO Framework / IO 箱**（`<ConditionStorage />`），支持虚拟优先的读取、提取、存入、配额回收与搬迁吸空。
 - **单人 / 联机一致架构**：明确划分 `XenoEnergistics.Client.dll` 与 `XenoEnergistics.Server.dll`，全部联机同步走《潜渊症》原生 `IPluginGameNetwork` 并由服务端权威裁决、差量推包；`XenoEnergistics.Server.dll` 经过 TypeRef 静态审计，零 UI/图形/输入等客户端类型泄漏。
-- **完整中英双语同步**：`Content/Texts/ChineseSimplified.xml` 与 `Content/Texts/English.xml` 保持 `742` 条词条 100% 成对对齐（`KEY_DIFF = 0`）。
+- **完整 13 语官方本地化对齐**：全部 `13` 种《潜渊症》官方语言（`Content/Texts/*.xml`）保持 `813` 条词条 100% 同步（`KEY_DIFF = 0`、`PLACEHOLDER_DIFF = 0`）。
 
 ---
 
@@ -20,12 +20,12 @@
 
 ### 1. 一体化物流主机终端（`xe_terminal` & `xe_wireless_terminal`）
 - **主机终端合一**：`xe_terminal` 集成了网络核心控制器、交互终端、内置驱动器槽位、核心升级槽（`xe_core_module_2` / `xe_core_module_3`）、功能扩展槽（`xe_module_wireless_power` / `xe_module_wireless_ap` / `xe_module_wireless_bridge`）与 `mobilebattery` 应急备电槽，大幅精简布线与墙面占用。
-- **顶栏常驻监控**：显示网络在线状态（在线 / 未通电 / 带宽不足 / 无信号 / 应急冷启动）、存储槽位与字节条、**全页签常驻能源池电量条**（电量 %、平滑净充放 kW 与琥珀色保留底线刻度），以及一键打开 `HUD` 自由画布按钮。
-- **4 个职责分明的一级页签**：
-  1. **存储终端**：虚拟化零闪烁网格/列表视图（`XeStorageGridView`）、全拼/首字母/多音字/混拼中文检索、布尔标签表达式（`&`、`|`、`!` 与括号）+ 拖放幽灵标签选择器、武器/工具/容器装填分格与原版风格底部余量条（悬停 `[Shift]` 展开真图标明细）、物品 AI 锁定（`Ctrl+右键` / `L`，同步原版 `OrderedToBeIgnored`）、右上角 `*` 置顶、拖拽/双击/双手直存、`Shift+滚轮` 单件微操提取及提取时按 `Ctrl` 冻结布局。
+- **顶栏常驻监控**：显示网络在线状态（在线 / 未通电 / 带宽不足 / 无信号 / 应急冷启动）、存储槽位与字节条、**全页签常驻能源池电量条**（电量 %、平滑净充放 kW 与琥珀色保留底线刻度），以及原版风格图标 `HUD` 自由画布按钮。
+- **4 个职责分明的一级页签（潜渊症风格全图标工具栏）**：
+  1. **存储终端**：虚拟化零闪烁网格/列表视图（`XeStorageGridView`）、全拼/首字母/多音字/混拼中文检索、布尔标签表达式（`&`、`|`、`!` 与括号）+ 拖放幽灵标签选择器、武器/工具/容器装填分格与原版风格底部余量条（悬停 `[Shift]` 展开真图标明细）、**启动默认视图下拉选择菜单**（记忆上次 / 全部 / 白名单 / 8 大分类）、无边框白名单星标（`K`）、锁定排序挂锁（按住 `Ctrl` 临时锁定）、物品 AI 锁定（`L`，同步原版 `OrderedToBeIgnored`）、置顶（`P`）、定位所在柜（`F`）、无线终端开关（`O`）、拖拽直存、`Shift+滚轮` 单件微操提取，以及页脚统一图标快捷按钮（整理 / 存入双手 / 一键存入）。
   2. **自动制造**：配方检索、微型自动装配机 / 医疗装配机 / 自动分解机与原版加工台/分解机队列联动，以及 `MaintainStock / AutoRefill / AutoDeconstruct` 自动化库存规则。
-  3. **磁盘与储物柜**：支持「**一键接入容器 / 全部断开**」（自动扫描当前潜艇与对接艇上的储物柜与 IO 箱，跳过防拿取与炮塔供弹柜）、差量无闪烁刷新与**服务端同步容器实时内容**（含 IO 溢流盒与潜水服/工具箱等嵌套物品明细）、优先级、访问模式（可读写 / 仅读取 / 仅写入）、柜体角色（常规存储 / 缓冲回收 / 补给输出）、分类快捷标签片、配额补货、空罐回收、缺料自动制造、自动分区、全船吸入磁盘、交互式**全船空间雷达微缩图**与按住定位镜头平移，以及无线网桥频道配置。
-  4. **能源与核心**：独立的电力与核心控制驾驶舱（详见下文）。
+  3. **磁盘与储物柜**：支持「**一键接入容器 / 全部断开**」（自动扫描当前潜艇与对接艇上的储物柜与 IO 箱，跳过防拿取与炮塔供弹柜）、差量无闪烁刷新与**服务端同步容器实时内容**（含 IO 溢流盒与潜水服/工具箱等嵌套物品明细）、优先级、访问模式（可读写 / 仅读取 / 仅写入）、柜体角色（常规存储 / 缓冲回收 / 补给输出）、分类快捷标签片、配额补货、空罐回收、缺料自动制造、自动分区、**原版容器分类标签自动同步**、储物柜原生页头 **`[XE]` 快捷规则浮窗**、全船吸入磁盘、交互式**全船空间雷达微缩图**与按住定位镜头平移，以及无线网桥频道配置。
+  4. **能源与核心**：独立的电力与核心控制驾驶舱，定位准星、设置齿轮与权限铅笔均统一为原版风格图标。
 - **AI 船员兼容**：船上 AI 机器人可通过 `XeAiRequisitionBridge` 自动从 ME 磁盘与无线终端检索并领取所需工具、弹药或医疗物资。
 
 ### 2. 双向能源矩阵、UPS 备电与防死锁机制
@@ -116,7 +116,7 @@ rg -n "<Override" Content/
 
 ### 环境依赖
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-- 本地已安装《潜渊症（Barotrauma）》（`1.15.33.2`）
+- 本地已安装《潜渊症（Barotrauma）》（`1.15.40.0`）
 
 ### 自动路径解析
 各 `.csproj` 已去除本机路径依赖，将按以下顺序自动定位游戏程序集：
@@ -135,7 +135,7 @@ cd XenoEnergistics
 # 方式 B：克隆在其他目录时，显式指定游戏根目录
 ./build.ps1 -BarotraumaDir "D:\SteamLibrary\steamapps\common\Barotrauma"
 ```
-构建将输出 `bin/Client/XenoEnergistics.Client.dll`、`bin/Server/XenoEnergistics.Server.dll` 并执行 `XenoEnergistics.Tests` 全部 `161` 项单元测试。完成后在《潜渊症》模组列表启用 **XenoEnergistics** 即可。
+构建将输出 `bin/Client/XenoEnergistics.Client.dll`、`bin/Server/XenoEnergistics.Server.dll` 并执行 `XenoEnergistics.Tests` 全部 `209` 项单元测试。完成后在《潜渊症》模组列表启用 **XenoEnergistics** 即可。
 
 ---
 

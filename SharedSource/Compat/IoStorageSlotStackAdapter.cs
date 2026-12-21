@@ -584,6 +584,39 @@ namespace XenoEnergistics.Compat
             return slot.IsValid;
         }
 
+        public static bool CanAcceptDepositProfile(
+            int prefabMaxStackSize,
+            float incomingCondPct,
+            float slotCondPct,
+            int currentVirtualCount,
+            int physicalCount,
+            int maxPerSlot,
+            bool isLocked,
+            bool hasHighRisk)
+        {
+            if (prefabMaxStackSize <= 1)
+            {
+                return false;
+            }
+            if (isLocked || hasHighRisk)
+            {
+                return false;
+            }
+            if (maxPerSlot <= 0 || currentVirtualCount + Math.Max(0, physicalCount) >= maxPerSlot)
+            {
+                return false;
+            }
+
+            bool bothFull = incomingCondPct >= 99.9f && slotCondPct >= 99.9f;
+            bool bothEmpty = incomingCondPct <= 0.01f && slotCondPct <= 0.01f;
+            if (!bothFull && !bothEmpty)
+            {
+                return false;
+            }
+
+            return Math.Abs(incomingCondPct - slotCondPct) <= 0.5f;
+        }
+
         public bool CanAcceptDeposit(in XeExternalStorageSlot slot, Item incomingItem)
         {
             if (!slot.IsValid || slot.ItemPrefab == null || incomingItem == null || incomingItem.Removed)
@@ -609,7 +642,7 @@ namespace XenoEnergistics.Compat
                 return false;
             }
 
-            if (slot.CurrentCount >= slot.MaxCount)
+            if (slot.HostItem.GetComponent<ItemContainer>() is not { } hostCont || !hostCont.CanBeContained(incomingItem))
             {
                 return false;
             }
@@ -617,29 +650,34 @@ namespace XenoEnergistics.Compat
             float incomingPct = incomingItem.MaxCondition <= 0f
                 ? 100f
                 : Math.Clamp(incomingItem.ConditionPercentage, 0f, 100f);
-            if (Math.Abs(incomingPct - slot.ConditionPercentage) > 1.5f)
-            {
-                return false;
-            }
 
+            int physicalCount = 0;
+            bool isLocked = false;
+            bool hasHighRisk = false;
             if (slot.SlotHandle != null)
             {
-                if (!TryReadManagerMetadata(slot.SlotHandle, out int capacity, out _, out bool isLocked) ||
-                    isLocked ||
+                if (!TryReadManagerMetadata(slot.SlotHandle, out int capacity, out _, out isLocked) ||
                     slot.PhysicalSlotIndex < 0 ||
                     slot.PhysicalSlotIndex >= capacity)
                 {
                     return false;
                 }
 
-                if (TryReadSlotSnapshot(slot.SlotHandle, slot.PhysicalSlotIndex, out _, out _, out _, out _, out _, out _, out bool hasHighRisk) &&
-                    hasHighRisk)
+                if (!TryReadSlotSnapshot(slot.SlotHandle, slot.PhysicalSlotIndex, out physicalCount, out _, out _, out _, out _, out _, out hasHighRisk))
                 {
                     return false;
                 }
             }
 
-            return true;
+            return CanAcceptDepositProfile(
+                slot.ItemPrefab.MaxStackSize,
+                incomingPct,
+                slot.ConditionPercentage,
+                slot.CurrentCount,
+                physicalCount,
+                slot.MaxCount,
+                isLocked,
+                hasHighRisk);
         }
 
         public bool TryDeposit(in XeExternalStorageSlot slot, Item incomingItem)
@@ -649,13 +687,13 @@ namespace XenoEnergistics.Compat
                 return false;
             }
 
-            // 1. Prefer putting directly into the matching slot so IO Storage's native patch handles absorption & MP sync.
-            if (ResolveTargetInventoryForSlot(liveSlot.HostItem, liveSlot.PhysicalSlotIndex) is { } ioInv)
+            // 1. Prefer putting directly into the matching slot only after CanBePutInSlot passes,
+            // so vanilla Inventory.TryPutItem never flashes the slot border red on rejection.
+            if (ResolveTargetInventoryForSlot(liveSlot.HostItem, liveSlot.PhysicalSlotIndex) is { } ioInv &&
+                ioInv.CanBePutInSlot(incomingItem, liveSlot.PhysicalSlotIndex) &&
+                ioInv.TryPutItem(incomingItem, liveSlot.PhysicalSlotIndex, allowSwapping: false, allowCombine: true, user: null, createNetworkEvent: true))
             {
-                if (ioInv.TryPutItem(incomingItem, liveSlot.PhysicalSlotIndex, allowSwapping: false, allowCombine: true, user: null, createNetworkEvent: true))
-                {
-                    return true;
-                }
+                return true;
             }
 
             // 2. Fallback: absorb overflow straight into SlotStackManager virtual count when physical anchor slot is full.

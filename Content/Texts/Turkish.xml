@@ -91,7 +91,7 @@
   <xe.ui.view.grid>Izgara</xe.ui.view.grid>
   <xe.ui.view.list>Liste</xe.ui.view.list>
   <xe.ui.dropdeposit>Yatırmak için bırak (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>Sol: x1/Üret  Shift+Sol: Yığın  Alt+Sol: Üret  Alt+Sağ: Bul  Shift+Sağ/P: Sabitle  Ctrl+Sağ/L: YZ Kilidi  Shift+Teker: x1</xe.ui.gridhint>
+  <xe.ui.gridhint>Sol: x1/Üret  Shift+Sol: Yığın  Alt+Sol: Üret  F: Bul  P: Sabitle  L: YZ Kilidi  K: Beyaz l.  Shift+Teker: x1</xe.ui.gridhint>
   <xe.ui.locate>Bul</xe.ui.locate>
   <xe.ui.refresh>Yenile</xe.ui.refresh>
   <xe.ui.virtualcabs>Otomatik Bağlı Gemi Dolapları</xe.ui.virtualcabs>
@@ -180,7 +180,7 @@
   <entityname.xe_module_wireless_bridge>XE Kablosuz Köprü Kartı</entityname.xe_module_wireless_bridge>
   <entitydescription.xe_module_wireless_bridge>Ana genişletme kartı: dost/kenetli denizaltılardaki aynı kanaldaki (‖color:gui.yellow‖1–99‖color:end‖) XE ağlarını birleştirir.</entitydescription.xe_module_wireless_bridge>
   <entityname.xe_wireless_terminal>XE El Tipi Kablosuz Terminal</entityname.xe_wireless_terminal>
-  <entitydescription.xe_wireless_terminal>Kablosuz Erişim Kartı menzili içinde ağa anında erişim sağlayan taşınabilir terminal. Hızlı açmak için ‖color:gui.blue‖[V]‖color:end‖ tuşuna basın.</entitydescription.xe_wireless_terminal>
+  <entitydescription.xe_wireless_terminal>Kablosuz Erişim Kartı menzili içinde ağa anında erişim sağlayan taşınabilir terminal. Hızlı açmak için ‖color:gui.blue‖[O]‖color:end‖ tuşuna basın.</entitydescription.xe_wireless_terminal>
 
   <xe.status.outofrange>Sinyal Yok</xe.status.outofrange>
   <xe.status.wireless>Kablosuz</xe.status.wireless>
@@ -249,7 +249,7 @@
   <xe.ui.content.craftable>Üretilebilir</xe.ui.content.craftable>
   <xe.ui.badge.craft>Üret</xe.ui.badge.craft>
   <xe.ui.shiftlocked>DÜZEN KİLİTLİ</xe.ui.shiftlocked>
-  <xe.ui.searchtip>Gelişmiş Arama: boşluk=VE | |=VEYA | #etiket | $açıklama | *id | Sağ Tık temizler</xe.ui.searchtip>
+  <xe.ui.searchtip>Gelişmiş Arama: boşluk=VE | |=VEYA | #etiket | $açıklama | *id</xe.ui.searchtip>
   <xe.craft.qtytip>Matematik (örn. 4*6) ve =N (toplam N adede tamamla) destekler; Enter ile sıraya al</xe.craft.qtytip>
 
   <xe.linker.selectpowerhub>Ana Terminale, ardından bağlamak için dolap, tüketici veya süperkapasitöre tıklayın</xe.linker.selectpowerhub>
@@ -277,14 +277,14 @@
   <xe.msg.importedpartial>%1 eşya ME Sürücülerine aktarıldı (sürücüler dolu; kalanı dolaplarda)</xe.msg.importedpartial>
   <xe.msg.nothingtoimport>ME Sürücülerine aktarılacak uygun eşya bulunamadı</xe.msg.nothingtoimport>
   <xe.msg.nodrives>Hücre takılı yazılabilir çevrimiçi ME Sürücüsü yok</xe.msg.nodrives>
-  <xe.hotkey.nowireless>V ile açmak için envanterinizde XE Kablosuz Terminal taşıyın</xe.hotkey.nowireless>
+  <xe.hotkey.nowireless>O ile açmak için envanterinizde XE Kablosuz Terminal taşıyın</xe.hotkey.nowireless>
 
   <xe.ui.freezelayout.tip>Alırken veya yatırırken simge yerlerini sabitler (geçici kilit için Ctrl basılı tutun)</xe.ui.freezelayout.tip>
   <xe.craft.deconstructnote>Oto-parçalama: seçilen eşyaları ham madde için parçalayıcılara gönderir</xe.craft.deconstructnote>
   <xe.craft.autorulenote>Oto-kurallar: hedef stok seviyelerini korur veya fazlasını geri dönüştürür</xe.craft.autorulenote>
 
   <entityname.xe_armory_cell>XE Cephanelik Depolama Hücresi</entityname.xe_armory_cell>
-  <entitydescription.xe_armory_cell>Dalış kıyafetleri, dolu silahlar, genler, kimlik kartları ve kasalar için yüksek yoğunluklu hücre (minimum bayt maliyetiyle en fazla ‖color:gui.yellow‖512 tür‖color:end‖). Yığın malzemeleri standart hücrelerde saklayın.</entitydescription.xe_armory_cell>
+  <entitydescription.xe_armory_cell>Dalış kıyafetleri, skuterler, dolu silahlar, genler, kimlik kartları ve kasalar için hücre (‖color:gui.yellow‖256 tür · 256 kapasite‖color:end‖, eşya ve içerik başına 1 birim, ~128 donanımlı eşya). Yığın malzemeleri standart hücrelerde saklayın.</entitydescription.xe_armory_cell>
   <xe.ui.dropstorewhole>Sola Bırak: Bütün Sakla (İçeriği Koru)</xe.ui.dropstorewhole>
   <xe.ui.dropunpack>Sağa Bırak: İçeriği Ağa Boşalt</xe.ui.dropunpack>
   <xe.msg.unpacked>Kaptan %1 eşya ağa boşaltıldı</xe.msg.unpacked>
@@ -551,7 +551,7 @@
   <xe.display.canvas.hint>Taşımak için sürükle · Boyut için sağ alt köşe · Tepsi için aşağı bırak</xe.display.canvas.hint>
 
   <xe.ui.freezelayout.label>Sırayı Kilitle</xe.ui.freezelayout.label>
-  <xe.ui.help.storage>Terminal Kısayolları:\nSol Tık: 1 Al (stok 0 ise Üret aç)\nShift+Sol: Yığın Al\nAlt+Sol: Üretime Git\nAlt+Sağ: Kabı Bul\nShift+Sağ / P: Sabitle / Kaldır\nShift+Teker: x1 Al · Buraya Sürükle: Yatır</xe.ui.help.storage>
+  <xe.ui.help.storage>Terminal Kısayolları:\nSol Tık: 1 Al (stok 0 ise Üret aç)\nShift+Sol: Yığın Al (veya eksik mod eşyasını sil)\nAlt+Sol: Üretime Git · F: Kabı Bul\nİmleç + P: Sabitle · L: YZ Kilidi · K: Beyaz Liste · Del: Sil\nShift+Teker: x1 Al · Buraya Sürükle: Yatır</xe.ui.help.storage>
   <xe.bus.autocraftmissing.label>Eksikleri Oto-Üret</xe.bus.autocraftmissing.label>
   <xe.power.legend.charge>Şarj</xe.power.legend.charge>
   <xe.power.legend.gen>Toplam</xe.power.legend.gen>
@@ -813,8 +813,8 @@
   <xe.bus.invertkeep>Tersine</xe.bus.invertkeep>
   <xe.bus.invertkeep.tip>Tersine çevir: listedeki eşyalar ağa alınabilir/sıralanabilir, diğerleri dolapta kalır.</xe.bus.invertkeep.tip>
   <xe.ui.whitelist.btn>Liste</xe.ui.whitelist.btn>
-  <xe.ui.whitelist.tip>Yalnızca bu terminalin beyaz listesini göster. Ctrl+Shift+Sağ tık (veya W).</xe.ui.whitelist.tip>
-  <xe.ui.defaultpreset.tip>Bu terminal açıldığında uygulanacak varsayılan görünümü değiştir (terminal başına kaydedilir).</xe.ui.defaultpreset.tip>
+  <xe.ui.whitelist.tip>Yalnızca bu terminalin beyaz listesini göster. İmleç + K ile ekle/çıkar.</xe.ui.whitelist.tip>
+  <xe.ui.defaultpreset.tip>Bu terminal açıldığında uygulanacak varsayılan görünümü seçmek için tıkla (terminal başına kaydedilir).</xe.ui.defaultpreset.tip>
   <xe.ui.defaultpreset.auto>Açılış: Oto</xe.ui.defaultpreset.auto>
   <xe.ui.defaultpreset.all>Açılış: Tümü</xe.ui.defaultpreset.all>
   <xe.ui.defaultpreset.whitelist>Açılış: Liste</xe.ui.defaultpreset.whitelist>
@@ -827,11 +827,11 @@
   <xe.bus.autoreclaim.tip>Kota listesindeki fazla eşyaları otomatik olarak ağa geri al</xe.bus.autoreclaim.tip>
   <xe.bus.reclaimunlisted.short>Diğerleri Al</xe.bus.reclaimunlisted.short>
   <xe.bus.reclaimunlisted.tip>Kota listesinde olmayan eşyaları da geri al (varsayılan kapalı)</xe.bus.reclaimunlisted.tip>
-  <xe.bus.quota.drophint>Bırak → Kota (Sol+1 / Sağ-1)</xe.bus.quota.drophint>
-  <xe.bus.keep.drophint>Bırak → Tut (Sol+1 / Sağ-1)</xe.bus.keep.drophint>
+  <xe.bus.quota.drophint>Kota eklemek için eşya bırakın</xe.bus.quota.drophint>
+  <xe.bus.keep.drophint>Tutulacak eşyayı bırakın</xe.bus.keep.drophint>
   <xe.bus.rebalance>Dengele</xe.bus.rebalance>
   <xe.bus.rebalance.tip>Fazlaları hemen geri al ve eksikleri tamamla</xe.bus.rebalance.tip>
-  <xe.bus.ghostexact.hint>Bırak → Tam eşleşme (Sol: İzin/Hariç, Sağ: Etiket)</xe.bus.ghostexact.hint>
+  <xe.bus.ghostexact.hint>Filtre eklemek için eşya bırakın</xe.bus.ghostexact.hint>
   <xe.ui.rawexpr.toggle.tip>Gelişmiş metin kural ifadesi düzenleyiciyi aç/kapat</xe.ui.rawexpr.toggle.tip>
   <xe.ui.chip.remove>Kaldır</xe.ui.chip.remove>
   <xe.ui.state.allow>İzin Ver</xe.ui.state.allow>
@@ -840,9 +840,9 @@
   <xe.ui.cat.cycle.tip>Tıkla: Kapalı -&gt; İzin -&gt; Hariç -&gt; Kapalı</xe.ui.cat.cycle.tip>
   <xe.ui.match.exact>Tam Eşya</xe.ui.match.exact>
   <xe.ui.match.tag>Etiket / Kategori</xe.ui.match.tag>
-  <xe.ui.chip.exact.tip>Sol: İzin/Hariç | Sağ: Etikete çevir | Shift+Tık: Kaldır</xe.ui.chip.exact.tip>
-  <xe.ui.chip.tag.tip>Sol: İzin/Hariç | Sağ / Shift+Tık: Kaldır</xe.ui.chip.tag.tip>
-  <xe.ui.countchip.tip>Sol: +1 | Sağ: -1 | Tekerlek: ±1 | Shift+Tık: Kaldır</xe.ui.countchip.tip>
+  <xe.ui.chip.exact.tip>Sol: İzin/Hariç | Ctrl+Tık: Etikete çevir | Shift+Tık: Kaldır</xe.ui.chip.exact.tip>
+  <xe.ui.chip.tag.tip>Sol: İzin/Hariç | Shift+Tık: Kaldır</xe.ui.chip.tag.tip>
+  <xe.ui.countchip.tip>Sol: +1 | Ctrl+Tık: -1 | Tekerlek: ±1 | Shift+Tık: Kaldır</xe.ui.countchip.tip>
   <xe.ui.cabxe.tip>XE Hızlı Kuralları: %1
 Yalnızca Tut / Stok Kotası yapılandırmak için tıklayın</xe.ui.cabxe.tip>
   <xe.ui.cabxe.mode.keep.tip>Düzenlerken listedeki eşyaları bu dolapta tut</xe.ui.cabxe.mode.keep.tip>
@@ -850,7 +850,7 @@ Yalnızca Tut / Stok Kotası yapılandırmak için tıklayın</xe.ui.cabxe.tip>
   <xe.ui.cabxe.mode.quota.tip>Hedef stok kotasını koru: eksikleri otomatik tamamla ve fazlayı geri al</xe.ui.cabxe.mode.quota.tip>
   <xe.ui.cabxe.drophint>Kural eklemek için eşyayı buraya bırakın</xe.ui.cabxe.drophint>
   <xe.msg.purgedmissing>%1 eksik mod eşyası temizlendi</xe.msg.purgedmissing>
-  <xe.ui.missingmod.tip>Eksik mod eşyası (temizlemek için Shift+Sağ Tık)</xe.ui.missingmod.tip>
+  <xe.ui.missingmod.tip>Eksik mod eşyası (temizlemek için Shift+Tık / Del)</xe.ui.missingmod.tip>
   <xe.ui.cabxe.mode.keep>Sadece koru</xe.ui.cabxe.mode.keep>
   <xe.bus.cellsonly.short>Yalnızca Hücre</xe.bus.cellsonly.short>
   <xe.bus.cellsonly.tip>Diğer fiziksel dolaplardan çekmeden yalnızca sanal depolama hücrelerinden ikmal yap</xe.bus.cellsonly.tip>
@@ -858,4 +858,15 @@ Yalnızca Tut / Stok Kotası yapılandırmak için tıklayın</xe.ui.cabxe.tip>
   <xe.store.delivertoxe.tip>Satın alınan malzemeleri doğrudan denizaltının çevrimiçi XE ağına bırak (sığmayanlar envantere gider)</xe.store.delivertoxe.tip>
   <xe.store.delivertoxe.done>%1 satın alınan eşya doğrudan XE Terminaline aktarıldı</xe.store.delivertoxe.done>
   <xe.store.delivertoxe.partial>%1 eşya XE Terminaline aktarıldı; %2 eşya yer yetersizliğinden envantere taşındı</xe.store.delivertoxe.partial>
+  <xe.bus.filterstrip.label>Filtreler</xe.bus.filterstrip.label>
+  <xe.net.quickadd.filter>+Flt</xe.net.quickadd.filter>
+  <xe.net.quickadd.filter.tip>Bu eşyayı filtre kurallarına ekle</xe.net.quickadd.filter.tip>
+  <xe.net.quickadd.keep>+Tut</xe.net.quickadd.keep>
+  <xe.net.quickadd.keep.tip>Bu eşyayı tutma listesine ekle (+1)</xe.net.quickadd.keep.tip>
+  <xe.net.quickadd.quota>+Kota</xe.net.quickadd.quota>
+  <xe.net.quickadd.quota.tip>Bu eşyayı stok kotasına ekle (+1)</xe.net.quickadd.quota.tip>
+  <xe.ui.defaultpreset.title>Varsayılan Görünüm</xe.ui.defaultpreset.title>
+  <xe.ui.defaultpreset.opt.auto>Sonuncuyu Hatırla</xe.ui.defaultpreset.opt.auto>
+  <xe.ui.freezelayout.state.locked>Sıra Kilidi: Açık</xe.ui.freezelayout.state.locked>
+  <xe.ui.freezelayout.state.unlocked>Sıra Kilidi: Kapalı</xe.ui.freezelayout.state.unlocked>
 </infotexts>

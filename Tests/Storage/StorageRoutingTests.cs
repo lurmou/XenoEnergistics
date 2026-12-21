@@ -267,6 +267,52 @@ namespace XenoEnergistics.Tests.Storage
         }
 
         [Fact]
+        public void AutoZoning_VanillaContainerTagsMapCleanlyAndNeverLeakUnknownTags()
+        {
+            static AutoZoneContainerInput MakeCab(string id, params string[] tags) =>
+                new(id, "Misc", tags, Array.Empty<string>(), Array.Empty<AutoZoneItemSample>());
+
+            // Real Content/ContainerTags.xml tags map to expected domain filters (sorted & deduplicated case-insensitively)
+            Assert.Equal("Medical", AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "medcab") }));
+            Assert.Equal("ammobox,Weapon", AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "armcab") }));
+            Assert.Equal("Diving", AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "divingcab") }));
+            Assert.Equal("Fuel,fuelrod", AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "reactorcab") }));
+            Assert.Equal("Material,ore", AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "mineralcab") }));
+            Assert.Equal("edibleplantitem,monsterfood,vanillafooditem", AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "foodcontainer") }));
+            Assert.Contains("hammerheadribs", AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "fishcontainer") }));
+
+            // Catch-all submarine tags are ignored
+            Assert.Equal(string.Empty, AutoZoningService.ComputeTags(new[] { MakeCab("steelcabinet", "container", "crewcab", "storagecab", "supplycab") }));
+
+            // Unknown custom cabinet tag must never leak raw into AllowTags
+            Assert.Equal(string.Empty, AutoZoningService.ComputeTags(new[] { MakeCab("mod_box", "container", "my_custom_locker_xyz") }));
+        }
+
+        [Fact]
+        public void ShouldReclaimInNonPickupRebalance_RespectsRoleAndFilters()
+        {
+            // BufferIn always drains non-kept items
+            var buffer = new XeBusConfig { Role = XeBusRole.BufferIn };
+            Assert.True(XeStorageService.ShouldReclaimInNonPickupRebalance(buffer, matchedKeepRule: false, matchesCabinetFilter: true));
+            Assert.False(XeStorageService.ShouldReclaimInNonPickupRebalance(buffer, matchedKeepRule: true, matchesCabinetFilter: false));
+
+            // Plain unfiltered Storage cabinet without KeepList never drains
+            var plainStorage = new XeBusConfig { Role = XeBusRole.Storage };
+            Assert.False(XeStorageService.ShouldReclaimInNonPickupRebalance(plainStorage, matchedKeepRule: false, matchesCabinetFilter: true));
+
+            // Filtered Storage cabinet only reclaims misplaced items (not matching filter and not kept)
+            var medStorage = new XeBusConfig { Role = XeBusRole.Storage, AllowTags = "Medical" };
+            Assert.False(XeStorageService.ShouldReclaimInNonPickupRebalance(medStorage, matchedKeepRule: false, matchesCabinetFilter: true));
+            Assert.True(XeStorageService.ShouldReclaimInNonPickupRebalance(medStorage, matchedKeepRule: false, matchesCabinetFilter: false));
+            Assert.False(XeStorageService.ShouldReclaimInNonPickupRebalance(medStorage, matchedKeepRule: true, matchesCabinetFilter: false));
+
+            // Keep-Only Storage cabinet (no filter) reclaims items not on KeepList
+            var keepOnly = new XeBusConfig { Role = XeBusRole.Storage, KeepList = "wrench:1" };
+            Assert.True(XeStorageService.ShouldReclaimInNonPickupRebalance(keepOnly, matchedKeepRule: false, matchesCabinetFilter: true));
+            Assert.False(XeStorageService.ShouldReclaimInNonPickupRebalance(keepOnly, matchedKeepRule: true, matchesCabinetFilter: true));
+        }
+
+        [Fact]
         public void TerminalInterestTracker_ThrottlesDeltasAt100msAndTracksPerViewer()
         {
             var accounting = new ContainerAccounting();

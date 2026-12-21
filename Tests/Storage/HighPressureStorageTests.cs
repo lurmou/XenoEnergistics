@@ -52,11 +52,11 @@ namespace XenoEnergistics.Tests.Storage
             Assert.False(cell64k.CanInsert(new XeItemKey("stress_overflow".ToIdentifier(), 0), 1));
             Assert.False(cell64k.TryInsert(new XeItemKey("stress_overflow".ToIdentifier(), 0), 100f, 1));
 
-            // Armory L2 vault high-record stress (200 distinct stateful items)
+            // Armory L2 vault high-record stress (200 distinct stateful items, unified 1 + subItemCount = 400 units)
             var armory = new XeVirtualCellStore(
-                maxBytes: 4096,
-                maxTypes: 512,
-                bytesPerType: 1,
+                maxBytes: 512,
+                maxTypes: 256,
+                bytesPerType: 0,
                 isArmoryCell: true);
 
             var vaultKeys = new List<XeItemKey>(armoryRecords);
@@ -72,15 +72,15 @@ namespace XenoEnergistics.Tests.Storage
             // Full serialization + deserialization roundtrip
             string l1Payload = cell64k.Serialize();
             string l2Payload = armory.Serialize();
-            Assert.True(l1Payload.Length > 500);
-            Assert.True(l2Payload.Length > 500);
+            Assert.True(l1Payload.Length > 200);
+            Assert.StartsWith("v3;", l2Payload);
 
             var restored64k = new XeVirtualCellStore(65536, 63, 512, isArmoryCell: false);
             restored64k.Deserialize(l1Payload);
             Assert.Equal(cell64k.UsedTypes, restored64k.UsedTypes);
             Assert.Equal(cell64k.UsedBytes, restored64k.UsedBytes);
 
-            var restoredArmory = new XeVirtualCellStore(4096, 512, 1, isArmoryCell: true);
+            var restoredArmory = new XeVirtualCellStore(512, 256, 0, isArmoryCell: true);
             restoredArmory.Deserialize(l2Payload);
             Assert.Equal(armory.UsedTypes, restoredArmory.UsedTypes);
             Assert.Equal(armory.UsedBytes, restoredArmory.UsedBytes);

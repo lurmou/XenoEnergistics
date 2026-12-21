@@ -80,15 +80,25 @@ namespace XenoEnergistics.Storage
             "largeitem",
             "mobilecontainer",
             "securecontainer",
-            "linkable"
+            "linkable",
+            "crewcab",
+            "storagecab",
+            "supplycab",
+            "steelcabinet",
+            "mediumsteelcabinet",
+            "securesteelcabinet",
+            "cabinet"
         };
 
         private static readonly Dictionary<string, string[]> KnownContainerTagMap = new(StringComparer.OrdinalIgnoreCase)
         {
             ["medcontainer"] = new[] { "Medical" },
             ["medcabinet"] = new[] { "Medical" },
+            ["medcab"] = new[] { "Medical" },
+            ["medfabcab"] = new[] { "Medical", "Material" },
             ["toxcontainer"] = new[] { "poison", "toxin" },
             ["toxcabinet"] = new[] { "poison", "toxin" },
+            ["toxcab"] = new[] { "poison", "toxin" },
             ["railgunammocontainer"] = new[] { "railgunammo", "largeshellammo" },
             ["railgunshellrack"] = new[] { "railgunammo", "largeshellammo" },
             ["ammoboxcontainer"] = new[] { "ammobox", "coilgunammo", "depthchargeammo" },
@@ -97,10 +107,28 @@ namespace XenoEnergistics.Storage
             ["oxygentankshelf"] = new[] { "oxygentank", "weldingfueltank" },
             ["divingsuitlocker"] = new[] { "Diving", "diving" },
             ["divinggear"] = new[] { "Diving", "diving" },
+            ["divingcab"] = new[] { "Diving", "diving" },
+            ["divingsuitcontainer"] = new[] { "Diving", "diving" },
             ["engcab"] = new[] { "Electrical" },
             ["reactorcab"] = new[] { "Fuel", "fuelrod" },
             ["weaponholder"] = new[] { "Weapon" },
-            ["gunrack"] = new[] { "Weapon" }
+            ["gunrack"] = new[] { "Weapon" },
+            ["armcab"] = new[] { "Weapon", "ammobox" },
+            ["secarmcab"] = new[] { "Weapon", "ammobox" },
+            ["mineralcab"] = new[] { "Material", "ore" },
+            ["plantcontainer"] = new[] { "plantitem", "seed" },
+            ["foodcontainer"] = new[] { "vanillafooditem", "monsterfood", "edibleplantitem" },
+            ["fishcontainer"] = new[]
+            {
+                "hammerheadribs",
+                "mudraptorexhausttubes",
+                "mantisroe",
+                "molochmilk",
+                "endwormparasites",
+                "crawlertorso",
+                "tigerthresherbreastfillet",
+                "hammerheadspawnmeat"
+            }
         };
 
         private static readonly HashSet<string> GenericItemTags = new(StringComparer.OrdinalIgnoreCase)
@@ -173,6 +201,44 @@ namespace XenoEnergistics.Storage
             return ComputeTags(inputs, prefabHints);
         }
 
+        /// <summary>
+        /// Derives AllowTags strictly from a container's vanilla ContainerTagPrefab tags,
+        /// ContainableItemIdentifiers, and Tier 2 PreferredContainers (ignoring current contained items).
+        /// </summary>
+        public static string ComputeTagsFromVanillaContainerTags(ItemContainer? container)
+        {
+            var item = container?.Item;
+            if (container == null || item == null || item.Removed) { return string.Empty; }
+
+            var containerTags = new List<string>();
+            foreach (var t in item.GetTags())
+            {
+                if (!t.IsEmpty) { containerTags.Add(t.Value); }
+            }
+
+            var containableIds = new List<string>();
+            if (container.ContainableItemIdentifiers != null)
+            {
+                foreach (var cid in container.ContainableItemIdentifiers)
+                {
+                    if (!cid.IsEmpty) { containableIds.Add(cid.Value); }
+                }
+            }
+
+            var inputs = new List<AutoZoneContainerInput>(1)
+            {
+                new AutoZoneContainerInput(
+                    item.Prefab.Identifier.Value,
+                    item.Prefab.Category.ToString(),
+                    containerTags,
+                    containableIds,
+                    Array.Empty<AutoZoneItemSample>())
+            };
+
+            var prefabHints = BuildPrefabHintsForContainers(inputs);
+            return ComputeTags(inputs, prefabHints);
+        }
+
         public static string ComputeTags(
             IReadOnlyList<AutoZoneContainerInput> containers,
             IReadOnlyList<AutoZonePrefabHint>? preferredPrefabHints = null)
@@ -221,10 +287,6 @@ namespace XenoEnergistics.Storage
                     if (KnownContainerTagMap.TryGetValue(tag, out var mapped))
                     {
                         AddAll(result, mapped);
-                    }
-                    else
-                    {
-                        result.Add(tag.Trim());
                     }
                 }
 

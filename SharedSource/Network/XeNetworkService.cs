@@ -714,6 +714,19 @@ namespace XenoEnergistics.Network
                 busItem.linkedTo.Add(containerItem);
             }
 
+            if (busItem?.GetComponent<XeControllerComponent>() is { } hostCtrl &&
+                containerItem?.GetComponent<ItemContainer>() is { } cont &&
+                !hostCtrl.HasCabinetConfig(containerItemId))
+            {
+                string vanillaTags = XenoEnergistics.Storage.AutoZoningService.ComputeTagsFromVanillaContainerTags(cont);
+                if (!string.IsNullOrEmpty(vanillaTags))
+                {
+                    var initCfg = hostCtrl.GetCabinetConfig(containerItemId);
+                    initCfg.AllowTags = vanillaTags;
+                    hostCtrl.SetCabinetConfig(containerItemId, initCfg);
+                }
+            }
+
             _topologyDirty = true;
             OnDynamicLinkChanged?.Invoke(busId, containerItemId, true);
             return true;

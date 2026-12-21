@@ -40,6 +40,49 @@ namespace XenoEnergistics.Core
         private static readonly Identifier ControllerComp = new("Controller");
         private static readonly Identifier MedicalFabricatorComp = new("MedicalFabricator");
         private static readonly Identifier ResearchStationComp = new("ResearchStation");
+        private static readonly Identifier[] UnpackableExternalStorageTags =
+        {
+            new("iostorage"),
+            new("io_box"),
+            new("item_storage_box"),
+            new("data_card"),
+            new("disposable_data_card"),
+            new("conditionstorage"),
+            new("itemio"),
+            new("materialio")
+        };
+
+        /// <summary>
+        /// Rejects dedicated third-party virtual-storage terminals/boxes/cards while still allowing
+        /// ordinary wall cabinets that merely carry an adapted SlotStackManager (e.g. IO Storage - Cabinets).
+        /// </summary>
+        public static bool IsProtectedThirdPartyVirtualMachine(Item? target)
+        {
+            if (target == null || target.Removed)
+            {
+                return false;
+            }
+            for (int i = 0; i < UnpackableExternalStorageTags.Length; i++)
+            {
+                if (target.HasTag(UnpackableExternalStorageTags[i]))
+                {
+                    return true;
+                }
+            }
+            var comps = target.Components;
+            if (comps != null)
+            {
+                for (int i = 0; i < comps.Count; i++)
+                {
+                    var comp = comps[i];
+                    if (comp != null && comp.GetType().Name.StartsWith("StorageTerminal", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
 
         public readonly struct XeDeployValidationResult
         {
@@ -275,7 +318,7 @@ namespace XenoEnergistics.Core
             {
                 return false;
             }
-            if (XenoEnergistics.Compat.XeExternalStorageRegistry.IsExternalStorageItem(target))
+            if (IsProtectedThirdPartyVirtualMachine(target))
             {
                 return false;
             }
@@ -371,7 +414,9 @@ namespace XenoEnergistics.Core
                 }
             }
 
-            if (target.GetComponent<ItemContainer>()?.Inventory is { } inv && !inv.IsEmpty())
+            bool hasPhysicalItems = target.GetComponent<ItemContainer>()?.Inventory is { } inv && !inv.IsEmpty();
+            bool hasExternalOverflow = XenoEnergistics.Compat.XeContainerLogicalStock.HasExternalOverflow(target);
+            if (hasPhysicalItems || hasExternalOverflow)
             {
                 if (!allowVacuumToMe)
                 {
@@ -428,7 +473,9 @@ namespace XenoEnergistics.Core
             }
 
             int vacuumedCount = 0;
-            if (target.GetComponent<ItemContainer>()?.Inventory is { } inv && !inv.IsEmpty())
+            var inv = target.GetComponent<ItemContainer>()?.Inventory;
+            bool hasContents = (inv != null && !inv.IsEmpty()) || XenoEnergistics.Compat.XeContainerLogicalStock.HasExternalOverflow(target);
+            if (hasContents)
             {
                 var subForGrid = target.Submarine;
                 var grid = subForGrid != null ? ResolvePrimarySubmarineGrid(subForGrid) : null;
@@ -438,7 +485,7 @@ namespace XenoEnergistics.Core
                 }
 
                 vacuumedCount = XeServices.Storage.VacuumContainerIntoGrid(grid.GridId, target, actor, out int remainingCount, out _);
-                if (remainingCount > 0 || !inv.IsEmpty())
+                if (remainingCount > 0 || (inv != null && !inv.IsEmpty()) || XenoEnergistics.Compat.XeContainerLogicalStock.HasExternalOverflow(target))
                 {
                     return XeCommandResult.Fail(XeResultCode.ContainerFull, "xe.relocator.vacuumpartial");
                 }

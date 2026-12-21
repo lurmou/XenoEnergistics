@@ -235,20 +235,6 @@ namespace XenoEnergistics.UI
                 }
             }
 
-            if (PlayerInput.SecondaryMouseButtonClicked())
-            {
-                Vector2 mousePos = PlayerInput.MousePosition;
-                for (int i = 0; i < locateButtons.Count; i++)
-                {
-                    var (btn, targetId) = locateButtons[i];
-                    if (btn != null && btn.Visible && btn.Rect.Width > 0 && btn.Rect.Contains(mousePos))
-                    {
-                        OpenOrLocateDevice(targetId);
-                        break;
-                    }
-                }
-            }
-
             if (!directoryRequested)
             {
                 OnTabActivated();
@@ -294,21 +280,19 @@ namespace XenoEnergistics.UI
                 ToolTip = TextManager.Get("xe.tip.matrix"),
                 AutoScaleHorizontal = true
             };
-            matrixSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(0.62f, 1f), matrixHdr.RectTransform), string.Empty, GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
+            matrixSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(0.70f, 1f), matrixHdr.RectTransform), string.Empty, GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 ToolTip = TextManager.Get("xe.tip.matrix"),
                 AutoScaleHorizontal = true
             };
-            locateMatrixBtn = new GUIButton(new RectTransform(new Vector2(0.16f, 1f), matrixHdr.RectTransform), TextManager.Get("xe.ui.locate").Fallback("Locate"), Alignment.Center, "GUIButtonSmall")
-            {
-                ToolTip = TextManager.Get("xe.tip.locate"),
-                OnClicked = (_, _) =>
-                {
-                    LocateEnergyCellDrives();
-                    return true;
-                }
-            };
-            locateMatrixBtn.TextBlock.AutoScaleHorizontal = true;
+            locateMatrixBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.96f, 0.96f), matrixHdr.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.LocateTarget),
+                TextManager.Get("xe.tip.locate"),
+                LocateEnergyCellDrives,
+                out _,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.76f);
             XeCabinetLocatorOverlay.AttachHoldPanMulti(
                 locateMatrixBtn,
                 FindEnergyCellDriveIds,
@@ -371,27 +355,27 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.015f
             };
-            ctrlTitleLabel = new GUITextBlock(new RectTransform(new Vector2(0.82f, 1f), ctrlHdr.RectTransform), TextManager.Get("xe.power.nocontroller").Fallback("No Controller"), Color.LightGoldenrodYellow, GUIStyle.SmallFont, Alignment.CenterLeft)
+            ctrlTitleLabel = new GUITextBlock(new RectTransform(new Vector2(0.90f, 1f), ctrlHdr.RectTransform), TextManager.Get("xe.power.nocontroller").Fallback("No Controller"), Color.LightGoldenrodYellow, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 Padding = Vector4.Zero,
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            locateCtrlBtn = new GUIButton(new RectTransform(new Vector2(0.16f, 1f), ctrlHdr.RectTransform), TextManager.Get("xe.ui.locate").Fallback("Locate"), Alignment.Center, "GUIButtonSmall")
-            {
-                ToolTip = TextManager.Get("xe.tip.locate"),
-                OnClicked = (_, _) =>
+            locateCtrlBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.96f, 0.96f), ctrlHdr.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.LocateTarget),
+                TextManager.Get("xe.tip.locate"),
+                () =>
                 {
                     var ctrl = FindPrimaryController();
                     if (ctrl?.Item != null && !ctrl.Item.Removed)
                     {
                         LocateEntity(ctrl.Item.ID);
-                        return true;
                     }
-                    return false;
-                }
-            };
-            locateCtrlBtn.TextBlock.AutoScaleHorizontal = true;
+                },
+                out _,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.76f);
             XeCabinetLocatorOverlay.AttachHoldPan(
                 locateCtrlBtn,
                 () => FindPrimaryController()?.Item?.ID ?? 0,
@@ -447,21 +431,19 @@ namespace XenoEnergistics.UI
                 ToolTip = TextManager.Get("xe.power.coreparams.tip"),
                 AutoScaleHorizontal = true
             };
-            coreParamsSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(0.54f, 1f), paramRow.RectTransform), "15% · 100% · 5s", GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
+            coreParamsSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(0.66f, 1f), paramRow.RectTransform), "15% · 100% · 5s", GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 ToolTip = TextManager.Get("xe.power.coreparams.tip"),
                 AutoScaleHorizontal = true
             };
-            coreSettingsBtn = new GUIButton(new RectTransform(new Vector2(0.22f, 1f), paramRow.RectTransform), TextManager.Get("xe.power.coresettings.btn").Fallback("Settings"), Alignment.Center, "GUIButtonSmall")
-            {
-                ToolTip = TextManager.Get("xe.power.coreparams.tip"),
-                OnClicked = (_, _) =>
-                {
-                    OpenCoreSettingsOverlay();
-                    return true;
-                }
-            };
-            coreSettingsBtn.TextBlock.AutoScaleHorizontal = true;
+            coreSettingsBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.96f, 0.96f), paramRow.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetSettingsGearSprite(),
+                $"{TextManager.Get("xe.power.coresettings.btn").Fallback("Settings").Value}\n{TextManager.Get("xe.power.coreparams.tip").Value}",
+                OpenCoreSettingsOverlay,
+                out _,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.74f);
 
             // Row C: Storage Access Permission Summary + Visual Picker Button
             var storageRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.18f), coreBody.RectTransform), isHorizontal: true, Anchor.CenterLeft)
@@ -474,21 +456,19 @@ namespace XenoEnergistics.UI
                 ToolTip = TextManager.Get("xe.tip.perms"),
                 AutoScaleHorizontal = true
             };
-            storagePermSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(0.54f, 1f), storageRow.RectTransform), string.Empty, Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterLeft)
+            storagePermSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(0.66f, 1f), storageRow.RectTransform), string.Empty, Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            storagePermEditBtn = new GUIButton(new RectTransform(new Vector2(0.22f, 1f), storageRow.RectTransform), TextManager.Get("xe.perm.btn").Fallback("Permissions"), Alignment.Center, "GUIButtonSmall")
-            {
-                ToolTip = TextManager.Get("xe.tip.perms"),
-                OnClicked = (_, _) =>
-                {
-                    OpenPermissionPicker(3);
-                    return true;
-                }
-            };
-            storagePermEditBtn.TextBlock.AutoScaleHorizontal = true;
+            storagePermEditBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.96f, 0.96f), storageRow.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetEditPencilSprite(),
+                $"{TextManager.Get("xe.perm.btn").Fallback("Permissions").Value}\n{TextManager.Get("xe.tip.perms").Value}",
+                () => OpenPermissionPicker(3),
+                out _,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.72f);
 
             // Row D: Admin Permission Summary + Visual Picker Button
             var adminRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.18f), coreBody.RectTransform), isHorizontal: true, Anchor.CenterLeft)
@@ -501,21 +481,19 @@ namespace XenoEnergistics.UI
                 ToolTip = TextManager.Get("xe.tip.perms"),
                 AutoScaleHorizontal = true
             };
-            adminPermSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(0.54f, 1f), adminRow.RectTransform), string.Empty, Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterLeft)
+            adminPermSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(0.66f, 1f), adminRow.RectTransform), string.Empty, Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            adminPermEditBtn = new GUIButton(new RectTransform(new Vector2(0.22f, 1f), adminRow.RectTransform), TextManager.Get("xe.perm.btn").Fallback("Permissions"), Alignment.Center, "GUIButtonSmall")
-            {
-                ToolTip = TextManager.Get("xe.tip.perms"),
-                OnClicked = (_, _) =>
-                {
-                    OpenPermissionPicker(1);
-                    return true;
-                }
-            };
-            adminPermEditBtn.TextBlock.AutoScaleHorizontal = true;
+            adminPermEditBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.96f, 0.96f), adminRow.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetEditPencilSprite(),
+                $"{TextManager.Get("xe.perm.btn").Fallback("Permissions").Value}\n{TextManager.Get("xe.tip.perms").Value}",
+                () => OpenPermissionPicker(1),
+                out _,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.72f);
 
             // Row E: Craft Permission Summary + Visual Picker Button
             var craftRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.18f), coreBody.RectTransform), isHorizontal: true, Anchor.CenterLeft)
@@ -528,21 +506,19 @@ namespace XenoEnergistics.UI
                 ToolTip = TextManager.Get("xe.tip.perms"),
                 AutoScaleHorizontal = true
             };
-            craftPermSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(0.54f, 1f), craftRow.RectTransform), string.Empty, Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterLeft)
+            craftPermSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(0.66f, 1f), craftRow.RectTransform), string.Empty, Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            craftPermEditBtn = new GUIButton(new RectTransform(new Vector2(0.22f, 1f), craftRow.RectTransform), TextManager.Get("xe.perm.btn").Fallback("Permissions"), Alignment.Center, "GUIButtonSmall")
-            {
-                ToolTip = TextManager.Get("xe.tip.perms"),
-                OnClicked = (_, _) =>
-                {
-                    OpenPermissionPicker(2);
-                    return true;
-                }
-            };
-            craftPermEditBtn.TextBlock.AutoScaleHorizontal = true;
+            craftPermEditBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.96f, 0.96f), craftRow.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetEditPencilSprite(),
+                $"{TextManager.Get("xe.perm.btn").Fallback("Permissions").Value}\n{TextManager.Get("xe.tip.perms").Value}",
+                () => OpenPermissionPicker(2),
+                out _,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.72f);
         }
 
         private void BuildCoreSettingsOverlay(GUIFrame root)
@@ -550,6 +526,7 @@ namespace XenoEnergistics.UI
             coreSettingsBackdrop = new GUIFrame(new RectTransform(Vector2.One, root.RectTransform), style: null, color: Color.Black * 0.65f)
             {
                 Visible = false,
+                IgnoreLayoutGroups = true,
                 CanBeFocused = true
             };
 
@@ -698,6 +675,7 @@ namespace XenoEnergistics.UI
             permOverlayBackdrop = new GUIFrame(new RectTransform(Vector2.One, root.RectTransform), style: null, color: Color.Black * 0.65f)
             {
                 Visible = false,
+                IgnoreLayoutGroups = true,
                 CanBeFocused = true
             };
 
@@ -1018,6 +996,7 @@ namespace XenoEnergistics.UI
             bulkActionPopover = new GUIFrame(new RectTransform(new Vector2(0.24f, 0.155f), root.RectTransform, Anchor.TopRight), "GUIFrame")
             {
                 Visible = false,
+                IgnoreLayoutGroups = true,
                 CanBeFocused = true
             };
             bulkActionPopover.RectTransform.RelativeOffset = new Vector2(0.014f, 0.185f);
@@ -1096,6 +1075,7 @@ namespace XenoEnergistics.UI
             roomPickerPopover = new GUIFrame(new RectTransform(new Vector2(0.545f, 0.68f), root.RectTransform, Anchor.TopLeft), "GUIFrame")
             {
                 Visible = false,
+                IgnoreLayoutGroups = true,
                 CanBeFocused = true
             };
             roomPickerPopover.RectTransform.RelativeOffset = new Vector2(0.008f, 0.06f);
@@ -1827,7 +1807,7 @@ namespace XenoEnergistics.UI
             const int cols = 3;
             for (int rowStart = 0; rowStart < discovered.Count; rowStart += cols)
             {
-                var rowGroup = new GUILayoutGroup(new RectTransform(new Point(rowW, rowH), jobListBox.Content.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+                var rowGroup = new GUILayoutGroup(new RectTransform(new Point(rowW, rowH), jobListBox.Content.RectTransform, isFixedSize: true), isHorizontal: true, Anchor.CenterLeft)
                 {
                     Stretch = true,
                     RelativeSpacing = 0.015f
@@ -2001,7 +1981,7 @@ namespace XenoEnergistics.UI
                 string jobName = ResolveJobDisplayName(jobId);
                 string baseLabel = string.IsNullOrWhiteSpace(jobName) ? member.Name : $"{member.Name} ({jobName})";
 
-                var crewRow = new GUIFrame(new RectTransform(new Point(Math.Max(140, crewListBox.Content.Rect.Width), rowH), crewListBox.Content.RectTransform), "ListBoxElement")
+                var crewRow = new GUIFrame(new RectTransform(new Point(Math.Max(140, crewListBox.Content.Rect.Width), rowH), crewListBox.Content.RectTransform, isFixedSize: true), "ListBoxElement")
                 {
                     Color = new Color(210, 235, 240, 110),
                     UserData = charToken,
@@ -2190,7 +2170,7 @@ namespace XenoEnergistics.UI
 
                 ResolveDeviceRowVisuals(entry, room, kw, unwired, out string statusText, out Color nameColor, out Color subColor, out LocalizedString? rowTooltip, out string devLampStyle, out bool lampLit, out string tierLbl, out Color tierClr);
 
-                var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), deviceListBox.Content.RectTransform), "ListBoxElement")
+                var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), deviceListBox.Content.RectTransform, isFixedSize: true), "ListBoxElement")
                 {
                     Color = new Color(210, 235, 240, 120)
                 };
@@ -2219,7 +2199,7 @@ namespace XenoEnergistics.UI
                     };
                 }
 
-                var infoCol = new GUILayoutGroup(new RectTransform(new Vector2(0.44f, 1f), rowLayout.RectTransform), isHorizontal: false, Anchor.TopLeft)
+                var infoCol = new GUILayoutGroup(new RectTransform(new Vector2(0.53f, 1f), rowLayout.RectTransform), isHorizontal: false, Anchor.TopLeft)
                 {
                     Stretch = true,
                     RelativeSpacing = 0.02f
@@ -2265,16 +2245,14 @@ namespace XenoEnergistics.UI
                 rowRefs.TierBtn = tierBtn;
                 deviceRowCache.Add(rowRefs);
 
-                var locateBtn = new GUIButton(new RectTransform(new Vector2(0.17f, 0.84f), rowLayout.RectTransform), TextManager.Get("xe.ui.locate").Fallback("Locate"), Alignment.Center, "GUIButtonSmallFreeScale")
-                {
-                    ToolTip = TextManager.Get("xe.tip.locate"),
-                    OnClicked = (_, _) =>
-                    {
-                        LocateEntity(devId);
-                        return true;
-                    }
-                };
-                locateBtn.TextBlock.AutoScaleHorizontal = true;
+                var locateBtn = XeUiChromeHelper.CreateFramedIconButton(
+                    new RectTransform(new Vector2(0.84f, 0.84f), rowLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                    XeRuleIconHelper.GetUiIconSprite(XeUiIcon.LocateTarget),
+                    TextManager.Get("xe.tip.locate"),
+                    () => LocateEntity(devId),
+                    out _,
+                    XeRuleIconHelper.VanillaIconNormal,
+                    iconScale: 0.76f);
                 XeCabinetLocatorOverlay.AttachHoldPan(locateBtn, () => devId, () => $"{devName} ({room})");
                 locateButtons.Add((locateBtn, devId));
 

@@ -81,7 +81,8 @@ namespace XenoEnergistics.Storage
             var appliedCfg = hostCtrl.GetCabinetConfig(busId);
             if (appliedCfg.Role == XeBusRole.PickupOut && hostGrid != null)
             {
-                int moved = RebalanceCabinetOnGrid(hostGrid.GridId, busId, appliedCfg, maxMoves: 16, respectSelection: true);
+                // Run immediately including Pass 2 excess reclaim when user actively edits rules in the Quick-Rule popup.
+                int moved = RebalanceCabinetOnGrid(hostGrid.GridId, busId, appliedCfg, maxMoves: 16, respectSelection: false);
                 if (moved > 0)
                 {
                     _interestTracker.MarkAllViewersNeedSnapshot();
@@ -179,6 +180,26 @@ namespace XenoEnergistics.Storage
             return RebalanceCabinetCore(gridId, busId, container, destInv, cfg, maxMoves, respectSelection);
         }
 
+        public static bool ShouldReclaimInNonPickupRebalance(
+            XeBusConfig cfg,
+            bool matchedKeepRule,
+            bool matchesCabinetFilter)
+        {
+            if (cfg == null) { return false; }
+            if (matchedKeepRule) { return false; }
+            if (cfg.Role == XeBusRole.BufferIn) { return true; }
+            if (cfg.Role == XeBusRole.Storage)
+            {
+                bool hasFilter = !string.IsNullOrWhiteSpace(cfg.AllowTags) || !string.IsNullOrWhiteSpace(cfg.DenyTags);
+                if (hasFilter)
+                {
+                    return !matchesCabinetFilter;
+                }
+                return !string.IsNullOrWhiteSpace(cfg.KeepList);
+            }
+            return false;
+        }
+
         private int RebalanceCabinetCore(
             ushort gridId,
             ushort busId,
@@ -202,16 +223,79 @@ namespace XenoEnergistics.Storage
                 }
                 else
                 {
-                    var items = SnapshotInventoryItems(destInv);
                     var keepRules = XeTagFilter.ParseKeepList(cfg.KeepList);
-                    var keepSeen = keepRules.Length > 0 ? new Dictionary<Identifier, int>() : null;
+                    bool hasKeep = keepRules.Length > 0;
+                    bool hasFilter = !string.IsNullOrWhiteSpace(cfg.AllowTags) || !string.IsNullOrWhiteSpace(cfg.DenyTags);
+                    if (cfg.Role == XeBusRole.Storage && !hasKeep && !hasFilter)
+                    {
+                        return 0;
+                    }
+
+                    var extSlots = new List<XeExternalStorageSlot>();
+                    XeExternalStorageRegistry.CollectSlots(container.Item, extSlots);
+                    var remainingVirtualBySlot = BuildVirtualCountBySlot(extSlots);
+
+                    var items = SnapshotInventoryItems(destInv);
+                    var keepSeen = hasKeep ? new Dictionary<Identifier, int>() : null;
                     items.Sort(static (a, b) => b.ConditionPercentage.CompareTo(a.ConditionPercentage));
+
+                    // Reserve keep-list slots against physical anchors first (so virtual overflow drains before anchors).
+                    var keepPhysical = new HashSet<ushort>();
+                    if (keepSeen != null)
+                    {
+                        for (int i = 0; i < items.Count; i++)
+                        {
+                            var it = items[i];
+                            if (it == null || it.Removed || it.IsInRemoveQueue || it.Prefab == null) { continue; }
+                            if (it.HasTag(DontTakeTag) || it.OrderedToBeIgnored || it.HasTag(Tags.IgnoredByAI) || _pendingVirtualRemoveIds.Contains(it.ID) || XeMissionBridge.IsProtectedMissionItem(it) || XeExternalStorageRegistry.IsExternalStorageItem(it)) { continue; }
+                            if (XeTagFilter.ShouldKeepInCabinet(keepRules, cfg.InvertKeepList, it.Prefab.Identifier, it.Prefab.Category, it.Prefab.Tags, keepSeen))
+                            {
+                                keepPhysical.Add(it.ID);
+                            }
+                        }
+                    }
+
+                    // Step 1: Drain external virtual overflow slots first so VirtualCount hits 0 before physical anchors move.
+                    for (int s = 0; s < extSlots.Count && moved < maxMoves; s++)
+                    {
+                        var ext = extSlots[s];
+                        if (ext.CurrentCount <= 0 || ext.ItemPrefab == null) { continue; }
+                        bool matchesFilter = !hasFilter || CabinetMatchesPrefab(cfg, ext.ItemPrefab);
+                        if (cfg.Role == XeBusRole.BufferIn && !matchesFilter) { continue; }
+                        if (cfg.Role == XeBusRole.Storage && !ShouldReclaimInNonPickupRebalance(cfg, matchedKeepRule: false, matchesFilter)) { continue; }
+
+                        int allowedKeepVirtual = 0;
+                        if (keepSeen != null)
+                        {
+                            for (int u = 0; u < ext.CurrentCount; u++)
+                            {
+                                if (XeTagFilter.ShouldKeepInCabinet(keepRules, cfg.InvertKeepList, ext.ItemPrefab.Identifier, ext.ItemPrefab.Category, ext.ItemPrefab.Tags, keepSeen))
+                                {
+                                    allowedKeepVirtual++;
+                                }
+                            }
+                        }
+                        int virtToDrain = ext.CurrentCount - allowedKeepVirtual;
+                        if (virtToDrain <= 0) { continue; }
+
+                        int drained = TryTransferExternalSlotUnitsToGrid(gridId, busId, ext, virtToDrain, dirtyCells, cellsOnly: false);
+                        if (drained > 0)
+                        {
+                            DecrementVirtualCountBySlot(remainingVirtualBySlot, ext.PhysicalSlotIndex, drained);
+                            moved += Math.Min(drained, maxMoves - moved);
+                        }
+                    }
+
+                    // Step 2: Reclaim physical items only when their slot has zero remaining external virtual overflow.
                     for (int i = 0; i < items.Count && moved < maxMoves; i++)
                     {
                         var it = items[i];
                         if (it == null || it.Removed || it.IsInRemoveQueue || it.Prefab == null) { continue; }
                         if (it.HasTag(DontTakeTag) || it.OrderedToBeIgnored || it.HasTag(Tags.IgnoredByAI) || _pendingVirtualRemoveIds.Contains(it.ID) || XeMissionBridge.IsProtectedMissionItem(it) || XeExternalStorageRegistry.IsExternalStorageItem(it)) { continue; }
-                        if (keepSeen != null && XeTagFilter.ShouldKeepInCabinet(keepRules, cfg.InvertKeepList, it.Prefab.Identifier, it.Prefab.Category, it.Prefab.Tags, keepSeen))
+                        if (HasRemainingVirtualAtSlot(remainingVirtualBySlot, destInv.FindIndex(it))) { continue; }
+                        bool matchedKeep = keepPhysical.Contains(it.ID);
+                        bool matchesFilter = !hasFilter || CabinetMatchesItem(cfg, it);
+                        if (!ShouldReclaimInNonPickupRebalance(cfg, matchedKeep, matchesFilter))
                         {
                             continue;
                         }
@@ -252,13 +336,18 @@ namespace XenoEnergistics.Storage
             bool hasAllow = !string.IsNullOrWhiteSpace(cfg.AllowTags);
             bool hasQuota = parsedQuota.Length > 0;
 
-            // Pass 1a: evict 0% empty depletable items back to main storage whenever quota or EvictEmptyItems is active
-            if ((hasQuota || cfg.EvictEmptyItems) && !destInv.IsEmpty())
+            // Pass 1a: evict 0% empty depletable items back to main storage whenever quota is active
+            if (hasQuota && !destInv.IsEmpty())
             {
+                var destExtSlots = new List<XeExternalStorageSlot>();
+                XeExternalStorageRegistry.CollectSlots(destContainer.Item, destExtSlots);
+                var destVirtBySlot = BuildVirtualCountBySlot(destExtSlots);
+
                 var toEvict = new List<Item>();
                 foreach (var it in destInv.AllItems)
                 {
                     if (IsEmptyDepletableItem(it) &&
+                        !HasRemainingVirtualAtSlot(destVirtBySlot, destInv.FindIndex(it)) &&
                         !it.HasTag(DontTakeTag) &&
                         !it.OrderedToBeIgnored &&
                         !it.HasTag(Tags.IgnoredByAI) &&
@@ -289,6 +378,10 @@ namespace XenoEnergistics.Storage
                     quotaIds.Add(parsedQuota[q].Identifier);
                 }
 
+                var destExtSlots = new List<XeExternalStorageSlot>();
+                XeExternalStorageRegistry.CollectSlots(destContainer.Item, destExtSlots);
+                var destVirtBySlot = BuildVirtualCountBySlot(destExtSlots);
+
                 var snapshot = SnapshotInventoryItems(destInv);
                 var singleDeficit = new Dictionary<Identifier, int>(1);
                 for (int s = 0; s < snapshot.Count && moved < maxMoves; s++)
@@ -297,6 +390,7 @@ namespace XenoEnergistics.Storage
                     if (it == null || it.Removed || it.IsInRemoveQueue || it.Prefab == null) { continue; }
                     if (it.MaxCondition <= 0f || it.ConditionPercentage >= refillCutoffPct) { continue; }
                     if (!quotaIds.Contains(it.Prefab.Identifier)) { continue; }
+                    if (HasRemainingVirtualAtSlot(destVirtBySlot, destInv.FindIndex(it))) { continue; }
                     if (it.HasTag(DontTakeTag) || it.OrderedToBeIgnored || it.HasTag(Tags.IgnoredByAI) ||
                         _pendingVirtualRemoveIds.Contains(it.ID) || XeMissionBridge.IsProtectedMissionItem(it) ||
                         XeExternalStorageRegistry.IsExternalStorageItem(it))
@@ -324,27 +418,31 @@ namespace XenoEnergistics.Storage
                 }
             }
 
-            // Pass 2: auto-reclaim excess/unlisted items only when cabinet is not open
-            if (!isSelected && cfg.AutoReclaimExcess && moved < maxMoves && !destInv.IsEmpty() && (hasQuota || cfg.ReclaimUnlisted))
+            // Pass 2: auto-reclaim excess/unlisted items (physical + external virtual overflow) only when cabinet is not open
+            if (!isSelected &&
+                cfg.AutoReclaimExcess &&
+                moved < maxMoves &&
+                (!destInv.IsEmpty() || XeContainerLogicalStock.HasExternalOverflow(destContainer.Item)) &&
+                (hasQuota || cfg.ReclaimUnlisted))
             {
-                moved += ReclaimExcessItemsFromCabinet(gridId, destId, destInv, parsedQuota, cfg.ReclaimUnlisted, maxMoves - moved);
+                moved += ReclaimExcessItemsFromCabinet(gridId, destId, destContainer.Item, destInv, parsedQuota, cfg.ReclaimUnlisted, maxMoves - moved, dirtyCells);
             }
 
             // Pass 3: restock deficits regardless of whether the cabinet is open
             if (moved < maxMoves &&
-                !destInv.IsFull(takeStacksIntoAccount: true) &&
+                (!destInv.IsFull(takeStacksIntoAccount: true) || XeExternalStorageRegistry.IsExternalStorageItem(destContainer.Item)) &&
                 (hasAllow || hasQuota))
             {
                 Dictionary<Identifier, int>? quotaDeficit = null;
                 if (hasQuota)
                 {
                     quotaDeficit = new Dictionary<Identifier, int>(parsedQuota.Length);
-                    AccumulatePickupOutQuotaDeficits(destInv, parsedQuota, quotaDeficit);
+                    AccumulatePickupOutQuotaDeficits(destContainer.Item, destInv, parsedQuota, quotaDeficit);
                 }
 
                 if (quotaDeficit == null || quotaDeficit.Count > 0)
                 {
-                    bool requireUsable = hasQuota || cfg.EvictEmptyItems;
+                    bool requireUsable = hasQuota;
                     var sourceCandidates = CollectRestockCandidates(gridId, cfg, destContainer, destId, quotaDeficit, requireUsable);
                     if (sourceCandidates.Count > 0)
                     {
@@ -373,6 +471,62 @@ namespace XenoEnergistics.Storage
                                         quotaDeficit[id] = prev - 1;
                                     }
                                 }
+                            }
+                            else if (src.HasExternalSlot)
+                            {
+                                var id = src.VirtualKey.Identifier;
+                                if (quotaDeficit != null && (!quotaDeficit.TryGetValue(id, out int rem) || rem <= 0)) { continue; }
+                                if (Entity.Spawner == null ||
+                                    !XeExternalStorageRegistry.TryRefreshSlot(src.ExternalSlot, out var liveExt) ||
+                                    liveExt.CurrentCount <= 0 ||
+                                    liveExt.ItemPrefab is not { } extPrefab)
+                                {
+                                    continue;
+                                }
+
+                                float actualPct = liveExt.ConditionPercentage;
+                                int cond10 = XeVirtualCellStore.QuantizeCondition(actualPct);
+                                float? spawnCond = extPrefab.Health > 0f
+                                    ? (liveExt.ConditionRaw ?? extPrefab.Health * (actualPct / 100f))
+                                    : null;
+                                if (destInv.HowManyCanBePut(extPrefab, spawnCond) <= 0) { continue; }
+
+                                int freeSlots = slotTracker.FreeSlots;
+                                if (!TryReserveTargetSlot(destInv, extPrefab, liveExt.Key.Quality, cond10, ref freeSlots, slotTracker.StackSpace))
+                                {
+                                    continue;
+                                }
+
+                                if (XeExternalStorageRegistry.TryConsume(liveExt, 1) <= 0)
+                                {
+                                    continue;
+                                }
+                                slotTracker.FreeSlots = freeSlots;
+                                if (src.SourceContainerId != 0)
+                                {
+                                    _dirtyQueue.Enqueue(src.SourceContainerId);
+                                }
+                                moved++;
+                                if (quotaDeficit != null && quotaDeficit.TryGetValue(id, out int prev))
+                                {
+                                    quotaDeficit[id] = prev - 1;
+                                }
+
+                                int quality = liveExt.Key.Quality;
+                                Entity.Spawner.AddItemToSpawnQueue(
+                                    extPrefab,
+                                    destInv,
+                                    condition: spawnCond,
+                                    quality: quality,
+                                    onSpawned: spawned =>
+                                    {
+                                        if (spawned != null && !spawned.Removed && spawned.MaxCondition > 0f)
+                                        {
+                                            spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * (actualPct / 100f), 0f, spawned.MaxCondition);
+                                        }
+                                        XeMissionBridge.NotifyVirtualItemExtractedToWorld(spawned, destInv.Owner?.Submarine, null);
+                                    },
+                                    spawnIfInventoryFull: false);
                             }
                             else if (src.VirtualCell is { } cellMc)
                             {
@@ -435,15 +589,217 @@ namespace XenoEnergistics.Storage
             return moved;
         }
 
+        private static Dictionary<int, int> BuildVirtualCountBySlot(List<XeExternalStorageSlot> extSlots)
+        {
+            var map = new Dictionary<int, int>();
+            for (int i = 0; i < extSlots.Count; i++)
+            {
+                var s = extSlots[i];
+                if (s.CurrentCount <= 0 || s.PhysicalSlotIndex < 0) { continue; }
+                map.TryGetValue(s.PhysicalSlotIndex, out int prev);
+                map[s.PhysicalSlotIndex] = prev + s.CurrentCount;
+            }
+            return map;
+        }
+
+        private static bool HasRemainingVirtualAtSlot(Dictionary<int, int> map, int slotIndex)
+        {
+            return slotIndex >= 0 && map.TryGetValue(slotIndex, out int rem) && rem > 0;
+        }
+
+        private static void DecrementVirtualCountBySlot(Dictionary<int, int> map, int slotIndex, int amount)
+        {
+            if (slotIndex < 0 || amount <= 0 || !map.TryGetValue(slotIndex, out int prev)) { return; }
+            int next = prev - amount;
+            if (next <= 0) { map.Remove(slotIndex); }
+            else { map[slotIndex] = next; }
+        }
+
+        private int TryTransferExternalSlotUnitsToGrid(
+            ushort gridId,
+            ushort excludeContainerId,
+            XeExternalStorageSlot slot,
+            int requestedCount,
+            HashSet<MountedCell>? dirtyCells,
+            bool cellsOnly = false)
+        {
+            if (requestedCount <= 0) { return 0; }
+            if (!XeExternalStorageRegistry.TryRefreshSlot(in slot, out var liveSlot) ||
+                liveSlot.CurrentCount <= 0 ||
+                liveSlot.ItemPrefab is not { } prefab)
+            {
+                return 0;
+            }
+
+            int remaining = Math.Min(requestedCount, liveSlot.CurrentCount);
+            int totalMoved = 0;
+            float condPct = liveSlot.ConditionPercentage;
+
+            // Priority 1: zero-spawn bulk insert into writable non-armory ME virtual cells.
+            if (CanStorePrefabInVirtualCell(prefab) && _gridDrives(gridId) is List<ushort> driveIds && driveIds.Count > 0)
+            {
+                var cellCandidates = new List<(int PrefTier, int Priority, ushort DriveId, ushort CellId, MountedCell CellMc)>();
+                for (int d = 0; d < driveIds.Count; d++)
+                {
+                    ushort driveId = driveIds[d];
+                    var drive = FindDriveComponent(driveId);
+                    if (drive == null || drive.AccessMode == XeAccessMode.ReadOnly) { continue; }
+                    if (!drive.MatchesPrefab(prefab)) { continue; }
+                    if (!_driveToCells.TryGetValue(driveId, out var cellIds)) { continue; }
+
+                    for (int c = 0; c < cellIds.Count; c++)
+                    {
+                        ushort cellId = cellIds[c];
+                        if (_pendingUnmountCellIds.Contains(cellId) || !_mountedCells.TryGetValue(cellId, out var cellMc) || cellMc.Item.Removed) { continue; }
+                        if (cellMc.Cell.IsArmoryCell) { continue; }
+                        int fit = cellMc.Cell.Store.GetMaxInsertableCount(liveSlot.Key);
+                        if (fit <= 0) { continue; }
+                        int tier = drive.HasExplicitAllowTags ? 8 : (cellMc.Cell.Store.HasKey(liveSlot.Key) ? 6 : 5);
+                        cellCandidates.Add((tier, drive.Priority, driveId, cellId, cellMc));
+                    }
+                }
+
+                cellCandidates.Sort(static (a, b) =>
+                {
+                    int cmp = b.PrefTier.CompareTo(a.PrefTier);
+                    if (cmp != 0) { return cmp; }
+                    cmp = b.Priority.CompareTo(a.Priority);
+                    if (cmp != 0) { return cmp; }
+                    cmp = a.DriveId.CompareTo(b.DriveId);
+                    return cmp != 0 ? cmp : a.CellId.CompareTo(b.CellId);
+                });
+
+                for (int i = 0; i < cellCandidates.Count && remaining > 0; i++)
+                {
+                    var cellMc = cellCandidates[i].CellMc;
+                    int fit = cellMc.Cell.Store.GetMaxInsertableCount(liveSlot.Key);
+                    int batch = Math.Min(remaining, fit);
+                    if (batch <= 0 || !cellMc.Cell.Store.CanInsert(liveSlot.Key, batch)) { continue; }
+
+                    int consumed = XeExternalStorageRegistry.TryConsume(liveSlot, batch);
+                    if (consumed <= 0) { break; }
+
+                    if (!cellMc.Cell.Store.TryInsert(liveSlot.Key, condPct, consumed))
+                    {
+                        break;
+                    }
+
+                    if (dirtyCells != null)
+                    {
+                        dirtyCells.Add(cellMc);
+                    }
+                    else
+                    {
+                        MarkCellDirtyForSync(cellMc);
+                    }
+                    totalMoved += consumed;
+                    remaining -= consumed;
+                    if (!XeExternalStorageRegistry.TryRefreshSlot(in slot, out liveSlot) || liveSlot.CurrentCount <= 0)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            // Priority 2: fallback to other linked Storage cabinets when cells are full/absent.
+            if (!cellsOnly && remaining > 0 && Entity.Spawner != null && _gridLinkedCabinets(gridId) is List<ushort> cabinetIds)
+            {
+                float? spawnCond = prefab.Health > 0f
+                    ? (liveSlot.ConditionRaw ?? prefab.Health * (condPct / 100f))
+                    : null;
+                int quality = liveSlot.Key.Quality;
+
+                var destCabinets = new List<(int Priority, ushort ContainerId, MountedContainer Mc)>();
+                for (int c = 0; c < cabinetIds.Count; c++)
+                {
+                    ushort cid = cabinetIds[c];
+                    if (cid == excludeContainerId) { continue; }
+                    if (!ResolveCabinetHostAndConfig(cid, out _, out var cfg) ||
+                        cfg.Role != XeBusRole.Storage ||
+                        cfg.AccessMode == XeAccessMode.ReadOnly)
+                    {
+                        continue;
+                    }
+                    if (!CabinetMatchesPrefab(cfg, prefab)) { continue; }
+                    if (!_mountedContainers.TryGetValue(cid, out var mc) || mc.Item.Removed || mc.Container.Inventory == null) { continue; }
+                    if (!XeDebugMode.Enabled && !mc.Container.HasRequiredItems(null, addMessage: false)) { continue; }
+                    destCabinets.Add((cfg.Priority, cid, mc));
+                }
+
+                destCabinets.Sort(static (a, b) =>
+                {
+                    int cmp = b.Priority.CompareTo(a.Priority);
+                    return cmp != 0 ? cmp : a.ContainerId.CompareTo(b.ContainerId);
+                });
+
+                const int MaxPhysicalSpawnPerCall = 16;
+                int spawnedBudget = MaxPhysicalSpawnPerCall;
+                for (int i = 0; i < destCabinets.Count && remaining > 0 && spawnedBudget > 0; i++)
+                {
+                    var destMc = destCabinets[i].Mc;
+                    var destInv = destMc.Container.Inventory;
+                    if (destInv == null) { continue; }
+                    int canPut = destInv.HowManyCanBePut(prefab, spawnCond);
+                    int batch = Math.Min(remaining, Math.Min(canPut, spawnedBudget));
+                    if (batch <= 0) { continue; }
+
+                    int consumed = XeExternalStorageRegistry.TryConsume(liveSlot, batch);
+                    if (consumed <= 0) { break; }
+
+                    for (int u = 0; u < consumed; u++)
+                    {
+                        Entity.Spawner.AddItemToSpawnQueue(
+                            prefab,
+                            destInv,
+                            condition: spawnCond,
+                            quality: quality,
+                            onSpawned: spawned =>
+                            {
+                                if (spawned != null && !spawned.Removed && spawned.MaxCondition > 0f)
+                                {
+                                    spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * (condPct / 100f), 0f, spawned.MaxCondition);
+                                }
+                                XeMissionBridge.NotifyVirtualItemExtractedToWorld(spawned, destInv.Owner?.Submarine, null);
+                            },
+                            spawnIfInventoryFull: false);
+                    }
+                    _dirtyQueue.Enqueue(destMc.ContainerId);
+                    totalMoved += consumed;
+                    remaining -= consumed;
+                    spawnedBudget -= consumed;
+                    if (!XeExternalStorageRegistry.TryRefreshSlot(in slot, out liveSlot) || liveSlot.CurrentCount <= 0)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            if (totalMoved > 0)
+            {
+                if (excludeContainerId != 0)
+                {
+                    _dirtyQueue.Enqueue(excludeContainerId);
+                }
+                BumpGridInventoryVersion(gridId);
+            }
+            return totalMoved;
+        }
+
         private int ReclaimExcessItemsFromCabinet(
             ushort gridId,
             ushort destId,
+            Item? hostItem,
             Inventory destInv,
             (Identifier Identifier, int TargetCount)[] parsedQuota,
             bool reclaimUnlisted,
-            int budget)
+            int budget,
+            HashSet<MountedCell>? dirtyCells)
         {
-            if (budget <= 0 || destInv.IsEmpty()) { return 0; }
+            if (budget <= 0) { return 0; }
+            var extSlots = new List<XeExternalStorageSlot>();
+            XeExternalStorageRegistry.CollectSlots(hostItem, extSlots);
+            if (destInv.IsEmpty() && extSlots.Count == 0) { return 0; }
+
             var quotaMap = new Dictionary<Identifier, int>(parsedQuota.Length);
             for (int q = 0; q < parsedQuota.Length; q++)
             {
@@ -454,8 +810,8 @@ namespace XenoEnergistics.Storage
             // Sort highest condition first so fullest items are kept within quota and depleted extras are reclaimed first.
             items.Sort(static (a, b) => b.ConditionPercentage.CompareTo(a.ConditionPercentage));
 
-            var keptUsableById = new Dictionary<Identifier, int>();
-            var toReclaim = new List<Item>();
+            var physUsableById = new Dictionary<Identifier, int>();
+            var candidatePhysical = new List<Item>(items.Count);
             for (int i = 0; i < items.Count; i++)
             {
                 var it = items[i];
@@ -464,15 +820,89 @@ namespace XenoEnergistics.Storage
                 {
                     continue;
                 }
-                if (XeTagFilter.ShouldReclaimExcess(quotaMap, reclaimUnlisted, it.Prefab.Identifier, IsEmptyDepletableItem(it), keptUsableById))
+                candidatePhysical.Add(it);
+                if (!IsEmptyDepletableItem(it))
                 {
-                    toReclaim.Add(it);
-                    if (toReclaim.Count >= budget) { break; }
+                    var id = it.Prefab.Identifier;
+                    physUsableById.TryGetValue(id, out int prev);
+                    physUsableById[id] = prev + 1;
                 }
             }
 
+            var extVirtById = new Dictionary<Identifier, int>();
+            for (int s = 0; s < extSlots.Count; s++)
+            {
+                var slot = extSlots[s];
+                if (slot.CurrentCount <= 0 || slot.ItemPrefab == null) { continue; }
+                var id = slot.ItemPrefab.Identifier;
+                extVirtById.TryGetValue(id, out int prev);
+                extVirtById[id] = prev + slot.CurrentCount;
+            }
+
+            var allIds = new HashSet<Identifier>(physUsableById.Keys);
+            foreach (var k in extVirtById.Keys) { allIds.Add(k); }
+
+            var virtBudgetById = new Dictionary<Identifier, int>();
+            var physBudgetById = new Dictionary<Identifier, int>();
+            foreach (var id in allIds)
+            {
+                bool isListed = quotaMap.TryGetValue(id, out int target);
+                physUsableById.TryGetValue(id, out int physUsable);
+                extVirtById.TryGetValue(id, out int extVirt);
+                var plan = XeContainerLogicalStock.PlanExcessReclaim(physUsable, extVirt, target, isListed, reclaimUnlisted);
+                if (plan.VirtualToReclaim > 0) { virtBudgetById[id] = plan.VirtualToReclaim; }
+                if (plan.PhysicalToReclaim > 0) { physBudgetById[id] = plan.PhysicalToReclaim; }
+            }
+
+            var remainingVirtualBySlot = BuildVirtualCountBySlot(extSlots);
             int moved = 0;
-            for (int i = 0; i < toReclaim.Count && moved < budget; i++)
+
+            // Step 1 (Virtual-First): drain external virtual overflow before touching any physical anchor.
+            const int MaxVirtualDrainPerReclaim = 1024;
+            for (int s = 0; s < extSlots.Count && moved < MaxVirtualDrainPerReclaim; s++)
+            {
+                var slot = extSlots[s];
+                if (slot.CurrentCount <= 0 || slot.ItemPrefab == null) { continue; }
+                var id = slot.ItemPrefab.Identifier;
+                if (!virtBudgetById.TryGetValue(id, out int virtNeed) || virtNeed <= 0) { continue; }
+
+                int take = Math.Min(Math.Min(slot.CurrentCount, virtNeed), MaxVirtualDrainPerReclaim - moved);
+                int drained = TryTransferExternalSlotUnitsToGrid(gridId, destId, slot, take, dirtyCells, cellsOnly: false);
+                if (drained > 0)
+                {
+                    virtBudgetById[id] = virtNeed - drained;
+                    DecrementVirtualCountBySlot(remainingVirtualBySlot, slot.PhysicalSlotIndex, drained);
+                    moved += drained;
+                }
+            }
+
+            // Step 2 (Physical-Last): reclaim excess/depleted physical anchors only when slot virtual count is 0.
+            var keptUsableById = new Dictionary<Identifier, int>();
+            var toReclaim = new List<Item>();
+            int physMoved = 0;
+            for (int i = 0; i < candidatePhysical.Count && physMoved < budget; i++)
+            {
+                var it = candidatePhysical[i];
+                if (HasRemainingVirtualAtSlot(remainingVirtualBySlot, destInv.FindIndex(it))) { continue; }
+                var id = it.Prefab.Identifier;
+                if (IsEmptyDepletableItem(it))
+                {
+                    if (XeTagFilter.ShouldReclaimExcess(quotaMap, reclaimUnlisted, id, isEmptyDepletable: true, keptUsableById))
+                    {
+                        toReclaim.Add(it);
+                    }
+                    continue;
+                }
+
+                if (physBudgetById.TryGetValue(id, out int physNeed) && physNeed > 0)
+                {
+                    toReclaim.Add(it);
+                    physBudgetById[id] = physNeed - 1;
+                    physMoved++;
+                }
+            }
+
+            for (int i = 0; i < toReclaim.Count; i++)
             {
                 if (TryInsertItemIntoGrid(gridId, toReclaim[i], actor: null, excludeContainerId: destId, out _))
                 {
@@ -518,11 +948,30 @@ namespace XenoEnergistics.Storage
                     if (IsContainerSelectedByAnyCharacter(mc.Item)) { continue; }
 
                     var inv = mc.Container.Inventory;
-                    if (inv == null || inv.IsEmpty()) { continue; }
+                    if (inv == null) { continue; }
+
+                    var extSlots = new List<XeExternalStorageSlot>();
+                    XeExternalStorageRegistry.CollectSlots(mc.Item, extSlots);
+                    if (inv.IsEmpty() && extSlots.Count == 0) { continue; }
+                    var remainingVirtualBySlot = BuildVirtualCountBySlot(extSlots);
+
+                    // Step 1: Drain matching external virtual overflow slots first so VirtualCount hits 0 before physical anchors move.
+                    for (int s = 0; s < extSlots.Count && stacksMoved < MaxBufferInStacksPerTick; s++)
+                    {
+                        var ext = extSlots[s];
+                        if (ext.CurrentCount <= 0 || ext.ItemPrefab == null) { continue; }
+                        if (!CabinetMatchesPrefab(cfg, ext.ItemPrefab)) { continue; }
+                        int drained = TryTransferExternalSlotUnitsToGrid(gridId, containerId, ext, ext.CurrentCount, dirtyCells: null, cellsOnly: false);
+                        if (drained > 0)
+                        {
+                            DecrementVirtualCountBySlot(remainingVirtualBySlot, ext.PhysicalSlotIndex, drained);
+                            stacksMoved++;
+                        }
+                    }
 
                     for (int slot = 0; slot < inv.Capacity && stacksMoved < MaxBufferInStacksPerTick; slot++)
                     {
-                        if (inv.IsSlotEmpty(slot)) { continue; }
+                        if (inv.IsSlotEmpty(slot) || HasRemainingVirtualAtSlot(remainingVirtualBySlot, slot)) { continue; }
 
                         var stackItems = new List<Item>();
                         foreach (var it in inv.GetItemsAt(slot))
@@ -600,7 +1049,7 @@ namespace XenoEnergistics.Storage
                 bool hasAllow = !string.IsNullOrWhiteSpace(cfg.AllowTags);
                 bool hasQuota = !string.IsNullOrWhiteSpace(cfg.StockQuota);
                 bool hasReclaim = cfg.AutoReclaimExcess && (hasQuota || cfg.ReclaimUnlisted);
-                if (!hasAllow && !hasQuota && !cfg.EvictEmptyItems && !hasReclaim) { continue; }
+                if (!hasAllow && !hasQuota && !hasReclaim) { continue; }
                 pickupCabinets.Add((cfg.Priority, cabinetId, gridId, cfg));
             }
 
@@ -697,7 +1146,7 @@ namespace XenoEnergistics.Storage
                     var destInv = destMc.Container.Inventory;
                     if (destInv == null) { continue; }
                     if (!XeDebugMode.Enabled && !destMc.Container.HasRequiredItems(null, addMessage: false)) { continue; }
-                    AccumulatePickupOutQuotaDeficits(destInv, quotas, result);
+                    AccumulatePickupOutQuotaDeficits(destMc.Item, destInv, quotas, result);
                 }
             }
             finally
@@ -709,6 +1158,7 @@ namespace XenoEnergistics.Storage
         }
 
         private static void AccumulatePickupOutQuotaDeficits(
+            Item? hostItem,
             Inventory destInv,
             IReadOnlyList<(Identifier Identifier, int TargetCount)> quotas,
             Dictionary<Identifier, int> destination)
@@ -716,13 +1166,7 @@ namespace XenoEnergistics.Storage
             if (quotas.Count == 0) { return; }
 
             var currentUsable = new Dictionary<Identifier, int>();
-            foreach (var it in destInv.AllItems)
-            {
-                if (it == null || it.Removed || IsEmptyDepletableItem(it)) { continue; }
-                var id = it.Prefab.Identifier;
-                currentUsable.TryGetValue(id, out int cur);
-                currentUsable[id] = cur + 1;
-            }
+            XeContainerLogicalStock.AccumulateLogicalCounts(hostItem, destInv, currentUsable);
 
             for (int q = 0; q < quotas.Count; q++)
             {
@@ -767,10 +1211,46 @@ namespace XenoEnergistics.Storage
                     if (!XeDebugMode.Enabled && !srcMc.Container.HasRequiredItems(null, addMessage: false)) { continue; }
 
                     var srcInv = srcMc.Container.Inventory;
-                    if (srcInv == null || srcInv.IsEmpty()) { continue; }
+                    if (srcInv == null) { continue; }
 
+                    var srcExtSlots = new List<XeExternalStorageSlot>();
+                    XeExternalStorageRegistry.CollectSlots(srcMc.Item, srcExtSlots);
+                    if (srcInv.IsEmpty() && srcExtSlots.Count == 0) { continue; }
+
+                    for (int s = 0; s < srcExtSlots.Count; s++)
+                    {
+                        var ext = srcExtSlots[s];
+                        if (ext.CurrentCount <= 0 || ext.ItemPrefab is not { } extPrefab) { continue; }
+                        if (requireUsable && extPrefab.Health > 0f && ext.ConditionPercentage <= 0.01f) { continue; }
+                        if (quotaDeficit != null
+                            ? (!quotaDeficit.TryGetValue(extPrefab.Identifier, out int needExt) || needExt <= 0)
+                            : !CabinetMatchesPrefab(pickupConfig, extPrefab))
+                        {
+                            continue;
+                        }
+                        float? checkCond = extPrefab.Health > 0f
+                            ? (ext.ConditionRaw ?? extPrefab.Health * (ext.ConditionPercentage / 100f))
+                            : null;
+                        if (destContainer.Inventory.HowManyCanBePut(extPrefab, checkCond) <= 0) { continue; }
+
+                        int toAdd = Math.Min(MaxPickupOutMovesPerTick, ext.CurrentCount);
+                        for (int t = 0; t < toAdd; t++)
+                        {
+                            candidates.Add(new ExtractCandidate<RestockSource>(
+                                new RestockSource(in ext, srcContId),
+                                busPriority: 0,
+                                busId: 0,
+                                srcContId,
+                                ext.PhysicalSlotIndex,
+                                srcMc.Item.ID,
+                                ext.ConditionPercentage));
+                        }
+                    }
+
+                    var srcVirtBySlot = BuildVirtualCountBySlot(srcExtSlots);
                     for (int slot = 0; slot < srcInv.Capacity; slot++)
                     {
+                        if (HasRemainingVirtualAtSlot(srcVirtBySlot, slot)) { continue; }
                         foreach (var item in srcInv.GetItemsAt(slot))
                         {
                             if (item == null || item.Removed || XeExternalStorageRegistry.IsExternalStorageItem(item)) { continue; }
@@ -806,10 +1286,46 @@ namespace XenoEnergistics.Storage
                     if (!_mountedContainers.TryGetValue(srcContId, out var srcMc) || srcMc.Item.Removed) { continue; }
 
                     var srcInv = srcMc.Container.Inventory;
-                    if (srcInv == null || srcInv.IsEmpty()) { continue; }
+                    if (srcInv == null) { continue; }
 
+                    var srcExtSlots = new List<XeExternalStorageSlot>();
+                    XeExternalStorageRegistry.CollectSlots(srcMc.Item, srcExtSlots);
+                    if (srcInv.IsEmpty() && srcExtSlots.Count == 0) { continue; }
+
+                    for (int s = 0; s < srcExtSlots.Count; s++)
+                    {
+                        var ext = srcExtSlots[s];
+                        if (ext.CurrentCount <= 0 || ext.ItemPrefab is not { } extPrefab) { continue; }
+                        if (requireUsable && extPrefab.Health > 0f && ext.ConditionPercentage <= 0.01f) { continue; }
+                        if (quotaDeficit != null
+                            ? (!quotaDeficit.TryGetValue(extPrefab.Identifier, out int needExt) || needExt <= 0)
+                            : !CabinetMatchesPrefab(pickupConfig, extPrefab))
+                        {
+                            continue;
+                        }
+                        float? checkCond = extPrefab.Health > 0f
+                            ? (ext.ConditionRaw ?? extPrefab.Health * (ext.ConditionPercentage / 100f))
+                            : null;
+                        if (destContainer.Inventory.HowManyCanBePut(extPrefab, checkCond) <= 0) { continue; }
+
+                        int toAdd = Math.Min(MaxPickupOutMovesPerTick, ext.CurrentCount);
+                        for (int t = 0; t < toAdd; t++)
+                        {
+                            candidates.Add(new ExtractCandidate<RestockSource>(
+                                new RestockSource(in ext, srcContId),
+                                busPriority: 0,
+                                busId: 0,
+                                srcContId,
+                                ext.PhysicalSlotIndex,
+                                srcMc.Item.ID,
+                                ext.ConditionPercentage));
+                        }
+                    }
+
+                    var srcVirtBySlot = BuildVirtualCountBySlot(srcExtSlots);
                     for (int slot = 0; slot < srcInv.Capacity; slot++)
                     {
+                        if (HasRemainingVirtualAtSlot(srcVirtBySlot, slot)) { continue; }
                         foreach (var item in srcInv.GetItemsAt(slot))
                         {
                             if (item == null || item.Removed || XeExternalStorageRegistry.IsExternalStorageItem(item)) { continue; }
@@ -1011,6 +1527,7 @@ namespace XenoEnergistics.Storage
             HashSet<MountedCell> dirtyCells,
             ref int moved)
         {
+            // xe-physical-only: powered refillers/chargers operate strictly on individual physical tank/battery entities.
             if (!GetGridAutoRefillEnabled(gridId)) { return; }
             float refillCutoffPct = GetGridRefillCutoffPct(gridId);
             var waiting = new List<(float CondPct, Item? PhysicalItem, MountedCell? CellMc, XeItemKey VirtualKey)>();

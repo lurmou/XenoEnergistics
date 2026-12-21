@@ -172,7 +172,7 @@ namespace XenoEnergistics.UI
                 {
                     int fallbackSize = GUI.IntScale(24f);
                     btn = new GUIButton(
-                        new RectTransform(new Point(fallbackSize, fallbackSize), guiFrame.RectTransform, Anchor.TopRight)
+                        new RectTransform(new Point(fallbackSize, fallbackSize), guiFrame.RectTransform, Anchor.TopRight, isFixedSize: true)
                         {
                             AbsoluteOffset = new Point(GUI.IntScale(12f), GUIStyle.ItemFrameTopBarHeight + GUI.IntScale(8f))
                         },
@@ -437,10 +437,8 @@ namespace XenoEnergistics.UI
                 OutlineColor = new Color(75, 165, 185, 170),
                 CanBeFocused = false
             };
-            ruleChipList = new GUIListBox(new RectTransform(new Vector2(0.96f, 0.92f), ruleHost.RectTransform, Anchor.Center), isHorizontal: true)
-            {
-                Spacing = 5
-            };
+            ruleChipList = new GUIListBox(new RectTransform(new Vector2(0.96f, 0.92f), ruleHost.RectTransform, Anchor.Center), isHorizontal: true);
+            XeRuleChipStrip.ConfigureHorizontalChipStrip(ruleChipList, spacing: 5);
             emptyRuleHint = new GUITextBlock(new RectTransform(new Vector2(0.92f, 0.88f), ruleHost.RectTransform, Anchor.Center),
                 TextManager.Get("xe.ui.cabxe.drophint").Fallback("Drop item here to add rule"),
                 new Color(155, 180, 188),
@@ -629,6 +627,7 @@ namespace XenoEnergistics.UI
         {
             if (ruleChipList == null) { return; }
             ruleChipList.ClearChildren();
+            ruleChipList.UpdateDimensions();
             int size = XeRuleChipStrip.ComputeChipSize(ruleChipList, minPx: 36, maxPx: 46, verticalInsetPx: 6);
 
             if (isPickup)
@@ -667,12 +666,15 @@ namespace XenoEnergistics.UI
                     {
                         AdjustRuleCount(token, 0, isQuota, remove: true);
                     }
+                    else if (PlayerInput.IsCtrlDown())
+                    {
+                        AdjustRuleCount(token, -1, isQuota, remove: false);
+                    }
                     else
                     {
                         AdjustRuleCount(token, 1, isQuota, remove: false);
                     }
-                },
-                onSecondaryClick: () => AdjustRuleCount(token, -1, isQuota, remove: false));
+                });
         }
 
         private static void AdjustRuleCount(string token, int delta, bool isQuota, bool remove)

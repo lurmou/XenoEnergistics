@@ -278,7 +278,7 @@ namespace XenoEnergistics.UI
                         OnRequestCraftItem?.Invoke(entry.Key.Identifier);
                     }
                 }
-                else if (PlayerInput.IsAltDown() && PlayerInput.SecondaryMouseButtonClicked())
+                else if (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.F))
                 {
                     if (entry.TotalCount > 0)
                     {
@@ -286,42 +286,36 @@ namespace XenoEnergistics.UI
                         XeCommandBus.RequestLocateItem(terminalId, entry.Key, displayName);
                     }
                 }
-                else if ((PlayerInput.IsCtrlDown() && shiftHeld && PlayerInput.SecondaryMouseButtonClicked()) ||
-                         (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.W)))
+                else if (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.K))
                 {
-                    Character.Controlled?.ClearInput(InputType.Deselect);
                     viewModel.ToggleItemInTerminalWhitelist(terminalId, entry.Key.Identifier);
                 }
-                else if ((PlayerInput.IsCtrlDown() && PlayerInput.SecondaryMouseButtonClicked()) ||
-                         (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.L)))
+                else if (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.L))
                 {
                     if (entry.TotalCount > 0)
                     {
-                        Character.Controlled?.ClearInput(InputType.Deselect);
                         XeCommandBus.RequestToggleAiLock(terminalId, entry.Key, Character.Controlled);
                     }
                 }
-                else if (shiftHeld && PlayerInput.SecondaryMouseButtonClicked())
+                else if (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.Delete))
                 {
-                    Character.Controlled?.ClearInput(InputType.Deselect);
                     if (entry.TotalCount > 0 && !ItemPrefab.Prefabs.ContainsKey(entry.Key.Identifier))
                     {
                         XeCommandBus.RequestPurgeMissingItem(terminalId, entry.Key, Character.Controlled);
                     }
-                    else
-                    {
-                        viewModel.ToggleManualPin(entry.Key.Identifier);
-                    }
                 }
                 else if (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.P))
                 {
-                    Character.Controlled?.ClearInput(InputType.Deselect);
                     viewModel.ToggleManualPin(entry.Key.Identifier);
                 }
                 else if (PlayerInput.PrimaryMouseButtonClicked())
                 {
-                    if ((entry.TotalCount == 0 && item.IsCraftable) ||
-                        (viewModel.ContentFilter == TerminalContentFilter.CraftableOnly && item.IsCraftable && !shiftHeld))
+                    if (shiftHeld && entry.TotalCount > 0 && !ItemPrefab.Prefabs.ContainsKey(entry.Key.Identifier))
+                    {
+                        XeCommandBus.RequestPurgeMissingItem(terminalId, entry.Key, Character.Controlled);
+                    }
+                    else if ((entry.TotalCount == 0 && item.IsCraftable) ||
+                             (viewModel.ContentFilter == TerminalContentFilter.CraftableOnly && item.IsCraftable && !shiftHeld))
                     {
                         OnRequestCraftItem?.Invoke(entry.Key.Identifier);
                     }
@@ -416,7 +410,7 @@ namespace XenoEnergistics.UI
             if (prefab == null && entry.TotalCount > 0)
             {
                 string missingLabel = TextManager.Get("xe.ui.missingmod.tip")
-                    .Fallback("Missing mod item (Shift+RMB to purge)").Value;
+                    .Fallback("Missing mod item (Shift+Click / Del to purge)").Value;
                 statusParts.Add($"‖color:#ff8250‖{missingLabel}‖color:end‖");
                 statusPlainParts.Add(missingLabel);
                 tooltipStatusColor = new Color(255, 130, 80, 255);

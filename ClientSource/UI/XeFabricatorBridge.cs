@@ -85,7 +85,11 @@ namespace XenoEnergistics.UI
                     if (ReferenceEquals(item.Submarine, ctrlItem.Submarine) ||
                         SubmarineBoundaryGuard.AreSubmarinesConnected(item.Submarine, ctrlItem.Submarine))
                     {
-                        return true;
+                        if (ctrlItem.GetComponent<XeControllerComponent>() is { } ctrl &&
+                            (ctrl.HasPower || ctrl.IsSupplyingWirelessPower || XeDebugMode.Enabled))
+                        {
+                            return true;
+                        }
                     }
                 }
             }
@@ -122,7 +126,8 @@ namespace XenoEnergistics.UI
                     new RectTransform(
                         new Point(GUI.IntScale(128f), GUI.IntScale(26f)),
                         guiFrame.RectTransform,
-                        Anchor.TopRight)
+                        Anchor.TopRight,
+                        isFixedSize: true)
                     {
                         AbsoluteOffset = new Point(GUI.IntScale(14f), GUI.IntScale(8f))
                     },
@@ -154,7 +159,7 @@ namespace XenoEnergistics.UI
                 {
                     int iconSize = GUI.IntScale(18f);
                     iconImg = new GUIImage(
-                        new RectTransform(new Point(iconSize, iconSize), contentRow.RectTransform),
+                        new RectTransform(new Point(iconSize, iconSize), contentRow.RectTransform, isFixedSize: true),
                         xeSprite,
                         scaleToFit: true)
                     {

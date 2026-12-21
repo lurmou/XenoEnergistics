@@ -202,7 +202,8 @@ namespace XenoEnergistics.UI
             // 2c. Conditional Staged Overflow Tray (visible only when widgets are displaced by detaching tiles)
             _stagedTrayFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.088f), leftCol.RectTransform), style: "InnerFrameDark")
             {
-                Visible = false
+                Visible = false,
+                IgnoreLayoutGroups = true
             };
             _stagedTrayRow = new GUILayoutGroup(new RectTransform(new Vector2(0.98f, 0.80f), _stagedTrayFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
             {
@@ -233,6 +234,7 @@ namespace XenoEnergistics.UI
             _templatesOverlay = new GUIFrame(new RectTransform(new Vector2(0.68f, 0.74f), rootFrame.RectTransform, Anchor.Center), style: "GUIFrame")
             {
                 Visible = false,
+                IgnoreLayoutGroups = true,
                 CanBeFocused = true
             };
             // Solid dark matte backing plate inside vanilla GUIFrame bezel so underlying canvas/inspector do not bleed through
@@ -624,7 +626,7 @@ namespace XenoEnergistics.UI
 
             if (entries == null || entries.Count == 0)
             {
-                new GUITextBlock(new RectTransform(new Point(rowW, 28), _cloneList.Content.RectTransform), TextManager.Get("xe.display.clone.empty").Fallback("No configured displays found on sub"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center)
+                new GUITextBlock(new RectTransform(new Point(rowW, 28), _cloneList.Content.RectTransform, isFixedSize: true), TextManager.Get("xe.display.clone.empty").Fallback("No configured displays found on sub"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center)
                 {
                     CanBeFocused = false
                 };
@@ -644,7 +646,7 @@ namespace XenoEnergistics.UI
             for (int i = 0; i < entries.Count; i++)
             {
                 var e = entries[i];
-                var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), _cloneList.Content.RectTransform), "ListBoxElement")
+                var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), _cloneList.Content.RectTransform, isFixedSize: true), "ListBoxElement")
                 {
                     Color = new Color(210, 235, 240, 120),
                     UserData = e
@@ -836,6 +838,7 @@ namespace XenoEnergistics.UI
 
             bool hasStaged = staged.Count > 0;
             _stagedTrayFrame.Visible = hasStaged;
+            _stagedTrayFrame.IgnoreLayoutGroups = !hasStaged;
             _canvasHost.RectTransform.RelativeSize = new Vector2(1f, hasStaged ? 0.805f : 0.905f);
             (_canvasHost.Parent as GUILayoutGroup)?.Recalculate();
 
@@ -1035,11 +1038,6 @@ namespace XenoEnergistics.UI
                             OnEmptyCellClicked(c, r);
                         }
                     }
-                }
-                else if (PlayerInput.SecondaryMouseButtonClicked() && insideCanvas && !string.IsNullOrEmpty(_selectedWidgetId))
-                {
-                    _selectedWidgetId = string.Empty;
-                    RebuildInspector();
                 }
                 return;
             }
@@ -1733,7 +1731,7 @@ namespace XenoEnergistics.UI
                     int rw = Math.Max(160, fList.Content.Rect.Width - 2);
                     if (faults.Count == 0)
                     {
-                        new GUITextBlock(new RectTransform(new Point(rw, 28), fList.Content.RectTransform), TextManager.Get("xe.display.faults.none").Fallback("All submarine systems healthy"), GUIStyle.Green, GUIStyle.SmallFont, Alignment.Center)
+                        new GUITextBlock(new RectTransform(new Point(rw, 28), fList.Content.RectTransform, isFixedSize: true), TextManager.Get("xe.display.faults.none").Fallback("All submarine systems healthy"), GUIStyle.Green, GUIStyle.SmallFont, Alignment.Center)
                         {
                             CanBeFocused = false
                         };
@@ -1755,7 +1753,7 @@ namespace XenoEnergistics.UI
                             string reason = TextManager.Get(f.ReasonKey).Fallback(f.ReasonKey).Value;
                             Color sevClr = f.IsCritical ? GUIStyle.Red : GUIStyle.Orange;
 
-                            var card = new GUIFrame(new RectTransform(new Point(rw, rh), fList.Content.RectTransform), "ListBoxElement")
+                            var card = new GUIFrame(new RectTransform(new Point(rw, rh), fList.Content.RectTransform, isFixedSize: true), "ListBoxElement")
                             {
                                 Color = new Color(210, 235, 240, 120),
                                 UserData = f

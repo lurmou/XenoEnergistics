@@ -790,9 +790,21 @@ namespace XenoEnergistics.Rendering
                         {
                             DrawFittedText(sb, "OK", innerPos, innerSize, StatusGreen, depth, maxScale: 0.90f, Alignment.Center);
                         }
+                        else if (innerSize.X < 105f)
+                        {
+                            // Narrow 1x1 compact panel: show crisp count badge + worst condition bar instead of crushed names
+                            float splitY = innerSize.Y * 0.56f;
+                            string countStr = faults!.Count.ToString("D2");
+                            DrawFittedText(sb, countStr, innerPos, new Vector2(innerSize.X, splitY), hdrAccent, depth, maxScale: 1.35f, Alignment.Center);
+
+                            float barH = Math.Clamp(innerSize.Y * 0.14f, 5f, 7f);
+                            float labelH = MathF.Max(10f, innerSize.Y - splitY - barH - 4f);
+                            DrawFittedText(sb, $"{minCond:0}%", new Vector2(innerPos.X, innerPos.Y + splitY), new Vector2(innerSize.X, labelH), hdrAccent, depth, maxScale: 0.78f, Alignment.Center);
+                            XeDisplayChrome.DrawVanillaBar(sb, new Vector2(innerPos.X + 4f, innerPos.Y + innerSize.Y - barH - 2f), new Vector2(MathF.Max(8f, innerSize.X - 8f), barH), minCond / 100f, hdrAccent, TrackBg, borderClr * 0.7f, depth);
+                        }
                         else
                         {
-                            int maxRows = Math.Clamp((int)MathF.Floor(innerSize.Y / 15f), 1, 3);
+                            int maxRows = Math.Clamp((int)MathF.Floor(innerSize.Y / 20f), 1, 3);
                             int showCount = Math.Min(maxRows, faults!.Count);
                             float rowH = innerSize.Y / showCount;
 

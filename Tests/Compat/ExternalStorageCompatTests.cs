@@ -1,4 +1,7 @@
 using System.Collections.Generic;
+using System.IO;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using System.Xml.Linq;
 using Barotrauma;
 using XenoEnergistics.Compat;
@@ -437,6 +440,113 @@ namespace XenoEnergistics.Tests.Compat
 
             var upgraded = new XElement("V", new XElement("Item", new XAttribute("identifier", "bandage"), new XElement("Upgrade")));
             Assert.False(XeVaultSerializer.CanAutoMigrateVaultNodeToL1(upgraded, id, "seed_1"));
+        }
+
+        [Fact]
+        public void PlanExcessReclaim_DrainsVirtualOverflowBeforePhysicalAnchor()
+        {
+            var duckQuota1 = XeContainerLogicalStock.PlanExcessReclaim(
+                physicalUsable: 1, externalVirtual: 14, targetQuota: 1, isListed: true, reclaimUnlisted: true);
+            Assert.Equal(14, duckQuota1.VirtualToReclaim);
+            Assert.Equal(0, duckQuota1.PhysicalToReclaim);
+            Assert.Equal(14, duckQuota1.TotalToReclaim);
+
+            var duckQuota5 = XeContainerLogicalStock.PlanExcessReclaim(
+                physicalUsable: 1, externalVirtual: 14, targetQuota: 5, isListed: true, reclaimUnlisted: true);
+            Assert.Equal(10, duckQuota5.VirtualToReclaim);
+            Assert.Equal(0, duckQuota5.PhysicalToReclaim);
+
+            var duckQuota15 = XeContainerLogicalStock.PlanExcessReclaim(
+                physicalUsable: 1, externalVirtual: 14, targetQuota: 15, isListed: true, reclaimUnlisted: true);
+            Assert.Equal(0, duckQuota15.VirtualToReclaim);
+            Assert.Equal(0, duckQuota15.PhysicalToReclaim);
+
+            var unlistedClear = XeContainerLogicalStock.PlanExcessReclaim(
+                physicalUsable: 1, externalVirtual: 14, targetQuota: 0, isListed: false, reclaimUnlisted: true);
+            Assert.Equal(14, unlistedClear.VirtualToReclaim);
+            Assert.Equal(1, unlistedClear.PhysicalToReclaim);
+
+            var unlistedKeep = XeContainerLogicalStock.PlanExcessReclaim(
+                physicalUsable: 1, externalVirtual: 14, targetQuota: 0, isListed: false, reclaimUnlisted: false);
+            Assert.Equal(0, unlistedKeep.TotalToReclaim);
+
+            var physicalOnlyExcess = XeContainerLogicalStock.PlanExcessReclaim(
+                physicalUsable: 3, externalVirtual: 0, targetQuota: 1, isListed: true, reclaimUnlisted: true);
+            Assert.Equal(0, physicalOnlyExcess.VirtualToReclaim);
+            Assert.Equal(2, physicalOnlyExcess.PhysicalToReclaim);
+        }
+
+        [Fact]
+        public void IoStorageSlotStackAdapter_CanAcceptDepositProfile_EnforcesVirtualizationInvariants()
+        {
+            // Non-stackable prefab must be rejected
+            Assert.False(IoStorageSlotStackAdapter.CanAcceptDepositProfile(
+                prefabMaxStackSize: 1, incomingCondPct: 100f, slotCondPct: 100f,
+                currentVirtualCount: 5, physicalCount: 1, maxPerSlot: 1024, isLocked: false, hasHighRisk: false));
+
+            // Slightly degraded oxygen tank (98.5%) must NOT be forced into a 100% virtual slot
+            Assert.False(IoStorageSlotStackAdapter.CanAcceptDepositProfile(
+                prefabMaxStackSize: 8, incomingCondPct: 98.5f, slotCondPct: 100f,
+                currentVirtualCount: 5, physicalCount: 1, maxPerSlot: 1024, isLocked: false, hasHighRisk: false));
+
+            // Full 100% stackable item accepted
+            Assert.True(IoStorageSlotStackAdapter.CanAcceptDepositProfile(
+                prefabMaxStackSize: 8, incomingCondPct: 100f, slotCondPct: 100f,
+                currentVirtualCount: 5, physicalCount: 1, maxPerSlot: 1024, isLocked: false, hasHighRisk: false));
+
+            // Empty 0% tank accepted into empty 0% slot template
+            Assert.True(IoStorageSlotStackAdapter.CanAcceptDepositProfile(
+                prefabMaxStackSize: 8, incomingCondPct: 0f, slotCondPct: 0f,
+                currentVirtualCount: 5, physicalCount: 1, maxPerSlot: 1024, isLocked: false, hasHighRisk: false));
+
+            // Reject when at capacity (virtual + physical >= maxPerSlot), locked, or high-risk in flight
+            Assert.False(IoStorageSlotStackAdapter.CanAcceptDepositProfile(
+                prefabMaxStackSize: 8, incomingCondPct: 100f, slotCondPct: 100f,
+                currentVirtualCount: 1023, physicalCount: 1, maxPerSlot: 1024, isLocked: false, hasHighRisk: false));
+            Assert.False(IoStorageSlotStackAdapter.CanAcceptDepositProfile(
+                prefabMaxStackSize: 8, incomingCondPct: 100f, slotCondPct: 100f,
+                currentVirtualCount: 5, physicalCount: 1, maxPerSlot: 1024, isLocked: true, hasHighRisk: false));
+            Assert.False(IoStorageSlotStackAdapter.CanAcceptDepositProfile(
+                prefabMaxStackSize: 8, incomingCondPct: 100f, slotCondPct: 100f,
+                currentVirtualCount: 5, physicalCount: 1, maxPerSlot: 1024, isLocked: false, hasHighRisk: true));
+        }
+
+        [Fact]
+        public void IoStorageRealDllMetadata_MatchesAdapterReflectionContract()
+        {
+            const string ioClientDllPath = @"E:\SteamLibrary\steamapps\common\Barotrauma\LocalMods\IO Storage\bin\Windows\Client\IOStorageClient.dll";
+            if (!File.Exists(ioClientDllPath))
+            {
+                return;
+            }
+
+            using var fs = File.OpenRead(ioClientDllPath);
+            using var pe = new PEReader(fs);
+            var md = pe.GetMetadataReader();
+
+            var slotStackMethods = new HashSet<string>(System.StringComparer.Ordinal);
+            bool foundType = false;
+            foreach (var handle in md.TypeDefinitions)
+            {
+                var td = md.GetTypeDefinition(handle);
+                if (!string.Equals(md.GetString(td.Name), "SlotStackManager", System.StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                foundType = true;
+                foreach (var mh in td.GetMethods())
+                {
+                    slotStackMethods.Add(md.GetString(md.GetMethodDefinition(mh).Name));
+                }
+                break;
+            }
+
+            Assert.True(foundType, "SlotStackManager type not found in IOStorageClient.dll");
+            Assert.Contains("BuildLogicalSlotSnapshot", slotStackMethods);
+            Assert.Contains("TryConsumeVirtualCount", slotStackMethods);
+            Assert.Contains("TryRestoreVirtualCount", slotStackMethods);
+            Assert.Contains("HasHighRiskInFlightAtSlot", slotStackMethods);
+            Assert.Contains("FinalizeSharedResourceBridgeMutation", slotStackMethods);
         }
     }
 }

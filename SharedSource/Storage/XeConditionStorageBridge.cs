@@ -621,13 +621,13 @@ namespace XenoEnergistics.Storage
                 return false;
             }
 
-            // 1. Prefer putting directly into slotIndex so Item IO Framework's PutItemPatch handles preserve-count & MP sync natively.
-            if (ResolveTargetInventoryForSlot(info.IoItem, info.SlotIndex) is { } ioInv)
+            // 1. Prefer putting directly into slotIndex only after CanBePutInSlot passes,
+            // so vanilla Inventory.TryPutItem never flashes the slot border red on rejection.
+            if (ResolveTargetInventoryForSlot(info.IoItem, info.SlotIndex) is { } ioInv &&
+                ioInv.CanBePutInSlot(incomingItem, info.SlotIndex) &&
+                ioInv.TryPutItem(incomingItem, info.SlotIndex, allowSwapping: false, allowCombine: true, user: null, createNetworkEvent: true))
             {
-                if (ioInv.TryPutItem(incomingItem, info.SlotIndex, allowSwapping: false, allowCombine: true, user: null, createNetworkEvent: true))
-                {
-                    return true;
-                }
+                return true;
             }
 
             // 2. Slot already holds its preserve count: absorb overflow straight into currentItemCount and remove physical entity.

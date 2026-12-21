@@ -9,6 +9,7 @@ Checks:
   5. Zero <Override> tags across Content/ and filelist.xml
   6. Centralized Harmony runner (only XeHarmonyPatchRegistry.cs may call .Patch(...) directly)
   7. SERVER_IL_CLEAN (no UI / Rendering / Graphics / GUI* references in XenoEnergistics.Server.dll)
+  8. ZERO_WINDOW_RMB (no in-window right-click action shortcuts in ClientSource/UI/*.cs or UI texts)
 """
 from __future__ import annotations
 
@@ -262,6 +263,134 @@ exit 0
     return [line]
 
 
+def audit_zero_window_rmb() -> list[str]:
+    rmb_re = re.compile(r"\b(SecondaryMouseButton\w*|OnSecondaryClicked)\b")
+    violations: list[str] = []
+    ui_dir = MOD_DIR / "ClientSource" / "UI"
+    checked = 0
+    for cs_path in sorted(ui_dir.rglob("*.cs")):
+        checked += 1
+        for idx, line in enumerate(cs_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            stripped = line.strip()
+            if stripped.startswith("//"):
+                continue
+            if rmb_re.search(line):
+                # Allow only outside-click popover dismissal paired with primary click
+                if "PrimaryMouseButtonClicked() || PlayerInput.SecondaryMouseButtonClicked()" in line:
+                    continue
+                rel = cs_path.relative_to(MOD_DIR).as_posix()
+                violations.append(f"{rel}:{idx} -> {stripped}")
+
+    # Also enforce zero in-window RMB shortcut prose in CN & EN localization files
+    text_rmb_re = re.compile(r"右键|右-1|\bRMB\b|\bRClick\b|Right-Click|Right Click", re.IGNORECASE)
+    allowed_prefixes = (
+        "xe.display.msg.",
+        "xe.display.hint.",
+        "xe.vanilladisplay.hint.",
+        "xe.wpower.hint.",
+        "entitydescription.xe_packed_fixture",
+    )
+    texts_checked = 0
+    texts_dir = MOD_DIR / "Content" / "Texts"
+    for xml_name in ("ChineseSimplified.xml", "English.xml"):
+        xml_path = texts_dir / xml_name
+        texts_checked += 1
+        for el in ET.parse(xml_path).getroot():
+            if any(el.tag.startswith(p) for p in allowed_prefixes):
+                continue
+            txt = el.text or ""
+            if text_rmb_re.search(txt):
+                violations.append(f"Content/Texts/{xml_name}:{el.tag} -> {txt!r}")
+
+    if violations:
+        fail("Forbidden in-window RMB shortcut(s) found:\n  " + "\n  ".join(violations))
+    return [f"ZERO_WINDOW_RMB OK (checked={checked} UI files, {texts_checked} text files)"]
+
+
+def audit_safe_slot_tryput() -> list[str]:
+    tryput_slot_re = re.compile(
+        r"\.TryPutItem\([^;\n]*,\s*(?:\d+|info\.SlotIndex|liveSlot\.PhysicalSlotIndex|slotIndex)[^;\n]*createNetworkEvent:\s*true"
+    )
+    violations: list[str] = []
+    checked = 0
+    for cs_path in sorted((MOD_DIR / "SharedSource").rglob("*.cs")):
+        lines = cs_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        for idx, line in enumerate(lines, 1):
+            stripped = line.strip()
+            if stripped.startswith("//"):
+                continue
+            if tryput_slot_re.search(line):
+                checked += 1
+                window_start = max(0, idx - 4)
+                window = "\n".join(lines[window_start:idx])
+                if "CanBePutInSlot" not in window:
+                    rel = cs_path.relative_to(MOD_DIR).as_posix()
+                    violations.append(f"{rel}:{idx} -> {stripped}")
+    if violations:
+        fail("Unsafe slot-indexed TryPutItem without CanBePutInSlot guard:\n  " + "\n  ".join(violations))
+    return [f"SAFE_SLOT_TRYPUT OK (guarded_calls={checked})"]
+
+
+def _iter_csharp_methods(src: str) -> list[tuple[str, int, str]]:
+    sig_re = re.compile(
+        r"^[ \t]*(?:public|private|internal|protected)\s+(?:static\s+|override\s+|virtual\s+|async\s+)*"
+        r"[\w<>\[\]?.,\s()]+\s+([A-Za-z_]\w*)\s*\([^;]*\)\s*\{",
+        re.MULTILINE,
+    )
+    methods: list[tuple[str, int, str]] = []
+    for m in sig_re.finditer(src):
+        brace_idx = m.end() - 1
+        depth = 0
+        pos = brace_idx
+        n = len(src)
+        while pos < n:
+            ch = src[pos]
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    line_no = src.count("\n", 0, m.start()) + 1
+                    methods.append((m.group(1), line_no, src[brace_idx : pos + 1]))
+                    break
+            pos += 1
+    return methods
+
+
+def audit_external_storage_coverage() -> list[str]:
+    targets = [
+        MOD_DIR / "SharedSource" / "Storage" / "XeStorageService.BusRebalance.cs",
+        MOD_DIR / "SharedSource" / "Storage" / "XeStorageService.Sorting.cs",
+        MOD_DIR / "SharedSource" / "Storage" / "XeStorageService.MachineAndColdStart.cs",
+        MOD_DIR / "SharedSource" / "Storage" / "XeTagFilter.cs",
+    ]
+    raw_scan_re = re.compile(r"\.AllItems\b|\bGetItemsAt\s*\(|\bSnapshotInventoryItems\s*\(")
+    violations: list[str] = []
+    methods_checked = 0
+    for path in targets:
+        if not path.exists():
+            fail(f"Missing coverage audit target: {path}")
+        src = path.read_text(encoding="utf-8", errors="replace")
+        for name, line_no, body in _iter_csharp_methods(src):
+            if not raw_scan_re.search(body):
+                continue
+            methods_checked += 1
+            if (
+                "XeExternalStorageRegistry" in body
+                or "XeContainerLogicalStock" in body
+                or "xe-physical-only:" in body
+            ):
+                continue
+            rel = path.relative_to(MOD_DIR).as_posix()
+            violations.append(f"{rel}:{line_no} {name}()")
+    if violations:
+        fail(
+            "Container scan method(s) missing XeExternalStorageRegistry/XeContainerLogicalStock "
+            "or '// xe-physical-only:' justification:\n  " + "\n  ".join(violations)
+        )
+    return [f"EXTERNAL_STORAGE_COVERAGE OK (methods_checked={methods_checked}, files={len(targets)})"]
+
+
 def main() -> None:
     lines: list[str] = []
     lines.extend(audit_items_xml())
@@ -270,6 +399,9 @@ def main() -> None:
     lines.extend(audit_zero_override())
     lines.extend(audit_centralized_harmony_runner())
     lines.extend(audit_server_il())
+    lines.extend(audit_zero_window_rmb())
+    lines.extend(audit_safe_slot_tryput())
+    lines.extend(audit_external_storage_coverage())
     for l in lines:
         print(f"[PASS] {l}")
 

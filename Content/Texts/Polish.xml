@@ -91,7 +91,7 @@
   <xe.ui.view.grid>Siatka</xe.ui.view.grid>
   <xe.ui.view.list>Lista</xe.ui.view.list>
   <xe.ui.dropdeposit>Upuść, by zdeponować (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>LPM: x1/Craft  Shift+LPM: Stos  Alt+LPM: Craft  Alt+PPM: Znajdź  Shift+PPM/P: Przypnij  Ctrl+PPM/L: Blokada AI  Shift+Rolka: x1</xe.ui.gridhint>
+  <xe.ui.gridhint>LPM: x1/Craft  Shift+LPM: Stos  Alt+LPM: Craft  F: Znajdź  P: Przypnij  L: Blokada AI  K: Biała l.  Shift+Rolka: x1</xe.ui.gridhint>
   <xe.ui.locate>Znajdź</xe.ui.locate>
   <xe.ui.refresh>Odśwież</xe.ui.refresh>
   <xe.ui.virtualcabs>Auto-zamontowane szafki okrętu</xe.ui.virtualcabs>
@@ -180,7 +180,7 @@
   <entityname.xe_module_wireless_bridge>Karta mostu bezprzew. XE</entityname.xe_module_wireless_bridge>
   <entitydescription.xe_module_wireless_bridge>Karta rozszerzeń hosta: łączy sieci XE na tym samym kanale (‖color:gui.yellow‖1–99‖color:end‖) na sojuszniczych/zadokowanych okrętach.</entitydescription.xe_module_wireless_bridge>
   <entityname.xe_wireless_terminal>Przenośny terminal bezprzew. XE</entityname.xe_wireless_terminal>
-  <entitydescription.xe_wireless_terminal>Przenośny terminal logistyczny do natychmiastowego dostępu w zasięgu karty dostępu. Naciśnij ‖color:gui.blue‖[V]‖color:end‖, aby otworzyć.</entitydescription.xe_wireless_terminal>
+  <entitydescription.xe_wireless_terminal>Przenośny terminal logistyczny do natychmiastowego dostępu w zasięgu karty dostępu. Naciśnij ‖color:gui.blue‖[O]‖color:end‖, aby otworzyć.</entitydescription.xe_wireless_terminal>
 
   <xe.status.outofrange>Brak sygnału</xe.status.outofrange>
   <xe.status.wireless>Bezprzew.</xe.status.wireless>
@@ -249,7 +249,7 @@
   <xe.ui.content.craftable>Do wytw.</xe.ui.content.craftable>
   <xe.ui.badge.craft>Craft</xe.ui.badge.craft>
   <xe.ui.shiftlocked>UKŁAD ZABLOK.</xe.ui.shiftlocked>
-  <xe.ui.searchtip>Szukanie: spacja=I | |=LUB | #tag | $opis | *id | PPM czyści</xe.ui.searchtip>
+  <xe.ui.searchtip>Szukanie: spacja=I | |=LUB | #tag | $opis | *id</xe.ui.searchtip>
   <xe.craft.qtytip>Obsługuje działania (np. 4*6) i =N (uzupełnij do N); Enter zleca</xe.craft.qtytip>
 
   <xe.linker.selectpowerhub>Kliknij Terminal główny, potem szafkę, odbiornik lub superkondensator, aby połączyć</xe.linker.selectpowerhub>
@@ -277,14 +277,14 @@
   <xe.msg.importedpartial>Przeniesiono %1 przedmiot(ów) na napędy ME (dyski pełne; reszta została w szafkach)</xe.msg.importedpartial>
   <xe.msg.nothingtoimport>Brak odpowiednich przedmiotów do przeniesienia na napędy ME</xe.msg.nothingtoimport>
   <xe.msg.nodrives>Brak zapisywalnego napędu ME z ogniwami online</xe.msg.nodrives>
-  <xe.hotkey.nowireless>Miej przy sobie Terminal bezprzewodowy XE, aby otwierać klawiszem V</xe.hotkey.nowireless>
+  <xe.hotkey.nowireless>Miej przy sobie Terminal bezprzewodowy XE, aby otwierać klawiszem O</xe.hotkey.nowireless>
 
   <xe.ui.freezelayout.tip>Blokuje pozycje ikon przy wyjmowaniu/odkładaniu (przytrzymaj Ctrl tymczasowo)</xe.ui.freezelayout.tip>
   <xe.craft.deconstructnote>Auto-rozbiórka: wysyła wybrane przedmioty do dekonstruktorów po surowce</xe.craft.deconstructnote>
   <xe.craft.autorulenote>Auto-reguły: utrzymuje docelowy zapas lub rozbiera nadwyżki</xe.craft.autorulenote>
 
   <entityname.xe_armory_cell>Ogniwo zbrojowni XE</entityname.xe_armory_cell>
-  <entitydescription.xe_armory_cell>Gęste ogniwo do skafandrów, naładowanej broni, genów, kart ID i skrzyń (do ‖color:gui.yellow‖512 typów‖color:end‖ przy minimalnym koszcie bajtów). Surowce masowe trzymaj w zwykłych ogniwach.</entitydescription.xe_armory_cell>
+  <entitydescription.xe_armory_cell>Ogniwo do skafandrów, skuterów, naładowanej broni, genów, kart ID i skrzyń (‖color:gui.yellow‖256 typów · pojemność 256‖color:end‖, 1 jedn. za przedmiot i zawartość, ~128 szt. sprzętu). Surowce trzymaj w zwykłych ogniwach.</entitydescription.xe_armory_cell>
   <xe.ui.dropstorewhole>Upuść po lewej: Schowaj całość (z zawartością)</xe.ui.dropstorewhole>
   <xe.ui.dropunpack>Upuść po prawej: Rozpakuj zawartość do sieci</xe.ui.dropunpack>
   <xe.msg.unpacked>Rozpakowano %1 przedmiot(ów) z pojemnika do sieci</xe.msg.unpacked>
@@ -551,7 +551,7 @@
   <xe.display.canvas.hint>Przeciągnij, by przesunąć · Prawy dolny róg zmienia rozmiar · W dół do poczekalni</xe.display.canvas.hint>
 
   <xe.ui.freezelayout.label>Blokuj układ</xe.ui.freezelayout.label>
-  <xe.ui.help.storage>Skróty terminala:\nLPM: Weź 1 (lub otwórz Craft przy 0)\nShift+LPM: Weź stos\nAlt+LPM: Przejdź do wytwarzania\nAlt+PPM: Znajdź pojemnik\nShift+PPM / P: Przypnij / Odepnij\nShift+Rolka: Weź x1 · Przeciągnij tu: Zdeponuj</xe.ui.help.storage>
+  <xe.ui.help.storage>Skróty terminala:\nLPM: Weź 1 (lub otwórz Craft przy 0)\nShift+LPM: Weź stos (lub usuń brakujący przedmiot)\nAlt+LPM: Do wytwarzania · F: Znajdź pojemnik\nKursor + P: Przypnij · L: Blokada AI · K: Biała lista · Del: Usuń\nShift+Rolka: Weź x1 · Przeciągnij tu: Zdeponuj</xe.ui.help.storage>
   <xe.bus.autocraftmissing.label>Auto-craft braków</xe.bus.autocraftmissing.label>
   <xe.power.legend.charge>Ład.</xe.power.legend.charge>
   <xe.power.legend.gen>Razem</xe.power.legend.gen>
@@ -813,8 +813,8 @@
   <xe.bus.invertkeep>Odwróć</xe.bus.invertkeep>
   <xe.bus.invertkeep.tip>Odwróć: wymienione przedmioty można importować/sortować, reszta zostaje w szafce.</xe.bus.invertkeep.tip>
   <xe.ui.whitelist.btn>Lista</xe.ui.whitelist.btn>
-  <xe.ui.whitelist.tip>Pokaż tylko białą listę tego terminala. Ctrl+Shift+PPM (lub W).</xe.ui.whitelist.tip>
-  <xe.ui.defaultpreset.tip>Przełącz domyślny widok po otwarciu tego terminala (zapisywany osobno).</xe.ui.defaultpreset.tip>
+  <xe.ui.whitelist.tip>Pokaż tylko białą listę tego terminala. Najedź i naciśnij K, aby dodać/usunąć.</xe.ui.whitelist.tip>
+  <xe.ui.defaultpreset.tip>Kliknij, aby wybrać domyślny widok po otwarciu tego terminala (zapisywany osobno).</xe.ui.defaultpreset.tip>
   <xe.ui.defaultpreset.auto>Start: Auto</xe.ui.defaultpreset.auto>
   <xe.ui.defaultpreset.all>Start: Wszystko</xe.ui.defaultpreset.all>
   <xe.ui.defaultpreset.whitelist>Start: Lista</xe.ui.defaultpreset.whitelist>
@@ -827,11 +827,11 @@
   <xe.bus.autoreclaim.tip>Automatycznie zabieraj nadmiar przedmiotów z limitu do sieci</xe.bus.autoreclaim.tip>
   <xe.bus.reclaimunlisted.short>Wyczyść resztę</xe.bus.reclaimunlisted.short>
   <xe.bus.reclaimunlisted.tip>Zabieraj także przedmioty spoza limitu (domyślnie wył.)</xe.bus.reclaimunlisted.tip>
-  <xe.bus.quota.drophint>Upuść → Limit (L+1 / P-1)</xe.bus.quota.drophint>
-  <xe.bus.keep.drophint>Upuść → Zachowaj (L+1 / P-1)</xe.bus.keep.drophint>
+  <xe.bus.quota.drophint>Upuść przedmiot, aby dodać limit</xe.bus.quota.drophint>
+  <xe.bus.keep.drophint>Upuść przedmiot, aby dodać do zachowania</xe.bus.keep.drophint>
   <xe.bus.rebalance>Balansuj</xe.bus.rebalance>
   <xe.bus.rebalance.tip>Natychmiast odbierz nadmiar i uzupełnij braki</xe.bus.rebalance.tip>
-  <xe.bus.ghostexact.hint>Upuść → dokładny przedmiot (L: Zezwól/Wyklucz, P: Tag)</xe.bus.ghostexact.hint>
+  <xe.bus.ghostexact.hint>Upuść przedmiot, aby dodać filtr</xe.bus.ghostexact.hint>
   <xe.ui.rawexpr.toggle.tip>Pokaż/ukryj edytor wyrażeń tekstowych</xe.ui.rawexpr.toggle.tip>
   <xe.ui.chip.remove>Usuń</xe.ui.chip.remove>
   <xe.ui.state.allow>Zezwól</xe.ui.state.allow>
@@ -840,9 +840,9 @@
   <xe.ui.cat.cycle.tip>Klik: Brak -&gt; Zezwól -&gt; Wyklucz -&gt; Brak</xe.ui.cat.cycle.tip>
   <xe.ui.match.exact>Dokładny przedmiot</xe.ui.match.exact>
   <xe.ui.match.tag>Tag / Kategoria</xe.ui.match.tag>
-  <xe.ui.chip.exact.tip>L: Zezwól/Wyklucz | P: Na tag | Shift+Klik: Usuń</xe.ui.chip.exact.tip>
-  <xe.ui.chip.tag.tip>L: Zezwól/Wyklucz | P / Shift+Klik: Usuń</xe.ui.chip.tag.tip>
-  <xe.ui.countchip.tip>L: +1 | P: -1 | Kółko: ±1 | Shift+Klik: Usuń</xe.ui.countchip.tip>
+  <xe.ui.chip.exact.tip>L: Zezwól/Wyklucz | Ctrl+Klik: Na tag | Shift+Klik: Usuń</xe.ui.chip.exact.tip>
+  <xe.ui.chip.tag.tip>L: Zezwól/Wyklucz | Shift+Klik: Usuń</xe.ui.chip.tag.tip>
+  <xe.ui.countchip.tip>L: +1 | Ctrl+Klik: -1 | Kółko: ±1 | Shift+Klik: Usuń</xe.ui.countchip.tip>
   <xe.ui.cabxe.tip>Szybkie reguły XE: %1
 Kliknij, aby skonfigurować Tylko zachowaj / Limit zapasu</xe.ui.cabxe.tip>
   <xe.ui.cabxe.mode.keep.tip>Zachowaj wskazane przedmioty podczas sortowania</xe.ui.cabxe.mode.keep.tip>
@@ -850,7 +850,7 @@ Kliknij, aby skonfigurować Tylko zachowaj / Limit zapasu</xe.ui.cabxe.tip>
   <xe.ui.cabxe.mode.quota.tip>Utrzymuj docelowy zapas: automatycznie uzupełnia braki i odbiera nadmiar</xe.ui.cabxe.mode.quota.tip>
   <xe.ui.cabxe.drophint>Upuść przedmiot tutaj, aby dodać regułę</xe.ui.cabxe.drophint>
   <xe.msg.purgedmissing>Usunięto %1 przedmiot(ów) z brakującego moda</xe.msg.purgedmissing>
-  <xe.ui.missingmod.tip>Brakujący przedmiot z moda (Shift+PPM, aby usunąć)</xe.ui.missingmod.tip>
+  <xe.ui.missingmod.tip>Brakujący przedmiot z moda (Shift+Klik / Del, aby usunąć)</xe.ui.missingmod.tip>
   <xe.ui.cabxe.mode.keep>Tylko zachowaj</xe.ui.cabxe.mode.keep>
   <xe.bus.cellsonly.short>Tylko dyski</xe.bus.cellsonly.short>
   <xe.bus.cellsonly.tip>Uzupełniaj wyłącznie z wirtualnych dysków pamięci, nie pobierając z innych szafek</xe.bus.cellsonly.tip>
@@ -858,4 +858,15 @@ Kliknij, aby skonfigurować Tylko zachowaj / Limit zapasu</xe.ui.cabxe.tip>
   <xe.store.delivertoxe.tip>Umieść kupione zapasy bezpośrednio w sieci XE okrętu (nadmiar trafi do ekwipunku)</xe.store.delivertoxe.tip>
   <xe.store.delivertoxe.done>Dostarczono %1 zakupionych przedmiotów bezpośrednio do terminala XE</xe.store.delivertoxe.done>
   <xe.store.delivertoxe.partial>Dostarczono %1 przedmiot(ów) do terminala XE; %2 przeniesiono do ekwipunku z braku miejsca</xe.store.delivertoxe.partial>
+  <xe.bus.filterstrip.label>Reguły filtru</xe.bus.filterstrip.label>
+  <xe.net.quickadd.filter>+Flt</xe.net.quickadd.filter>
+  <xe.net.quickadd.filter.tip>Dodaj ten przedmiot do reguł filtru</xe.net.quickadd.filter.tip>
+  <xe.net.quickadd.keep>+Zch</xe.net.quickadd.keep>
+  <xe.net.quickadd.keep.tip>Dodaj ten przedmiot do listy zachowania (+1)</xe.net.quickadd.keep.tip>
+  <xe.net.quickadd.quota>+Lim</xe.net.quickadd.quota>
+  <xe.net.quickadd.quota.tip>Dodaj ten przedmiot do limitu zapasu (+1)</xe.net.quickadd.quota.tip>
+  <xe.ui.defaultpreset.title>Domyślny widok</xe.ui.defaultpreset.title>
+  <xe.ui.defaultpreset.opt.auto>Zapamiętaj</xe.ui.defaultpreset.opt.auto>
+  <xe.ui.freezelayout.state.locked>Kolejność: zablok.</xe.ui.freezelayout.state.locked>
+  <xe.ui.freezelayout.state.unlocked>Kolejność: wolna</xe.ui.freezelayout.state.unlocked>
 </infotexts>

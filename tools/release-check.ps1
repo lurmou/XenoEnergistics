@@ -58,8 +58,10 @@ Run-Stage "Stage 1: In-Repo Static, 13-Lang Placeholder, Version & Server IL Gat
 
 $previewScript = Join-Path $baroRoot "ModTools\XeUiPreview\preview-xe.ps1"
 if (-not $SkipUiPreview -and (Test-Path $previewScript)) {
-    Run-Stage "Stage 2: Offline UI Previews (EN+ZH)" {
+    Run-Stage "Stage 2: Offline UI Previews (EN+ZH 1080p + ZH 720p)" {
         & $previewScript -Lang all
+        if ($LASTEXITCODE -ne 0) { return }
+        & $previewScript -Lang zh -Width 1280 -Height 720 -OutDir (Join-Path $baroRoot "ModTools\XeUiPreview\out_720p")
     }
 }
 

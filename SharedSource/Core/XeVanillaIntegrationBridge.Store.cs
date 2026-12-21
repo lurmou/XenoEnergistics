@@ -157,6 +157,12 @@ namespace XenoEnergistics.Core
                     if (deposited)
                     {
                         depositedCount++;
+#if SERVER
+                        if (!item.Removed && !item.IsInRemoveQueue)
+                        {
+                            EmitServerSpawnTree(item);
+                        }
+#endif
                     }
                     else
                     {
@@ -358,49 +364,83 @@ namespace XenoEnergistics.Core
             }
         }
 
-        private static void OnStoreUpdateOwnedItemsPostfix(Store __instance)
+        private static bool HasPendingRemovedPlayerOwnedItem()
         {
-            if (__instance == null ||
-                StoreGetOwnedItemsMethod?.Invoke(__instance, null) is not IDictionary ownedDict ||
-                StoreItemQuantityType == null ||
-                ItemQuantityCtor == null ||
-                ItemQuantityAddMethod == null)
+            if (Submarine.MainSub != null)
             {
-                return;
+                var subItems = Submarine.MainSub.GetItems(alsoFromConnectedSubs: true);
+                for (int i = 0; i < subItems.Count; i++)
+                {
+                    var it = subItems[i];
+                    if (it != null && !it.Removed && it.IsInRemoveQueue) { return true; }
+                }
             }
 
-            var virtualCounts = new Dictionary<Identifier, (int NonEmpty, int Total)>();
-            CollectAvailableVirtualOwnedCounts(virtualCounts);
-            if (virtualCounts.Count == 0) { return; }
-
-            foreach (var kvp in virtualCounts)
+            var crew = GameMain.GameSession?.CrewManager?.GetCharacters();
+            if (crew != null)
             {
-                if (!ItemPrefab.Prefabs.TryGet(kvp.Key, out var prefab) || prefab == null) { continue; }
-                int empty = Math.Max(0, kvp.Value.Total - kvp.Value.NonEmpty);
-                int nonEmpty = kvp.Value.NonEmpty;
+                foreach (var c in crew)
+                {
+                    var invItems = c?.Inventory?.AllItems;
+                    if (invItems == null) { continue; }
+                    foreach (var it in invItems)
+                    {
+                        if (it != null && !it.Removed && it.IsInRemoveQueue) { return true; }
+                    }
+                }
+            }
 
-                if (ownedDict.Contains(prefab) && ownedDict[prefab] is { } existingQty)
+            return false;
+        }
+
+        private static void OnStoreUpdateOwnedItemsPostfix(Store __instance)
+        {
+            if (__instance == null) { return; }
+
+            if (StoreGetOwnedItemsMethod?.Invoke(__instance, null) is IDictionary ownedDict &&
+                StoreItemQuantityType != null &&
+                ItemQuantityCtor != null &&
+                ItemQuantityAddMethod != null)
+            {
+                var virtualCounts = new Dictionary<Identifier, (int NonEmpty, int Total)>();
+                CollectAvailableVirtualOwnedCounts(virtualCounts);
+                foreach (var kvp in virtualCounts)
                 {
-                    if (nonEmpty > 0) { ItemQuantityAddMethod.Invoke(existingQty, new object[] { nonEmpty, true }); }
-                    if (empty > 0) { ItemQuantityAddMethod.Invoke(existingQty, new object[] { empty, false }); }
+                    if (!ItemPrefab.Prefabs.TryGet(kvp.Key, out var prefab) || prefab == null) { continue; }
+                    int empty = Math.Max(0, kvp.Value.Total - kvp.Value.NonEmpty);
+                    int nonEmpty = kvp.Value.NonEmpty;
+
+                    if (ownedDict.Contains(prefab) && ownedDict[prefab] is { } existingQty)
+                    {
+                        if (nonEmpty > 0) { ItemQuantityAddMethod.Invoke(existingQty, new object[] { nonEmpty, true }); }
+                        if (empty > 0) { ItemQuantityAddMethod.Invoke(existingQty, new object[] { empty, false }); }
+                    }
+                    else
+                    {
+                        object? qtyObj = null;
+                        if (nonEmpty > 0)
+                        {
+                            qtyObj = ItemQuantityCtor.Invoke(new object[] { nonEmpty, true });
+                            if (empty > 0) { ItemQuantityAddMethod.Invoke(qtyObj, new object[] { empty, false }); }
+                        }
+                        else if (empty > 0)
+                        {
+                            qtyObj = ItemQuantityCtor.Invoke(new object[] { empty, false });
+                        }
+                        if (qtyObj != null)
+                        {
+                            ownedDict[prefab] = qtyObj;
+                        }
+                    }
                 }
-                else
-                {
-                    object? qtyObj = null;
-                    if (nonEmpty > 0)
-                    {
-                        qtyObj = ItemQuantityCtor.Invoke(new object[] { nonEmpty, true });
-                        if (empty > 0) { ItemQuantityAddMethod.Invoke(qtyObj, new object[] { empty, false }); }
-                    }
-                    else if (empty > 0)
-                    {
-                        qtyObj = ItemQuantityCtor.Invoke(new object[] { empty, false });
-                    }
-                    if (qtyObj != null)
-                    {
-                        ownedDict[prefab] = qtyObj;
-                    }
-                }
+            }
+
+            if (GameMain.IsSingleplayer && StoreOwnedItemsUpdateTimerField != null && HasPendingRemovedPlayerOwnedItem())
+            {
+                // Vanilla Store.Update() triggers UpdateOwnedItems() once ownedItemsUpdateTimer >= 1.5f.
+                // Physical items sold via CargoManager are queued for removal and remain visible during the
+                // same-frame refresh, so re-arm the timer so the count settles on the very next frame.
+                StoreOwnedItemsUpdateTimerField.SetValue(__instance, 1.5f);
             }
         }
 

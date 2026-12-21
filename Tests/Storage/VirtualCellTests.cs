@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Xml.Linq;
 using Barotrauma;
 using XenoEnergistics.Core;
 using XenoEnergistics.Storage;
@@ -157,7 +158,7 @@ namespace XenoEnergistics.Tests.Storage
         }
 
         [Fact]
-        public void VirtualCellStore_MixedL1AndL2Vault_EnforcesRegularCostAndRoundtripsV2()
+        public void VirtualCellStore_MixedL1AndL2Vault_EnforcesUnifiedCostAndRoundtripsV3()
         {
             var store = new XeVirtualCellStore(maxBytes: 1024, maxTypes: 63, bytesPerType: 8, isArmoryCell: false);
             var steel = new XeItemKey(new Identifier("steel"), 0);
@@ -165,25 +166,25 @@ namespace XenoEnergistics.Tests.Storage
 
             Assert.True(store.TryInsert(steel, 100f, 10)); // 8 + 10 = 18B, 1 type
 
-            // Regular cell vault cost: 16 + subItemCount * 8 = 16 + 16 = 32B, +1 type
+            // Unified cost: 1 real item = 1 unit => 1 + subItemCount(2) = 3B, +1 type (8B) = 11B
             var rec = new XeVaultRecord(suit, 85f, subItemCount: 2, payloadBase64: "AQIDBAUG");
             Assert.True(store.TryInsertVault(rec));
 
             Assert.Equal(2, store.UsedTypes);
             Assert.Equal(11, store.StoredItemCount);
-            Assert.Equal(18 + 32, store.UsedBytes);
+            Assert.Equal(18 + 8 + 3, store.UsedBytes);
             Assert.Equal(10, store.PeekL1AvailableCount(steel));
             Assert.Equal(1, store.PeekAvailableCount(suit));
 
             string serialized = store.Serialize();
-            Assert.StartsWith("v2;", serialized);
+            Assert.StartsWith("v3;", serialized);
 
             var restored = new XeVirtualCellStore(maxBytes: 1024, maxTypes: 63, bytesPerType: 8, isArmoryCell: false);
             restored.Deserialize(serialized);
 
             Assert.Equal(2, restored.UsedTypes);
             Assert.Equal(11, restored.StoredItemCount);
-            Assert.Equal(50, restored.UsedBytes);
+            Assert.Equal(29, restored.UsedBytes);
             Assert.Equal(10, restored.PeekL1AvailableCount(steel));
             Assert.Equal(1, restored.PeekAvailableCount(suit));
             Assert.True(restored.TryExtractVault(suit, out var extracted));
@@ -193,14 +194,14 @@ namespace XenoEnergistics.Tests.Storage
         }
 
         [Fact]
-        public void VirtualCellStore_ArmoryCell_SupportsHighDensityL2AndRejectsL1Bulk()
+        public void VirtualCellStore_ArmoryCell_Enforces256UnifiedUnitsAndRejectsL1Bulk()
         {
-            var armory = new XeVirtualCellStore(maxBytes: 4096, maxTypes: 512, bytesPerType: 1, isArmoryCell: true);
+            var armory = new XeVirtualCellStore(maxBytes: 256, maxTypes: 256, bytesPerType: 0, isArmoryCell: true);
 
             // L1 bulk items are rejected so Armory Cells stay clean for L2 stateful gear
             Assert.False(armory.CanInsert(new XeItemKey(new Identifier("steel"), 0), 1));
 
-            // Supports well over 63 distinct L2 types (e.g. 80 distinct items at 4 + 1*2 = 6 bytes each)
+            // 80 equipped items with 1 attachment each: 1 + 1 = 2 units each => 160 / 256 units, 80 / 256 types
             for (int i = 0; i < 80; i++)
             {
                 var key = new XeItemKey(new Identifier($"gear_{i}"), 0);
@@ -209,12 +210,16 @@ namespace XenoEnergistics.Tests.Storage
 
             Assert.Equal(80, armory.UsedTypes);
             Assert.Equal(80, armory.VaultItemCount);
-            Assert.Equal(80 * 6, armory.UsedBytes);
+            Assert.Equal(80 * 2, armory.UsedBytes);
 
             // Multiple instances of the same key prioritize usable highest condition first
             var suit = new XeItemKey(new Identifier("divingsuit"), 0);
             Assert.True(armory.TryInsertVault(new XeVaultRecord(suit, 10f, subItemCount: 1, payloadBase64: "BAD")));
             Assert.True(armory.TryInsertVault(new XeVaultRecord(suit, 95f, subItemCount: 1, payloadBase64: "GOOD")));
+
+            Assert.Equal(81, armory.UsedTypes); // folded by XeItemKey
+            Assert.Equal(82, armory.VaultItemCount);
+            Assert.Equal(164, armory.UsedBytes);
 
             var peeked = armory.PeekVaultExtractOrder(suit);
             Assert.Equal(2, peeked.Count);
@@ -222,6 +227,52 @@ namespace XenoEnergistics.Tests.Storage
 
             Assert.True(armory.TryExtractVault(suit, out var best));
             Assert.Equal("GOOD", best.PayloadBase64);
+        }
+
+        [Fact]
+        public void VirtualCellStore_V3TemplateDeduplication_FoldsTypesAndCachesSubItemCounts()
+        {
+            var itemEl = new XElement("Item",
+                new XAttribute("identifier", "smg"),
+                new XAttribute("rect", "123,-456,64,32"));
+            XeVaultSerializer.NormalizeElementRectToOrigin(itemEl);
+            Assert.Equal("0,0,64,32", itemEl.Attribute("rect")?.Value);
+
+            var vaultXml = new XElement("V",
+                itemEl,
+                new XElement("Sub", new XAttribute("slot", "0"),
+                    new XElement("V", new XElement("Item", new XAttribute("identifier", "smgmagazine")))))
+                .ToString(SaveOptions.DisableFormatting);
+
+            var cell64k = new XeVirtualCellStore(maxBytes: 65536, maxTypes: 63, bytesPerType: 512, isArmoryCell: false);
+            var smgKey = new XeItemKey(new Identifier("smg"), 0, "load:smgmagazine");
+            for (int i = 0; i < 50; i++)
+            {
+                Assert.True(cell64k.TryInsertVault(new XeVaultRecord(smgKey, 100f, subItemCount: 1, payloadBase64: vaultXml)));
+            }
+
+            Assert.Equal(1, cell64k.UsedTypes);
+            Assert.Equal(50, cell64k.VaultItemCount);
+            Assert.Equal(512 + 50 * 2, cell64k.UsedBytes);
+
+            var snaps = cell64k.BuildItemSnapshots(_ => 1);
+            Assert.Single(snaps);
+            Assert.Equal(50, snaps[0].Count);
+
+            // Populate cached sub-item counts and verify persistence across v3 roundtrip
+            Assert.Equal(50, cell64k.CountTotalItemsForIdentifier(new Identifier("smgmagazine")));
+
+            string serialized = cell64k.Serialize();
+            Assert.StartsWith("v3;", serialized);
+            Assert.True(serialized.Length < 1024, $"Expected folded v3 payload < 1KB, got {serialized.Length} chars");
+
+            var restored = new XeVirtualCellStore(maxBytes: 65536, maxTypes: 63, bytesPerType: 512, isArmoryCell: false);
+            restored.Deserialize(serialized);
+            Assert.Equal(1, restored.UsedTypes);
+            Assert.Equal(50, restored.VaultItemCount);
+            Assert.Equal(512 + 50 * 2, restored.UsedBytes);
+            Assert.Equal(50, restored.CountTotalItemsForIdentifier(new Identifier("smgmagazine")));
+            Assert.Single(restored.BuildItemSnapshots(_ => 1));
         }
     }
 }

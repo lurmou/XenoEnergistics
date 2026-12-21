@@ -127,6 +127,7 @@ namespace XenoEnergistics.Core
             Check(errors, "Store.get_CargoManager", StoreGetCargoManagerMethod, expectStatic: false);
             Check(errors, "Store.deliveryPrompt", StoreDeliveryPromptField, expectStatic: false);
             Check(errors, "Store.itemsToSellFromSub", StoreItemsToSellFromSubField, expectStatic: false);
+            Check(errors, "Store.ownedItemsUpdateTimer", StoreOwnedItemsUpdateTimerField, expectStatic: false);
             Check(errors, "Store+ItemQuantity", StoreItemQuantityType);
             Check(errors, "Store+ItemQuantity.Add", ItemQuantityAddMethod, expectStatic: false);
             Check(errors, "Store+ItemQuantity(int, bool)", ItemQuantityCtor, expectStatic: false);
@@ -145,6 +146,8 @@ namespace XenoEnergistics.Core
             AccessTools.Field(typeof(Store), "deliveryPrompt");
         private static readonly FieldInfo? StoreItemsToSellFromSubField =
             AccessTools.Field(typeof(Store), "itemsToSellFromSub");
+        private static readonly FieldInfo? StoreOwnedItemsUpdateTimerField =
+            AccessTools.Field(typeof(Store), "ownedItemsUpdateTimer");
         private static readonly Type? StoreItemQuantityType =
             typeof(Store).GetNestedType("ItemQuantity", BindingFlags.NonPublic | BindingFlags.Public);
         private static readonly MethodInfo? ItemQuantityAddMethod =

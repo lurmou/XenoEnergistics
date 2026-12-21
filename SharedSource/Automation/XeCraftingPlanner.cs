@@ -13,6 +13,7 @@ namespace XenoEnergistics.Automation
         public float MaxCondition { get; }
         public bool UseCondition { get; }
         public bool HasConditionConstraint => MinCondition > 0.0001f || MaxCondition < 0.9999f;
+        public bool IsDefaultFullCondition => MinCondition >= 0.9999f && MaxCondition >= 0.9999f;
         public int MinCondPermille => Math.Clamp((int)MathF.Round(MinCondition * 1000f), 0, 1000);
         public int MaxCondPermille => Math.Clamp((int)MathF.Round(MaxCondition * 1000f), 0, 1000);
 
@@ -690,7 +691,10 @@ namespace XenoEnergistics.Automation
             IReadOnlyDictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int>? conditionStock)
         {
             int have = 0;
-            bool useCond = ing.HasConditionConstraint && conditionStock != null;
+            bool hasNonDefaultCond = ing.HasConditionConstraint && !ing.IsDefaultFullCondition;
+            bool useCond = hasNonDefaultCond
+                ? conditionStock != null
+                : (ing.HasConditionConstraint && conditionStock != null && conditionStock.Count > 0);
             bool useUsable = !useCond && ing.MinCondition > 0f && usableOnlyStock != null;
 
             int Lookup(Identifier id)
@@ -729,7 +733,10 @@ namespace XenoEnergistics.Automation
             Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int>? conditionStock)
         {
             int remaining = needed;
-            bool useCond = ing.HasConditionConstraint && conditionStock != null;
+            bool hasNonDefaultCond = ing.HasConditionConstraint && !ing.IsDefaultFullCondition;
+            bool useCond = hasNonDefaultCond
+                ? conditionStock != null
+                : (ing.HasConditionConstraint && conditionStock != null && conditionStock.Count > 0);
             Dictionary<Identifier, int>? usableCap = (!useCond && ing.MinCondition > 0f) ? usableLimit : null;
 
             if (!ing.DefaultItem.IsEmpty && remaining > 0)

@@ -91,7 +91,7 @@
   <xe.ui.view.grid>Сетка</xe.ui.view.grid>
   <xe.ui.view.list>Список</xe.ui.view.list>
   <xe.ui.dropdeposit>Отпустите для сдачи (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>ЛКМ: x1/Крафт  Shift+ЛКМ: Стак  Alt+ЛКМ: Крафт  Alt+ПКМ: Найти  Shift+ПКМ/P: Закрепить  Ctrl+ПКМ/L: Блок ИИ  Shift+Колесо: x1</xe.ui.gridhint>
+  <xe.ui.gridhint>ЛКМ: x1/Крафт  Shift+ЛКМ: Стак  Alt+ЛКМ: Крафт  F: Найти  P: Закрепить  L: Блок ИИ  K: Бел. список  Shift+Колесо: x1</xe.ui.gridhint>
   <xe.ui.locate>Найти</xe.ui.locate>
   <xe.ui.refresh>Обновить</xe.ui.refresh>
   <xe.ui.virtualcabs>Автоподключённые шкафы подлодки</xe.ui.virtualcabs>
@@ -180,7 +180,7 @@
   <entityname.xe_module_wireless_bridge>Карта беспроводного моста XE</entityname.xe_module_wireless_bridge>
   <entitydescription.xe_module_wireless_bridge>Карта расширения хоста: объединяет сети XE хостов на одном канале (‖color:gui.yellow‖1–99‖color:end‖) на союзных/пристыкованных подлодках.</entitydescription.xe_module_wireless_bridge>
   <entityname.xe_wireless_terminal>Карманный беспроводной терминал XE</entityname.xe_wireless_terminal>
-  <entitydescription.xe_wireless_terminal>Портативный терминал для мгновенного доступа к сети в радиусе карты доступа. Нажмите ‖color:gui.blue‖[V]‖color:end‖ для быстрого открытия.</entitydescription.xe_wireless_terminal>
+  <entitydescription.xe_wireless_terminal>Портативный терминал для мгновенного доступа к сети в радиусе карты доступа. Нажмите ‖color:gui.blue‖[O]‖color:end‖ для быстрого открытия.</entitydescription.xe_wireless_terminal>
 
   <xe.status.outofrange>Нет сигнала</xe.status.outofrange>
   <xe.status.wireless>Беспровод.</xe.status.wireless>
@@ -249,7 +249,7 @@
   <xe.ui.content.craftable>Крафт</xe.ui.content.craftable>
   <xe.ui.badge.craft>Крафт</xe.ui.badge.craft>
   <xe.ui.shiftlocked>ПОРЯДОК ЗАБЛОК.</xe.ui.shiftlocked>
-  <xe.ui.searchtip>Поиск: пробел=И | |=ИЛИ | #тег | $описание | *id | ПКМ — очистить</xe.ui.searchtip>
+  <xe.ui.searchtip>Поиск: пробел=И | |=ИЛИ | #тег | $описание | *id</xe.ui.searchtip>
   <xe.craft.qtytip>Поддержка формул (напр. 4*6) и =N (докрафтить до N всего); Enter — заказать</xe.craft.qtytip>
 
   <xe.linker.selectpowerhub>Нажмите на Хост-терминал, затем на шкаф, потребитель или суперконденсатор для привязки</xe.linker.selectpowerhub>
@@ -277,14 +277,14 @@
   <xe.msg.importedpartial>Перенесено в ME-приводы: %1 (диски полны; остальное осталось в шкафах)</xe.msg.importedpartial>
   <xe.msg.nothingtoimport>Нет подходящих предметов для переноса в ME-приводы</xe.msg.nothingtoimport>
   <xe.msg.nodrives>Нет доступного для записи ME-привода с ячейками в сети</xe.msg.nodrives>
-  <xe.hotkey.nowireless>Возьмите в инвентарь беспроводной терминал XE, чтобы открывать на V</xe.hotkey.nowireless>
+  <xe.hotkey.nowireless>Возьмите в инвентарь беспроводной терминал XE, чтобы открывать на O</xe.hotkey.nowireless>
 
   <xe.ui.freezelayout.tip>Фиксирует позиции иконок при изъятии/сдаче (удерживайте Ctrl для временной фиксации)</xe.ui.freezelayout.tip>
   <xe.craft.deconstructnote>Авторазбор: отправляет выбранные предметы в деконструкторы на сырьё</xe.craft.deconstructnote>
   <xe.craft.autorulenote>Автоправила: поддерживает целевой запас или разбирает излишки</xe.craft.autorulenote>
 
   <entityname.xe_armory_cell>Оружейная ячейка XE</entityname.xe_armory_cell>
-  <entitydescription.xe_armory_cell>Плотная ячейка для скафандров, заряженного оружия, генов, ID-карт и ящиков (до ‖color:gui.yellow‖512 типов‖color:end‖ при минимальном расходе байт). Массовое сырьё храните в обычных ячейках.</entitydescription.xe_armory_cell>
+  <entitydescription.xe_armory_cell>Ячейка для скафандров, скутеров, заряженного оружия, генов, ID-карт и ящиков (‖color:gui.yellow‖256 типов · ёмкость 256‖color:end‖, 1 ед. за предмет и вложение, ~128 предметов с оснащением). Сырьё храните в обычных ячейках.</entitydescription.xe_armory_cell>
   <xe.ui.dropstorewhole>Слева: сдать целиком (с содержимым)</xe.ui.dropstorewhole>
   <xe.ui.dropunpack>Справа: распаковать содержимое в сеть</xe.ui.dropunpack>
   <xe.msg.unpacked>Распаковано предметов из контейнера в сеть: %1</xe.msg.unpacked>
@@ -551,7 +551,7 @@
   <xe.display.canvas.hint>Тяните виджет для переноса · Правый нижний угол — размер · Вниз — в буфер</xe.display.canvas.hint>
 
   <xe.ui.freezelayout.label>Фикс. порядок</xe.ui.freezelayout.label>
-  <xe.ui.help.storage>Горячие клавиши терминала:\nЛКМ: Взять 1 (или открыть Крафт при 0)\nShift+ЛКМ: Взять стак\nAlt+ЛКМ: Перейти к крафту\nAlt+ПКМ: Найти контейнер\nShift+ПКМ / P: Закрепить / Открепить\nShift+Колесо: Взять x1 · Перетащить сюда: Сдать</xe.ui.help.storage>
+  <xe.ui.help.storage>Горячие клавиши терминала:\nЛКМ: Взять 1 (или открыть Крафт при 0)\nShift+ЛКМ: Взять стак (или удалить предмет мода)\nAlt+ЛКМ: К крафту · F: Найти контейнер\nНаведение + P: Закрепить · L: Блок ИИ · K: Белый список · Del: Удалить\nShift+Колесо: Взять x1 · Перетащить сюда: Сдать</xe.ui.help.storage>
   <xe.bus.autocraftmissing.label>Автокрафт нехватки</xe.bus.autocraftmissing.label>
   <xe.power.legend.charge>Заряд</xe.power.legend.charge>
   <xe.power.legend.gen>Всего</xe.power.legend.gen>
@@ -813,8 +813,8 @@
   <xe.bus.invertkeep>Инверс.</xe.bus.invertkeep>
   <xe.bus.invertkeep.tip>Инвертировать список: указанные предметы можно забирать/сортировать, остальные остаются в шкафу.</xe.bus.invertkeep.tip>
   <xe.ui.whitelist.btn>Список</xe.ui.whitelist.btn>
-  <xe.ui.whitelist.tip>Показать только белый список этого терминала. Ctrl+Shift+ПКМ (или W) для добавления/удаления.</xe.ui.whitelist.tip>
-  <xe.ui.defaultpreset.tip>Переключить вид по умолчанию при открытии этого терминала (сохраняется отдельно).</xe.ui.defaultpreset.tip>
+  <xe.ui.whitelist.tip>Показать только белый список этого терминала. Наведите и нажмите K для добавления/удаления.</xe.ui.whitelist.tip>
+  <xe.ui.defaultpreset.tip>Нажмите, чтобы выбрать вид по умолчанию при открытии терминала (сохраняется отдельно).</xe.ui.defaultpreset.tip>
   <xe.ui.defaultpreset.auto>Откр.: Авто</xe.ui.defaultpreset.auto>
   <xe.ui.defaultpreset.all>Откр.: Всё</xe.ui.defaultpreset.all>
   <xe.ui.defaultpreset.whitelist>Откр.: Сп.</xe.ui.defaultpreset.whitelist>
@@ -827,11 +827,11 @@
   <xe.bus.autoreclaim.tip>Автоматически забирать излишки предметов из квоты обратно в сеть</xe.bus.autoreclaim.tip>
   <xe.bus.reclaimunlisted.short>Чистка</xe.bus.reclaimunlisted.short>
   <xe.bus.reclaimunlisted.tip>Также забирать предметы вне списка квоты (выкл. по умолчанию)</xe.bus.reclaimunlisted.tip>
-  <xe.bus.quota.drophint>Сюда → Квота (ЛКМ+1 / ПКМ-1)</xe.bus.quota.drophint>
-  <xe.bus.keep.drophint>Сюда → Оставлять (ЛКМ+1 / ПКМ-1)</xe.bus.keep.drophint>
+  <xe.bus.quota.drophint>Перетащите предмет для квоты</xe.bus.quota.drophint>
+  <xe.bus.keep.drophint>Перетащите предмет для удержания</xe.bus.keep.drophint>
   <xe.bus.rebalance>Баланс сейчас</xe.bus.rebalance>
   <xe.bus.rebalance.tip>Немедленно вернуть излишки и пополнить нехватку</xe.bus.rebalance.tip>
-  <xe.bus.ghostexact.hint>Перетащите → точное совпадение (ЛКМ: +/-, ПКМ: тег)</xe.bus.ghostexact.hint>
+  <xe.bus.ghostexact.hint>Перетащите предмет для фильтра</xe.bus.ghostexact.hint>
   <xe.ui.rawexpr.toggle.tip>Показать/скрыть текстовые выражения правил</xe.ui.rawexpr.toggle.tip>
   <xe.ui.chip.remove>Удалить</xe.ui.chip.remove>
   <xe.ui.state.allow>Разреш.</xe.ui.state.allow>
@@ -840,9 +840,9 @@
   <xe.ui.cat.cycle.tip>Клик: Нет -&gt; Разрешить -&gt; Запретить -&gt; Нет</xe.ui.cat.cycle.tip>
   <xe.ui.match.exact>Точный предмет</xe.ui.match.exact>
   <xe.ui.match.tag>Тег / Категория</xe.ui.match.tag>
-  <xe.ui.chip.exact.tip>ЛКМ: +/- | ПКМ: В тег | Shift+клик: Удалить</xe.ui.chip.exact.tip>
-  <xe.ui.chip.tag.tip>ЛКМ: +/- | ПКМ / Shift+клик: Удалить</xe.ui.chip.tag.tip>
-  <xe.ui.countchip.tip>ЛКМ: +1 | ПКМ: -1 | Колесо: ±1 | Shift+клик: Удалить</xe.ui.countchip.tip>
+  <xe.ui.chip.exact.tip>ЛКМ: +/- | Ctrl+клик: В тег | Shift+клик: Удалить</xe.ui.chip.exact.tip>
+  <xe.ui.chip.tag.tip>ЛКМ: +/- | Shift+клик: Удалить</xe.ui.chip.tag.tip>
+  <xe.ui.countchip.tip>ЛКМ: +1 | Ctrl+клик: -1 | Колесо: ±1 | Shift+клик: Удалить</xe.ui.countchip.tip>
   <xe.ui.cabxe.tip>Быстрые правила XE: %1
 Нажмите для настройки: Только хранение / Квота запаса</xe.ui.cabxe.tip>
   <xe.ui.cabxe.mode.keep.tip>Оставлять указанные предметы при сортировке</xe.ui.cabxe.mode.keep.tip>
@@ -850,7 +850,7 @@
   <xe.ui.cabxe.mode.quota.tip>Поддержание целевой квоты: автопополнение недостачи и возврат излишка</xe.ui.cabxe.mode.quota.tip>
   <xe.ui.cabxe.drophint>Перетащите предмет сюда, чтобы добавить правило</xe.ui.cabxe.drophint>
   <xe.msg.purgedmissing>Удалено %1 предм. от отсутствующих модов</xe.msg.purgedmissing>
-  <xe.ui.missingmod.tip>Предмет из удалённого мода (Shift+ПКМ — удалить)</xe.ui.missingmod.tip>
+  <xe.ui.missingmod.tip>Предмет из удалённого мода (Shift+клик / Delete — удалить)</xe.ui.missingmod.tip>
   <xe.ui.cabxe.mode.keep>Только хранить</xe.ui.cabxe.mode.keep>
   <xe.bus.cellsonly.short>Только ячейки</xe.bus.cellsonly.short>
   <xe.bus.cellsonly.tip>Пополнять только из виртуальных ячеек памяти, не затрагивая другие физические шкафы</xe.bus.cellsonly.tip>
@@ -858,4 +858,15 @@
   <xe.store.delivertoxe.tip>Поместить купленные припасы напрямую в онлайн-сеть XE субмарины (излишек попадёт в инвентарь)</xe.store.delivertoxe.tip>
   <xe.store.delivertoxe.done>Доставлено в терминал XE: %1 шт.</xe.store.delivertoxe.done>
   <xe.store.delivertoxe.partial>В терминал XE помещено: %1 шт.; в инвентарь из-за нехватки места: %2 шт.</xe.store.delivertoxe.partial>
+  <xe.bus.filterstrip.label>Фильтры</xe.bus.filterstrip.label>
+  <xe.net.quickadd.filter>+Флт</xe.net.quickadd.filter>
+  <xe.net.quickadd.filter.tip>Добавить этот предмет в правила фильтра</xe.net.quickadd.filter.tip>
+  <xe.net.quickadd.keep>+Ост</xe.net.quickadd.keep>
+  <xe.net.quickadd.keep.tip>Добавить этот предмет в список удержания (+1)</xe.net.quickadd.keep.tip>
+  <xe.net.quickadd.quota>+Квт</xe.net.quickadd.quota>
+  <xe.net.quickadd.quota.tip>Добавить этот предмет в квоту запаса (+1)</xe.net.quickadd.quota.tip>
+  <xe.ui.defaultpreset.title>Вид при открытии</xe.ui.defaultpreset.title>
+  <xe.ui.defaultpreset.opt.auto>Запомнить</xe.ui.defaultpreset.opt.auto>
+  <xe.ui.freezelayout.state.locked>Порядок: закреплён</xe.ui.freezelayout.state.locked>
+  <xe.ui.freezelayout.state.unlocked>Порядок: свободный</xe.ui.freezelayout.state.unlocked>
 </infotexts>
