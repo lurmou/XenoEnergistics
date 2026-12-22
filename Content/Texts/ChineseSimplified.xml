@@ -91,7 +91,7 @@
   <xe.ui.view.grid>网格</xe.ui.view.grid>
   <xe.ui.view.list>列表</xe.ui.view.list>
   <xe.ui.dropdeposit>松开存入物流网络 (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>左键: 取1/制造  Shift+左键: 取1组  Alt+左键: 制造  F: 定位  P: 置顶  L: AI锁定  K: 白名单  Shift+滚轮: 逐个取</xe.ui.gridhint>
+  <xe.ui.gridhint>左键: 取1/制造  Shift+左键: 取1组  Alt+左键: 制造  F: 定位  P: 收藏置顶  L: AI锁定  Shift+滚轮: 逐个取</xe.ui.gridhint>
   <xe.ui.locate>定位</xe.ui.locate>
   <xe.ui.refresh>刷新</xe.ui.refresh>
   <xe.ui.virtualcabs>全船自动挂载储物柜</xe.ui.virtualcabs>
@@ -802,25 +802,21 @@
   <xe.wpower.msg.noneenrolled>无新增设备可接入 XE 无线供电</xe.wpower.msg.noneenrolled>
   <xe.msg.autorefillthreshold>已将自动回充阈值设为 ≤%1%</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>点击切换自动回充触发阈值（0% / 20% / 50% / 99%）。充气架与充电座直接按此阈值轮换；加工台回充配方仍受原版配方最大耐久上限限制。</xe.craft.autorefillthreshold.tip>
-  <ordername.xe_cleanup_to_me>整理至 XE 终端</ordername.xe_cleanup_to_me>
-  <orderdialog.xe_cleanup_to_me>[name]，把散落的物品收到 XE 终端里！</orderdialog.xe_cleanup_to_me>
-  <orderdialogself.xe_cleanup_to_me>正在把物品整理进 XE 终端！</orderdialogself.xe_cleanup_to_me>
-  <orderdialog.dismissed.xe_cleanup_to_me>[name]，谢谢你把东西收进 XE 终端！</orderdialog.dismissed.xe_cleanup_to_me>
   <entityname.xe_access_panel>XE 壁挂存取面板</entityname.xe_access_panel>
   <entitydescription.xe_access_panel>小巧的壁挂式纯存取分机，适合安装在气闸室、医疗室或炮塔走廊。接入 xe_data_in 数据线或位于 AP 无线覆盖内即可访问全船仓库；船内 AI 船员也会自动使用。支持按面板独立固定打开筛选与专属白名单。</entitydescription.xe_access_panel>
   <xe.bus.keeplist>保留</xe.bus.keeplist>
   <xe.bus.keeplist.tip>逗号分隔的物品 ID/标签，可带数量（如 underwaterscooter:2, plasmacutter:1, oxygentank）。默认模式下清单内物品留在柜中，不被一键入盘或整理吸走。</xe.bus.keeplist.tip>
   <xe.bus.invertkeep>翻转</xe.bus.invertkeep>
   <xe.bus.invertkeep.tip>翻转为不保留模式：清单内物品允许被吸走/整理回主网，清单外物品全部留在柜中不动。</xe.bus.invertkeep.tip>
-  <xe.ui.whitelist.btn>白名单</xe.ui.whitelist.btn>
-  <xe.ui.whitelist.tip>仅显示加入此终端专属白名单的物品。悬停物品按 K 可加入/移出。</xe.ui.whitelist.tip>
+  <xe.ui.whitelist.btn>收藏</xe.ui.whitelist.btn>
+  <xe.ui.whitelist.tip>仅显示此终端已收藏的物品。悬停物品按 P 可收藏并固定在顶部。</xe.ui.whitelist.tip>
   <xe.ui.defaultpreset.tip>点击选择每次打开此终端时自动应用的默认视图（每个终端独立保存）。</xe.ui.defaultpreset.tip>
   <xe.ui.defaultpreset.auto>打开: 记忆</xe.ui.defaultpreset.auto>
   <xe.ui.defaultpreset.all>打开: 全部</xe.ui.defaultpreset.all>
-  <xe.ui.defaultpreset.whitelist>打开: 白名单</xe.ui.defaultpreset.whitelist>
+  <xe.ui.defaultpreset.whitelist>打开: 收藏</xe.ui.defaultpreset.whitelist>
   <xe.ui.defaultpreset.cat>打开: %1</xe.ui.defaultpreset.cat>
-  <xe.msg.whitelistadded>已加入此终端白名单。</xe.msg.whitelistadded>
-  <xe.msg.whitelistremoved>已移出此终端白名单。</xe.msg.whitelistremoved>
+  <xe.msg.whitelistadded>已收藏并固定在顶部。</xe.msg.whitelistadded>
+  <xe.msg.whitelistremoved>已取消收藏。</xe.msg.whitelistremoved>
   <xe.msg.rebalanced>柜体已平衡（转移 %1 件）</xe.msg.rebalanced>
   <xe.bus.evictempty.short>0% 换充</xe.bus.evictempty.short>
   <xe.bus.autoreclaim.short>超额回收</xe.bus.autoreclaim.short>
@@ -869,4 +865,5 @@
   <xe.ui.defaultpreset.opt.auto>记忆上次</xe.ui.defaultpreset.opt.auto>
   <xe.ui.freezelayout.state.locked>锁定排序：已锁定</xe.ui.freezelayout.state.locked>
   <xe.ui.freezelayout.state.unlocked>锁定排序：未锁定</xe.ui.freezelayout.state.unlocked>
+  <xe.ui.favorite.tip>已收藏（固定在顶部）</xe.ui.favorite.tip>
 </infotexts>

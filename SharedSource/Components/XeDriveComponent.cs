@@ -56,6 +56,7 @@ namespace Barotrauma.Items.Components
         }
 
         public ItemContainer? DriveBay { get; private set; }
+        public override bool DisallowSellingItemsFromContainer => true;
 
         public XeDriveComponent(Item item, ContentXElement element)
             : base(item, element)
@@ -65,6 +66,8 @@ namespace Barotrauma.Items.Components
         public override void OnItemLoaded()
         {
             base.OnItemLoaded();
+            item.AddTag(Tags.DontSellItems);
+            item.AddTag(Tags.DontTakeItems);
             XenoEnergistics.Network.XeNodeRegistry.Register(item);
             XenoEnergistics.Power.XeEnergyPoolService.MarkDirty();
             DriveBay = item.GetComponent<ItemContainer>();

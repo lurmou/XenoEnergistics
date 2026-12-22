@@ -524,14 +524,27 @@ namespace XenoEnergistics.UI
             };
 
             SwitchTab(viewModel.ActiveTab);
+            XeCommandBus.OnTerminalPresetSynced -= HandleTerminalPresetSynced;
+            XeCommandBus.OnTerminalPresetSynced += HandleTerminalPresetSynced;
             Refresh(force: true);
         }
 
         public void Cleanup()
         {
+            XeCommandBus.OnTerminalPresetSynced -= HandleTerminalPresetSynced;
             CloseDefaultPresetPopover();
             networkManagerTab.Cleanup();
             powerCoreTab.Cleanup();
+        }
+
+        private void HandleTerminalPresetSynced(ushort syncedTerminalId, string defaultOpenFilter, string pinnedFilterIds)
+        {
+            _ = defaultOpenFilter;
+            _ = pinnedFilterIds;
+            if (syncedTerminalId != terminalId) { return; }
+            viewModel.InvalidateTerminalFavoritesCache();
+            UpdateFilterPresetButtons();
+            filterDirty = true;
         }
 
         public void ApplyGridDirectory(XeNetGridDirectorySync directory)
@@ -795,6 +808,11 @@ namespace XenoEnergistics.UI
                 filterDirty = true;
                 return true;
             };
+            searchBox.OnEnterPressed += (tb, _) =>
+            {
+                tb.Deselect();
+                return true;
+            };
 
             contentFilterDropDown = new GUIDropDown(new RectTransform(new Vector2(0.26f, 1f), searchRow.RectTransform), elementCount: 3)
             {
@@ -918,6 +936,7 @@ namespace XenoEnergistics.UI
                 TextManager.Get("xe.ui.whitelist.tip"),
                 () =>
                 {
+                    searchBox?.Deselect();
                     viewModel.WhitelistOnlyFilter = !viewModel.WhitelistOnlyFilter;
                     if (viewModel.WhitelistOnlyFilter)
                     {
@@ -1207,6 +1226,7 @@ namespace XenoEnergistics.UI
 
         private void SwitchTab(TerminalTab tab)
         {
+            searchBox?.Deselect();
             CloseDefaultPresetPopover();
             viewModel.ActiveTab = tab;
             if (storageTabButton != null) storageTabButton.Selected = tab == TerminalTab.Storage;
@@ -1359,6 +1379,7 @@ namespace XenoEnergistics.UI
 
         private bool OnCategoryClicked(GUIButton button, object userData)
         {
+            searchBox?.Deselect();
             MapEntityCategory? chosen = userData is MapEntityCategory c ? c : null;
             if (chosen.HasValue && viewModel.CategoryFilter == chosen && !viewModel.WhitelistOnlyFilter)
             {
@@ -1376,6 +1397,11 @@ namespace XenoEnergistics.UI
 
         public void Refresh(bool force = false)
         {
+            if (searchBox != null && searchBox.Selected && PlayerInput.KeyHit(Microsoft.Xna.Framework.Input.Keys.Escape))
+            {
+                searchBox.Deselect();
+            }
+
             viewModel.ClearExpiredFeedback();
 
             if (defaultPresetPopover != null && defaultPresetPopover.Visible)

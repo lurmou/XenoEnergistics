@@ -570,6 +570,7 @@ namespace XenoEnergistics.Core
             XeUiChromeHelper.FlushLayout(prompt, commitVisible: true);
         }
 
+        [HarmonyPriority(Priority.First)]
         private static void OnStoreRefreshItemsToSellFromSubPrefix(
             Store __instance,
             out List<(PurchasedItem Item, int SavedQuantity)>? __state)
@@ -629,7 +630,7 @@ namespace XenoEnergistics.Core
             if (__state != null && __state.Count > 0 &&
                 StoreGetCargoManagerMethod?.Invoke(__instance, null) is CargoManager cargoManager)
             {
-                var liveCrate = cargoManager.GetSubCrateItems(activeStore);
+                var liveCrate = cargoManager.GetSubCrateItems(activeStore, create: true);
                 RestorePrunedSellFromSubCrate(liveCrate, sellList, __state);
             }
         }
@@ -726,7 +727,9 @@ namespace XenoEnergistics.Core
                     }
                 }
 
-                p.Quantity = physToSell;
+                // Subtract only the XE-fulfilled virtual portion so remaining physical + third-party
+                // virtual counts (e.g., IO Storage) proceed through vanilla SellItems and partner postfixes.
+                p.Quantity = Math.Max(0, p.Quantity - soldVirt);
                 if (p.Quantity <= 0)
                 {
                     itemsToSell.RemoveAt(i);

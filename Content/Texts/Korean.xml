@@ -91,7 +91,7 @@
   <xe.ui.view.grid>격자</xe.ui.view.grid>
   <xe.ui.view.list>목록</xe.ui.view.list>
   <xe.ui.dropdeposit>놓아서 보관 (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>좌: x1/제작  Shift+좌: 묶음  Alt+좌: 제작  F: 위치  P: 고정  L: AI 잠금  K: 화이트리스트  Shift+휠: x1</xe.ui.gridhint>
+  <xe.ui.gridhint>좌클릭: x1/제작  Shift+좌: 묶음  Alt+좌: 제작  F: 위치  P: 즐겨찾기  L: AI잠금  Shift+휠: x1</xe.ui.gridhint>
   <xe.ui.locate>위치 확인</xe.ui.locate>
   <xe.ui.refresh>새로고침</xe.ui.refresh>
   <xe.ui.virtualcabs>자동 마운트된 함내 캐비닛</xe.ui.virtualcabs>
@@ -802,25 +802,21 @@
   <xe.wpower.msg.noneenrolled>XE 무선 전력에 새로 등록할 장치가 없습니다</xe.wpower.msg.noneenrolled>
   <xe.msg.autorefillthreshold>자동 충전 기준이 ≤%1%로 설정됨</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>클릭하여 자동 충전 기준을 전환합니다(0% / 20% / 50% / 99%). 산소/충전 거치대는 즉시 적용되며 제작기 충전 레시피는 바닐라 최대 내구도 제한을 따릅니다.</xe.craft.autorefillthreshold.tip>
-  <ordername.xe_cleanup_to_me>XE 단말기로 정리</ordername.xe_cleanup_to_me>
-  <orderdialog.xe_cleanup_to_me>[name], 흩어진 물건을 XE 단말기에 정리해줘!</orderdialog.xe_cleanup_to_me>
-  <orderdialogself.xe_cleanup_to_me>XE 단말기로 물건을 정리하는 중!</orderdialogself.xe_cleanup_to_me>
-  <orderdialog.dismissed.xe_cleanup_to_me>[name], XE 단말기에 정리해줘서 고마워!</orderdialog.dismissed.xe_cleanup_to_me>
   <entityname.xe_access_panel>XE 벽면 액세스 패널</entityname.xe_access_panel>
   <entitydescription.xe_access_panel>에어록·의무실용 소형 벽면 단말기. xe_data_in 배선 또는 AP 무선 범위 내에서 사용하며 AI 승무원도 자동으로 이용합니다. 패널별 기본 필터와 화이트리스트 지원.</entitydescription.xe_access_panel>
   <xe.bus.keeplist>유지</xe.bus.keeplist>
   <xe.bus.keeplist.tip>쉼표로 구분된 ID/태그(예: underwaterscooter:2, plasmacutter:1). 기본 모드에서 목록의 아이템을 캐비닛에 유지합니다.</xe.bus.keeplist.tip>
   <xe.bus.invertkeep>반전</xe.bus.invertkeep>
   <xe.bus.invertkeep.tip>반전 모드: 목록의 아이템만 네트워크로 가져오거나 정리하고 나머지는 캐비닛에 남깁니다.</xe.bus.invertkeep.tip>
-  <xe.ui.whitelist.btn>목록</xe.ui.whitelist.btn>
-  <xe.ui.whitelist.tip>이 단말기의 화이트리스트 항목만 표시. 호버 후 K로 추가/제거.</xe.ui.whitelist.tip>
+  <xe.ui.whitelist.btn>즐겨찾기</xe.ui.whitelist.btn>
+  <xe.ui.whitelist.tip>이 터미널의 즐겨찾기 항목만 표시합니다. 항목 위에서 P를 눌러 즐겨찾기에 추가하고 상단에 고정하세요.</xe.ui.whitelist.tip>
   <xe.ui.defaultpreset.tip>클릭하여 이 단말기를 열 때 적용할 기본 보기를 선택합니다(단말기별 저장).</xe.ui.defaultpreset.tip>
   <xe.ui.defaultpreset.auto>열기: 자동</xe.ui.defaultpreset.auto>
   <xe.ui.defaultpreset.all>열기: 전체</xe.ui.defaultpreset.all>
-  <xe.ui.defaultpreset.whitelist>열기: 목록</xe.ui.defaultpreset.whitelist>
+  <xe.ui.defaultpreset.whitelist>열기: 즐겨찾기</xe.ui.defaultpreset.whitelist>
   <xe.ui.defaultpreset.cat>열기: %1</xe.ui.defaultpreset.cat>
-  <xe.msg.whitelistadded>이 단말기 화이트리스트에 추가됨.</xe.msg.whitelistadded>
-  <xe.msg.whitelistremoved>이 단말기 화이트리스트에서 제거됨.</xe.msg.whitelistremoved>
+  <xe.msg.whitelistadded>즐겨찾기에 추가하고 상단에 고정했습니다.</xe.msg.whitelistadded>
+  <xe.msg.whitelistremoved>즐겨찾기에서 제거했습니다.</xe.msg.whitelistremoved>
   <xe.msg.rebalanced>보관함 균형 조정 완료 (%1개 이동)</xe.msg.rebalanced>
   <xe.bus.evictempty.short>0% 교체</xe.bus.evictempty.short>
   <xe.bus.autoreclaim.short>초과 회수</xe.bus.autoreclaim.short>
@@ -869,4 +865,5 @@
   <xe.ui.defaultpreset.opt.auto>이전 상태 기억</xe.ui.defaultpreset.opt.auto>
   <xe.ui.freezelayout.state.locked>정렬 고정: 잠금</xe.ui.freezelayout.state.locked>
   <xe.ui.freezelayout.state.unlocked>정렬 고정: 해제</xe.ui.freezelayout.state.unlocked>
+  <xe.ui.favorite.tip>즐겨찾기 (상단 고정)</xe.ui.favorite.tip>
 </infotexts>

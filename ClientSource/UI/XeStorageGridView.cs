@@ -42,6 +42,7 @@ namespace XenoEnergistics.UI
         private bool lastTooltipCraftable;
         private bool lastTooltipInProgress;
         private bool lastTooltipAiLocked;
+        private bool lastTooltipFavorited;
 
         // Cached custom icon-tooltip payload data (populated only for loaded gear / non-empty containers)
         private readonly List<XenoEnergistics.Storage.XePayloadSummaryEntry> tooltipPayloadEntries = new(12);
@@ -271,6 +272,11 @@ namespace XenoEnergistics.UI
                 var item = items[hoveredIndex];
                 var entry = item.Entry;
 
+                if (PlayerInput.PrimaryMouseButtonClicked() && GUI.KeyboardDispatcher.Subscriber is GUITextBox focusedBox)
+                {
+                    focusedBox.Deselect();
+                }
+
                 if (PlayerInput.IsAltDown() && PlayerInput.PrimaryMouseButtonClicked())
                 {
                     if (item.IsCraftable)
@@ -286,15 +292,19 @@ namespace XenoEnergistics.UI
                         XeCommandBus.RequestLocateItem(terminalId, entry.Key, displayName);
                     }
                 }
-                else if (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.K))
+                else if (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.P))
                 {
-                    viewModel.ToggleItemInTerminalWhitelist(terminalId, entry.Key.Identifier);
+                    viewModel.ToggleItemFavorite(terminalId, entry.Key.Identifier);
                 }
                 else if (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.L))
                 {
                     if (entry.TotalCount > 0)
                     {
                         XeCommandBus.RequestToggleAiLock(terminalId, entry.Key, Character.Controlled);
+                    }
+                    else
+                    {
+                        viewModel.SetFeedback(terminalId, XeCommandResult.Fail(XeResultCode.ItemNotFound, "xe.result.itemnotfound"));
                     }
                 }
                 else if (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.Delete))
@@ -303,10 +313,6 @@ namespace XenoEnergistics.UI
                     {
                         XeCommandBus.RequestPurgeMissingItem(terminalId, entry.Key, Character.Controlled);
                     }
-                }
-                else if (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.P))
-                {
-                    viewModel.ToggleManualPin(entry.Key.Identifier);
                 }
                 else if (PlayerInput.PrimaryMouseButtonClicked())
                 {
@@ -347,6 +353,7 @@ namespace XenoEnergistics.UI
                     lastTooltipCraftable = false;
                     lastTooltipInProgress = false;
                     lastTooltipAiLocked = false;
+                    lastTooltipFavorited = false;
                     tooltipPayloadEntries.Clear();
                     tooltipPayloadOverflow = 0;
                     tooltipUsesPayloadCard = false;
@@ -361,6 +368,7 @@ namespace XenoEnergistics.UI
             int ammoPctInt = entry.AmmoFillPct >= 0f ? (int)MathF.Round(entry.AmmoFillPct * 100f) : -1;
             string payloadSummary = entry.PayloadSummary ?? string.Empty;
             bool shiftExpanded = DebugForceShiftExpand || PlayerInput.IsShiftDown() || PlayerInput.KeyDown(InputType.ContextualCommand);
+            bool isFavorited = viewModel.IsItemFavorited(entry.Key.Identifier);
             if (hasTooltip &&
                 entry.Key == lastTooltipKey &&
                 entry.UsableCount == lastTooltipUsable &&
@@ -372,7 +380,8 @@ namespace XenoEnergistics.UI
                 shiftExpanded == lastTooltipShiftExpanded &&
                 item.IsCraftable == lastTooltipCraftable &&
                 item.IsInProgress == lastTooltipInProgress &&
-                entry.IsAiLocked == lastTooltipAiLocked)
+                entry.IsAiLocked == lastTooltipAiLocked &&
+                isFavorited == lastTooltipFavorited)
             {
                 return;
             }
@@ -388,6 +397,7 @@ namespace XenoEnergistics.UI
             lastTooltipCraftable = item.IsCraftable;
             lastTooltipInProgress = item.IsInProgress;
             lastTooltipAiLocked = entry.IsAiLocked;
+            lastTooltipFavorited = isFavorited;
 
             ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out ItemPrefab? prefab);
             string name = viewModel.GetLocalizedName(entry.Key.Identifier, prefab);
@@ -421,6 +431,13 @@ namespace XenoEnergistics.UI
                 statusParts.Add($"‖color:#ff7a5c‖{illicitLabel}‖color:end‖");
                 statusPlainParts.Add(illicitLabel);
                 tooltipStatusColor = new Color(255, 122, 92, 255);
+            }
+            if (isFavorited)
+            {
+                string favLabel = TextManager.Get("xe.ui.favorite.tip").Fallback("Favorited (Pinned to top)").Value;
+                statusParts.Add($"‖color:#ebd080‖★ {favLabel}‖color:end‖");
+                statusPlainParts.Add($"★ {favLabel}");
+                if (!parsedVariant.IsIllicit && !entry.IsAiLocked) { tooltipStatusColor = new Color(235, 208, 128, 255); }
             }
             if (entry.IsAiLocked)
             {
@@ -786,6 +803,7 @@ namespace XenoEnergistics.UI
             {
                 y += rowGap;
                 font.DrawString(spriteBatch, wrappedDesc, new Vector2(x, y), GUIStyle.TextColorNormal);
+                y += font.MeasureString(wrappedDesc).Y;
             }
         }
 
@@ -966,12 +984,14 @@ namespace XenoEnergistics.UI
 
             Color border = isHovered
                 ? new Color(169, 212, 187, 245)
-                : (item.IsInProgress
-                    ? GUIStyle.Orange * 0.9f
-                    : (item.IsPinned
-                        ? new Color(169, 212, 187, 200)
-                        : (entry.Key.Quality > 0 ? GUIStyle.GetQualityColor(entry.Key.Quality) * 0.95f : new Color(58, 76, 68, 210))));
-            float borderThickness = (isHovered || item.IsPinned) ? 2f : (entry.Key.Quality > 0 ? 1.5f : 1f);
+                : (entry.IsAiLocked
+                    ? new Color(240, 178, 66, 235)
+                    : (item.IsInProgress
+                        ? GUIStyle.Orange * 0.9f
+                        : (item.IsPinned
+                            ? new Color(235, 208, 128, 205)
+                            : (entry.Key.Quality > 0 ? GUIStyle.GetQualityColor(entry.Key.Quality) * 0.95f : new Color(58, 76, 68, 210)))));
+            float borderThickness = (isHovered || item.IsPinned || entry.IsAiLocked) ? 2f : (entry.Key.Quality > 0 ? 1.5f : 1f);
             GUI.DrawRectangle(spriteBatch, cellRect, border, isFilled: false, thickness: borderThickness);
 
             ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out ItemPrefab? prefab);
@@ -1005,7 +1025,7 @@ namespace XenoEnergistics.UI
                 qFont.DrawString(spriteBatch, "?", qPos, new Color(255, 150, 90, 240));
             }
 
-            bool manuallyPinned = viewModel.IsManuallyPinned(entry.Key.Identifier);
+            bool isFavorited = viewModel.IsItemFavorited(entry.Key.Identifier);
             if (item.IsCraftable && entry.TotalCount > 0)
             {
                 Color plusColor = item.IsInProgress ? GUIStyle.Orange : GUIStyle.Blue;
@@ -1017,14 +1037,14 @@ namespace XenoEnergistics.UI
             }
 
             float bottomIconY = entry.HasAmmoTelemetry ? cellRect.Bottom - 13f : cellRect.Bottom - 11f;
-            if (manuallyPinned)
+            if (isFavorited)
             {
                 DrawPinStar(spriteBatch, new Vector2(cellRect.X + 9f, bottomIconY), 11f);
             }
             if (entry.IsAiLocked)
             {
-                float lockX = manuallyPinned ? cellRect.X + 23f : cellRect.X + 10f;
-                DrawAiLockBadge(spriteBatch, new Vector2(lockX, bottomIconY), 12f);
+                float lockX = isFavorited ? cellRect.X + 24f : cellRect.X + 10f;
+                DrawAiLockBadge(spriteBatch, new Vector2(lockX, bottomIconY), 14f);
             }
 
             string countStr = entry.TotalCount > 0
@@ -1094,9 +1114,13 @@ namespace XenoEnergistics.UI
                     ? new Color(42, 34, 18, 230)
                     : (alternate ? new Color(20, 29, 25, 225) : new Color(15, 22, 19, 225)));
             GUI.DrawRectangle(spriteBatch, rowRect, bg, isFilled: true);
-            if (isHovered || item.IsPinned)
+            if (isHovered || item.IsPinned || entry.IsAiLocked)
             {
-                Color border = isHovered ? new Color(169, 212, 187, 245) : (item.IsInProgress ? GUIStyle.Orange : new Color(169, 212, 187, 175));
+                Color border = isHovered
+                    ? new Color(169, 212, 187, 245)
+                    : (entry.IsAiLocked
+                        ? new Color(240, 178, 66, 235)
+                        : (item.IsInProgress ? GUIStyle.Orange : new Color(235, 208, 128, 195)));
                 GUI.DrawRectangle(spriteBatch, rowRect, border, isFilled: false, thickness: 1.5f);
             }
 
@@ -1138,17 +1162,17 @@ namespace XenoEnergistics.UI
             }
             GUIStyle.SmallFont.DrawString(spriteBatch, displayName, new Vector2(nameX, textY), GUIStyle.TextColorNormal);
 
-            bool rowPinned = viewModel.IsManuallyPinned(entry.Key.Identifier);
+            bool rowFav = viewModel.IsItemFavorited(entry.Key.Identifier);
             float rightIconX = rowRect.Right - 11f;
-            if (rowPinned)
+            if (rowFav)
             {
                 DrawPinStar(spriteBatch, new Vector2(rightIconX, rowRect.Center.Y), 10f);
                 rightIconX -= 14f;
             }
             if (entry.IsAiLocked)
             {
-                DrawAiLockBadge(spriteBatch, new Vector2(rightIconX, rowRect.Center.Y), 11f);
-                rightIconX -= 14f;
+                DrawAiLockBadge(spriteBatch, new Vector2(rightIconX, rowRect.Center.Y), 13f);
+                rightIconX -= 16f;
             }
 
             float rightEdge = Math.Min(rowRect.Right - 22f, rightIconX - 4f);

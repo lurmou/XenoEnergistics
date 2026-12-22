@@ -70,9 +70,11 @@ namespace XenoEnergistics.UI
         private readonly Dictionary<Identifier, string> cachedDisplayNames = new Dictionary<Identifier, string>();
         private readonly HashSet<Identifier> activeCraftingTargets = new HashSet<Identifier>();
         private readonly HashSet<Identifier> recentPinnedTargets = new HashSet<Identifier>();
-        private readonly HashSet<Identifier> manuallyPinnedItems = new HashSet<Identifier>();
         private readonly HashSet<Identifier> supportedFabricatorIds = new HashSet<Identifier>();
         private readonly HashSet<Identifier> craftableTargets = new HashSet<Identifier>();
+        private ushort _cachedFavoriteTerminalId;
+        private string _cachedFavoriteRaw = string.Empty;
+        private HashSet<Identifier> _cachedFavoriteIds = new HashSet<Identifier>();
 
         public ushort ActiveTerminalId { get; private set; }
         public XeNetGridHeader Header { get; private set; }
@@ -108,6 +110,7 @@ namespace XenoEnergistics.UI
                 craftableTargets.Clear();
                 ActiveJobCount = 0;
                 Header = default;
+                InvalidateTerminalFavoritesCache();
                 FeedbackText = string.Empty;
                 FeedbackExpiresAt = 0;
                 ApplyTerminalOpenPreset(terminalId);
@@ -155,6 +158,13 @@ namespace XenoEnergistics.UI
             }
         }
 
+        public void InvalidateTerminalFavoritesCache()
+        {
+            _cachedFavoriteTerminalId = 0;
+            _cachedFavoriteRaw = string.Empty;
+            _cachedFavoriteIds.Clear();
+        }
+
         public HashSet<Identifier> GetActiveTerminalPinnedIds()
         {
             if (ActiveTerminalId != 0 &&
@@ -162,12 +172,24 @@ namespace XenoEnergistics.UI
                 !item.Removed &&
                 item.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>() is { } term)
             {
-                return Barotrauma.Items.Components.XeTerminalComponent.ParsePinnedFilterIds(term.PinnedFilterIds);
+                string raw = term.PinnedFilterIds ?? string.Empty;
+                if (_cachedFavoriteTerminalId != ActiveTerminalId ||
+                    !string.Equals(_cachedFavoriteRaw, raw, StringComparison.Ordinal))
+                {
+                    _cachedFavoriteTerminalId = ActiveTerminalId;
+                    _cachedFavoriteRaw = raw;
+                    _cachedFavoriteIds = Barotrauma.Items.Components.XeTerminalComponent.ParsePinnedFilterIds(raw);
+                }
+                return _cachedFavoriteIds;
             }
-            return new HashSet<Identifier>();
+            if (_cachedFavoriteIds.Count > 0 || _cachedFavoriteTerminalId != 0)
+            {
+                InvalidateTerminalFavoritesCache();
+            }
+            return _cachedFavoriteIds;
         }
 
-        public bool ToggleItemInTerminalWhitelist(ushort terminalId, Identifier itemId)
+        public bool ToggleItemFavorite(ushort terminalId, Identifier itemId)
         {
             if (terminalId == 0 || itemId.IsEmpty) { return false; }
             if (Entity.FindEntityByID(terminalId) is not Item item ||
@@ -178,6 +200,7 @@ namespace XenoEnergistics.UI
             }
             string updated = Barotrauma.Items.Components.XeTerminalComponent.TogglePinnedFilterId(term.PinnedFilterIds, itemId, out bool added);
             term.PinnedFilterIds = updated;
+            InvalidateTerminalFavoritesCache();
             XeCommandBus.RequestUpdateTerminalPreset(terminalId, term.DefaultOpenFilter, updated);
             string msgKey = added ? "xe.msg.whitelistadded" : "xe.msg.whitelistremoved";
             SetFeedback(terminalId, XeCommandResult.Ok(1, msgKey));
@@ -195,6 +218,7 @@ namespace XenoEnergistics.UI
                 recentPinnedTargets.Clear();
                 supportedFabricatorIds.Clear();
                 craftableTargets.Clear();
+                InvalidateTerminalFavoritesCache();
                 ActiveJobCount = 0;
                 Header = default;
                 Version++;
@@ -211,21 +235,10 @@ namespace XenoEnergistics.UI
             }
         }
 
-        public bool IsManuallyPinned(Identifier targetId)
-        {
-            return !targetId.IsEmpty && manuallyPinnedItems.Contains(targetId);
-        }
-
-        public bool ToggleManualPin(Identifier targetId)
+        public bool IsItemFavorited(Identifier targetId)
         {
             if (targetId.IsEmpty) { return false; }
-            bool added = manuallyPinnedItems.Add(targetId);
-            if (!added)
-            {
-                manuallyPinnedItems.Remove(targetId);
-            }
-            Version++;
-            return added;
+            return GetActiveTerminalPinnedIds().Contains(targetId);
         }
 
         public void ApplyAutomationHud(XeNetAutomationStateSync state)
@@ -651,6 +664,7 @@ namespace XenoEnergistics.UI
         {
             if (freezeLayout && destination.Count > 0)
             {
+                var favoriteIds = GetActiveTerminalPinnedIds();
                 var seenKeys = new HashSet<XeItemKey>(destination.Count);
                 for (int i = 0; i < destination.Count; i++)
                 {
@@ -662,7 +676,7 @@ namespace XenoEnergistics.UI
                         : new XeAggregatedEntry(key, 0, 0, cur.Entry.MaxStackSize);
                     bool craftable = craftableTargets.Contains(key.Identifier);
                     bool inProgress = activeCraftingTargets.Contains(key.Identifier);
-                    bool pinned = inProgress || recentPinnedTargets.Contains(key.Identifier) || manuallyPinnedItems.Contains(key.Identifier);
+                    bool pinned = inProgress || recentPinnedTargets.Contains(key.Identifier) || favoriteIds.Contains(key.Identifier);
                     destination[i] = new XeTerminalGridItem(updatedEntry, craftable, pinned, inProgress);
                 }
 
@@ -687,12 +701,13 @@ namespace XenoEnergistics.UI
         {
             string query = SearchQuery?.Trim() ?? string.Empty;
             var representedIds = new HashSet<Identifier>();
+            var favoriteIds = GetActiveTerminalPinnedIds();
             var pinnedIds = new HashSet<Identifier>(activeCraftingTargets);
             foreach (var r in recentPinnedTargets)
             {
                 pinnedIds.Add(r);
             }
-            foreach (var m in manuallyPinnedItems)
+            foreach (var m in favoriteIds)
             {
                 pinnedIds.Add(m);
             }
@@ -705,28 +720,39 @@ namespace XenoEnergistics.UI
                 }
 
                 bool inProgress = activeCraftingTargets.Contains(entry.Key.Identifier);
-                bool isManual = manuallyPinnedItems.Contains(entry.Key.Identifier);
+                bool isFav = favoriteIds.Contains(entry.Key.Identifier);
                 bool isAutoPinned = inProgress || recentPinnedTargets.Contains(entry.Key.Identifier);
-                bool isPinned = isAutoPinned || isManual;
+                bool isPinned = isAutoPinned || isFav;
                 bool isCraftable = craftableTargets.Contains(entry.Key.Identifier);
                 representedIds.Add(entry.Key.Identifier);
 
                 if (!isAutoPinned)
                 {
-                    if (isManual)
+                    if (isFav)
                     {
-                        if (query.Length > 0)
+                        if (CategoryFilter.HasValue || query.Length > 0)
                         {
-                            ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out ItemPrefab? pinPrefab);
-                            string pinName = GetLocalizedName(entry.Key.Identifier, pinPrefab);
-                            if (!XeSearchMatcher.Matches(query, pinName, entry.Key.Identifier.Value, pinPrefab?.Description?.Value, pinPrefab?.Tags))
+                            ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out ItemPrefab? favPrefab);
+                            if (CategoryFilter.HasValue && (favPrefab == null || !favPrefab.Category.HasFlag(CategoryFilter.Value)))
                             {
                                 continue;
+                            }
+                            if (query.Length > 0)
+                            {
+                                string favName = GetLocalizedName(entry.Key.Identifier, favPrefab);
+                                if (!XeSearchMatcher.Matches(query, favName, entry.Key.Identifier.Value, favPrefab?.Description?.Value, favPrefab?.Tags))
+                                {
+                                    continue;
+                                }
                             }
                         }
                     }
                     else
                     {
+                        if (WhitelistOnlyFilter)
+                        {
+                            continue;
+                        }
                         if (ContentFilter == TerminalContentFilter.CraftableOnly && !isCraftable)
                         {
                             continue;
@@ -741,15 +767,6 @@ namespace XenoEnergistics.UI
                         }
 
                         ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out ItemPrefab? prefab);
-
-                        if (WhitelistOnlyFilter)
-                        {
-                            var wl = GetActiveTerminalPinnedIds();
-                            if (!wl.Contains(entry.Key.Identifier))
-                            {
-                                continue;
-                            }
-                        }
 
                         if (CategoryFilter.HasValue && (prefab == null || !prefab.Category.HasFlag(CategoryFilter.Value)))
                         {
@@ -770,7 +787,7 @@ namespace XenoEnergistics.UI
                 destination.Add(new XeTerminalGridItem(entry, isCraftable, isPinned, inProgress));
             }
 
-            // Include pinned active/recent/manual targets even if current stored count is 0
+            // Include pinned active/recent/favorited targets even if current stored count is 0
             foreach (var pinnedId in pinnedIds)
             {
                 if (pinnedId.IsEmpty || representedIds.Contains(pinnedId))
@@ -778,12 +795,20 @@ namespace XenoEnergistics.UI
                     continue;
                 }
                 ItemPrefab.Prefabs.TryGet(pinnedId, out ItemPrefab? prefab);
-                if (query.Length > 0 && !activeCraftingTargets.Contains(pinnedId) && !recentPinnedTargets.Contains(pinnedId))
+                bool isAuto = activeCraftingTargets.Contains(pinnedId) || recentPinnedTargets.Contains(pinnedId);
+                if (!isAuto)
                 {
-                    string displayName = GetLocalizedName(pinnedId, prefab);
-                    if (!XeSearchMatcher.Matches(query, displayName, pinnedId.Value, prefab?.Description?.Value, prefab?.Tags))
+                    if (CategoryFilter.HasValue && (prefab == null || !prefab.Category.HasFlag(CategoryFilter.Value)))
                     {
                         continue;
+                    }
+                    if (query.Length > 0)
+                    {
+                        string displayName = GetLocalizedName(pinnedId, prefab);
+                        if (!XeSearchMatcher.Matches(query, displayName, pinnedId.Value, prefab?.Description?.Value, prefab?.Tags))
+                        {
+                            continue;
+                        }
                     }
                 }
                 int maxStack = prefab?.MaxStackSize ?? 1;
@@ -811,13 +836,9 @@ namespace XenoEnergistics.UI
                     {
                         continue;
                     }
-                    if (WhitelistOnlyFilter)
+                    if (WhitelistOnlyFilter && !favoriteIds.Contains(craftId))
                     {
-                        var wl = GetActiveTerminalPinnedIds();
-                        if (!wl.Contains(craftId))
-                        {
-                            continue;
-                        }
+                        continue;
                     }
                     if (query.Length > 0)
                     {
@@ -835,8 +856,8 @@ namespace XenoEnergistics.UI
 
             destination.Sort((a, b) =>
             {
-                int manCmp = manuallyPinnedItems.Contains(b.Entry.Key.Identifier).CompareTo(manuallyPinnedItems.Contains(a.Entry.Key.Identifier));
-                if (manCmp != 0) { return manCmp; }
+                int favCmp = favoriteIds.Contains(b.Entry.Key.Identifier).CompareTo(favoriteIds.Contains(a.Entry.Key.Identifier));
+                if (favCmp != 0) { return favCmp; }
 
                 int pinCmp = b.IsPinned.CompareTo(a.IsPinned);
                 if (pinCmp != 0) { return pinCmp; }
@@ -946,6 +967,7 @@ namespace XenoEnergistics.UI
             recentPinnedTargets.Clear();
             supportedFabricatorIds.Clear();
             craftableTargets.Clear();
+            InvalidateTerminalFavoritesCache();
             ActiveJobCount = 0;
             SearchQuery = string.Empty;
             CategoryFilter = null;

@@ -3,7 +3,7 @@
 <Items>
 
   <!-- XE All-in-One Logistics Host Terminal (Controller + Terminal UI + 6-Bay Drive + Module/UPS Slots) -->
-  <Item name="" identifier="xe_terminal" tags="smallitem,xe_controller,xe_terminal,xe_drive,xe_node" category="Electrical,Machine" description="" scale="0.5" damagedbyexplosions="true" explosiondamagemultiplier="0.2" linkable="true" impactsoundtag="impact_metal_light" isshootable="true" GrabWhenSelected="true">
+  <Item name="" identifier="xe_terminal" tags="smallitem,xe_controller,xe_terminal,xe_drive,xe_node,dontsellitems,donttakeitems" category="Electrical,Machine" description="" scale="0.5" damagedbyexplosions="true" explosiondamagemultiplier="0.2" linkable="true" impactsoundtag="impact_metal_light" isshootable="true" GrabWhenSelected="true">
     <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="616,299,64,64" origin="0.5,0.5" />
     <Sprite texture="%ModDir%/Content/Items/XeSprites.png" depth="0.8" sourcerect="666,4,144,128" origin="0.5,0.38" canflipx="false" />
     <BrokenSprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="370,4,144,128" depth="0.8" maxcondition="80" fadein="true" />
@@ -123,7 +123,7 @@
 
   <!-- XE ME Drive (10-bay rack accepting xe_storage_cell) -->
 
-  <Item name="" identifier="xe_drive" tags="smallitem,xe_drive,xe_node" category="Electrical,Machine" description="" scale="0.5" damagedbyexplosions="true" explosiondamagemultiplier="0.2" isshootable="true" GrabWhenSelected="true">
+  <Item name="" identifier="xe_drive" tags="smallitem,xe_drive,xe_node,dontsellitems,donttakeitems" category="Electrical,Machine" description="" scale="0.5" damagedbyexplosions="true" explosiondamagemultiplier="0.2" isshootable="true" GrabWhenSelected="true">
 
     <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="4,299,64,64" origin="0.5,0.5" />
 
@@ -518,7 +518,7 @@
 
   <!-- XE Compact Auto-Assembler (non-manual network-only crafter, 0 XP, Q0 quality, 150W active) -->
 
-  <Item name="" identifier="xe_auto_assembler" tags="smallitem,xe_auto_assembler,xe_node" category="Electrical,Machine" description="" scale="0.4" damagedbyexplosions="true" explosiondamagemultiplier="0.2" isshootable="true" GrabWhenSelected="true">
+  <Item name="" identifier="xe_auto_assembler" tags="smallitem,xe_auto_assembler,xe_node,dontsellitems,donttakeitems" category="Electrical,Machine" description="" scale="0.4" damagedbyexplosions="true" explosiondamagemultiplier="0.2" isshootable="true" GrabWhenSelected="true">
 
     <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="453,167,64,64" origin="0.5,0.5" />
 
@@ -612,7 +612,7 @@
 
   <!-- XE Compact Medical Auto-Assembler (non-manual network-only medical fabricator, 0 XP, Q0 quality, 150W active) -->
 
-  <Item name="" identifier="xe_auto_medical_assembler" tags="smallitem,xe_auto_assembler,xe_auto_medical_assembler,xe_node" category="Electrical,Machine,Medical" description="" scale="0.4" damagedbyexplosions="true" explosiondamagemultiplier="0.2" isshootable="true" GrabWhenSelected="true">
+  <Item name="" identifier="xe_auto_medical_assembler" tags="smallitem,xe_auto_assembler,xe_auto_medical_assembler,xe_node,dontsellitems,donttakeitems" category="Electrical,Machine,Medical" description="" scale="0.4" damagedbyexplosions="true" explosiondamagemultiplier="0.2" isshootable="true" GrabWhenSelected="true">
 
     <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="352,516,64,64" origin="0.5,0.5" />
 
@@ -710,7 +710,7 @@
 
   <!-- XE Compact Auto-Deconstructor (non-manual network-only deconstructor, 0 XP, 150W active) -->
 
-  <Item name="" identifier="xe_auto_deconstructor" tags="smallitem,xe_auto_assembler,xe_auto_deconstructor,xe_node" category="Electrical,Machine" description="" scale="0.4" damagedbyexplosions="true" explosiondamagemultiplier="0.2" isshootable="true" GrabWhenSelected="true">
+  <Item name="" identifier="xe_auto_deconstructor" tags="smallitem,xe_auto_assembler,xe_auto_deconstructor,xe_node,dontsellitems,donttakeitems" category="Electrical,Machine" description="" scale="0.4" damagedbyexplosions="true" explosiondamagemultiplier="0.2" isshootable="true" GrabWhenSelected="true">
 
     <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="776,516,64,64" origin="0.5,0.5" />
 

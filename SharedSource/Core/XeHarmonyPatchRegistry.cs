@@ -47,6 +47,7 @@ namespace XenoEnergistics.Core
             new("XeHarmonyPatches", "OnWireRemovedByConnPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.Items.Components.Wire", "RemoveConnection", 1, XeHarmonyPatchScope.Shared),
             new("XeHarmonyPatches", "OnItemRemovedPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.Item", "Remove", 0, XeHarmonyPatchScope.Shared),
             new("XeHarmonyPatches", "OnAiGetItemHandlePotentialItemsPrefix", XeHarmonyPatchKind.Prefix, "Barotrauma.AIObjectiveGetItem", "HandlePotentialItems", 1, XeHarmonyPatchScope.Shared),
+            new("XeHarmonyPatches", "OnCleanupItemActPrefix", XeHarmonyPatchKind.Prefix, "Barotrauma.AIObjectiveCleanupItem", "Act", 1, XeHarmonyPatchScope.Shared),
             new("XeHarmonyPatches", "OnPoweredUpdatePowerPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.Items.Components.Powered", "UpdatePower", 1, XeHarmonyPatchScope.Shared),
             new("XeHarmonyPatches", "OnValidPowerConnectionPrefix", XeHarmonyPatchKind.Prefix, "Barotrauma.Items.Components.Powered", "ValidPowerConnection", 2, XeHarmonyPatchScope.Shared),
             new("XeHarmonyPatches", "OnPoweredUpdateGridsPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.Items.Components.Powered", "UpdateGrids", 1, XeHarmonyPatchScope.Shared),

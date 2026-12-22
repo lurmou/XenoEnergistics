@@ -30,8 +30,18 @@ namespace Barotrauma.Items.Components
         [Serialize(false, IsPropertySaveable.No, description: "If true, this cell acts as an Armory Cell optimized for stateful equipment and containers.")]
         public bool IsArmoryCell { get; set; }
 
+        private string _serializedPayload = string.Empty;
+
         [Serialize("", IsPropertySaveable.Yes, description: "Compact persisted digital cell payload.")]
-        public string SerializedPayload { get; set; } = string.Empty;
+        public string SerializedPayload
+        {
+            get => _serializedPayload;
+            set
+            {
+                _serializedPayload = value ?? string.Empty;
+                UpdateSellProtection();
+            }
+        }
 
         public XeVirtualCellStore Store => _store;
         public int UsedBytes => _store.UsedBytes;
@@ -44,41 +54,62 @@ namespace Barotrauma.Items.Components
             : base(item, element)
         {
             _store.Configure(MaxBytes, MaxTypes, BytesPerType, IsArmoryCell);
-            if (!string.IsNullOrEmpty(SerializedPayload))
+            if (!string.IsNullOrEmpty(_serializedPayload))
             {
-                _store.Deserialize(SerializedPayload);
+                _store.Deserialize(_serializedPayload);
+            }
+            UpdateSellProtection();
+        }
+
+        public static bool ShouldDisallowCellSelling(bool storeIsEmpty, bool isPayloadDirty, string? serializedPayload)
+        {
+            return isPayloadDirty
+                ? !storeIsEmpty
+                : (!storeIsEmpty || !string.IsNullOrEmpty(serializedPayload));
+        }
+
+        public void UpdateSellProtection()
+        {
+            if (item != null)
+            {
+                item.DisallowSelling = ShouldDisallowCellSelling(_store.IsEmpty, IsPayloadDirty, _serializedPayload);
             }
         }
 
         public void MarkPayloadDirty()
         {
             IsPayloadDirty = true;
+            UpdateSellProtection();
         }
 
         public void SyncPayloadFromStore(bool force = false)
         {
             if (!force && !IsPayloadDirty)
             {
+                UpdateSellProtection();
                 return;
             }
-            SerializedPayload = _store.Serialize();
+            _serializedPayload = _store.Serialize();
             IsPayloadDirty = false;
+            UpdateSellProtection();
         }
 
         public override void OnItemLoaded()
         {
             base.OnItemLoaded();
             _store.Configure(MaxBytes, MaxTypes, BytesPerType, IsArmoryCell);
-            _store.Deserialize(SerializedPayload);
+            _store.Deserialize(_serializedPayload);
             IsPayloadDirty = false;
+            UpdateSellProtection();
         }
 
         public override void Load(ContentXElement componentElement, bool usePrefabValues, IdRemap idRemap, bool isItemSwap)
         {
             base.Load(componentElement, usePrefabValues, idRemap, isItemSwap);
             _store.Configure(MaxBytes, MaxTypes, BytesPerType, IsArmoryCell);
-            _store.Deserialize(SerializedPayload);
+            _store.Deserialize(_serializedPayload);
             IsPayloadDirty = false;
+            UpdateSellProtection();
         }
 
         public override XElement Save(XElement parentElement)
@@ -90,10 +121,11 @@ namespace Barotrauma.Items.Components
 #if CLIENT
         public override void AddTooltipInfo(ref LocalizedString name, ref LocalizedString description)
         {
-            if (_store.IsEmpty && !string.IsNullOrEmpty(SerializedPayload))
+            if (_store.IsEmpty && !string.IsNullOrEmpty(_serializedPayload))
             {
                 _store.Configure(MaxBytes, MaxTypes, BytesPerType, IsArmoryCell);
-                _store.Deserialize(SerializedPayload);
+                _store.Deserialize(_serializedPayload);
+                UpdateSellProtection();
             }
 
             string dimHex = XMLExtensions.ToStringHex(GUIStyle.TextColorDim);

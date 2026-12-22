@@ -91,7 +91,7 @@
   <xe.ui.view.grid>Raster</xe.ui.view.grid>
   <xe.ui.view.list>Liste</xe.ui.view.list>
   <xe.ui.dropdeposit>Loslassen zum Einlagern (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>LMB: x1/Bau  Shift+LMB: Stapel  Alt+LMB: Bau  F: Orten  P: Pin  L: KI-Sperre  K: Whitelist  Shift+Rad: x1</xe.ui.gridhint>
+  <xe.ui.gridhint>LMT: x1/Fertigen  Shift+LMT: Stapel  Alt+LMT: Fertigen  F: Orten  P: Favorit  L: KI-Sperre  Shift+Rad: x1</xe.ui.gridhint>
   <xe.ui.locate>Orten</xe.ui.locate>
   <xe.ui.refresh>Aktualisieren</xe.ui.refresh>
   <xe.ui.virtualcabs>Auto-eingebundene Schiffsschränke</xe.ui.virtualcabs>
@@ -802,25 +802,21 @@
   <xe.wpower.msg.noneenrolled>Keine neuen Geräte für XE-Drahtlosstrom</xe.wpower.msg.noneenrolled>
   <xe.msg.autorefillthreshold>Auto-Nachfüllschwelle auf ≤%1% gesetzt</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>Klicken zum Wechseln der Schwelle (0% / 20% / 50% / 99%). Halterungen nutzen den Wert direkt; Fabrikator-Rezepte bleiben durch maxcondition begrenzt.</xe.craft.autorefillthreshold.tip>
-  <ordername.xe_cleanup_to_me>In XE aufräumen</ordername.xe_cleanup_to_me>
-  <orderdialog.xe_cleanup_to_me>[name], räume lose Gegenstände ins XE-Terminal!</orderdialog.xe_cleanup_to_me>
-  <orderdialogself.xe_cleanup_to_me>Räume Gegenstände ins XE-Terminal!</orderdialogself.xe_cleanup_to_me>
-  <orderdialog.dismissed.xe_cleanup_to_me>[name], danke fürs Aufräumen ins XE-Terminal!</orderdialog.dismissed.xe_cleanup_to_me>
   <entityname.xe_access_panel>XE-Wandzugriffspanel</entityname.xe_access_panel>
   <entitydescription.xe_access_panel>Kompaktes Wandterminal für schnellen Lagerzugriff in Schleuse oder Krankenstation. Per xe_data_in oder AP-Funk nutzbar; auch für KI-Crew. Unterstützt Standardfilter und Whitelist je Panel.</entitydescription.xe_access_panel>
   <xe.bus.keeplist>Behalten</xe.bus.keeplist>
   <xe.bus.keeplist.tip>Kommagetrennte IDs/Tags mit optionaler Anzahl (z. B. underwaterscooter:2). Bleiben beim Import/Sortieren im Schrank.</xe.bus.keeplist.tip>
   <xe.bus.invertkeep>Umkehren</xe.bus.invertkeep>
   <xe.bus.invertkeep.tip>Liste umkehren: gelistete Gegenstände dürfen importiert/sortiert werden, alle anderen bleiben im Schrank.</xe.bus.invertkeep.tip>
-  <xe.ui.whitelist.btn>Liste</xe.ui.whitelist.btn>
-  <xe.ui.whitelist.tip>Nur Einträge der Whitelist dieses Terminals anzeigen. Hover + K zum Hinzufügen/Entfernen.</xe.ui.whitelist.tip>
+  <xe.ui.whitelist.btn>Favoriten</xe.ui.whitelist.btn>
+  <xe.ui.whitelist.tip>Nur Favoriten dieses Terminals anzeigen. Drücke P über einem Gegenstand, um ihn oben anzupinnen.</xe.ui.whitelist.tip>
   <xe.ui.defaultpreset.tip>Klicken, um die Standardansicht beim Öffnen dieses Terminals zu wählen (pro Terminal gespeichert).</xe.ui.defaultpreset.tip>
   <xe.ui.defaultpreset.auto>Start: Auto</xe.ui.defaultpreset.auto>
   <xe.ui.defaultpreset.all>Start: Alle</xe.ui.defaultpreset.all>
-  <xe.ui.defaultpreset.whitelist>Start: Liste</xe.ui.defaultpreset.whitelist>
+  <xe.ui.defaultpreset.whitelist>Öffnen: Favoriten</xe.ui.defaultpreset.whitelist>
   <xe.ui.defaultpreset.cat>Start: %1</xe.ui.defaultpreset.cat>
-  <xe.msg.whitelistadded>Zur Terminal-Whitelist hinzugefügt.</xe.msg.whitelistadded>
-  <xe.msg.whitelistremoved>Von der Terminal-Whitelist entfernt.</xe.msg.whitelistremoved>
+  <xe.msg.whitelistadded>Als Favorit gespeichert und oben angepinnt.</xe.msg.whitelistadded>
+  <xe.msg.whitelistremoved>Aus den Favoriten entfernt.</xe.msg.whitelistremoved>
   <xe.msg.rebalanced>Schrank ausgeglichen (%1 bewegt)</xe.msg.rebalanced>
   <xe.bus.evictempty.short>0% Tausch</xe.bus.evictempty.short>
   <xe.bus.autoreclaim.short>Überschuss zurück</xe.bus.autoreclaim.short>
@@ -869,4 +865,5 @@ Klicken für Nur behalten / Soll-Bestand</xe.ui.cabxe.tip>
   <xe.ui.defaultpreset.opt.auto>Zuletzt merken</xe.ui.defaultpreset.opt.auto>
   <xe.ui.freezelayout.state.locked>Reihenfolge: Gesperrt</xe.ui.freezelayout.state.locked>
   <xe.ui.freezelayout.state.unlocked>Reihenfolge: Frei</xe.ui.freezelayout.state.unlocked>
+  <xe.ui.favorite.tip>Favorit (Oben angepinnt)</xe.ui.favorite.tip>
 </infotexts>

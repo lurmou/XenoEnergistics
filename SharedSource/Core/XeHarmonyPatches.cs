@@ -71,6 +71,10 @@ namespace XenoEnergistics.Core
             var aiHandlePotentialItemsPrefix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnAiGetItemHandlePotentialItemsPrefix));
             TryPatch(harmony, aiHandlePotentialItems, prefix: aiHandlePotentialItemsPrefix);
 
+            var cleanupItemAct = AccessTools.Method(typeof(AIObjectiveCleanupItem), "Act", new[] { typeof(float) });
+            var cleanupItemActPrefix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnCleanupItemActPrefix));
+            TryPatch(harmony, cleanupItemAct, prefix: cleanupItemActPrefix);
+
             var poweredUpdatePower = AccessTools.Method(typeof(Powered), nameof(Powered.UpdatePower), new[] { typeof(float) });
             var poweredUpdatePowerPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnPoweredUpdatePowerPostfix));
             TryPatch(harmony, poweredUpdatePower, postfix: poweredUpdatePowerPostfix);
@@ -625,6 +629,11 @@ namespace XenoEnergistics.Core
             System.Collections.Generic.Dictionary<Identifier, int>? __state)
         {
             XeMissionBridge.OnEndMissionSpecificPostfix(__instance, completed, __state);
+        }
+
+        private static bool OnCleanupItemActPrefix(AIObjectiveCleanupItem __instance)
+        {
+            return XenoEnergistics.AI.XeCleanupBridge.TryHandleCleanupItemAct(__instance);
         }
     }
 }

@@ -91,7 +91,7 @@
   <xe.ui.view.grid>Izgara</xe.ui.view.grid>
   <xe.ui.view.list>Liste</xe.ui.view.list>
   <xe.ui.dropdeposit>Yatırmak için bırak (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>Sol: x1/Üret  Shift+Sol: Yığın  Alt+Sol: Üret  F: Bul  P: Sabitle  L: YZ Kilidi  K: Beyaz l.  Shift+Teker: x1</xe.ui.gridhint>
+  <xe.ui.gridhint>Sol Tık: x1/Üret  Shift+Sol: Yığın  Alt+Sol: Üret  F: Konum  P: Favori  L: YZ Kilidi  Shift+Tekerlek: x1</xe.ui.gridhint>
   <xe.ui.locate>Bul</xe.ui.locate>
   <xe.ui.refresh>Yenile</xe.ui.refresh>
   <xe.ui.virtualcabs>Otomatik Bağlı Gemi Dolapları</xe.ui.virtualcabs>
@@ -802,25 +802,21 @@
   <xe.wpower.msg.noneenrolled>XE kablosuz güce eklenecek yeni cihaz yok</xe.wpower.msg.noneenrolled>
   <xe.msg.autorefillthreshold>Otomatik dolum eşiği ≤%1% olarak ayarlandı</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>Eşiği değiştirmek için tıklayın (0% / 20% / 50% / 99%). Raflar doğrudan kullanır; üretim tarifleri maxcondition sınırına tabidir.</xe.craft.autorefillthreshold.tip>
-  <ordername.xe_cleanup_to_me>XE'ye Topla</ordername.xe_cleanup_to_me>
-  <orderdialog.xe_cleanup_to_me>[name], dağınık eşyaları XE terminaline kaldır!</orderdialog.xe_cleanup_to_me>
-  <orderdialogself.xe_cleanup_to_me>Eşyalar XE terminaline kaldırılıyor!</orderdialogself.xe_cleanup_to_me>
-  <orderdialog.dismissed.xe_cleanup_to_me>[name], her şeyi XE terminaline kaldırdığın için teşekkürler!</orderdialog.dismissed.xe_cleanup_to_me>
   <entityname.xe_access_panel>XE Duvar Erişim Paneli</entityname.xe_access_panel>
   <entitydescription.xe_access_panel>Hava kilidi veya revirden hızlı depo erişimi için kompakt duvar terminali. xe_data_in veya AP kablosuz kapsamıyla çalışır; yapay zekâ mürettebat da kullanır. Varsayılan filtre ve beyaz liste destekler.</entitydescription.xe_access_panel>
   <xe.bus.keeplist>Tut</xe.bus.keeplist>
   <xe.bus.keeplist.tip>İsteğe bağlı adetli virgülle ayrılmış ID/etiketler (örn. underwaterscooter:2). İçe aktarma/sıralama sırasında dolapta kalır.</xe.bus.keeplist.tip>
   <xe.bus.invertkeep>Tersine</xe.bus.invertkeep>
   <xe.bus.invertkeep.tip>Tersine çevir: listedeki eşyalar ağa alınabilir/sıralanabilir, diğerleri dolapta kalır.</xe.bus.invertkeep.tip>
-  <xe.ui.whitelist.btn>Liste</xe.ui.whitelist.btn>
-  <xe.ui.whitelist.tip>Yalnızca bu terminalin beyaz listesini göster. İmleç + K ile ekle/çıkar.</xe.ui.whitelist.tip>
+  <xe.ui.whitelist.btn>Favoriler</xe.ui.whitelist.btn>
+  <xe.ui.whitelist.tip>Yalnızca bu terminalin favori eşyalarını göster. Üstüne gelip P tuşuna basarak favorilere ekle ve üste sabitle.</xe.ui.whitelist.tip>
   <xe.ui.defaultpreset.tip>Bu terminal açıldığında uygulanacak varsayılan görünümü seçmek için tıkla (terminal başına kaydedilir).</xe.ui.defaultpreset.tip>
   <xe.ui.defaultpreset.auto>Açılış: Oto</xe.ui.defaultpreset.auto>
   <xe.ui.defaultpreset.all>Açılış: Tümü</xe.ui.defaultpreset.all>
-  <xe.ui.defaultpreset.whitelist>Açılış: Liste</xe.ui.defaultpreset.whitelist>
+  <xe.ui.defaultpreset.whitelist>Açılış: Favoriler</xe.ui.defaultpreset.whitelist>
   <xe.ui.defaultpreset.cat>Açılış: %1</xe.ui.defaultpreset.cat>
-  <xe.msg.whitelistadded>Bu terminalin beyaz listesine eklendi.</xe.msg.whitelistadded>
-  <xe.msg.whitelistremoved>Bu terminalin beyaz listesinden çıkarıldı.</xe.msg.whitelistremoved>
+  <xe.msg.whitelistadded>Favorilere eklendi ve üste sabitlendi.</xe.msg.whitelistadded>
+  <xe.msg.whitelistremoved>Favorilerden kaldırıldı.</xe.msg.whitelistremoved>
   <xe.msg.rebalanced>Dolap dengelendi (%1 taşındı)</xe.msg.rebalanced>
   <xe.bus.evictempty.short>%0 Değiş</xe.bus.evictempty.short>
   <xe.bus.autoreclaim.short>Fazlayı geri al</xe.bus.autoreclaim.short>
@@ -869,4 +865,5 @@ Yalnızca Tut / Stok Kotası yapılandırmak için tıklayın</xe.ui.cabxe.tip>
   <xe.ui.defaultpreset.opt.auto>Sonuncuyu Hatırla</xe.ui.defaultpreset.opt.auto>
   <xe.ui.freezelayout.state.locked>Sıra Kilidi: Açık</xe.ui.freezelayout.state.locked>
   <xe.ui.freezelayout.state.unlocked>Sıra Kilidi: Kapalı</xe.ui.freezelayout.state.unlocked>
+  <xe.ui.favorite.tip>Favori (Üste sabitli)</xe.ui.favorite.tip>
 </infotexts>

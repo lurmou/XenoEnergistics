@@ -1,19 +1,18 @@
-<?xml version="1.0" encoding="utf-8"?>
-<contentpackage name="XenoEnergistics" modversion="0.2.4" corepackage="False" steamworkshopid="3855602983" gameversion="1.15.40.0">
-  <PluginInfo file="%ModDir%/PluginInfo.xml" />
+<?xml version="1.0" encoding="utf-8"?>
+<contentpackage name="XenoEnergistics" modversion="0.2.5" corepackage="False" steamworkshopid="3855602983" gameversion="1.15.40.0">
+  <PluginInfo file="%ModDir%/PluginInfo.xml" />
   <Item file="%ModDir%/Content/Items/XeItems.xml" />
-  <Orders file="%ModDir%/Content/Orders.xml" />
-  <Text file="%ModDir%/Content/Texts/BrazilianPortuguese.xml" />
-  <Text file="%ModDir%/Content/Texts/CastilianSpanish.xml" />
-  <Text file="%ModDir%/Content/Texts/ChineseSimplified.xml" />
-  <Text file="%ModDir%/Content/Texts/ChineseTraditional.xml" />
-  <Text file="%ModDir%/Content/Texts/English.xml" />
-  <Text file="%ModDir%/Content/Texts/French.xml" />
-  <Text file="%ModDir%/Content/Texts/German.xml" />
-  <Text file="%ModDir%/Content/Texts/Japanese.xml" />
-  <Text file="%ModDir%/Content/Texts/Korean.xml" />
-  <Text file="%ModDir%/Content/Texts/LatinamericanSpanish.xml" />
-  <Text file="%ModDir%/Content/Texts/Polish.xml" />
-  <Text file="%ModDir%/Content/Texts/Russian.xml" />
-  <Text file="%ModDir%/Content/Texts/Turkish.xml" />
-</contentpackage>
+  <Text file="%ModDir%/Content/Texts/BrazilianPortuguese.xml" />
+  <Text file="%ModDir%/Content/Texts/CastilianSpanish.xml" />
+  <Text file="%ModDir%/Content/Texts/ChineseSimplified.xml" />
+  <Text file="%ModDir%/Content/Texts/ChineseTraditional.xml" />
+  <Text file="%ModDir%/Content/Texts/English.xml" />
+  <Text file="%ModDir%/Content/Texts/French.xml" />
+  <Text file="%ModDir%/Content/Texts/German.xml" />
+  <Text file="%ModDir%/Content/Texts/Japanese.xml" />
+  <Text file="%ModDir%/Content/Texts/Korean.xml" />
+  <Text file="%ModDir%/Content/Texts/LatinamericanSpanish.xml" />
+  <Text file="%ModDir%/Content/Texts/Polish.xml" />
+  <Text file="%ModDir%/Content/Texts/Russian.xml" />
+  <Text file="%ModDir%/Content/Texts/Turkish.xml" />
+</contentpackage>

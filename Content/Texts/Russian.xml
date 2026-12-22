@@ -91,7 +91,7 @@
   <xe.ui.view.grid>Сетка</xe.ui.view.grid>
   <xe.ui.view.list>Список</xe.ui.view.list>
   <xe.ui.dropdeposit>Отпустите для сдачи (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>ЛКМ: x1/Крафт  Shift+ЛКМ: Стак  Alt+ЛКМ: Крафт  F: Найти  P: Закрепить  L: Блок ИИ  K: Бел. список  Shift+Колесо: x1</xe.ui.gridhint>
+  <xe.ui.gridhint>ЛКМ: x1/Крафт  Shift+ЛКМ: Стек  Alt+ЛКМ: Крафт  F: Найти  P: Избранное  L: Блок ИИ  Shift+Колесо: x1</xe.ui.gridhint>
   <xe.ui.locate>Найти</xe.ui.locate>
   <xe.ui.refresh>Обновить</xe.ui.refresh>
   <xe.ui.virtualcabs>Автоподключённые шкафы подлодки</xe.ui.virtualcabs>
@@ -802,25 +802,21 @@
   <xe.wpower.msg.noneenrolled>Нет новых устройств для подключения к беспроводному питанию XE</xe.wpower.msg.noneenrolled>
   <xe.msg.autorefillthreshold>Порог автозарядки установлен на ≤%1%</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>Нажмите для смены порога автозарядки (0% / 20% / 50% / 99%). Стойки кислорода и зарядки используют этот порог напрямую; рецепты переработки ограничены ванильным maxcondition.</xe.craft.autorefillthreshold.tip>
-  <ordername.xe_cleanup_to_me>Убрать в терминал XE</ordername.xe_cleanup_to_me>
-  <orderdialog.xe_cleanup_to_me>[name], убери разбросанные вещи в терминал XE!</orderdialog.xe_cleanup_to_me>
-  <orderdialogself.xe_cleanup_to_me>Убираю вещи в терминал XE!</orderdialogself.xe_cleanup_to_me>
-  <orderdialog.dismissed.xe_cleanup_to_me>[name], спасибо за уборку в терминал XE!</orderdialog.dismissed.xe_cleanup_to_me>
   <entityname.xe_access_panel>Настенная панель доступа XE</entityname.xe_access_panel>
   <entitydescription.xe_access_panel>Компактный настенный терминал для быстрого доступа к складу из шлюза или медотсека. Подключается по xe_data_in или через AP; ИИ-экипаж также использует его. Поддерживает фильтры по умолчанию и белый список.</entitydescription.xe_access_panel>
   <xe.bus.keeplist>Оставить</xe.bus.keeplist>
   <xe.bus.keeplist.tip>ID/теги через запятую с опц. количеством (напр. underwaterscooter:2, plasmacutter:1). По умолчанию остаются в шкафу при импорте/сортировке.</xe.bus.keeplist.tip>
   <xe.bus.invertkeep>Инверс.</xe.bus.invertkeep>
   <xe.bus.invertkeep.tip>Инвертировать список: указанные предметы можно забирать/сортировать, остальные остаются в шкафу.</xe.bus.invertkeep.tip>
-  <xe.ui.whitelist.btn>Список</xe.ui.whitelist.btn>
-  <xe.ui.whitelist.tip>Показать только белый список этого терминала. Наведите и нажмите K для добавления/удаления.</xe.ui.whitelist.tip>
+  <xe.ui.whitelist.btn>Избранное</xe.ui.whitelist.btn>
+  <xe.ui.whitelist.tip>Показывать только избранные предметы этого терминала. Наведите и нажмите P, чтобы закрепить сверху.</xe.ui.whitelist.tip>
   <xe.ui.defaultpreset.tip>Нажмите, чтобы выбрать вид по умолчанию при открытии терминала (сохраняется отдельно).</xe.ui.defaultpreset.tip>
   <xe.ui.defaultpreset.auto>Откр.: Авто</xe.ui.defaultpreset.auto>
   <xe.ui.defaultpreset.all>Откр.: Всё</xe.ui.defaultpreset.all>
-  <xe.ui.defaultpreset.whitelist>Откр.: Сп.</xe.ui.defaultpreset.whitelist>
+  <xe.ui.defaultpreset.whitelist>Открыть: Избранное</xe.ui.defaultpreset.whitelist>
   <xe.ui.defaultpreset.cat>Откр.: %1</xe.ui.defaultpreset.cat>
-  <xe.msg.whitelistadded>Добавлено в белый список терминала.</xe.msg.whitelistadded>
-  <xe.msg.whitelistremoved>Удалено из белого списка терминала.</xe.msg.whitelistremoved>
+  <xe.msg.whitelistadded>Добавлено в избранное и закреплено сверху.</xe.msg.whitelistadded>
+  <xe.msg.whitelistremoved>Удалено из избранного.</xe.msg.whitelistremoved>
   <xe.msg.rebalanced>Шкаф сбалансирован (перемещено: %1)</xe.msg.rebalanced>
   <xe.bus.evictempty.short>Замена 0%</xe.bus.evictempty.short>
   <xe.bus.autoreclaim.short>Возврат излишка</xe.bus.autoreclaim.short>
@@ -869,4 +865,5 @@
   <xe.ui.defaultpreset.opt.auto>Запомнить</xe.ui.defaultpreset.opt.auto>
   <xe.ui.freezelayout.state.locked>Порядок: закреплён</xe.ui.freezelayout.state.locked>
   <xe.ui.freezelayout.state.unlocked>Порядок: свободный</xe.ui.freezelayout.state.unlocked>
+  <xe.ui.favorite.tip>Избранное (Закреплено сверху)</xe.ui.favorite.tip>
 </infotexts>

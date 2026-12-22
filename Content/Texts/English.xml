@@ -91,7 +91,7 @@
   <xe.ui.view.grid>Grid</xe.ui.view.grid>
   <xe.ui.view.list>List</xe.ui.view.list>
   <xe.ui.dropdeposit>Drop to Deposit (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>LMB: x1/Craft  Shift+LMB: Stack  Alt+LMB: Craft  F: Locate  P: Pin  L: AI Lock  K: Whitelist  Shift+Wheel: x1</xe.ui.gridhint>
+  <xe.ui.gridhint>LMB: x1/Craft  Shift+LMB: Stack  Alt+LMB: Craft  F: Locate  P: Favorite  L: AI Lock  Shift+Scroll: x1</xe.ui.gridhint>
   <xe.ui.locate>Locate</xe.ui.locate>
   <xe.ui.refresh>Refresh</xe.ui.refresh>
   <xe.ui.virtualcabs>Auto-Mounted Ship Cabinets</xe.ui.virtualcabs>
@@ -803,25 +803,21 @@
   <xe.wpower.msg.noneenrolled>No new devices to enroll in XE wireless power</xe.wpower.msg.noneenrolled>
   <xe.msg.autorefillthreshold>Auto-refill threshold set to ≤%1%</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>Click to cycle auto-refill threshold (0% / 20% / 50% / 99%). Refill racks and charging docks use this threshold directly; fabricator refill recipes remain capped by vanilla maxcondition.</xe.craft.autorefillthreshold.tip>
-  <ordername.xe_cleanup_to_me>Cleanup to XE</ordername.xe_cleanup_to_me>
-  <orderdialog.xe_cleanup_to_me>[name], store loose items into the XE terminal!</orderdialog.xe_cleanup_to_me>
-  <orderdialogself.xe_cleanup_to_me>Storing loose items into the XE terminal!</orderdialogself.xe_cleanup_to_me>
-  <orderdialog.dismissed.xe_cleanup_to_me>[name], thanks for storing everything in the XE terminal!</orderdialog.dismissed.xe_cleanup_to_me>
   <entityname.xe_access_panel>XE Wall Access Panel</entityname.xe_access_panel>
   <entitydescription.xe_access_panel>Compact wall-mounted terminal for quick storage access from airlocks, medbays, or gunnery corridors. Wire xe_data_in or use AP wireless coverage; AI crew can also retrieve and deposit items here. Supports per-panel default open filters and personal whitelists.</entitydescription.xe_access_panel>
   <xe.bus.keeplist>Keep</xe.bus.keeplist>
   <xe.bus.keeplist.tip>Comma-separated IDs/tags with optional counts (e.g. underwaterscooter:2, plasmacutter:1, oxygentank). Items on this list stay in the cabinet during Import/Sort unless Invert is enabled.</xe.bus.keeplist.tip>
   <xe.bus.invertkeep>Invert</xe.bus.invertkeep>
   <xe.bus.invertkeep.tip>Invert Keep List: listed items MAY be imported/sorted back into the network while everything else stays in the cabinet.</xe.bus.invertkeep.tip>
-  <xe.ui.whitelist.btn>List</xe.ui.whitelist.btn>
-  <xe.ui.whitelist.tip>Show only items pinned to this terminal's whitelist. Hover an item and press K to add/remove.</xe.ui.whitelist.tip>
+  <xe.ui.whitelist.btn>Favorites</xe.ui.whitelist.btn>
+  <xe.ui.whitelist.tip>Show only favorited items for this terminal. Hover an item and press P to favorite and pin to top.</xe.ui.whitelist.tip>
   <xe.ui.defaultpreset.tip>Click to choose the default view applied whenever this terminal is opened (saved per terminal).</xe.ui.defaultpreset.tip>
   <xe.ui.defaultpreset.auto>Open: Auto</xe.ui.defaultpreset.auto>
   <xe.ui.defaultpreset.all>Open: All</xe.ui.defaultpreset.all>
-  <xe.ui.defaultpreset.whitelist>Open: List</xe.ui.defaultpreset.whitelist>
+  <xe.ui.defaultpreset.whitelist>Open: Favorites</xe.ui.defaultpreset.whitelist>
   <xe.ui.defaultpreset.cat>Open: %1</xe.ui.defaultpreset.cat>
-  <xe.msg.whitelistadded>Added to this terminal's whitelist.</xe.msg.whitelistadded>
-  <xe.msg.whitelistremoved>Removed from this terminal's whitelist.</xe.msg.whitelistremoved>
+  <xe.msg.whitelistadded>Favorited and pinned to top.</xe.msg.whitelistadded>
+  <xe.msg.whitelistremoved>Removed from favorites.</xe.msg.whitelistremoved>
   <xe.msg.rebalanced>Balanced cabinet (%1 moved)</xe.msg.rebalanced>
   <xe.bus.evictempty.short>0% Swap</xe.bus.evictempty.short>
   <xe.bus.autoreclaim.short>Reclaim Excess</xe.bus.autoreclaim.short>
@@ -870,4 +866,5 @@ Click to configure Keep Only / Stock Quota</xe.ui.cabxe.tip>
   <xe.ui.defaultpreset.opt.auto>Remember Last</xe.ui.defaultpreset.opt.auto>
   <xe.ui.freezelayout.state.locked>Order Lock: Locked</xe.ui.freezelayout.state.locked>
   <xe.ui.freezelayout.state.unlocked>Order Lock: Unlocked</xe.ui.freezelayout.state.unlocked>
+  <xe.ui.favorite.tip>Favorited (Pinned to top)</xe.ui.favorite.tip>
 </infotexts>

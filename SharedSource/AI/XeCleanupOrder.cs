@@ -1,228 +1,171 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using Barotrauma;
 using Barotrauma.Items.Components;
-using Barotrauma.Plugins;
+using HarmonyLib;
 using Microsoft.Xna.Framework;
 using XenoEnergistics.Core;
 
 namespace XenoEnergistics.AI
 {
     /// <summary>
-    /// Official Barotrauma plugin factory registering the standalone "Cleanup to XE Terminal" order.
-    /// Does not override vanilla "cleanupitems".
+    /// Seamless integration into vanilla Barotrauma's <see cref="AIObjectiveCleanupItem"/>.
+    /// Keeps 100% of vanilla AIObjectiveCleanupItems behavior (multi-bot coordination, manual order priority,
+    /// inventory-full checks, whole-stack hauling, two-handed equipping, fire/enemy avoidance, cargo unloading),
+    /// while routing general loose items to the nearest online XE Terminal when no strict vanilla container
+    /// (e.g. diving suit locker, ammo loader/rack) or needy XE configured cabinet wants the item.
     /// </summary>
-    public sealed class XeCleanupOrderFactory : IOrderObjectiveFactory
-    {
-        public static readonly Identifier OrderId = "xe_cleanup_to_me".ToIdentifier();
-
-        public AIObjective? CreateObjectiveFromOrder(
-            AIObjectiveManager objectiveManager,
-            Order order,
-            Character character,
-            float priorityModifier)
-        {
-            if (order == null || order.Identifier != OrderId || character == null)
-            {
-                return null;
-            }
-
-            return new AIObjectiveXeCleanupToMe(character, objectiveManager, priorityModifier);
-        }
-    }
-
-    public sealed class AIObjectiveXeCleanupToMe : AIObjective
+    public static class XeCleanupBridge
     {
         private const float TerminalDepositRange = 220f;
-        private const float RescanIntervalSeconds = 1.5f;
 
-        private readonly List<ushort> _pickedItemIds = new();
-        private readonly HashSet<ushort> _ignoredItemIds = new();
-        private Item? _currentTargetItem;
-        private Item? _targetTerminal;
-        private AIObjectiveGetItem? _getItemObj;
-        private AIObjectiveGoTo? _goToTerminalObj;
-        private float _rescanTimer;
+        private static readonly FieldInfo? IgnoredContainersField =
+            AccessTools.Field(typeof(AIObjectiveCleanupItem), "ignoredContainers");
+        private static readonly FieldInfo? SubObjectivesField =
+            AccessTools.Field(typeof(AIObjective), "subObjectives");
+        private static readonly MethodInfo? IsCompletedSetter =
+            AccessTools.PropertySetter(typeof(AIObjective), "IsCompleted");
 
-        public override Identifier Identifier { get; set; } = XeCleanupOrderFactory.OrderId;
-        public override bool KeepDivingGearOn => true;
-        public override bool AllowAutomaticItemUnequipping => false;
-
-        public AIObjectiveXeCleanupToMe(
-            Character character,
-            AIObjectiveManager objectiveManager,
-            float priorityModifier)
-            : base(character, objectiveManager, priorityModifier)
+        public static IReadOnlyList<string> ValidateReflectionBindings()
         {
+            var errors = new List<string>();
+            if (IgnoredContainersField == null)
+            {
+                errors.Add("Missing reflection target: AIObjectiveCleanupItem.ignoredContainers");
+            }
+            else if (IgnoredContainersField.IsStatic)
+            {
+                errors.Add("Static mismatch on AIObjectiveCleanupItem.ignoredContainers: expected instance");
+            }
+
+            if (SubObjectivesField == null)
+            {
+                errors.Add("Missing reflection target: AIObjective.subObjectives");
+            }
+            else if (SubObjectivesField.IsStatic)
+            {
+                errors.Add("Static mismatch on AIObjective.subObjectives: expected instance");
+            }
+
+            if (IsCompletedSetter == null)
+            {
+                errors.Add("Missing reflection target: AIObjective.set_IsCompleted");
+            }
+            else if (IsCompletedSetter.IsStatic)
+            {
+                errors.Add("Static mismatch on AIObjective.set_IsCompleted: expected instance");
+            }
+
+            return errors;
         }
 
-        public override bool IsDuplicate<T>(T otherObjective)
+        /// <summary>
+        /// Harmony prefix for <see cref="AIObjectiveCleanupItem.Act(float)"/>.
+        /// Returns true to fall through to vanilla container routing, false when handled via XE Terminal.
+        /// </summary>
+        public static bool TryHandleCleanupItemAct(AIObjectiveCleanupItem? instance)
         {
-            return otherObjective is AIObjectiveXeCleanupToMe;
-        }
-
-        protected override float GetPriority()
-        {
-            if (!IsAllowed || character == null || character.Removed || character.IsDead || character.IsIncapacitated)
+            if (instance == null || !Authority.IsServerAuthority) { return true; }
+            if (XeServices.Network == null || XeServices.Storage is not XenoEnergistics.Storage.XeStorageService storage)
             {
-                return 0f;
-            }
-            if (FindNearestOnlineTerminal(character) == null)
-            {
-                return 0f;
-            }
-            return Math.Max(0f, PriorityModifier * AIObjectiveManager.HighestOrderPriority * 0.65f);
-        }
-
-        protected override void Act(float deltaTime)
-        {
-            if (character == null || character.Removed || character.Inventory == null)
-            {
-                Abandon = true;
-                return;
+                return true;
             }
 
-            PrunePickedIds();
+            var subObjectives = SubObjectivesField?.GetValue(instance) as List<AIObjective>;
+            if (subObjectives == null || subObjectives.Count > 0) { return true; }
 
-            // Phase 2: if we already picked up an item for cleanup, walk to the nearest online terminal and deposit ONLY picked items.
-            if (_pickedItemIds.Count > 0)
+            if (instance.PreferredContainer != null) { return true; }
+
+            Character? actor = instance.character;
+            Item? targetItem = instance.item;
+            if (actor == null || actor.Removed || actor.Inventory == null || !actor.IsOnPlayerTeam)
             {
-                _targetTerminal = FindNearestOnlineTerminal(character);
-                if (_targetTerminal == null)
+                return true;
+            }
+            if (targetItem == null || targetItem.Removed || targetItem.Prefab == null)
+            {
+                return true;
+            }
+            if (!IsEligibleForXeCleanupDeposit(targetItem))
+            {
+                return true;
+            }
+
+            var ignoredContainers = IgnoredContainersField?.GetValue(instance) as List<Item>;
+
+            // Priority 1: strict vanilla restricted containers (diving suit locker, oxygen shelf, ammo rack/loader, etc.).
+            if (HasStrictVanillaContainer(actor, targetItem, ignoredContainers))
+            {
+                return true;
+            }
+
+            // Priority 2/3: find nearest online XE Terminal on connected player subs that can accept this item
+            // (and skip XE routing if a linked physical cabinet with Export/Quota/Keep/exact-item rules currently needs it).
+            Item? terminal = FindBestOnlineTerminalForItem(actor, targetItem, ignoredContainers, storage, out bool cabinetNeedsItem);
+            if (cabinetNeedsItem || terminal == null)
+            {
+                return true;
+            }
+
+            // Phase 1: Pick up the item using vanilla AIObjectiveGetItem (identical equip/whole-stack rules to AIObjectiveCleanupItem).
+            if (!actor.HasItem(targetItem))
+            {
+                bool equip = ShouldEquipForHaul(targetItem);
+                var getItemObj = new AIObjectiveGetItem(actor, targetItem, instance.objectiveManager, equip: equip, priorityModifier: instance.PriorityModifier)
                 {
-                    Abandon = true;
-                    return;
-                }
-
-                float dist = Vector2.Distance(character.WorldPosition, _targetTerminal.WorldPosition);
-                if (dist <= TerminalDepositRange)
+                    TakeWholeStack = true,
+                    SpeakIfFails = false
+                };
+                getItemObj.Abandoned += () =>
                 {
-                    XeServices.Storage?.ExecuteDepositItems(character, _targetTerminal.ID, _pickedItemIds);
-                    _pickedItemIds.Clear();
-                    _targetTerminal = null;
-                    _goToTerminalObj = null;
-                    return;
-                }
-
-                TryAddSubObjective(
-                    ref _goToTerminalObj,
-                    () => new AIObjectiveGoTo(_targetTerminal, character, objectiveManager, repeat: false, getDivingGearIfNeeded: false, priorityModifier: PriorityModifier, minimumCloseEnoughDistance: 120f),
-                    onCompleted: () =>
+                    if (equip)
                     {
-                        if (_targetTerminal != null && !_targetTerminal.Removed && _pickedItemIds.Count > 0)
-                        {
-                            XeServices.Storage?.ExecuteDepositItems(character, _targetTerminal.ID, _pickedItemIds);
-                            _pickedItemIds.Clear();
-                        }
-                        _goToTerminalObj = null;
-                    },
-                    onAbandon: () =>
-                    {
-                        _goToTerminalObj = null;
-                        _targetTerminal = null;
-                    });
-                return;
-            }
-
-            // Phase 1: locate a valid loose cleanup item on player sub and pick it up using vanilla AIObjectiveGetItem.
-            if (_currentTargetItem == null || _currentTargetItem.Removed || !IsEligibleCleanupItem(_currentTargetItem, character))
-            {
-                _rescanTimer -= Math.Max(0f, deltaTime);
-                if (_rescanTimer > 0f)
-                {
-                    return;
-                }
-                _rescanTimer = RescanIntervalSeconds;
-                _currentTargetItem = FindNextCleanupTarget(character);
-                if (_currentTargetItem == null)
-                {
-                    // Idle briefly when ship floor is clean; order stays active like vanilla cleanup.
-                    return;
-                }
-            }
-
-            Item captured = _currentTargetItem;
-            TryAddSubObjective(
-                ref _getItemObj,
-                () => new AIObjectiveGetItem(character, captured, objectiveManager, equip: false, priorityModifier: PriorityModifier),
-                onCompleted: () =>
-                {
-                    if (captured != null && !captured.Removed && character.Inventory.Contains(captured))
-                    {
-                        if (!_pickedItemIds.Contains(captured.ID))
-                        {
-                            _pickedItemIds.Add(captured.ID);
-                        }
+                        (actor.AIController as HumanAIController)?.ReequipUnequipped();
                     }
-                    _currentTargetItem = null;
-                    _getItemObj = null;
-                },
-                onAbandon: () =>
-                {
-                    if (captured != null)
-                    {
-                        _ignoredItemIds.Add(captured.ID);
-                    }
-                    _currentTargetItem = null;
-                    _getItemObj = null;
-                });
-        }
+                    instance.Abandon = true;
+                };
+                instance.AddSubObjective(getItemObj);
+                return false;
+            }
 
-        protected override bool CheckObjectiveState()
-        {
+            // Phase 2: Actor already holds the item -> deposit whole stack at the terminal, or walk to it first.
+            float dist = Vector2.Distance(actor.WorldPosition, terminal.WorldPosition);
+            if (dist <= TerminalDepositRange)
+            {
+                var idsToDeposit = CollectHeldStackIds(actor, targetItem);
+                var res = storage.ExecuteDepositItems(actor, terminal.ID, idsToDeposit);
+                (actor.AIController as HumanAIController)?.ReequipUnequipped();
+                if (res.Success && res.MovedCount > 0)
+                {
+                    IsCompletedSetter?.Invoke(instance, new object[] { true });
+                }
+                else
+                {
+                    ignoredContainers?.Add(terminal);
+                }
+                return false;
+            }
+
+            var goToObj = new AIObjectiveGoTo(
+                terminal,
+                actor,
+                instance.objectiveManager,
+                repeat: false,
+                getDivingGearIfNeeded: false,
+                priorityModifier: instance.PriorityModifier,
+                minimumCloseEnoughDistance: 120f);
+            goToObj.Abandoned += () =>
+            {
+                ignoredContainers?.Add(terminal);
+            };
+            instance.AddSubObjective(goToObj);
             return false;
         }
 
-        public override void Reset()
+        private static bool IsEligibleForXeCleanupDeposit(Item item)
         {
-            base.Reset();
-            _pickedItemIds.Clear();
-            _ignoredItemIds.Clear();
-            _currentTargetItem = null;
-            _targetTerminal = null;
-            _getItemObj = null;
-            _goToTerminalObj = null;
-            _rescanTimer = 0f;
-        }
-
-        private void PrunePickedIds()
-        {
-            for (int i = _pickedItemIds.Count - 1; i >= 0; i--)
-            {
-                if (Entity.FindEntityByID(_pickedItemIds[i]) is not Item it ||
-                    it.Removed ||
-                    character?.Inventory == null ||
-                    !character.Inventory.Contains(it))
-                {
-                    _pickedItemIds.RemoveAt(i);
-                }
-            }
-        }
-
-        private Item? FindNextCleanupTarget(Character actor)
-        {
-            if (Item.ItemList == null || actor.Submarine == null) { return null; }
-
-            Item? best = null;
-            float bestDistSq = float.MaxValue;
-            for (int i = 0; i < Item.ItemList.Count; i++)
-            {
-                var item = Item.ItemList[i];
-                if (!IsEligibleCleanupItem(item, actor)) { continue; }
-                float dSq = Vector2.DistanceSquared(actor.WorldPosition, item.WorldPosition);
-                if (dSq < bestDistSq)
-                {
-                    bestDistSq = dSq;
-                    best = item;
-                }
-            }
-            return best;
-        }
-
-        private bool IsEligibleCleanupItem(Item? item, Character actor)
-        {
-            if (item == null || item.Removed || _ignoredItemIds.Contains(item.ID)) { return false; }
-            if (item.Submarine == null || item.Submarine.Info?.Type != SubmarineType.Player) { return false; }
             if (item.OrderedToBeIgnored || item.HasTag(Tags.IgnoredByAI)) { return false; }
             if (XeMissionBridge.IsProtectedMissionItem(item)) { return false; }
             if (XeLinkerComponent.IsController(item) ||
@@ -234,49 +177,134 @@ namespace XenoEnergistics.AI
             {
                 return false;
             }
+            return true;
+        }
 
-            if (!AIObjectiveCleanupItems.IsValidTarget(item, actor, checkInventory: false, allowUnloading: false, requireValidContainer: false, ignoreItemsMarkedForDeconstruction: true))
+        private static bool ShouldEquipForHaul(Item item)
+        {
+            if (item.GetComponent<Holdable>() != null) { return true; }
+            bool hasNonAny = false;
+            foreach (var s in item.AllowedSlots)
             {
-                return false;
-            }
-
-            if (XeServices.Network != null &&
-                item.Submarine != null &&
-                XeServices.Storage != null &&
-                FindNearestOnlineTerminal(actor) is Item term)
-            {
-                var grid = XeServices.Network.ResolveGridForTerminal(term.ID);
-                if (grid != null && XeServices.Storage.IsKeyAiLocked(grid.GridId, XenoEnergistics.Storage.XeItemVariantHelper.BuildItemKey(item, out _)))
+                if (s != InvSlotType.Any)
+                {
+                    hasNonAny = true;
+                }
+                if (s == InvSlotType.Card ||
+                    s == InvSlotType.Head ||
+                    s == InvSlotType.Headset ||
+                    s == InvSlotType.InnerClothes ||
+                    s == InvSlotType.OuterClothes ||
+                    (InvSlotType.HealthInterface | InvSlotType.RightHandProsthetic | InvSlotType.LeftHandProsthetic | InvSlotType.RightLegProsthetic | InvSlotType.LeftLegProsthetic).HasFlag(s))
                 {
                     return false;
                 }
             }
-
-            return true;
+            return hasNonAny;
         }
 
-        private static Item? FindNearestOnlineTerminal(Character actor)
+        private static bool HasStrictVanillaContainer(Character actor, Item containableItem, List<Item>? ignoredContainers)
         {
-            if (Item.ItemList == null || XeServices.Network == null) { return null; }
+            Submarine? itemSub = containableItem.Submarine;
+            if (itemSub == null) { return false; }
 
-            Item? best = null;
+            foreach (var containerItem in Item.ContainerItems)
+            {
+                if (containerItem == null || containerItem.Removed || containerItem.Condition <= 0f) { continue; }
+                if (ignoredContainers != null && ignoredContainers.Contains(containerItem)) { continue; }
+                if (containerItem.Submarine == null || !itemSub.IsEntityFoundOnThisSub(containerItem, includingConnectedSubs: true)) { continue; }
+                if (!containerItem.HasAccess(actor)) { continue; }
+
+                var ic = containerItem.GetComponent<ItemContainer>();
+                if (ic == null || ic.Inventory == null) { continue; }
+                if (!ic.Inventory.CanBePut(containableItem)) { continue; }
+
+                Item root = ic.Item.RootContainer ?? ic.Item;
+                if (root.GetComponent<Fabricator>() != null || root.GetComponent<Deconstructor>() != null) { continue; }
+
+                if (ic.ShouldBeContained(containableItem, out bool isRestrictionsDefined) && isRestrictionsDefined)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static Item? FindBestOnlineTerminalForItem(
+            Character actor,
+            Item targetItem,
+            List<Item>? ignoredContainers,
+            XenoEnergistics.Storage.XeStorageService storage,
+            out bool cabinetNeedsItem)
+        {
+            cabinetNeedsItem = false;
+            if (Item.ItemList == null || XeServices.Network == null || Submarine.MainSub == null)
+            {
+                return null;
+            }
+
+            var allowedSubs = Submarine.MainSub.GetConnectedSubs();
+            var checkedGrids = new HashSet<ushort>();
+            Item? bestTerminal = null;
             float bestDistSq = float.MaxValue;
+
             for (int i = 0; i < Item.ItemList.Count; i++)
             {
                 var item = Item.ItemList[i];
                 if (item == null || item.Removed) { continue; }
-                if (item.Submarine == null || item.Submarine.Info?.Type != SubmarineType.Player) { continue; }
-                if (item.GetComponent<XeTerminalComponent>() == null) { continue; }
-                if (XeServices.Network.ResolveGridForTerminal(item.ID) is not { IsOnline: true }) { continue; }
+                if (item.Submarine == null || item.Submarine.Info?.Type != SubmarineType.Player || !allowedSubs.Contains(item.Submarine)) { continue; }
+
+                var term = item.GetComponent<XeTerminalComponent>();
+                if (term == null || term.IsWireless) { continue; }
+
+                var grid = XeServices.Network.ResolveGridForTerminal(item.ID);
+                if (grid is not { IsOnline: true }) { continue; }
+
+                if (checkedGrids.Add(grid.GridId))
+                {
+                    if (storage.HasNeedyConfiguredCabinetForItem(grid.GridId, targetItem))
+                    {
+                        cabinetNeedsItem = true;
+                        return null;
+                    }
+                }
+
+                if (ignoredContainers != null && ignoredContainers.Contains(item)) { continue; }
+                if (!storage.CanAcceptCleanupItem(grid.GridId, targetItem)) { continue; }
 
                 float dSq = Vector2.DistanceSquared(actor.WorldPosition, item.WorldPosition);
                 if (dSq < bestDistSq)
                 {
                     bestDistSq = dSq;
-                    best = item;
+                    bestTerminal = item;
                 }
             }
-            return best;
+
+            return bestTerminal;
+        }
+
+        private static List<ushort> CollectHeldStackIds(Character actor, Item primaryItem)
+        {
+            var ids = new List<ushort>(4) { primaryItem.ID };
+            var inv = primaryItem.ParentInventory;
+            if (inv == actor.Inventory)
+            {
+                int slotIdx = inv.FindIndex(primaryItem);
+                if (slotIdx >= 0)
+                {
+                    foreach (var sibling in inv.GetItemsAt(slotIdx))
+                    {
+                        if (sibling != null && !sibling.Removed && sibling.ID != primaryItem.ID &&
+                            sibling.Prefab == primaryItem.Prefab &&
+                            !sibling.OrderedToBeIgnored)
+                        {
+                            ids.Add(sibling.ID);
+                        }
+                    }
+                }
+            }
+            return ids;
         }
     }
 }

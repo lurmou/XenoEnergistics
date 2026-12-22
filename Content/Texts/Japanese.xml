@@ -91,7 +91,7 @@
   <xe.ui.view.grid>グリッド</xe.ui.view.grid>
   <xe.ui.view.list>リスト</xe.ui.view.list>
   <xe.ui.dropdeposit>離してネットワークに収納 (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>左: x1/製造  Shift+左: スタック  Alt+左: 製造  F: 特定  P: 固定  L: AIロック  K: 白リスト  Shift+ホイール: x1</xe.ui.gridhint>
+  <xe.ui.gridhint>左クリック: x1/製作  Shift+左: スタック  Alt+左: 製作  F: 位置特定  P: お気に入り  L: AIロック  Shift+ホイール: x1</xe.ui.gridhint>
   <xe.ui.locate>位置特定</xe.ui.locate>
   <xe.ui.refresh>更新</xe.ui.refresh>
   <xe.ui.virtualcabs>自動マウント済艦内キャビネット</xe.ui.virtualcabs>
@@ -802,25 +802,21 @@
   <xe.wpower.msg.noneenrolled>XE 無線給電に新規登録できる機器はありません</xe.wpower.msg.noneenrolled>
   <xe.msg.autorefillthreshold>自動補充しきい値を ≤%1% に設定しました</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>クリックで自動補充しきい値を切替（0% / 20% / 50% / 99%）。酸素・充電ラックはこの値で直接動作し、工作レシピの補充はバニラの最大耐久制限を受けます。</xe.craft.autorefillthreshold.tip>
-  <ordername.xe_cleanup_to_me>XE端末へ片付け</ordername.xe_cleanup_to_me>
-  <orderdialog.xe_cleanup_to_me>[name]、散らばった物をXE端末に収納してくれ！</orderdialog.xe_cleanup_to_me>
-  <orderdialogself.xe_cleanup_to_me>XE端末に片付けています！</orderdialogself.xe_cleanup_to_me>
-  <orderdialog.dismissed.xe_cleanup_to_me>[name]、XE端末への片付けありがとう！</orderdialog.dismissed.xe_cleanup_to_me>
   <entityname.xe_access_panel>XE 壁掛けアクセスパネル</entityname.xe_access_panel>
   <entitydescription.xe_access_panel>エアロックや医務室向けの小型壁掛けアクセス端末。xe_data_in 配線または AP 無線範囲内で利用でき、AI クルーも自動で利用します。パネルごとの初期フィルタとホワイトリストを保存可能。</entitydescription.xe_access_panel>
   <xe.bus.keeplist>保持</xe.bus.keeplist>
   <xe.bus.keeplist.tip>カンマ区切りの ID/タグ（例: underwaterscooter:2, plasmacutter:1）。通常モードではこのリスト内のアイテムを保管庫に残します。</xe.bus.keeplist.tip>
   <xe.bus.invertkeep>反転</xe.bus.invertkeep>
   <xe.bus.invertkeep.tip>反転モード: リスト内のアイテムのみ取り込み/整理を許可し、それ以外を保管庫に残します。</xe.bus.invertkeep.tip>
-  <xe.ui.whitelist.btn>リスト</xe.ui.whitelist.btn>
-  <xe.ui.whitelist.tip>この端末のホワイトリストのみ表示。ホバーして K で追加/削除。</xe.ui.whitelist.tip>
+  <xe.ui.whitelist.btn>お気に入り</xe.ui.whitelist.btn>
+  <xe.ui.whitelist.tip>このターミナルのお気に入りのみ表示します。アイテム上で P を押すとお気に入りに追加し先頭に固定します。</xe.ui.whitelist.tip>
   <xe.ui.defaultpreset.tip>クリックしてこの端末を開いた時の初期表示を選択（端末別に保存）。</xe.ui.defaultpreset.tip>
   <xe.ui.defaultpreset.auto>初期: 自動</xe.ui.defaultpreset.auto>
   <xe.ui.defaultpreset.all>初期: 全て</xe.ui.defaultpreset.all>
-  <xe.ui.defaultpreset.whitelist>初期: リスト</xe.ui.defaultpreset.whitelist>
+  <xe.ui.defaultpreset.whitelist>起動時: お気に入り</xe.ui.defaultpreset.whitelist>
   <xe.ui.defaultpreset.cat>初期: %1</xe.ui.defaultpreset.cat>
-  <xe.msg.whitelistadded>この端末のホワイトリストに追加しました。</xe.msg.whitelistadded>
-  <xe.msg.whitelistremoved>この端末のホワイトリストから削除しました。</xe.msg.whitelistremoved>
+  <xe.msg.whitelistadded>お気に入りに追加し先頭に固定しました。</xe.msg.whitelistadded>
+  <xe.msg.whitelistremoved>お気に入りから解除しました。</xe.msg.whitelistremoved>
   <xe.msg.rebalanced>キャビネットを均衡化しました（%1 件移動）</xe.msg.rebalanced>
   <xe.bus.evictempty.short>0% 交換</xe.bus.evictempty.short>
   <xe.bus.autoreclaim.short>超過回収</xe.bus.autoreclaim.short>
@@ -869,4 +865,5 @@
   <xe.ui.defaultpreset.opt.auto>前回を記憶</xe.ui.defaultpreset.opt.auto>
   <xe.ui.freezelayout.state.locked>並び固定：オン</xe.ui.freezelayout.state.locked>
   <xe.ui.freezelayout.state.unlocked>並び固定：オフ</xe.ui.freezelayout.state.unlocked>
+  <xe.ui.favorite.tip>お気に入り（先頭に固定）</xe.ui.favorite.tip>
 </infotexts>

@@ -156,11 +156,15 @@ namespace XenoEnergistics.Core
         private static bool OnUpgradeTryTakeResourcesPrefix(
             IEnumerable<UpgradeResourceCost>? resourceCosts,
             Character? character,
-            out IReadOnlyList<ItemPrefab> resourcesTaken,
+            ref IReadOnlyList<ItemPrefab> resourcesTaken,
             int? currentLevel,
-            ref bool __result)
+            ref bool __result,
+            bool __runOriginal)
         {
-            resourcesTaken = Array.Empty<ItemPrefab>();
+            if (!__runOriginal)
+            {
+                return true;
+            }
             if (!Authority.IsServerAuthority || resourceCosts == null || XeServices.Storage is not XeStorageService storage)
             {
                 return true;

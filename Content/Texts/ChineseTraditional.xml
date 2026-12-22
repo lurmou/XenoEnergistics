@@ -91,7 +91,7 @@
   <xe.ui.view.grid>網格</xe.ui.view.grid>
   <xe.ui.view.list>列表</xe.ui.view.list>
   <xe.ui.dropdeposit>放開存入物流網路 (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>左鍵: 取1/製造  Shift+左鍵: 取1組  Alt+左鍵: 製造  F: 定位  P: 置頂  L: AI鎖定  K: 白名單  Shift+滾輪: 逐個取</xe.ui.gridhint>
+  <xe.ui.gridhint>左鍵: 取1/製造  Shift+左鍵: 取1組  Alt+左鍵: 製造  F: 定位  P: 收藏置頂  L: AI鎖定  Shift+滾輪: 逐個取</xe.ui.gridhint>
   <xe.ui.locate>定位</xe.ui.locate>
   <xe.ui.refresh>重新整理</xe.ui.refresh>
   <xe.ui.virtualcabs>全船自動掛載儲物櫃</xe.ui.virtualcabs>
@@ -802,25 +802,21 @@
   <xe.wpower.msg.noneenrolled>無新增設備可接入 XE 無線供電</xe.wpower.msg.noneenrolled>
   <xe.msg.autorefillthreshold>已將自動回充閾值設為 ≤%1%</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>點擊切換自動回充觸發閾值（0% / 20% / 50% / 99%）。充氣架與充電座直接依此閾值輪換；加工台回充配方仍受原版最大耐久上限限制。</xe.craft.autorefillthreshold.tip>
-  <ordername.xe_cleanup_to_me>整理至 XE 終端</ordername.xe_cleanup_to_me>
-  <orderdialog.xe_cleanup_to_me>[name]，把散落的物品收到 XE 終端裡！</orderdialog.xe_cleanup_to_me>
-  <orderdialogself.xe_cleanup_to_me>正在把物品整理進 XE 終端！</orderdialogself.xe_cleanup_to_me>
-  <orderdialog.dismissed.xe_cleanup_to_me>[name]，謝謝你把東西收進 XE 終端！</orderdialog.dismissed.xe_cleanup_to_me>
   <entityname.xe_access_panel>XE 壁掛存取面板</entityname.xe_access_panel>
   <entitydescription.xe_access_panel>小巧的壁掛式純存取分機，適合安裝在氣閘室、醫療室或砲塔走廊。接入 xe_data_in 資料線或位於 AP 無線覆蓋內即可存取全船倉庫；AI 船員也會自動使用。支援依面板獨立固定開啟篩選與專屬白名單。</entitydescription.xe_access_panel>
   <xe.bus.keeplist>保留</xe.bus.keeplist>
   <xe.bus.keeplist.tip>逗號分隔的物品 ID/標籤，可帶數量（例如 underwaterscooter:2, plasmacutter:1, oxygentank）。預設模式下清單內物品留在櫃中，不會被一鍵入盤或整理吸走。</xe.bus.keeplist.tip>
   <xe.bus.invertkeep>反轉</xe.bus.invertkeep>
   <xe.bus.invertkeep.tip>反轉為不保留模式：清單內物品允許被吸走/整理回主網，清單外物品全部留在櫃中不動。</xe.bus.invertkeep.tip>
-  <xe.ui.whitelist.btn>白名單</xe.ui.whitelist.btn>
-  <xe.ui.whitelist.tip>僅顯示加入此終端專屬白名單的物品。懸停物品按 K 可加入/移出。</xe.ui.whitelist.tip>
+  <xe.ui.whitelist.btn>收藏</xe.ui.whitelist.btn>
+  <xe.ui.whitelist.tip>僅顯示此終端已收藏的物品。懸停物品按 P 可收藏並固定在頂部。</xe.ui.whitelist.tip>
   <xe.ui.defaultpreset.tip>點擊選擇每次開啟此終端時自動套用的預設檢視（每個終端獨立儲存）。</xe.ui.defaultpreset.tip>
   <xe.ui.defaultpreset.auto>開啟: 記憶</xe.ui.defaultpreset.auto>
   <xe.ui.defaultpreset.all>開啟: 全部</xe.ui.defaultpreset.all>
-  <xe.ui.defaultpreset.whitelist>開啟: 白名單</xe.ui.defaultpreset.whitelist>
+  <xe.ui.defaultpreset.whitelist>開啟: 收藏</xe.ui.defaultpreset.whitelist>
   <xe.ui.defaultpreset.cat>開啟: %1</xe.ui.defaultpreset.cat>
-  <xe.msg.whitelistadded>已加入此終端白名單。</xe.msg.whitelistadded>
-  <xe.msg.whitelistremoved>已移出此終端白名單。</xe.msg.whitelistremoved>
+  <xe.msg.whitelistadded>已收藏並固定在頂部。</xe.msg.whitelistadded>
+  <xe.msg.whitelistremoved>已取消收藏。</xe.msg.whitelistremoved>
   <xe.msg.rebalanced>櫃體已平衡（轉移 %1 件）</xe.msg.rebalanced>
   <xe.bus.evictempty.short>0% 換充</xe.bus.evictempty.short>
   <xe.bus.autoreclaim.short>超額回收</xe.bus.autoreclaim.short>
@@ -869,4 +865,5 @@
   <xe.ui.defaultpreset.opt.auto>記憶上次</xe.ui.defaultpreset.opt.auto>
   <xe.ui.freezelayout.state.locked>鎖定排序：已鎖定</xe.ui.freezelayout.state.locked>
   <xe.ui.freezelayout.state.unlocked>鎖定排序：未鎖定</xe.ui.freezelayout.state.unlocked>
+  <xe.ui.favorite.tip>已收藏（固定在頂部）</xe.ui.favorite.tip>
 </infotexts>

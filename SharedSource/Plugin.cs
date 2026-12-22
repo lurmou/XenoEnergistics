@@ -36,16 +36,6 @@ namespace XenoEnergistics
             XeRuntime.Initialize(hooks);
             XeHarmonyPatches.Apply(harmony);
 
-            try
-            {
-                PluginServiceProvider.GetService<IAIObjectiveRegistrar>()
-                    .RegisterObjectiveFactory(new XenoEnergistics.AI.XeCleanupOrderFactory());
-            }
-            catch
-            {
-                // Ignore if objective registrar is unavailable in a stripped test host
-            }
-
 #if SERVER
             XenoEnergistics.Net.ServerMessenger.Register(network, hooks);
 #endif

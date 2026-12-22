@@ -132,6 +132,7 @@ namespace XenoEnergistics.Core
             Check(errors, "Store+ItemQuantity.Add", ItemQuantityAddMethod, expectStatic: false);
             Check(errors, "Store+ItemQuantity(int, bool)", ItemQuantityCtor, expectStatic: false);
 #endif
+            errors.AddRange(XenoEnergistics.AI.XeCleanupBridge.ValidateReflectionBindings());
             return errors;
         }
 
@@ -223,7 +224,7 @@ namespace XenoEnergistics.Core
             TryPatch(
                 harmony,
                 refreshSellSub,
-                prefix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnStoreRefreshItemsToSellFromSubPrefix)),
+                prefix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnStoreRefreshItemsToSellFromSubPrefix)) { priority = Priority.First },
                 postfix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnStoreRefreshItemsToSellFromSubPostfix)) { priority = Priority.Last });
 
             var storeBuyItems = AccessTools.Method(typeof(Store), "BuyItems", Type.EmptyTypes);

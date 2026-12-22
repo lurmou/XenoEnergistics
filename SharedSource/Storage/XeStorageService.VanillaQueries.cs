@@ -288,6 +288,133 @@ namespace XenoEnergistics.Storage
             }
         }
 
+        public bool HasNeedyConfiguredCabinetForItem(ushort gridId, Item? item)
+        {
+            if (gridId == 0 || item == null || item.Removed || item.Prefab == null) { return false; }
+            EnsureNetworkBound();
+            var cabinetIds = _gridLinkedCabinets(gridId);
+            if (cabinetIds == null || cabinetIds.Count == 0) { return false; }
+
+            Identifier itemId = item.Prefab.Identifier;
+            string itemIdStr = itemId.Value;
+
+            for (int i = 0; i < cabinetIds.Count; i++)
+            {
+                ushort containerId = cabinetIds[i];
+                if (!ResolveCabinetHostAndConfig(containerId, out _, out var cfg)) { continue; }
+                if (cfg.AccessMode == XeAccessMode.ReadOnly) { continue; }
+                if (!_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
+                var inv = mc.Container.Inventory;
+                if (inv == null || !mc.Container.CanBeContained(item) || !inv.CanBePut(item)) { continue; }
+
+                if (cfg.Role == XeBusRole.PickupOut)
+                {
+                    if (!string.IsNullOrWhiteSpace(cfg.StockQuota))
+                    {
+                        var quotas = XeTagFilter.ParseStockQuota(cfg.StockQuota);
+                        for (int q = 0; q < quotas.Length; q++)
+                        {
+                            if (quotas[q].Identifier != itemId || quotas[q].TargetCount <= 0) { continue; }
+                            int current = CountItemsByPrefab(inv, itemId);
+                            if (current < quotas[q].TargetCount)
+                            {
+                                return true;
+                            }
+                        }
+                    }
+                    continue;
+                }
+
+                if (cfg.Role == XeBusRole.Storage)
+                {
+                    if (!string.IsNullOrWhiteSpace(cfg.AllowTags) && CabinetMatchesItem(cfg, item))
+                    {
+                        var tokens = XeTagFilter.ParseTokens(cfg.AllowTags);
+                        for (int t = 0; t < tokens.Length; t++)
+                        {
+                            if (string.Equals(tokens[t], itemIdStr, StringComparison.OrdinalIgnoreCase))
+                            {
+                                return true;
+                            }
+                        }
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(cfg.KeepList))
+                    {
+                        var keeps = XeTagFilter.ParseKeepList(cfg.KeepList);
+                        for (int k = 0; k < keeps.Length; k++)
+                        {
+                            if (string.Equals(keeps[k].Token, itemIdStr, StringComparison.OrdinalIgnoreCase))
+                            {
+                                if (keeps[k].MaxCount == int.MaxValue || CountItemsByPrefab(inv, itemId) < keeps[k].MaxCount)
+                                {
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static int CountItemsByPrefab(Inventory inv, Identifier itemId)
+        {
+            int count = 0;
+            foreach (var it in inv.AllItems)
+            {
+                if (it != null && !it.Removed && !it.IsInRemoveQueue && it.Prefab.Identifier == itemId)
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        public bool CanAcceptCleanupItem(ushort gridId, Item? item)
+        {
+            if (gridId == 0 || item == null || item.Removed || item.Prefab == null) { return false; }
+            EnsureNetworkBound();
+            var driveIds = _gridDrives(gridId);
+            if (driveIds == null || driveIds.Count == 0) { return false; }
+
+            var key = XeItemVariantHelper.BuildItemKey(item, out _);
+            if (IsKeyAiLocked(gridId, key)) { return false; }
+
+            if (!CanStoreInAnyVirtualCell(item, out bool requiresVault, out int vaultSubCount))
+            {
+                return false;
+            }
+            if (!requiresVault)
+            {
+                key = new XeItemKey(item.Prefab.Identifier, item.Quality);
+            }
+
+            EnterMountsScope();
+            try
+            {
+                var writableDrives = new List<(ushort DriveId, XeDriveComponent Drive, List<ushort> CellIds)>(driveIds.Count);
+                for (int d = 0; d < driveIds.Count; d++)
+                {
+                    ushort driveId = driveIds[d];
+                    var drive = FindDriveComponent(driveId);
+                    if (drive == null || drive.AccessMode == XeAccessMode.ReadOnly) { continue; }
+                    if (!_driveToCells.TryGetValue(driveId, out var cellIds)) { continue; }
+                    writableDrives.Add((driveId, drive, cellIds));
+                }
+                if (writableDrives.Count == 0) { return false; }
+
+                var candidates = new List<InsertBusSlotCandidate<InsertDestination>>(4);
+                CollectVirtualCellInsertCandidates(writableDrives, item, key, requiresVault, vaultSubCount, candidates);
+                return candidates.Count > 0;
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+        }
+
         private void MarkCellDirtyForSync(MountedCell mc)
         {
             mc.Cell.MarkPayloadDirty();

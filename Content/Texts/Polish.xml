@@ -91,7 +91,7 @@
   <xe.ui.view.grid>Siatka</xe.ui.view.grid>
   <xe.ui.view.list>Lista</xe.ui.view.list>
   <xe.ui.dropdeposit>Upuść, by zdeponować (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>LPM: x1/Craft  Shift+LPM: Stos  Alt+LPM: Craft  F: Znajdź  P: Przypnij  L: Blokada AI  K: Biała l.  Shift+Rolka: x1</xe.ui.gridhint>
+  <xe.ui.gridhint>LPM: x1/Wytwórz  Shift+LPM: Stos  Alt+LPM: Wytwórz  F: Zlokalizuj  P: Ulubione  L: Blok. AI  Shift+Kółko: x1</xe.ui.gridhint>
   <xe.ui.locate>Znajdź</xe.ui.locate>
   <xe.ui.refresh>Odśwież</xe.ui.refresh>
   <xe.ui.virtualcabs>Auto-zamontowane szafki okrętu</xe.ui.virtualcabs>
@@ -802,25 +802,21 @@
   <xe.wpower.msg.noneenrolled>Brak nowych urządzeń do zasilania bezprzewodowego XE</xe.wpower.msg.noneenrolled>
   <xe.msg.autorefillthreshold>Próg auto-uzupełniania ustawiono na ≤%1%</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>Kliknij, aby zmienić próg (0% / 20% / 50% / 99%). Stojaki używają progu bezpośrednio; receptury fabrykatora podlegają limitowi maxcondition.</xe.craft.autorefillthreshold.tip>
-  <ordername.xe_cleanup_to_me>Sprzątnij do XE</ordername.xe_cleanup_to_me>
-  <orderdialog.xe_cleanup_to_me>[name], odłóż luźne przedmioty do terminala XE!</orderdialog.xe_cleanup_to_me>
-  <orderdialogself.xe_cleanup_to_me>Odkładam przedmioty do terminala XE!</orderdialogself.xe_cleanup_to_me>
-  <orderdialog.dismissed.xe_cleanup_to_me>[name], dzięki za odłożenie wszystkiego do terminala XE!</orderdialog.dismissed.xe_cleanup_to_me>
   <entityname.xe_access_panel>Ścienny Panel Dostępu XE</entityname.xe_access_panel>
   <entitydescription.xe_access_panel>Kompaktowy terminal ścienny do szybkiego dostępu do magazynu ze śluzy lub ambulatorium. Przez xe_data_in lub zasięg AP; używany też przez AI. Obsługuje domyślny filtr i białą listę.</entitydescription.xe_access_panel>
   <xe.bus.keeplist>Zachowaj</xe.bus.keeplist>
   <xe.bus.keeplist.tip>ID/tagi oddzielone przecinkami z opcjonalną liczbą (np. underwaterscooter:2). Zostają w szafce podczas importu/sortowania.</xe.bus.keeplist.tip>
   <xe.bus.invertkeep>Odwróć</xe.bus.invertkeep>
   <xe.bus.invertkeep.tip>Odwróć: wymienione przedmioty można importować/sortować, reszta zostaje w szafce.</xe.bus.invertkeep.tip>
-  <xe.ui.whitelist.btn>Lista</xe.ui.whitelist.btn>
-  <xe.ui.whitelist.tip>Pokaż tylko białą listę tego terminala. Najedź i naciśnij K, aby dodać/usunąć.</xe.ui.whitelist.tip>
+  <xe.ui.whitelist.btn>Ulubione</xe.ui.whitelist.btn>
+  <xe.ui.whitelist.tip>Pokaż tylko ulubione przedmioty tego terminala. Najedź i naciśnij P, aby dodać do ulubionych i przypiąć na górze.</xe.ui.whitelist.tip>
   <xe.ui.defaultpreset.tip>Kliknij, aby wybrać domyślny widok po otwarciu tego terminala (zapisywany osobno).</xe.ui.defaultpreset.tip>
   <xe.ui.defaultpreset.auto>Start: Auto</xe.ui.defaultpreset.auto>
   <xe.ui.defaultpreset.all>Start: Wszystko</xe.ui.defaultpreset.all>
-  <xe.ui.defaultpreset.whitelist>Start: Lista</xe.ui.defaultpreset.whitelist>
+  <xe.ui.defaultpreset.whitelist>Otwórz: Ulubione</xe.ui.defaultpreset.whitelist>
   <xe.ui.defaultpreset.cat>Start: %1</xe.ui.defaultpreset.cat>
-  <xe.msg.whitelistadded>Dodano do białej listy terminala.</xe.msg.whitelistadded>
-  <xe.msg.whitelistremoved>Usunięto z białej listy terminala.</xe.msg.whitelistremoved>
+  <xe.msg.whitelistadded>Dodano do ulubionych i przypięto na górze.</xe.msg.whitelistadded>
+  <xe.msg.whitelistremoved>Usunięto z ulubionych.</xe.msg.whitelistremoved>
   <xe.msg.rebalanced>Szafka zbalansowana (przeniesiono: %1)</xe.msg.rebalanced>
   <xe.bus.evictempty.short>Wym. 0%</xe.bus.evictempty.short>
   <xe.bus.autoreclaim.short>Odbierz nadmiar</xe.bus.autoreclaim.short>
@@ -869,4 +865,5 @@ Kliknij, aby skonfigurować Tylko zachowaj / Limit zapasu</xe.ui.cabxe.tip>
   <xe.ui.defaultpreset.opt.auto>Zapamiętaj</xe.ui.defaultpreset.opt.auto>
   <xe.ui.freezelayout.state.locked>Kolejność: zablok.</xe.ui.freezelayout.state.locked>
   <xe.ui.freezelayout.state.unlocked>Kolejność: wolna</xe.ui.freezelayout.state.unlocked>
+  <xe.ui.favorite.tip>Ulubiony (Przypięty na górze)</xe.ui.favorite.tip>
 </infotexts>

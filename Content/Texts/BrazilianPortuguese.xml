@@ -91,7 +91,7 @@
   <xe.ui.view.grid>Grade</xe.ui.view.grid>
   <xe.ui.view.list>Lista</xe.ui.view.list>
   <xe.ui.dropdeposit>Solte para Depositar (x%1)</xe.ui.dropdeposit>
-  <xe.ui.gridhint>BE: x1/Criar  Shift+BE: Pilha  Alt+BE: Criar  F: Localizar  P: Fixar  L: Trava IA  K: Lista br.  Shift+Roda: x1</xe.ui.gridhint>
+  <xe.ui.gridhint>LMB: x1/Criar  Shift+LMB: Pilha  Alt+LMB: Criar  F: Localizar  P: Favorito  L: Bloq. IA  Shift+Scroll: x1</xe.ui.gridhint>
   <xe.ui.locate>Localizar</xe.ui.locate>
   <xe.ui.refresh>Atualizar</xe.ui.refresh>
   <xe.ui.virtualcabs>Armários do Submarino Auto-Montados</xe.ui.virtualcabs>
@@ -802,25 +802,21 @@
   <xe.wpower.msg.noneenrolled>Nenhum novo dispositivo para adicionar à energia sem fio XE</xe.wpower.msg.noneenrolled>
   <xe.msg.autorefillthreshold>Limite de recarga automática definido para ≤%1%</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>Clique para alternar o limite (0% / 20% / 50% / 99%). Suportes usam o limite diretamente; receitas de fabricação seguem limitadas por maxcondition.</xe.craft.autorefillthreshold.tip>
-  <ordername.xe_cleanup_to_me>Guardar no XE</ordername.xe_cleanup_to_me>
-  <orderdialog.xe_cleanup_to_me>[name], guarde os itens soltos no terminal XE!</orderdialog.xe_cleanup_to_me>
-  <orderdialogself.xe_cleanup_to_me>Guardando itens soltos no terminal XE!</orderdialogself.xe_cleanup_to_me>
-  <orderdialog.dismissed.xe_cleanup_to_me>[name], valeu por guardar tudo no terminal XE!</orderdialog.dismissed.xe_cleanup_to_me>
   <entityname.xe_access_panel>Painel de Acesso de Parede XE</entityname.xe_access_panel>
   <entitydescription.xe_access_panel>Terminal de parede compacto para acesso rápido ao estoque em eclusas ou enfermaria. Conecte xe_data_in ou use o AP sem fio; a IA também utiliza. Suporta filtro padrão e lista branca.</entitydescription.xe_access_panel>
   <xe.bus.keeplist>Manter</xe.bus.keeplist>
   <xe.bus.keeplist.tip>IDs/tags separados por vírgula com quantidade opcional (ex. underwaterscooter:2). Permanecem no armário ao importar/ordenar.</xe.bus.keeplist.tip>
   <xe.bus.invertkeep>Inverter</xe.bus.invertkeep>
   <xe.bus.invertkeep.tip>Inverter: itens da lista podem ser importados/ordenados e o restante permanece no armário.</xe.bus.invertkeep.tip>
-  <xe.ui.whitelist.btn>Lista</xe.ui.whitelist.btn>
-  <xe.ui.whitelist.tip>Mostrar apenas a lista branca deste terminal. Cursor + K para adicionar/remover.</xe.ui.whitelist.tip>
+  <xe.ui.whitelist.btn>Favoritos</xe.ui.whitelist.btn>
+  <xe.ui.whitelist.tip>Mostrar apenas itens favoritos deste terminal. Passe o mouse e pressione P para favoritar e fixar no topo.</xe.ui.whitelist.tip>
   <xe.ui.defaultpreset.tip>Clique para escolher a visualização padrão ao abrir este terminal (salvo por terminal).</xe.ui.defaultpreset.tip>
   <xe.ui.defaultpreset.auto>Abrir: Auto</xe.ui.defaultpreset.auto>
   <xe.ui.defaultpreset.all>Abrir: Tudo</xe.ui.defaultpreset.all>
-  <xe.ui.defaultpreset.whitelist>Abrir: Lista</xe.ui.defaultpreset.whitelist>
+  <xe.ui.defaultpreset.whitelist>Abrir: Favoritos</xe.ui.defaultpreset.whitelist>
   <xe.ui.defaultpreset.cat>Abrir: %1</xe.ui.defaultpreset.cat>
-  <xe.msg.whitelistadded>Adicionado à lista branca deste terminal.</xe.msg.whitelistadded>
-  <xe.msg.whitelistremoved>Removido da lista branca deste terminal.</xe.msg.whitelistremoved>
+  <xe.msg.whitelistadded>Adicionado aos favoritos e fixado no topo.</xe.msg.whitelistadded>
+  <xe.msg.whitelistremoved>Removido dos favoritos.</xe.msg.whitelistremoved>
   <xe.msg.rebalanced>Armário balanceado (%1 movidos)</xe.msg.rebalanced>
   <xe.bus.evictempty.short>Troca 0%</xe.bus.evictempty.short>
   <xe.bus.autoreclaim.short>Recolher excesso</xe.bus.autoreclaim.short>
@@ -869,4 +865,5 @@ Clique para configurar Apenas manter / Cota de estoque</xe.ui.cabxe.tip>
   <xe.ui.defaultpreset.opt.auto>Lembrar última</xe.ui.defaultpreset.opt.auto>
   <xe.ui.freezelayout.state.locked>Ordem: travada</xe.ui.freezelayout.state.locked>
   <xe.ui.freezelayout.state.unlocked>Ordem: livre</xe.ui.freezelayout.state.unlocked>
+  <xe.ui.favorite.tip>Favorito (Fixado no topo)</xe.ui.favorite.tip>
 </infotexts>

@@ -302,6 +302,7 @@ namespace Barotrauma.Items.Components
         public XeGridPowerBreakdown LastGridBreakdown => _lastGridBreakdown;
 
         public override bool HasPower => base.HasPower;
+        public override bool DisallowSellingItemsFromContainer => true;
 
         public bool IsHealthy =>
             item != null &&
@@ -317,6 +318,8 @@ namespace Barotrauma.Items.Components
         public XeControllerComponent(Item item, ContentXElement element)
             : base(item, element)
         {
+            item?.AddTag(Tags.DontSellItems);
+            item?.AddTag(Tags.DontTakeItems);
             IsActive = true;
         }
 
@@ -402,6 +405,8 @@ namespace Barotrauma.Items.Components
         public override void OnItemLoaded()
         {
             base.OnItemLoaded();
+            item?.AddTag(Tags.DontSellItems);
+            item?.AddTag(Tags.DontTakeItems);
             XeNodeRegistry.Register(item);
             IsActive = true;
             currPowerConsumption = PowerConsumption;

@@ -45,6 +45,7 @@ namespace Barotrauma.Items.Components
         public bool IsCrafting => ActiveJobId != 0 && IsActive;
         public float Progress => RequiredTime > 0f ? Math.Clamp(ProgressTimer / RequiredTime, 0f, 1f) : 0f;
         public bool IsReadyToComplete => IsCrafting && ProgressTimer >= RequiredTime;
+        public override bool DisallowSellingItemsFromContainer => true;
 
         public XeAutoAssemblerComponent(Item item, ContentXElement element)
             : base(item, element)
@@ -56,6 +57,8 @@ namespace Barotrauma.Items.Components
         public override void OnItemLoaded()
         {
             base.OnItemLoaded();
+            item.AddTag(Tags.DontSellItems);
+            item.AddTag(Tags.DontTakeItems);
             XenoEnergistics.Network.XeNodeRegistry.Register(item);
             _workChamber = item.GetComponent<ItemContainer>();
             IsActive = false;

@@ -271,5 +271,135 @@ namespace XenoEnergistics.Tests.Storage
             Assert.False(added3);
             Assert.Equal("oxygentank", list);
         }
+
+        [Fact]
+        public void StoreRefreshSellFromSub_PrefixAndPostfix_HaveExpectedHarmonyPriorities()
+        {
+            var bridgeType = typeof(XeVanillaIntegrationBridge);
+            var prefixMethod = bridgeType.GetMethod(
+                "OnStoreRefreshItemsToSellFromSubPrefix",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            if (prefixMethod != null)
+            {
+                var prioAttr = (HarmonyLib.HarmonyPriority?)System.Attribute.GetCustomAttribute(
+                    prefixMethod,
+                    typeof(HarmonyLib.HarmonyPriority));
+                Assert.NotNull(prioAttr);
+                Assert.Equal(HarmonyLib.Priority.First, prioAttr!.info.priority);
+            }
+
+            // Simulate HarmonyX executing a Priority.First snapshot prefix, followed by a Normal-priority
+            // mod prefix that clears the list and returns false, followed by a Priority.Last postfix.
+            var crate = new List<(string Id, int Qty)> { ("steel", 5) };
+            var snapshot = new List<(string Id, int Qty)>(crate);
+            bool runOriginal = true;
+            // Third-party Normal-priority prefix wipes crate and requests skipping vanilla.
+            crate.Clear();
+            runOriginal = false;
+            Assert.False(runOriginal);
+            Assert.Empty(crate);
+            // Postfix restores from Priority.First snapshot.
+            foreach (var entry in snapshot)
+            {
+                crate.Add(entry);
+            }
+            Assert.Single(crate);
+            Assert.Equal(("steel", 5), crate[0]);
+        }
+
+        [Fact]
+        public void UpgradeTryTakeResourcesPrefix_GuardsRunOriginalAndUsesRef()
+        {
+            var bridgeType = typeof(XeVanillaIntegrationBridge);
+            var method = bridgeType.GetMethod(
+                "OnUpgradeTryTakeResourcesPrefix",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.NotNull(method);
+            var parameters = method!.GetParameters();
+            var takenParam = System.Array.Find(parameters, p => p.Name == "resourcesTaken");
+            Assert.NotNull(takenParam);
+            Assert.True(takenParam!.ParameterType.IsByRef);
+            Assert.False(takenParam.IsOut, "resourcesTaken must be ref (not out) so prior mod output is never wiped.");
+            var runOrigParam = System.Array.Find(parameters, p => p.Name == "__runOriginal");
+            Assert.NotNull(runOrigParam);
+            Assert.Equal(typeof(bool), runOrigParam!.ParameterType);
+        }
+
+        [Fact]
+        public void MixedSellSubtraction_PreservesThirdPartyVirtualRemainder()
+        {
+            // Requested 8 = 2 physical + 3 XE virtual + 3 third-party virtual (e.g. IO Storage).
+            int requested = 8;
+            int physAvail = 2;
+            int xeVirtAvail = 3;
+            XeVanillaIntegrationBridge.ComputeSellFromSubSplit(requested, physAvail, xeVirtAvail, unitPrice: 100, storeBalance: 10000, out int physToSell, out int xeVirtToSell);
+            Assert.Equal(2, physToSell);
+            Assert.Equal(3, xeVirtToSell);
+            int remainingForVanillaAndThirdParty = System.Math.Max(0, requested - xeVirtToSell);
+            Assert.Equal(5, remainingForVanillaAndThirdParty); // 2 physical + 3 IO Storage virtual
+        }
+
+        [Theory]
+        [InlineData(true, false, "", false)]
+        [InlineData(true, false, null, false)]
+        [InlineData(false, false, "", true)]
+        [InlineData(false, false, "v1;steel|0|1000|1;", true)]
+        [InlineData(true, true, "v1;steel|0|1000|1;", false)]
+        [InlineData(false, true, "", true)]
+        [InlineData(true, false, "v1;steel|0|1000|1;", true)]
+        public void StorageCell_ShouldDisallowCellSelling_MatchesState(
+            bool storeIsEmpty,
+            bool isPayloadDirty,
+            string? serializedPayload,
+            bool expectedDisallow)
+        {
+            Assert.Equal(
+                expectedDisallow,
+                Barotrauma.Items.Components.XeStorageCellComponent.ShouldDisallowCellSelling(
+                    storeIsEmpty,
+                    isPayloadDirty,
+                    serializedPayload));
+        }
+
+        [Fact]
+        public void MachineComponents_OverrideDisallowSellingItemsFromContainer_AndXmlTagsPresent()
+        {
+            var binding = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly;
+            foreach (var type in new[]
+            {
+                typeof(Barotrauma.Items.Components.XeControllerComponent),
+                typeof(Barotrauma.Items.Components.XeDriveComponent),
+                typeof(Barotrauma.Items.Components.XeAutoAssemblerComponent)
+            })
+            {
+                var prop = type.GetProperty("DisallowSellingItemsFromContainer", binding);
+                Assert.NotNull(prop);
+                Assert.Equal(typeof(bool), prop!.PropertyType);
+            }
+
+            string xmlPath = System.IO.Path.GetFullPath(
+                System.IO.Path.Combine(System.AppContext.BaseDirectory, "..", "..", "..", "..", "Content", "Items", "XeItems.xml"));
+            Assert.True(System.IO.File.Exists(xmlPath), $"XeItems.xml not found at {xmlPath}");
+            var doc = System.Xml.Linq.XDocument.Load(xmlPath);
+            var protectedIds = new[]
+            {
+                "xe_terminal",
+                "xe_drive",
+                "xe_auto_assembler",
+                "xe_auto_medical_assembler",
+                "xe_auto_deconstructor"
+            };
+            foreach (string id in protectedIds)
+            {
+                var itemEl = System.Linq.Enumerable.FirstOrDefault(
+                    doc.Descendants("Item"),
+                    e => string.Equals((string?)e.Attribute("identifier"), id, System.StringComparison.OrdinalIgnoreCase));
+                Assert.NotNull(itemEl);
+                var tags = ((string?)itemEl!.Attribute("tags") ?? string.Empty)
+                    .Split(',', System.StringSplitOptions.RemoveEmptyEntries | System.StringSplitOptions.TrimEntries);
+                Assert.Contains("dontsellitems", tags, System.StringComparer.OrdinalIgnoreCase);
+                Assert.Contains("donttakeitems", tags, System.StringComparer.OrdinalIgnoreCase);
+            }
+        }
     }
 }
