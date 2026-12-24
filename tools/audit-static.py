@@ -446,6 +446,28 @@ def audit_bounded_decompress() -> list[str]:
     return [f"BOUNDED_DECOMPRESS OK (files_checked={files_checked})"]
 
 
+def audit_safe_sprite_slice() -> list[str]:
+    new_sprite_re = re.compile(r"\bnew\s+Sprite\s*\(")
+    violations: list[str] = []
+    hits = 0
+    for root in (MOD_DIR / "ClientSource", MOD_DIR / "SharedSource"):
+        if not root.exists():
+            continue
+        for path in sorted(root.rglob("*.cs")):
+            src = path.read_text(encoding="utf-8", errors="replace")
+            for m in new_sprite_re.finditer(src):
+                hits += 1
+                line_end = src.find("\n", m.start())
+                snippet = src[m.start() : (line_end if line_end != -1 else len(src))]
+                if "path:" not in snippet:
+                    line_no = src.count("\n", 0, m.start()) + 1
+                    rel = path.relative_to(MOD_DIR).as_posix()
+                    violations.append(f"{rel}:{line_no} new Sprite() missing 'path:' (breaks Barotrauma textureRefCounts)")
+    if violations:
+        fail("Unsafe Sprite wrapper(s) detected:\n  " + "\n  ".join(violations))
+    return [f"SAFE_SPRITE_SLICE OK (calls={hits})"]
+
+
 def main() -> None:
     lines: list[str] = []
     lines.extend(audit_items_xml())
@@ -459,6 +481,7 @@ def main() -> None:
     lines.extend(audit_external_storage_coverage())
     lines.extend(audit_server_handler_guards())
     lines.extend(audit_bounded_decompress())
+    lines.extend(audit_safe_sprite_slice())
     for l in lines:
         print(f"[PASS] {l}")
 

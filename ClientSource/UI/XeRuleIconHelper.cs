@@ -144,30 +144,57 @@ namespace XenoEnergistics.UI
             return sprite.Texture != null && !sprite.Texture.IsDisposed;
         }
 
+        private static Sprite CreateSlicedSprite(Sprite sourceSprite, Rectangle src)
+        {
+            Texture2D tex = sourceSprite.Texture!;
+            string fullPath = sourceSprite.FullPath ?? string.Empty;
+            // Always pass sourceSprite.FullPath so Barotrauma's Sprite.textureRefCounts tracks this slice;
+            // otherwise ~Sprite() finalizer skips refcounting and disposes the shared atlas/XeSprites Texture2D!
+            var sprite = new Sprite(tex, src, newOffset: Vector2.Zero, newRotation: 0f, path: string.IsNullOrEmpty(fullPath) ? null : fullPath)
+            {
+                RelativeOrigin = new Vector2(0.5f, 0.5f)
+            };
+            if (string.IsNullOrEmpty(fullPath))
+            {
+                GC.SuppressFinalize(sprite);
+            }
+            return sprite;
+        }
+
         public static void ResetCache()
         {
-            cachedXeHeaderIcon = null;
-            cachedXeHeaderTex = null;
-            cachedUiIconTex = null;
-            cachedClockSprite = null;
-            cachedClockTex = null;
-            CachedUiIcons.Clear();
+            if (cachedXeHeaderIcon != null && !IsSpriteDrawable(cachedXeHeaderIcon))
+            {
+                cachedXeHeaderIcon = null;
+                cachedXeHeaderTex = null;
+            }
+            if (cachedClockSprite != null && !IsSpriteDrawable(cachedClockSprite))
+            {
+                cachedClockSprite = null;
+                cachedClockTex = null;
+            }
+            if (cachedUiIconTex == null || cachedUiIconTex.IsDisposed)
+            {
+                cachedUiIconTex = null;
+                CachedUiIcons.Clear();
+            }
         }
 
         public static Sprite? GetUiIconSprite(XeUiIcon icon)
         {
-            Texture2D? tex = null;
+            Sprite? sourceSprite = null;
             if (ItemPrefab.Prefabs != null &&
                 ItemPrefab.Prefabs.TryGet("xe_terminal".ToIdentifier(), out ItemPrefab? termPrefab) &&
                 IsSpriteDrawable(termPrefab?.Sprite))
             {
-                tex = termPrefab!.Sprite!.Texture;
+                sourceSprite = termPrefab!.Sprite!;
             }
-            if (tex == null)
+            if (sourceSprite?.Texture == null)
             {
                 return GetMiscFallbackSprite();
             }
 
+            Texture2D tex = sourceSprite.Texture;
             if (cachedUiIconTex != tex || cachedUiIconTex.IsDisposed)
             {
                 cachedUiIconTex = tex;
@@ -183,10 +210,7 @@ namespace XenoEnergistics.UI
             Rectangle src = idx < 11
                 ? new Rectangle(256 + idx * 64, 672, 64, 64)
                 : new Rectangle(((idx - 11) % 16) * 64, 800 + ((idx - 11) / 16) * 64, 64, 64);
-            var sprite = new Sprite(tex, src, newOffset: Vector2.Zero)
-            {
-                RelativeOrigin = new Vector2(0.5f, 0.5f)
-            };
+            var sprite = CreateSlicedSprite(sourceSprite, src);
             CachedUiIcons[icon] = sprite;
             return sprite;
         }
@@ -218,10 +242,7 @@ namespace XenoEnergistics.UI
                 if (cachedClockSprite == null || cachedClockTex != tex || !IsSpriteDrawable(cachedClockSprite))
                 {
                     cachedClockTex = tex;
-                    cachedClockSprite = new Sprite(tex, new Rectangle(629, 397, 64, 64), newOffset: Vector2.Zero)
-                    {
-                        RelativeOrigin = new Vector2(0.5f, 0.5f)
-                    };
+                    cachedClockSprite = CreateSlicedSprite(atlasSprite, new Rectangle(629, 397, 64, 64));
                 }
                 return cachedClockSprite;
             }
@@ -251,10 +272,7 @@ namespace XenoEnergistics.UI
                 termPrefab!.Sprite!.Texture is { IsDisposed: false } tex)
             {
                 cachedXeHeaderTex = tex;
-                cachedXeHeaderIcon = new Sprite(tex, new Rectangle(960, 0, 64, 64), newOffset: Vector2.Zero)
-                {
-                    RelativeOrigin = new Vector2(0.5f, 0.5f)
-                };
+                cachedXeHeaderIcon = CreateSlicedSprite(termPrefab.Sprite, new Rectangle(960, 0, 64, 64));
                 return cachedXeHeaderIcon;
             }
             return GetBalanceIconSprite();
