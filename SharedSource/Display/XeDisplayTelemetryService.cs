@@ -115,7 +115,7 @@ namespace XenoEnergistics.Display
                     for (int i = 0; i < Item.ItemList.Count; i++)
                     {
                         var item = Item.ItemList[i];
-                        if (item == null || item.Removed || item.NonInteractable || item.HiddenInGame || item.ParentInventory != null || item.Submarine != sub)
+                        if (!XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(item) || item!.ParentInventory != null || item.Submarine != sub)
                         {
                             continue;
                         }
@@ -135,9 +135,9 @@ namespace XenoEnergistics.Display
                         var pump = item.GetComponent<Pump>();
                         var junction = item.GetComponent<PowerTransfer>();
                         var fabricator = item.GetComponent<Fabricator>();
-                        var deconstructor = item.GetComponent<Deconstructor>();
+                        bool isDeconstructor = Barotrauma.Items.Components.XeLinkerComponent.IsVanillaDeconstructor(item);
 
-                        if (reactor == null && pump == null && junction == null && fabricator == null && deconstructor == null)
+                        if (reactor == null && pump == null && junction == null && fabricator == null && !isDeconstructor)
                         {
                             continue;
                         }
@@ -669,7 +669,8 @@ namespace XenoEnergistics.Display
                 };
             }
 
-            if (target.GetComponent<Deconstructor>() is { } decon)
+            if (Barotrauma.Items.Components.XeLinkerComponent.IsVanillaDeconstructor(target) &&
+                target.GetComponent<Deconstructor>() is { } decon)
             {
                 string statusKey = !decon.HasPower
                     ? "xe.display.machine.nopower"
@@ -679,7 +680,7 @@ namespace XenoEnergistics.Display
                     EntityId = target.ID,
                     Name = name,
                     StatusKey = statusKey,
-                    Progress = decon.IsActive ? 0.5f : 0f,
+                    Progress = decon.IsActive ? XeAutomationService.GetDeconstructorProgress(decon) : 0f,
                     Detail = $"{cond:0}%",
                     IsHealthy = decon.HasPower && cond >= 50f
                 };

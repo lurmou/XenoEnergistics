@@ -777,6 +777,7 @@ namespace XenoEnergistics.Storage
             bool sawLockedMatch = false;
             bool sawFullActorInventory = false;
             bool droppedAnyToFloor = false;
+            bool placedAnyInBackpack = false;
 
             _inTransferOp = true;
             EnterMountsScope();
@@ -1018,19 +1019,20 @@ namespace XenoEnergistics.Storage
 
                             var (allowsAny, isDivingSuit) = GetPrefabSlotProfile(virtualPrefab);
                             float? checkCond = liveIo.ConditionRaw;
-                            ushort actorId = actor.ID;
                             Identifier spawnedPrefabId = virtualPrefab.Identifier;
                             double nowTime = Timing.TotalTime;
+                            Inventory spawnTargetInv = actor.Inventory;
+                            ushort pendingOwnerId = actor.ID;
+                            bool spawnedToBackpack = false;
                             if (allowsAny)
                             {
-                                int canPutCount = actor.Inventory.HowManyCanBePut(virtualPrefab, checkCond);
-                                int alreadyPending = _pendingActorSpawns.GetReserved(actorId, spawnedPrefabId, nowTime);
-                                if (canPutCount - alreadyPending <= 0)
+                                if (!ResolveExtractTargetInventory(actor, virtualPrefab, checkCond, nowTime, out var resolvedInv, out pendingOwnerId, out spawnedToBackpack) || resolvedInv == null)
                                 {
                                     sawFullActorInventory = true;
                                     stopActorFull = true;
                                     break;
                                 }
+                                spawnTargetInv = resolvedInv;
                             }
 
                             if (XeExternalStorageRegistry.TryConsume(liveIo, 1) <= 0)
@@ -1075,15 +1077,16 @@ namespace XenoEnergistics.Storage
                                 droppedAnyToFloor = true;
                             }
 
-                            _pendingActorSpawns.Reserve(actorId, spawnedPrefabId, 1, nowTime);
+                            if (spawnedToBackpack) { placedAnyInBackpack = true; }
+                            _pendingActorSpawns.Reserve(pendingOwnerId, spawnedPrefabId, 1, nowTime);
                             Entity.Spawner.AddItemToSpawnQueue(
                                 virtualPrefab,
-                                actor.Inventory,
+                                spawnTargetInv,
                                 condition: spawnCond,
                                 quality: key.Quality,
                                 onSpawned: spawned =>
                                 {
-                                    _pendingActorSpawns.Release(actorId, spawnedPrefabId, 1);
+                                    _pendingActorSpawns.Release(pendingOwnerId, spawnedPrefabId, 1);
                                     if (spawned != null && !spawned.Removed && spawned.MaxCondition > 0f)
                                     {
                                         spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * (actualPct / 100f), 0f, spawned.MaxCondition);
@@ -1115,7 +1118,7 @@ namespace XenoEnergistics.Storage
                                 break;
                             }
 
-                            if (!TryPutIntoCharacterInventory(actor, itemToMove))
+                            if (!TryPutIntoCharacterInventory(actor, itemToMove, out bool placedInBag))
                             {
                                 if (!AllowsAnySlot(itemToMove))
                                 {
@@ -1132,7 +1135,8 @@ namespace XenoEnergistics.Storage
                                 break;
                             }
 
-                            SyncSourceInventoryInMp(sourceInv, actor.Inventory);
+                            if (placedInBag) { placedAnyInBackpack = true; }
+                            SyncSourceInventoryInMp(sourceInv, itemToMove.ParentInventory ?? actor.Inventory);
                             moved++;
                         }
                         else if (src.VirtualCell is { } cellMc)
@@ -1147,8 +1151,7 @@ namespace XenoEnergistics.Storage
                                     float? checkCond = virtualPrefab.Health > 0f
                                         ? virtualPrefab.Health * (src.ConditionPercentage / 100f)
                                         : null;
-                                    int canPutCount = actor.Inventory.HowManyCanBePut(virtualPrefab, checkCond);
-                                    if (canPutCount - queuedVirtualSpawns <= 0)
+                                    if (!CanActorHoldAnyMore(actor, virtualPrefab, checkCond, queuedVirtualSpawns, _pendingActorSpawns, Timing.TotalTime))
                                     {
                                         sawFullActorInventory = true;
                                         stopActorFull = true;
@@ -1179,7 +1182,7 @@ namespace XenoEnergistics.Storage
                                     break;
                                 }
 
-                                if (!TryPutIntoCharacterInventory(actor, restored))
+                                if (!TryPutIntoCharacterInventory(actor, restored, out bool restoredInBag))
                                 {
                                     if (!AllowsAnySlot(restored))
                                     {
@@ -1199,6 +1202,7 @@ namespace XenoEnergistics.Storage
                                     break;
                                 }
 
+                                if (restoredInBag) { placedAnyInBackpack = true; }
                                 XeMissionBridge.NotifyVirtualItemExtractedToWorld(restored, actor.Submarine, actor);
                                 dirtyCells.Add(cellMc);
                                 queuedVirtualSpawns++;
@@ -1215,19 +1219,20 @@ namespace XenoEnergistics.Storage
                                 float? checkCond = virtualPrefab.Health > 0f
                                     ? virtualPrefab.Health * (src.ConditionPercentage / 100f)
                                     : null;
-                                ushort actorId = actor.ID;
                                 Identifier spawnedPrefabId = virtualPrefab.Identifier;
                                 double nowTime = Timing.TotalTime;
+                                Inventory spawnTargetInv = actor.Inventory;
+                                ushort pendingOwnerId = actor.ID;
+                                bool spawnedToBackpack = false;
                                 if (allowsAny)
                                 {
-                                    int canPutCount = actor.Inventory.HowManyCanBePut(virtualPrefab, checkCond);
-                                    int alreadyPending = _pendingActorSpawns.GetReserved(actorId, spawnedPrefabId, nowTime);
-                                    if (canPutCount - alreadyPending <= 0)
+                                    if (!ResolveExtractTargetInventory(actor, virtualPrefab, checkCond, nowTime, out var resolvedInv, out pendingOwnerId, out spawnedToBackpack) || resolvedInv == null)
                                     {
                                         sawFullActorInventory = true;
                                         stopActorFull = true;
                                         break;
                                     }
+                                    spawnTargetInv = resolvedInv;
                                 }
 
                                 if (cellMc.Cell.Store.Extract(key, 1, extractedBuckets) <= 0 || extractedBuckets.Count == 0)
@@ -1274,15 +1279,16 @@ namespace XenoEnergistics.Storage
                                     droppedAnyToFloor = true;
                                 }
 
-                                _pendingActorSpawns.Reserve(actorId, spawnedPrefabId, 1, nowTime);
+                                if (spawnedToBackpack) { placedAnyInBackpack = true; }
+                                _pendingActorSpawns.Reserve(pendingOwnerId, spawnedPrefabId, 1, nowTime);
                                 Entity.Spawner.AddItemToSpawnQueue(
                                     virtualPrefab,
-                                    actor.Inventory,
+                                    spawnTargetInv,
                                     condition: spawnCond,
                                     quality: key.Quality,
                                     onSpawned: spawned =>
                                     {
-                                        _pendingActorSpawns.Release(actorId, spawnedPrefabId, 1);
+                                        _pendingActorSpawns.Release(pendingOwnerId, spawnedPrefabId, 1);
                                         if (spawned == null || spawned.Removed) { return; }
                                         if (spawned.MaxCondition > 0f)
                                         {
@@ -1319,7 +1325,10 @@ namespace XenoEnergistics.Storage
             if (moved > 0)
             {
                 FlushDirtyContainers();
-                return XeCommandResult.Ok(moved, droppedAnyToFloor ? "xe.msg.extractedfloor" : "xe.msg.extracted");
+                string msgKey = droppedAnyToFloor
+                    ? "xe.msg.extractedfloor"
+                    : (placedAnyInBackpack ? "xe.msg.extractedbackpack" : "xe.msg.extracted");
+                return XeCommandResult.Ok(moved, msgKey);
             }
 
             if (sawFullActorInventory)
@@ -1552,7 +1561,7 @@ namespace XenoEnergistics.Storage
 
                 var grid = _boundNetwork.GetGridById(cellMc.GridId);
                 if (grid == null || !grid.IsOnline) { continue; }
-                if (!submarine.IsEntityFoundOnThisSub(cellMc.Item, includingConnectedSubs: true)) { continue; }
+                if (!submarine.IsEntityFoundOnThisSub(cellMc.Item, includingConnectedSubs: true, allowDifferentType: true)) { continue; }
 
                 matchedKeys.Clear();
                 cellMc.Cell.Store.CollectMatchingKeys(idFilter, exactQuality: null, matchedKeys);
@@ -1578,7 +1587,7 @@ namespace XenoEnergistics.Storage
                 if (cellMc.Item.Removed || !cellMc.AccountedInTerminal) { continue; }
                 var grid = _boundNetwork.GetGridById(cellMc.GridId);
                 if (grid == null || !grid.IsOnline) { continue; }
-                if (!submarine.IsEntityFoundOnThisSub(cellMc.Item, includingConnectedSubs: true)) { continue; }
+                if (!submarine.IsEntityFoundOnThisSub(cellMc.Item, includingConnectedSubs: true, allowDifferentType: true)) { continue; }
 
                 keys.Clear();
                 cellMc.Cell.Store.CollectAllKeys(keys);

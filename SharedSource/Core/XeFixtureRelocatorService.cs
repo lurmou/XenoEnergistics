@@ -262,7 +262,7 @@ namespace XenoEnergistics.Core
             // Tier 2: Mounted functional machines, containers, doors, XE nodes
             foreach (var other in Item.ItemList)
             {
-                if (other == null || other.Removed || other.Submarine != sub || other.ID == ignoreEntityId)
+                if (!XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(other) || other!.Submarine != sub || other.ID == ignoreEntityId)
                 {
                     continue;
                 }
@@ -414,7 +414,15 @@ namespace XenoEnergistics.Core
                 }
             }
 
-            bool hasPhysicalItems = target.GetComponent<ItemContainer>()?.Inventory is { } inv && !inv.IsEmpty();
+            bool hasPhysicalItems = false;
+            foreach (var ic in target.GetComponents<ItemContainer>())
+            {
+                if (ic?.Inventory != null && !ic.Inventory.IsEmpty())
+                {
+                    hasPhysicalItems = true;
+                    break;
+                }
+            }
             bool hasExternalOverflow = XenoEnergistics.Compat.XeContainerLogicalStock.HasExternalOverflow(target);
             if (hasPhysicalItems || hasExternalOverflow)
             {

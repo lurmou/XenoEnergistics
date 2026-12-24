@@ -111,6 +111,7 @@ namespace XenoEnergistics.UI
         private double nextLiveDetailsPollTime;
         private string lastLeftListSignature = string.Empty;
         private string lastLeftStructureSignature = string.Empty;
+        private readonly XeCollapsibleState leftSectionCollapsed = new();
         private string lastDetailsSignature = string.Empty;
         private string lastDetailsStructureSignature = string.Empty;
         private string lastAppliedControlSignature = string.Empty;
@@ -373,15 +374,22 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.04f
             };
             roomFilterBtn = new GUIButton(
-                new RectTransform(new Vector2(0.96f, 0.96f), roomFilterHost.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                new RectTransform(new Vector2(0.94f, 0.94f), roomFilterHost.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
                 string.Empty,
                 Alignment.Center,
                 "GUIButtonSmallFreeScale")
             {
-                ToolTip = TextManager.Get("xe.net.room.btn.tip").Fallback("Open submarine room map and click a room to filter containers"),
+                ToolTip = TextManager.Get("xe.minimap.title"),
                 OnClicked = (_, _) =>
                 {
-                    ToggleRoomPickerPopover();
+                    radarExpanded = !radarExpanded;
+                    if (radarExpanded && configDrawerExpanded)
+                    {
+                        configDrawerExpanded = false;
+                        SyncConfigDrawerLayout();
+                    }
+                    SyncRoomFilterButtonVisual();
+                    SyncBottomDetailsLayout(force: true);
                     return true;
                 }
             };
@@ -575,18 +583,8 @@ namespace XenoEnergistics.UI
                 AbsoluteSpacing = 5
             };
 
-            radarToggleBtn = XeUiChromeHelper.CreateFramedIconButton(
-                new RectTransform(new Vector2(0.92f, 0.92f), hdrActionsLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
-                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.RadarMap),
-                TextManager.Get("xe.minimap.title"),
-                () =>
-                {
-                    radarExpanded = !radarExpanded;
-                    SyncBottomDetailsLayout(force: true);
-                },
-                out radarToggleIcon,
-                XeRuleIconHelper.VanillaFramedIconNormal,
-                iconScale: 0.76f);
+            radarToggleBtn = null;
+            radarToggleIcon = null;
 
             headerLocateBtn = XeUiChromeHelper.CreateFramedIconButton(
                 new RectTransform(new Vector2(0.92f, 0.92f), hdrActionsLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
@@ -803,7 +801,7 @@ namespace XenoEnergistics.UI
 
             new GUITextBlock(
                 new RectTransform(new Vector2(1f, 0.07f), layout.RectTransform),
-                TextManager.Get("xe.net.room.hint").Fallback("Click any room to filter & auto-close · Cyan = has storage · Gold = active"),
+                TextManager.Get("xe.net.room.hint").Fallback("Click any room to filter & auto-close  Cyan = has storage  Gold = active"),
                 DimHintColor,
                 GUIStyle.SmallFont,
                 Alignment.CenterLeft)
@@ -900,36 +898,36 @@ namespace XenoEnergistics.UI
         private void SyncRoomFilterButtonVisual()
         {
             bool hasRoom = !string.IsNullOrEmpty(leftRoomFilter);
-            bool popoverOpen = roomPickerPopover?.Visible ?? false;
+            bool popoverOpen = radarExpanded;
 
             if (roomFilterBtn != null)
             {
-                roomFilterBtn.Text = hasRoom ? leftRoomFilter : string.Empty;
+                roomFilterBtn.Text = string.Empty;
                 roomFilterBtn.Selected = hasRoom || popoverOpen;
-                roomFilterBtn.TextColor = hasRoom
-                    ? Color.LightGoldenrodYellow
-                    : (popoverOpen ? HeaderAccentColor : GUIStyle.TextColorNormal);
                 roomFilterBtn.ToolTip = hasRoom
-                    ? $"{leftRoomFilter}\n{TextManager.Get("xe.net.room.btn.tip").Fallback("Click to change room filter").Value}"
-                    : TextManager.Get("xe.net.room.btn.tip").Fallback("Open submarine room map and click a room to filter containers");
+                    ? RichString.Rich($"‖color:#f2c44d‖{leftRoomFilter}‖color:end‖\n{TextManager.Get("xe.minimap.title").Value}")
+                    : TextManager.Get("xe.minimap.title");
             }
             if (roomFilterIcon != null)
             {
-                roomFilterIcon.Visible = !hasRoom;
-                roomFilterIcon.Color = popoverOpen ? XeRuleIconHelper.CyanActive : XeRuleIconHelper.VanillaFramedIconNormal;
+                roomFilterIcon.Visible = true;
+                roomFilterIcon.Color = hasRoom
+                    ? Color.LightGoldenrodYellow
+                    : (popoverOpen ? XeRuleIconHelper.CyanActive : XeRuleIconHelper.VanillaFramedIconNormal);
             }
             if (roomFilterBtn != null && leftSearchBox != null && roomFilterHost != null)
             {
-                leftSearchBox.RectTransform.RelativeSize = new Vector2(hasRoom ? 0.62f : 0.86f, 1f);
-                roomFilterHost.RectTransform.RelativeSize = new Vector2(hasRoom ? 0.36f : 0.12f, 1f);
-                roomFilterBtn.RectTransform.ScaleBasis = hasRoom ? ScaleBasis.Normal : ScaleBasis.BothHeight;
-                roomFilterBtn.RectTransform.RelativeSize = hasRoom ? new Vector2(0.76f, 0.96f) : new Vector2(0.96f, 0.96f);
+                leftSearchBox.RectTransform.RelativeSize = new Vector2(hasRoom ? 0.76f : 0.86f, 1f);
+                roomFilterHost.RectTransform.RelativeSize = new Vector2(hasRoom ? 0.22f : 0.12f, 1f);
+                roomFilterBtn.RectTransform.ScaleBasis = ScaleBasis.BothHeight;
+                roomFilterBtn.RectTransform.RelativeSize = new Vector2(0.94f, 0.94f);
             }
             if (roomFilterClearBtn != null)
             {
                 roomFilterClearBtn.Visible = hasRoom;
                 roomFilterClearBtn.IgnoreLayoutGroups = !hasRoom;
             }
+            (leftSearchBox?.Parent as GUILayoutGroup)?.Recalculate();
             roomFilterHost?.Recalculate();
         }
 

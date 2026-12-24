@@ -311,8 +311,106 @@ namespace XenoEnergistics.Storage
             return true;
         }
 
+        private static readonly InvSlotType[] WornOverflowSlots =
+        {
+            InvSlotType.Bag,
+            InvSlotType.OuterClothes,
+            InvSlotType.InnerClothes
+        };
+
+        private static void CollectWornStorageContainers(Character actor, List<ItemContainer> buffer)
+        {
+            buffer.Clear();
+            var inv = actor.Inventory;
+            if (inv == null) { return; }
+
+            var seen = new HashSet<ushort>();
+            for (int s = 0; s < WornOverflowSlots.Length; s++)
+            {
+                var worn = inv.GetItemInLimbSlot(WornOverflowSlots[s]);
+                if (worn == null || worn.Removed || worn.IsInRemoveQueue || !seen.Add(worn.ID)) { continue; }
+                if (IsDivingSuitItem(worn)) { continue; }
+
+                foreach (var cont in worn.GetComponents<ItemContainer>())
+                {
+                    if (cont?.Inventory == null || !cont.DrawInventory || cont.HideItems) { continue; }
+                    buffer.Add(cont);
+                }
+            }
+        }
+
+        private bool ResolveExtractTargetInventory(
+            Character actor,
+            ItemPrefab prefab,
+            float? checkCond,
+            double nowTime,
+            out Inventory? targetInv,
+            out ushort pendingOwnerId,
+            out bool isBackpack)
+        {
+            targetInv = null;
+            pendingOwnerId = 0;
+            isBackpack = false;
+            if (actor.Inventory == null) { return false; }
+
+            int mainCap = actor.Inventory.HowManyCanBePut(prefab, checkCond);
+            int mainPending = _pendingActorSpawns.GetReserved(actor.ID, prefab.Identifier, nowTime);
+            if (mainCap - mainPending > 0)
+            {
+                targetInv = actor.Inventory;
+                pendingOwnerId = actor.ID;
+                isBackpack = false;
+                return true;
+            }
+
+            var wornContainers = new List<ItemContainer>();
+            CollectWornStorageContainers(actor, wornContainers);
+            for (int i = 0; i < wornContainers.Count; i++)
+            {
+                var cont = wornContainers[i];
+                if (cont.Inventory == null || !cont.CanBeContained(prefab)) { continue; }
+                int bagCap = cont.Inventory.HowManyCanBePut(prefab, checkCond);
+                int bagPending = _pendingActorSpawns.GetReserved(cont.Item.ID, prefab.Identifier, nowTime);
+                if (bagCap - bagPending > 0)
+                {
+                    targetInv = cont.Inventory;
+                    pendingOwnerId = cont.Item.ID;
+                    isBackpack = true;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool CanActorHoldAnyMore(Character actor, ItemPrefab prefab, float? checkCond, int alreadyPendingMain, XePendingSpawnTracker pendingTracker, double nowTime)
+        {
+            if (actor.Inventory == null) { return false; }
+            if (actor.Inventory.HowManyCanBePut(prefab, checkCond) - alreadyPendingMain > 0) { return true; }
+
+            var wornContainers = new List<ItemContainer>();
+            CollectWornStorageContainers(actor, wornContainers);
+            for (int i = 0; i < wornContainers.Count; i++)
+            {
+                var cont = wornContainers[i];
+                if (cont.Inventory == null || !cont.CanBeContained(prefab)) { continue; }
+                int bagPending = pendingTracker.GetReserved(cont.Item.ID, prefab.Identifier, nowTime);
+                if (cont.Inventory.HowManyCanBePut(prefab, checkCond) - bagPending > 0)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private static bool TryPutIntoCharacterInventory(Character actor, Item item)
         {
+            return TryPutIntoCharacterInventory(actor, item, out _);
+        }
+
+        private static bool TryPutIntoCharacterInventory(Character actor, Item item, out bool placedInBackpack)
+        {
+            placedInBackpack = false;
             var inv = actor.Inventory;
             if (inv == null || item == null || item.Removed) { return false; }
 
@@ -321,9 +419,23 @@ namespace XenoEnergistics.Storage
                 return true;
             }
 
-            if (HasAnyAllowedSlot(item))
+            if (HasAnyAllowedSlot(item) &&
+                inv.TryPutItem(item, actor, allowedSlots: item.AllowedSlots, createNetworkEvent: true))
             {
-                return inv.TryPutItem(item, actor, allowedSlots: item.AllowedSlots, createNetworkEvent: true);
+                return true;
+            }
+
+            var wornContainers = new List<ItemContainer>();
+            CollectWornStorageContainers(actor, wornContainers);
+            for (int i = 0; i < wornContainers.Count; i++)
+            {
+                var cont = wornContainers[i];
+                if (cont.Inventory == null) { continue; }
+                if (cont.Inventory.TryPutItem(item, actor, allowedSlots: null, createNetworkEvent: true))
+                {
+                    placedInBackpack = true;
+                    return true;
+                }
             }
 
             return false;

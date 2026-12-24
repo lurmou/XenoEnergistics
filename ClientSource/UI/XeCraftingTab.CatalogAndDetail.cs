@@ -109,17 +109,15 @@ namespace XenoEnergistics.UI
 
         private bool MatchesMachineFilter(XeRecipeSpec spec)
         {
-            if (machineFilter == CraftMachineFilter.All) { return true; }
-            bool hasMed = false;
-            bool hasFab = false;
+            if (string.IsNullOrEmpty(machineFilterId)) { return true; }
             for (int i = 0; i < spec.SuitableFabricators.Count; i++)
             {
-                string v = spec.SuitableFabricators[i].Value;
-                if (v.Equals("medicalfabricator", StringComparison.OrdinalIgnoreCase)) { hasMed = true; }
-                else if (v.Equals("fabricator", StringComparison.OrdinalIgnoreCase)) { hasFab = true; }
+                if (spec.SuitableFabricators[i].Value.Equals(machineFilterId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
             }
-            if (machineFilter == CraftMachineFilter.Medical) { return hasMed; }
-            return hasFab || !hasMed;
+            return false;
         }
 
         private static LocalizedString BuildCatalogRowTooltip(ItemPrefab? prefab, XeRecipeSpec? spec, bool isUnlocked, int stockCount)
@@ -150,31 +148,25 @@ namespace XenoEnergistics.UI
             return sb.ToString();
         }
 
-        private void AddCatalogCategoryHeader(int rowW, int headerH, LocalizedString text, Color color)
+        private void AddCatalogCategoryHeader(string key, int rowW, int headerH, LocalizedString text, int count, Color color, bool isCollapsed, bool forceExpanded)
         {
-            var bar = new GUIFrame(new RectTransform(new Point(rowW, headerH), catalogListBox!.Content.RectTransform, isFixedSize: true), style: null)
-            {
-                Color = new Color(16, 28, 34, 155),
-                CanBeFocused = false,
-                UserData = null
-            };
-            var row = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.90f), bar.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
-            {
-                Stretch = true,
-                RelativeSpacing = 0.02f,
-                CanBeFocused = false
-            };
-            new GUITextBlock(new RectTransform(new Vector2(0.70f, 1f), row.RectTransform), text, color, GUIStyle.SmallFont, Alignment.CenterLeft)
-            {
-                Padding = Vector4.Zero,
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
-            };
-            new GUIFrame(new RectTransform(new Vector2(0.28f, 0.14f), row.RectTransform, Anchor.CenterLeft), "HorizontalLine")
-            {
-                Color = color * 0.55f,
-                CanBeFocused = false
-            };
+            XeCollapsibleSection.AddHeader(
+                catalogListBox!,
+                key,
+                text,
+                count,
+                color,
+                rowW,
+                headerH,
+                isCollapsed,
+                forceExpanded
+                    ? null
+                    : (Action)(() =>
+                    {
+                        catalogCollapsed.Toggle(key);
+                        RefreshCatalog(force: true);
+                    }),
+                new Color(16, 28, 34, 155));
         }
 
         private void RefreshCatalog(bool force)
@@ -196,6 +188,7 @@ namespace XenoEnergistics.UI
 
             if (mode == CraftingMode.Craft)
             {
+                RefreshAvailableMachineFilters();
                 var specs = XeRecipeCatalog.GetAllSpecs();
                 var byTarget = XeRecipeCatalog.GetSpecsByTarget();
                 var rows = new List<(XeRecipeSpec Spec, ItemPrefab Prefab, string Name, int Tier, int StockCount, bool IsFav, bool IsUnlocked, int CatOrder, MapEntityCategory Cat)>();
@@ -300,22 +293,62 @@ namespace XenoEnergistics.UI
 
                 bool showCatHeaders = activeSort == CraftSortMode.Category && !categoryFilter.HasValue && !favoritesOnlyFilter;
 
-                var structSb = new StringBuilder(rows.Count * 12 + 36);
-                structSb.Append("CRAFT|").Append(rowW).Append('|').Append((int)activeSort).Append('|').Append(showCatHeaders ? 'H' : 'N').Append('|');
+                var structSb = new StringBuilder(rows.Count * 12 + 48);
+                structSb.Append("CRAFT|").Append(rowW).Append('|').Append((int)activeSort).Append('|').Append(showCatHeaders ? 'H' : 'N').Append('|').Append(hasQuery ? 'Q' : 'n').Append('|');
+                catalogCollapsed.AppendSignature(structSb);
                 for (int i = 0; i < rows.Count; i++)
                 {
                     structSb.Append(rows[i].Spec.RecipeHash).Append(':').Append(rows[i].IsFav ? '1' : '0').Append(rows[i].Tier == -2 ? 'L' : 'U').Append(';');
                 }
                 string structSig = structSb.ToString();
 
-                if (rows.Count > 0 &&
-                    string.Equals(structSig, lastCatalogStructureSig, StringComparison.Ordinal) &&
-                    catalogRowCache.Count == rows.Count)
+                var renderedCraftRows = new List<int>(rows.Count);
+                if (showCatHeaders || rows.Exists(x => x.Tier == -2))
                 {
+                    MapEntityCategory? scanCat = null;
+                    bool scanLocked = false;
+                    bool scanPrevFav = false;
+                    bool scanGroupCollapsed = false;
                     for (int i = 0; i < rows.Count; i++)
                     {
                         var r = rows[i];
-                        var cached = catalogRowCache[i];
+                        if (r.Tier == -2)
+                        {
+                            if (!scanLocked)
+                            {
+                                scanLocked = true;
+                                scanGroupCollapsed = catalogCollapsed.IsCollapsed("craft:locked", forceExpanded: hasQuery);
+                            }
+                        }
+                        else if (showCatHeaders && !r.IsFav)
+                        {
+                            if (scanPrevFav || scanCat != r.Cat)
+                            {
+                                scanCat = r.Cat;
+                                scanGroupCollapsed = catalogCollapsed.IsCollapsed($"craft:cat:{r.Cat}", forceExpanded: hasQuery);
+                            }
+                        }
+                        else
+                        {
+                            scanGroupCollapsed = false;
+                        }
+                        scanPrevFav = r.IsFav && r.Tier != -2;
+                        if (!scanGroupCollapsed) { renderedCraftRows.Add(i); }
+                    }
+                }
+                else
+                {
+                    for (int i = 0; i < rows.Count; i++) { renderedCraftRows.Add(i); }
+                }
+
+                if (rows.Count > 0 &&
+                    string.Equals(structSig, lastCatalogStructureSig, StringComparison.Ordinal) &&
+                    catalogRowCache.Count == renderedCraftRows.Count)
+                {
+                    for (int ci = 0; ci < renderedCraftRows.Count; ci++)
+                    {
+                        var r = rows[renderedCraftRows[ci]];
+                        var cached = catalogRowCache[ci];
                         cached.Frame.UserData = r.Spec;
                         cached.Frame.Selected = selectedRecipeHash == r.Spec.RecipeHash;
                         XeUiChromeHelper.SetClippedRowToolTip(cached.Frame, catalogListBox, BuildCatalogRowTooltip(r.Prefab, r.Spec, r.IsUnlocked, r.StockCount));
@@ -324,7 +357,14 @@ namespace XenoEnergistics.UI
                         string label = r.Spec.OutputAmount > 1 ? $"{r.Name} \u00d7{r.Spec.OutputAmount}" : r.Name;
                         cached.LeftLabel.Text = label;
                         cached.LeftLabel.TextColor = r.Tier == -2 ? GUIStyle.TextColorDim : GUIStyle.TextColorNormal;
-                        cached.StockLabel.Text = r.StockCount > 0 ? $"\u00d7{r.StockCount}" : string.Empty;
+                        bool hasStock = r.StockCount > 0;
+                        if (cached.StockIcon != null)
+                        {
+                            cached.StockIcon.Visible = hasStock;
+                            cached.StockIcon.IgnoreLayoutGroups = !hasStock;
+                        }
+                        cached.StockLabel.Text = hasStock ? r.StockCount.ToString() : string.Empty;
+                        cached.StockLabel.IgnoreLayoutGroups = !hasStock;
                         ResolveCraftTierBadge(r.Tier, out string badgeText, out Color badgeColor);
                         cached.StatusDot.Color = badgeColor;
                         // Keep Ready rows noise-free (dot + stock only); show short text only when attention is needed
@@ -343,24 +383,56 @@ namespace XenoEnergistics.UI
                 MapEntityCategory? prevCatHeader = null;
                 bool insertedLockedHeader = false;
                 bool prevFavGroup = false;
+                bool activeGroupCollapsed = false;
 
                 for (int i = 0; i < rows.Count; i++)
                 {
                     var r = rows[i];
-                    if (r.Tier == -2 && !insertedLockedHeader)
+                    if (r.Tier == -2)
                     {
-                        insertedLockedHeader = true;
-                        AddCatalogCategoryHeader(rowW, catHdrH, TextManager.Get("fabricatorrequiresrecipe").Fallback("Requires recipe"), GUIStyle.Red);
+                        if (!insertedLockedHeader)
+                        {
+                            insertedLockedHeader = true;
+                            int grpCount = 0;
+                            for (int g = i; g < rows.Count && rows[g].Tier == -2; g++) { grpCount++; }
+                            activeGroupCollapsed = catalogCollapsed.IsCollapsed("craft:locked", forceExpanded: hasQuery);
+                            AddCatalogCategoryHeader(
+                                "craft:locked",
+                                rowW,
+                                catHdrH,
+                                TextManager.Get("fabricatorrequiresrecipe").Fallback("Requires recipe"),
+                                grpCount,
+                                GUIStyle.Red,
+                                activeGroupCollapsed,
+                                hasQuery);
+                        }
                     }
-                    else if (r.Tier != -2 && showCatHeaders && !r.IsFav)
+                    else if (showCatHeaders && !r.IsFav)
                     {
                         if (prevFavGroup || prevCatHeader != r.Cat)
                         {
                             prevCatHeader = r.Cat;
-                            AddCatalogCategoryHeader(rowW, catHdrH, TextManager.Get("MapEntityCategory." + r.Cat).Fallback(r.Cat.ToString()), XeUiPalette.TextCyan);
+                            int grpCount = 0;
+                            for (int g = i; g < rows.Count && rows[g].Tier != -2 && !rows[g].IsFav && rows[g].Cat == r.Cat; g++) { grpCount++; }
+                            string gKey = $"craft:cat:{r.Cat}";
+                            activeGroupCollapsed = catalogCollapsed.IsCollapsed(gKey, forceExpanded: hasQuery);
+                            AddCatalogCategoryHeader(
+                                gKey,
+                                rowW,
+                                catHdrH,
+                                TextManager.Get("MapEntityCategory." + r.Cat).Fallback(r.Cat.ToString()),
+                                grpCount,
+                                XeUiPalette.TextCyan,
+                                activeGroupCollapsed,
+                                hasQuery);
                         }
                     }
+                    else
+                    {
+                        activeGroupCollapsed = false;
+                    }
                     prevFavGroup = r.IsFav && r.Tier != -2;
+                    if (activeGroupCollapsed) { continue; }
 
                     var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), catalogListBox.Content.RectTransform, isFixedSize: true), "ListBoxElement")
                     {
@@ -399,11 +471,23 @@ namespace XenoEnergistics.UI
                         CanBeFocused = false
                     };
 
-                    var stockLbl = new GUITextBlock(new RectTransform(new Vector2(0.11f, 1f), rowLayout.RectTransform), r.StockCount > 0 ? $"\u00d7{r.StockCount}" : string.Empty, Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterRight)
+                    bool hasStock = r.StockCount > 0;
+                    var stockIcon = new GUIImage(
+                        new RectTransform(new Vector2(0.46f, 0.46f), rowLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                        XeRuleIconHelper.GetUiIconSprite(XeUiIcon.RoleStorage),
+                        scaleToFit: true)
+                    {
+                        CanBeFocused = false,
+                        Color = new Color(125, 150, 160),
+                        Visible = hasStock,
+                        IgnoreLayoutGroups = !hasStock
+                    };
+                    var stockLbl = new GUITextBlock(new RectTransform(new Vector2(0.08f, 1f), rowLayout.RectTransform), hasStock ? r.StockCount.ToString() : string.Empty, new Color(145, 174, 184), GUIStyle.SmallFont, Alignment.CenterRight)
                     {
                         Padding = Vector4.Zero,
                         AutoScaleHorizontal = true,
-                        CanBeFocused = false
+                        CanBeFocused = false,
+                        IgnoreLayoutGroups = !hasStock
                     };
 
                     ResolveCraftTierBadge(r.Tier, out string badgeText, out Color badgeColor);
@@ -420,7 +504,7 @@ namespace XenoEnergistics.UI
                         Color = badgeColor,
                         CanBeFocused = false
                     };
-                    catalogRowCache.Add((rowFrame, starImg, leftLbl, stockLbl, statusDot, rightLbl));
+                    catalogRowCache.Add((rowFrame, starImg, leftLbl, stockIcon, stockLbl, statusDot, rightLbl));
                 }
 
                 if (rows.Count == 0)
@@ -479,22 +563,53 @@ namespace XenoEnergistics.UI
 
                 bool showCatHeaders = dSort == DeconSortMode.Category && !categoryFilter.HasValue && !favoritesOnlyFilter;
 
-                var structSb = new StringBuilder(rows.Count * 16 + 32);
-                structSb.Append("DECON|").Append(rowW).Append('|').Append((int)dSort).Append('|').Append(showCatHeaders ? 'H' : 'N').Append('|');
+                var structSb = new StringBuilder(rows.Count * 16 + 48);
+                structSb.Append("DECON|").Append(rowW).Append('|').Append((int)dSort).Append('|').Append(showCatHeaders ? 'H' : 'N').Append('|').Append(hasQuery ? 'Q' : 'n').Append('|');
+                catalogCollapsed.AppendSignature(structSb);
                 for (int i = 0; i < rows.Count; i++)
                 {
                     structSb.Append(rows[i].Entry.Key.Identifier.Value).Append(':').Append(rows[i].Entry.Key.Quality).Append(':').Append(rows[i].IsFav ? '1' : '0').Append(';');
                 }
                 string structSig = structSb.ToString();
 
-                if (rows.Count > 0 &&
-                    string.Equals(structSig, lastCatalogStructureSig, StringComparison.Ordinal) &&
-                    catalogRowCache.Count == rows.Count)
+                var renderedDeconRows = new List<int>(rows.Count);
+                if (showCatHeaders)
                 {
+                    MapEntityCategory? scanCat = null;
+                    bool scanPrevFav = false;
+                    bool scanCollapsed = false;
                     for (int i = 0; i < rows.Count; i++)
                     {
                         var r = rows[i];
-                        var cached = catalogRowCache[i];
+                        if (!r.IsFav)
+                        {
+                            if (scanPrevFav || scanCat != r.Cat)
+                            {
+                                scanCat = r.Cat;
+                                scanCollapsed = catalogCollapsed.IsCollapsed($"decon:cat:{r.Cat}", forceExpanded: hasQuery);
+                            }
+                        }
+                        else
+                        {
+                            scanCollapsed = false;
+                        }
+                        scanPrevFav = r.IsFav;
+                        if (!scanCollapsed) { renderedDeconRows.Add(i); }
+                    }
+                }
+                else
+                {
+                    for (int i = 0; i < rows.Count; i++) { renderedDeconRows.Add(i); }
+                }
+
+                if (rows.Count > 0 &&
+                    string.Equals(structSig, lastCatalogStructureSig, StringComparison.Ordinal) &&
+                    catalogRowCache.Count == renderedDeconRows.Count)
+                {
+                    for (int ci = 0; ci < renderedDeconRows.Count; ci++)
+                    {
+                        var r = rows[renderedDeconRows[ci]];
+                        var cached = catalogRowCache[ci];
                         cached.Frame.UserData = r.Entry.Key;
                         cached.Frame.Selected = selectedDeconstructKey == r.Entry.Key;
                         XeUiChromeHelper.SetClippedRowToolTip(cached.Frame, catalogListBox, BuildCatalogRowTooltip(r.Prefab, null, true, r.Entry.TotalCount));
@@ -512,16 +627,37 @@ namespace XenoEnergistics.UI
 
                 MapEntityCategory? prevCatHeader = null;
                 bool prevFavGroup = false;
+                bool activeDeconCollapsed = false;
 
                 for (int i = 0; i < rows.Count; i++)
                 {
                     var r = rows[i];
-                    if (showCatHeaders && !r.IsFav && (prevFavGroup || prevCatHeader != r.Cat))
+                    if (showCatHeaders && !r.IsFav)
                     {
-                        prevCatHeader = r.Cat;
-                        AddCatalogCategoryHeader(rowW, catHdrH, TextManager.Get("MapEntityCategory." + r.Cat).Fallback(r.Cat.ToString()), XeUiPalette.TextCyan);
+                        if (prevFavGroup || prevCatHeader != r.Cat)
+                        {
+                            prevCatHeader = r.Cat;
+                            int grpCount = 0;
+                            for (int g = i; g < rows.Count && !rows[g].IsFav && rows[g].Cat == r.Cat; g++) { grpCount++; }
+                            string dKey = $"decon:cat:{r.Cat}";
+                            activeDeconCollapsed = catalogCollapsed.IsCollapsed(dKey, forceExpanded: hasQuery);
+                            AddCatalogCategoryHeader(
+                                dKey,
+                                rowW,
+                                catHdrH,
+                                TextManager.Get("MapEntityCategory." + r.Cat).Fallback(r.Cat.ToString()),
+                                grpCount,
+                                XeUiPalette.TextCyan,
+                                activeDeconCollapsed,
+                                hasQuery);
+                        }
+                    }
+                    else
+                    {
+                        activeDeconCollapsed = false;
                     }
                     prevFavGroup = r.IsFav;
+                    if (activeDeconCollapsed) { continue; }
 
                     var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), catalogListBox.Content.RectTransform, isFixedSize: true), "ListBoxElement")
                     {
@@ -578,7 +714,7 @@ namespace XenoEnergistics.UI
                         IgnoreLayoutGroups = true,
                         CanBeFocused = false
                     };
-                    catalogRowCache.Add((rowFrame, starImg, leftLbl, stockLbl, dummyDot, rightLbl));
+                    catalogRowCache.Add((rowFrame, starImg, leftLbl, null, stockLbl, dummyDot, rightLbl));
                 }
 
                 if (rows.Count == 0)
@@ -645,7 +781,7 @@ namespace XenoEnergistics.UI
                             XeAutoRuleKind.AutoRefill => $"0%:{rule.CurrentCount}",
                             _ => $"{rule.CurrentCount}->{rule.TargetCount}"
                         };
-                        cached.LeftLabel.Text = $"{kindTag} \u00b7 {itemName} ({countStr})";
+                        cached.LeftLabel.Text = $"{kindTag}  {itemName} ({countStr})";
                         var (statusText, statusColor) = FormatAutoRuleStatus(rule.Status);
                         cached.RightLabel.Text = statusText;
                         cached.RightLabel.TextColor = statusColor;
@@ -698,7 +834,7 @@ namespace XenoEnergistics.UI
                         XeAutoRuleKind.AutoRefill => $"0%:{rule.CurrentCount}",
                         _ => $"{rule.CurrentCount}->{rule.TargetCount}"
                     };
-                    var leftLbl = new GUITextBlock(new RectTransform(new Vector2(0.64f, 1f), rowLayout.RectTransform), $"{kindTag} \u00b7 {itemName} ({countStr})", GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
+                    var leftLbl = new GUITextBlock(new RectTransform(new Vector2(0.64f, 1f), rowLayout.RectTransform), $"{kindTag}  {itemName} ({countStr})", GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
                     {
                         Padding = Vector4.Zero,
                         AutoScaleHorizontal = true,
@@ -724,7 +860,7 @@ namespace XenoEnergistics.UI
                         Color = statusColor,
                         CanBeFocused = false
                     };
-                    catalogRowCache.Add((rowFrame, starImg, leftLbl, stockLbl, statusDot, rightLbl));
+                    catalogRowCache.Add((rowFrame, starImg, leftLbl, null, stockLbl, statusDot, rightLbl));
                 }
 
                 if (matchedRules.Count == 0)
@@ -859,7 +995,7 @@ namespace XenoEnergistics.UI
                     int curStock = totalStockByIdentifier.TryGetValue(spec.TargetIdentifier, out int ts) ? ts : 0;
                     bool isUnlocked = IsSpecUnlocked(spec);
                     string perCyclePart = spec.OutputAmount > 1
-                        ? " \u00b7 " + TextManager.GetWithVariable("xe.craft.percycle", "%1", spec.OutputAmount.ToString()).Fallback($"x{spec.OutputAmount}/cycle").Value
+                        ? "  " + TextManager.GetWithVariable("xe.craft.percycle", "%1", spec.OutputAmount.ToString()).Fallback($"x{spec.OutputAmount}/cycle").Value
                         : string.Empty;
                     var plan = XeCraftingPlanner.PlanCraft(
                         spec,
@@ -889,8 +1025,8 @@ namespace XenoEnergistics.UI
                     string fixedQualText = TextManager.Get("xe.craft.meta.fixedquality").Fallback("Normal Quality").Value;
 
                     selectedTitleLabel.Text = spec.OutputAmount > 1 ? $"{itemName} (\u00d7{produced})" : (produced > 1 ? $"{itemName} (\u00d7{produced})" : itemName);
-                    metaText = $"{GetRecipeMachineTag(spec)} \u00b7 {estTimeText}{perCyclePart} \u00b7 {stockText} \u00b7 {fixedQualText}";
-                    metaTooltip = $"{TextManager.GetWithVariable("xe.craft.meta.cycletime", "%1", $"{spec.RequiredTime:0.#}").Fallback($"{spec.RequiredTime:0.#}s").Value}\n{TextManager.Get("xe.craft.qualitynote.tip").Value}";
+                    metaText = $"{GetRecipeMachineTag(spec)}   {estTimeText}{perCyclePart}   {stockText}";
+                    metaTooltip = $"{TextManager.GetWithVariable("xe.craft.meta.cycletime", "%1", $"{spec.RequiredTime:0.#}").Fallback($"{spec.RequiredTime:0.#}s").Value}\n‖color:#9fb6c0‖{fixedQualText}‖color:end‖\n{TextManager.Get("xe.craft.qualitynote.tip").Value}";
                     metaColor = isUnlocked ? XeUiPalette.TextSlateCyan : GUIStyle.Orange;
 
                     bool hasMachine = XeCraftingPlanner.IsRecipeSupported(spec, supportedMachineIds);
@@ -931,7 +1067,7 @@ namespace XenoEnergistics.UI
                         var skillSb = new StringBuilder(64);
                         for (int k = 0; k < vanillaRecipe.RequiredSkills.Length; k++)
                         {
-                            if (k > 0) { skillSb.Append(" \u00b7 "); }
+                            if (k > 0) { skillSb.Append("  "); }
                             var sk = vanillaRecipe.RequiredSkills[k];
                             string skName = TextManager.Get("SkillName." + sk.Identifier).Fallback(sk.Identifier.Value).Value;
                             skillSb.Append(skName).Append(' ').Append(Math.Round(sk.Level));
@@ -1135,7 +1271,7 @@ namespace XenoEnergistics.UI
                         .Fallback($"{prefab.DeconstructTime:0.#}s").Value;
                     string stockText = TextManager.GetWithVariable("xe.craft.meta.stock", "%1", stockCount.ToString())
                         .Fallback($"Stock: {stockCount}").Value;
-                    metaText = $"{deconTag} \u00b7 {dTime} \u00b7 {stockText}";
+                    metaText = $"{deconTag}   {dTime}   {stockText}";
 
                     bool hasDecon = HasOnlineDeconstructor();
                     if (queueOrderLabel != null) { queueOrderLabel.Text = $"{baseDeconBtnText} (\u00d7{deconBatch})"; }
@@ -1275,7 +1411,7 @@ namespace XenoEnergistics.UI
                     string kindTag = FormatAutoRuleKindTag(selectedRule.Kind);
                     var (statusText, statusColor) = FormatAutoRuleStatus(selectedRule.Status);
                     string statusHex = XMLExtensions.ToStringHex(statusColor);
-                    selectedTitleLabel.Text = $"{kindTag} \u00b7 {itemName}";
+                    selectedTitleLabel.Text = $"{kindTag}  {itemName}";
                     metaText = $"{TextManager.Get("xe.craft.autorule.status").Fallback("Rule Status").Value}: {statusText}";
                     metaColor = statusColor;
 
@@ -1343,7 +1479,7 @@ namespace XenoEnergistics.UI
             {
                 selectedMetaLabel.Text = metaText;
                 selectedMetaLabel.TextColor = metaColor;
-                selectedMetaLabel.ToolTip = metaTooltip;
+                selectedMetaLabel.ToolTip = RichString.Rich(metaTooltip);
             }
             UpdateSelectedHeaderControls(activeFavId, activeIsFav);
             SetSelectedHeaderIcon(headerPrefab);
@@ -1354,8 +1490,9 @@ namespace XenoEnergistics.UI
             int textH = Math.Max(22, GUI.IntScale(24f));
             int cols = rowW >= 580 ? 3 : 2;
 
-            var detailStructSb = new StringBuilder(desiredRows.Count * 20 + 24);
+            var detailStructSb = new StringBuilder(desiredRows.Count * 20 + 48);
             detailStructSb.Append(rowW).Append('|').Append(cols).Append('|');
+            detailCollapsed.AppendSignature(detailStructSb);
             for (int i = 0; i < desiredRows.Count; i++)
             {
                 var r = desiredRows[i];
@@ -1372,12 +1509,28 @@ namespace XenoEnergistics.UI
             }
             string detailStructSig = detailStructSb.ToString();
 
-            if (string.Equals(detailStructSig, lastDetailStructureSig, StringComparison.Ordinal) &&
-                detailSlotCache.Count == desiredRows.Count)
+            var visibleDetailRows = new List<DetailRowSpec>(desiredRows.Count);
+            bool skipUntilNextHeader = false;
+            for (int i = 0; i < desiredRows.Count; i++)
             {
-                for (int i = 0; i < desiredRows.Count; i++)
+                var r = desiredRows[i];
+                if (r.Kind == DetailRowKind.SectionHeader)
                 {
-                    var r = desiredRows[i];
+                    skipUntilNextHeader = detailCollapsed.IsCollapsed($"detail:{r.LeftText.Value}");
+                    visibleDetailRows.Add(r);
+                }
+                else if (!skipUntilNextHeader)
+                {
+                    visibleDetailRows.Add(r);
+                }
+            }
+
+            if (string.Equals(detailStructSig, lastDetailStructureSig, StringComparison.Ordinal) &&
+                detailSlotCache.Count == visibleDetailRows.Count)
+            {
+                for (int i = 0; i < visibleDetailRows.Count; i++)
+                {
+                    var r = visibleDetailRows[i];
                     var slot = detailSlotCache[i];
                     if (r.Kind == DetailRowKind.ItemCard)
                     {
@@ -1417,26 +1570,27 @@ namespace XenoEnergistics.UI
             detailListBox.ClearChildren();
             detailSlotCache.Clear();
 
-            for (int i = 0; i < desiredRows.Count; )
+            for (int i = 0; i < visibleDetailRows.Count; )
             {
-                var r = desiredRows[i];
+                var r = visibleDetailRows[i];
                 if (r.Kind == DetailRowKind.ItemCard)
                 {
                     int groupEnd = i + 1;
-                    while (groupEnd < desiredRows.Count && desiredRows[groupEnd].Kind == DetailRowKind.ItemCard)
+                    while (groupEnd < visibleDetailRows.Count && visibleDetailRows[groupEnd].Kind == DetailRowKind.ItemCard)
                     {
                         groupEnd++;
                     }
                     for (int rowStart = i; rowStart < groupEnd; rowStart += cols)
                     {
                         int count = Math.Min(cols, groupEnd - rowStart);
-                        AddDetailItemCardRow(rowW, tileH, cols, desiredRows, rowStart, count);
+                        AddDetailItemCardRow(rowW, tileH, cols, visibleDetailRows, rowStart, count);
                     }
                     i = groupEnd;
                 }
                 else if (r.Kind == DetailRowKind.SectionHeader)
                 {
-                    AddDetailSectionHeader(rowW, headerH, r.LeftText, r.LeftColor);
+                    string hKey = $"detail:{r.LeftText.Value}";
+                    AddDetailSectionHeader(hKey, rowW, headerH, r.LeftText, r.LeftColor, detailCollapsed.IsCollapsed(hKey));
                     i++;
                 }
                 else if (r.Kind == DetailRowKind.DescriptionBlock)

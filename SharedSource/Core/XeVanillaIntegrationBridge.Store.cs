@@ -290,6 +290,7 @@ namespace XenoEnergistics.Core
                 itemsToSell.Where(s => s?.ItemPrefab != null).Select(s => s.ItemPrefab));
             var soldList = __instance.GetSoldItems(storeIdentifier, true);
             var wallet = campaign.GetWallet(client);
+            if (wallet == null) { return; }
             bool anyVirtualSold = false;
 
             for (int i = 0; i < itemsToSell.Count; i++)
@@ -609,11 +610,29 @@ namespace XenoEnergistics.Core
             CollectAvailableVirtualSellableCounts(virtualCounts);
             if (virtualCounts.Count > 0)
             {
+                var cargoForPrices = StoreGetCargoManagerMethod?.Invoke(__instance, null) as CargoManager;
+                var candidatePrefabs = new List<ItemPrefab>();
+                foreach (var kvp in virtualCounts)
+                {
+                    if (!ItemPrefab.Prefabs.TryGet(kvp.Key, out var pf) || pf == null) { continue; }
+                    if (!IsSafeVirtualL1SaleOrUpgradePrefab(pf)) { continue; }
+                    if (pf.GetPriceInfo(activeStore) is not { Price: > 0 }) { continue; }
+                    candidatePrefabs.Add(pf);
+                }
+                var adjustedSellValues = cargoForPrices != null && candidatePrefabs.Count > 0
+                    ? cargoForPrices.GetSellValuesAtCurrentLocation(activeStore.Identifier, candidatePrefabs)
+                    : null;
+
                 foreach (var kvp in virtualCounts)
                 {
                     if (!ItemPrefab.Prefabs.TryGet(kvp.Key, out var prefab) || prefab == null) { continue; }
                     if (!IsSafeVirtualL1SaleOrUpgradePrefab(prefab)) { continue; }
                     if (prefab.GetPriceInfo(activeStore) is not { Price: > 0 }) { continue; }
+                    if (adjustedSellValues != null &&
+                        (!adjustedSellValues.TryGetValue(prefab, out int unitSellPrice) || unitSellPrice <= 0))
+                    {
+                        continue;
+                    }
 
                     var existing = sellList.FirstOrDefault(p => p.ItemPrefab == prefab);
                     if (existing != null)
@@ -681,7 +700,7 @@ namespace XenoEnergistics.Core
                 int soldVirt = 0;
                 if (GameMain.IsSingleplayer)
                 {
-                    if (XeServices.Storage is not XeStorageService storage) { continue; }
+                    if (campaign.Bank == null || XeServices.Storage is not XeStorageService storage) { continue; }
                     soldVirt = storage.TryConsumePlayerSubVirtualSellableMatching(
                         pf => pf == p.ItemPrefab,
                         virtToSell);
@@ -693,7 +712,7 @@ namespace XenoEnergistics.Core
                     }
                     int payout = soldVirt * unitPrice;
                     store.Balance = Math.Max(0, store.Balance - payout);
-                    campaign.Bank?.Give(payout);
+                    campaign.Bank.Give(payout);
                 }
                 else
                 {

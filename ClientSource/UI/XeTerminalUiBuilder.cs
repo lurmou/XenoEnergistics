@@ -1825,11 +1825,13 @@ namespace XenoEnergistics.UI
                 if (h.MountedCellCount > 0)
                 {
                     string cellFmt = TextManager.Get("xe.ui.cells").Fallback("Cells").Value;
-                    cabinetLabel.Text = $"{cabFmt}: {h.LinkedCabinetCount}  ·  {cellFmt}: {h.MountedCellCount}";
+                    cabinetLabel.SetRichText(XeUiPalette.JoinMetrics(
+                        XeUiPalette.FormatMetric(cabFmt, h.LinkedCabinetCount.ToString(), "#f0e7be"),
+                        XeUiPalette.FormatMetric(cellFmt, h.MountedCellCount.ToString(), "#f0e7be")));
                 }
                 else
                 {
-                    cabinetLabel.Text = $"{cabFmt}: {h.LinkedCabinetCount}";
+                    cabinetLabel.SetRichText(XeUiPalette.FormatMetric(cabFmt, h.LinkedCabinetCount.ToString(), "#f0e7be"));
                 }
             }
 
@@ -1871,7 +1873,9 @@ namespace XenoEnergistics.UI
                 slotsBar.BarSize = primaryRatio;
                 slotsBar.Color = warnRatio >= 0.95f ? GUIStyle.Red : (warnRatio >= 0.8f ? GUIStyle.Orange : GUIStyle.Green);
                 slotsBar.ToolTip = h.TotalSlots > 0 && h.TotalBytes > 0
-                    ? $"{slotFmt}: {h.UsedSlots}/{h.TotalSlots}  ·  {byteFmt}: {usedB}/{totalB}"
+                    ? RichString.Rich(XeUiPalette.JoinMetrics(
+                        XeUiPalette.FormatMetric(slotFmt, $"{h.UsedSlots}/{h.TotalSlots}"),
+                        XeUiPalette.FormatMetric(byteFmt, $"{usedB}/{totalB}")))
                     : (h.TotalBytes > 0 ? $"{byteFmt}: {usedB}/{totalB}" : $"{slotFmt}: {h.UsedSlots}/{h.TotalSlots}");
             }
 
@@ -1879,7 +1883,9 @@ namespace XenoEnergistics.UI
             {
                 if (h.TotalSlots > 0 && h.TotalBytes > 0)
                 {
-                    slotsBarLabel.Text = $"{h.UsedSlots}/{h.TotalSlots} · {usedB}/{totalB}";
+                    slotsBarLabel.SetRichText(XeUiPalette.JoinMetrics(
+                        $"‖color:#ebf4f6‖{h.UsedSlots}/{h.TotalSlots}‖color:end‖",
+                        $"‖color:#d8eaef‖{usedB}/{totalB}‖color:end‖"));
                 }
                 else if (h.TotalBytes > 0)
                 {
@@ -2008,6 +2014,18 @@ namespace XenoEnergistics.UI
             }
         }
 
+        private bool ShouldShowFeedbackBanner()
+        {
+            if (string.IsNullOrEmpty(viewModel.FeedbackText)) { return false; }
+            if (!viewModel.FeedbackIsError &&
+                viewModel.ActiveTab == TerminalTab.Crafting &&
+                string.Equals(viewModel.FeedbackMessageKey, "xe.msg.craftqueued", StringComparison.Ordinal))
+            {
+                return false;
+            }
+            return true;
+        }
+
         private void RefreshFeedbackBanner()
         {
             if (feedbackBanner == null)
@@ -2015,7 +2033,7 @@ namespace XenoEnergistics.UI
                 return;
             }
 
-            if (string.IsNullOrEmpty(viewModel.FeedbackText))
+            if (!ShouldShowFeedbackBanner())
             {
                 feedbackBanner.Text = string.Empty;
             }
@@ -2030,7 +2048,7 @@ namespace XenoEnergistics.UI
         private bool UpdateFooterChrome(bool flush = true)
         {
             if (footerFrame == null || bodyHost == null) { return false; }
-            bool showFooter = viewModel.ActiveTab == TerminalTab.Storage || !string.IsNullOrEmpty(viewModel.FeedbackText);
+            bool showFooter = viewModel.ActiveTab == TerminalTab.Storage || ShouldShowFeedbackBanner();
             bool changed = footerFrame.Visible != showFooter || footerFrame.IgnoreLayoutGroups == showFooter;
             footerFrame.Visible = showFooter;
             footerFrame.IgnoreLayoutGroups = !showFooter;

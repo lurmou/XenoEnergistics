@@ -297,7 +297,7 @@ namespace XenoEnergistics.Power
 
         public static bool IsEligibleConsumer(Item? item)
         {
-            if (item == null || item.Removed || item.ParentInventory != null || item.Submarine == null)
+            if (!XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(item) || item!.ParentInventory != null || item.Submarine == null)
             {
                 return false;
             }

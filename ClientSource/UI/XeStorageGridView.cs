@@ -327,7 +327,20 @@ namespace XenoEnergistics.UI
                     }
                     else if (entry.TotalCount > 0)
                     {
-                        int count = shiftHeld ? Math.Max(1, entry.MaxStackSize) : 1;
+                        int count = 1;
+                        if (shiftHeld)
+                        {
+                            if (Character.Controlled?.Inventory is Inventory actorInv &&
+                                ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out var stackPrefab) &&
+                                stackPrefab != null)
+                            {
+                                count = Math.Max(1, stackPrefab.GetMaxStackSize(actorInv));
+                            }
+                            else
+                            {
+                                count = Math.Max(1, entry.MaxStackSize);
+                            }
+                        }
                         XeCommandBus.RequestExtract(terminalId, entry.Key, count, Character.Controlled);
                     }
                 }
@@ -466,7 +479,7 @@ namespace XenoEnergistics.UI
                 statusPlainParts.Add(craftBadge);
                 if (!parsedVariant.IsIllicit && !entry.IsAiLocked) { tooltipStatusColor = Color.LightCyan; }
             }
-            tooltipStatusPlain = statusPlainParts.Count > 0 ? string.Join("  ·  ", statusPlainParts) : string.Empty;
+            tooltipStatusPlain = statusPlainParts.Count > 0 ? string.Join("  ", statusPlainParts) : string.Empty;
 
             string desc = prefab?.Description?.Value?.Trim() ?? string.Empty;
             if (desc.Length > 180 && !desc.Contains('\u2016'))
@@ -486,7 +499,7 @@ namespace XenoEnergistics.UI
             }
             if (statusParts.Count > 0)
             {
-                lines.Add(string.Join("  ·  ", statusParts));
+                lines.Add(string.Join("  ", statusParts));
             }
             if (!string.IsNullOrWhiteSpace(desc))
             {
@@ -645,7 +658,7 @@ namespace XenoEnergistics.UI
             {
                 string hdrKey = isPack ? "xe.ui.variant.detailheader.contents" : "xe.ui.variant.detailheader.loaded";
                 string hdrBase = TextManager.Get(hdrKey).Fallback(isPack ? "Container Contents" : "Loaded Payload").Value;
-                detailHeaderText = string.IsNullOrEmpty(badge) ? $"{hdrBase}:" : $"{hdrBase} · {badge}:";
+                detailHeaderText = string.IsNullOrEmpty(badge) ? $"{hdrBase}:" : $"{hdrBase} ({badge}):";
                 contentW = Math.Max(contentW, font.MeasureString(detailHeaderText).X);
                 contentH += rowGap + lineH;
 
@@ -841,7 +854,7 @@ namespace XenoEnergistics.UI
                     .Fallback($"Contents: {detail}").Value;
             }
 
-            string loadedDetail = string.IsNullOrEmpty(badge) ? payloadNames : $"{payloadNames} · {badge}";
+            string loadedDetail = string.IsNullOrEmpty(badge) ? payloadNames : $"{payloadNames} ({badge})";
             return TextManager.GetWithVariable("xe.ui.variant.loaded", "%1", loadedDetail)
                 .Fallback($"Loaded: {loadedDetail}").Value;
         }
@@ -1332,7 +1345,7 @@ namespace XenoEnergistics.UI
                 return $"‖color:{colorHex}‖{txt}‖color:end‖";
             }
 
-            string loadedDetail = string.IsNullOrEmpty(badge) ? payloadName : $"{payloadName} · {badge}";
+            string loadedDetail = string.IsNullOrEmpty(badge) ? payloadName : $"{payloadName} ({badge})";
             string loadedTxt = TextManager.GetWithVariable("xe.ui.variant.loaded", "%1", loadedDetail)
                 .Fallback($"Loaded: {loadedDetail}").Value;
             return $"‖color:{colorHex}‖{loadedTxt}‖color:end‖";

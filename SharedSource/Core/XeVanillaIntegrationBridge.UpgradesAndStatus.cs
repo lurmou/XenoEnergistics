@@ -105,7 +105,7 @@ namespace XenoEnergistics.Core
             var costs = resourceCosts.Where(c => AppliesForLevel(c, currentLevel)).ToList();
             if (costs.Count == 0) { return; }
 
-            var physItems = availableResources?.Where(it => it != null && !it.Removed).ToList() ?? new List<Item>();
+            var physItems = availableResources?.Where(it => it != null && !it.Removed && !it.IsInRemoveQueue).ToList() ?? new List<Item>();
             var usedPhys = new HashSet<ushort>();
             var virtualCounts = new Dictionary<Identifier, int>();
             storage.CollectPlayerSubVirtualL1Counts(virtualCounts, excludeAiLocked: true, usableOnly: true);
@@ -174,7 +174,7 @@ namespace XenoEnergistics.Core
             if (costs.Count == 0) { return true; }
 
             var physItems = (FindAllAllowedSubItemsMethod?.Invoke(null, new object?[] { character }) as IEnumerable<Item>)
-                ?.Where(it => it != null && !it.Removed).ToList()
+                ?.Where(it => it != null && !it.Removed && !it.IsInRemoveQueue).ToList()
                 ?? new List<Item>();
 
             // Fast check: if physical items alone cover all costs, let vanilla handle completely untouched.

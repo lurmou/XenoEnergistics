@@ -20,7 +20,7 @@ namespace XenoEnergistics.UI
         private static readonly FieldInfo? SearchedPrefabField = AccessTools.Field(typeof(MiniMap), "searchedPrefab");
         private static readonly FieldInfo? ItemsFoundOnSubField = AccessTools.Field(typeof(MiniMap), "itemsFoundOnSub");
         private static readonly FieldInfo? MiniMapFrameField = AccessTools.Field(typeof(MiniMap), "miniMapFrame");
-        private static readonly PropertyInfo? MiniMapBlipsProp = AccessTools.Property(typeof(MiniMap), "MiniMapBlips");
+        private static readonly FieldInfo? MiniMapBlipsField = AccessTools.Field(typeof(MiniMap), "MiniMapBlips");
 
         public static void OnCreateGuiPostfix(MiniMap __instance)
         {
@@ -50,7 +50,7 @@ namespace XenoEnergistics.UI
 
             if (XeServices.Storage == null ||
                 SearchedPrefabField?.GetValue(__instance) is not ItemPrefab searchedPrefab ||
-                MiniMapFrameField?.GetValue(__instance) is not GUIFrame miniMapFrame)
+                MiniMapFrameField?.GetValue(__instance) is not GUIComponent miniMapFrame)
             {
                 return;
             }
@@ -62,7 +62,7 @@ namespace XenoEnergistics.UI
                 return;
             }
 
-            var existingBlips = MiniMapBlipsProp?.GetValue(__instance) as ImmutableHashSet<Vector2>
+            var existingBlips = MiniMapBlipsField?.GetValue(__instance) as ImmutableHashSet<Vector2>
                 ?? ImmutableHashSet<Vector2>.Empty;
             var builder = existingBlips.ToBuilder();
 
@@ -80,7 +80,7 @@ namespace XenoEnergistics.UI
                 }
             }
 
-            MiniMapBlipsProp?.SetValue(__instance, builder.ToImmutable());
+            MiniMapBlipsField?.SetValue(__instance, builder.ToImmutable());
         }
 
         private static void AppendVirtualCellItemsToFoundSet(MiniMap miniMap)

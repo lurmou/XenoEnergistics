@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<contentpackage name="XenoEnergistics" modversion="0.3.2" corepackage="False" steamworkshopid="3855602983" gameversion="1.15.40.0">
+<contentpackage name="XenoEnergistics" modversion="0.4.0" corepackage="False" steamworkshopid="3855602983" gameversion="1.15.40.0">
   <PluginInfo file="%ModDir%/PluginInfo.xml" />
   <Item file="%ModDir%/Content/Items/XeItems.xml" />
   <Text file="%ModDir%/Content/Texts/BrazilianPortuguese.xml" />

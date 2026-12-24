@@ -48,7 +48,7 @@ namespace XenoEnergistics.UI
                 if (ctrl.HasWirelessPowerModule) { modules.Add(TextManager.Get("xe.power.modules.power").Fallback("Power Card").Value); }
                 if (ctrl.HasWirelessApModule) { modules.Add(TextManager.Get("xe.power.modules.ap").Fallback("Access Card").Value); }
                 if (ctrl.HasWirelessBridgeModule) { modules.Add(TextManager.Get("xe.power.modules.bridge").Fallback("Bridge Card").Value); }
-                string modBadge = modules.Count > 0 ? $" · {string.Join("/", modules)}" : string.Empty;
+                string modBadge = modules.Count > 0 ? $"  {string.Join("/", modules)}" : string.Empty;
                 ctrlTitleLabel.Text = $"{tierText} ({GetRoomName(ctrlId)}){modBadge}";
                 ctrlTitleLabel.TextColor = Color.LightGoldenrodYellow;
             }
@@ -592,7 +592,7 @@ namespace XenoEnergistics.UI
                     row.CurrentTier = entry.Tier;
                     XeUiChromeHelper.ApplyLampStyle(row.Lamp, lampStyle, lampLit);
                     row.TitleBlock.TextColor = nameColor;
-                    row.SubBlock.Text = $"{room} · {statusText}";
+                    row.SubBlock.Text = $"{room}  {statusText}";
                     row.SubBlock.TextColor = subColor;
                     LocalizedString rowTip = rowTooltip ?? string.Empty;
                     XeUiChromeHelper.SetClippedRowToolTip(row.TitleBlock, deviceListBox, rowTip);
@@ -661,7 +661,7 @@ namespace XenoEnergistics.UI
                     Padding = Vector4.Zero,
                     AutoScaleHorizontal = true
                 };
-                var subBlock = new GUITextBlock(new RectTransform(new Vector2(1f, 0.44f), infoCol.RectTransform), $"{room} · {statusText}", subColor, GUIStyle.SmallFont, Alignment.CenterLeft)
+                var subBlock = new GUITextBlock(new RectTransform(new Vector2(1f, 0.44f), infoCol.RectTransform), $"{room}  {statusText}", subColor, GUIStyle.SmallFont, Alignment.CenterLeft)
                 {
                     Padding = Vector4.Zero,
                     AutoScaleHorizontal = true
@@ -830,11 +830,11 @@ namespace XenoEnergistics.UI
                 ("%4", $"{chargeW / 1000f:0.00}"),
                 ("%5", $"{otherWiredW / 1000f:0.00}"))
                 .Fallback(
-                    $"Ship Power Breakdown ({safeSupplyW / 1000f:0.00} kW):\n" +
-                    $"· Ship Wireless: {wirelessW / 1000f:0.00} kW\n" +
-                    $"· XE System Self: {xeSelfW / 1000f:0.00} kW (Host/Drives/Machines/Panels)\n" +
-                    $"· Matrix Charging: {chargeW / 1000f:0.00} kW\n" +
-                    $"· Other Wired Grid: {otherWiredW / 1000f:0.00} kW (Unenrolled lights/doors/relays)").Value;
+                    $"‖color:#f2c44d‖Ship Power Breakdown ({safeSupplyW / 1000f:0.00} kW)‖color:end‖\n" +
+                    $"  ‖color:#4cd4f0‖Ship Wireless: {wirelessW / 1000f:0.00} kW‖color:end‖\n" +
+                    $"  ‖color:#c8d6dc‖XE System Self: {xeSelfW / 1000f:0.00} kW‖color:end‖ (Host/Drives/Machines/Panels)\n" +
+                    $"  ‖color:#4ce69e‖Matrix Charging: {chargeW / 1000f:0.00} kW‖color:end‖\n" +
+                    $"  ‖color:#8da2ad‖Other Wired Grid: {otherWiredW / 1000f:0.00} kW‖color:end‖ (Unenrolled lights/doors/relays)").Value;
         }
 
         private void DrawTrendLegend(SpriteBatch sb, GUICustomComponent component)

@@ -761,6 +761,10 @@ namespace XenoEnergistics.Automation
                     {
                         continue;
                     }
+                    if (!XeLinkerComponent.MatchesDeconstructRequirement(assembler.Item, deconstructItem))
+                    {
+                        continue;
+                    }
                     validDeconstructItems.Add(deconstructItem);
                 }
 
@@ -1633,7 +1637,7 @@ namespace XenoEnergistics.Automation
             return count;
         }
 
-        private static float GetDeconstructorProgress(Deconstructor decon)
+        public static float GetDeconstructorProgress(Deconstructor decon)
         {
             if (DeconProgressField == null) { return 0f; }
             return DeconProgressField.GetValue(decon) is float f ? Math.Clamp(f, 0f, 1f) : 0f;

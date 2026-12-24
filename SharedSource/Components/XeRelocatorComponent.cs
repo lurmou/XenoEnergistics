@@ -32,7 +32,7 @@ namespace Barotrauma.Items.Components
             for (int i = 0; i < Item.ItemList.Count; i++)
             {
                 var candidate = Item.ItemList[i];
-                if (candidate == null || candidate.Removed || candidate.ParentInventory != null || candidate.body != null)
+                if (!XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(candidate) || candidate!.ParentInventory != null || candidate.body != null)
                 {
                     continue;
                 }

@@ -50,6 +50,7 @@
   <xe.linker.selectbus>Seçmek için bir XE Ana Terminaline, ardından bağlamak/ayırmak için bir dolaba veya cihaza tıklayın.</xe.linker.selectbus>
 
   <xe.msg.extracted>%1 eşya alındı</xe.msg.extracted>
+  <xe.msg.extractedbackpack>%1 eşya alındı (fazlası sırt çantasına kondu)</xe.msg.extractedbackpack>
   <xe.msg.deposited>%1 eşya yatırıldı</xe.msg.deposited>
   <xe.msg.busupdated>Dolap kuralı güncellendi</xe.msg.busupdated>
   <xe.msg.autozoned>Dolap filtre etiketleri otomatik oluşturuldu</xe.msg.autozoned>
@@ -203,7 +204,7 @@
   <xe.msg.bridgeupdated>Kablosuz köprü kanalı güncellendi</xe.msg.bridgeupdated>
   <xe.ui.crafthint>Sıraya almak için soldan tarif/eşya seçin; sağ altta makineleri filtreleyip ilerlemeyi izleyin</xe.ui.crafthint>
   <xe.ui.networkhint>Yapılandırmak veya bulmak için soldan sürücü, bağlı dolap veya kablosuz modül seçin</xe.ui.networkhint>
-  <xe.ui.powercorehint>Enerji Matrisi ve Kablosuz İpuçları:\n· Ana power portundan ana bağlantı kutusuna tek kablo ile güç alımı, hücre şarjı, kablosuz dağıtım ve kesinti yedeklemesi sağlanır (terminal bağlantı kutusu değildir)\n· Tüm şarj/deşarj ilkelerini (Yalnız XE / Tepe Dengeleme / Tam Yedek, şarj duraklatma ve sınır) Güç ve Çekirdek panelinden yönetin\n· Cihazları kaydetmeden önce Kablosuz Güç Kartı takın ve power portunu ana şebekeye bağlayın</xe.ui.powercorehint>
+  <xe.ui.powercorehint>Enerji Matrisi ve Kablosuz İpuçları:\n  Ana power portundan ana bağlantı kutusuna tek kablo ile güç alımı, hücre şarjı, kablosuz dağıtım ve kesinti yedeklemesi sağlanır (terminal bağlantı kutusu değildir)\n  Tüm şarj/deşarj ilkelerini (Yalnız XE / Tepe Dengeleme / Tam Yedek, şarj duraklatma ve sınır) Güç ve Çekirdek panelinden yönetin\n  Cihazları kaydetmeden önce Kablosuz Güç Kartı takın ve power portunu ana şebekeye bağlayın</xe.ui.powercorehint>
 
   <xe.craft.mode.autorules>Oto-Kurallar</xe.craft.mode.autorules>
   <xe.craft.autorefillglobal.tip>Tek tek kural gerekmez: dolum tarifi olan %0 kalmış TÜM tank, yakıt çubuğu ve cephane kutularını (modlar dahil) otomatik doldurur; O2 tankları ve piller enerjili şarj cihazlarında döner.</xe.craft.autorefillglobal.tip>
@@ -284,7 +285,7 @@
   <xe.craft.autorulenote>Oto-kurallar: hedef stok seviyelerini korur veya fazlasını geri dönüştürür</xe.craft.autorulenote>
 
   <entityname.xe_armory_cell>XE Cephanelik Depolama Hücresi</entityname.xe_armory_cell>
-  <entitydescription.xe_armory_cell>Dalış kıyafetleri, skuterler, dolu silahlar, genler, kimlik kartları ve kasalar için hücre (‖color:gui.yellow‖256 tür · 256 kapasite‖color:end‖, eşya ve içerik başına 1 birim, ~128 donanımlı eşya). Yığın malzemeleri standart hücrelerde saklayın.</entitydescription.xe_armory_cell>
+  <entitydescription.xe_armory_cell>Dalış kıyafetleri, skuterler, dolu silahlar, genler, kimlik kartları ve kasalar için hücre (‖color:gui.yellow‖256 tür  256 kapasite‖color:end‖, eşya ve içerik başına 1 birim, ~128 donanımlı eşya). Yığın malzemeleri standart hücrelerde saklayın.</entitydescription.xe_armory_cell>
   <xe.ui.dropstorewhole>Sola Bırak: Bütün Sakla (İçeriği Koru)</xe.ui.dropstorewhole>
   <xe.ui.dropunpack>Sağa Bırak: İçeriği Ağa Boşalt</xe.ui.dropunpack>
   <xe.msg.unpacked>Kaptan %1 eşya ağa boşaltıldı</xe.msg.unpacked>
@@ -311,7 +312,7 @@
   <xe.display.msg.pasted>Ekran yapılandırması yapıştırıldı</xe.display.msg.pasted>
   <xe.display.msg.interacthint>Pano boş; düzenleyici için E tuşuna basın veya kopyalamak için ekrana sağ tıklayın</xe.display.msg.interacthint>
   <xe.display.msg.clearedinvalid>%1 geçersiz araç kaldırıldı</xe.display.msg.clearedinvalid>
-  <xe.display.hint.paste>Sol: Düzeni Yapıştır · Sağ: Kopyala</xe.display.hint.paste>
+  <xe.display.hint.paste>Sol: Düzeni Yapıştır  Sağ: Kopyala</xe.display.hint.paste>
   <xe.display.hint.copy>Sağ: Düzeni Kopyala (E: Düzenleyici)</xe.display.hint.copy>
 
   <xe.display.undo>Geri Al</xe.display.undo>
@@ -382,16 +383,16 @@
   <xe.vanilladisplay.fmt.count>Sayı</xe.vanilladisplay.fmt.count>
   <xe.vanilladisplay.fmt.namecount>Ad: Sayı</xe.vanilladisplay.fmt.namecount>
   <xe.vanilladisplay.fmt.alert>Kısa Uyarı</xe.vanilladisplay.fmt.alert>
-  <xe.vanilladisplay.hint.paste>Sol: Bağlantıyı Yapıştır · Sağ: Kopyala</xe.vanilladisplay.hint.paste>
-  <xe.vanilladisplay.hint.bind>Sol: Kablosuz XE Ayarı · Sağ: Kopyala</xe.vanilladisplay.hint.bind>
+  <xe.vanilladisplay.hint.paste>Sol: Bağlantıyı Yapıştır  Sağ: Kopyala</xe.vanilladisplay.hint.paste>
+  <xe.vanilladisplay.hint.bind>Sol: Kablosuz XE Ayarı  Sağ: Kopyala</xe.vanilladisplay.hint.bind>
   <xe.vanilladisplay.msg.bound>Standart ekran XE ağına kablosuz bağlandı</xe.vanilladisplay.msg.bound>
   <xe.vanilladisplay.msg.unbound>Standart ekran XE ağından ayrıldı</xe.vanilladisplay.msg.unbound>
   <xe.vanilladisplay.msg.notbound>Bu ekran XE ağına bağlı değil</xe.vanilladisplay.msg.notbound>
 
   <entityname.xe_energy_cell_1>XE 150kJ Uzaylı Enerji Hücresi</entityname.xe_energy_cell_1>
-  <entitydescription.xe_energy_cell_1>Yüksek yoğunluklu uzaylı enerji diski (‖color:gui.yellow‖150 kJ‖color:end‖ kapasite · ‖color:gui.yellow‖1,5 kW‖color:end‖ maks. aktarım). Fazla gücü biriktirmek ve açıkları kapatmak için ME Sürücüsüne takın.</entitydescription.xe_energy_cell_1>
+  <entitydescription.xe_energy_cell_1>Yüksek yoğunluklu uzaylı enerji diski (‖color:gui.yellow‖150 kJ‖color:end‖ kapasite  ‖color:gui.yellow‖1,5 kW‖color:end‖ maks. aktarım). Fazla gücü biriktirmek ve açıkları kapatmak için ME Sürücüsüne takın.</entitydescription.xe_energy_cell_1>
   <entityname.xe_energy_cell_2>XE 600kJ Uzaylı Enerji Matrisi</entityname.xe_energy_cell_2>
-  <entitydescription.xe_energy_cell_2>Reaktör sıçramalarını dengelemek ve acil yeniden başlatmaları desteklemek için büyük uzaylı enerji matrisi diski (‖color:gui.yellow‖600 kJ‖color:end‖ · ‖color:gui.yellow‖4,5 kW‖color:end‖ maks. aktarım).</entitydescription.xe_energy_cell_2>
+  <entitydescription.xe_energy_cell_2>Reaktör sıçramalarını dengelemek ve acil yeniden başlatmaları desteklemek için büyük uzaylı enerji matrisi diski (‖color:gui.yellow‖600 kJ‖color:end‖  ‖color:gui.yellow‖4,5 kW‖color:end‖ maks. aktarım).</entitydescription.xe_energy_cell_2>
 
   <xe.status.emergencycoldstart>Soğuk Başlat</xe.status.emergencycoldstart>
   <xe.status.emergencycoldstart.tip>Kesinti Soğuk Başlatma: yalnızca hayatta kalma malzemeleri tek yönlü alınabilir (O2, kaynak, yakıt, tıbbi)</xe.status.emergencycoldstart.tip>
@@ -414,7 +415,7 @@
   <xe.wpower.tier.standard>STND</xe.wpower.tier.standard>
   <xe.wpower.tier.low>DÜŞK</xe.wpower.tier.low>
   <xe.wpower.hint.enrolled>Kayıtlı [%1] (Sol: Çıkar | Sağ: Öncelik)</xe.wpower.hint.enrolled>
-  <xe.wpower.hint.enroll>Sol: Kablosuz Güç · Shift+Sol: Tüm Oda</xe.wpower.hint.enroll>
+  <xe.wpower.hint.enroll>Sol: Kablosuz Güç  Shift+Sol: Tüm Oda</xe.wpower.hint.enroll>
   <xe.wpower.hint.notconsumer>Uygun bir elektrikli tüketici değil</xe.wpower.hint.notconsumer>
   <xe.wpower.msg.enrolled>Cihaz XE kablosuz gemi gücüne kaydedildi</xe.wpower.msg.enrolled>
   <xe.wpower.msg.unenrolled>Cihaz XE kablosuz gemi gücünden çıkarıldı</xe.wpower.msg.unenrolled>
@@ -423,7 +424,7 @@
   <xe.wpower.msg.subenrolled>Denizaltıdaki %1 cihaz XE kablosuz gücüne kaydedildi</xe.wpower.msg.subenrolled>
   <xe.wpower.msg.cleared>%1 cihaz XE kablosuz gücünden çıkarıldı</xe.wpower.msg.cleared>
   <xe.wpower.shedding>YÜK KESME</xe.wpower.shedding>
-  <xe.wpower.summary>Kablosuz: %1 cih. · %2 kW · %3</xe.wpower.summary>
+  <xe.wpower.summary>Kablosuz: %1 cih.  %2 kW  %3</xe.wpower.summary>
   <xe.wpower.enrollsub>Tüm Denizaltıyı Kaydet</xe.wpower.enrollsub>
   <xe.wpower.unenrollall>Tümünü Temizle</xe.wpower.unenrollall>
 
@@ -444,7 +445,7 @@
   <xe.wpower.profile.combat>Savaş</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>Acil</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>Kablosuz güç dağıtım profili güncellendi</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1 · 30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>Rezerv</xe.powerhub.reserve>
   <xe.powerhub.chargecap>Şarj Sın.</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>Kapalı</xe.powerhub.chargeoff>
@@ -459,8 +460,8 @@
   <xe.header.energy>Enerji:%1% %2kW</xe.header.energy>
   <xe.header.energyempty>Enerji: Hücre Yok</xe.header.energyempty>
   <xe.power.matrix>XE Enerji Matrisi</xe.power.matrix>
-  <xe.power.matrix.discharging>Deşarj %1 kW · ~%2 içinde biter</xe.power.matrix.discharging>
-  <xe.power.matrix.charging>Şarj %1 kW · ~%2 içinde dolar</xe.power.matrix.charging>
+  <xe.power.matrix.discharging>Deşarj %1 kW  ~%2 içinde biter</xe.power.matrix.discharging>
+  <xe.power.matrix.charging>Şarj %1 kW  ~%2 içinde dolar</xe.power.matrix.charging>
   <xe.power.matrix.full>Tamamen dolu</xe.power.matrix.full>
   <xe.power.matrix.balanced>Dengeli</xe.power.matrix.balanced>
   <xe.power.dur.ms>%1d %2s</xe.power.dur.ms>
@@ -471,9 +472,9 @@
   <xe.power.health.offline>Güç Çevrimdışı</xe.power.health.offline>
   <xe.power.health.silent>Sessiz Seyir</xe.power.health.silent>
   <xe.power.health.criticalonly>Yalnız Kritik</xe.power.health.criticalonly>
-  <xe.power.health.tip>Önceliğe Göre Canlı Güç Dağıtımı:\nKritik: %1% · Standart: %2% · Düşük: %3%</xe.power.health.tip>
+  <xe.power.health.tip>Önceliğe Göre Canlı Güç Dağıtımı:\n‖color:#f2c44d‖Kritik: %1%‖color:end‖   ‖color:#c8d6dc‖Standart: %2%‖color:end‖   ‖color:#8da2ad‖Düşük: %3%‖color:end‖</xe.power.health.tip>
   <xe.power.trend.title>90s Güç ve Enerji Eğilimi</xe.power.trend.title>
-  <xe.power.trend.legend>Sol(Yeşil): Matris %  |  Sağ(Altın): Toplam Üretim kW  |  Sağ(Camgöbeği): Kablosuz Yük kW  |  Kırmızı: Kesme</xe.power.trend.legend>
+  <xe.power.trend.legend>‖color:#4ce69e‖Sol(Yeşil): Matris %‖color:end‖   ‖color:#f2c44d‖Sağ(Altın): Toplam Üretim kW‖color:end‖   ‖color:#4cd4f0‖Sağ(Camgöbeği): Kablosuz Yük kW‖color:end‖   ‖color:#ff6e6e‖Kırmızı: Kesme‖color:end‖</xe.power.trend.legend>
   <xe.power.trend.empty>Güç telemetrisi toplanıyor...</xe.power.trend.empty>
   <xe.power.nocontroller>Bu denizaltıda çevrimiçi XE Ana Terminali bulunamadı</xe.power.nocontroller>
   <xe.power.ups.active>KGK AKTİF (%1%)</xe.power.ups.active>
@@ -548,15 +549,15 @@
   <xe.display.mode.del>Sil</xe.display.mode.del>
   <xe.display.mode.warn>Uyarı</xe.display.mode.warn>
   <xe.display.canvas.blocked>Engellendi: yetersiz alan veya başka araçla çakışma</xe.display.canvas.blocked>
-  <xe.display.canvas.hint>Taşımak için sürükle · Boyut için sağ alt köşe · Tepsi için aşağı bırak</xe.display.canvas.hint>
+  <xe.display.canvas.hint>Taşımak için sürükle  Boyut için sağ alt köşe  Tepsi için aşağı bırak</xe.display.canvas.hint>
 
   <xe.ui.freezelayout.label>Sırayı Kilitle</xe.ui.freezelayout.label>
-  <xe.ui.help.storage>Terminal Kısayolları:\nSol Tık: 1 Al (stok 0 ise Üret aç)\nShift+Sol: Yığın Al (veya eksik mod eşyasını sil)\nAlt+Sol: Üretime Git · F: Kabı Bul\nİmleç + P: Sabitle · L: YZ Kilidi · K: Beyaz Liste · Del: Sil\nShift+Teker: x1 Al · Buraya Sürükle: Yatır</xe.ui.help.storage>
+  <xe.ui.help.storage>Terminal Kısayolları:\nSol Tık: 1 Al (stok 0 ise Üret aç)\nShift+Sol: Yığın Al (veya eksik mod eşyasını sil)\nAlt+Sol: Üretime Git  F: Kabı Bul\nİmleç + P: Sabitle  L: YZ Kilidi  K: Beyaz Liste  Del: Sil\nShift+Teker: x1 Al  Buraya Sürükle: Yatır</xe.ui.help.storage>
   <xe.bus.autocraftmissing.label>Eksikleri Oto-Üret</xe.bus.autocraftmissing.label>
   <xe.power.legend.charge>Şarj</xe.power.legend.charge>
   <xe.power.legend.gen>Toplam</xe.power.legend.gen>
   <xe.power.legend.load>Kablosuz</xe.power.legend.load>
-  <xe.power.breakdown.tip>Gemi Güç Dağılımı (%1 kW):\n· Gemi Kablosuz: %2 kW\n· XE Sistemi: %3 kW (Ana/Sürücü/Makine/Panel)\n· Matris Şarjı: %4 kW\n· Diğer Kablolu: %5 kW (ışıklar/kapılar/röleler)</xe.power.breakdown.tip>
+  <xe.power.breakdown.tip>‖color:#f2c44d‖Gemi Güç Dağılımı (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖Gemi Kablosuz: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖XE Sistemi: %3 kW‖color:end‖ (Ana/Sürücü/Makine/Panel)\n  ‖color:#4ce69e‖Matris Şarjı: %4 kW‖color:end‖\n  ‖color:#8da2ad‖Diğer Kablolu: %5 kW‖color:end‖ (ışıklar/kapılar/röleler)</xe.power.breakdown.tip>
   <xe.header.energyflow>Net %1kW</xe.header.energyflow>
   <xe.header.energyidle>Enerji</xe.header.energyidle>
   <xe.header.energycharge>Şrj %1kW</xe.header.energycharge>
@@ -596,23 +597,23 @@
   <xe.craft.autorule.countsummary>Aktif özel kurallar: %1</xe.craft.autorule.countsummary>
   <xe.craft.autorule.addhint>İpucu: Üret veya Parçala sekmesinde bir eşya seçip +Oto-Stok / +Oto-Parçala tıklayın</xe.craft.autorule.addhint>
   <xe.craft.allmachines>Tüm Makineler (%1)</xe.craft.allmachines>
-  <xe.craft.queueheader.filtered>İlerleme · %1 (%2)</xe.craft.queueheader.filtered>
+  <xe.craft.queueheader.filtered>İlerleme  %1 (%2)</xe.craft.queueheader.filtered>
   <xe.craft.nomachinejobs>Bu makinede aktif iş yok</xe.craft.nomachinejobs>
   <xe.craft.monitor.btn>Kuyruk (%1)</xe.craft.monitor.btn>
-  <xe.craft.monitor.title>Üretim Monitörü · %1 Makine · %2 İş</xe.craft.monitor.title>
+  <xe.craft.monitor.title>Üretim Monitörü  %1 Makine  %2 İş</xe.craft.monitor.title>
   <xe.craft.monitor.back>Üretime Dön</xe.craft.monitor.back>
-  <xe.craft.monitor.strip.idle>%1 Makine Çevrimiçi · Boşta</xe.craft.monitor.strip.idle>
+  <xe.craft.monitor.strip.idle>%1 Makine Çevrimiçi  Boşta</xe.craft.monitor.strip.idle>
   <xe.craft.monitor.strip.nomachines>Çevrimiçi Üretim Makinesi Yok</xe.craft.monitor.strip.nomachines>
   <xe.craft.monitor.strip.tipheader>Çevrimiçi Makineler: %1 (%2 Aktif / %3 Boşta)</xe.craft.monitor.strip.tipheader>
   <xe.craft.monitor.strip.tiphint>Tam Üretim Monitörünü açmak için tıklayın</xe.craft.monitor.strip.tiphint>
   <xe.craft.monitor.strip.tipmore>... ve %1 iş daha</xe.craft.monitor.strip.tipmore>
   <xe.cell.tooltip.empty>Boş</xe.cell.tooltip.empty>
-  <xe.cell.tooltip.capacity>Dolu: 0/%1 tür · 0/%2 B</xe.cell.tooltip.capacity>
-  <xe.cell.tooltip.badge>%1 tür · %2/%3B</xe.cell.tooltip.badge>
-  <xe.cell.tooltip.summary>Dolu: %1/%2 tür · %3/%4 B (%5%) · %6 eşya</xe.cell.tooltip.summary>
+  <xe.cell.tooltip.capacity>Dolu: 0/%1 tür  0/%2 B</xe.cell.tooltip.capacity>
+  <xe.cell.tooltip.badge>%1 tür  %2/%3B</xe.cell.tooltip.badge>
+  <xe.cell.tooltip.summary>Dolu: %1/%2 tür  %3/%4 B (%5%)  %6 eşya</xe.cell.tooltip.summary>
   <xe.cell.tooltip.more>  ... +%1 tür daha (genişletmek için ‖color:gui.blue‖[Shift]‖color:end‖)</xe.cell.tooltip.more>
   <xe.cell.tooltip.moreexpanded>  ... +%1 tür daha</xe.cell.tooltip.moreexpanded>
-  <xe.ecell.tooltip.status>Şarj: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖ · Akış ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
+  <xe.ecell.tooltip.status>Şarj: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖  Akış ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
   <xe.packed.tooltip.detail>Paketli Donanım: %1 (%2%3)</xe.packed.tooltip.detail>
   <xe.ui.storagecap>Depo</xe.ui.storagecap>
   <xe.craft.autorefillshort>%0 Oto-Dolum</xe.craft.autorefillshort>
@@ -643,7 +644,7 @@
   <xe.display.span.fill>Doldur</xe.display.span.fill>
   <xe.display.screen.settings>Duvar Ekranı ve Birleştirme Ayarları</xe.display.screen.settings>
   <xe.display.group.lbl>Birleşme Grubu</xe.display.group.lbl>
-  <xe.display.screen.summary>Mevcut Ekran: %1 (%2 hücre) · Tepsi: %3\n\nİpucu: Kurulu panelin etrafındaki kesikli yuvalara 1x1 panel yaklaştırarak 2x1, 2x2 veya daha büyük ekranlara otomatik birleştirin.\nAraç eklemek için hücreye tıklayın veya soldan seçin.</xe.display.screen.summary>
+  <xe.display.screen.summary>Mevcut Ekran: %1 (%2 hücre)  Tepsi: %3\n\nİpucu: Kurulu panelin etrafındaki kesikli yuvalara 1x1 panel yaklaştırarak 2x1, 2x2 veya daha büyük ekranlara otomatik birleştirin.\nAraç eklemek için hücreye tıklayın veya soldan seçin.</xe.display.screen.summary>
   <xe.display.snap.merge>Oto-Birleş -&gt; %1</xe.display.snap.merge>
   <xe.display.snap.rect>Dikdörtgeni tamamlamak için kesikli köşeyi doldur</xe.display.snap.rect>
   <xe.display.snap.standalone>Tekli mod birleştirmeyi engeller</xe.display.snap.standalone>
@@ -681,7 +682,7 @@
   <xe.hud.opt.compact>Kompakt</xe.hud.opt.compact>
   <xe.hud.opt.autohide>Oto-Gizle</xe.hud.opt.autohide>
   <xe.hud.opt.lock>Kilitle</xe.hud.opt.lock>
-  <xe.hud.draghint>Taşımak için sürükle (Shift: serbest) · Boyut için sağ alt köşe</xe.hud.draghint>
+  <xe.hud.draghint>Taşımak için sürükle (Shift: serbest)  Boyut için sağ alt köşe</xe.hud.draghint>
   <xe.hud.stock.horiz>Düzen: Satır</xe.hud.stock.horiz>
   <xe.hud.stock.vert>Düzen: Liste</xe.hud.stock.vert>
   <xe.hud.stock.empty>Düzenleyiciden eşya ekleyin</xe.hud.stock.empty>
@@ -743,15 +744,15 @@
   <xe.net.room.clear.tip>Oda filtresini temizle ve tüm odaları göster</xe.net.room.clear.tip>
   <xe.net.room.title>Kapları Odaya Göre Filtrele</xe.net.room.title>
   <xe.net.room.all>Tüm Odalar</xe.net.room.all>
-  <xe.net.room.hint>Oda · Camgöbeği=depo · Altın=seçili</xe.net.room.hint>
-  <xe.net.room.tipnodes>%1 · %2 depolama düğümü</xe.net.room.tipnodes>
-  <xe.net.room.tipempty>%1 · Bağlı kap yok</xe.net.room.tipempty>
+  <xe.net.room.hint>Oda  Camgöbeği=depo  Altın=seçili</xe.net.room.hint>
+  <xe.net.room.tipnodes>%1  %2 depolama düğümü</xe.net.room.tipnodes>
+  <xe.net.room.tipempty>%1  Bağlı kap yok</xe.net.room.tipempty>
   <xe.power.search.tip>Kablosuz cihazları ad veya odaya göre filtrele...</xe.power.search.tip>
   <xe.power.room.btn.tip>Kablosuz cihazları filtrelemek için oda haritasını aç</xe.power.room.btn.tip>
   <xe.power.room.title>Kablosuz Cihazları Odaya Göre Filtrele</xe.power.room.title>
-  <xe.power.room.hint>Oda · Camgöbeği=cihaz · Altın=seçili</xe.power.room.hint>
-  <xe.power.room.tipnodes>%1 · %2 kablosuz cihaz</xe.power.room.tipnodes>
-  <xe.power.room.tipempty>%1 · Kayıtlı kablosuz cihaz yok</xe.power.room.tipempty>
+  <xe.power.room.hint>Oda  Camgöbeği=cihaz  Altın=seçili</xe.power.room.hint>
+  <xe.power.room.tipnodes>%1  %2 kablosuz cihaz</xe.power.room.tipnodes>
+  <xe.power.room.tipempty>%1  Kayıtlı kablosuz cihaz yok</xe.power.room.tipempty>
   <xe.vanilladisplay.preview>Canlı Önizleme</xe.vanilladisplay.preview>
   <xe.vanilladisplay.preview.none>Ekran çıktısını önizlemek için bir eşya seçin</xe.vanilladisplay.preview.none>
   <xe.display.faults.min>MİN</xe.display.faults.min>
@@ -767,8 +768,8 @@
   <xe.machine.autodeconstructor>Oto-Parçala</xe.machine.autodeconstructor>
   <xe.power.coreparams>Çekirdek Ayarı</xe.power.coreparams>
   <xe.power.coreparams.tip>Matris rezerv eşiği, şarj hızı sınırı ve ağır düğüm yeniden başlatma gecikmesini ayarla</xe.power.coreparams.tip>
-  <xe.power.coreparams.summary>Rez %1% · Sın %2% · Gec %3s</xe.power.coreparams.summary>
-  <xe.power.coreparams.summary.paused>Rez %1% · Şrj Kapalı · Gec %2s</xe.power.coreparams.summary.paused>
+  <xe.power.coreparams.summary>Rez %1%  Sın %2%  Gec %3s</xe.power.coreparams.summary>
+  <xe.power.coreparams.summary.paused>Rez %1%  Şrj Kapalı  Gec %2s</xe.power.coreparams.summary.paused>
   <xe.power.coresettings.btn>Ayarlar</xe.power.coresettings.btn>
   <xe.power.coresettings.title>Çekirdek Enerji ve Yeniden Başlatma</xe.power.coresettings.title>
   <xe.power.profile.tip>Kablosuz güç profilini değiştir (Normal / Sessiz / Savaş / Acil)</xe.power.profile.tip>

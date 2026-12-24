@@ -501,6 +501,39 @@ def audit_no_persistent_noninteractable() -> list[str]:
     return ["NO_PERSISTENT_NONINTERACTABLE OK"]
 
 
+def audit_no_raw_deconstructor_qualify() -> list[str]:
+    # Only explicit component/exclusion reads are allowed; machine qualification must go through
+    # XeLinkerComponent.IsVanillaDeconstructor() so research stations are never misclassified.
+    allowlist = {
+        "SharedSource/Components/XeLinkerComponent.cs",
+        "SharedSource/Automation/XeAutomationService.cs",
+        "SharedSource/Automation/XeAutomationService.Workers.cs",
+        "SharedSource/Automation/XeAutomationService.AutoRules.cs",
+        "SharedSource/Display/XeDisplayTelemetryService.cs",
+        "SharedSource/Core/XeFixtureRelocatorService.cs",
+        "SharedSource/Power/XeWirelessPowerGridService.cs",
+        "SharedSource/Storage/XeFloorCollectorService.cs",
+        "SharedSource/Network/XeNetworkService.cs",
+        "SharedSource/AI/XeCleanupOrder.cs",
+    }
+    raw_re = re.compile(r"GetComponent<Deconstructor>\s*\(")
+    violations: list[str] = []
+    for root in (MOD_DIR / "SharedSource", MOD_DIR / "ClientSource", MOD_DIR / "ServerSource"):
+        if not root.exists():
+            continue
+        for path in sorted(root.rglob("*.cs")):
+            rel = path.relative_to(MOD_DIR).as_posix()
+            if "/Diagnostics/" in rel or rel in allowlist:
+                continue
+            src = path.read_text(encoding="utf-8", errors="replace")
+            for m in raw_re.finditer(src):
+                line_no = src.count("\n", 0, m.start()) + 1
+                violations.append(f"{rel}:{line_no} raw GetComponent<Deconstructor>(); use XeLinkerComponent.IsVanillaDeconstructor()")
+    if violations:
+        fail("Unchecked GetComponent<Deconstructor>() call(s):\n  " + "\n  ".join(violations))
+    return ["NO_RAW_DECONSTRUCTOR_QUALIFY OK"]
+
+
 def main() -> None:
     lines: list[str] = []
     lines.extend(audit_items_xml())
@@ -517,6 +550,7 @@ def main() -> None:
     lines.extend(audit_safe_sprite_slice())
     lines.extend(audit_no_raw_subtype_player())
     lines.extend(audit_no_persistent_noninteractable())
+    lines.extend(audit_no_raw_deconstructor_qualify())
     for l in lines:
         print(f"[PASS] {l}")
 

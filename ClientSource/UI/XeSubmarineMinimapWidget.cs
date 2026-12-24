@@ -251,7 +251,7 @@ namespace XenoEnergistics.UI
                 for (int i = 0; i < Item.ItemList.Count; i++)
                 {
                     var it = Item.ItemList[i];
-                    if (it == null || it.Removed || it.IsHidden || it.NonInteractable) { continue; }
+                    if (it == null || it.Removed || it.IsHidden || it.HiddenInGame || it.NonInteractable) { continue; }
                     if (it.Prefab == null || !it.Prefab.ShowInStatusMonitor) { continue; }
                     if (!sub.IsEntityFoundOnThisSub(it, includingConnectedSubs: true)) { continue; }
                     if (it.GetComponent<Door>() != null)
@@ -796,10 +796,10 @@ namespace XenoEnergistics.UI
             if (nodeCount > 0)
             {
                 return TextManager.GetWithVariables(TooltipWithNodesKey, ("%1", roomName), ("%2", nodeCount.ToString()))
-                    .Fallback($"{roomName} · {nodeCount}").Value;
+                    .Fallback($"{roomName} ({nodeCount})").Value;
             }
             return TextManager.GetWithVariable(TooltipEmptyKey, "%1", roomName)
-                .Fallback($"{roomName} · 0").Value;
+                .Fallback($"{roomName} (0)").Value;
         }
 
         private static void DrawCenteredEmpty(SpriteBatch sb, Rectangle rect)

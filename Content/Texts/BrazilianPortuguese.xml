@@ -50,6 +50,7 @@
   <xe.linker.selectbus>Clique em um Terminal Host XE para selecionar e depois em um armário ou dispositivo para vincular/desvincular.</xe.linker.selectbus>
 
   <xe.msg.extracted>%1 item(ns) retirado(s)</xe.msg.extracted>
+  <xe.msg.extractedbackpack>Extraído(s) %1 item(ns) (excedente na mochila)</xe.msg.extractedbackpack>
   <xe.msg.deposited>%1 item(ns) depositado(s)</xe.msg.deposited>
   <xe.msg.busupdated>Regra do armário atualizada</xe.msg.busupdated>
   <xe.msg.autozoned>Tags de filtro geradas automaticamente</xe.msg.autozoned>
@@ -203,7 +204,7 @@
   <xe.msg.bridgeupdated>Canal da ponte sem fio atualizado</xe.msg.bridgeupdated>
   <xe.ui.crafthint>Selecione uma receita ou item à esquerda; filtre máquinas e acompanhe tarefas abaixo à direita</xe.ui.crafthint>
   <xe.ui.networkhint>Selecione um drive, armário vinculado ou módulo sem fio à esquerda para configurar ou localizar</xe.ui.networkhint>
-  <xe.ui.powercorehint>Dicas da Matriz de Energia e Sem Fio:\n· Conecte 1 fio da porta power do Host a uma caixa de junção principal para alimentação, recarga, distribuição sem fio e retorno em blecaute (o terminal não é caixa de junção)\n· Controle todas as políticas (Só XE / Corte de Pico / Backup Total, pausar e limite de carga) no painel Energia e Núcleo\n· Insira uma Placa de Energia Sem Fio e ligue a porta power à rede antes de cadastrar dispositivos</xe.ui.powercorehint>
+  <xe.ui.powercorehint>Dicas da Matriz de Energia e Sem Fio:\n  Conecte 1 fio da porta power do Host a uma caixa de junção principal para alimentação, recarga, distribuição sem fio e retorno em blecaute (o terminal não é caixa de junção)\n  Controle todas as políticas (Só XE / Corte de Pico / Backup Total, pausar e limite de carga) no painel Energia e Núcleo\n  Insira uma Placa de Energia Sem Fio e ligue a porta power à rede antes de cadastrar dispositivos</xe.ui.powercorehint>
 
   <xe.craft.mode.autorules>Auto-Regras</xe.craft.mode.autorules>
   <xe.craft.autorefillglobal.tip>Sem regra individual: recarrega automaticamente QUALQUER tanque, barra de combustível ou caixa de munição em 0% com receita de recarga (incluindo mods); tanques de O2 e baterias giram nos carregadores ligados.</xe.craft.autorefillglobal.tip>
@@ -284,7 +285,7 @@
   <xe.craft.autorulenote>Auto-regras: mantém estoque alvo ou recicla excedentes</xe.craft.autorulenote>
 
   <entityname.xe_armory_cell>Célula de Arsenal XE</entityname.xe_armory_cell>
-  <entitydescription.xe_armory_cell>Célula para trajes de mergulho, scooters, armas carregadas, genes, cartões ID e caixas (‖color:gui.yellow‖256 tipos · capacidade 256‖color:end‖, 1 unidade por item e conteúdo, ~128 equipamentos). Guarde material em massa em células padrão.</entitydescription.xe_armory_cell>
+  <entitydescription.xe_armory_cell>Célula para trajes de mergulho, scooters, armas carregadas, genes, cartões ID e caixas (‖color:gui.yellow‖256 tipos  capacidade 256‖color:end‖, 1 unidade por item e conteúdo, ~128 equipamentos). Guarde material em massa em células padrão.</entitydescription.xe_armory_cell>
   <xe.ui.dropstorewhole>Soltar à Esquerda: Guardar Inteiro (Manter Conteúdo)</xe.ui.dropstorewhole>
   <xe.ui.dropunpack>Soltar à Direita: Desempacotar Conteúdo na Rede</xe.ui.dropunpack>
   <xe.msg.unpacked>%1 item(ns) desempacotado(s) na rede</xe.msg.unpacked>
@@ -311,7 +312,7 @@
   <xe.display.msg.pasted>Configuração do display colada</xe.display.msg.pasted>
   <xe.display.msg.interacthint>Área de transferência vazia; pressione E para editar ou BD em um display para copiar</xe.display.msg.interacthint>
   <xe.display.msg.clearedinvalid>%1 widget(s) inválido(s) removido(s)</xe.display.msg.clearedinvalid>
-  <xe.display.hint.paste>BE: Colar Layout · BD: Copiar</xe.display.hint.paste>
+  <xe.display.hint.paste>BE: Colar Layout  BD: Copiar</xe.display.hint.paste>
   <xe.display.hint.copy>BD: Copiar Layout (E: Abrir Editor)</xe.display.hint.copy>
 
   <xe.display.undo>Desfazer</xe.display.undo>
@@ -382,16 +383,16 @@
   <xe.vanilladisplay.fmt.count>Contagem</xe.vanilladisplay.fmt.count>
   <xe.vanilladisplay.fmt.namecount>Nome: Qtd</xe.vanilladisplay.fmt.namecount>
   <xe.vanilladisplay.fmt.alert>Alerta Compacto</xe.vanilladisplay.fmt.alert>
-  <xe.vanilladisplay.hint.paste>BE: Colar Vínculo · BD: Copiar</xe.vanilladisplay.hint.paste>
-  <xe.vanilladisplay.hint.bind>BE: Config. XE Sem Fio · BD: Copiar</xe.vanilladisplay.hint.bind>
+  <xe.vanilladisplay.hint.paste>BE: Colar Vínculo  BD: Copiar</xe.vanilladisplay.hint.paste>
+  <xe.vanilladisplay.hint.bind>BE: Config. XE Sem Fio  BD: Copiar</xe.vanilladisplay.hint.bind>
   <xe.vanilladisplay.msg.bound>Display padrão vinculado sem fio ao XE</xe.vanilladisplay.msg.bound>
   <xe.vanilladisplay.msg.unbound>Display padrão desvinculado do XE</xe.vanilladisplay.msg.unbound>
   <xe.vanilladisplay.msg.notbound>Este display não está vinculado ao XE</xe.vanilladisplay.msg.notbound>
 
   <entityname.xe_energy_cell_1>Célula de Energia Alienígena XE 150kJ</entityname.xe_energy_cell_1>
-  <entitydescription.xe_energy_cell_1>Disco de energia alienígena de alta densidade (‖color:gui.yellow‖150 kJ‖color:end‖ · transf. máx. ‖color:gui.yellow‖1,5 kW‖color:end‖). Insira em qualquer Drive ME para armazenar excedentes e cobrir déficits.</entitydescription.xe_energy_cell_1>
+  <entitydescription.xe_energy_cell_1>Disco de energia alienígena de alta densidade (‖color:gui.yellow‖150 kJ‖color:end‖  transf. máx. ‖color:gui.yellow‖1,5 kW‖color:end‖). Insira em qualquer Drive ME para armazenar excedentes e cobrir déficits.</entitydescription.xe_energy_cell_1>
   <entityname.xe_energy_cell_2>Matriz de Energia Alienígena XE 600kJ</entityname.xe_energy_cell_2>
-  <entitydescription.xe_energy_cell_2>Grande disco matriz alienígena (‖color:gui.yellow‖600 kJ‖color:end‖ · transf. máx. ‖color:gui.yellow‖4,5 kW‖color:end‖) para suavizar picos do reator e sustentar reinícios de emergência.</entitydescription.xe_energy_cell_2>
+  <entitydescription.xe_energy_cell_2>Grande disco matriz alienígena (‖color:gui.yellow‖600 kJ‖color:end‖  transf. máx. ‖color:gui.yellow‖4,5 kW‖color:end‖) para suavizar picos do reator e sustentar reinícios de emergência.</entitydescription.xe_energy_cell_2>
 
   <xe.status.emergencycoldstart>Partida Fria</xe.status.emergencycoldstart>
   <xe.status.emergencycoldstart.tip>Partida Fria em Blecaute: retirada unilateral apenas de suprimentos de sobrevivência (O2, solda, combustível, medicina)</xe.status.emergencycoldstart.tip>
@@ -414,7 +415,7 @@
   <xe.wpower.tier.standard>PADR</xe.wpower.tier.standard>
   <xe.wpower.tier.low>BAIX</xe.wpower.tier.low>
   <xe.wpower.hint.enrolled>Cadastrado [%1] (BE: Remover | BD: Prioridade)</xe.wpower.hint.enrolled>
-  <xe.wpower.hint.enroll>BE: Energia Sem Fio · Shift+BE: Sala Inteira</xe.wpower.hint.enroll>
+  <xe.wpower.hint.enroll>BE: Energia Sem Fio  Shift+BE: Sala Inteira</xe.wpower.hint.enroll>
   <xe.wpower.hint.notconsumer>Não é um consumidor elétrico elegível</xe.wpower.hint.notconsumer>
   <xe.wpower.msg.enrolled>Dispositivo cadastrado na energia sem fio XE</xe.wpower.msg.enrolled>
   <xe.wpower.msg.unenrolled>Dispositivo removido da energia sem fio XE</xe.wpower.msg.unenrolled>
@@ -423,7 +424,7 @@
   <xe.wpower.msg.subenrolled>%1 dispositivos do submarino cadastrados na energia sem fio XE</xe.wpower.msg.subenrolled>
   <xe.wpower.msg.cleared>%1 dispositivos removidos da energia sem fio XE</xe.wpower.msg.cleared>
   <xe.wpower.shedding>CORTE</xe.wpower.shedding>
-  <xe.wpower.summary>Sem Fio: %1 disp. · %2 kW · %3</xe.wpower.summary>
+  <xe.wpower.summary>Sem Fio: %1 disp.  %2 kW  %3</xe.wpower.summary>
   <xe.wpower.enrollsub>Cadastrar Sub Inteiro</xe.wpower.enrollsub>
   <xe.wpower.unenrollall>Limpar Todos</xe.wpower.unenrollall>
 
@@ -444,7 +445,7 @@
   <xe.wpower.profile.combat>Combate</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>Emergência</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>Perfil de distribuição sem fio atualizado</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1 · 30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>Reserva</xe.powerhub.reserve>
   <xe.powerhub.chargecap>Lim. Carga</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>Desl</xe.powerhub.chargeoff>
@@ -459,8 +460,8 @@
   <xe.header.energy>Energia:%1% %2kW</xe.header.energy>
   <xe.header.energyempty>Energia: Sem Células</xe.header.energyempty>
   <xe.power.matrix>Matriz de Energia XE</xe.power.matrix>
-  <xe.power.matrix.discharging>Descarreg. %1 kW · vazia em ~%2</xe.power.matrix.discharging>
-  <xe.power.matrix.charging>Carregando %1 kW · cheia em ~%2</xe.power.matrix.charging>
+  <xe.power.matrix.discharging>Descarreg. %1 kW  vazia em ~%2</xe.power.matrix.discharging>
+  <xe.power.matrix.charging>Carregando %1 kW  cheia em ~%2</xe.power.matrix.charging>
   <xe.power.matrix.full>Totalmente carregada</xe.power.matrix.full>
   <xe.power.matrix.balanced>Equilibrada</xe.power.matrix.balanced>
   <xe.power.dur.ms>%1m %2s</xe.power.dur.ms>
@@ -471,9 +472,9 @@
   <xe.power.health.offline>Energia Offline</xe.power.health.offline>
   <xe.power.health.silent>Navegação Silenciosa</xe.power.health.silent>
   <xe.power.health.criticalonly>Só Críticos</xe.power.health.criticalonly>
-  <xe.power.health.tip>Fornecimento ao Vivo por Prioridade:\nCrítico: %1% · Padrão: %2% · Baixo: %3%</xe.power.health.tip>
+  <xe.power.health.tip>Fornecimento ao Vivo por Prioridade:\n‖color:#f2c44d‖Crítico: %1%‖color:end‖   ‖color:#c8d6dc‖Padrão: %2%‖color:end‖   ‖color:#8da2ad‖Baixo: %3%‖color:end‖</xe.power.health.tip>
   <xe.power.trend.title>Tendência de Energia e Potência (90s)</xe.power.trend.title>
-  <xe.power.trend.legend>Esq(Verde): Matriz %  |  Dir(Ouro): Geração Total kW  |  Dir(Ciano): Carga Sem Fio kW  |  Vermelho: Corte</xe.power.trend.legend>
+  <xe.power.trend.legend>‖color:#4ce69e‖Esq(Verde): Matriz %‖color:end‖   ‖color:#f2c44d‖Dir(Ouro): Geração Total kW‖color:end‖   ‖color:#4cd4f0‖Dir(Ciano): Carga Sem Fio kW‖color:end‖   ‖color:#ff6e6e‖Vermelho: Corte‖color:end‖</xe.power.trend.legend>
   <xe.power.trend.empty>Coletando telemetria de energia...</xe.power.trend.empty>
   <xe.power.nocontroller>Nenhum Terminal Host XE online encontrado neste submarino</xe.power.nocontroller>
   <xe.power.ups.active>NOBREAK ATIVO (%1%)</xe.power.ups.active>
@@ -548,15 +549,15 @@
   <xe.display.mode.del>Excl.</xe.display.mode.del>
   <xe.display.mode.warn>Aviso</xe.display.mode.warn>
   <xe.display.canvas.blocked>Bloqueado: espaço insuficiente ou sobreposição com outro widget</xe.display.canvas.blocked>
-  <xe.display.canvas.hint>Arraste para mover · Canto inferior direito redimensiona · Solte abaixo para bandeja</xe.display.canvas.hint>
+  <xe.display.canvas.hint>Arraste para mover  Canto inferior direito redimensiona  Solte abaixo para bandeja</xe.display.canvas.hint>
 
   <xe.ui.freezelayout.label>Travar Ordem</xe.ui.freezelayout.label>
-  <xe.ui.help.storage>Atalhos do Terminal:\nBE: Pegar 1 (ou abrir Fab se estoque 0)\nShift+BE: Pegar Pilha (ou remover item ausente)\nAlt+BE: Ir para Fabricação · F: Localizar Contêiner\nCursor + P: Fixar · L: Trava IA · K: Lista branca · Del: Remover\nShift+Roda: Pegar x1 · Arrastar aqui: Depositar</xe.ui.help.storage>
+  <xe.ui.help.storage>Atalhos do Terminal:\nBE: Pegar 1 (ou abrir Fab se estoque 0)\nShift+BE: Pegar Pilha (ou remover item ausente)\nAlt+BE: Ir para Fabricação  F: Localizar Contêiner\nCursor + P: Fixar  L: Trava IA  K: Lista branca  Del: Remover\nShift+Roda: Pegar x1  Arrastar aqui: Depositar</xe.ui.help.storage>
   <xe.bus.autocraftmissing.label>Auto-Fabricar Faltantes</xe.bus.autocraftmissing.label>
   <xe.power.legend.charge>Carga</xe.power.legend.charge>
   <xe.power.legend.gen>Total</xe.power.legend.gen>
   <xe.power.legend.load>Sem Fio</xe.power.legend.load>
-  <xe.power.breakdown.tip>Detalhamento de Energia (%1 kW):\n· Sem Fio do Navio: %2 kW\n· Sistema XE: %3 kW (Host/Drives/Máquinas/Painéis)\n· Recarga Matriz: %4 kW\n· Outra Rede Cabeada: %5 kW (luzes/portas/relés)</xe.power.breakdown.tip>
+  <xe.power.breakdown.tip>‖color:#f2c44d‖Detalhamento de Energia (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖Sem Fio do Navio: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖Sistema XE: %3 kW‖color:end‖ (Host/Drives/Máquinas/Painéis)\n  ‖color:#4ce69e‖Recarga Matriz: %4 kW‖color:end‖\n  ‖color:#8da2ad‖Outra Rede Cabeada: %5 kW‖color:end‖ (luzes/portas/relés)</xe.power.breakdown.tip>
   <xe.header.energyflow>Líq %1kW</xe.header.energyflow>
   <xe.header.energyidle>Energia</xe.header.energyidle>
   <xe.header.energycharge>Crg %1kW</xe.header.energycharge>
@@ -596,23 +597,23 @@
   <xe.craft.autorule.countsummary>Regras personalizadas ativas: %1</xe.craft.autorule.countsummary>
   <xe.craft.autorule.addhint>Dica: selecione um item em Fabricar/Desconstruir e clique em +Auto-Estoque / +Auto-Descon</xe.craft.autorule.addhint>
   <xe.craft.allmachines>Todas Máquinas (%1)</xe.craft.allmachines>
-  <xe.craft.queueheader.filtered>Progresso · %1 (%2)</xe.craft.queueheader.filtered>
+  <xe.craft.queueheader.filtered>Progresso  %1 (%2)</xe.craft.queueheader.filtered>
   <xe.craft.nomachinejobs>Nenhuma tarefa ativa nesta máquina</xe.craft.nomachinejobs>
   <xe.craft.monitor.btn>Fila (%1)</xe.craft.monitor.btn>
-  <xe.craft.monitor.title>Monitor de Produção · %1 Máquinas · %2 Tarefas</xe.craft.monitor.title>
+  <xe.craft.monitor.title>Monitor de Produção  %1 Máquinas  %2 Tarefas</xe.craft.monitor.title>
   <xe.craft.monitor.back>Voltar</xe.craft.monitor.back>
-  <xe.craft.monitor.strip.idle>%1 Máquinas Online · Ociosas</xe.craft.monitor.strip.idle>
+  <xe.craft.monitor.strip.idle>%1 Máquinas Online  Ociosas</xe.craft.monitor.strip.idle>
   <xe.craft.monitor.strip.nomachines>Nenhuma Máquina de Produção Online</xe.craft.monitor.strip.nomachines>
   <xe.craft.monitor.strip.tipheader>Máquinas Online: %1 (%2 Ativas / %3 Ociosas)</xe.craft.monitor.strip.tipheader>
   <xe.craft.monitor.strip.tiphint>Clique para abrir o Monitor de Produção completo</xe.craft.monitor.strip.tiphint>
   <xe.craft.monitor.strip.tipmore>... e mais %1 tarefas</xe.craft.monitor.strip.tipmore>
   <xe.cell.tooltip.empty>Vazia</xe.cell.tooltip.empty>
-  <xe.cell.tooltip.capacity>Usado: 0/%1 tipos · 0/%2 B</xe.cell.tooltip.capacity>
-  <xe.cell.tooltip.badge>%1 tipos · %2/%3B</xe.cell.tooltip.badge>
-  <xe.cell.tooltip.summary>Usado: %1/%2 tipos · %3/%4 B (%5%) · %6 itens</xe.cell.tooltip.summary>
+  <xe.cell.tooltip.capacity>Usado: 0/%1 tipos  0/%2 B</xe.cell.tooltip.capacity>
+  <xe.cell.tooltip.badge>%1 tipos  %2/%3B</xe.cell.tooltip.badge>
+  <xe.cell.tooltip.summary>Usado: %1/%2 tipos  %3/%4 B (%5%)  %6 itens</xe.cell.tooltip.summary>
   <xe.cell.tooltip.more>  ... +%1 tipos (segure ‖color:gui.blue‖[Shift]‖color:end‖ para expandir)</xe.cell.tooltip.more>
   <xe.cell.tooltip.moreexpanded>  ... +%1 tipos</xe.cell.tooltip.moreexpanded>
-  <xe.ecell.tooltip.status>Carga: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖ · Fluxo ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
+  <xe.ecell.tooltip.status>Carga: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖  Fluxo ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
   <xe.packed.tooltip.detail>Estrutura Empacotada: %1 (%2%3)</xe.packed.tooltip.detail>
   <xe.ui.storagecap>Armaz.</xe.ui.storagecap>
   <xe.craft.autorefillshort>Auto-Rec. 0%</xe.craft.autorefillshort>
@@ -643,7 +644,7 @@
   <xe.display.span.fill>Preench.</xe.display.span.fill>
   <xe.display.screen.settings>Configurações de Tela de Parede e União</xe.display.screen.settings>
   <xe.display.group.lbl>Grupo de União</xe.display.group.lbl>
-  <xe.display.screen.summary>Tela Atual: %1 (%2 células) · Bandeja: %3\n\nDica: segure um Painel 1x1 perto dos espaços tracejados ao redor de um painel instalado para unir em 2x1, 2x2 ou maior.\nClique em uma célula ou escolha um widget à esquerda.</xe.display.screen.summary>
+  <xe.display.screen.summary>Tela Atual: %1 (%2 células)  Bandeja: %3\n\nDica: segure um Painel 1x1 perto dos espaços tracejados ao redor de um painel instalado para unir em 2x1, 2x2 ou maior.\nClique em uma célula ou escolha um widget à esquerda.</xe.display.screen.summary>
   <xe.display.snap.merge>Auto-Unir -&gt; %1</xe.display.snap.merge>
   <xe.display.snap.rect>Preencha o canto tracejado para fechar retângulo</xe.display.snap.rect>
   <xe.display.snap.standalone>Modo isolado bloqueia união</xe.display.snap.standalone>
@@ -681,7 +682,7 @@
   <xe.hud.opt.compact>Compacto</xe.hud.opt.compact>
   <xe.hud.opt.autohide>Auto-Ocultar</xe.hud.opt.autohide>
   <xe.hud.opt.lock>Travar</xe.hud.opt.lock>
-  <xe.hud.draghint>Arraste para mover (Shift: livre) · Canto inferior direito redimensiona</xe.hud.draghint>
+  <xe.hud.draghint>Arraste para mover (Shift: livre)  Canto inferior direito redimensiona</xe.hud.draghint>
   <xe.hud.stock.horiz>Layout: Linha</xe.hud.stock.horiz>
   <xe.hud.stock.vert>Layout: Lista</xe.hud.stock.vert>
   <xe.hud.stock.empty>Adicione itens no editor</xe.hud.stock.empty>
@@ -743,15 +744,15 @@
   <xe.net.room.clear.tip>Limpar filtro de sala e mostrar todas</xe.net.room.clear.tip>
   <xe.net.room.title>Filtrar Contêineres por Sala</xe.net.room.title>
   <xe.net.room.all>Todas as Salas</xe.net.room.all>
-  <xe.net.room.hint>Sala · Ciano = estoque · Ouro = ativa</xe.net.room.hint>
-  <xe.net.room.tipnodes>%1 · %2 nó(s) de armazenamento</xe.net.room.tipnodes>
-  <xe.net.room.tipempty>%1 · Sem contêineres vinculados</xe.net.room.tipempty>
+  <xe.net.room.hint>Sala  Ciano = estoque  Ouro = ativa</xe.net.room.hint>
+  <xe.net.room.tipnodes>%1  %2 nó(s) de armazenamento</xe.net.room.tipnodes>
+  <xe.net.room.tipempty>%1  Sem contêineres vinculados</xe.net.room.tipempty>
   <xe.power.search.tip>Filtrar dispositivos sem fio por nome ou sala...</xe.power.search.tip>
   <xe.power.room.btn.tip>Abrir mapa do submarino para filtrar dispositivos sem fio por sala</xe.power.room.btn.tip>
   <xe.power.room.title>Filtrar Dispositivos Sem Fio por Sala</xe.power.room.title>
-  <xe.power.room.hint>Sala · Ciano = equip. · Ouro = ativa</xe.power.room.hint>
-  <xe.power.room.tipnodes>%1 · %2 dispositivo(s) sem fio</xe.power.room.tipnodes>
-  <xe.power.room.tipempty>%1 · Nenhum dispositivo cadastrado</xe.power.room.tipempty>
+  <xe.power.room.hint>Sala  Ciano = equip.  Ouro = ativa</xe.power.room.hint>
+  <xe.power.room.tipnodes>%1  %2 dispositivo(s) sem fio</xe.power.room.tipnodes>
+  <xe.power.room.tipempty>%1  Nenhum dispositivo cadastrado</xe.power.room.tipempty>
   <xe.vanilladisplay.preview>Prévia ao Vivo</xe.vanilladisplay.preview>
   <xe.vanilladisplay.preview.none>Selecione um item para visualizar a leitura</xe.vanilladisplay.preview.none>
   <xe.display.faults.min>MÍN</xe.display.faults.min>
@@ -767,8 +768,8 @@
   <xe.machine.autodeconstructor>Auto-Descon.</xe.machine.autodeconstructor>
   <xe.power.coreparams>Parâm. Núcleo</xe.power.coreparams>
   <xe.power.coreparams.tip>Configurar reserva da matriz, limite de recarga e atraso de reinício pesado</xe.power.coreparams.tip>
-  <xe.power.coreparams.summary>Res %1% · Lim %2% · Atr %3s</xe.power.coreparams.summary>
-  <xe.power.coreparams.summary.paused>Res %1% · Crg Desl · Atr %2s</xe.power.coreparams.summary.paused>
+  <xe.power.coreparams.summary>Res %1%  Lim %2%  Atr %3s</xe.power.coreparams.summary>
+  <xe.power.coreparams.summary.paused>Res %1%  Crg Desl  Atr %2s</xe.power.coreparams.summary.paused>
   <xe.power.coresettings.btn>Ajustes</xe.power.coresettings.btn>
   <xe.power.coresettings.title>Parâmetros de Energia e Reinício</xe.power.coresettings.title>
   <xe.power.profile.tip>Alternar perfil sem fio (Normal / Silencioso / Combate / Emergência)</xe.power.profile.tip>

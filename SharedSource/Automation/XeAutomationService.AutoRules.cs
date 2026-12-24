@@ -1091,7 +1091,7 @@ namespace XenoEnergistics.Automation
             for (int i = 0; i < grid.OnlineDeconstructorIds.Count; i++)
             {
                 if (Entity.FindEntityByID(grid.OnlineDeconstructorIds[i]) is Item deconItem &&
-                    !deconItem.Removed &&
+                    XeLinkerComponent.IsVanillaDeconstructor(deconItem) &&
                     deconItem.GetComponent<Deconstructor>() is { HasPower: true })
                 {
                     return true;

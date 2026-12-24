@@ -50,6 +50,7 @@
   <xe.linker.selectbus>Click an XE Host Terminal to select it, then click a cabinet or device to link or unlink.</xe.linker.selectbus>
 
   <xe.msg.extracted>Extracted %1 item(s)</xe.msg.extracted>
+  <xe.msg.extractedbackpack>Extracted %1 item(s) (overflowed into backpack)</xe.msg.extractedbackpack>
   <xe.msg.deposited>Deposited %1 item(s)</xe.msg.deposited>
   <xe.msg.busupdated>Cabinet rule updated</xe.msg.busupdated>
   <xe.msg.autozoned>Auto-zoned cabinet filter tags</xe.msg.autozoned>
@@ -203,7 +204,7 @@
   <xe.msg.bridgeupdated>Wireless bridge channel updated</xe.msg.bridgeupdated>
   <xe.ui.crafthint>Select a recipe or item on the left to queue; filter machines &amp; monitor progress at bottom-right</xe.ui.crafthint>
   <xe.ui.networkhint>Select a drive, linked cabinet, or wireless module on the left to configure or locate</xe.ui.networkhint>
-  <xe.ui.powercorehint>Energy Matrix &amp; Wireless Tips:\n· Connect a single wire from the host power port to a main junction box for seamless grid intake, smooth cell charging, wireless distribution, and blackout backfeed (max 1 wire — terminal is not a junction box)\n· Control all charge/discharge policies (XE Only / Peak Shave / Full Backup, Pause Grid Charge, and Charge Cap) directly in the Power &amp; Core panel\n· Insert a Wireless Power Card and wire power to the main grid before enrolling ship consumers</xe.ui.powercorehint>
+  <xe.ui.powercorehint>Energy Matrix &amp; Wireless Tips:\n  Connect a single wire from the host power port to a main junction box for seamless grid intake, smooth cell charging, wireless distribution, and blackout backfeed (max 1 wire — terminal is not a junction box)\n  Control all charge/discharge policies (XE Only / Peak Shave / Full Backup, Pause Grid Charge, and Charge Cap) directly in the Power &amp; Core panel\n  Insert a Wireless Power Card and wire power to the main grid before enrolling ship consumers</xe.ui.powercorehint>
 
   <xe.craft.mode.autorules>Auto Rules</xe.craft.mode.autorules>
   <xe.craft.autorefillglobal.tip>No per-item rule needed: automatically refills ANY 0% tank, fuel rod, or ammo box with a fabricator refill recipe (including modded items); O2 tanks and batteries cycle through powered chargers automatically.</xe.craft.autorefillglobal.tip>
@@ -284,7 +285,7 @@
   <xe.craft.autorulenote>Auto-rules: maintains target stock levels or recycles surplus items</xe.craft.autorulenote>
 
   <entityname.xe_armory_cell>XE Armory Storage Cell</entityname.xe_armory_cell>
-  <entitydescription.xe_armory_cell>Specialized cell for diving suits, scooters, loaded weapons, genes, ID cards, and packed crates (‖color:gui.yellow‖256 types · 256 capacity‖color:end‖, 1 unit per item and sub-item, ~128 geared items). Store bulk materials in standard cells.</entitydescription.xe_armory_cell>
+  <entitydescription.xe_armory_cell>Specialized cell for diving suits, scooters, loaded weapons, genes, ID cards, and packed crates (‖color:gui.yellow‖256 types  256 capacity‖color:end‖, 1 unit per item and sub-item, ~128 geared items). Store bulk materials in standard cells.</entitydescription.xe_armory_cell>
   <xe.ui.dropstorewhole>Drop Left: Store Whole (Keep Contents)</xe.ui.dropstorewhole>
   <xe.ui.dropunpack>Drop Right: Unpack Contents into Network</xe.ui.dropunpack>
   <xe.msg.unpacked>Unpacked %1 item(s) from container(s) into network</xe.msg.unpacked>
@@ -311,7 +312,7 @@
   <xe.display.msg.pasted>Pasted display configuration</xe.display.msg.pasted>
   <xe.display.msg.interacthint>Clipboard empty; press E to open Editor or RMB a display to copy</xe.display.msg.interacthint>
   <xe.display.msg.clearedinvalid>Removed %1 invalid widget(s)</xe.display.msg.clearedinvalid>
-  <xe.display.hint.paste>LMB: Paste Screen Layout · RMB: Copy</xe.display.hint.paste>
+  <xe.display.hint.paste>LMB: Paste Screen Layout  RMB: Copy</xe.display.hint.paste>
   <xe.display.hint.copy>RMB: Copy Screen Layout (E: Open Editor)</xe.display.hint.copy>
 
   <xe.display.undo>Undo</xe.display.undo>
@@ -382,16 +383,16 @@
   <xe.vanilladisplay.fmt.count>Count</xe.vanilladisplay.fmt.count>
   <xe.vanilladisplay.fmt.namecount>Name: Count</xe.vanilladisplay.fmt.namecount>
   <xe.vanilladisplay.fmt.alert>Compact Alert</xe.vanilladisplay.fmt.alert>
-  <xe.vanilladisplay.hint.paste>LMB: Paste Binding · RMB: Copy</xe.vanilladisplay.hint.paste>
-  <xe.vanilladisplay.hint.bind>LMB: Wireless XE Config · RMB: Copy</xe.vanilladisplay.hint.bind>
+  <xe.vanilladisplay.hint.paste>LMB: Paste Binding  RMB: Copy</xe.vanilladisplay.hint.paste>
+  <xe.vanilladisplay.hint.bind>LMB: Wireless XE Config  RMB: Copy</xe.vanilladisplay.hint.bind>
   <xe.vanilladisplay.msg.bound>Vanilla display bound wirelessly to XE</xe.vanilladisplay.msg.bound>
   <xe.vanilladisplay.msg.unbound>Vanilla display unbound from XE</xe.vanilladisplay.msg.unbound>
   <xe.vanilladisplay.msg.notbound>Vanilla display is not bound to XE</xe.vanilladisplay.msg.notbound>
 
   <entityname.xe_energy_cell_1>XE 150kJ Alien Energy Cell</entityname.xe_energy_cell_1>
-  <entitydescription.xe_energy_cell_1>High-density alien energy disk (‖color:gui.yellow‖150 kJ‖color:end‖ capacity · ‖color:gui.yellow‖1.5 kW‖color:end‖ max transfer). Insert into any ME Drive to pool surplus power and back up deficits.</entitydescription.xe_energy_cell_1>
+  <entitydescription.xe_energy_cell_1>High-density alien energy disk (‖color:gui.yellow‖150 kJ‖color:end‖ capacity  ‖color:gui.yellow‖1.5 kW‖color:end‖ max transfer). Insert into any ME Drive to pool surplus power and back up deficits.</entitydescription.xe_energy_cell_1>
   <entityname.xe_energy_cell_2>XE 600kJ Alien Energy Matrix</entityname.xe_energy_cell_2>
-  <entitydescription.xe_energy_cell_2>Large alien energy matrix disk (‖color:gui.yellow‖600 kJ‖color:end‖ capacity · ‖color:gui.yellow‖4.5 kW‖color:end‖ max transfer) for smoothing reactor spikes and sustaining emergency ship restarts.</entitydescription.xe_energy_cell_2>
+  <entitydescription.xe_energy_cell_2>Large alien energy matrix disk (‖color:gui.yellow‖600 kJ‖color:end‖ capacity  ‖color:gui.yellow‖4.5 kW‖color:end‖ max transfer) for smoothing reactor spikes and sustaining emergency ship restarts.</entitydescription.xe_energy_cell_2>
 
   <xe.status.emergencycoldstart>Cold-Start</xe.status.emergencycoldstart>
   <xe.status.emergencycoldstart.tip>Blackout Cold-Start: one-way extraction of survival supplies only (O2, welding, fuel, medical)</xe.status.emergencycoldstart.tip>
@@ -415,7 +416,7 @@
   <xe.wpower.tier.standard>STD</xe.wpower.tier.standard>
   <xe.wpower.tier.low>LOW</xe.wpower.tier.low>
   <xe.wpower.hint.enrolled>Enrolled [%1] (LMB: Unenroll | RMB: Cycle Tier)</xe.wpower.hint.enrolled>
-  <xe.wpower.hint.enroll>LMB: Enroll Wireless Power · Shift+LMB: Whole Room</xe.wpower.hint.enroll>
+  <xe.wpower.hint.enroll>LMB: Enroll Wireless Power  Shift+LMB: Whole Room</xe.wpower.hint.enroll>
   <xe.wpower.hint.notconsumer>Not an eligible Powered consumer</xe.wpower.hint.notconsumer>
   <xe.wpower.msg.enrolled>Device enrolled in XE wireless ship power</xe.wpower.msg.enrolled>
   <xe.wpower.msg.unenrolled>Device removed from XE wireless ship power</xe.wpower.msg.unenrolled>
@@ -424,7 +425,7 @@
   <xe.wpower.msg.subenrolled>Enrolled %1 submarine devices into XE wireless power</xe.wpower.msg.subenrolled>
   <xe.wpower.msg.cleared>Unenrolled %1 devices from XE wireless power</xe.wpower.msg.cleared>
   <xe.wpower.shedding>SHEDDING</xe.wpower.shedding>
-  <xe.wpower.summary>Wireless: %1 dev · %2 kW · %3</xe.wpower.summary>
+  <xe.wpower.summary>Wireless: %1 dev  %2 kW  %3</xe.wpower.summary>
   <xe.wpower.enrollsub>Enroll Whole Sub</xe.wpower.enrollsub>
   <xe.wpower.unenrollall>Clear All</xe.wpower.unenrollall>
 
@@ -445,7 +446,7 @@
   <xe.wpower.profile.combat>Combat</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>Eco</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>Updated wireless power distribution profile</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1 · 30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>Reserve</xe.powerhub.reserve>
   <xe.powerhub.chargecap>Chg Cap</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>Off</xe.powerhub.chargeoff>
@@ -460,8 +461,8 @@
   <xe.header.energy>Energy:%1% %2kW</xe.header.energy>
   <xe.header.energyempty>Energy: No Cells</xe.header.energyempty>
   <xe.power.matrix>XE Energy Matrix</xe.power.matrix>
-  <xe.power.matrix.discharging>Discharging %1 kW · empty in ~%2</xe.power.matrix.discharging>
-  <xe.power.matrix.charging>Charging %1 kW · full in ~%2</xe.power.matrix.charging>
+  <xe.power.matrix.discharging>Discharging %1 kW  empty in ~%2</xe.power.matrix.discharging>
+  <xe.power.matrix.charging>Charging %1 kW  full in ~%2</xe.power.matrix.charging>
   <xe.power.matrix.full>Fully charged</xe.power.matrix.full>
   <xe.power.matrix.balanced>Balanced</xe.power.matrix.balanced>
   <xe.power.dur.ms>%1m %2s</xe.power.dur.ms>
@@ -472,9 +473,9 @@
   <xe.power.health.offline>Power Offline</xe.power.health.offline>
   <xe.power.health.silent>Silent Running</xe.power.health.silent>
   <xe.power.health.criticalonly>Critical Only</xe.power.health.criticalonly>
-  <xe.power.health.tip>Live Power Delivery by Priority Tier:\nCritical: %1% · Standard: %2% · Low: %3%</xe.power.health.tip>
+  <xe.power.health.tip>Live Power Delivery by Priority Tier:\n‖color:#f2c44d‖Critical: %1%‖color:end‖   ‖color:#c8d6dc‖Standard: %2%‖color:end‖   ‖color:#8da2ad‖Low: %3%‖color:end‖</xe.power.health.tip>
   <xe.power.trend.title>90s Power &amp; Energy Trend</xe.power.trend.title>
-  <xe.power.trend.legend>Left(Green): Energy Matrix %  |  Right(Gold): Total Ship Supply kW  |  Right(Cyan): Wireless Load kW  |  Red: Shedding</xe.power.trend.legend>
+  <xe.power.trend.legend>‖color:#4ce69e‖Left(Green): Energy Matrix %‖color:end‖   ‖color:#f2c44d‖Right(Gold): Total Ship Supply kW‖color:end‖   ‖color:#4cd4f0‖Right(Cyan): Wireless Load kW‖color:end‖   ‖color:#ff6e6e‖Red: Shedding‖color:end‖</xe.power.trend.legend>
   <xe.power.trend.empty>Collecting power telemetry...</xe.power.trend.empty>
   <xe.power.nocontroller>No online XE Host Terminal found on this submarine</xe.power.nocontroller>
   <xe.power.ups.active>UPS ACTIVE (%1%)</xe.power.ups.active>
@@ -549,15 +550,15 @@
   <xe.display.mode.del>Del</xe.display.mode.del>
   <xe.display.mode.warn>Warn</xe.display.mode.warn>
   <xe.display.canvas.blocked>Blocked: insufficient grid space or overlaps another widget</xe.display.canvas.blocked>
-  <xe.display.canvas.hint>Drag widget to move/swap · Drag bottom-right corner to resize · Drop below to stage</xe.display.canvas.hint>
+  <xe.display.canvas.hint>Drag widget to move/swap  Drag bottom-right corner to resize  Drop below to stage</xe.display.canvas.hint>
 
   <xe.ui.freezelayout.label>Lock Order</xe.ui.freezelayout.label>
-  <xe.ui.help.storage>Terminal Shortcuts:\nLMB: Take 1 (or open Craft when out of stock)\nShift+LMB: Take Stack (or Purge missing mod item)\nAlt+LMB: Jump to Crafting · F: Locate Container\nHover + P: Pin · L: AI Lock · K: Whitelist · Del: Purge Missing\nShift+Wheel: Take x1 · Drag Item Here: Deposit</xe.ui.help.storage>
+  <xe.ui.help.storage>Terminal Shortcuts:\nLMB: Take 1 (or open Craft when out of stock)\nShift+LMB: Take Stack (or Purge missing mod item)\nAlt+LMB: Jump to Crafting  F: Locate Container\nHover + P: Pin  L: AI Lock  K: Whitelist  Del: Purge Missing\nShift+Wheel: Take x1  Drag Item Here: Deposit</xe.ui.help.storage>
   <xe.bus.autocraftmissing.label>Auto-Craft Missing</xe.bus.autocraftmissing.label>
   <xe.power.legend.charge>Charge</xe.power.legend.charge>
   <xe.power.legend.gen>Total</xe.power.legend.gen>
   <xe.power.legend.load>Wireless</xe.power.legend.load>
-  <xe.power.breakdown.tip>Ship Power Breakdown (%1 kW):\n· Ship Wireless: %2 kW\n· XE System Self: %3 kW (Host/Drives/Machines/Panels)\n· Matrix Charging: %4 kW\n· Other Wired Grid: %5 kW (Unenrolled lights/doors/relays)</xe.power.breakdown.tip>
+  <xe.power.breakdown.tip>‖color:#f2c44d‖Ship Power Breakdown (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖Ship Wireless: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖XE System Self: %3 kW‖color:end‖ (Host/Drives/Machines/Panels)\n  ‖color:#4ce69e‖Matrix Charging: %4 kW‖color:end‖\n  ‖color:#8da2ad‖Other Wired Grid: %5 kW‖color:end‖ (Unenrolled lights/doors/relays)</xe.power.breakdown.tip>
   <xe.header.energyflow>Net %1kW</xe.header.energyflow>
   <xe.header.energyidle>Energy</xe.header.energyidle>
   <xe.header.energycharge>Chg %1kW</xe.header.energycharge>
@@ -597,23 +598,23 @@
   <xe.craft.autorule.countsummary>Active custom rules: %1</xe.craft.autorule.countsummary>
   <xe.craft.autorule.addhint>Tip: Select any item in Craft or Deconstruct and click +Auto-Stock / +Auto-Decon</xe.craft.autorule.addhint>
   <xe.craft.allmachines>All Machines (%1)</xe.craft.allmachines>
-  <xe.craft.queueheader.filtered>Progress · %1 (%2)</xe.craft.queueheader.filtered>
+  <xe.craft.queueheader.filtered>Progress  %1 (%2)</xe.craft.queueheader.filtered>
   <xe.craft.nomachinejobs>No active jobs on this machine</xe.craft.nomachinejobs>
   <xe.craft.monitor.btn>Queue (%1)</xe.craft.monitor.btn>
-  <xe.craft.monitor.title>Production Monitor · %1 Machines · %2 Jobs</xe.craft.monitor.title>
+  <xe.craft.monitor.title>Production Monitor  %1 Machines  %2 Jobs</xe.craft.monitor.title>
   <xe.craft.monitor.back>Back to Craft</xe.craft.monitor.back>
-  <xe.craft.monitor.strip.idle>%1 Machines Online · Idle</xe.craft.monitor.strip.idle>
+  <xe.craft.monitor.strip.idle>%1 Machines Online  Idle</xe.craft.monitor.strip.idle>
   <xe.craft.monitor.strip.nomachines>No Production Machines Online</xe.craft.monitor.strip.nomachines>
   <xe.craft.monitor.strip.tipheader>Machines Online: %1 (%2 Active / %3 Idle)</xe.craft.monitor.strip.tipheader>
   <xe.craft.monitor.strip.tiphint>Click to open full Production Monitor</xe.craft.monitor.strip.tiphint>
   <xe.craft.monitor.strip.tipmore>... and %1 more jobs</xe.craft.monitor.strip.tipmore>
   <xe.cell.tooltip.empty>Empty</xe.cell.tooltip.empty>
-  <xe.cell.tooltip.capacity>Stored: 0/%1 types · 0/%2 B</xe.cell.tooltip.capacity>
-  <xe.cell.tooltip.badge>%1 types · %2/%3B</xe.cell.tooltip.badge>
-  <xe.cell.tooltip.summary>Stored: %1/%2 types · %3/%4 B (%5%) · %6 items</xe.cell.tooltip.summary>
+  <xe.cell.tooltip.capacity>Stored: 0/%1 types  0/%2 B</xe.cell.tooltip.capacity>
+  <xe.cell.tooltip.badge>%1 types  %2/%3B</xe.cell.tooltip.badge>
+  <xe.cell.tooltip.summary>Stored: %1/%2 types  %3/%4 B (%5%)  %6 items</xe.cell.tooltip.summary>
   <xe.cell.tooltip.more>  ... +%1 more types (hold ‖color:gui.blue‖[Shift]‖color:end‖ to expand)</xe.cell.tooltip.more>
   <xe.cell.tooltip.moreexpanded>  ... +%1 more types</xe.cell.tooltip.moreexpanded>
-  <xe.ecell.tooltip.status>Charge: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖ · Chg/Dis ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
+  <xe.ecell.tooltip.status>Charge: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖  Chg/Dis ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
   <xe.packed.tooltip.detail>Packed Ship Fixture: %1 (%2%3)</xe.packed.tooltip.detail>
   <xe.ui.storagecap>Storage</xe.ui.storagecap>
   <xe.craft.autorefillshort>Auto-Refill</xe.craft.autorefillshort>
@@ -644,7 +645,7 @@
   <xe.display.span.fill>Fill</xe.display.span.fill>
   <xe.display.screen.settings>Wall Screen &amp; Merge Settings</xe.display.screen.settings>
   <xe.display.group.lbl>Merge Group</xe.display.group.lbl>
-  <xe.display.screen.summary>Current Wall Screen: %1 (%2 cells) · Staged: %3\n\nTip: Hold a 1x1 Display Panel and aim near the dashed slots around an installed panel to auto-snap &amp; merge into 2x1, 2x2, or larger rectangles.\nClick a cell or pick a palette tool on the left to add widgets.</xe.display.screen.summary>
+  <xe.display.screen.summary>Current Wall Screen: %1 (%2 cells)  Staged: %3\n\nTip: Hold a 1x1 Display Panel and aim near the dashed slots around an installed panel to auto-snap &amp; merge into 2x1, 2x2, or larger rectangles.\nClick a cell or pick a palette tool on the left to add widgets.</xe.display.screen.summary>
   <xe.display.snap.merge>Auto-Merge -&gt; %1</xe.display.snap.merge>
   <xe.display.snap.rect>Fill dashed corner to complete rectangle</xe.display.snap.rect>
   <xe.display.snap.standalone>Standalone mode blocks merging</xe.display.snap.standalone>
@@ -682,7 +683,7 @@
   <xe.hud.opt.compact>Compact</xe.hud.opt.compact>
   <xe.hud.opt.autohide>AutoHide</xe.hud.opt.autohide>
   <xe.hud.opt.lock>Lock</xe.hud.opt.lock>
-  <xe.hud.draghint>Drag card to move (Shift: free) · Drag bottom-right corner to resize</xe.hud.draghint>
+  <xe.hud.draghint>Drag card to move (Shift: free)  Drag bottom-right corner to resize</xe.hud.draghint>
   <xe.hud.stock.horiz>Layout: Row</xe.hud.stock.horiz>
   <xe.hud.stock.vert>Layout: List</xe.hud.stock.vert>
   <xe.hud.stock.empty>Add items in editor</xe.hud.stock.empty>
@@ -744,15 +745,15 @@
   <xe.net.room.clear.tip>Clear room filter and show all rooms</xe.net.room.clear.tip>
   <xe.net.room.title>Filter Containers by Room</xe.net.room.title>
   <xe.net.room.all>All Rooms</xe.net.room.all>
-  <xe.net.room.hint>Click room · Cyan = storage · Gold = selected</xe.net.room.hint>
-  <xe.net.room.tipnodes>%1 · %2 storage node(s)</xe.net.room.tipnodes>
-  <xe.net.room.tipempty>%1 · No linked containers</xe.net.room.tipempty>
+  <xe.net.room.hint>Click room  Cyan = storage  Gold = selected</xe.net.room.hint>
+  <xe.net.room.tipnodes>%1  %2 storage node(s)</xe.net.room.tipnodes>
+  <xe.net.room.tipempty>%1  No linked containers</xe.net.room.tipempty>
   <xe.power.search.tip>Filter wireless devices by name or room...</xe.power.search.tip>
   <xe.power.room.btn.tip>Open submarine room map and click a room to filter wireless devices</xe.power.room.btn.tip>
   <xe.power.room.title>Filter Wireless Devices by Room</xe.power.room.title>
-  <xe.power.room.hint>Click room · Cyan = devices · Gold = selected</xe.power.room.hint>
-  <xe.power.room.tipnodes>%1 · %2 wireless device(s)</xe.power.room.tipnodes>
-  <xe.power.room.tipempty>%1 · No enrolled wireless devices</xe.power.room.tipempty>
+  <xe.power.room.hint>Click room  Cyan = devices  Gold = selected</xe.power.room.hint>
+  <xe.power.room.tipnodes>%1  %2 wireless device(s)</xe.power.room.tipnodes>
+  <xe.power.room.tipempty>%1  No enrolled wireless devices</xe.power.room.tipempty>
   <xe.vanilladisplay.preview>Live Preview</xe.vanilladisplay.preview>
   <xe.vanilladisplay.preview.none>Select an item to preview display readout</xe.vanilladisplay.preview.none>
   <xe.display.faults.min>MIN</xe.display.faults.min>
@@ -768,8 +769,8 @@
   <xe.machine.autodeconstructor>Auto-Decon</xe.machine.autodeconstructor>
   <xe.power.coreparams>Core Params</xe.power.coreparams>
   <xe.power.coreparams.tip>Configure matrix reserve threshold, charge rate cap, and heavy node restart delay</xe.power.coreparams.tip>
-  <xe.power.coreparams.summary>Res %1% · Cap %2% · Delay %3s</xe.power.coreparams.summary>
-  <xe.power.coreparams.summary.paused>Res %1% · Chg Off · Delay %2s</xe.power.coreparams.summary.paused>
+  <xe.power.coreparams.summary>Res %1%  Cap %2%  Delay %3s</xe.power.coreparams.summary>
+  <xe.power.coreparams.summary.paused>Res %1%  Chg Off  Delay %2s</xe.power.coreparams.summary.paused>
   <xe.power.coresettings.btn>Settings</xe.power.coresettings.btn>
   <xe.power.coresettings.title>Core Energy &amp; Restart Parameters</xe.power.coresettings.title>
   <xe.power.profile.tip>Switch active wireless power profile (Normal / Silent / Combat / Eco)</xe.power.profile.tip>

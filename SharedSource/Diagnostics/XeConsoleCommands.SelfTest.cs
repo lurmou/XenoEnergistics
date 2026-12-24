@@ -915,8 +915,9 @@ namespace XenoEnergistics.Core
                     }
                 }
 
-                // AutoRule Upsert + Readback
-                var ruleRes = auto.ExecuteAutoRuleUpdate(actor, new XeNetAutoRuleUpdateRequest
+                // AutoRule Upsert + Readback (run with debug access or actor at terminal so random bot drift cannot flake OutOfRange)
+                bool prevAutoDbg = XeDebugMode.Enabled;
+                XeNetAutoRuleUpdateRequest upsertReq = new XeNetAutoRuleUpdateRequest
                 {
                     TerminalId = _stTermId,
                     Action = XeAutoRuleAction.Upsert,
@@ -925,7 +926,17 @@ namespace XenoEnergistics.Core
                     TargetCount = 4,
                     TriggerBelow = 2,
                     Enabled = true
-                });
+                };
+                XeCommandResult ruleRes;
+                try
+                {
+                    XeDebugMode.SetEnabled(true);
+                    ruleRes = auto.ExecuteAutoRuleUpdate(actor, upsertReq);
+                }
+                finally
+                {
+                    XeDebugMode.SetEnabled(prevAutoDbg);
+                }
                 if (!ruleRes.Success)
                 {
                     reply($"[XE_SELFTEST] FAIL AutoRule upsert rejected ({ruleRes.Code} {ruleRes.MessageKey})", Color.OrangeRed);

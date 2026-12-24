@@ -50,6 +50,7 @@
   <xe.linker.selectbus>Kliknij Terminal główny XE, aby go wybrać, a następnie szafkę lub urządzenie, aby połączyć/odłączyć.</xe.linker.selectbus>
 
   <xe.msg.extracted>Wyjęto %1 przedmiot(ów)</xe.msg.extracted>
+  <xe.msg.extractedbackpack>Wyjęto %1 przedmiot(ów) (nadmiar trafił do plecaka)</xe.msg.extractedbackpack>
   <xe.msg.deposited>Zdeponowano %1 przedmiot(ów)</xe.msg.deposited>
   <xe.msg.busupdated>Zaktualizowano regułę szafki</xe.msg.busupdated>
   <xe.msg.autozoned>Automatycznie wygenerowano tagi filtra</xe.msg.autozoned>
@@ -203,7 +204,7 @@
   <xe.msg.bridgeupdated>Zaktualizowano kanał mostu bezprzewodowego</xe.msg.bridgeupdated>
   <xe.ui.crafthint>Wybierz schemat lub przedmiot po lewej; filtruj maszyny i śledź postęp w prawym dolnym rogu</xe.ui.crafthint>
   <xe.ui.networkhint>Wybierz napęd, połączoną szafkę lub moduł bezprzewodowy po lewej, aby skonfigurować lub zlokalizować</xe.ui.networkhint>
-  <xe.ui.powercorehint>Wskazówki matrycy energii i zasilania bezprzewodowego:\n· Jeden przewód z portu power hosta do głównej skrzynki przyłączeniowej obsługuje zasilanie, ładowanie, dystrybucję bezprzewodową i podtrzymanie (terminal nie jest skrzynką rozdzielczą)\n· Zarządzaj trybami (Tylko XE / Szczytowe / Pełna rezerwa, pauza i limit ładowania) w panelu Zasilanie i rdzeń\n· Włóż kartę zasilania bezprzewodowego i podłącz power przed dodaniem odbiorników</xe.ui.powercorehint>
+  <xe.ui.powercorehint>Wskazówki matrycy energii i zasilania bezprzewodowego:\n  Jeden przewód z portu power hosta do głównej skrzynki przyłączeniowej obsługuje zasilanie, ładowanie, dystrybucję bezprzewodową i podtrzymanie (terminal nie jest skrzynką rozdzielczą)\n  Zarządzaj trybami (Tylko XE / Szczytowe / Pełna rezerwa, pauza i limit ładowania) w panelu Zasilanie i rdzeń\n  Włóż kartę zasilania bezprzewodowego i podłącz power przed dodaniem odbiorników</xe.ui.powercorehint>
 
   <xe.craft.mode.autorules>Auto-reguły</xe.craft.mode.autorules>
   <xe.craft.autorefillglobal.tip>Bez osobnych reguł: automatycznie uzupełnia KAŻDY pusty (0%) zbiornik, pręt paliwowy lub skrzynkę amunicji ze schematem uzupełniania (w tym mody); butle O2 i baterie rotują w zasilanych ładowarkach.</xe.craft.autorefillglobal.tip>
@@ -284,7 +285,7 @@
   <xe.craft.autorulenote>Auto-reguły: utrzymuje docelowy zapas lub rozbiera nadwyżki</xe.craft.autorulenote>
 
   <entityname.xe_armory_cell>Ogniwo zbrojowni XE</entityname.xe_armory_cell>
-  <entitydescription.xe_armory_cell>Ogniwo do skafandrów, skuterów, naładowanej broni, genów, kart ID i skrzyń (‖color:gui.yellow‖256 typów · pojemność 256‖color:end‖, 1 jedn. za przedmiot i zawartość, ~128 szt. sprzętu). Surowce trzymaj w zwykłych ogniwach.</entitydescription.xe_armory_cell>
+  <entitydescription.xe_armory_cell>Ogniwo do skafandrów, skuterów, naładowanej broni, genów, kart ID i skrzyń (‖color:gui.yellow‖256 typów  pojemność 256‖color:end‖, 1 jedn. za przedmiot i zawartość, ~128 szt. sprzętu). Surowce trzymaj w zwykłych ogniwach.</entitydescription.xe_armory_cell>
   <xe.ui.dropstorewhole>Upuść po lewej: Schowaj całość (z zawartością)</xe.ui.dropstorewhole>
   <xe.ui.dropunpack>Upuść po prawej: Rozpakuj zawartość do sieci</xe.ui.dropunpack>
   <xe.msg.unpacked>Rozpakowano %1 przedmiot(ów) z pojemnika do sieci</xe.msg.unpacked>
@@ -311,7 +312,7 @@
   <xe.display.msg.pasted>Wklejono konfigurację wyświetlacza</xe.display.msg.pasted>
   <xe.display.msg.interacthint>Schowek pusty; naciśnij E dla edytora lub PPM na ekran, by skopiować</xe.display.msg.interacthint>
   <xe.display.msg.clearedinvalid>Usunięto %1 nieprawidłowych widżetów</xe.display.msg.clearedinvalid>
-  <xe.display.hint.paste>LPM: Wklej układ · PPM: Kopiuj</xe.display.hint.paste>
+  <xe.display.hint.paste>LPM: Wklej układ  PPM: Kopiuj</xe.display.hint.paste>
   <xe.display.hint.copy>PPM: Kopiuj układ (E: Edytor)</xe.display.hint.copy>
 
   <xe.display.undo>Cofnij</xe.display.undo>
@@ -382,16 +383,16 @@
   <xe.vanilladisplay.fmt.count>Liczba</xe.vanilladisplay.fmt.count>
   <xe.vanilladisplay.fmt.namecount>Nazwa: Liczba</xe.vanilladisplay.fmt.namecount>
   <xe.vanilladisplay.fmt.alert>Krótki alarm</xe.vanilladisplay.fmt.alert>
-  <xe.vanilladisplay.hint.paste>LPM: Wklej powiązanie · PPM: Kopiuj</xe.vanilladisplay.hint.paste>
-  <xe.vanilladisplay.hint.bind>LPM: Konfig. XE bezprzew. · PPM: Kopiuj</xe.vanilladisplay.hint.bind>
+  <xe.vanilladisplay.hint.paste>LPM: Wklej powiązanie  PPM: Kopiuj</xe.vanilladisplay.hint.paste>
+  <xe.vanilladisplay.hint.bind>LPM: Konfig. XE bezprzew.  PPM: Kopiuj</xe.vanilladisplay.hint.bind>
   <xe.vanilladisplay.msg.bound>Połączono wyświetlacz z XE bezprzewodowo</xe.vanilladisplay.msg.bound>
   <xe.vanilladisplay.msg.unbound>Odłączono wyświetlacz od XE</xe.vanilladisplay.msg.unbound>
   <xe.vanilladisplay.msg.notbound>Wyświetlacz nie jest połączony z XE</xe.vanilladisplay.msg.notbound>
 
   <entityname.xe_energy_cell_1>Ogniwo energii obcych XE 150kJ</entityname.xe_energy_cell_1>
-  <entitydescription.xe_energy_cell_1>Gęsty dysk energii obcych (pojemność ‖color:gui.yellow‖150 kJ‖color:end‖ · maks. transfer ‖color:gui.yellow‖1,5 kW‖color:end‖). Włóż do napędu ME, by magazynować nadwyżki i wspierać sieć.</entitydescription.xe_energy_cell_1>
+  <entitydescription.xe_energy_cell_1>Gęsty dysk energii obcych (pojemność ‖color:gui.yellow‖150 kJ‖color:end‖  maks. transfer ‖color:gui.yellow‖1,5 kW‖color:end‖). Włóż do napędu ME, by magazynować nadwyżki i wspierać sieć.</entitydescription.xe_energy_cell_1>
   <entityname.xe_energy_cell_2>Matryca energii obcych XE 600kJ</entityname.xe_energy_cell_2>
-  <entitydescription.xe_energy_cell_2>Duża matryca energii obcych (pojemność ‖color:gui.yellow‖600 kJ‖color:end‖ · maks. transfer ‖color:gui.yellow‖4,5 kW‖color:end‖) do wygładzania skoków reaktora i awaryjnego rozruchu.</entitydescription.xe_energy_cell_2>
+  <entitydescription.xe_energy_cell_2>Duża matryca energii obcych (pojemność ‖color:gui.yellow‖600 kJ‖color:end‖  maks. transfer ‖color:gui.yellow‖4,5 kW‖color:end‖) do wygładzania skoków reaktora i awaryjnego rozruchu.</entitydescription.xe_energy_cell_2>
 
   <xe.status.emergencycoldstart>Zimny start</xe.status.emergencycoldstart>
   <xe.status.emergencycoldstart.tip>Zimny start (awaria): jednokierunkowe wyjmowanie tylko zapasów przetrwania (O2, spawarka, paliwo, leki)</xe.status.emergencycoldstart.tip>
@@ -414,7 +415,7 @@
   <xe.wpower.tier.standard>STD</xe.wpower.tier.standard>
   <xe.wpower.tier.low>NISK</xe.wpower.tier.low>
   <xe.wpower.hint.enrolled>Dodano [%1] (LPM: Usuń | PPM: Priorytet)</xe.wpower.hint.enrolled>
-  <xe.wpower.hint.enroll>LPM: Zasilanie bezprzew. · Shift+LPM: Całe pomieszczenie</xe.wpower.hint.enroll>
+  <xe.wpower.hint.enroll>LPM: Zasilanie bezprzew.  Shift+LPM: Całe pomieszczenie</xe.wpower.hint.enroll>
   <xe.wpower.hint.notconsumer>Nieodpowiedni odbiornik energii</xe.wpower.hint.notconsumer>
   <xe.wpower.msg.enrolled>Dodano urządzenie do bezprzewodowego zasilania XE</xe.wpower.msg.enrolled>
   <xe.wpower.msg.unenrolled>Usunięto urządzenie z bezprzewodowego zasilania XE</xe.wpower.msg.unenrolled>
@@ -423,7 +424,7 @@
   <xe.wpower.msg.subenrolled>Dodano %1 urządzeń okrętu do zasilania bezprzewodowego XE</xe.wpower.msg.subenrolled>
   <xe.wpower.msg.cleared>Usunięto %1 urządzeń z zasilania bezprzewodowego XE</xe.wpower.msg.cleared>
   <xe.wpower.shedding>ODŁĄCZANIE</xe.wpower.shedding>
-  <xe.wpower.summary>Bezprzew.: %1 urz. · %2 kW · %3</xe.wpower.summary>
+  <xe.wpower.summary>Bezprzew.: %1 urz.  %2 kW  %3</xe.wpower.summary>
   <xe.wpower.enrollsub>Dodaj cały okręt</xe.wpower.enrollsub>
   <xe.wpower.unenrollall>Wyczyść wszystko</xe.wpower.unenrollall>
 
@@ -444,7 +445,7 @@
   <xe.wpower.profile.combat>Bojowy</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>Awaryjny</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>Zaktualizowano profil zasilania bezprzewodowego</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1 · 30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>Rezerwa</xe.powerhub.reserve>
   <xe.powerhub.chargecap>Limit ład.</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>Wył</xe.powerhub.chargeoff>
@@ -459,8 +460,8 @@
   <xe.header.energy>Energia:%1% %2kW</xe.header.energy>
   <xe.header.energyempty>Energia: Brak ogniw</xe.header.energyempty>
   <xe.power.matrix>Matryca energii XE</xe.power.matrix>
-  <xe.power.matrix.discharging>Rozład. %1 kW · pusta za ~%2</xe.power.matrix.discharging>
-  <xe.power.matrix.charging>Ładow. %1 kW · pełna za ~%2</xe.power.matrix.charging>
+  <xe.power.matrix.discharging>Rozład. %1 kW  pusta za ~%2</xe.power.matrix.discharging>
+  <xe.power.matrix.charging>Ładow. %1 kW  pełna za ~%2</xe.power.matrix.charging>
   <xe.power.matrix.full>W pełni naładowana</xe.power.matrix.full>
   <xe.power.matrix.balanced>Zrównoważona</xe.power.matrix.balanced>
   <xe.power.dur.ms>%1m %2s</xe.power.dur.ms>
@@ -471,9 +472,9 @@
   <xe.power.health.offline>Zasilanie offline</xe.power.health.offline>
   <xe.power.health.silent>Cichy bieg</xe.power.health.silent>
   <xe.power.health.criticalonly>Tylko krytyczne</xe.power.health.criticalonly>
-  <xe.power.health.tip>Bieżące zasilanie wg priorytetów:\nKrytyczne: %1% · Standardowe: %2% · Niskie: %3%</xe.power.health.tip>
+  <xe.power.health.tip>Bieżące zasilanie wg priorytetów:\n‖color:#f2c44d‖Krytyczne: %1%‖color:end‖   ‖color:#c8d6dc‖Standardowe: %2%‖color:end‖   ‖color:#8da2ad‖Niskie: %3%‖color:end‖</xe.power.health.tip>
   <xe.power.trend.title>Wykres mocy i energii (90s)</xe.power.trend.title>
-  <xe.power.trend.legend>Lewo(Ziel): Matryca %  |  Prawo(Złot): Produkcja kW  |  Prawo(Cyjan): Obc. bezprzew. kW  |  Czerw: Odciąż.</xe.power.trend.legend>
+  <xe.power.trend.legend>‖color:#4ce69e‖Lewo(Ziel): Matryca %‖color:end‖   ‖color:#f2c44d‖Prawo(Złot): Produkcja kW‖color:end‖   ‖color:#4cd4f0‖Prawo(Cyjan): Obc. bezprzew. kW‖color:end‖   ‖color:#ff6e6e‖Czerw: Odciąż.‖color:end‖</xe.power.trend.legend>
   <xe.power.trend.empty>Zbieranie telemetrii zasilania...</xe.power.trend.empty>
   <xe.power.nocontroller>Nie znaleziono Terminala głównego XE online na tym okręcie</xe.power.nocontroller>
   <xe.power.ups.active>UPS AKTYWNY (%1%)</xe.power.ups.active>
@@ -548,15 +549,15 @@
   <xe.display.mode.del>Usuń</xe.display.mode.del>
   <xe.display.mode.warn>Ostrz.</xe.display.mode.warn>
   <xe.display.canvas.blocked>Zablokowane: za mało miejsca lub kolizja z innym widżetem</xe.display.canvas.blocked>
-  <xe.display.canvas.hint>Przeciągnij, by przesunąć · Prawy dolny róg zmienia rozmiar · W dół do poczekalni</xe.display.canvas.hint>
+  <xe.display.canvas.hint>Przeciągnij, by przesunąć  Prawy dolny róg zmienia rozmiar  W dół do poczekalni</xe.display.canvas.hint>
 
   <xe.ui.freezelayout.label>Blokuj układ</xe.ui.freezelayout.label>
-  <xe.ui.help.storage>Skróty terminala:\nLPM: Weź 1 (lub otwórz Craft przy 0)\nShift+LPM: Weź stos (lub usuń brakujący przedmiot)\nAlt+LPM: Do wytwarzania · F: Znajdź pojemnik\nKursor + P: Przypnij · L: Blokada AI · K: Biała lista · Del: Usuń\nShift+Rolka: Weź x1 · Przeciągnij tu: Zdeponuj</xe.ui.help.storage>
+  <xe.ui.help.storage>Skróty terminala:\nLPM: Weź 1 (lub otwórz Craft przy 0)\nShift+LPM: Weź stos (lub usuń brakujący przedmiot)\nAlt+LPM: Do wytwarzania  F: Znajdź pojemnik\nKursor + P: Przypnij  L: Blokada AI  K: Biała lista  Del: Usuń\nShift+Rolka: Weź x1  Przeciągnij tu: Zdeponuj</xe.ui.help.storage>
   <xe.bus.autocraftmissing.label>Auto-craft braków</xe.bus.autocraftmissing.label>
   <xe.power.legend.charge>Ład.</xe.power.legend.charge>
   <xe.power.legend.gen>Razem</xe.power.legend.gen>
   <xe.power.legend.load>Bezprzew.</xe.power.legend.load>
-  <xe.power.breakdown.tip>Podział mocy okrętu (%1 kW):\n· Bezprzew. okrętu: %2 kW\n· System XE: %3 kW (Host/Napędy/Maszyny/Panele)\n· Ładowanie matrycy: %4 kW\n· Inne przewodowe: %5 kW (światła/drzwi/przekaźniki)</xe.power.breakdown.tip>
+  <xe.power.breakdown.tip>‖color:#f2c44d‖Podział mocy okrętu (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖Bezprzew. okrętu: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖System XE: %3 kW‖color:end‖ (Host/Napędy/Maszyny/Panele)\n  ‖color:#4ce69e‖Ładowanie matrycy: %4 kW‖color:end‖\n  ‖color:#8da2ad‖Inne przewodowe: %5 kW‖color:end‖ (światła/drzwi/przekaźniki)</xe.power.breakdown.tip>
   <xe.header.energyflow>Netto %1kW</xe.header.energyflow>
   <xe.header.energyidle>Energia</xe.header.energyidle>
   <xe.header.energycharge>Ład %1kW</xe.header.energycharge>
@@ -596,23 +597,23 @@
   <xe.craft.autorule.countsummary>Aktywne własne reguły: %1</xe.craft.autorule.countsummary>
   <xe.craft.autorule.addhint>Wskazówka: wybierz przedmiot w Wytwórz/Rozbierz i kliknij +Auto-Zapas / +Auto-Rozb.</xe.craft.autorule.addhint>
   <xe.craft.allmachines>Wszystkie maszyny (%1)</xe.craft.allmachines>
-  <xe.craft.queueheader.filtered>Postęp · %1 (%2)</xe.craft.queueheader.filtered>
+  <xe.craft.queueheader.filtered>Postęp  %1 (%2)</xe.craft.queueheader.filtered>
   <xe.craft.nomachinejobs>Brak aktywnych zadań na tej maszynie</xe.craft.nomachinejobs>
   <xe.craft.monitor.btn>Kolejka (%1)</xe.craft.monitor.btn>
-  <xe.craft.monitor.title>Monitor produkcji · %1 Maszyn · %2 Zadań</xe.craft.monitor.title>
+  <xe.craft.monitor.title>Monitor produkcji  %1 Maszyn  %2 Zadań</xe.craft.monitor.title>
   <xe.craft.monitor.back>Wróć do Craft.</xe.craft.monitor.back>
-  <xe.craft.monitor.strip.idle>%1 Maszyn online · Bezczynne</xe.craft.monitor.strip.idle>
+  <xe.craft.monitor.strip.idle>%1 Maszyn online  Bezczynne</xe.craft.monitor.strip.idle>
   <xe.craft.monitor.strip.nomachines>Brak maszyn produkcyjnych online</xe.craft.monitor.strip.nomachines>
   <xe.craft.monitor.strip.tipheader>Maszyny online: %1 (%2 Aktywne / %3 Bezczynne)</xe.craft.monitor.strip.tipheader>
   <xe.craft.monitor.strip.tiphint>Kliknij, aby otworzyć pełny monitor produkcji</xe.craft.monitor.strip.tiphint>
   <xe.craft.monitor.strip.tipmore>... i %1 więcej zadań</xe.craft.monitor.strip.tipmore>
   <xe.cell.tooltip.empty>Puste</xe.cell.tooltip.empty>
-  <xe.cell.tooltip.capacity>Zajęto: 0/%1 typów · 0/%2 B</xe.cell.tooltip.capacity>
-  <xe.cell.tooltip.badge>%1 typów · %2/%3B</xe.cell.tooltip.badge>
-  <xe.cell.tooltip.summary>Zajęto: %1/%2 typów · %3/%4 B (%5%) · %6 szt.</xe.cell.tooltip.summary>
+  <xe.cell.tooltip.capacity>Zajęto: 0/%1 typów  0/%2 B</xe.cell.tooltip.capacity>
+  <xe.cell.tooltip.badge>%1 typów  %2/%3B</xe.cell.tooltip.badge>
+  <xe.cell.tooltip.summary>Zajęto: %1/%2 typów  %3/%4 B (%5%)  %6 szt.</xe.cell.tooltip.summary>
   <xe.cell.tooltip.more>  ... +%1 więcej typów (przytrzymaj ‖color:gui.blue‖[Shift]‖color:end‖)</xe.cell.tooltip.more>
   <xe.cell.tooltip.moreexpanded>  ... +%1 więcej typów</xe.cell.tooltip.moreexpanded>
-  <xe.ecell.tooltip.status>Ładunek: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖ · Przepływ ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
+  <xe.ecell.tooltip.status>Ładunek: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖  Przepływ ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
   <xe.packed.tooltip.detail>Spakowany obiekt: %1 (%2%3)</xe.packed.tooltip.detail>
   <xe.ui.storagecap>Magazyn</xe.ui.storagecap>
   <xe.craft.autorefillshort>Auto-uzup. 0%</xe.craft.autorefillshort>
@@ -643,7 +644,7 @@
   <xe.display.span.fill>Wypełnij</xe.display.span.fill>
   <xe.display.screen.settings>Ustawienia ściany ekranów i łączenia</xe.display.screen.settings>
   <xe.display.group.lbl>Grupa łączenia</xe.display.group.lbl>
-  <xe.display.screen.summary>Bieżący ekran: %1 (%2 pól) · Poczekalnia: %3\n\nWskazówka: przyłóż panel 1x1 do przerywanych pól przy zamontowanym panelu, aby połączyć w 2x1, 2x2 lub większy prostokąt.\nKliknij pole lub wybierz narzędzie po lewej.</xe.display.screen.summary>
+  <xe.display.screen.summary>Bieżący ekran: %1 (%2 pól)  Poczekalnia: %3\n\nWskazówka: przyłóż panel 1x1 do przerywanych pól przy zamontowanym panelu, aby połączyć w 2x1, 2x2 lub większy prostokąt.\nKliknij pole lub wybierz narzędzie po lewej.</xe.display.screen.summary>
   <xe.display.snap.merge>Auto-łączenie -&gt; %1</xe.display.snap.merge>
   <xe.display.snap.rect>Wypełnij przerywany róg dla prostokąta</xe.display.snap.rect>
   <xe.display.snap.standalone>Tryb osobny blokuje łączenie</xe.display.snap.standalone>
@@ -681,7 +682,7 @@
   <xe.hud.opt.compact>Kompakt</xe.hud.opt.compact>
   <xe.hud.opt.autohide>Auto-ukryj</xe.hud.opt.autohide>
   <xe.hud.opt.lock>Blokada</xe.hud.opt.lock>
-  <xe.hud.draghint>Przeciągnij kartę (Shift: swobodnie) · Prawy dolny róg zmienia rozmiar</xe.hud.draghint>
+  <xe.hud.draghint>Przeciągnij kartę (Shift: swobodnie)  Prawy dolny róg zmienia rozmiar</xe.hud.draghint>
   <xe.hud.stock.horiz>Układ: Wiersz</xe.hud.stock.horiz>
   <xe.hud.stock.vert>Układ: Lista</xe.hud.stock.vert>
   <xe.hud.stock.empty>Dodaj przedmioty w edytorze</xe.hud.stock.empty>
@@ -743,15 +744,15 @@
   <xe.net.room.clear.tip>Wyczyść filtr pomieszczenia i pokaż wszystkie</xe.net.room.clear.tip>
   <xe.net.room.title>Filtruj pojemniki wg pomieszczenia</xe.net.room.title>
   <xe.net.room.all>Wszystkie pomieszczenia</xe.net.room.all>
-  <xe.net.room.hint>Pokój · Cyjan = magazyn · Złoty = aktywny</xe.net.room.hint>
-  <xe.net.room.tipnodes>%1 · %2 węzłów magazynu</xe.net.room.tipnodes>
-  <xe.net.room.tipempty>%1 · Brak połączonych pojemników</xe.net.room.tipempty>
+  <xe.net.room.hint>Pokój  Cyjan = magazyn  Złoty = aktywny</xe.net.room.hint>
+  <xe.net.room.tipnodes>%1  %2 węzłów magazynu</xe.net.room.tipnodes>
+  <xe.net.room.tipempty>%1  Brak połączonych pojemników</xe.net.room.tipempty>
   <xe.power.search.tip>Filtruj urządzenia bezprzew. wg nazwy lub pomieszczenia...</xe.power.search.tip>
   <xe.power.room.btn.tip>Otwórz mapę pomieszczeń, by filtrować urządzenia bezprzewodowe</xe.power.room.btn.tip>
   <xe.power.room.title>Filtruj urządzenia bezprzewodowe wg pomieszczenia</xe.power.room.title>
-  <xe.power.room.hint>Pokój · Cyjan = sprz. · Złoty = aktywny</xe.power.room.hint>
-  <xe.power.room.tipnodes>%1 · %2 urządzeń bezprzew.</xe.power.room.tipnodes>
-  <xe.power.room.tipempty>%1 · Brak dodanych urządzeń</xe.power.room.tipempty>
+  <xe.power.room.hint>Pokój  Cyjan = sprz.  Złoty = aktywny</xe.power.room.hint>
+  <xe.power.room.tipnodes>%1  %2 urządzeń bezprzew.</xe.power.room.tipnodes>
+  <xe.power.room.tipempty>%1  Brak dodanych urządzeń</xe.power.room.tipempty>
   <xe.vanilladisplay.preview>Podgląd na żywo</xe.vanilladisplay.preview>
   <xe.vanilladisplay.preview.none>Wybierz przedmiot, by zobaczyć podgląd</xe.vanilladisplay.preview.none>
   <xe.display.faults.min>MIN</xe.display.faults.min>
@@ -767,8 +768,8 @@
   <xe.machine.autodeconstructor>Auto-Dekon.</xe.machine.autodeconstructor>
   <xe.power.coreparams>Param. rdzenia</xe.power.coreparams>
   <xe.power.coreparams.tip>Konfiguruj próg rezerwy, limit ładowania i opóźnienie restartu ciężkich węzłów</xe.power.coreparams.tip>
-  <xe.power.coreparams.summary>Rez %1% · Lim %2% · Opóź %3s</xe.power.coreparams.summary>
-  <xe.power.coreparams.summary.paused>Rez %1% · Ład Wył · Opóź %2s</xe.power.coreparams.summary.paused>
+  <xe.power.coreparams.summary>Rez %1%  Lim %2%  Opóź %3s</xe.power.coreparams.summary>
+  <xe.power.coreparams.summary.paused>Rez %1%  Ład Wył  Opóź %2s</xe.power.coreparams.summary.paused>
   <xe.power.coresettings.btn>Ustawienia</xe.power.coresettings.btn>
   <xe.power.coresettings.title>Parametry energii rdzenia i restartu</xe.power.coresettings.title>
   <xe.power.profile.tip>Zmień profil bezprzewodowy (Normalny / Cichy / Bojowy / Awaryjny)</xe.power.profile.tip>

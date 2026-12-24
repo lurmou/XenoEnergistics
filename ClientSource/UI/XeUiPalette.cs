@@ -41,6 +41,37 @@ namespace XenoEnergistics.UI
         public static readonly Color DangerBtnHover = new(188, 92, 86, 255);
         public static readonly Color DangerBtnPressed = new(115, 58, 56, 255);
 
+        // Structured metric typography helpers (use with GUITextBlock.SetRichText / RichString.Rich)
+        public const string MetricSep = "  ‖color:#415963‖│‖color:end‖  ";
+        private const string MetricLabelHex = "#8ba3ad";
+
+        public static string FormatMetric(string label, string value, string valueHex = "#ebf4f6")
+            => $"‖color:{MetricLabelHex}‖{label}‖color:end‖ ‖color:{valueHex}‖{value}‖color:end‖";
+
+        public static string FormatTitle(string title, string titleHex = "#9ce6f2")
+            => $"‖color:{titleHex}‖{title}‖color:end‖";
+
+        public static string JoinMetrics(params string[] segments)
+            => string.Join(MetricSep, segments);
+
+        /// <summary>Colors non-digit runs with labelHex and digit runs with valueHex without nested rich-text tags.</summary>
+        public static string HighlightNumbers(string text, string labelHex, string valueHex)
+        {
+            if (string.IsNullOrEmpty(text)) { return string.Empty; }
+            var sb = new System.Text.StringBuilder(text.Length + 48);
+            int i = 0;
+            while (i < text.Length)
+            {
+                bool isNum = char.IsDigit(text[i]);
+                int start = i;
+                while (i < text.Length && char.IsDigit(text[i]) == isNum) { i++; }
+                sb.Append("‖color:").Append(isNum ? valueHex : labelHex).Append('‖')
+                  .Append(text, start, i - start)
+                  .Append("‖color:end‖");
+            }
+            return sb.ToString();
+        }
+
         public static string GetEntityName(ushort entityId, string fallback)
         {
             if (entityId != 0 && Entity.FindEntityByID(entityId) is Item item && !item.Removed)

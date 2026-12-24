@@ -50,6 +50,7 @@
   <xe.linker.selectbus>XE ホストターミナルをクリックして選択し、次にキャビネットや機器をクリックしてリンク/解除します。</xe.linker.selectbus>
 
   <xe.msg.extracted>%1 個のアイテムを取り出しました</xe.msg.extracted>
+  <xe.msg.extractedbackpack>%1 個のアイテムを取り出しました（バックパックへ収納）</xe.msg.extractedbackpack>
   <xe.msg.deposited>%1 個のアイテムを収納しました</xe.msg.deposited>
   <xe.msg.busupdated>キャビネットルールを更新しました</xe.msg.busupdated>
   <xe.msg.autozoned>キャビネットの分類タグを自動生成しました</xe.msg.autozoned>
@@ -203,7 +204,7 @@
   <xe.msg.bridgeupdated>無線ブリッジチャンネルを更新しました</xe.msg.bridgeupdated>
   <xe.ui.crafthint>左側からレシピやアイテムを選んで発注し、右下で機器別の進捗監視・キャンセルが行えます</xe.ui.crafthint>
   <xe.ui.networkhint>左側からドライブ、リンク済キャビネット、または無線モジュールを選択して設定・位置特定できます</xe.ui.networkhint>
-  <xe.ui.powercorehint>エネルギーマトリクス＆無線配電のヒント:\n· ホストの power ポートをメインジャンクションボックスへ電線1本で接続するだけで、受電・充電・無線配電・停電時逆送電を自動処理します（分岐用ジャンクションボックスとしては使用不可）\n· 充放電ポリシー（XE専用 / ピークカット / 完全バックアップ、充電一時停止、充電上限）は「電力・コア」パネルで即時変更できます\n· 艦内機器を無線登録するには、無線給電カードを挿入し power を主電力網へ接続してください</xe.ui.powercorehint>
+  <xe.ui.powercorehint>エネルギーマトリクス＆無線配電のヒント:\n  ホストの power ポートをメインジャンクションボックスへ電線1本で接続するだけで、受電・充電・無線配電・停電時逆送電を自動処理します（分岐用ジャンクションボックスとしては使用不可）\n  充放電ポリシー（XE専用 / ピークカット / 完全バックアップ、充電一時停止、充電上限）は「電力・コア」パネルで即時変更できます\n  艦内機器を無線登録するには、無線給電カードを挿入し power を主電力網へ接続してください</xe.ui.powercorehint>
 
   <xe.craft.mode.autorules>自動ルール</xe.craft.mode.autorules>
   <xe.craft.autorefillglobal.tip>個別ルール不要：補充レシピを持つ耐久 0% のタンク・燃料棒・弾薬箱（Mod 含む）を自動で再充填します。酸素タンクとバッテリーは通電中の充電器で自動循環されます。</xe.craft.autorefillglobal.tip>
@@ -311,7 +312,7 @@
   <xe.display.msg.pasted>ディスプレイ設定を貼り付けました</xe.display.msg.pasted>
   <xe.display.msg.interacthint>クリップボードが空です。E でエディタを開くか、既存パネルを右クリックしてコピーしてください</xe.display.msg.interacthint>
   <xe.display.msg.clearedinvalid>%1 個の無効なウィジェットを削除しました</xe.display.msg.clearedinvalid>
-  <xe.display.hint.paste>左クリック: 画面設定を貼付 · 右クリック: コピー</xe.display.hint.paste>
+  <xe.display.hint.paste>左クリック: 画面設定を貼付  右クリック: コピー</xe.display.hint.paste>
   <xe.display.hint.copy>右クリック: 画面設定をコピー（E: エディタを開く）</xe.display.hint.copy>
 
   <xe.display.undo>元に戻す</xe.display.undo>
@@ -382,16 +383,16 @@
   <xe.vanilladisplay.fmt.count>数値のみ</xe.vanilladisplay.fmt.count>
   <xe.vanilladisplay.fmt.namecount>名前: 数量</xe.vanilladisplay.fmt.namecount>
   <xe.vanilladisplay.fmt.alert>簡易アラート</xe.vanilladisplay.fmt.alert>
-  <xe.vanilladisplay.hint.paste>左クリック: 設定を貼付 · 右クリック: コピー</xe.vanilladisplay.hint.paste>
-  <xe.vanilladisplay.hint.bind>左クリック: XE 無線設定 · 右クリック: コピー</xe.vanilladisplay.hint.bind>
+  <xe.vanilladisplay.hint.paste>左クリック: 設定を貼付  右クリック: コピー</xe.vanilladisplay.hint.paste>
+  <xe.vanilladisplay.hint.bind>左クリック: XE 無線設定  右クリック: コピー</xe.vanilladisplay.hint.bind>
   <xe.vanilladisplay.msg.bound>バニラディスプレイを XE に無線連携しました</xe.vanilladisplay.msg.bound>
   <xe.vanilladisplay.msg.unbound>バニラディスプレイの XE 連携を解除しました</xe.vanilladisplay.msg.unbound>
   <xe.vanilladisplay.msg.notbound>このディスプレイは XE に連携されていません</xe.vanilladisplay.msg.notbound>
 
   <entityname.xe_energy_cell_1>XE 150kJ エイリアンエネルギーセル</entityname.xe_energy_cell_1>
-  <entitydescription.xe_energy_cell_1>高密度エイリアンエネルギーディスク（容量 ‖color:gui.yellow‖150 kJ‖color:end‖ · 最大入出力 ‖color:gui.yellow‖1.5 kW‖color:end‖）。ME ドライブへ挿入すると余剰電力を蓄電し不足を補助します。</entitydescription.xe_energy_cell_1>
+  <entitydescription.xe_energy_cell_1>高密度エイリアンエネルギーディスク（容量 ‖color:gui.yellow‖150 kJ‖color:end‖  最大入出力 ‖color:gui.yellow‖1.5 kW‖color:end‖）。ME ドライブへ挿入すると余剰電力を蓄電し不足を補助します。</entitydescription.xe_energy_cell_1>
   <entityname.xe_energy_cell_2>XE 600kJ エイリアンエネルギーマトリクス</entityname.xe_energy_cell_2>
-  <entitydescription.xe_energy_cell_2>大容量エイリアンエネルギーディスク（容量 ‖color:gui.yellow‖600 kJ‖color:end‖ · 最大入出力 ‖color:gui.yellow‖4.5 kW‖color:end‖）。原子炉の負荷変動を平滑化し、停電からの緊急再起動を支えます。</entitydescription.xe_energy_cell_2>
+  <entitydescription.xe_energy_cell_2>大容量エイリアンエネルギーディスク（容量 ‖color:gui.yellow‖600 kJ‖color:end‖  最大入出力 ‖color:gui.yellow‖4.5 kW‖color:end‖）。原子炉の負荷変動を平滑化し、停電からの緊急再起動を支えます。</entitydescription.xe_energy_cell_2>
 
   <xe.status.emergencycoldstart>緊急コールドスタート</xe.status.emergencycoldstart>
   <xe.status.emergencycoldstart.tip>停電時緊急アクセス：酸素・溶接機・燃料・医療などの生存必需品のみ一方向で取り出せます</xe.status.emergencycoldstart.tip>
@@ -414,7 +415,7 @@
   <xe.wpower.tier.standard>標準</xe.wpower.tier.standard>
   <xe.wpower.tier.low>低</xe.wpower.tier.low>
   <xe.wpower.hint.enrolled>無線給電登録済 [%1]（左: 解除 | 右: 優先度切替）</xe.wpower.hint.enrolled>
-  <xe.wpower.hint.enroll>左クリック: 無線給電に登録 · Shift+左: 区画全体を一括登録</xe.wpower.hint.enroll>
+  <xe.wpower.hint.enroll>左クリック: 無線給電に登録  Shift+左: 区画全体を一括登録</xe.wpower.hint.enroll>
   <xe.wpower.hint.notconsumer>無線給電の対象外デバイスです</xe.wpower.hint.notconsumer>
   <xe.wpower.msg.enrolled>機器を XE 無線給電に登録しました</xe.wpower.msg.enrolled>
   <xe.wpower.msg.unenrolled>機器を XE 無線給電から解除しました</xe.wpower.msg.unenrolled>
@@ -423,7 +424,7 @@
   <xe.wpower.msg.subenrolled>艦内の %1 台の機器を XE 無線給電に登録しました</xe.wpower.msg.subenrolled>
   <xe.wpower.msg.cleared>%1 台の機器の XE 無線給電登録を解除しました</xe.wpower.msg.cleared>
   <xe.wpower.shedding>負荷遮断中</xe.wpower.shedding>
-  <xe.wpower.summary>無線給電: %1 台 · %2 kW · %3</xe.wpower.summary>
+  <xe.wpower.summary>無線給電: %1 台  %2 kW  %3</xe.wpower.summary>
   <xe.wpower.enrollsub>艦内すべて登録</xe.wpower.enrollsub>
   <xe.wpower.unenrollall>全解除</xe.wpower.unenrollall>
 
@@ -444,7 +445,7 @@
   <xe.wpower.profile.combat>戦闘</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>緊急</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>無線配電プロファイルを切り替えました</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1 · 30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>予備残量</xe.powerhub.reserve>
   <xe.powerhub.chargecap>充電上限</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>停止</xe.powerhub.chargeoff>
@@ -459,8 +460,8 @@
   <xe.header.energy>電力:%1% %2kW</xe.header.energy>
   <xe.header.energyempty>電力: セルなし</xe.header.energyempty>
   <xe.power.matrix>XE エネルギーマトリクス</xe.power.matrix>
-  <xe.power.matrix.discharging>放電 %1 kW · 残り約 %2</xe.power.matrix.discharging>
-  <xe.power.matrix.charging>充電 %1 kW · 満充電まで約 %2</xe.power.matrix.charging>
+  <xe.power.matrix.discharging>放電 %1 kW  残り約 %2</xe.power.matrix.discharging>
+  <xe.power.matrix.charging>充電 %1 kW  満充電まで約 %2</xe.power.matrix.charging>
   <xe.power.matrix.full>満充電</xe.power.matrix.full>
   <xe.power.matrix.balanced>均衡</xe.power.matrix.balanced>
   <xe.power.dur.ms>%1分%2秒</xe.power.dur.ms>
@@ -471,9 +472,9 @@
   <xe.power.health.offline>給電オフライン</xe.power.health.offline>
   <xe.power.health.silent>静音航行</xe.power.health.silent>
   <xe.power.health.criticalonly>重要機器のみ</xe.power.health.criticalonly>
-  <xe.power.health.tip>優先度別のリアルタイム給電率:\n重要: %1% · 標準: %2% · 低: %3%</xe.power.health.tip>
+  <xe.power.health.tip>優先度別のリアルタイム給電率:\n‖color:#f2c44d‖重要: %1%‖color:end‖   ‖color:#c8d6dc‖標準: %2%‖color:end‖   ‖color:#8da2ad‖低: %3%‖color:end‖</xe.power.health.tip>
   <xe.power.trend.title>90秒 電力・エネルギー推移</xe.power.trend.title>
-  <xe.power.trend.legend>左軸(緑): マトリクス残量%  |  右軸(金): 総発電量kW  |  右軸(水): 無線負荷kW  |  赤帯: 負荷遮断</xe.power.trend.legend>
+  <xe.power.trend.legend>‖color:#4ce69e‖左軸(緑): マトリクス残量%‖color:end‖   ‖color:#f2c44d‖右軸(金): 総発電量kW‖color:end‖   ‖color:#4cd4f0‖右軸(水): 無線負荷kW‖color:end‖   ‖color:#ff6e6e‖赤帯: 負荷遮断‖color:end‖</xe.power.trend.legend>
   <xe.power.trend.empty>電力テレメトリを収集中...</xe.power.trend.empty>
   <xe.power.nocontroller>この潜水艦にオンラインの XE ホストターミナルがありません</xe.power.nocontroller>
   <xe.power.ups.active>UPS 稼働中 (%1%)</xe.power.ups.active>
@@ -548,15 +549,15 @@
   <xe.display.mode.del>削除</xe.display.mode.del>
   <xe.display.mode.warn>警告</xe.display.mode.warn>
   <xe.display.canvas.blocked>空きスペース不足または他ウィジェットと重なるため配置・変更できません</xe.display.canvas.blocked>
-  <xe.display.canvas.hint>ドラッグで移動/入替 · 右下角ドラッグでリサイズ · 下へドロップで仮置き</xe.display.canvas.hint>
+  <xe.display.canvas.hint>ドラッグで移動/入替  右下角ドラッグでリサイズ  下へドロップで仮置き</xe.display.canvas.hint>
 
   <xe.ui.freezelayout.label>並び固定</xe.ui.freezelayout.label>
-  <xe.ui.help.storage>ターミナルショートカット:\n左クリック: 1個取得（在庫0で製造可なら製造を開く）\nShift+左クリック: スタック取得（不足MOD品は削除）\nAlt+左クリック: 自動製造へ移動 · F: コンテナ位置特定\nホバー + P: 固定 · L: AIロック · K: ホワイトリスト · Del: 不足品削除\nShift+ホイール: 1個ずつ取得 · ドラッグ＆ドロップ: 収納</xe.ui.help.storage>
+  <xe.ui.help.storage>ターミナルショートカット:\n左クリック: 1個取得（在庫0で製造可なら製造を開く）\nShift+左クリック: スタック取得（不足MOD品は削除）\nAlt+左クリック: 自動製造へ移動  F: コンテナ位置特定\nホバー + P: 固定  L: AIロック  K: ホワイトリスト  Del: 不足品削除\nShift+ホイール: 1個ずつ取得  ドラッグ＆ドロップ: 収納</xe.ui.help.storage>
   <xe.bus.autocraftmissing.label>不足分を自動製造</xe.bus.autocraftmissing.label>
   <xe.power.legend.charge>残量</xe.power.legend.charge>
   <xe.power.legend.gen>総発電</xe.power.legend.gen>
   <xe.power.legend.load>無線</xe.power.legend.load>
-  <xe.power.breakdown.tip>艦内電力内訳 (%1 kW):\n· 艦内無線給電: %2 kW\n· XE システム消費: %3 kW（ホスト/ドライブ/機器/パネル）\n· マトリクス充電: %4 kW\n· その他有線負荷: %5 kW（未登録の照明/ドア/リレー等）</xe.power.breakdown.tip>
+  <xe.power.breakdown.tip>‖color:#f2c44d‖艦内電力内訳 (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖艦内無線給電: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖XE システム消費: %3 kW‖color:end‖（ホスト/ドライブ/機器/パネル）\n  ‖color:#4ce69e‖マトリクス充電: %4 kW‖color:end‖\n  ‖color:#8da2ad‖その他有線負荷: %5 kW‖color:end‖（未登録の照明/ドア/リレー等）</xe.power.breakdown.tip>
   <xe.header.energyflow>純出力 %1kW</xe.header.energyflow>
   <xe.header.energyidle>電力</xe.header.energyidle>
   <xe.header.energycharge>充電 %1kW</xe.header.energycharge>
@@ -596,23 +597,23 @@
   <xe.craft.autorule.countsummary>有効なカスタムルール: %1</xe.craft.autorule.countsummary>
   <xe.craft.autorule.addhint>ヒント：製造/分解タブでアイテムを選び +自動補充 / +自動分解 をクリックして追加</xe.craft.autorule.addhint>
   <xe.craft.allmachines>全機器 (%1)</xe.craft.allmachines>
-  <xe.craft.queueheader.filtered>進捗 · %1 (%2)</xe.craft.queueheader.filtered>
+  <xe.craft.queueheader.filtered>進捗  %1 (%2)</xe.craft.queueheader.filtered>
   <xe.craft.nomachinejobs>この機器に稼働中のタスクはありません</xe.craft.nomachinejobs>
   <xe.craft.monitor.btn>キュー (%1)</xe.craft.monitor.btn>
-  <xe.craft.monitor.title>生産モニター · 機器 %1 台 · タスク %2 件</xe.craft.monitor.title>
+  <xe.craft.monitor.title>生産モニター  機器 %1 台  タスク %2 件</xe.craft.monitor.title>
   <xe.craft.monitor.back>製造へ戻る</xe.craft.monitor.back>
-  <xe.craft.monitor.strip.idle>オンライン機器 %1 台 · 待機中</xe.craft.monitor.strip.idle>
+  <xe.craft.monitor.strip.idle>オンライン機器 %1 台  待機中</xe.craft.monitor.strip.idle>
   <xe.craft.monitor.strip.nomachines>オンラインの生産機器がありません</xe.craft.monitor.strip.nomachines>
   <xe.craft.monitor.strip.tipheader>オンライン機器: %1（稼働 %2 / 待機 %3）</xe.craft.monitor.strip.tipheader>
   <xe.craft.monitor.strip.tiphint>クリックで生産モニター全体を開く</xe.craft.monitor.strip.tiphint>
   <xe.craft.monitor.strip.tipmore>... 他 %1 件のタスク</xe.craft.monitor.strip.tipmore>
   <xe.cell.tooltip.empty>空</xe.cell.tooltip.empty>
-  <xe.cell.tooltip.capacity>保管: 0/%1 種 · 0/%2 B</xe.cell.tooltip.capacity>
-  <xe.cell.tooltip.badge>%1 種 · %2/%3B</xe.cell.tooltip.badge>
-  <xe.cell.tooltip.summary>保管: %1/%2 種 · %3/%4 B (%5%) · 計 %6 個</xe.cell.tooltip.summary>
+  <xe.cell.tooltip.capacity>保管: 0/%1 種  0/%2 B</xe.cell.tooltip.capacity>
+  <xe.cell.tooltip.badge>%1 種  %2/%3B</xe.cell.tooltip.badge>
+  <xe.cell.tooltip.summary>保管: %1/%2 種  %3/%4 B (%5%)  計 %6 個</xe.cell.tooltip.summary>
   <xe.cell.tooltip.more>  ... 他 +%1 種（‖color:gui.blue‖[Shift]‖color:end‖ 長押しで展開）</xe.cell.tooltip.more>
   <xe.cell.tooltip.moreexpanded>  ... 他 +%1 種</xe.cell.tooltip.moreexpanded>
-  <xe.ecell.tooltip.status>残量: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖ · 入出力 ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
+  <xe.ecell.tooltip.status>残量: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖  入出力 ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
   <xe.packed.tooltip.detail>梱包済艦内設備: %1 (%2%3)</xe.packed.tooltip.detail>
   <xe.ui.storagecap>保管</xe.ui.storagecap>
   <xe.craft.autorefillshort>0% 自動補充</xe.craft.autorefillshort>
@@ -643,7 +644,7 @@
   <xe.display.span.fill>最大化</xe.display.span.fill>
   <xe.display.screen.settings>ウォールスクリーン・結合設定</xe.display.screen.settings>
   <xe.display.group.lbl>結合グループ</xe.display.group.lbl>
-  <xe.display.screen.summary>現在のスクリーン: %1 (%2 マス) · 仮置き: %3\n\nヒント：1x1 ディスプレイパネルを持ち、設置済パネル周囲の点線枠へ近づけると自動スナップ結合し 2x1・2x2 以上の大画面になります。\n左の空きマスまたはツールからウィジェットを追加してください。</xe.display.screen.summary>
+  <xe.display.screen.summary>現在のスクリーン: %1 (%2 マス)  仮置き: %3\n\nヒント：1x1 ディスプレイパネルを持ち、設置済パネル周囲の点線枠へ近づけると自動スナップ結合し 2x1・2x2 以上の大画面になります。\n左の空きマスまたはツールからウィジェットを追加してください。</xe.display.screen.summary>
   <xe.display.snap.merge>自動結合 -&gt; %1</xe.display.snap.merge>
   <xe.display.snap.rect>点線コーナーを埋めると矩形結合</xe.display.snap.rect>
   <xe.display.snap.standalone>単独モードのため結合不可</xe.display.snap.standalone>
@@ -681,7 +682,7 @@
   <xe.hud.opt.compact>省スペース</xe.hud.opt.compact>
   <xe.hud.opt.autohide>空で隠す</xe.hud.opt.autohide>
   <xe.hud.opt.lock>ロック</xe.hud.opt.lock>
-  <xe.hud.draghint>ドラッグで移動（Shift で自由配置）· 右下角ドラッグでリサイズ</xe.hud.draghint>
+  <xe.hud.draghint>ドラッグで移動（Shift で自由配置）  右下角ドラッグでリサイズ</xe.hud.draghint>
   <xe.hud.stock.horiz>配置: 横並び</xe.hud.stock.horiz>
   <xe.hud.stock.vert>配置: リスト</xe.hud.stock.vert>
   <xe.hud.stock.empty>エディタから監視アイテムを追加</xe.hud.stock.empty>
@@ -743,15 +744,15 @@
   <xe.net.room.clear.tip>区画フィルタを解除し全区画を表示</xe.net.room.clear.tip>
   <xe.net.room.title>区画でコンテナを絞り込み</xe.net.room.title>
   <xe.net.room.all>全区画</xe.net.room.all>
-  <xe.net.room.hint>部屋をクリック · 青=収納あり · 金=選択中</xe.net.room.hint>
-  <xe.net.room.tipnodes>%1 · 保管ノード %2 個</xe.net.room.tipnodes>
-  <xe.net.room.tipempty>%1 · リンク済コンテナなし</xe.net.room.tipempty>
+  <xe.net.room.hint>部屋をクリック  青=収納あり  金=選択中</xe.net.room.hint>
+  <xe.net.room.tipnodes>%1  保管ノード %2 個</xe.net.room.tipnodes>
+  <xe.net.room.tipempty>%1  リンク済コンテナなし</xe.net.room.tipempty>
   <xe.power.search.tip>機器名・区画名で無線機器を絞り込み...</xe.power.search.tip>
   <xe.power.room.btn.tip>艦内マップを開き、区画をクリックして無線機器を絞り込みます</xe.power.room.btn.tip>
   <xe.power.room.title>区画で無線機器を絞り込み</xe.power.room.title>
-  <xe.power.room.hint>部屋をクリック · 青=設備あり · 金=選択中</xe.power.room.hint>
-  <xe.power.room.tipnodes>%1 · 無線機器 %2 台</xe.power.room.tipnodes>
-  <xe.power.room.tipempty>%1 · 登録済無線機器なし</xe.power.room.tipempty>
+  <xe.power.room.hint>部屋をクリック  青=設備あり  金=選択中</xe.power.room.hint>
+  <xe.power.room.tipnodes>%1  無線機器 %2 台</xe.power.room.tipnodes>
+  <xe.power.room.tipempty>%1  登録済無線機器なし</xe.power.room.tipempty>
   <xe.vanilladisplay.preview>ライブプレビュー</xe.vanilladisplay.preview>
   <xe.vanilladisplay.preview.none>アイテムを選択して表示をプレビュー</xe.vanilladisplay.preview.none>
   <xe.display.faults.min>最小</xe.display.faults.min>
@@ -767,8 +768,8 @@
   <xe.machine.autodeconstructor>小型分解機</xe.machine.autodeconstructor>
   <xe.power.coreparams>コア設定</xe.power.coreparams>
   <xe.power.coreparams.tip>マトリクス予備残量・充電上限・大型ノード再起動遅延を設定します</xe.power.coreparams.tip>
-  <xe.power.coreparams.summary>予備 %1% · 上限 %2% · 遅延 %3s</xe.power.coreparams.summary>
-  <xe.power.coreparams.summary.paused>予備 %1% · 充電停止 · 遅延 %2s</xe.power.coreparams.summary.paused>
+  <xe.power.coreparams.summary>予備 %1%  上限 %2%  遅延 %3s</xe.power.coreparams.summary>
+  <xe.power.coreparams.summary.paused>予備 %1%  充電停止  遅延 %2s</xe.power.coreparams.summary.paused>
   <xe.power.coresettings.btn>設定</xe.power.coresettings.btn>
   <xe.power.coresettings.title>コア電力・再起動パラメータ</xe.power.coresettings.title>
   <xe.power.profile.tip>無線配電プロファイルを切替（通常 / 静音 / 戦闘 / 緊急）</xe.power.profile.tip>

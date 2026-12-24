@@ -443,7 +443,7 @@ namespace XenoEnergistics.UI
             string hint = isExactPrefab
                 ? TextManager.Get("xe.ui.chip.exact.tip").Fallback("LMB: Allow/Deny | Ctrl+Click: Switch to Tag | Shift+Click: Remove").Value
                 : TextManager.Get("xe.ui.chip.tag.tip").Fallback("LMB: Allow/Deny | Shift+Click: Remove").Value;
-            return $"{name} [{token}]\n{ruleLabel} · {matchKind}\n{hint}";
+            return $"{name} [{token}]\n{ruleLabel}  {matchKind}\n{hint}";
         }
 
         public static string FormatCountChipTooltip(string token, int count, bool isQuota)

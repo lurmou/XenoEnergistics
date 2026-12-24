@@ -88,11 +88,20 @@ namespace XenoEnergistics.Storage
         public static bool IsDivingSuitLocker(Item? item)
         {
             if (item == null || item.Removed || item.Prefab == null) { return false; }
-            string id = item.Prefab.Identifier.Value;
-            if (id.IndexOf("divingsuit", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                id.Equals("divinggear", StringComparison.OrdinalIgnoreCase))
+            var cur = item.Prefab;
+            for (int depth = 0; cur != null && depth < 8; depth++)
             {
-                return true;
+                string id = cur.Identifier.Value;
+                if (id.IndexOf("divingsuit", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    id.Equals("divinggear", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+                if (cur.VariantOf.IsEmpty || !ItemPrefab.Prefabs.TryGet(cur.VariantOf, out var parent) || ReferenceEquals(parent, cur))
+                {
+                    break;
+                }
+                cur = parent;
             }
 
             foreach (var tag in item.GetTags())
@@ -109,6 +118,11 @@ namespace XenoEnergistics.Storage
             }
 
             return false;
+        }
+
+        public static bool IsWorldEntityInteractable(Item? item)
+        {
+            return item != null && !item.Removed && !item.IsInRemoveQueue && item.IsPlayerTeamInteractable && !item.IsHidden;
         }
 
         public static bool IsProtectedQuickDepositItem(Item? item)

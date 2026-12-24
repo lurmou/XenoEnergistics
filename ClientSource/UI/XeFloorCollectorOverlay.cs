@@ -224,7 +224,7 @@ namespace XenoEnergistics.UI
                     ("%1", result.TotalLooseCount.ToString()),
                     ("%2", $"{result.EstimatedCostKj:0.0}"),
                     ("%3", XeFloorCollectorService.MaxCollectPerBatch.ToString()))
-                    .Fallback($"{result.TotalLooseCount} items · est. {result.EstimatedCostKj:0.0} kJ (max {XeFloorCollectorService.MaxCollectPerBatch}/batch)");
+                    .Fallback($"{result.TotalLooseCount} items  est. {result.EstimatedCostKj:0.0} kJ (max {XeFloorCollectorService.MaxCollectPerBatch}/batch)");
             }
 
             resultListBox.ClearChildren();

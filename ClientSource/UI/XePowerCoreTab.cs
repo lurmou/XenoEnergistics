@@ -447,7 +447,7 @@ namespace XenoEnergistics.UI
                 ToolTip = TextManager.Get("xe.power.coreparams.tip"),
                 AutoScaleHorizontal = true
             };
-            coreParamsSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(0.66f, 1f), paramRow.RectTransform), "15% · 100% · 5s", GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
+            coreParamsSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(0.66f, 1f), paramRow.RectTransform), "15%  100%  5s", GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 ToolTip = TextManager.Get("xe.power.coreparams.tip"),
                 AutoScaleHorizontal = true
@@ -1215,7 +1215,7 @@ namespace XenoEnergistics.UI
 
             new GUITextBlock(
                 new RectTransform(new Vector2(1f, 0.07f), layout.RectTransform),
-                TextManager.Get("xe.power.room.hint").Fallback("Click any room to filter & auto-close · Cyan = has devices · Gold = active"),
+                TextManager.Get("xe.power.room.hint").Fallback("Click any room to filter & auto-close  Cyan = has devices  Gold = active"),
                 GUIStyle.TextColorDim,
                 GUIStyle.SmallFont,
                 Alignment.CenterLeft)
@@ -1388,9 +1388,9 @@ namespace XenoEnergistics.UI
                             .Fallback($"{etaSec}s").Value;
                     etaText = isCharging
                         ? TextManager.GetWithVariables("xe.power.matrix.charging", ("%1", flowKwAbs), ("%2", durStr))
-                            .Fallback($"Charging {flowKwAbs} kW · full in ~{durStr}").Value
+                            .Fallback($"Charging {flowKwAbs} kW  full in ~{durStr}").Value
                         : TextManager.GetWithVariables("xe.power.matrix.discharging", ("%1", flowKwAbs), ("%2", durStr))
-                            .Fallback($"Discharging {flowKwAbs} kW · empty in ~{durStr}").Value;
+                            .Fallback($"Discharging {flowKwAbs} kW  empty in ~{durStr}").Value;
                 }
                 else if (poolSnap.ChargeRatio >= 0.995f)
                 {
@@ -1420,13 +1420,16 @@ namespace XenoEnergistics.UI
                 matrixSummaryLabel.TextColor = chargeClr;
                 if (poolSnap.CapacityWMin > 0.01f)
                 {
-                    matrixSummaryLabel.SetRichText(
-                        $"‖color:{chargeHex}‖{storedKj:0}/{capKj:0} kJ ({pct:0}%)‖color:end‖ · ‖color:{etaHex}‖{etaText}‖color:end‖ · ‖color:{dimHex}‖{cellStr}‖color:end‖");
+                    matrixSummaryLabel.SetRichText(XeUiPalette.JoinMetrics(
+                        $"‖color:{chargeHex}‖{storedKj:0}/{capKj:0} kJ ({pct:0}%)‖color:end‖",
+                        $"‖color:{etaHex}‖{etaText}‖color:end‖",
+                        $"‖color:{dimHex}‖{cellStr}‖color:end‖"));
                 }
                 else
                 {
-                    matrixSummaryLabel.SetRichText(
-                        $"‖color:{dimHex}‖{etaText} · {cellStr}‖color:end‖");
+                    matrixSummaryLabel.SetRichText(XeUiPalette.JoinMetrics(
+                        $"‖color:{dimHex}‖{etaText}‖color:end‖",
+                        $"‖color:{dimHex}‖{cellStr}‖color:end‖"));
                 }
             }
 
@@ -1551,7 +1554,7 @@ namespace XenoEnergistics.UI
                         "xe.power.coreparams.summary.paused",
                         ("%1", $"{curRes * 100f:0}"),
                         ("%2", $"{workingRestartDelay:0}"))
-                        .Fallback($"Res {curRes * 100f:0}% · Chg Off · Delay {workingRestartDelay:0}s").Value;
+                        .Fallback($"Res {curRes * 100f:0}%  Chg Off  Delay {workingRestartDelay:0}s").Value;
                     coreParamsSummaryLabel.TextColor = GUIStyle.Orange;
                 }
                 else
@@ -1561,7 +1564,7 @@ namespace XenoEnergistics.UI
                         ("%1", $"{curRes * 100f:0}"),
                         ("%2", $"{curCap * 100f:0}"),
                         ("%3", $"{workingRestartDelay:0}"))
-                        .Fallback($"Reserve {curRes * 100f:0}% · Cap {curCap * 100f:0}% · Delay {workingRestartDelay:0}s").Value;
+                        .Fallback($"Reserve {curRes * 100f:0}%  Cap {curCap * 100f:0}%  Delay {workingRestartDelay:0}s").Value;
                     coreParamsSummaryLabel.TextColor = GUIStyle.TextColorBright;
                 }
             }
@@ -1624,18 +1627,19 @@ namespace XenoEnergistics.UI
                     ("%1", wpSnap.EnrolledCount.ToString()),
                     ("%2", $"{wpSnap.TotalDemandWatts / 1000f:0.0}"),
                     ("%3", healthText))
-                    .Fallback($"Wireless: {wpSnap.EnrolledCount} dev · {wpSnap.TotalDemandWatts / 1000f:0.0} kW · {healthText}").Value;
+                    .Fallback($"Wireless: {wpSnap.EnrolledCount} dev  {wpSnap.TotalDemandWatts / 1000f:0.0} kW  {healthText}").Value;
                 XeUiChromeHelper.ApplyLampStyle(wirelessLamp, lampStyle, wpSnap.EnrolledCount > 0);
-                wirelessLamp.Text = $"{summary} · {profName}";
-                wirelessLamp.TextBlock.OverrideTextColor(healthColor);
+                wirelessLamp.TextBlock.SetRichText(XeUiPalette.JoinMetrics(
+                    $"‖color:{XMLExtensions.ToStringHex(healthColor)}‖{summary}‖color:end‖",
+                    $"‖color:#c8d6dc‖{profName}‖color:end‖"));
                 if (wirelessLampHoverHost != null)
                 {
-                    wirelessLampHoverHost.ToolTip = TextManager.GetWithVariables(
+                    wirelessLampHoverHost.ToolTip = RichString.Rich(TextManager.GetWithVariables(
                         "xe.power.health.tip",
                         ("%1", $"{wpSnap.Tier0Voltage * 100f:0}"),
                         ("%2", $"{wpSnap.Tier1Voltage * 100f:0}"),
                         ("%3", $"{wpSnap.Tier2Voltage * 100f:0}"))
-                        .Fallback($"Tier Power Delivery:\nCritical: {wpSnap.Tier0Voltage * 100f:0}% · Standard: {wpSnap.Tier1Voltage * 100f:0}% · Low: {wpSnap.Tier2Voltage * 100f:0}%");
+                        .Fallback($"Tier Power Delivery:\n‖color:#f2c44d‖Critical {wpSnap.Tier0Voltage * 100f:0}%‖color:end‖   ‖color:#c8d6dc‖Standard {wpSnap.Tier1Voltage * 100f:0}%‖color:end‖   ‖color:#8da2ad‖Low {wpSnap.Tier2Voltage * 100f:0}%‖color:end‖"));
                 }
             }
 
@@ -1651,14 +1655,17 @@ namespace XenoEnergistics.UI
                 string supplyKey = IsSubmarineDocked(subId) ? "xe.power.dockedline" : "xe.power.reactorline";
                 string supplyTxt = TextManager.GetWithVariable(supplyKey, "%1", $"{supplyKw:0.0}")
                     .Fallback($"Supply: {supplyKw:0.0} kW").Value;
-                wirelessEmaLabel.Text = $"{emaTxt}  ·  {supplyTxt}";
+                wirelessEmaLabel.SetRichText(XeUiPalette.JoinMetrics(
+                    $"‖color:#c8d6dc‖{emaTxt}‖color:end‖",
+                    $"‖color:#ebf4f6‖{supplyTxt}‖color:end‖"));
 
                 string breakdownTip = BuildPowerBreakdownTooltip(subId, poolSnap, wpSnap, supplyW);
-                wirelessEmaLabel.ToolTip = breakdownTip;
+                wirelessEmaLabel.ToolTip = RichString.Rich(breakdownTip);
                 string legendFooter = TextManager.Get("xe.power.trend.legend").Value;
                 string trendTip = string.IsNullOrEmpty(legendFooter) ? breakdownTip : $"{breakdownTip}\n\n{legendFooter}";
-                if (trendLegendComp != null) { trendLegendComp.ToolTip = trendTip; }
-                if (trendGraphComp != null) { trendGraphComp.ToolTip = trendTip; }
+                RichString richTrendTip = RichString.Rich(trendTip);
+                if (trendLegendComp != null) { trendLegendComp.ToolTip = richTrendTip; }
+                if (trendGraphComp != null) { trendGraphComp.ToolTip = richTrendTip; }
             }
 
             isSyncingDropdowns = true;

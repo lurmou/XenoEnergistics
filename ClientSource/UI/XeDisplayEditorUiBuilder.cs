@@ -1686,10 +1686,10 @@ namespace XenoEnergistics.UI
                         for (int i = 0; i < Item.ItemList.Count; i++)
                         {
                             var cand = Item.ItemList[i];
-                            if (cand == null || cand.Removed || cand.NonInteractable || cand.HiddenInGame || cand.Submarine != sub) { continue; }
+                            if (!XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(cand) || cand!.Submarine != sub) { continue; }
                             if (cand.GetComponent<Reactor>() == null &&
                                 cand.GetComponent<Fabricator>() == null &&
-                                cand.GetComponent<Deconstructor>() == null &&
+                                !Barotrauma.Items.Components.XeLinkerComponent.IsVanillaDeconstructor(cand) &&
                                 cand.GetComponent<Pump>() == null)
                             {
                                 continue;
@@ -1789,7 +1789,7 @@ namespace XenoEnergistics.UI
                                 Stretch = true,
                                 RelativeSpacing = 0.02f
                             };
-                            string titleText = string.IsNullOrEmpty(room) ? f.Name : $"{f.Name} · {room}";
+                            string titleText = string.IsNullOrEmpty(room) ? f.Name : $"{f.Name}  {room}";
                             new GUITextBlock(new RectTransform(new Vector2(0.66f, 1f), topLine.RectTransform), titleText, sevClr, GUIStyle.SmallFont, Alignment.CenterLeft)
                             {
                                 Padding = Vector4.Zero,
@@ -1881,7 +1881,7 @@ namespace XenoEnergistics.UI
                         : TextManager.Get("xe.status.offline").Fallback("Offline").Value;
                     string perfText = snap == null
                         ? perfState
-                        : $"{perfState}  ·  BW: {snap.BandwidthUsed}/{snap.BandwidthMax}\nSlots: {snap.UsedSlots}/{snap.TotalSlots}  ·  Cells: {snap.VirtualUsedBytes}/{snap.VirtualMaxBytes} B\nJobs: {snap.ActiveCraftJobs}  ·  Avg Tick: {snap.AvgTickMicros:0.0} us";
+                        : $"{perfState}   BW: {snap.BandwidthUsed}/{snap.BandwidthMax}\nSlots: {snap.UsedSlots}/{snap.TotalSlots}   Cells: {snap.VirtualUsedBytes}/{snap.VirtualMaxBytes} B\nJobs: {snap.ActiveCraftJobs}   Avg Tick: {snap.AvgTickMicros:0.0} us";
                     new GUITextBlock(new RectTransform(new Vector2(1f, 0.36f), _inspectorHost.RectTransform), perfText, snap != null && snap.GridOnline ? GUIStyle.Green : GUIStyle.Orange, GUIStyle.SmallFont, Alignment.TopLeft, wrap: true)
                     {
                         CanBeFocused = false
@@ -1917,8 +1917,8 @@ namespace XenoEnergistics.UI
                     };
 
                     string eta = XenoEnergistics.Power.XeEnergyPoolService.FormatEtaLabel(etaSec);
-                    string shedPart = wpShed ? $"  ·  {TextManager.Get("xe.wpower.shedding").Fallback("SHED").Value}" : string.Empty;
-                    string statsText = $"Cap:{capPct:0}%  ·  Cells:{cells}\nFlow:{flowW / 1000f:+0.0;-0.0;0.0}kW  ·  ETA:{eta}\nGrid:{wpInst:0.0}kW (5s:{wp5:0.0} / 30s:{wp30:0.0}){shedPart}";
+                    string shedPart = wpShed ? $"   {TextManager.Get("xe.wpower.shedding").Fallback("SHED").Value}" : string.Empty;
+                    string statsText = $"Cap:{capPct:0}%   Cells:{cells}\nFlow:{flowW / 1000f:+0.0;-0.0;0.0}kW   ETA:{eta}\nGrid:{wpInst:0.0}kW (5s:{wp5:0.0} / 30s:{wp30:0.0}){shedPart}";
                     new GUITextBlock(new RectTransform(new Vector2(1f, 0.22f), _inspectorHost.RectTransform), statsText, wpShed ? GUIStyle.Red : GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.TopLeft, wrap: true)
                     {
                         CanBeFocused = false
@@ -2009,7 +2009,7 @@ namespace XenoEnergistics.UI
                     ("%1", $"{_tilesWide}x{_tilesHigh}"),
                     ("%2", $"{activeWidgets}/{_gridCols * _gridRows}"),
                     ("%3", stagedCount.ToString()))
-                .Fallback($"Current Wall Screen: {_tilesWide}x{_tilesHigh} ({_gridCols * _gridRows} cells)\nActive Widgets: {activeWidgets}  ·  Staged: {stagedCount}\n\nTip: Hold a 1x1 Display Panel and aim near the dashed slots around an installed panel to auto-snap & merge into 2x1, 2x2, or larger rectangles.\nClick a cell on the left canvas to edit a widget, or pick a template below.")
+                .Fallback($"Current Wall Screen: {_tilesWide}x{_tilesHigh} ({_gridCols * _gridRows} cells)\nActive Widgets: {activeWidgets}   Staged: {stagedCount}\n\nTip: Hold a 1x1 Display Panel and aim near the dashed slots around an installed panel to auto-snap & merge into 2x1, 2x2, or larger rectangles.\nClick a cell on the left canvas to edit a widget, or pick a template below.")
                 .Value;
 
             var summaryFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.42f), _inspectorHost.RectTransform), "InnerFrameDark");

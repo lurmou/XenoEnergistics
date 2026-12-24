@@ -26,13 +26,6 @@ namespace XenoEnergistics.UI
             AutoRules = 2
         }
 
-        private enum CraftMachineFilter
-        {
-            All = 0,
-            Fabricator = 1,
-            Medical = 2
-        }
-
         private enum CraftSortMode
         {
             CraftableFirst = 0,
@@ -87,9 +80,13 @@ namespace XenoEnergistics.UI
         private GUITextBox? craftSearchBox;
         private GUITextBox? deconSearchBox;
         private GUITextBox? autoSearchBox;
+        private GUIFrame? craftableOnlyBorder;
         private GUIButton? craftableOnlyBtn;
-        private GUIButton? machineFilterBtn;
-        private GUIImage? machineFilterIcon;
+        private GUIImage? craftableOnlyIcon;
+        private GUIImage? craftableOnlyCheckIcon;
+        private GUIDropDown? machineFilterDropDown;
+        private string lastMachineFilterListSig = string.Empty;
+        private bool syncingMachineDropDown;
         private GUIButton? craftSortBtn;
         private GUIImage? craftSortIcon;
         private GUIButton? deconSortBtn;
@@ -153,7 +150,10 @@ namespace XenoEnergistics.UI
         private bool craftableOnly = false;
         private MapEntityCategory? categoryFilter;
         private bool favoritesOnlyFilter;
-        private CraftMachineFilter machineFilter = CraftMachineFilter.All;
+        private string machineFilterId = string.Empty;
+        private readonly List<string> availableMachineFilters = new();
+        private readonly XeCollapsibleState catalogCollapsed = new();
+        private readonly XeCollapsibleState detailCollapsed = new();
         private CraftSortMode craftSortMode = CraftSortMode.CraftableFirst;
         private DeconSortMode deconSortMode = DeconSortMode.CountDesc;
         private readonly Stack<uint> recipeNavHistory = new();
@@ -221,7 +221,7 @@ namespace XenoEnergistics.UI
             }
         }
 
-        private readonly List<(GUIFrame Frame, GUIImage StarIcon, GUITextBlock LeftLabel, GUITextBlock StockLabel, GUIFrame StatusDot, GUITextBlock RightLabel)> catalogRowCache = new();
+        private readonly List<(GUIFrame Frame, GUIImage StarIcon, GUITextBlock LeftLabel, GUIImage? StockIcon, GUITextBlock StockLabel, GUIFrame StatusDot, GUITextBlock RightLabel)> catalogRowCache = new();
         private readonly List<(DetailRowKind Kind, GUITextBlock? LeftLabel, GUITextBlock? RightLabel, GUIComponent? Tile)> detailSlotCache = new();
         private readonly List<(ushort EntityId, GUIFrame Frame, GUITickBox? Lamp, GUITextBlock? TitleLabel, GUITextBlock? StatusLabel)> machineRowCache = new();
         private readonly List<(GUITextBlock TitleLabel, GUITextBlock StatusLabel, GUIProgressBar Bar, GUITextBlock PctLabel)> jobRowCache = new();
@@ -473,7 +473,7 @@ namespace XenoEnergistics.UI
             craftableOnly = false;
             categoryFilter = null;
             favoritesOnlyFilter = false;
-            machineFilter = CraftMachineFilter.All;
+            machineFilterId = string.Empty;
             recipeNavHistory.Clear();
             viewModel.GetUsableCountsByIdentifier(stockByIdentifier);
             viewModel.GetTotalCountsByIdentifier(totalStockByIdentifier);
@@ -584,38 +584,82 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.012f
             };
-            craftSearchBox = CreateModeSearchBox(craftSubRow.RectTransform, 0.54f);
-            craftableOnlyBtn = new GUIButton(new RectTransform(new Vector2(0.22f, 1f), craftSubRow.RectTransform), TextManager.Get("xe.craft.craftableonly").Fallback("Craftable"), Alignment.Center, "GUIButtonSmall")
+            craftSearchBox = CreateModeSearchBox(craftSubRow.RectTransform, 0.39f);
+            machineFilterDropDown = new GUIDropDown(
+                new RectTransform(new Vector2(0.41f, 0.96f), craftSubRow.RectTransform, Anchor.CenterLeft),
+                elementCount: 10)
             {
-                Selected = craftableOnly,
-                ToolTip = TextManager.Get("fabricator.onlyshowavailable.tooltip"),
-                OnClicked = (btn, _) =>
+                ToolTip = TextManager.Get("xe.craft.machinefilter.all").Fallback("All Machines"),
+                OnSelected = (_, obj) =>
+                {
+                    if (syncingMachineDropDown) { return true; }
+                    string nextId = obj as string ?? string.Empty;
+                    if (!string.Equals(machineFilterId, nextId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        machineFilterId = nextId;
+                        UpdateFilterAndSortButtons();
+                        RefreshCatalog(force: true);
+                    }
+                    return true;
+                }
+            };
+            if (machineFilterDropDown.ListBox != null)
+            {
+                machineFilterDropDown.ListBox.RectTransform.MinSize = new Point(GUI.IntScale(260f), 0);
+            }
+            if (machineFilterDropDown.GetChild<GUIButton>() is { } ddBtn && ddBtn.TextBlock != null)
+            {
+                ddBtn.TextBlock.AutoScaleHorizontal = true;
+            }
+            RefreshAvailableMachineFilters();
+
+            craftableOnlyBorder = new GUIFrame(
+                new RectTransform(new Vector2(0.94f, 0.94f), craftSubRow.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
+                style: null)
+            {
+                CanBeFocused = false
+            };
+            craftableOnlyBtn = new GUIButton(
+                new RectTransform(new Vector2(0.92f, 0.92f), craftableOnlyBorder.RectTransform, Anchor.Center),
+                string.Empty,
+                style: null)
+            {
+                OnClicked = (_, _) =>
                 {
                     craftableOnly = !craftableOnly;
-                    btn.Selected = craftableOnly;
+                    UpdateCraftableOnlyButtonVisual();
                     RefreshCatalog(force: true);
                     return true;
                 }
             };
-            craftableOnlyBtn.TextBlock.AutoScaleHorizontal = true;
-
-            machineFilterBtn = XeUiChromeHelper.CreateFramedIconButton(
-                new RectTransform(new Vector2(0.68f, 0.68f), craftSubRow.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
-                GetMachineFilterSprite(machineFilter),
-                string.Empty,
-                CycleMachineFilter,
-                out machineFilterIcon,
-                XeRuleIconHelper.VanillaFramedIconNormal,
-                iconScale: 0.72f);
+            craftableOnlyIcon = new GUIImage(
+                new RectTransform(new Vector2(0.68f, 0.68f), craftableOnlyBtn.RectTransform, Anchor.Center),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ModeCraft),
+                scaleToFit: true)
+            {
+                CanBeFocused = false
+            };
+            var tickSprite = GUIStyle.GetComponentStyle("GUITickBox")?.GetSprite(GUIComponent.ComponentState.Selected)
+                ?? GUIStyle.GetComponentStyle("GUITickBox")?.GetDefaultSprite();
+            craftableOnlyCheckIcon = new GUIImage(
+                new RectTransform(new Vector2(0.46f, 0.46f), craftableOnlyBtn.RectTransform, Anchor.TopRight) { RelativeOffset = new Vector2(0.06f, 0.06f) },
+                tickSprite,
+                scaleToFit: true)
+            {
+                CanBeFocused = false,
+                Color = XeRuleIconHelper.AllowColor,
+                Visible = craftableOnly
+            };
+            UpdateCraftableOnlyButtonVisual();
 
             craftSortBtn = XeUiChromeHelper.CreateFramedIconButton(
-                new RectTransform(new Vector2(0.68f, 0.68f), craftSubRow.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
+                new RectTransform(new Vector2(0.94f, 0.94f), craftSubRow.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
                 GetCraftSortSprite(craftSortMode),
                 string.Empty,
                 CycleCraftSort,
                 out craftSortIcon,
                 XeRuleIconHelper.VanillaFramedIconNormal,
-                iconScale: 0.72f);
+                iconScale: 0.78f);
 
             deconSubBar = new GUIFrame(new RectTransform(Vector2.One, subBarHost.RectTransform), style: null)
             {
@@ -790,11 +834,91 @@ namespace XenoEnergistics.UI
             return true;
         }
 
-        private void CycleMachineFilter()
+        private static readonly Dictionary<string, string> MachineTagDisplayNameCache = new(StringComparer.OrdinalIgnoreCase);
+
+        private void RefreshAvailableMachineFilters()
         {
-            machineFilter = (CraftMachineFilter)(((int)machineFilter + 1) % 3);
-            UpdateFilterAndSortButtons();
-            RefreshCatalog(force: true);
+            availableMachineFilters.Clear();
+            availableMachineFilters.Add(string.Empty);
+            var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var seenInSpec = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var specs = XeRecipeCatalog.GetAllSpecs();
+            for (int i = 0; i < specs.Count; i++)
+            {
+                seenInSpec.Clear();
+                var fabs = specs[i].SuitableFabricators;
+                for (int j = 0; j < fabs.Count; j++)
+                {
+                    string v = fabs[j].Value;
+                    if (!string.IsNullOrWhiteSpace(v) && seenInSpec.Add(v))
+                    {
+                        counts[v] = counts.TryGetValue(v, out int c) ? c + 1 : 1;
+                    }
+                }
+            }
+
+            if (counts.ContainsKey("fabricator")) { availableMachineFilters.Add("fabricator"); }
+            if (counts.ContainsKey("medicalfabricator")) { availableMachineFilters.Add("medicalfabricator"); }
+            var extras = new List<string>();
+            foreach (var k in counts.Keys)
+            {
+                if (!k.Equals("fabricator", StringComparison.OrdinalIgnoreCase) &&
+                    !k.Equals("medicalfabricator", StringComparison.OrdinalIgnoreCase))
+                {
+                    extras.Add(k);
+                }
+            }
+            extras.Sort(StringComparer.OrdinalIgnoreCase);
+            availableMachineFilters.AddRange(extras);
+
+            if (!string.IsNullOrEmpty(machineFilterId) &&
+                !availableMachineFilters.Exists(id => string.Equals(id, machineFilterId, StringComparison.OrdinalIgnoreCase)))
+            {
+                machineFilterId = string.Empty;
+            }
+
+            if (machineFilterDropDown == null) { return; }
+
+            var sigSb = new StringBuilder(128);
+            sigSb.Append(specs.Count).Append('|').Append(machineFilterId).Append('|');
+            for (int i = 0; i < availableMachineFilters.Count; i++)
+            {
+                string id = availableMachineFilters[i];
+                sigSb.Append(id).Append(':').Append(id.Length == 0 ? specs.Count : (counts.TryGetValue(id, out int cnt) ? cnt : 0)).Append(';');
+            }
+            string sig = sigSb.ToString();
+            if (string.Equals(sig, lastMachineFilterListSig, StringComparison.Ordinal) || machineFilterDropDown.Dropped)
+            {
+                return;
+            }
+            lastMachineFilterListSig = sig;
+
+            syncingMachineDropDown = true;
+            try
+            {
+                machineFilterDropDown.ClearChildren();
+                for (int i = 0; i < availableMachineFilters.Count; i++)
+                {
+                    string id = availableMachineFilters[i];
+                    int cnt = id.Length == 0 ? specs.Count : (counts.TryGetValue(id, out int c) ? c : 0);
+                    string label = $"{GetMachineFilterDisplayName(id)} ({cnt})";
+                    var itemComp = machineFilterDropDown.AddItem(label, userData: id);
+                    if (itemComp is GUITextBlock tb)
+                    {
+                        tb.AutoScaleHorizontal = true;
+                        tb.ToolTip = label;
+                    }
+                }
+                if (machineFilterDropDown.ListBox != null)
+                {
+                    machineFilterDropDown.ListBox.RectTransform.MinSize = new Point(GUI.IntScale(260f), 0);
+                }
+                machineFilterDropDown.SelectItem(machineFilterId);
+            }
+            finally
+            {
+                syncingMachineDropDown = false;
+            }
         }
 
         private void CycleCraftSort()
@@ -811,18 +935,60 @@ namespace XenoEnergistics.UI
             RefreshCatalog(force: true);
         }
 
-        private static Sprite? GetMachineFilterSprite(CraftMachineFilter filter)
+        private static string GetMachineFilterDisplayName(string filterId)
         {
-            if (filter == CraftMachineFilter.Medical &&
-                ItemPrefab.Prefabs.TryGet("medicalfabricator".ToIdentifier(), out var medPrefab))
+            if (string.IsNullOrEmpty(filterId))
             {
-                return medPrefab.InventoryIcon ?? medPrefab.Sprite;
+                return TextManager.Get("xe.craft.machinefilter.all").Fallback("All Machines").Value;
             }
-            if (ItemPrefab.Prefabs.TryGet("fabricator".ToIdentifier(), out var fabPrefab))
+            if (filterId.Equals("fabricator", StringComparison.OrdinalIgnoreCase))
             {
-                return fabPrefab.InventoryIcon ?? fabPrefab.Sprite;
+                return TextManager.Get("xe.craft.machinefilter.fab").Fallback("Fabricator").Value;
             }
-            return XeRuleIconHelper.GetMiscFallbackSprite();
+            if (filterId.Equals("medicalfabricator", StringComparison.OrdinalIgnoreCase))
+            {
+                return TextManager.Get("xe.craft.machinefilter.med").Fallback("Medical Fabricator").Value;
+            }
+            if (ItemPrefab.Prefabs.TryGet(filterId.ToIdentifier(), out var prefab) && prefab != null && !string.IsNullOrEmpty(prefab.Name.Value))
+            {
+                return prefab.Name.Value;
+            }
+            if (MachineTagDisplayNameCache.TryGetValue(filterId, out var cachedName))
+            {
+                return cachedName;
+            }
+            var tagId = filterId.ToIdentifier();
+            foreach (var p in ItemPrefab.Prefabs)
+            {
+                if (p != null && p.Tags.Contains(tagId) && !string.IsNullOrEmpty(p.Name.Value))
+                {
+                    MachineTagDisplayNameCache[filterId] = p.Name.Value;
+                    return p.Name.Value;
+                }
+            }
+            MachineTagDisplayNameCache[filterId] = filterId;
+            return filterId;
+        }
+
+        private static Sprite? GetMachineFilterSprite(string filterId)
+        {
+            if (string.IsNullOrEmpty(filterId))
+            {
+                return XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ViewGrid);
+            }
+            if (filterId.Equals("fabricator", StringComparison.OrdinalIgnoreCase))
+            {
+                return XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ModeCraft);
+            }
+            if (filterId.Equals("medicalfabricator", StringComparison.OrdinalIgnoreCase))
+            {
+                return XeRuleIconHelper.GetCategoryStyleSprite("Medical") ?? XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionPlusRule);
+            }
+            if (ItemPrefab.Prefabs.TryGet(filterId.ToIdentifier(), out var prefab) && prefab != null)
+            {
+                return prefab.InventoryIcon ?? prefab.Sprite ?? XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionMenu);
+            }
+            return XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionMenu);
         }
 
         private static Sprite? GetCraftSortSprite(CraftSortMode sort) => sort switch
@@ -839,6 +1005,36 @@ namespace XenoEnergistics.UI
             DeconSortMode.Category => XeRuleIconHelper.GetCategoryStyleSprite("All") ?? XeRuleIconHelper.GetUiIconSprite(XeUiIcon.SortCount),
             _ => XeRuleIconHelper.GetUiIconSprite(XeUiIcon.SortCount)
         };
+
+        private void UpdateCraftableOnlyButtonVisual()
+        {
+            if (craftableOnlyBorder != null)
+            {
+                craftableOnlyBorder.Color = craftableOnly ? XeRuleIconHelper.AllowColor : new Color(110, 134, 140, 200);
+            }
+            if (craftableOnlyBtn != null)
+            {
+                craftableOnlyBtn.Selected = craftableOnly;
+                craftableOnlyBtn.Color = craftableOnly ? new Color(28, 78, 56, 245) : new Color(22, 32, 36, 240);
+                craftableOnlyBtn.HoverColor = craftableOnly ? new Color(38, 102, 72, 250) : new Color(40, 56, 64, 245);
+                craftableOnlyBtn.SelectedColor = new Color(28, 78, 56, 245);
+                craftableOnlyBtn.OutlineColor = Color.Transparent;
+                string title = TextManager.Get("xe.craft.craftableonly").Fallback("Craftable").Value;
+                string tip = TextManager.Get("fabricator.onlyshowavailable.tooltip").Value;
+                string header = craftableOnly
+                    ? $"‖color:#6ee898‖{title}‖color:end‖"
+                    : title;
+                craftableOnlyBtn.ToolTip = RichString.Rich(string.IsNullOrEmpty(tip) ? header : $"{header}\n{tip}");
+            }
+            if (craftableOnlyIcon != null)
+            {
+                craftableOnlyIcon.Color = craftableOnly ? new Color(220, 255, 232) : new Color(118, 136, 144);
+            }
+            if (craftableOnlyCheckIcon != null)
+            {
+                craftableOnlyCheckIcon.Visible = craftableOnly;
+            }
+        }
 
         private void UpdateFilterAndSortButtons()
         {
@@ -859,24 +1055,17 @@ namespace XenoEnergistics.UI
                     : new Color(130, 148, 150, 155);
             }
 
-            if (machineFilterBtn != null)
+            if (machineFilterDropDown != null)
             {
-                string mfLabel = machineFilter switch
-                {
-                    CraftMachineFilter.Fabricator => TextManager.Get("xe.craft.machinefilter.fab").Fallback("Fabricator").Value,
-                    CraftMachineFilter.Medical => TextManager.Get("xe.craft.machinefilter.med").Fallback("Medical Fabricator").Value,
-                    _ => TextManager.Get("xe.craft.machinefilter.all").Fallback("All Machines").Value
-                };
-                machineFilterBtn.Selected = machineFilter != CraftMachineFilter.All;
-                machineFilterBtn.ToolTip = TextManager.GetWithVariable("xe.craft.machinefilter.tip", "%1", mfLabel)
+                string mfLabel = GetMachineFilterDisplayName(machineFilterId);
+                machineFilterDropDown.ToolTip = TextManager.GetWithVariable("xe.craft.machinefilter.tip", "%1", mfLabel)
                     .Fallback($"Machine filter: {mfLabel}");
-            }
-            if (machineFilterIcon != null)
-            {
-                machineFilterIcon.Sprite = GetMachineFilterSprite(machineFilter);
-                machineFilterIcon.Color = machineFilter != CraftMachineFilter.All
-                    ? XeRuleIconHelper.CyanActive
-                    : new Color(145, 168, 172);
+                if (!machineFilterDropDown.Dropped && !Equals(machineFilterDropDown.SelectedData, machineFilterId))
+                {
+                    syncingMachineDropDown = true;
+                    try { machineFilterDropDown.SelectItem(machineFilterId); }
+                    finally { syncingMachineDropDown = false; }
+                }
             }
 
             if (craftSortBtn != null)
@@ -1299,7 +1488,7 @@ namespace XenoEnergistics.UI
             };
             monitorViewTitleLabel = new GUITextBlock(
                 new RectTransform(new Vector2(0.84f, 1f), topBar.RectTransform),
-                TextManager.GetWithVariables("xe.craft.monitor.title", ("%1", "0"), ("%2", "0")).Fallback("Production Monitor · 0 Machines · 0 Jobs"),
+                TextManager.GetWithVariables("xe.craft.monitor.title", ("%1", "0"), ("%2", "0")).Fallback("Production Monitor  0 Machines  0 Jobs"),
                 Color.LightCyan,
                 GUIStyle.Font,
                 Alignment.CenterLeft)
@@ -1554,7 +1743,7 @@ namespace XenoEnergistics.UI
             }
             if (craftableOnlyBtn != null)
             {
-                craftableOnlyBtn.Selected = craftableOnly;
+                UpdateCraftableOnlyButtonVisual();
             }
             if (orderActionRow != null) orderActionRow.Visible = mode != CraftingMode.AutoRules;
             if (ruleActionRow != null) ruleActionRow.Visible = mode == CraftingMode.AutoRules;

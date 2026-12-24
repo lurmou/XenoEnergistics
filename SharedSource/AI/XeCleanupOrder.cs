@@ -210,7 +210,7 @@ namespace XenoEnergistics.AI
 
             foreach (var containerItem in Item.ContainerItems)
             {
-                if (containerItem == null || containerItem.Removed || containerItem.Condition <= 0f) { continue; }
+                if (!XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(containerItem) || containerItem!.Condition <= 0f) { continue; }
                 if (ignoredContainers != null && ignoredContainers.Contains(containerItem)) { continue; }
                 if (containerItem.Submarine == null || !itemSub.IsEntityFoundOnThisSub(containerItem, includingConnectedSubs: true)) { continue; }
                 if (!containerItem.HasAccess(actor)) { continue; }
@@ -252,7 +252,7 @@ namespace XenoEnergistics.AI
             for (int i = 0; i < Item.ItemList.Count; i++)
             {
                 var item = Item.ItemList[i];
-                if (item == null || item.Removed) { continue; }
+                if (!XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(item)) { continue; }
                 if (item.Submarine == null || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(item.Submarine) || !allowedSubs.Contains(item.Submarine)) { continue; }
 
                 var term = item.GetComponent<XeTerminalComponent>();

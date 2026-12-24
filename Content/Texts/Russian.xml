@@ -50,6 +50,7 @@
   <xe.linker.selectbus>Нажмите на Хост-терминал XE для выбора, затем на шкаф или устройство для привязки/отвязки.</xe.linker.selectbus>
 
   <xe.msg.extracted>Извлечено предметов: %1</xe.msg.extracted>
+  <xe.msg.extractedbackpack>Извлечено предметов: %1 (излишек в рюкзак)</xe.msg.extractedbackpack>
   <xe.msg.deposited>Сдано предметов: %1</xe.msg.deposited>
   <xe.msg.busupdated>Правило шкафа обновлено</xe.msg.busupdated>
   <xe.msg.autozoned>Теги фильтрации шкафа созданы автоматически</xe.msg.autozoned>
@@ -203,7 +204,7 @@
   <xe.msg.bridgeupdated>Канал беспроводного моста обновлён</xe.msg.bridgeupdated>
   <xe.ui.crafthint>Выберите рецепт или предмет слева для заказа; справа внизу — фильтр машин и прогресс задач</xe.ui.crafthint>
   <xe.ui.networkhint>Выберите слева привод, привязанный шкаф или беспроводной модуль для настройки или поиска</xe.ui.networkhint>
-  <xe.ui.powercorehint>Советы по энергоматрице и беспроводному питанию:\n· Подключите 1 провод от порта power хоста к главной распредкоробке для питания, зарядки ячеек, беспроводной раздачи и резерва при блэкауте (терминал — не распредкоробка)\n· Управляйте всеми режимами заряда/разряда (Только XE / Сглаживание / Полный резерв, пауза и лимит заряда) прямо в панели «Питание и ядро»\n· Вставьте карту беспроводного питания и подключите power к сети перед добавлением потребителей</xe.ui.powercorehint>
+  <xe.ui.powercorehint>Советы по энергоматрице и беспроводному питанию:\n  Подключите 1 провод от порта power хоста к главной распредкоробке для питания, зарядки ячеек, беспроводной раздачи и резерва при блэкауте (терминал — не распредкоробка)\n  Управляйте всеми режимами заряда/разряда (Только XE / Сглаживание / Полный резерв, пауза и лимит заряда) прямо в панели «Питание и ядро»\n  Вставьте карту беспроводного питания и подключите power к сети перед добавлением потребителей</xe.ui.powercorehint>
 
   <xe.craft.mode.autorules>Автоправила</xe.craft.mode.autorules>
   <xe.craft.autorefillglobal.tip>Без отдельных правил: автоматически перезаряжает ЛЮБЫЕ пустые (0%) баллоны, топливные стержни и ящики патронов с рецептом перезарядки (включая моды); кислородные баллоны и батареи заряжаются в подключённых зарядках.</xe.craft.autorefillglobal.tip>
@@ -284,7 +285,7 @@
   <xe.craft.autorulenote>Автоправила: поддерживает целевой запас или разбирает излишки</xe.craft.autorulenote>
 
   <entityname.xe_armory_cell>Оружейная ячейка XE</entityname.xe_armory_cell>
-  <entitydescription.xe_armory_cell>Ячейка для скафандров, скутеров, заряженного оружия, генов, ID-карт и ящиков (‖color:gui.yellow‖256 типов · ёмкость 256‖color:end‖, 1 ед. за предмет и вложение, ~128 предметов с оснащением). Сырьё храните в обычных ячейках.</entitydescription.xe_armory_cell>
+  <entitydescription.xe_armory_cell>Ячейка для скафандров, скутеров, заряженного оружия, генов, ID-карт и ящиков (‖color:gui.yellow‖256 типов  ёмкость 256‖color:end‖, 1 ед. за предмет и вложение, ~128 предметов с оснащением). Сырьё храните в обычных ячейках.</entitydescription.xe_armory_cell>
   <xe.ui.dropstorewhole>Слева: сдать целиком (с содержимым)</xe.ui.dropstorewhole>
   <xe.ui.dropunpack>Справа: распаковать содержимое в сеть</xe.ui.dropunpack>
   <xe.msg.unpacked>Распаковано предметов из контейнера в сеть: %1</xe.msg.unpacked>
@@ -311,7 +312,7 @@
   <xe.display.msg.pasted>Конфигурация дисплея вставлена</xe.display.msg.pasted>
   <xe.display.msg.interacthint>Буфер пуст; нажмите E для редактора или ПКМ по дисплею для копирования</xe.display.msg.interacthint>
   <xe.display.msg.clearedinvalid>Удалено недействительных виджетов: %1</xe.display.msg.clearedinvalid>
-  <xe.display.hint.paste>ЛКМ: Вставить макет · ПКМ: Копировать</xe.display.hint.paste>
+  <xe.display.hint.paste>ЛКМ: Вставить макет  ПКМ: Копировать</xe.display.hint.paste>
   <xe.display.hint.copy>ПКМ: Копировать макет (E: Редактор)</xe.display.hint.copy>
 
   <xe.display.undo>Отмена</xe.display.undo>
@@ -382,16 +383,16 @@
   <xe.vanilladisplay.fmt.count>Число</xe.vanilladisplay.fmt.count>
   <xe.vanilladisplay.fmt.namecount>Имя: Число</xe.vanilladisplay.fmt.namecount>
   <xe.vanilladisplay.fmt.alert>Комп. тревога</xe.vanilladisplay.fmt.alert>
-  <xe.vanilladisplay.hint.paste>ЛКМ: Вставить привязку · ПКМ: Копировать</xe.vanilladisplay.hint.paste>
-  <xe.vanilladisplay.hint.bind>ЛКМ: Беспровод. XE · ПКМ: Копировать</xe.vanilladisplay.hint.bind>
+  <xe.vanilladisplay.hint.paste>ЛКМ: Вставить привязку  ПКМ: Копировать</xe.vanilladisplay.hint.paste>
+  <xe.vanilladisplay.hint.bind>ЛКМ: Беспровод. XE  ПКМ: Копировать</xe.vanilladisplay.hint.bind>
   <xe.vanilladisplay.msg.bound>Ванильный дисплей привязан к XE по беспроводной связи</xe.vanilladisplay.msg.bound>
   <xe.vanilladisplay.msg.unbound>Ванильный дисплей отвязан от XE</xe.vanilladisplay.msg.unbound>
   <xe.vanilladisplay.msg.notbound>Этот дисплей не привязан к XE</xe.vanilladisplay.msg.notbound>
 
   <entityname.xe_energy_cell_1>Энергоячейка пришельцев XE 150 кДж</entityname.xe_energy_cell_1>
-  <entitydescription.xe_energy_cell_1>Плотный инопланетный энергоноситель (‖color:gui.yellow‖150 кДж‖color:end‖ · макс. ‖color:gui.yellow‖1.5 кВт‖color:end‖). Вставьте в ME-привод для накопления излишков и компенсации просадок.</entitydescription.xe_energy_cell_1>
+  <entitydescription.xe_energy_cell_1>Плотный инопланетный энергоноситель (‖color:gui.yellow‖150 кДж‖color:end‖  макс. ‖color:gui.yellow‖1.5 кВт‖color:end‖). Вставьте в ME-привод для накопления излишков и компенсации просадок.</entitydescription.xe_energy_cell_1>
   <entityname.xe_energy_cell_2>Энергоматрица пришельцев XE 600 кДж</entityname.xe_energy_cell_2>
-  <entitydescription.xe_energy_cell_2>Крупная инопланетная энергоматрица (‖color:gui.yellow‖600 кДж‖color:end‖ · макс. ‖color:gui.yellow‖4.5 кВт‖color:end‖) для сглаживания пиков реактора и аварийного перезапуска подлодки.</entitydescription.xe_energy_cell_2>
+  <entitydescription.xe_energy_cell_2>Крупная инопланетная энергоматрица (‖color:gui.yellow‖600 кДж‖color:end‖  макс. ‖color:gui.yellow‖4.5 кВт‖color:end‖) для сглаживания пиков реактора и аварийного перезапуска подлодки.</entitydescription.xe_energy_cell_2>
 
   <xe.status.emergencycoldstart>Авар. доступ</xe.status.emergencycoldstart>
   <xe.status.emergencycoldstart.tip>Аварийный холодный старт: одностороннее изъятие только жизненно важных припасов (O2, сварка, топливо, медицина)</xe.status.emergencycoldstart.tip>
@@ -414,7 +415,7 @@
   <xe.wpower.tier.standard>СТАНД</xe.wpower.tier.standard>
   <xe.wpower.tier.low>НИЗК</xe.wpower.tier.low>
   <xe.wpower.hint.enrolled>В сети [%1] (ЛКМ: убрать | ПКМ: приоритет)</xe.wpower.hint.enrolled>
-  <xe.wpower.hint.enroll>ЛКМ: Беспровод. питание · Shift+ЛКМ: Весь отсек</xe.wpower.hint.enroll>
+  <xe.wpower.hint.enroll>ЛКМ: Беспровод. питание  Shift+ЛКМ: Весь отсек</xe.wpower.hint.enroll>
   <xe.wpower.hint.notconsumer>Не является подходящим потребителем энергии</xe.wpower.hint.notconsumer>
   <xe.wpower.msg.enrolled>Устройство подключено к беспроводному питанию XE</xe.wpower.msg.enrolled>
   <xe.wpower.msg.unenrolled>Устройство отключено от беспроводного питания XE</xe.wpower.msg.unenrolled>
@@ -423,7 +424,7 @@
   <xe.wpower.msg.subenrolled>Подключено устройств подлодки к беспроводному питанию XE: %1</xe.wpower.msg.subenrolled>
   <xe.wpower.msg.cleared>Отключено устройств от беспроводного питания XE: %1</xe.wpower.msg.cleared>
   <xe.wpower.shedding>СБРОС НАГР.</xe.wpower.shedding>
-  <xe.wpower.summary>Беспровод.: %1 устр. · %2 кВт · %3</xe.wpower.summary>
+  <xe.wpower.summary>Беспровод.: %1 устр.  %2 кВт  %3</xe.wpower.summary>
   <xe.wpower.enrollsub>Подключить всю подлодку</xe.wpower.enrollsub>
   <xe.wpower.unenrollall>Очистить все</xe.wpower.unenrollall>
 
@@ -444,7 +445,7 @@
   <xe.wpower.profile.combat>Боевой</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>Аварийный</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>Профиль беспроводного питания обновлён</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1 · 30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>Резерв</xe.powerhub.reserve>
   <xe.powerhub.chargecap>Лимит зар.</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>Выкл</xe.powerhub.chargeoff>
@@ -459,8 +460,8 @@
   <xe.header.energy>Энергия:%1% %2кВт</xe.header.energy>
   <xe.header.energyempty>Энергия: Нет ячеек</xe.header.energyempty>
   <xe.power.matrix>Энергоматрица XE</xe.power.matrix>
-  <xe.power.matrix.discharging>Разряд %1 кВт · пусто через ~%2</xe.power.matrix.discharging>
-  <xe.power.matrix.charging>Заряд %1 кВт · полно через ~%2</xe.power.matrix.charging>
+  <xe.power.matrix.discharging>Разряд %1 кВт  пусто через ~%2</xe.power.matrix.discharging>
+  <xe.power.matrix.charging>Заряд %1 кВт  полно через ~%2</xe.power.matrix.charging>
   <xe.power.matrix.full>Полностью заряжена</xe.power.matrix.full>
   <xe.power.matrix.balanced>Баланс</xe.power.matrix.balanced>
   <xe.power.dur.ms>%1м %2с</xe.power.dur.ms>
@@ -471,9 +472,9 @@
   <xe.power.health.offline>Питание отключено</xe.power.health.offline>
   <xe.power.health.silent>Тихий ход</xe.power.health.silent>
   <xe.power.health.criticalonly>Только критичные</xe.power.health.criticalonly>
-  <xe.power.health.tip>Текущая подача питания по приоритетам:\nКритич.: %1% · Станд.: %2% · Низк.: %3%</xe.power.health.tip>
+  <xe.power.health.tip>Текущая подача питания по приоритетам:\n‖color:#f2c44d‖Критич.: %1%‖color:end‖   ‖color:#c8d6dc‖Станд.: %2%‖color:end‖   ‖color:#8da2ad‖Низк.: %3%‖color:end‖</xe.power.health.tip>
   <xe.power.trend.title>График питания и энергии (90с)</xe.power.trend.title>
-  <xe.power.trend.legend>Слева(Зел): Матрица %  |  Справа(Зол): Генерация кВт  |  Справа(Гол): Беспр. нагр. кВт  |  Красн: Сброс</xe.power.trend.legend>
+  <xe.power.trend.legend>‖color:#4ce69e‖Слева(Зел): Матрица %‖color:end‖   ‖color:#f2c44d‖Справа(Зол): Генерация кВт‖color:end‖   ‖color:#4cd4f0‖Справа(Гол): Беспр. нагр. кВт‖color:end‖   ‖color:#ff6e6e‖Красн: Сброс‖color:end‖</xe.power.trend.legend>
   <xe.power.trend.empty>Сбор телеметрии питания...</xe.power.trend.empty>
   <xe.power.nocontroller>На подлодке не найден онлайн Хост-терминал XE</xe.power.nocontroller>
   <xe.power.ups.active>ИБП АКТИВЕН (%1%)</xe.power.ups.active>
@@ -548,15 +549,15 @@
   <xe.display.mode.del>Удал.</xe.display.mode.del>
   <xe.display.mode.warn>Трев.</xe.display.mode.warn>
   <xe.display.canvas.blocked>Заблокировано: мало места на сетке или перекрытие с другим виджетом</xe.display.canvas.blocked>
-  <xe.display.canvas.hint>Тяните виджет для переноса · Правый нижний угол — размер · Вниз — в буфер</xe.display.canvas.hint>
+  <xe.display.canvas.hint>Тяните виджет для переноса  Правый нижний угол — размер  Вниз — в буфер</xe.display.canvas.hint>
 
   <xe.ui.freezelayout.label>Фикс. порядок</xe.ui.freezelayout.label>
-  <xe.ui.help.storage>Горячие клавиши терминала:\nЛКМ: Взять 1 (или открыть Крафт при 0)\nShift+ЛКМ: Взять стак (или удалить предмет мода)\nAlt+ЛКМ: К крафту · F: Найти контейнер\nНаведение + P: Закрепить · L: Блок ИИ · K: Белый список · Del: Удалить\nShift+Колесо: Взять x1 · Перетащить сюда: Сдать</xe.ui.help.storage>
+  <xe.ui.help.storage>Горячие клавиши терминала:\nЛКМ: Взять 1 (или открыть Крафт при 0)\nShift+ЛКМ: Взять стак (или удалить предмет мода)\nAlt+ЛКМ: К крафту  F: Найти контейнер\nНаведение + P: Закрепить  L: Блок ИИ  K: Белый список  Del: Удалить\nShift+Колесо: Взять x1  Перетащить сюда: Сдать</xe.ui.help.storage>
   <xe.bus.autocraftmissing.label>Автокрафт нехватки</xe.bus.autocraftmissing.label>
   <xe.power.legend.charge>Заряд</xe.power.legend.charge>
   <xe.power.legend.gen>Всего</xe.power.legend.gen>
   <xe.power.legend.load>Беспр.</xe.power.legend.load>
-  <xe.power.breakdown.tip>Разбивка мощности подлодки (%1 кВт):\n· Беспроводная сеть: %2 кВт\n· Система XE: %3 кВт (Хост/Приводы/Машины/Панели)\n· Заряд матрицы: %4 кВт\n· Прочая проводка: %5 кВт (свет/двери/реле)</xe.power.breakdown.tip>
+  <xe.power.breakdown.tip>‖color:#f2c44d‖Разбивка мощности подлодки (%1 кВт)‖color:end‖\n  ‖color:#4cd4f0‖Беспроводная сеть: %2 кВт‖color:end‖\n  ‖color:#c8d6dc‖Система XE: %3 кВт‖color:end‖ (Хост/Приводы/Машины/Панели)\n  ‖color:#4ce69e‖Заряд матрицы: %4 кВт‖color:end‖\n  ‖color:#8da2ad‖Прочая проводка: %5 кВт‖color:end‖ (свет/двери/реле)</xe.power.breakdown.tip>
   <xe.header.energyflow>Нетто %1кВт</xe.header.energyflow>
   <xe.header.energyidle>Энергия</xe.header.energyidle>
   <xe.header.energycharge>Зар. %1кВт</xe.header.energycharge>
@@ -596,23 +597,23 @@
   <xe.craft.autorule.countsummary>Активных правил: %1</xe.craft.autorule.countsummary>
   <xe.craft.autorule.addhint>Совет: выберите предмет в Крафте или Разборе и нажмите +Автопополн. / +Авторазбор</xe.craft.autorule.addhint>
   <xe.craft.allmachines>Все машины (%1)</xe.craft.allmachines>
-  <xe.craft.queueheader.filtered>Прогресс · %1 (%2)</xe.craft.queueheader.filtered>
+  <xe.craft.queueheader.filtered>Прогресс  %1 (%2)</xe.craft.queueheader.filtered>
   <xe.craft.nomachinejobs>На этой машине нет активных задач</xe.craft.nomachinejobs>
   <xe.craft.monitor.btn>Очередь (%1)</xe.craft.monitor.btn>
-  <xe.craft.monitor.title>Монитор производства · Машин: %1 · Задач: %2</xe.craft.monitor.title>
+  <xe.craft.monitor.title>Монитор производства  Машин: %1  Задач: %2</xe.craft.monitor.title>
   <xe.craft.monitor.back>Назад к крафту</xe.craft.monitor.back>
-  <xe.craft.monitor.strip.idle>Машин в сети: %1 · Простой</xe.craft.monitor.strip.idle>
+  <xe.craft.monitor.strip.idle>Машин в сети: %1  Простой</xe.craft.monitor.strip.idle>
   <xe.craft.monitor.strip.nomachines>Нет производственных машин в сети</xe.craft.monitor.strip.nomachines>
   <xe.craft.monitor.strip.tipheader>Машин в сети: %1 (Активно %2 / Ожидает %3)</xe.craft.monitor.strip.tipheader>
   <xe.craft.monitor.strip.tiphint>Нажмите, чтобы открыть полный монитор производства</xe.craft.monitor.strip.tiphint>
   <xe.craft.monitor.strip.tipmore>... и ещё задач: %1</xe.craft.monitor.strip.tipmore>
   <xe.cell.tooltip.empty>Пусто</xe.cell.tooltip.empty>
-  <xe.cell.tooltip.capacity>Занято: 0/%1 типов · 0/%2 Б</xe.cell.tooltip.capacity>
-  <xe.cell.tooltip.badge>%1 тип. · %2/%3Б</xe.cell.tooltip.badge>
-  <xe.cell.tooltip.summary>Занято: %1/%2 типов · %3/%4 Б (%5%) · %6 предм.</xe.cell.tooltip.summary>
+  <xe.cell.tooltip.capacity>Занято: 0/%1 типов  0/%2 Б</xe.cell.tooltip.capacity>
+  <xe.cell.tooltip.badge>%1 тип.  %2/%3Б</xe.cell.tooltip.badge>
+  <xe.cell.tooltip.summary>Занято: %1/%2 типов  %3/%4 Б (%5%)  %6 предм.</xe.cell.tooltip.summary>
   <xe.cell.tooltip.more>  ... ещё +%1 типов (удерживайте ‖color:gui.blue‖[Shift]‖color:end‖)</xe.cell.tooltip.more>
   <xe.cell.tooltip.moreexpanded>  ... ещё +%1 типов</xe.cell.tooltip.moreexpanded>
-  <xe.ecell.tooltip.status>Заряд: ‖color:%5‖%1 / %2 кДж (%3)‖color:end‖ · Поток ‖color:%6‖%4 кВт‖color:end‖</xe.ecell.tooltip.status>
+  <xe.ecell.tooltip.status>Заряд: ‖color:%5‖%1 / %2 кДж (%3)‖color:end‖  Поток ‖color:%6‖%4 кВт‖color:end‖</xe.ecell.tooltip.status>
   <xe.packed.tooltip.detail>Упакованный объект: %1 (%2%3)</xe.packed.tooltip.detail>
   <xe.ui.storagecap>Склад</xe.ui.storagecap>
   <xe.craft.autorefillshort>Автозарядка 0%</xe.craft.autorefillshort>
@@ -643,7 +644,7 @@
   <xe.display.span.fill>Заполн.</xe.display.span.fill>
   <xe.display.screen.settings>Настройки стены экранов и слияния</xe.display.screen.settings>
   <xe.display.group.lbl>Группа слияния</xe.display.group.lbl>
-  <xe.display.screen.summary>Текущий экран: %1 (%2 яч.) · В буфере: %3\n\nСовет: поднесите панель 1x1 к пунктирным слотам вокруг установленной панели для автослияния в экраны 2x1, 2x2 и больше.\nНажмите на клетку или выберите инструмент слева для добавления виджетов.</xe.display.screen.summary>
+  <xe.display.screen.summary>Текущий экран: %1 (%2 яч.)  В буфере: %3\n\nСовет: поднесите панель 1x1 к пунктирным слотам вокруг установленной панели для автослияния в экраны 2x1, 2x2 и больше.\nНажмите на клетку или выберите инструмент слева для добавления виджетов.</xe.display.screen.summary>
   <xe.display.snap.merge>Автослияние -&gt; %1</xe.display.snap.merge>
   <xe.display.snap.rect>Заполните пунктирный угол для прямоугольника</xe.display.snap.rect>
   <xe.display.snap.standalone>Одиночный режим блокирует слияние</xe.display.snap.standalone>
@@ -681,7 +682,7 @@
   <xe.hud.opt.compact>Компактно</xe.hud.opt.compact>
   <xe.hud.opt.autohide>Автоскрытие</xe.hud.opt.autohide>
   <xe.hud.opt.lock>Блок.</xe.hud.opt.lock>
-  <xe.hud.draghint>Тяните карточку (Shift: свободно) · Правый нижний угол — размер</xe.hud.draghint>
+  <xe.hud.draghint>Тяните карточку (Shift: свободно)  Правый нижний угол — размер</xe.hud.draghint>
   <xe.hud.stock.horiz>Вид: Строка</xe.hud.stock.horiz>
   <xe.hud.stock.vert>Вид: Список</xe.hud.stock.vert>
   <xe.hud.stock.empty>Добавьте предметы в редакторе</xe.hud.stock.empty>
@@ -743,15 +744,15 @@
   <xe.net.room.clear.tip>Сбросить фильтр отсека и показать все отсеки</xe.net.room.clear.tip>
   <xe.net.room.title>Фильтр контейнеров по отсеку</xe.net.room.title>
   <xe.net.room.all>Все отсеки</xe.net.room.all>
-  <xe.net.room.hint>Отсек · Голубой=склад · Золотой=выбран</xe.net.room.hint>
-  <xe.net.room.tipnodes>%1 · узлов хранения: %2</xe.net.room.tipnodes>
-  <xe.net.room.tipempty>%1 · Нет привязанных контейнеров</xe.net.room.tipempty>
+  <xe.net.room.hint>Отсек  Голубой=склад  Золотой=выбран</xe.net.room.hint>
+  <xe.net.room.tipnodes>%1  узлов хранения: %2</xe.net.room.tipnodes>
+  <xe.net.room.tipempty>%1  Нет привязанных контейнеров</xe.net.room.tipempty>
   <xe.power.search.tip>Фильтр беспроводных устройств по имени или отсеку...</xe.power.search.tip>
   <xe.power.room.btn.tip>Открыть карту отсеков подлодки для фильтрации беспроводных устройств</xe.power.room.btn.tip>
   <xe.power.room.title>Фильтр беспроводных устройств по отсеку</xe.power.room.title>
-  <xe.power.room.hint>Отсек · Голубой=приборы · Золотой=выбран</xe.power.room.hint>
-  <xe.power.room.tipnodes>%1 · беспровод. устройств: %2</xe.power.room.tipnodes>
-  <xe.power.room.tipempty>%1 · Нет подключённых устройств</xe.power.room.tipempty>
+  <xe.power.room.hint>Отсек  Голубой=приборы  Золотой=выбран</xe.power.room.hint>
+  <xe.power.room.tipnodes>%1  беспровод. устройств: %2</xe.power.room.tipnodes>
+  <xe.power.room.tipempty>%1  Нет подключённых устройств</xe.power.room.tipempty>
   <xe.vanilladisplay.preview>Предпросмотр</xe.vanilladisplay.preview>
   <xe.vanilladisplay.preview.none>Выберите предмет для предпросмотра текста</xe.vanilladisplay.preview.none>
   <xe.display.faults.min>МИН</xe.display.faults.min>
@@ -767,8 +768,8 @@
   <xe.machine.autodeconstructor>Авторазборщик</xe.machine.autodeconstructor>
   <xe.power.coreparams>Парам. ядра</xe.power.coreparams>
   <xe.power.coreparams.tip>Настройка резерва матрицы, лимита скорости зарядки и задержки перезапуска тяжёлых узлов</xe.power.coreparams.tip>
-  <xe.power.coreparams.summary>Рез %1% · Лим %2% · Зад %3с</xe.power.coreparams.summary>
-  <xe.power.coreparams.summary.paused>Рез %1% · Зар. выкл · Зад %2с</xe.power.coreparams.summary.paused>
+  <xe.power.coreparams.summary>Рез %1%  Лим %2%  Зад %3с</xe.power.coreparams.summary>
+  <xe.power.coreparams.summary.paused>Рез %1%  Зар. выкл  Зад %2с</xe.power.coreparams.summary.paused>
   <xe.power.coresettings.btn>Настройки</xe.power.coresettings.btn>
   <xe.power.coresettings.title>Параметры энергии ядра и перезапуска</xe.power.coresettings.title>
   <xe.power.profile.tip>Переключить профиль беспроводного питания (Обычный / Тихий / Боевой / Аварийный)</xe.power.profile.tip>

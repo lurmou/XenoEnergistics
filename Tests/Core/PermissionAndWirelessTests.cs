@@ -154,5 +154,20 @@ namespace XenoEnergistics.Tests.Core
             Assert.False(status.CanSync);
             Assert.Equal(0, status.PartnerCount);
         }
+
+        [Fact]
+        public void ItemAndMachinePolicies_HandleNullItemsSafely()
+        {
+            Assert.False(XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(null));
+            Assert.True(Barotrauma.Items.Components.XeLinkerComponent.IsHiddenOrNonInteractable(null));
+            Assert.False(Barotrauma.Items.Components.XeLinkerComponent.IsVanillaFabricator(null));
+            Assert.False(Barotrauma.Items.Components.XeLinkerComponent.IsVanillaDeconstructor(null));
+            Assert.False(Barotrauma.Items.Components.XeLinkerComponent.IsDisplayTarget(null));
+            Assert.False(Barotrauma.Items.Components.XeLinkerComponent.IsPowerContainer(null));
+            Assert.False(Barotrauma.Items.Components.XeLinkerComponent.MatchesPrefabOrVariant(null, "op_researchterminal".ToIdentifier()));
+            var ids = new System.Collections.Generic.HashSet<Identifier>();
+            Barotrauma.Items.Components.XeLinkerComponent.CollectPrefabAndVariantIds(null, ids);
+            Assert.Empty(ids);
+        }
     }
 }

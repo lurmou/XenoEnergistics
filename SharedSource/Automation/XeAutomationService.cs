@@ -194,6 +194,25 @@ namespace XenoEnergistics.Automation
             }
         }
 
+        private static bool HasCompatibleDeconstructEntry(XeGridSnapshot grid, ItemPrefab prefab)
+        {
+            foreach (var entry in prefab.DeconstructItems)
+            {
+                if (entry.RequiredOtherItem is { Length: > 0 }) { continue; }
+                if (entry.RequiredDeconstructor.Length == 0) { return true; }
+                for (int i = 0; i < grid.OnlineDeconstructorIds.Count; i++)
+                {
+                    if (Entity.FindEntityByID(grid.OnlineDeconstructorIds[i]) is Item deconItem &&
+                        XeLinkerComponent.IsVanillaDeconstructor(deconItem) &&
+                        XeLinkerComponent.MatchesDeconstructRequirement(deconItem, entry))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         public IReadOnlySet<Identifier> GetGridSupportedFabricatorIds(ushort gridId)
         {
             var result = new HashSet<Identifier>();
@@ -220,7 +239,7 @@ namespace XenoEnergistics.Automation
                 var item = Entity.FindEntityByID(grid.OnlineFabricatorIds[i]) as Item;
                 var fab = item != null && !item.Removed ? item.GetComponent<Fabricator>() : null;
                 if (fab == null || !fab.HasPower) { continue; }
-                XeLinkerComponent.CollectPrefabAndVariantIds(item!.Prefab, result);
+                XeLinkerComponent.CollectFabricatorMatchKeys(item, result);
             }
 
             return result;
@@ -424,7 +443,8 @@ namespace XenoEnergistics.Automation
             if (!ItemPrefab.Prefabs.TryGet(key.Identifier, out var prefab) ||
                 prefab == null ||
                 !prefab.AllowDeconstruct ||
-                prefab.DeconstructItems.IsEmpty)
+                prefab.DeconstructItems.IsEmpty ||
+                !HasCompatibleDeconstructEntry(grid, prefab))
             {
                 return XeCommandResult.Fail(XeResultCode.NotDeconstructable, "xe.result.notdeconstructable");
             }
@@ -781,6 +801,8 @@ namespace XenoEnergistics.Automation
                 if (item == null || fab == null) { continue; }
 
                 bool hasWorker = workerByMachine.TryGetValue(id, out var mw);
+                var supportedFabIds = new HashSet<Identifier>();
+                XeLinkerComponent.CollectFabricatorMatchKeys(item, supportedFabIds);
                 machines.Add(new XeNetMachineSummary
                 {
                     EntityId = id,
@@ -791,7 +813,7 @@ namespace XenoEnergistics.Automation
                     ActiveJobId = hasWorker ? mw.Job.JobId : 0,
                     Progress = hasWorker ? Math.Clamp(mw.Worker.Progress, 0f, 1f) : VanillaFabricatorAdapter.GetProgress(fab),
                     ActiveTargetId = hasWorker ? mw.Job.TargetIdentifier : VanillaFabricatorAdapter.GetActiveTargetIdentifier(fab),
-                    SupportedFabricators = item.Prefab.Identifier.Value
+                    SupportedFabricators = string.Join(",", supportedFabIds)
                 });
             }
 

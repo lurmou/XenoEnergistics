@@ -1234,7 +1234,10 @@ namespace Barotrauma.Items.Components
             {
                 foreach (var it in inv.GetItemsAt(i))
                 {
-                    if (it != null && !it.Removed && (it.HasTag(MobileBatteryTag) || it.Prefab.Identifier == "batterycell" || it.Prefab.Identifier == "fulguriumbatterycell"))
+                    if (it != null && !it.Removed && !it.IsInRemoveQueue &&
+                        (it.HasTag(MobileBatteryTag) ||
+                         XeLinkerComponent.MatchesPrefabOrVariant(it.Prefab, "batterycell".ToIdentifier()) ||
+                         XeLinkerComponent.MatchesPrefabOrVariant(it.Prefab, "fulguriumbatterycell".ToIdentifier())))
                     {
                         return it;
                     }

@@ -50,6 +50,7 @@
   <xe.linker.selectbus>XE 호스트 터미널을 클릭해 선택한 뒤, 캐비닛이나 장치를 클릭해 연결/해제하세요.</xe.linker.selectbus>
 
   <xe.msg.extracted>아이템 %1개를 꺼냈습니다</xe.msg.extracted>
+  <xe.msg.extractedbackpack>아이템 %1개를 꺼냈습니다 (배낭에 자동 수납)</xe.msg.extractedbackpack>
   <xe.msg.deposited>아이템 %1개를 보관했습니다</xe.msg.deposited>
   <xe.msg.busupdated>캐비닛 규칙이 업데이트되었습니다</xe.msg.busupdated>
   <xe.msg.autozoned>캐비닛 필터 태그가 자동 생성되었습니다</xe.msg.autozoned>
@@ -203,7 +204,7 @@
   <xe.msg.bridgeupdated>무선 브리지 채널이 업데이트되었습니다</xe.msg.bridgeupdated>
   <xe.ui.crafthint>왼쪽에서 레시피나 아이템을 선택해 예약하고, 오른쪽 아래에서 기계별 진행 상황을 확인/취소하세요</xe.ui.crafthint>
   <xe.ui.networkhint>왼쪽에서 드라이브, 연결된 캐비닛 또는 무선 모듈을 선택해 설정하거나 위치를 확인하세요</xe.ui.networkhint>
-  <xe.ui.powercorehint>에너지 매트릭스 및 무선 배전 팁:\n· 호스트 power 포트에서 주 정션 박스로 전선 1가닥만 연결하면 전력 공급, 셀 충전, 무선 배전, 정전 역송전이 자동 처리됩니다 (터미널은 정션 박스가 아닙니다)\n· 모든 충/방전 정책(XE 전용 / 피크 컷 / 완전 백업, 충전 일시정지, 충전 상한)은 전력 및 코어 패널에서 바로 제어합니다\n· 함내 장치를 등록하려면 무선 전력 카드를 장착하고 power 포트를 주 전력망에 연결하세요</xe.ui.powercorehint>
+  <xe.ui.powercorehint>에너지 매트릭스 및 무선 배전 팁:\n  호스트 power 포트에서 주 정션 박스로 전선 1가닥만 연결하면 전력 공급, 셀 충전, 무선 배전, 정전 역송전이 자동 처리됩니다 (터미널은 정션 박스가 아닙니다)\n  모든 충/방전 정책(XE 전용 / 피크 컷 / 완전 백업, 충전 일시정지, 충전 상한)은 전력 및 코어 패널에서 바로 제어합니다\n  함내 장치를 등록하려면 무선 전력 카드를 장착하고 power 포트를 주 전력망에 연결하세요</xe.ui.powercorehint>
 
   <xe.craft.mode.autorules>자동 규칙</xe.craft.mode.autorules>
   <xe.craft.autorefillglobal.tip>개별 규칙 불필요: 제작기 충전 레시피가 있는 0% 탱크, 연료봉, 탄약 상자(모드 포함)를 자동 재충전합니다. 산소 탱크와 배터리는 전원이 켜진 충전기에서 자동 순환됩니다.</xe.craft.autorefillglobal.tip>
@@ -284,7 +285,7 @@
   <xe.craft.autorulenote>자동 규칙: 목표 재고를 유지하거나 잉여 아이템을 분해합니다</xe.craft.autorulenote>
 
   <entityname.xe_armory_cell>XE 무기고 저장 셀</entityname.xe_armory_cell>
-  <entitydescription.xe_armory_cell>잠수복, 스쿠터, 장전된 무기, 유전자, ID 카드, 상자 전용 셀 (‖color:gui.yellow‖256종 · 용량 256‖color:end‖, 본체·내부 아이템 각 1 소모, 약 128개 장비). 대량 재료는 일반 셀에 보관하세요.</entitydescription.xe_armory_cell>
+  <entitydescription.xe_armory_cell>잠수복, 스쿠터, 장전된 무기, 유전자, ID 카드, 상자 전용 셀 (‖color:gui.yellow‖256종  용량 256‖color:end‖, 본체·내부 아이템 각 1 소모, 약 128개 장비). 대량 재료는 일반 셀에 보관하세요.</entitydescription.xe_armory_cell>
   <xe.ui.dropstorewhole>왼쪽 드롭: 통째로 보관 (내용물 유지)</xe.ui.dropstorewhole>
   <xe.ui.dropunpack>오른쪽 드롭: 내용물 꺼내어 보관</xe.ui.dropunpack>
   <xe.msg.unpacked>컨테이너에서 아이템 %1개를 꺼내 네트워크에 보관했습니다</xe.msg.unpacked>
@@ -311,7 +312,7 @@
   <xe.display.msg.pasted>디스플레이 설정을 붙여넣었습니다</xe.display.msg.pasted>
   <xe.display.msg.interacthint>클립보드가 비어 있습니다. E 키로 편집기를 열거나 기존 패널을 우클릭해 복사하세요</xe.display.msg.interacthint>
   <xe.display.msg.clearedinvalid>유효하지 않은 위젯 %1개를 제거했습니다</xe.display.msg.clearedinvalid>
-  <xe.display.hint.paste>좌클릭: 화면 레이아웃 붙여넣기 · 우클릭: 복사</xe.display.hint.paste>
+  <xe.display.hint.paste>좌클릭: 화면 레이아웃 붙여넣기  우클릭: 복사</xe.display.hint.paste>
   <xe.display.hint.copy>우클릭: 화면 레이아웃 복사 (E: 편집기 열기)</xe.display.hint.copy>
 
   <xe.display.undo>실행 취소</xe.display.undo>
@@ -382,16 +383,16 @@
   <xe.vanilladisplay.fmt.count>숫자만</xe.vanilladisplay.fmt.count>
   <xe.vanilladisplay.fmt.namecount>이름: 수량</xe.vanilladisplay.fmt.namecount>
   <xe.vanilladisplay.fmt.alert>간단 경고</xe.vanilladisplay.fmt.alert>
-  <xe.vanilladisplay.hint.paste>좌클릭: 설정 붙여넣기 · 우클릭: 복사</xe.vanilladisplay.hint.paste>
-  <xe.vanilladisplay.hint.bind>좌클릭: XE 무선 설정 · 우클릭: 복사</xe.vanilladisplay.hint.bind>
+  <xe.vanilladisplay.hint.paste>좌클릭: 설정 붙여넣기  우클릭: 복사</xe.vanilladisplay.hint.paste>
+  <xe.vanilladisplay.hint.bind>좌클릭: XE 무선 설정  우클릭: 복사</xe.vanilladisplay.hint.bind>
   <xe.vanilladisplay.msg.bound>바닐라 디스플레이를 XE에 무선 연결했습니다</xe.vanilladisplay.msg.bound>
   <xe.vanilladisplay.msg.unbound>바닐라 디스플레이의 XE 연결을 해제했습니다</xe.vanilladisplay.msg.unbound>
   <xe.vanilladisplay.msg.notbound>이 디스플레이는 XE에 연결되어 있지 않습니다</xe.vanilladisplay.msg.notbound>
 
   <entityname.xe_energy_cell_1>XE 150kJ 외계 에너지 셀</entityname.xe_energy_cell_1>
-  <entitydescription.xe_energy_cell_1>고밀도 외계 에너지 디스크 (‖color:gui.yellow‖150 kJ‖color:end‖ 용량 · ‖color:gui.yellow‖1.5 kW‖color:end‖ 최대 입출력). ME 드라이브에 장착해 잉여 전력을 저장하고 부족 시 보조합니다.</entitydescription.xe_energy_cell_1>
+  <entitydescription.xe_energy_cell_1>고밀도 외계 에너지 디스크 (‖color:gui.yellow‖150 kJ‖color:end‖ 용량  ‖color:gui.yellow‖1.5 kW‖color:end‖ 최대 입출력). ME 드라이브에 장착해 잉여 전력을 저장하고 부족 시 보조합니다.</entitydescription.xe_energy_cell_1>
   <entityname.xe_energy_cell_2>XE 600kJ 외계 에너지 매트릭스</entityname.xe_energy_cell_2>
-  <entitydescription.xe_energy_cell_2>대용량 외계 에너지 매트릭스 디스크 (‖color:gui.yellow‖600 kJ‖color:end‖ 용량 · ‖color:gui.yellow‖4.5 kW‖color:end‖ 최대 입출력). 원자로 부하 급증을 완화하고 정전 시 비상 재가동을 지원합니다.</entitydescription.xe_energy_cell_2>
+  <entitydescription.xe_energy_cell_2>대용량 외계 에너지 매트릭스 디스크 (‖color:gui.yellow‖600 kJ‖color:end‖ 용량  ‖color:gui.yellow‖4.5 kW‖color:end‖ 최대 입출력). 원자로 부하 급증을 완화하고 정전 시 비상 재가동을 지원합니다.</entitydescription.xe_energy_cell_2>
 
   <xe.status.emergencycoldstart>비상 콜드 스타트</xe.status.emergencycoldstart>
   <xe.status.emergencycoldstart.tip>정전 비상 접근: 산소, 용접기, 연료, 의료 등 생존 물자만 단방향으로 꺼낼 수 있습니다</xe.status.emergencycoldstart.tip>
@@ -414,7 +415,7 @@
   <xe.wpower.tier.standard>표준</xe.wpower.tier.standard>
   <xe.wpower.tier.low>낮음</xe.wpower.tier.low>
   <xe.wpower.hint.enrolled>무선 전력 등록됨 [%1] (좌: 해제 | 우: 등급 변경)</xe.wpower.hint.enrolled>
-  <xe.wpower.hint.enroll>좌클릭: 무선 전력 등록 · Shift+좌클릭: 구역 전체 등록</xe.wpower.hint.enroll>
+  <xe.wpower.hint.enroll>좌클릭: 무선 전력 등록  Shift+좌클릭: 구역 전체 등록</xe.wpower.hint.enroll>
   <xe.wpower.hint.notconsumer>무선 전력 대상 장치가 아닙니다</xe.wpower.hint.notconsumer>
   <xe.wpower.msg.enrolled>장치를 XE 무선 전력에 등록했습니다</xe.wpower.msg.enrolled>
   <xe.wpower.msg.unenrolled>장치를 XE 무선 전력에서 해제했습니다</xe.wpower.msg.unenrolled>
@@ -423,7 +424,7 @@
   <xe.wpower.msg.subenrolled>잠수함 장치 %1대를 XE 무선 전력에 등록했습니다</xe.wpower.msg.subenrolled>
   <xe.wpower.msg.cleared>장치 %1대의 XE 무선 전력 등록을 해제했습니다</xe.wpower.msg.cleared>
   <xe.wpower.shedding>부하 차단</xe.wpower.shedding>
-  <xe.wpower.summary>무선 전력: %1대 · %2 kW · %3</xe.wpower.summary>
+  <xe.wpower.summary>무선 전력: %1대  %2 kW  %3</xe.wpower.summary>
   <xe.wpower.enrollsub>함내 전체 등록</xe.wpower.enrollsub>
   <xe.wpower.unenrollall>전체 해제</xe.wpower.unenrollall>
 
@@ -444,7 +445,7 @@
   <xe.wpower.profile.combat>전투</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>비상</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>무선 배전 프로필이 변경되었습니다</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1 · 30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>예비량</xe.powerhub.reserve>
   <xe.powerhub.chargecap>충전 상한</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>중지</xe.powerhub.chargeoff>
@@ -459,8 +460,8 @@
   <xe.header.energy>전력:%1% %2kW</xe.header.energy>
   <xe.header.energyempty>전력: 셀 없음</xe.header.energyempty>
   <xe.power.matrix>XE 에너지 매트릭스</xe.power.matrix>
-  <xe.power.matrix.discharging>방전 %1 kW · 약 %2 후 소진</xe.power.matrix.discharging>
-  <xe.power.matrix.charging>충전 %1 kW · 약 %2 후 완충</xe.power.matrix.charging>
+  <xe.power.matrix.discharging>방전 %1 kW  약 %2 후 소진</xe.power.matrix.discharging>
+  <xe.power.matrix.charging>충전 %1 kW  약 %2 후 완충</xe.power.matrix.charging>
   <xe.power.matrix.full>완충됨</xe.power.matrix.full>
   <xe.power.matrix.balanced>균형</xe.power.matrix.balanced>
   <xe.power.dur.ms>%1분 %2초</xe.power.dur.ms>
@@ -471,9 +472,9 @@
   <xe.power.health.offline>전력 오프라인</xe.power.health.offline>
   <xe.power.health.silent>정숙 운항</xe.power.health.silent>
   <xe.power.health.criticalonly>핵심 장치만</xe.power.health.criticalonly>
-  <xe.power.health.tip>우선순위별 실시간 전력 공급률:\n핵심: %1% · 표준: %2% · 낮음: %3%</xe.power.health.tip>
+  <xe.power.health.tip>우선순위별 실시간 전력 공급률:\n‖color:#f2c44d‖핵심: %1%‖color:end‖   ‖color:#c8d6dc‖표준: %2%‖color:end‖   ‖color:#8da2ad‖낮음: %3%‖color:end‖</xe.power.health.tip>
   <xe.power.trend.title>90초 전력 및 에너지 추이</xe.power.trend.title>
-  <xe.power.trend.legend>좌축(초록): 매트릭스 잔량%  |  우축(금): 총 발전량 kW  |  우축(청록): 무선 부하 kW  |  빨강: 부하 차단</xe.power.trend.legend>
+  <xe.power.trend.legend>‖color:#4ce69e‖좌축(초록): 매트릭스 잔량%‖color:end‖   ‖color:#f2c44d‖우축(금): 총 발전량 kW‖color:end‖   ‖color:#4cd4f0‖우축(청록): 무선 부하 kW‖color:end‖   ‖color:#ff6e6e‖빨강: 부하 차단‖color:end‖</xe.power.trend.legend>
   <xe.power.trend.empty>전력 데이터 수집 중...</xe.power.trend.empty>
   <xe.power.nocontroller>이 잠수함에 온라인 XE 호스트 터미널이 없습니다</xe.power.nocontroller>
   <xe.power.ups.active>UPS 작동 중 (%1%)</xe.power.ups.active>
@@ -511,7 +512,7 @@
   <xe.cat.weapon>무기</xe.cat.weapon>
   <xe.cat.tool>도구</xe.cat.tool>
   <xe.cat.electrical>전기</xe.cat.electrical>
-  <xe.minimap.title>함내 공간 레이더 (클릭하여 강조 · 위치 확인 길게 눌러 카메라 이동)</xe.minimap.title>
+  <xe.minimap.title>함내 공간 레이더 (클릭하여 강조  위치 확인 길게 눌러 카메라 이동)</xe.minimap.title>
   <xe.minimap.empty>잠수함 구역 구조가 감지되지 않음</xe.minimap.empty>
   <xe.locate.holdpan>관찰 중: %1 (좌클릭을 놓으면 복귀)</xe.locate.holdpan>
 
@@ -548,15 +549,15 @@
   <xe.display.mode.del>삭제</xe.display.mode.del>
   <xe.display.mode.warn>경고</xe.display.mode.warn>
   <xe.display.canvas.blocked>공간이 부족하거나 다른 위젯과 겹쳐 배치/크기 조절할 수 없습니다</xe.display.canvas.blocked>
-  <xe.display.canvas.hint>드래그로 이동/교체 · 우하단 모서리 드래그로 크기 조절 · 아래로 드롭해 보관</xe.display.canvas.hint>
+  <xe.display.canvas.hint>드래그로 이동/교체  우하단 모서리 드래그로 크기 조절  아래로 드롭해 보관</xe.display.canvas.hint>
 
   <xe.ui.freezelayout.label>배치 잠금</xe.ui.freezelayout.label>
-  <xe.ui.help.storage>터미널 단축키:\n좌클릭: 1개 꺼내기 (재고 0이면 제작 열기)\nShift+좌클릭: 묶음 꺼내기 (누락 모드 품목은 삭제)\nAlt+좌클릭: 제작으로 이동 · F: 컨테이너 위치 확인\n호버 + P: 고정 · L: AI 잠금 · K: 화이트리스트 · Del: 누락 품목 삭제\nShift+휠: 1개씩 꺼내기 · 드래그 드롭: 보관</xe.ui.help.storage>
+  <xe.ui.help.storage>터미널 단축키:\n좌클릭: 1개 꺼내기 (재고 0이면 제작 열기)\nShift+좌클릭: 묶음 꺼내기 (누락 모드 품목은 삭제)\nAlt+좌클릭: 제작으로 이동  F: 컨테이너 위치 확인\n호버 + P: 고정  L: AI 잠금  K: 화이트리스트  Del: 누락 품목 삭제\nShift+휠: 1개씩 꺼내기  드래그 드롭: 보관</xe.ui.help.storage>
   <xe.bus.autocraftmissing.label>부족분 자동 제작</xe.bus.autocraftmissing.label>
   <xe.power.legend.charge>충전량</xe.power.legend.charge>
   <xe.power.legend.gen>총 발전</xe.power.legend.gen>
   <xe.power.legend.load>무선</xe.power.legend.load>
-  <xe.power.breakdown.tip>함내 전력 내역 (%1 kW):\n· 함내 무선 부하: %2 kW\n· XE 시스템 자체 소비: %3 kW (호스트/드라이브/기계/패널)\n· 매트릭스 충전: %4 kW\n· 기타 유선 전력망: %5 kW (미등록 조명/문/릴레이 등)</xe.power.breakdown.tip>
+  <xe.power.breakdown.tip>‖color:#f2c44d‖함내 전력 내역 (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖함내 무선 부하: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖XE 시스템 자체 소비: %3 kW‖color:end‖ (호스트/드라이브/기계/패널)\n  ‖color:#4ce69e‖매트릭스 충전: %4 kW‖color:end‖\n  ‖color:#8da2ad‖기타 유선 전력망: %5 kW‖color:end‖ (미등록 조명/문/릴레이 등)</xe.power.breakdown.tip>
   <xe.header.energyflow>순출력 %1kW</xe.header.energyflow>
   <xe.header.energyidle>전력</xe.header.energyidle>
   <xe.header.energycharge>충전 %1kW</xe.header.energycharge>
@@ -596,23 +597,23 @@
   <xe.craft.autorule.countsummary>활성 사용자 규칙: %1</xe.craft.autorule.countsummary>
   <xe.craft.autorule.addhint>팁: 제작 또는 분해 탭에서 아이템을 선택하고 +자동 보충 / +자동 분해를 클릭하세요</xe.craft.autorule.addhint>
   <xe.craft.allmachines>모든 기계 (%1)</xe.craft.allmachines>
-  <xe.craft.queueheader.filtered>진행 · %1 (%2)</xe.craft.queueheader.filtered>
+  <xe.craft.queueheader.filtered>진행  %1 (%2)</xe.craft.queueheader.filtered>
   <xe.craft.nomachinejobs>이 기계에 진행 중인 작업이 없습니다</xe.craft.nomachinejobs>
   <xe.craft.monitor.btn>대기열 (%1)</xe.craft.monitor.btn>
-  <xe.craft.monitor.title>생산 모니터 · 기계 %1대 · 작업 %2건</xe.craft.monitor.title>
+  <xe.craft.monitor.title>생산 모니터  기계 %1대  작업 %2건</xe.craft.monitor.title>
   <xe.craft.monitor.back>제작으로 돌아가기</xe.craft.monitor.back>
-  <xe.craft.monitor.strip.idle>온라인 기계 %1대 · 대기</xe.craft.monitor.strip.idle>
+  <xe.craft.monitor.strip.idle>온라인 기계 %1대  대기</xe.craft.monitor.strip.idle>
   <xe.craft.monitor.strip.nomachines>온라인 생산 기계 없음</xe.craft.monitor.strip.nomachines>
   <xe.craft.monitor.strip.tipheader>온라인 기계: %1 (가동 %2 / 대기 %3)</xe.craft.monitor.strip.tipheader>
   <xe.craft.monitor.strip.tiphint>클릭하여 전체 생산 모니터 열기</xe.craft.monitor.strip.tiphint>
   <xe.craft.monitor.strip.tipmore>... 외 작업 %1건</xe.craft.monitor.strip.tipmore>
   <xe.cell.tooltip.empty>비어 있음</xe.cell.tooltip.empty>
-  <xe.cell.tooltip.capacity>저장됨: 0/%1종 · 0/%2 B</xe.cell.tooltip.capacity>
-  <xe.cell.tooltip.badge>%1종 · %2/%3B</xe.cell.tooltip.badge>
-  <xe.cell.tooltip.summary>저장됨: %1/%2종 · %3/%4 B (%5%) · 총 %6개</xe.cell.tooltip.summary>
+  <xe.cell.tooltip.capacity>저장됨: 0/%1종  0/%2 B</xe.cell.tooltip.capacity>
+  <xe.cell.tooltip.badge>%1종  %2/%3B</xe.cell.tooltip.badge>
+  <xe.cell.tooltip.summary>저장됨: %1/%2종  %3/%4 B (%5%)  총 %6개</xe.cell.tooltip.summary>
   <xe.cell.tooltip.more>  ... +%1종 더 있음 (‖color:gui.blue‖[Shift]‖color:end‖ 길게 눌러 펼치기)</xe.cell.tooltip.more>
   <xe.cell.tooltip.moreexpanded>  ... +%1종 더 있음</xe.cell.tooltip.moreexpanded>
-  <xe.ecell.tooltip.status>충전량: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖ · 입출력 ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
+  <xe.ecell.tooltip.status>충전량: ‖color:%5‖%1 / %2 kJ (%3)‖color:end‖  입출력 ‖color:%6‖%4 kW‖color:end‖</xe.ecell.tooltip.status>
   <xe.packed.tooltip.detail>포장된 함내 설비: %1 (%2%3)</xe.packed.tooltip.detail>
   <xe.ui.storagecap>저장소</xe.ui.storagecap>
   <xe.craft.autorefillshort>0% 자동 충전</xe.craft.autorefillshort>
@@ -643,7 +644,7 @@
   <xe.display.span.fill>채우기</xe.display.span.fill>
   <xe.display.screen.settings>벽면 화면 및 병합 설정</xe.display.screen.settings>
   <xe.display.group.lbl>병합 그룹</xe.display.group.lbl>
-  <xe.display.screen.summary>현재 벽면 화면: %1 (%2칸) · 임시 보관: %3\n\n팁: 1x1 디스플레이 패널을 들고 설치된 패널 주변의 점선 슬롯에 가까이 대면 자동 스냅 병합되어 2x1, 2x2 이상의 대형 화면이 됩니다.\n왼쪽 빈 칸을 클릭하거나 도구를 선택해 위젯을 추가하세요.</xe.display.screen.summary>
+  <xe.display.screen.summary>현재 벽면 화면: %1 (%2칸)  임시 보관: %3\n\n팁: 1x1 디스플레이 패널을 들고 설치된 패널 주변의 점선 슬롯에 가까이 대면 자동 스냅 병합되어 2x1, 2x2 이상의 대형 화면이 됩니다.\n왼쪽 빈 칸을 클릭하거나 도구를 선택해 위젯을 추가하세요.</xe.display.screen.summary>
   <xe.display.snap.merge>자동 병합 -&gt; %1</xe.display.snap.merge>
   <xe.display.snap.rect>점선 모서리를 채워 사각형 완성</xe.display.snap.rect>
   <xe.display.snap.standalone>단독 모드로 병합 불가</xe.display.snap.standalone>
@@ -681,7 +682,7 @@
   <xe.hud.opt.compact>간략</xe.hud.opt.compact>
   <xe.hud.opt.autohide>자동숨김</xe.hud.opt.autohide>
   <xe.hud.opt.lock>잠금</xe.hud.opt.lock>
-  <xe.hud.draghint>카드를 드래그해 이동 (Shift: 자유 이동) · 우하단 모서리 드래그로 크기 조절</xe.hud.draghint>
+  <xe.hud.draghint>카드를 드래그해 이동 (Shift: 자유 이동)  우하단 모서리 드래그로 크기 조절</xe.hud.draghint>
   <xe.hud.stock.horiz>배치: 가로</xe.hud.stock.horiz>
   <xe.hud.stock.vert>배치: 목록</xe.hud.stock.vert>
   <xe.hud.stock.empty>편집기에서 감시 아이템 추가</xe.hud.stock.empty>
@@ -743,15 +744,15 @@
   <xe.net.room.clear.tip>구역 필터를 해제하고 전체 구역 표시</xe.net.room.clear.tip>
   <xe.net.room.title>구역별 컨테이너 필터</xe.net.room.title>
   <xe.net.room.all>모든 구역</xe.net.room.all>
-  <xe.net.room.hint>방 클릭 · 청록=저장소 · 금색=선택됨</xe.net.room.hint>
-  <xe.net.room.tipnodes>%1 · 저장 노드 %2개</xe.net.room.tipnodes>
-  <xe.net.room.tipempty>%1 · 연결된 컨테이너 없음</xe.net.room.tipempty>
+  <xe.net.room.hint>방 클릭  청록=저장소  금색=선택됨</xe.net.room.hint>
+  <xe.net.room.tipnodes>%1  저장 노드 %2개</xe.net.room.tipnodes>
+  <xe.net.room.tipempty>%1  연결된 컨테이너 없음</xe.net.room.tipempty>
   <xe.power.search.tip>장치명 또는 구역명으로 무선 장치 필터...</xe.power.search.tip>
   <xe.power.room.btn.tip>잠수함 구역 지도를 열어 원하는 구역의 무선 장치만 필터링합니다</xe.power.room.btn.tip>
   <xe.power.room.title>구역별 무선 장치 필터</xe.power.room.title>
-  <xe.power.room.hint>방 클릭 · 청록=장치 · 금색=선택됨</xe.power.room.hint>
-  <xe.power.room.tipnodes>%1 · 무선 장치 %2대</xe.power.room.tipnodes>
-  <xe.power.room.tipempty>%1 · 등록된 무선 장치 없음</xe.power.room.tipempty>
+  <xe.power.room.hint>방 클릭  청록=장치  금색=선택됨</xe.power.room.hint>
+  <xe.power.room.tipnodes>%1  무선 장치 %2대</xe.power.room.tipnodes>
+  <xe.power.room.tipempty>%1  등록된 무선 장치 없음</xe.power.room.tipempty>
   <xe.vanilladisplay.preview>실시간 미리보기</xe.vanilladisplay.preview>
   <xe.vanilladisplay.preview.none>아이템을 선택해 화면 표시 미리보기</xe.vanilladisplay.preview.none>
   <xe.display.faults.min>최소</xe.display.faults.min>
@@ -767,8 +768,8 @@
   <xe.machine.autodeconstructor>자동 분해기</xe.machine.autodeconstructor>
   <xe.power.coreparams>코어 설정</xe.power.coreparams>
   <xe.power.coreparams.tip>매트릭스 예비 하한, 충전 속도 상한 및 대형 노드 재시작 지연을 설정합니다</xe.power.coreparams.tip>
-  <xe.power.coreparams.summary>예비 %1% · 상한 %2% · 지연 %3s</xe.power.coreparams.summary>
-  <xe.power.coreparams.summary.paused>예비 %1% · 충전 중지 · 지연 %2s</xe.power.coreparams.summary.paused>
+  <xe.power.coreparams.summary>예비 %1%  상한 %2%  지연 %3s</xe.power.coreparams.summary>
+  <xe.power.coreparams.summary.paused>예비 %1%  충전 중지  지연 %2s</xe.power.coreparams.summary.paused>
   <xe.power.coresettings.btn>설정</xe.power.coresettings.btn>
   <xe.power.coresettings.title>코어 에너지 및 재시작 설정</xe.power.coresettings.title>
   <xe.power.profile.tip>무선 전력 프로필 전환 (일반 / 정숙 / 전투 / 비상)</xe.power.profile.tip>

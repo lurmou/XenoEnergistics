@@ -348,9 +348,11 @@ namespace XenoEnergistics.UI
             var virt = dir.VirtualContainerIds ?? Array.Empty<ushort>();
             var aps = dir.WirelessApIds ?? Array.Empty<ushort>();
             var bridges = dir.WirelessBridges ?? Array.Empty<XeNetWirelessBridgeEntry>();
-            string tailSig = $"V{virt.Length}A{aps.Length}R{bridges.Length}|F{(int)leftFilterMode}|{leftSearchQuery}|{leftRoomFilter}";
+            string tailSig = $"V{virt.Length}A{aps.Length}R{bridges.Length}|F{(int)leftFilterMode}|{leftSearchQuery}|{leftRoomFilter}|";
             structSb.Append(tailSig);
             sb.Append(tailSig);
+            leftSectionCollapsed.AppendSignature(structSb);
+            leftSectionCollapsed.AppendSignature(sb);
 
             CountNodesInActiveRoom(dir, out int roomDriveCount, out int roomBusCount, out int roomOtherCount);
             SyncLeftFilterButtons(roomDriveCount + roomBusCount + roomOtherCount, roomDriveCount, roomBusCount);
@@ -431,15 +433,20 @@ namespace XenoEnergistics.UI
 
                 if (matchedDrives.Count > 0)
                 {
+                    bool drivesCollapsed = leftFilterMode == LeftFilterMode.All &&
+                                           leftSectionCollapsed.IsCollapsed("sec:drives", forceExpanded: hasQuery);
                     if (leftFilterMode == LeftFilterMode.All)
                     {
                         AddLeftSectionHeader(
+                            "sec:drives",
                             TextManager.Get("xe.net.sec.drives").Fallback("ME Drives").Value,
                             matchedDrives.Count,
-                            listWidth);
+                            listWidth,
+                            drivesCollapsed,
+                            hasQuery);
                     }
 
-                    for (int i = 0; i < matchedDrives.Count; i++)
+                    for (int i = 0; !drivesCollapsed && i < matchedDrives.Count; i++)
                     {
                         var d = matchedDrives[i];
                         string devName = GetEntityName(d.DriveId, "XE ME Drive");
@@ -487,13 +494,20 @@ namespace XenoEnergistics.UI
             {
                 if (buses.Length == 0 && !hasQuery)
                 {
+                    bool cabsCollapsed = leftFilterMode == LeftFilterMode.All &&
+                                         leftSectionCollapsed.IsCollapsed("sec:cabinets", forceExpanded: false);
                     if (leftFilterMode == LeftFilterMode.All)
                     {
                         AddLeftSectionHeader(
+                            "sec:cabinets",
                             TextManager.Get("xe.net.sec.cabinets").Fallback("Linked Containers").Value,
                             0,
-                            listWidth);
+                            listWidth,
+                            cabsCollapsed,
+                            forceExpanded: false);
                     }
+                    if (!cabsCollapsed)
+                    {
                     var emptyRow = new GUITextBlock(
                         new RectTransform(new Point(listWidth, 42), sourceListBox.Content.RectTransform, isFixedSize: true),
                         TextManager.Get("xe.ui.nobuses").Fallback("No linked cabinets yet. Click Link All Containers below."),
@@ -506,6 +520,7 @@ namespace XenoEnergistics.UI
                         Padding = new Vector4(6, 2, 6, 2),
                         UserData = null
                     };
+                    }
                 }
                 else
                 {
@@ -521,15 +536,20 @@ namespace XenoEnergistics.UI
 
                     if (matchedBuses.Count > 0)
                     {
+                        bool cabsCollapsed = leftFilterMode == LeftFilterMode.All &&
+                                             leftSectionCollapsed.IsCollapsed("sec:cabinets", forceExpanded: hasQuery);
                         if (leftFilterMode == LeftFilterMode.All)
                         {
                             AddLeftSectionHeader(
+                                "sec:cabinets",
                                 TextManager.Get("xe.net.sec.cabinets").Fallback("Linked Containers").Value,
                                 matchedBuses.Count,
-                                listWidth);
+                                listWidth,
+                                cabsCollapsed,
+                                hasQuery);
                         }
 
-                        for (int i = 0; i < matchedBuses.Count; i++)
+                        for (int i = 0; !cabsCollapsed && i < matchedBuses.Count; i++)
                         {
                             var b = matchedBuses[i];
                             string cabName = GetBusDisplayName(b);
@@ -616,13 +636,17 @@ namespace XenoEnergistics.UI
                 int matchedOther = (showVirt ? 1 : 0) + matchedAps.Count + matchedBridges.Count;
                 if (matchedOther > 0)
                 {
+                    bool otherCollapsed = leftSectionCollapsed.IsCollapsed("sec:other", forceExpanded: hasQuery);
                     AddLeftSectionHeader(
+                        "sec:other",
                         TextManager.Get("xe.net.sec.virtual").Fallback("Other Nodes").Value,
                         matchedOther,
-                        listWidth);
+                        listWidth,
+                        otherCollapsed,
+                        hasQuery);
 
                     EnsureVanillaStyleSprites();
-                    if (showVirt)
+                    if (!otherCollapsed && showVirt)
                     {
                         string vLabel = TextManager.Get("xe.ui.virtualcabs").Fallback("Auto-Mounted").Value;
                         var card = AddLeftRichCard(
@@ -669,7 +693,7 @@ namespace XenoEnergistics.UI
                             roleBadgeColor: Color.White,
                             priorityText: string.Empty,
                             priorityColor: DimHintColor,
-                            tooltip: $"{apName} · {room}",
+                            tooltip: $"{apName}  {room}",
                             sel: new SourceSelection(SourceKind.WirelessAp, apId),
                             isSelected: selectedKind == SourceKind.WirelessAp && selectedEntityId == apId);
                         renderedCards++;
@@ -698,7 +722,7 @@ namespace XenoEnergistics.UI
                             roleBadgeColor: Color.White,
                             priorityText: string.Empty,
                             priorityColor: DimHintColor,
-                            tooltip: $"{brName} · {room} ({ch})",
+                            tooltip: $"{brName}  {room} ({ch})",
                             sel: new SourceSelection(SourceKind.WirelessBridge, br.BridgeId),
                             isSelected: selectedKind == SourceKind.WirelessBridge && selectedEntityId == br.BridgeId);
                         renderedCards++;
@@ -956,48 +980,26 @@ namespace XenoEnergistics.UI
             }
         }
 
-        private void AddLeftSectionHeader(string title, int count, int width)
+        private void AddLeftSectionHeader(string key, string title, int count, int width, bool isCollapsed, bool forceExpanded)
         {
             if (sourceListBox == null) { return; }
-            var hdrBar = new GUIFrame(new RectTransform(new Point(width, 22), sourceListBox.Content.RectTransform, isFixedSize: true), null)
-            {
-                Color = new Color(18, 32, 38, 175),
-                CanBeFocused = false,
-                UserData = null
-            };
-            var row = new GUILayoutGroup(new RectTransform(new Vector2(0.94f, 0.90f), hdrBar.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
-            {
-                Stretch = true,
-                RelativeSpacing = 0.025f,
-                CanBeFocused = false
-            };
-            new GUITextBlock(
-                new RectTransform(new Vector2(0.54f, 1f), row.RectTransform),
+            XeCollapsibleSection.AddHeader(
+                sourceListBox,
+                key,
                 title,
+                count,
                 HeaderAccentColor,
-                GUIStyle.SmallFont,
-                Alignment.CenterLeft)
-            {
-                Padding = Vector4.Zero,
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
-            };
-            new GUIFrame(new RectTransform(new Vector2(0.32f, 0.14f), row.RectTransform, Anchor.CenterLeft), "HorizontalLine")
-            {
-                Color = new Color(135, 205, 220, 165),
-                CanBeFocused = false
-            };
-            new GUITextBlock(
-                new RectTransform(new Vector2(0.10f, 1f), row.RectTransform),
-                count.ToString(CultureInfo.InvariantCulture),
-                DimHintColor,
-                GUIStyle.SmallFont,
-                Alignment.CenterRight)
-            {
-                Padding = Vector4.Zero,
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
-            };
+                width,
+                22,
+                isCollapsed,
+                forceExpanded
+                    ? null
+                    : (Action)(() =>
+                    {
+                        leftSectionCollapsed.Toggle(key);
+                        RebuildLeftList(force: true);
+                    }),
+                new Color(18, 32, 38, 175));
         }
 
         private GUIFrame AddLeftRichCard(
@@ -1237,7 +1239,7 @@ namespace XenoEnergistics.UI
                 SetSelectedHeaderIcon(ResolveEntityPrefab(drive.DriveId, "xe_drive"));
                 if (selectedTitleLabel != null)
                 {
-                    selectedTitleLabel.Text = $"{GetEntityName(drive.DriveId, "XE ME Drive")} · {GetRoomName(drive.DriveId)}";
+                    selectedTitleLabel.Text = $"{GetEntityName(drive.DriveId, "XE ME Drive")}  {GetRoomName(drive.DriveId)}";
                 }
                 SyncDriveUiFromWorking();
             }
@@ -1249,7 +1251,7 @@ namespace XenoEnergistics.UI
                 SetSelectedHeaderIcon(ResolveBusVisualPrefab(bus));
                 if (selectedTitleLabel != null)
                 {
-                    selectedTitleLabel.Text = $"{GetBusDisplayName(bus)} · {GetRoomName(bus.BusId)}";
+                    selectedTitleLabel.Text = $"{GetBusDisplayName(bus)}  {GetRoomName(bus.BusId)}";
                 }
                 SyncBusUiFromWorking();
             }
@@ -1260,7 +1262,7 @@ namespace XenoEnergistics.UI
                 SetSelectedHeaderIcon(ResolveEntityPrefab(bridge.BridgeId, "xe_wireless_bridge"));
                 if (selectedTitleLabel != null)
                 {
-                    selectedTitleLabel.Text = $"{GetEntityName(bridge.BridgeId, "Wireless Bridge")} · {GetRoomName(bridge.BridgeId)}";
+                    selectedTitleLabel.Text = $"{GetEntityName(bridge.BridgeId, "Wireless Bridge")}  {GetRoomName(bridge.BridgeId)}";
                 }
                 if (bridgeChannelLabel != null)
                 {
@@ -1276,7 +1278,7 @@ namespace XenoEnergistics.UI
                 SetSelectedHeaderIcon(ResolveEntityPrefab(selectedEntityId, "xe_wireless_ap"));
                 if (selectedTitleLabel != null)
                 {
-                    selectedTitleLabel.Text = $"{GetEntityName(selectedEntityId, "Wireless AP")} · {GetRoomName(selectedEntityId)}";
+                    selectedTitleLabel.Text = $"{GetEntityName(selectedEntityId, "Wireless AP")}  {GetRoomName(selectedEntityId)}";
                 }
                 if (configSummaryLabel != null)
                 {
@@ -1354,7 +1356,13 @@ namespace XenoEnergistics.UI
         private void ToggleConfigDrawer()
         {
             configDrawerExpanded = !configDrawerExpanded;
+            if (configDrawerExpanded && radarExpanded)
+            {
+                radarExpanded = false;
+            }
             SyncConfigDrawerLayout();
+            SyncRoomFilterButtonVisual();
+            SyncBottomDetailsLayout();
             lastDetailsSignature = string.Empty;
             RebuildDetailsPane(force: true);
         }
@@ -1451,7 +1459,7 @@ namespace XenoEnergistics.UI
 
         private void SyncBottomDetailsLayout(bool force = false)
         {
-            bool showMinimap = radarExpanded || selectedKind == SourceKind.Virtual || selectedKind == SourceKind.WirelessAp;
+            bool showMinimap = !configDrawerExpanded && (radarExpanded || selectedKind == SourceKind.Virtual || selectedKind == SourceKind.WirelessAp);
             bool layoutChanged = force || !lastShowMinimap.HasValue || lastShowMinimap.Value != showMinimap;
             lastShowMinimap = showMinimap;
 

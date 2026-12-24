@@ -94,6 +94,7 @@ namespace XenoEnergistics.UI
         public bool IsLayoutFrozen { get; set; }
 
         public string FeedbackText { get; private set; } = string.Empty;
+        public string FeedbackMessageKey { get; private set; } = string.Empty;
         public bool FeedbackIsError { get; private set; }
         public double FeedbackExpiresAt { get; private set; }
         public int FeedbackVersion { get; private set; }
@@ -112,6 +113,7 @@ namespace XenoEnergistics.UI
                 Header = default;
                 InvalidateTerminalFavoritesCache();
                 FeedbackText = string.Empty;
+                FeedbackMessageKey = string.Empty;
                 FeedbackExpiresAt = 0;
                 ApplyTerminalOpenPreset(terminalId);
                 Version++;
@@ -610,6 +612,7 @@ namespace XenoEnergistics.UI
             }
 
             FeedbackText = text;
+            FeedbackMessageKey = result.MessageKey ?? string.Empty;
             FeedbackIsError = !result.Success;
             FeedbackExpiresAt = Timing.TotalTime + 4.0;
             FeedbackVersion++;
@@ -620,6 +623,7 @@ namespace XenoEnergistics.UI
             if (!string.IsNullOrEmpty(FeedbackText) && Timing.TotalTime >= FeedbackExpiresAt)
             {
                 FeedbackText = string.Empty;
+                FeedbackMessageKey = string.Empty;
                 FeedbackIsError = false;
                 FeedbackVersion++;
             }
@@ -978,6 +982,7 @@ namespace XenoEnergistics.UI
             ViewMode = TerminalViewMode.Grid;
             ActiveTab = TerminalTab.Storage;
             FeedbackText = string.Empty;
+            FeedbackMessageKey = string.Empty;
             FeedbackIsError = false;
             FeedbackExpiresAt = 0;
             Version++;

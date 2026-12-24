@@ -137,31 +137,23 @@ namespace XenoEnergistics.UI
             detailSlotCache.Add((DetailRowKind.DescriptionBlock, tb, null, host));
         }
 
-        private void AddDetailSectionHeader(int width, int height, LocalizedString text, Color color)
+        private void AddDetailSectionHeader(string key, int width, int height, LocalizedString text, Color color, bool isCollapsed)
         {
-            var bar = new GUIFrame(new RectTransform(new Point(width, height), detailListBox!.Content.RectTransform, isFixedSize: true), null)
-            {
-                Color = new Color(16, 28, 34, 145),
-                CanBeFocused = false,
-                UserData = null
-            };
-            var row = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.90f), bar.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
-            {
-                Stretch = true,
-                RelativeSpacing = 0.02f,
-                CanBeFocused = false
-            };
-            var hdrLbl = new GUITextBlock(new RectTransform(new Vector2(0.62f, 1f), row.RectTransform), text, color, GUIStyle.SmallFont, Alignment.CenterLeft)
-            {
-                Padding = Vector4.Zero,
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
-            };
-            new GUIFrame(new RectTransform(new Vector2(0.36f, 0.14f), row.RectTransform, Anchor.CenterLeft), "HorizontalLine")
-            {
-                Color = color * 0.65f,
-                CanBeFocused = false
-            };
+            var (bar, hdrLbl) = XeCollapsibleSection.AddHeader(
+                detailListBox!,
+                key,
+                text,
+                count: null,
+                color,
+                width,
+                height,
+                isCollapsed,
+                () =>
+                {
+                    detailCollapsed.Toggle(key);
+                    RefreshDetail(force: true);
+                },
+                new Color(16, 28, 34, 145));
             detailSlotCache.Add((DetailRowKind.SectionHeader, hdrLbl, null, bar));
         }
 
@@ -314,11 +306,20 @@ namespace XenoEnergistics.UI
 
             if (monitorViewTitleLabel != null)
             {
-                monitorViewTitleLabel.Text = TextManager.GetWithVariables(
+                string raw = TextManager.GetWithVariables(
                     "xe.craft.monitor.title",
                     ("%1", machines.Length.ToString()),
                     ("%2", jobs.Length.ToString()))
-                    .Fallback($"Production Monitor \u00b7 {machines.Length} Machines \u00b7 {jobs.Length} Jobs");
+                    .Fallback($"Production Monitor  {machines.Length} Machines  {jobs.Length} Jobs").Value;
+                string[] parts = raw.Split(new[] { "  " }, StringSplitOptions.RemoveEmptyEntries);
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    string seg = parts[i].Trim();
+                    parts[i] = i == 0
+                        ? $"‖color:#9ce6f2‖{seg}‖color:end‖"
+                        : XeUiPalette.HighlightNumbers(seg, "#8ba3ad", i == parts.Length - 1 && jobs.Length > 0 ? "#6ee898" : "#ebf4f6");
+                }
+                monitorViewTitleLabel.SetRichText(XeUiPalette.JoinMetrics(parts));
             }
 
             machinesHeaderLabel.Text = TextManager.GetWithVariable("xe.craft.machinesheader", "%1", machines.Length.ToString())
@@ -412,7 +413,7 @@ namespace XenoEnergistics.UI
                                 Color = XeUiPalette.BorderSubtle,
                                 UserData = m.EntityId,
                                 Selected = selectedMachineFilterId == m.EntityId,
-                                ToolTip = $"{titleText} · {subText}"
+                                ToolTip = $"{titleText}  {subText}"
                             };
                             var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.95f, 0.80f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
                             {
@@ -509,7 +510,7 @@ namespace XenoEnergistics.UI
             {
                 string mLabel = machineNames.TryGetValue(selectedMachineFilterId, out var mn) ? mn : $"#{selectedMachineFilterId}";
                 queueHeaderLabel.Text = TextManager.GetWithVariables("xe.craft.queueheader.filtered", ("%1", mLabel), ("%2", filteredJobs.Count.ToString()))
-                    .Fallback($"Progress · {mLabel} ({filteredJobs.Count})");
+                    .Fallback($"Progress  {mLabel} ({filteredJobs.Count})");
             }
 
             int jobRowW = Math.Max(180, jobListBox.Content.Rect.Width - 2);
@@ -763,8 +764,17 @@ namespace XenoEnergistics.UI
             }
             else
             {
-                monitorStripSummaryLabel.Text = TextManager.GetWithVariable("xe.craft.monitor.strip.idle", "%1", machines.Length.ToString())
-                    .Fallback($"{machines.Length} Machines Online \u00b7 Idle");
+                string idleRaw = TextManager.GetWithVariable("xe.craft.monitor.strip.idle", "%1", machines.Length.ToString())
+                    .Fallback($"{machines.Length} Machines Online  Idle").Value;
+                string[] idleParts = idleRaw.Split(new[] { "  " }, StringSplitOptions.RemoveEmptyEntries);
+                for (int i = 0; i < idleParts.Length; i++)
+                {
+                    string seg = idleParts[i].Trim();
+                    idleParts[i] = i == idleParts.Length - 1
+                        ? $"‖color:{(anyNoPowerMachine ? "#ffa64d" : "#8ba3ad")}‖{seg}‖color:end‖"
+                        : XeUiPalette.HighlightNumbers(seg, "#9cb4be", "#ebf4f6");
+                }
+                monitorStripSummaryLabel.SetRichText(XeUiPalette.JoinMetrics(idleParts));
                 monitorStripSummaryLabel.TextColor = anyNoPowerMachine ? GUIStyle.Orange : GUIStyle.TextColorNormal;
                 XeUiChromeHelper.ApplyLampStyle(
                     monitorStripLamp,
@@ -950,7 +960,7 @@ namespace XenoEnergistics.UI
                 lampLit = false;
             }
 
-            string subText = string.IsNullOrEmpty(room) ? statusText : $"{room} · {statusText}";
+            string subText = string.IsNullOrEmpty(room) ? statusText : $"{room}  {statusText}";
             return (name, subText, color, lampStyle, lampLit);
         }
 
@@ -959,19 +969,19 @@ namespace XenoEnergistics.UI
             IReadOnlyDictionary<ushort, string> machineNames)
         {
             string autoPrefix = j.IsAutoRule
-                ? TextManager.Get("xe.craft.badge.auto").Fallback("Auto").Value + " · "
+                ? TextManager.Get("xe.craft.badge.auto").Fallback("Auto").Value + "  "
                 : string.Empty;
             string subPrefix = j.IsPrerequisite
-                ? TextManager.Get("xe.craft.badge.prereq").Fallback("Sub").Value + " · "
+                ? TextManager.Get("xe.craft.badge.prereq").Fallback("Sub").Value + "  "
                 : string.Empty;
             string targetName = viewModel.GetLocalizedName(j.TargetIdentifier);
             string stateText = TextManager.Get(j.StatusKey).Fallback(j.State.ToString()).Value;
             string machinePart = j.AssignedMachineId != 0 && machineNames.TryGetValue(j.AssignedMachineId, out var mn)
-                ? $" · {mn}"
+                ? $"  {mn}"
                 : string.Empty;
             string workersPart = j.ActiveWorkerCount > 1 ? $" ×{j.ActiveWorkerCount}" : string.Empty;
             string etaPart = j.EstimatedRemainingSeconds >= 1f && j.State != XeJobState.WaitingStorage
-                ? " · " + TextManager.GetWithVariable("xe.craft.remtime", "%1", $"{MathF.Ceiling(j.EstimatedRemainingSeconds):0}").Fallback($"{MathF.Ceiling(j.EstimatedRemainingSeconds):0}s left").Value
+                ? "  " + TextManager.GetWithVariable("xe.craft.remtime", "%1", $"{MathF.Ceiling(j.EstimatedRemainingSeconds):0}").Fallback($"{MathF.Ceiling(j.EstimatedRemainingSeconds):0}s left").Value
                 : string.Empty;
             float progressRatio = j.TotalCycles > 0
                 ? Math.Clamp((j.CompletedCycles + Math.Clamp(j.Progress, 0f, 1f)) / j.TotalCycles, 0f, 1f)
@@ -1360,12 +1370,13 @@ namespace XenoEnergistics.UI
               .Append(craftableOnly).Append('|')
               .Append(categoryFilter.HasValue ? categoryFilter.Value.ToString() : "ALL").Append('|')
               .Append(favoritesOnlyFilter).Append('|')
-              .Append((int)machineFilter).Append('|')
+              .Append(machineFilterId).Append('|')
               .Append((int)craftSortMode).Append('|')
               .Append((int)deconSortMode).Append('|')
               .Append(searchQuery).Append('|')
               .Append(lastCatalogViewVersion).Append('|')
               .Append(conditionStockVersion).Append('|');
+            catalogCollapsed.AppendSignature(sb);
 
             foreach (var id in supportedMachineIds)
             {

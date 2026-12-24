@@ -668,7 +668,7 @@ namespace XenoEnergistics.UI
                     };
                 }
 
-                string itemLabel = isNested ? $"  · {itemName} ({nestedTag})" : itemName;
+                string itemLabel = isNested ? $"  > {itemName} ({nestedTag})" : itemName;
                 if (isDegraded)
                 {
                     itemLabel = $"{itemLabel} ({degradedTag})";

@@ -85,7 +85,7 @@ namespace Barotrauma.Items.Components
 
         public static bool IsHiddenOrNonInteractable(Item? item)
         {
-            return item == null || item.Removed || item.NonInteractable || item.HiddenInGame;
+            return !XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(item);
         }
 
         public static void CollectPrefabAndVariantIds(ItemPrefab? prefab, System.Collections.Generic.ISet<Identifier> target)
@@ -103,6 +103,35 @@ namespace Barotrauma.Items.Components
                 }
                 cur = parent;
             }
+        }
+
+        public static void CollectFabricatorMatchKeys(Item? item, System.Collections.Generic.ISet<Identifier> target)
+        {
+            if (item == null || item.Removed) { return; }
+            // Mirror vanilla Fabricator.cs:1490 (Identifier == i || item.HasTag(i)) plus VariantOf chain.
+            CollectPrefabAndVariantIds(item.Prefab, target);
+            foreach (var tag in item.GetTags())
+            {
+                if (!tag.IsEmpty)
+                {
+                    target.Add(tag);
+                }
+            }
+        }
+
+        public static bool MatchesDeconstructRequirement(Item? deconItem, DeconstructItem entry)
+        {
+            if (deconItem == null || deconItem.Removed) { return false; }
+            if (entry.RequiredDeconstructor.Length == 0) { return true; }
+            // Mirror vanilla Deconstructor.cs:997 (item.HasTag(req) || item.Prefab.Identifier == req) plus VariantOf chain.
+            foreach (var req in entry.RequiredDeconstructor)
+            {
+                if (deconItem.HasTag(req) || MatchesPrefabOrVariant(deconItem.Prefab, req))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public static bool MatchesPrefabOrVariant(ItemPrefab? prefab, Identifier targetId)
@@ -165,12 +194,13 @@ namespace Barotrauma.Items.Components
 
         public static bool IsDisplayTarget(Item? item)
         {
+            if (IsHiddenOrNonInteractable(item)) { return false; }
             return IsDisplayPanel(item) || XenoEnergistics.Display.XeVanillaDisplayService.IsVanillaDisplay(item);
         }
 
         public static bool IsPowerContainer(Item? item)
         {
-            if (item == null || item.Removed || item.ParentInventory != null) { return false; }
+            if (IsHiddenOrNonInteractable(item) || item!.ParentInventory != null) { return false; }
             return item.GetComponent<PowerContainer>() != null;
         }
 
@@ -189,9 +219,20 @@ namespace Barotrauma.Items.Components
         public static bool IsVanillaDeconstructor(Item? item)
         {
             if (IsHiddenOrNonInteractable(item)) { return false; }
-            if (item!.GetComponent<Deconstructor>() == null) { return false; }
-            // Vanilla op_researchterminal & DLC descendantresearchstation reuse the Deconstructor
-            // component for genetic combining and must never be dispatched as regular deconstructors.
+            var decon = item!.GetComponent<Deconstructor>();
+            if (decon == null) { return false; }
+            // Mirror vanilla Deconstructor.cs / genetic.xml:14: research stations reuse Deconstructor
+            // with ShowOutput=false / DeconstructItemsSimultaneously=true and must never accept regular jobs.
+            if (decon.DeconstructItemsSimultaneously)
+            {
+                return false;
+            }
+#if CLIENT
+            if (!decon.ShowOutput)
+            {
+                return false;
+            }
+#endif
             if (item.HasTag(GeneticResearchStationTag) ||
                 MatchesPrefabOrVariant(item.Prefab, OpResearchTerminalId) ||
                 MatchesPrefabOrVariant(item.Prefab, ResearchStationId))
