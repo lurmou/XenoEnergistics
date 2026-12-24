@@ -334,7 +334,7 @@ def audit_safe_slot_tryput() -> list[str]:
 def _iter_csharp_methods(src: str) -> list[tuple[str, int, str]]:
     sig_re = re.compile(
         r"^[ \t]*(?:public|private|internal|protected)\s+(?:static\s+|override\s+|virtual\s+|async\s+)*"
-        r"[\w<>\[\]?.,\s()]+\s+([A-Za-z_]\w*)\s*\([^;]*\)\s*\{",
+        r"[\w<>\[\]?.,\s()]+\s+([A-Za-z_]\w*)\s*\([^;{}]*\)\s*\{",
         re.MULTILINE,
     )
     methods: list[tuple[str, int, str]] = []
@@ -391,6 +391,61 @@ def audit_external_storage_coverage() -> list[str]:
     return [f"EXTERNAL_STORAGE_COVERAGE OK (methods_checked={methods_checked}, files={len(targets)})"]
 
 
+def audit_server_handler_guards() -> list[str]:
+    path = MOD_DIR / "ServerSource" / "Net" / "ServerMessenger.cs"
+    if not path.exists():
+        fail(f"Missing {path}")
+    src = path.read_text(encoding="utf-8", errors="replace")
+    reg_re = re.compile(r"RegisterHandler<[^>]+>\s*\([^,]+,\s*(\w+)\s*\)")
+    handlers = sorted(set(reg_re.findall(src)))
+    if not handlers:
+        fail("No RegisterHandler handlers found in ServerMessenger.cs")
+
+    methods = {name: (line_no, body) for name, line_no, body in _iter_csharp_methods(src)}
+    raw_exec_re = re.compile(r"\bExecute\w*\s*\([^;]*\bclient\.Character\b")
+    guard_tokens = (
+        "TryValidateActor(",
+        "TryValidateDisplayClusterActor(",
+        "TryRequireEligibleCharacter(",
+        "// no-actor-guard:",
+    )
+    violations: list[str] = []
+    for h in handlers:
+        if h not in methods:
+            violations.append(f"Handler '{h}' registered but method body not found")
+            continue
+        line_no, body = methods[h]
+        if not any(tok in body for tok in guard_tokens):
+            violations.append(f"ServerMessenger.cs:{line_no} {h}() missing actor guard")
+        if "AllowClientRequest(" not in body and "// no-ratelimit:" not in body:
+            violations.append(f"ServerMessenger.cs:{line_no} {h}() missing AllowClientRequest or '// no-ratelimit:'")
+        if raw_exec_re.search(body):
+            violations.append(f"ServerMessenger.cs:{line_no} {h}() passes raw client.Character into Execute*()")
+    if violations:
+        fail("ServerMessenger handler guard violations:\n  " + "\n  ".join(violations))
+    return [f"SERVER_HANDLER_GUARD OK (handlers={len(handlers)})"]
+
+
+def audit_bounded_decompress() -> list[str]:
+    shared_dir = MOD_DIR / "SharedSource"
+    stream_re = re.compile(r"\b(?:GZipStream|DeflateStream)\b")
+    copyto_re = re.compile(r"\b(?:gzip|deflate)\s*\.\s*CopyTo\s*\(")
+    violations: list[str] = []
+    files_checked = 0
+    for path in sorted(shared_dir.rglob("*.cs")):
+        src = path.read_text(encoding="utf-8", errors="replace")
+        if not stream_re.search(src):
+            continue
+        files_checked += 1
+        for m in copyto_re.finditer(src):
+            line_no = src.count("\n", 0, m.start()) + 1
+            rel = path.relative_to(MOD_DIR).as_posix()
+            violations.append(f"{rel}:{line_no} unbounded stream CopyTo(); use XeVaultSerializer.CopyBounded()")
+    if violations:
+        fail("Unbounded decompression detected:\n  " + "\n  ".join(violations))
+    return [f"BOUNDED_DECOMPRESS OK (files_checked={files_checked})"]
+
+
 def main() -> None:
     lines: list[str] = []
     lines.extend(audit_items_xml())
@@ -402,6 +457,8 @@ def main() -> None:
     lines.extend(audit_zero_window_rmb())
     lines.extend(audit_safe_slot_tryput())
     lines.extend(audit_external_storage_coverage())
+    lines.extend(audit_server_handler_guards())
+    lines.extend(audit_bounded_decompress())
     for l in lines:
         print(f"[PASS] {l}")
 

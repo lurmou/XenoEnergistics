@@ -64,6 +64,182 @@ namespace XenoEnergistics.UI
             };
         }
 
+        public static void ApplyPrimaryButtonStyle(GUIButton? btn)
+        {
+            if (btn == null) { return; }
+            btn.Color = new Color(92, 182, 174, 255);
+            btn.HoverColor = new Color(118, 218, 210, 255);
+            btn.PressedColor = new Color(68, 138, 132, 255);
+            btn.SelectedColor = new Color(112, 212, 204, 255);
+            btn.TextColor = new Color(240, 255, 252, 255);
+            btn.TextBlock?.OverrideTextColor(new Color(240, 255, 252, 255));
+        }
+
+        public static void ApplyDangerButtonStyle(GUIButton? btn)
+        {
+            if (btn == null) { return; }
+            btn.Color = new Color(140, 78, 74, 235);
+            btn.HoverColor = new Color(188, 92, 86, 255);
+            btn.PressedColor = new Color(115, 58, 56, 255);
+            btn.TextColor = new Color(255, 198, 190, 255);
+            btn.TextBlock?.OverrideTextColor(new Color(255, 198, 190, 255));
+        }
+
+        public static void ApplyAccentToggleStyle(GUIButton? btn, bool active)
+        {
+            if (btn == null) { return; }
+            btn.Selected = active;
+            Color txt = active ? new Color(220, 255, 248, 255) : new Color(165, 182, 186, 255);
+            btn.Color = active ? new Color(86, 162, 156, 255) : new Color(160, 175, 172, 200);
+            btn.HoverColor = active ? new Color(108, 194, 186, 255) : new Color(195, 212, 208, 230);
+            btn.SelectedColor = new Color(86, 162, 156, 255);
+            btn.TextColor = txt;
+            btn.TextBlock?.OverrideTextColor(txt);
+        }
+
+        public sealed class XeUiToolbarButtonSpec
+        {
+            public string Id { get; init; } = string.Empty;
+            public Sprite? Icon { get; init; }
+            public Func<Sprite?>? IconProvider { get; init; }
+            public LocalizedString? Tooltip { get; init; }
+            public int Order { get; init; } = 100;
+            public Color? NormalTint { get; init; }
+            public Func<bool>? IsVisible { get; init; }
+            public Action? OnClick { get; init; }
+        }
+
+        /// <summary>
+        /// Extensible slot registry allowing future features or addons to inject extra icon buttons
+        /// into named toolbars ("terminal.header.actions", "network.header.actions",
+        /// "crafting.monitor.actions", "power.header.actions") without modifying fixed layouts.
+        /// </summary>
+        public static class XeUiToolbarRegistry
+        {
+            private static readonly Dictionary<string, List<XeUiToolbarButtonSpec>> Slots =
+                new(StringComparer.OrdinalIgnoreCase);
+
+            public static void Register(string slotId, XeUiToolbarButtonSpec spec)
+            {
+                if (string.IsNullOrWhiteSpace(slotId) || spec == null || string.IsNullOrWhiteSpace(spec.Id))
+                {
+                    return;
+                }
+                if (!Slots.TryGetValue(slotId, out var list))
+                {
+                    list = new List<XeUiToolbarButtonSpec>();
+                    Slots[slotId] = list;
+                }
+                list.RemoveAll(s => string.Equals(s.Id, spec.Id, StringComparison.OrdinalIgnoreCase));
+                list.Add(spec);
+                list.Sort((a, b) => a.Order.CompareTo(b.Order));
+            }
+
+            public static void Unregister(string slotId, string buttonId)
+            {
+                if (string.IsNullOrWhiteSpace(slotId) || string.IsNullOrWhiteSpace(buttonId)) { return; }
+                if (Slots.TryGetValue(slotId, out var list))
+                {
+                    list.RemoveAll(s => string.Equals(s.Id, buttonId, StringComparison.OrdinalIgnoreCase));
+                }
+            }
+
+            public static IReadOnlyList<XeUiToolbarButtonSpec> Get(string slotId)
+            {
+                if (string.IsNullOrWhiteSpace(slotId) || !Slots.TryGetValue(slotId, out var list))
+                {
+                    return Array.Empty<XeUiToolbarButtonSpec>();
+                }
+                return list;
+            }
+        }
+
+        public static void PopulateToolbarExtras(GUILayoutGroup target, string slotId, float heightScale = 0.88f)
+        {
+            if (target == null) { return; }
+            var specs = XeUiToolbarRegistry.Get(slotId);
+            for (int i = 0; i < specs.Count; i++)
+            {
+                var spec = specs[i];
+                if (spec.IsVisible != null && !spec.IsVisible()) { continue; }
+                var sprite = spec.IconProvider?.Invoke() ?? spec.Icon;
+                CreateFramedIconButton(
+                    new RectTransform(new Vector2(heightScale, heightScale), target.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                    sprite,
+                    spec.Tooltip ?? spec.Id,
+                    () => spec.OnClick?.Invoke(),
+                    out _,
+                    spec.NormalTint ?? XeRuleIconHelper.VanillaFramedIconNormal,
+                    iconScale: 0.74f);
+            }
+        }
+
+        public static GUIButton CreateIconLabelButton(
+            RectTransform rect,
+            Sprite? icon,
+            LocalizedString label,
+            LocalizedString tooltip,
+            Action onClick,
+            out GUIImage iconImg,
+            out GUITextBlock textBlock,
+            Color? iconTint = null,
+            Color? textColor = null,
+            string style = "GUIButtonSmallFreeScale",
+            float iconRatio = 0.30f,
+            float iconScale = 0.78f)
+        {
+            _ = iconRatio;
+            var btn = new GUIButton(rect, string.Empty, Alignment.Center, style)
+            {
+                ToolTip = tooltip,
+                OnClicked = (_, _) =>
+                {
+                    onClick();
+                    return true;
+                }
+            };
+            var row = new GUILayoutGroup(new RectTransform(new Vector2(0.88f, 0.90f), btn.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = false,
+                AbsoluteSpacing = 6,
+                CanBeFocused = false
+            };
+            float sqScale = Math.Clamp(iconScale, 0.62f, 0.88f);
+            iconImg = new GUIImage(new RectTransform(new Vector2(sqScale, sqScale), row.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), icon, scaleToFit: true)
+            {
+                CanBeFocused = false,
+                Color = iconTint ?? XeRuleIconHelper.VanillaFramedIconNormal
+            };
+            textBlock = new GUITextBlock(new RectTransform(new Vector2(0.76f, 1f), row.RectTransform, Anchor.CenterLeft), label, textColor ?? GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.Center)
+            {
+                Padding = Vector4.Zero,
+                AutoScaleHorizontal = true,
+                CanBeFocused = false
+            };
+            return btn;
+        }
+
+        public static void SetIconLabelButtonColors(GUIButton? btn, GUIImage? icon, GUITextBlock? label, bool active, Color activeColor, Color normalColor, bool alsoStyleBg = false)
+        {
+            if (btn != null)
+            {
+                btn.Selected = active;
+                if (alsoStyleBg)
+                {
+                    ApplyAccentToggleStyle(btn, active);
+                }
+            }
+            Color fg = active ? activeColor : normalColor;
+            if (icon != null) { icon.Color = fg; }
+            if (label != null) { label.OverrideTextColor(fg); }
+        }
+
+        public static void SetIconButtonState(GUIButton? btn, GUIImage? icon, bool active, Color activeColor, Color normalColor)
+        {
+            if (btn != null) { btn.Selected = active; }
+            if (icon != null) { icon.Color = active ? activeColor : normalColor; }
+        }
+
         public static void MakeReadOnlyLamp(GUITickBox? lamp)
         {
             if (lamp == null) { return; }
@@ -313,7 +489,7 @@ namespace XenoEnergistics.UI
         public static void FlushLayout(GUIComponent? root, bool commitVisible = false)
         {
             if (root == null) { return; }
-            FlushLayoutPass(root);
+            root.RectTransform.RecalculateChildren(true);
             FlushLayoutPass(root);
             if (commitVisible && root.Visible)
             {
@@ -326,12 +502,43 @@ namespace XenoEnergistics.UI
         /// calculates child sizes, updates scrollbar size, applies targetScroll, and repositions children
         /// so scrolled lists never flash at scroll=0 on Frame 0 before snapping back on Frame 1.
         /// </summary>
+        private sealed class ClippedToolTipState
+        {
+            public LocalizedString Text = string.Empty;
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GUIComponent, ClippedToolTipState> ClippedToolTips = new();
+
+        /// <summary>
+        /// Assigns a tooltip to a GUIListBox row that automatically suppresses itself whenever the row
+        /// scrolls outside the list viewport (prevents Barotrauma's Rect-anchored tooltip from floating above headers).
+        /// </summary>
+        public static void SetClippedRowToolTip(GUIComponent row, GUIListBox listBox, LocalizedString tooltip)
+        {
+            if (row == null || listBox == null) { return; }
+            var state = ClippedToolTips.GetOrCreateValue(row);
+            state.Text = tooltip;
+            row.ToolTip = tooltip;
+            row.OnDrawToolTip = comp =>
+            {
+                if (!ClippedToolTips.TryGetValue(comp, out var s)) { return; }
+                var view = listBox.Rect;
+                var rowRect = comp.Rect;
+                bool outOfView = !view.Contains(PlayerInput.MousePosition) ||
+                                 rowRect.Top < view.Top - 2 ||
+                                 rowRect.Bottom > view.Bottom + 2;
+                comp.ToolTip = outOfView ? string.Empty : s.Text;
+            };
+        }
+
         public static void FlushListBox(GUIListBox? listBox, float targetScroll)
         {
             if (listBox == null) { return; }
+            listBox.RectTransform.RecalculateChildren(true);
             FlushLayoutPass(listBox);
             listBox.UpdateScrollBarSize();
             listBox.BarScroll = targetScroll;
+            listBox.RectTransform.RecalculateChildren(true);
             FlushLayoutPass(listBox);
             listBox.BarScroll = targetScroll;
             listBox.RecalculateChildren();
@@ -339,7 +546,7 @@ namespace XenoEnergistics.UI
 
         private static void FlushLayoutPass(GUIComponent comp)
         {
-            comp.RectTransform.RecalculateChildren(true);
+            if (!comp.Visible) { return; }
             if (comp is GUIListBox lb)
             {
                 lb.RecalculateChildren();
@@ -356,7 +563,7 @@ namespace XenoEnergistics.UI
 
             foreach (var child in comp.Children)
             {
-                if (child != null)
+                if (child != null && child.Visible)
                 {
                     FlushLayoutPass(child);
                 }
@@ -368,9 +575,10 @@ namespace XenoEnergistics.UI
             img.LoadAsynchronously = false;
             var sp = img.Sprite;
             if (sp == null) { return; }
-            if (sp.LazyLoad)
+            if (!XeRuleIconHelper.IsSpriteDrawable(sp))
             {
-                sp.EnsureLazyLoaded();
+                img.Sprite = null;
+                return;
             }
             if (GuiImageRecalculateScaleDelegate != null && GuiImageScaleToFitField != null)
             {
@@ -431,6 +639,14 @@ namespace XenoEnergistics.UI
         private GUIButton? craftingTabButton;
         private GUIButton? networkTabButton;
         private GUIButton? powerCoreTabButton;
+        private GUIImage? storageTabIcon;
+        private GUIImage? craftingTabIcon;
+        private GUIImage? networkTabIcon;
+        private GUIImage? powerCoreTabIcon;
+        private GUITextBlock? storageTabLabel;
+        private GUITextBlock? craftingTabLabel;
+        private GUITextBlock? networkTabLabel;
+        private GUITextBlock? powerCoreTabLabel;
         private GUIFrame? storageTabRoot;
         private GUIFrame? craftingTabRoot;
         private GUIFrame? networkTabRoot;
@@ -657,28 +873,38 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.012f
             };
 
-            slotsLabel = new GUITextBlock(new RectTransform(new Vector2(0.11f, 1f), slotRow.RectTransform), TextManager.Get("xe.ui.storagecap").Fallback("Storage"), GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterRight)
+            slotsLabel = new GUITextBlock(new RectTransform(new Vector2(0.10f, 1f), slotRow.RectTransform), TextManager.Get("xe.ui.storagecap").Fallback("Storage"), GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterRight)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
 
-            slotsBar = new GUIProgressBar(new RectTransform(new Vector2(0.37f, 0.72f), slotRow.RectTransform, Anchor.Center), 0f, GUIStyle.Green);
-            slotsBarLabel = new GUITextBlock(new RectTransform(Vector2.One, slotsBar.RectTransform, Anchor.Center), string.Empty, Color.White, GUIStyle.SmallFont, Alignment.Center)
+            slotsBar = new GUIProgressBar(new RectTransform(new Vector2(0.39f, 0.78f), slotRow.RectTransform, Anchor.Center), 0f, GUIStyle.Green);
+            new GUIFrame(new RectTransform(new Vector2(0.98f, 0.84f), slotsBar.RectTransform, Anchor.Center), style: null)
+            {
+                Color = new Color(8, 14, 16, 118),
+                CanBeFocused = false
+            };
+            slotsBarLabel = new GUITextBlock(new RectTransform(Vector2.One, slotsBar.RectTransform, Anchor.Center), string.Empty, new Color(242, 252, 250, 255), GUIStyle.SmallFont, Alignment.Center)
             {
                 Shadow = true,
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
 
-            energyLabel = new GUITextBlock(new RectTransform(new Vector2(0.15f, 1f), slotRow.RectTransform), string.Empty, GUIStyle.Green, GUIStyle.SmallFont, Alignment.CenterRight)
+            energyLabel = new GUITextBlock(new RectTransform(new Vector2(0.14f, 1f), slotRow.RectTransform), string.Empty, GUIStyle.Green, GUIStyle.SmallFont, Alignment.CenterRight)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
 
-            energyBar = new GUIProgressBar(new RectTransform(new Vector2(0.37f, 0.72f), slotRow.RectTransform, Anchor.Center), 0f, GUIStyle.ColorInventoryFull);
-            energyBarLabel = new GUITextBlock(new RectTransform(Vector2.One, energyBar.RectTransform, Anchor.Center), string.Empty, Color.White, GUIStyle.SmallFont, Alignment.Center)
+            energyBar = new GUIProgressBar(new RectTransform(new Vector2(0.37f, 0.78f), slotRow.RectTransform, Anchor.Center), 0f, GUIStyle.ColorInventoryFull);
+            new GUIFrame(new RectTransform(new Vector2(0.98f, 0.84f), energyBar.RectTransform, Anchor.Center), style: null)
+            {
+                Color = new Color(8, 14, 16, 118),
+                CanBeFocused = false
+            };
+            energyBarLabel = new GUITextBlock(new RectTransform(Vector2.One, energyBar.RectTransform, Anchor.Center), string.Empty, new Color(242, 252, 250, 255), GUIStyle.SmallFont, Alignment.Center)
             {
                 Shadow = true,
                 AutoScaleHorizontal = true,
@@ -688,51 +914,67 @@ namespace XenoEnergistics.UI
 
         private void BuildTabBar(GUILayoutGroup parent)
         {
-            var tabRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.055f), parent.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var tabRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.046f), parent.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
-                Stretch = true,
-                RelativeSpacing = 0.012f
+                Stretch = false,
+                RelativeSpacing = 0.010f
             };
 
-            storageTabButton = new GUIButton(new RectTransform(new Vector2(0.25f, 1f), tabRow.RectTransform), TextManager.Get("xe.tab.storage").Fallback("Storage"), Alignment.Center, "GUITabButton")
-            {
-                OnClicked = (_, _) =>
-                {
-                    SwitchTab(TerminalTab.Storage);
-                    return true;
-                }
-            };
-            storageTabButton.TextBlock.AutoScaleHorizontal = true;
+            storageTabButton = XeUiChromeHelper.CreateIconLabelButton(
+                new RectTransform(new Vector2(0.18f, 1f), tabRow.RectTransform),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.TabStorage),
+                TextManager.Get("xe.tab.storage").Fallback("Storage"),
+                TextManager.Get("xe.tab.storage").Fallback("Storage"),
+                () => SwitchTab(TerminalTab.Storage),
+                out storageTabIcon,
+                out storageTabLabel,
+                style: "GUITabButton",
+                iconRatio: 0.24f,
+                iconScale: 0.80f);
 
-            craftingTabButton = new GUIButton(new RectTransform(new Vector2(0.25f, 1f), tabRow.RectTransform), TextManager.Get("xe.tab.crafting").Fallback("Crafting"), Alignment.Center, "GUITabButton")
-            {
-                OnClicked = (_, _) =>
-                {
-                    SwitchTab(TerminalTab.Crafting);
-                    return true;
-                }
-            };
-            craftingTabButton.TextBlock.AutoScaleHorizontal = true;
+            craftingTabButton = XeUiChromeHelper.CreateIconLabelButton(
+                new RectTransform(new Vector2(0.19f, 1f), tabRow.RectTransform),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ModeCraft),
+                TextManager.Get("xe.tab.crafting").Fallback("Crafting"),
+                TextManager.Get("xe.tab.crafting").Fallback("Crafting"),
+                () => SwitchTab(TerminalTab.Crafting),
+                out craftingTabIcon,
+                out craftingTabLabel,
+                style: "GUITabButton",
+                iconRatio: 0.24f,
+                iconScale: 0.80f);
 
-            networkTabButton = new GUIButton(new RectTransform(new Vector2(0.25f, 1f), tabRow.RectTransform), TextManager.Get("xe.tab.network").Fallback("Drives & Buses"), Alignment.Center, "GUITabButton")
-            {
-                OnClicked = (_, _) =>
-                {
-                    SwitchTab(TerminalTab.Network);
-                    return true;
-                }
-            };
-            networkTabButton.TextBlock.AutoScaleHorizontal = true;
+            networkTabButton = XeUiChromeHelper.CreateIconLabelButton(
+                new RectTransform(new Vector2(0.20f, 1f), tabRow.RectTransform),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.TabDrives),
+                TextManager.Get("xe.tab.network").Fallback("Drives & Buses"),
+                TextManager.Get("xe.tab.network").Fallback("Drives & Buses"),
+                () => SwitchTab(TerminalTab.Network),
+                out networkTabIcon,
+                out networkTabLabel,
+                style: "GUITabButton",
+                iconRatio: 0.22f,
+                iconScale: 0.80f);
 
-            powerCoreTabButton = new GUIButton(new RectTransform(new Vector2(0.25f, 1f), tabRow.RectTransform), TextManager.Get("xe.tab.powercore").Fallback("Power & Core"), Alignment.Center, "GUITabButton")
+            powerCoreTabButton = XeUiChromeHelper.CreateIconLabelButton(
+                new RectTransform(new Vector2(0.19f, 1f), tabRow.RectTransform),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.TabPower),
+                TextManager.Get("xe.tab.powercore").Fallback("Power & Core"),
+                TextManager.Get("xe.tab.powercore").Fallback("Power & Core"),
+                () => SwitchTab(TerminalTab.PowerCore),
+                out powerCoreTabIcon,
+                out powerCoreTabLabel,
+                style: "GUITabButton",
+                iconRatio: 0.24f,
+                iconScale: 0.80f);
+
+            // Extensible right-side slot for future terminal header/tab actions
+            var tabExtras = new GUILayoutGroup(new RectTransform(new Vector2(0.20f, 1f), tabRow.RectTransform, Anchor.CenterRight), isHorizontal: true, Anchor.CenterRight)
             {
-                OnClicked = (_, _) =>
-                {
-                    SwitchTab(TerminalTab.PowerCore);
-                    return true;
-                }
+                Stretch = false,
+                AbsoluteSpacing = 5
             };
-            powerCoreTabButton.TextBlock.AutoScaleHorizontal = true;
+            XeUiChromeHelper.PopulateToolbarExtras(tabExtras, "terminal.header.actions", 0.88f);
 
             bool isAccessPanel = (Entity.FindEntityByID(terminalId) as Item)?.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>()?.IsAccessPanel == true;
             if (isAccessPanel)
@@ -743,7 +985,7 @@ namespace XenoEnergistics.UI
                 networkTabButton.IgnoreLayoutGroups = true;
                 powerCoreTabButton.Visible = false;
                 powerCoreTabButton.IgnoreLayoutGroups = true;
-                storageTabButton.RectTransform.RelativeSize = new Vector2(1f, 1f);
+                storageTabButton.RectTransform.RelativeSize = new Vector2(0.26f, 1f);
             }
         }
 
@@ -996,7 +1238,7 @@ namespace XenoEnergistics.UI
 
         private void BuildSlimFooter(GUILayoutGroup parent)
         {
-            footerFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.08f), parent.RectTransform), "InnerFrameDark")
+            footerFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.068f), parent.RectTransform), "InnerFrameDark")
             {
                 CanBeFocused = false
             };
@@ -1229,41 +1471,56 @@ namespace XenoEnergistics.UI
             searchBox?.Deselect();
             CloseDefaultPresetPopover();
             viewModel.ActiveTab = tab;
-            if (storageTabButton != null) storageTabButton.Selected = tab == TerminalTab.Storage;
-            if (craftingTabButton != null) craftingTabButton.Selected = tab == TerminalTab.Crafting;
-            if (networkTabButton != null) networkTabButton.Selected = tab == TerminalTab.Network;
-            if (powerCoreTabButton != null) powerCoreTabButton.Selected = tab == TerminalTab.PowerCore;
+            XeUiChromeHelper.SetIconLabelButtonColors(storageTabButton, storageTabIcon, storageTabLabel, tab == TerminalTab.Storage, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaIconNormal);
+            XeUiChromeHelper.SetIconLabelButtonColors(craftingTabButton, craftingTabIcon, craftingTabLabel, tab == TerminalTab.Crafting, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaIconNormal);
+            XeUiChromeHelper.SetIconLabelButtonColors(networkTabButton, networkTabIcon, networkTabLabel, tab == TerminalTab.Network, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaIconNormal);
+            XeUiChromeHelper.SetIconLabelButtonColors(powerCoreTabButton, powerCoreTabIcon, powerCoreTabLabel, tab == TerminalTab.PowerCore, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaIconNormal);
             if (storageTabRoot != null) storageTabRoot.Visible = tab == TerminalTab.Storage;
             if (craftingTabRoot != null) craftingTabRoot.Visible = tab == TerminalTab.Crafting;
             if (networkTabRoot != null) networkTabRoot.Visible = tab == TerminalTab.Network;
             if (powerCoreTabRoot != null) powerCoreTabRoot.Visible = tab == TerminalTab.PowerCore;
 
-            bool showStorageFooter = tab != TerminalTab.PowerCore;
+            bool showStorageFooter = tab == TerminalTab.Storage;
             if (footerSortBtn != null) footerSortBtn.Visible = showStorageFooter;
             if (footerDepositHeldBtn != null) footerDepositHeldBtn.Visible = showStorageFooter;
             if (footerQuickDepositBtn != null) footerQuickDepositBtn.Visible = showStorageFooter;
 
             if (tab == TerminalTab.Storage)
             {
-                XeUiChromeHelper.FlushLayout(storageTabRoot, commitVisible: true);
+                // Storage grid is already built and stays live in memory
             }
             else if (tab == TerminalTab.Crafting)
             {
                 XeDragDropBridge.Clear();
                 craftingTab.OnTabActivated();
-                XeUiChromeHelper.FlushLayout(craftingTabRoot, commitVisible: true);
             }
             else if (tab == TerminalTab.Network)
             {
                 XeDragDropBridge.Clear();
                 networkManagerTab.OnTabActivated();
-                XeUiChromeHelper.FlushLayout(networkTabRoot, commitVisible: true);
             }
             else if (tab == TerminalTab.PowerCore)
             {
                 XeDragDropBridge.Clear();
                 powerCoreTab.OnTabActivated();
-                XeUiChromeHelper.FlushLayout(powerCoreTabRoot, commitVisible: true);
+            }
+
+            bool footerChanged = UpdateFooterChrome(flush: false);
+            if (footerChanged && rootLayout != null)
+            {
+                XeUiChromeHelper.FlushLayout(rootLayout, commitVisible: true);
+            }
+            else
+            {
+                GUIComponent? activeRoot = tab switch
+                {
+                    TerminalTab.Storage => storageTabRoot,
+                    TerminalTab.Crafting => craftingTabRoot,
+                    TerminalTab.Network => networkTabRoot,
+                    TerminalTab.PowerCore => powerCoreTabRoot,
+                    _ => null
+                };
+                XeUiChromeHelper.FlushLayout(activeRoot, commitVisible: true);
             }
 
             if (showStorageFooter)
@@ -1274,7 +1531,6 @@ namespace XenoEnergistics.UI
             }
 
             RefreshFeedbackBanner();
-            UpdateFooterChrome();
         }
 
         private void UpdateSortAndViewButtons()
@@ -1442,10 +1698,10 @@ namespace XenoEnergistics.UI
             if (force || lastHudVersion != viewModel.AutomationHudVersion)
             {
                 lastHudVersion = viewModel.AutomationHudVersion;
-                if (craftingTabButton != null)
+                if (craftingTabLabel != null)
                 {
                     string baseTitle = TextManager.Get("xe.tab.crafting").Fallback("Crafting").Value;
-                    craftingTabButton.Text = viewModel.ActiveJobCount > 0
+                    craftingTabLabel.Text = viewModel.ActiveJobCount > 0
                         ? $"{baseTitle} ({viewModel.ActiveJobCount})"
                         : baseTitle;
                 }
@@ -1726,22 +1982,19 @@ namespace XenoEnergistics.UI
                 energyBarLabel.TextColor = hasPool ? Color.White : (wp.IsShedding ? GUIStyle.Red : GUIStyle.TextColorDim);
             }
 
-            if (powerCoreTabButton != null)
+            if (powerCoreTabButton != null && powerCoreTabLabel != null)
             {
                 string baseTitle = TextManager.Get("xe.tab.powercore").Fallback("Power & Core").Value;
-                powerCoreTabButton.Text = baseTitle;
+                powerCoreTabLabel.Text = baseTitle;
                 bool wasShed = string.Equals(powerCoreTabButton.UserData as string, "shed", StringComparison.Ordinal);
                 if (wp.IsShedding != wasShed)
                 {
                     powerCoreTabButton.UserData = wp.IsShedding ? "shed" : "norm";
-                    if (wp.IsShedding)
-                    {
-                        powerCoreTabButton.TextBlock.OverrideTextColor(GUIStyle.Red);
-                    }
-                    else
-                    {
-                        GUIStyle.Apply(powerCoreTabButton, "GUITabButton");
-                    }
+                    Color fg = wp.IsShedding
+                        ? GUIStyle.Red
+                        : (viewModel.ActiveTab == TerminalTab.PowerCore ? XeRuleIconHelper.CyanActive : XeRuleIconHelper.VanillaIconNormal);
+                    powerCoreTabLabel.OverrideTextColor(fg);
+                    if (powerCoreTabIcon != null) { powerCoreTabIcon.Color = fg; }
                 }
             }
         }
@@ -1765,18 +2018,19 @@ namespace XenoEnergistics.UI
             UpdateFooterChrome();
         }
 
-        private void UpdateFooterChrome()
+        private bool UpdateFooterChrome(bool flush = true)
         {
-            if (footerFrame == null || bodyHost == null) { return; }
-            bool showFooter = viewModel.ActiveTab != TerminalTab.PowerCore || !string.IsNullOrEmpty(viewModel.FeedbackText);
+            if (footerFrame == null || bodyHost == null) { return false; }
+            bool showFooter = viewModel.ActiveTab == TerminalTab.Storage || !string.IsNullOrEmpty(viewModel.FeedbackText);
             bool changed = footerFrame.Visible != showFooter || footerFrame.IgnoreLayoutGroups == showFooter;
             footerFrame.Visible = showFooter;
             footerFrame.IgnoreLayoutGroups = !showFooter;
-            bodyHost.RectTransform.RelativeSize = new Vector2(1f, showFooter ? 0.76f : 0.85f);
-            if (changed && rootLayout != null)
+            bodyHost.RectTransform.RelativeSize = new Vector2(1f, showFooter ? 0.781f : 0.849f);
+            if (flush && changed && rootLayout != null)
             {
                 XeUiChromeHelper.FlushLayout(rootLayout, commitVisible: true);
             }
+            return changed;
         }
 
         private string GetViewModeText()

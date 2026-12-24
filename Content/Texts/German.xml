@@ -128,14 +128,14 @@
   <xe.craft.mode.deconstruct>Zerlegen</xe.craft.mode.deconstruct>
   <xe.craft.craftableonly>Fertigbar</xe.craft.craftableonly>
   <xe.craft.badge.ready>Bereit</xe.craft.badge.ready>
-  <xe.craft.badge.subcraft>Vorfertigung</xe.craft.badge.subcraft>
+  <xe.craft.badge.subcraft>Sub</xe.craft.badge.subcraft>
   <xe.craft.badge.missing>Fehlt</xe.craft.badge.missing>
   <xe.craft.selecthint>Links ein Rezept oder gelagerten Gegenstand wählen, um Aufträge zu starten</xe.craft.selecthint>
   <xe.craft.qualitynote>Auto-Fertigung: 0 Fähigkeiten-EP | Feste Normalqualität</xe.craft.qualitynote>
-  <xe.craft.ingredients>Benötigte Zutaten (Bestand / Bedarf):</xe.craft.ingredients>
-  <xe.craft.substeps>Automatische Zwischenschritte:</xe.craft.substeps>
-  <xe.craft.missing>Fehlende Grundmaterialien:</xe.craft.missing>
-  <xe.craft.outputs>Zerlegungsprodukte:</xe.craft.outputs>
+  <xe.craft.ingredients>Zutaten</xe.craft.ingredients>
+  <xe.craft.substeps>Vorschritte</xe.craft.substeps>
+  <xe.craft.missing>Fehlt</xe.craft.missing>
+  <xe.craft.outputs>Ertrag</xe.craft.outputs>
   <xe.craft.queuecraft>Fertigen</xe.craft.queuecraft>
   <xe.craft.queuedeconstruct>Zerlegen</xe.craft.queuedeconstruct>
   <xe.craft.max>Max</xe.craft.max>
@@ -318,7 +318,7 @@
   <xe.display.redo>Wiederholen</xe.display.redo>
   <xe.display.clearinvalid>Bereinigen</xe.display.clearinvalid>
   <xe.display.clone.btn>Schirm kopieren</xe.display.clone.btn>
-  <xe.display.clone.title>Vorhandenes Display zum Kopieren wählen</xe.display.clone.title>
+  <xe.display.clone.title>Bestehendes kopieren</xe.display.clone.title>
   <xe.display.clone.empty>Keine weiteren konfigurierten Displays an Bord</xe.display.clone.empty>
   <xe.display.staging>Ablage (Karte unten wählen, dann leeres Feld anklicken)</xe.display.staging>
   <xe.display.staging.empty>Leer</xe.display.staging.empty>
@@ -444,7 +444,7 @@
   <xe.wpower.profile.combat>Gefecht</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>Notfall</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>Funkstrom-Verteilungsprofil aktualisiert</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s:%1 / 30s:%2 kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1 · 30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>Reserve</xe.powerhub.reserve>
   <xe.powerhub.chargecap>Ladelimit</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>Aus</xe.powerhub.chargeoff>
@@ -482,8 +482,8 @@
   <xe.power.filter.all>Alle</xe.power.filter.all>
 
   <xe.power.cellcount>%1 Zelle(n)</xe.power.cellcount>
-  <xe.power.reactorline>Reaktorleistung: %1 kW</xe.power.reactorline>
-  <xe.power.dockedline>Netz/Landstrom: %1 kW</xe.power.dockedline>
+  <xe.power.reactorline>Gen. %1kW</xe.power.reactorline>
+  <xe.power.dockedline>Land %1kW</xe.power.dockedline>
   <xe.power.wirelesscap>Funkkapazität: %1 / %2 kW</xe.power.wirelesscap>
   <xe.power.dev.wiredpending>Kabelstrom</xe.power.dev.wiredpending>
   <xe.power.dev.wiredpending.tip>Dieses Gerät wird derzeit über das reguläre Kabelnetz versorgt (Software-Isolation wegen Controller-Kopplung oder Schleifenschutz übersprungen).</xe.power.dev.wiredpending.tip>
@@ -582,14 +582,14 @@
   <xe.drive.preset.lockersfirst>Schränke zuerst</xe.drive.preset.lockersfirst>
   <xe.drive.preset.disksfirst>Disks zuerst</xe.drive.preset.disksfirst>
   <xe.tip.drivepreset>Ein-Klick-Priorität zwischen ME-Laufwerkszellen und Schiffsschränken</xe.tip.drivepreset>
-  <xe.drive.summary.ro>‖color:gui.orange‖Nur Lesen‖color:end‖: nur Entnahme aus Zellen; neue Einlagerungen überspringen dieses Laufwerk</xe.drive.summary.ro>
-  <xe.drive.summary.lockersfirst>‖color:gui.green‖Priorität %1 (Schränke zuerst)‖color:end‖: Schiffsschränke füllen zuerst; Disks fangen Überschuss auf</xe.drive.summary.lockersfirst>
-  <xe.drive.summary.disksfirst>‖color:gui.yellow‖Priorität %1 (Disks zuerst)‖color:end‖: neue Einlagerungen gehen vor Schränken auf Disks</xe.drive.summary.disksfirst>
-  <xe.drive.summary.default>‖color:gui.yellow‖Standard-Priorität (0)‖color:end‖: gleiche Stufe wie Schränke; Disks vor ungetaggten Schränken</xe.drive.summary.default>
-  <xe.bus.summary.bufferin>‖color:gui.yellow‖Auto-Sort-Puffer (Prio %1)‖color:end‖: leert diesen Behälter in höher priorisierte Lager</xe.bus.summary.bufferin>
-  <xe.bus.summary.pickupout>‖color:gui.green‖Nachschub-Ausgang (Prio %1)‖color:end‖: hält diesen Behälter aus dem Netz auf Quote</xe.bus.summary.pickupout>
-  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖Gefiltertes Lager (Prio %1 · %2)‖color:end‖: nimmt getaggte Gegenstände bevorzugt auf</xe.bus.summary.storagefiltered>
-  <xe.bus.summary.storage>‖color:gui.blue‖Lager (Prio %1 · %2)‖color:end‖: bindet diesen Behälter ins Netzwerklager ein</xe.bus.summary.storage>
+  <xe.drive.summary.ro>‖color:gui.orange‖Nur Lesen‖color:end‖</xe.drive.summary.ro>
+  <xe.drive.summary.lockersfirst>‖color:gui.green‖Prio %1, Schränke zuerst‖color:end‖</xe.drive.summary.lockersfirst>
+  <xe.drive.summary.disksfirst>‖color:gui.yellow‖Prio %1, Disks zuerst‖color:end‖</xe.drive.summary.disksfirst>
+  <xe.drive.summary.default>‖color:gui.yellow‖Prio 0, Ausgewogen‖color:end‖</xe.drive.summary.default>
+  <xe.bus.summary.bufferin>‖color:gui.yellow‖Puffer, %1‖color:end‖</xe.bus.summary.bufferin>
+  <xe.bus.summary.pickupout>‖color:gui.green‖Nachschub, %1‖color:end‖</xe.bus.summary.pickupout>
+  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖Filter, %1, %2‖color:end‖</xe.bus.summary.storagefiltered>
+  <xe.bus.summary.storage>‖color:gui.blue‖Lager, %1, %2‖color:end‖</xe.bus.summary.storage>
   <xe.craft.autorefillglobal>0%-Verbrauchsgüter auto-nachfüllen</xe.craft.autorefillglobal>
   <xe.state.on>EIN</xe.state.on>
   <xe.state.off>AUS</xe.state.off>
@@ -620,7 +620,7 @@
 
   <xe.display.sizebadge>%1 (%2 Felder)</xe.display.sizebadge>
   <xe.display.templates.btn>Vorlagen / Kopie</xe.display.templates.btn>
-  <xe.display.templates.title>Layout-Vorlagen &amp; vorhandenes Display kopieren</xe.display.templates.title>
+  <xe.display.templates.title>Vorlagen &amp; Kopie</xe.display.templates.title>
   <xe.display.preview.btn>Vorschau</xe.display.preview.btn>
   <xe.display.pintohud.btn>An HUD pinnen</xe.display.pintohud.btn>
   <xe.display.palette.tip>Widget „%1“ auf der Fläche platzieren</xe.display.palette.tip>
@@ -743,13 +743,13 @@
   <xe.net.room.clear.tip>Raumfilter löschen und alle Räume anzeigen</xe.net.room.clear.tip>
   <xe.net.room.title>Behälter nach Raum filtern</xe.net.room.title>
   <xe.net.room.all>Alle Räume</xe.net.room.all>
-  <xe.net.room.hint>Raum anklicken zum Filtern · Cyan = hat Lager · Gold = aktiv</xe.net.room.hint>
+  <xe.net.room.hint>Raum wählen · Cyan = Lager · Gold = aktiv</xe.net.room.hint>
   <xe.net.room.tipnodes>%1 · %2 Lagerknoten</xe.net.room.tipnodes>
   <xe.net.room.tipempty>%1 · Keine verknüpften Behälter</xe.net.room.tipempty>
   <xe.power.search.tip>Funkgeräte nach Name oder Raum filtern...</xe.power.search.tip>
   <xe.power.room.btn.tip>Raumkarte öffnen, um Funkgeräte nach Raum zu filtern</xe.power.room.btn.tip>
   <xe.power.room.title>Funkgeräte nach Raum filtern</xe.power.room.title>
-  <xe.power.room.hint>Raum anklicken zum Filtern · Cyan = hat Geräte · Gold = aktiv</xe.power.room.hint>
+  <xe.power.room.hint>Raum wählen · Cyan = Geräte · Gold = aktiv</xe.power.room.hint>
   <xe.power.room.tipnodes>%1 · %2 Funkgerät(e)</xe.power.room.tipnodes>
   <xe.power.room.tipempty>%1 · Keine registrierten Funkgeräte</xe.power.room.tipempty>
   <xe.vanilladisplay.preview>Live-Vorschau</xe.vanilladisplay.preview>
@@ -776,7 +776,7 @@
   <xe.power.bulk.btn>Massenaktion</xe.power.bulk.btn>
   <xe.power.bulk.tip>Alle U-Boot-Geräte registrieren oder alle Funkstrom-Links löschen</xe.power.bulk.tip>
   <xe.craft.esttime>~%1s</xe.craft.esttime>
-  <xe.craft.basematerials>Grundmaterialien gesamt (Bestand / Bedarf):</xe.craft.basematerials>
+  <xe.craft.basematerials>Rohstoffe</xe.craft.basematerials>
   <xe.craft.autoeject.hint>Kein kompatibler Netzwerkspeicher; fertiger Gegenstand wird neben dem Terminal ausgeworfen.</xe.craft.autoeject.hint>
   <xe.craft.clearqueue>Leeren</xe.craft.clearqueue>
   <xe.craft.clearqueue.tip>Alle wartenden und aktiven Aufträge abbrechen und Materialien zurückgeben</xe.craft.clearqueue.tip>
@@ -803,7 +803,7 @@
   <xe.msg.autorefillthreshold>Auto-Nachfüllschwelle auf ≤%1% gesetzt</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>Klicken zum Wechseln der Schwelle (0% / 20% / 50% / 99%). Halterungen nutzen den Wert direkt; Fabrikator-Rezepte bleiben durch maxcondition begrenzt.</xe.craft.autorefillthreshold.tip>
   <entityname.xe_access_panel>XE-Wandzugriffspanel</entityname.xe_access_panel>
-  <entitydescription.xe_access_panel>Kompaktes Wandterminal für schnellen Lagerzugriff in Schleuse oder Krankenstation. Per xe_data_in oder AP-Funk nutzbar; auch für KI-Crew. Unterstützt Standardfilter und Whitelist je Panel.</entitydescription.xe_access_panel>
+  <entitydescription.xe_access_panel>Kompaktes Wandterminal für schnellen Lagerzugriff in Schleuse oder Krankenstation. Per oder AP-Funk nutzbar; auch für KI-Crew. Unterstützt Standardfilter und Whitelist je Panel.</entitydescription.xe_access_panel>
   <xe.bus.keeplist>Behalten</xe.bus.keeplist>
   <xe.bus.keeplist.tip>Kommagetrennte IDs/Tags mit optionaler Anzahl (z. B. underwaterscooter:2). Bleiben beim Import/Sortieren im Schrank.</xe.bus.keeplist.tip>
   <xe.bus.invertkeep>Umkehren</xe.bus.invertkeep>
@@ -866,4 +866,24 @@ Klicken für Nur behalten / Soll-Bestand</xe.ui.cabxe.tip>
   <xe.ui.freezelayout.state.locked>Reihenfolge: Gesperrt</xe.ui.freezelayout.state.locked>
   <xe.ui.freezelayout.state.unlocked>Reihenfolge: Frei</xe.ui.freezelayout.state.unlocked>
   <xe.ui.favorite.tip>Favorit (Oben angepinnt)</xe.ui.favorite.tip>
+  <xe.craft.machinefilter.all>Alle Geräte</xe.craft.machinefilter.all>
+  <xe.craft.machinefilter.fab>Fabrikator</xe.craft.machinefilter.fab>
+  <xe.craft.machinefilter.med>Med. Fabrikator</xe.craft.machinefilter.med>
+  <xe.craft.machinefilter.tip>Gerätefilter: %1 (klicken zum Wechseln)</xe.craft.machinefilter.tip>
+  <xe.craft.sort.craftable>Herstellbar zuerst</xe.craft.sort.craftable>
+  <xe.craft.sort.category>Kategorie</xe.craft.sort.category>
+  <xe.craft.sort.name>Name</xe.craft.sort.name>
+  <xe.craft.sort.stock>Bestand</xe.craft.sort.stock>
+  <xe.craft.sort.tip>Sortierung: %1 (klicken zum Wechseln)</xe.craft.sort.tip>
+  <xe.craft.favfilter.tip>Nur Favoriten anzeigen (Mauszeiger + P zum Anheften)</xe.craft.favfilter.tip>
+  <xe.craft.favbtn.tip>Favorit umschalten (oben anheften)</xe.craft.favbtn.tip>
+  <xe.craft.favbtn.remove.tip>Favorisiert — zum Entfernen klicken</xe.craft.favbtn.remove.tip>
+  <xe.craft.back.tip>Zurück zu %1</xe.craft.back.tip>
+  <xe.craft.badge.locked>Gesperrt</xe.craft.badge.locked>
+  <xe.craft.meta.stock>Bestand: %1</xe.craft.meta.stock>
+  <xe.craft.meta.cycletime>%1s/Zyklus</xe.craft.meta.cycletime>
+  <xe.craft.meta.decontime>%1s/Stk</xe.craft.meta.decontime>
+  <xe.craft.meta.fixedquality>Normale Qualität</xe.craft.meta.fixedquality>
+  <xe.craft.meta.skills>Fähigkeiten (Ref.): %1</xe.craft.meta.skills>
+  <xe.craft.qualitynote.tip>Automatisches Herstellen gibt 0 Fähigkeits-EP und liefert immer normale Qualität. Für EP und höhere Qualität bitte den normalen Fabrikator manuell nutzen.</xe.craft.qualitynote.tip>
 </infotexts>

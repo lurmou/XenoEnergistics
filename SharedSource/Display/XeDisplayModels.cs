@@ -144,9 +144,11 @@ namespace XenoEnergistics.Display
             return JsonSerializer.Serialize(safe, JsonOptions);
         }
 
+        public const int MaxSerializedLength = 32 * 1024;
+
         public static XeDisplayConfig Deserialize(string? json)
         {
-            if (string.IsNullOrWhiteSpace(json))
+            if (string.IsNullOrWhiteSpace(json) || json.Length > MaxSerializedLength)
             {
                 return new XeDisplayConfig();
             }
@@ -478,9 +480,11 @@ namespace XenoEnergistics.Display
             return JsonSerializer.Serialize(Normalize(binding), JsonOptions);
         }
 
+        public const int MaxBindingSerializedLength = 8 * 1024;
+
         public static XeVanillaDisplayBinding DeserializeBinding(string? json)
         {
-            if (string.IsNullOrWhiteSpace(json))
+            if (string.IsNullOrWhiteSpace(json) || json.Length > MaxBindingSerializedLength)
             {
                 return new XeVanillaDisplayBinding();
             }

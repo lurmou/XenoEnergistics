@@ -19,7 +19,41 @@ namespace XenoEnergistics.UI
         RadarMap,
         AutoZone,
         UnlinkChain,
-        PinCorner
+        PinCorner,
+        // Row A (y=800, 16 icons) — AE2-inspired geometric silhouettes
+        AccessReadWrite,
+        AccessReadOnly,
+        AccessWriteOnly,
+        RoleStorage,
+        RoleBufferIn,
+        RolePickupOut,
+        ModeCraft,
+        ModeDeconstruct,
+        ModeAutoRules,
+        PowerXeOnly,
+        PowerPeakShave,
+        PowerFullBackup,
+        ActionBack,
+        ActionTrash,
+        ActionEject,
+        ActionQueue,
+        // Row B (y=864, 16 icons)
+        ActionFilter,
+        ActionQuota,
+        ActionMenu,
+        ChevronDown,
+        ChevronUp,
+        TabStorage,
+        TabDrives,
+        TabPower,
+        ActionPlusRule,
+        ActionPause,
+        ActionPlay,
+        PriorityHigh,
+        PriorityLow,
+        RoleDriveFirst,
+        RoleBalanced,
+        ActionLink
     }
 
     /// <summary>
@@ -85,6 +119,31 @@ namespace XenoEnergistics.UI
         private static Texture2D? cachedClockTex;
         private static readonly Dictionary<XeUiIcon, Sprite> CachedUiIcons = new();
 
+        public static bool IsTextureUsable(Texture2D? texture)
+        {
+            return texture != null && !texture.IsDisposed;
+        }
+
+        public static bool IsSpriteDrawable(Sprite? sprite)
+        {
+            if (sprite == null || sprite.size.X <= 0f || sprite.size.Y <= 0f)
+            {
+                return false;
+            }
+            if (sprite.Texture == null && sprite.LazyLoad)
+            {
+                try
+                {
+                    sprite.EnsureLazyLoaded();
+                }
+                catch
+                {
+                    return false;
+                }
+            }
+            return sprite.Texture != null && !sprite.Texture.IsDisposed;
+        }
+
         public static void ResetCache()
         {
             cachedXeHeaderIcon = null;
@@ -100,9 +159,9 @@ namespace XenoEnergistics.UI
             Texture2D? tex = null;
             if (ItemPrefab.Prefabs != null &&
                 ItemPrefab.Prefabs.TryGet("xe_terminal".ToIdentifier(), out ItemPrefab? termPrefab) &&
-                termPrefab?.Sprite?.Texture is { IsDisposed: false } t)
+                IsSpriteDrawable(termPrefab?.Sprite))
             {
-                tex = t;
+                tex = termPrefab!.Sprite!.Texture;
             }
             if (tex == null)
             {
@@ -115,13 +174,16 @@ namespace XenoEnergistics.UI
                 CachedUiIcons.Clear();
             }
 
-            if (CachedUiIcons.TryGetValue(icon, out var existing))
+            if (CachedUiIcons.TryGetValue(icon, out var existing) && IsSpriteDrawable(existing))
             {
                 return existing;
             }
 
-            int col = (int)icon;
-            var sprite = new Sprite(tex, new Rectangle(256 + col * 64, 672, 64, 64), newOffset: Vector2.Zero)
+            int idx = (int)icon;
+            Rectangle src = idx < 11
+                ? new Rectangle(256 + idx * 64, 672, 64, 64)
+                : new Rectangle(((idx - 11) % 16) * 64, 800 + ((idx - 11) / 16) * 64, 64, 64);
+            var sprite = new Sprite(tex, src, newOffset: Vector2.Zero)
             {
                 RelativeOrigin = new Vector2(0.5f, 0.5f)
             };
@@ -149,9 +211,11 @@ namespace XenoEnergistics.UI
             // Slice the pure standalone clock (629,397,64,64) from vanilla InventoryUIAtlas
             // (shared with CategoryButton.All) to avoid RecentlyUsedButton's baked dropdown strip.
             var atlasSprite = GUIStyle.GetComponentStyle("CategoryButton.All")?.GetDefaultSprite();
-            if (atlasSprite?.Texture is { IsDisposed: false } tex && tex.Width >= 693 && tex.Height >= 461)
+            if (IsSpriteDrawable(atlasSprite) &&
+                atlasSprite!.Texture is { IsDisposed: false } tex &&
+                tex.Width >= 693 && tex.Height >= 461)
             {
-                if (cachedClockSprite == null || cachedClockTex != tex || cachedClockTex.IsDisposed)
+                if (cachedClockSprite == null || cachedClockTex != tex || !IsSpriteDrawable(cachedClockSprite))
                 {
                     cachedClockTex = tex;
                     cachedClockSprite = new Sprite(tex, new Rectangle(629, 397, 64, 64), newOffset: Vector2.Zero)
@@ -177,13 +241,14 @@ namespace XenoEnergistics.UI
 
         public static Sprite? GetXeHeaderIconSprite()
         {
-            if (cachedXeHeaderIcon != null && cachedXeHeaderTex != null && !cachedXeHeaderTex.IsDisposed)
+            if (IsSpriteDrawable(cachedXeHeaderIcon) && cachedXeHeaderTex != null && !cachedXeHeaderTex.IsDisposed)
             {
                 return cachedXeHeaderIcon;
             }
             if (ItemPrefab.Prefabs != null &&
                 ItemPrefab.Prefabs.TryGet("xe_terminal".ToIdentifier(), out ItemPrefab? termPrefab) &&
-                termPrefab?.Sprite?.Texture is { IsDisposed: false } tex)
+                IsSpriteDrawable(termPrefab?.Sprite) &&
+                termPrefab!.Sprite!.Texture is { IsDisposed: false } tex)
             {
                 cachedXeHeaderTex = tex;
                 cachedXeHeaderIcon = new Sprite(tex, new Rectangle(960, 0, 64, 64), newOffset: Vector2.Zero)

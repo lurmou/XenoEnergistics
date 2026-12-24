@@ -56,6 +56,11 @@ namespace XenoEnergistics.Rendering
             }
         }
 
+        public static void Reset()
+        {
+            DisposeTextures();
+        }
+
         private static void DisposeTextures()
         {
             _pixel?.Dispose();
@@ -136,7 +141,7 @@ namespace XenoEnergistics.Rendering
 
         private static void DrawTexRect(SpriteBatch sb, Texture2D tex, Rectangle? srcRect, Vector2 pos, Vector2 size, Color color, float depth)
         {
-            if (size.X <= 0.05f || size.Y <= 0.05f || tex.Width <= 0 || tex.Height <= 0) { return; }
+            if (tex == null || tex.IsDisposed || size.X <= 0.05f || size.Y <= 0.05f || tex.Width <= 0 || tex.Height <= 0) { return; }
             int sw = srcRect?.Width ?? tex.Width;
             int sh = srcRect?.Height ?? tex.Height;
             if (sw <= 0 || sh <= 0) { return; }
@@ -158,12 +163,12 @@ namespace XenoEnergistics.Rendering
             sourceRect = Rectangle.Empty;
             if (ItemPrefab.Prefabs == null ||
                 !ItemPrefab.Prefabs.TryGet("xe_display_panel".ToIdentifier(), out ItemPrefab? prefab) ||
-                prefab?.Sprite == null)
+                !XenoEnergistics.UI.XeRuleIconHelper.IsSpriteDrawable(prefab?.Sprite))
             {
                 return false;
             }
 
-            Texture2D? tex = prefab.Sprite.Texture;
+            Texture2D? tex = prefab!.Sprite!.Texture;
             if (tex == null || tex.IsDisposed) { return false; }
 
             texture = tex;

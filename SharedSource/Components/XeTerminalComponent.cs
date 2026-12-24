@@ -75,6 +75,31 @@ namespace Barotrauma.Items.Components
             return DefaultFilterCycle[0];
         }
 
+        public const int MaxPinnedFilterIds = 128;
+        public const int MaxPinnedFilterRawLength = 2048;
+
+        public static string NormalizePinnedFilterIds(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) { return string.Empty; }
+            if (raw.Length > MaxPinnedFilterRawLength)
+            {
+                raw = raw[..MaxPinnedFilterRawLength];
+            }
+
+            var list = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var parts = raw.Split(PinnedSeparators, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < parts.Length && list.Count < MaxPinnedFilterIds; i++)
+            {
+                string t = parts[i].Trim().ToLowerInvariant();
+                if (!string.IsNullOrEmpty(t) && t.Length <= 64 && seen.Add(t))
+                {
+                    list.Add(t);
+                }
+            }
+            return list.Count == 0 ? string.Empty : string.Join(",", list);
+        }
+
         public static HashSet<Identifier> ParsePinnedFilterIds(string? raw)
         {
             var result = new HashSet<Identifier>();

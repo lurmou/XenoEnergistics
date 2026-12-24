@@ -186,14 +186,14 @@ namespace XenoEnergistics.Core
                 };
             }
 
-            if (targetPrefab == null)
+            if (targetPrefab == null || !float.IsFinite(worldPosition.X) || !float.IsFinite(worldPosition.Y))
             {
                 return new XeDeployValidationResult
                 {
                     IsValid = false,
                     FailReasonKey = "xe.result.invalidtarget",
                     BlockerName = string.Empty,
-                    SnappedWorldPosition = worldPosition
+                    SnappedWorldPosition = actor.WorldPosition
                 };
             }
 

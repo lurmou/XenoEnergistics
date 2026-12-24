@@ -441,9 +441,9 @@ namespace XenoEnergistics.Rendering
             }
 
             Sprite? icon = prefab.InventoryIcon ?? prefab.Sprite;
-            if (icon == null || icon.size.X <= 0f || icon.size.Y <= 0f) { return; }
+            if (!XenoEnergistics.UI.XeRuleIconHelper.IsSpriteDrawable(icon)) { return; }
 
-            float scale = MathF.Min(maxIconSize / icon.size.X, maxIconSize / icon.size.Y);
+            float scale = MathF.Min(maxIconSize / icon!.size.X, maxIconSize / icon.size.Y);
             Color iconClr = ReferenceEquals(icon, prefab.InventoryIcon) ? prefab.InventoryIconColor : prefab.SpriteColor;
             if (!online) { iconClr *= 0.60f; }
             icon.Draw(sb, center, iconClr, icon.Origin, rotate: 0f, scale: scale, depth: depth);

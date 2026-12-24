@@ -343,7 +343,8 @@ namespace XenoEnergistics.UI
             const int inflate = 48;
             int rtW = Math.Clamp(container.Width + inflate * 2, 32, 2048);
             int rtH = Math.Clamp(container.Height + inflate * 2, 32, 2048);
-            var gd = GameMain.Instance.GraphicsDevice;
+            var gd = GameMain.Instance?.GraphicsDevice;
+            if (gd == null || gd.IsDisposed) { return; }
             var prevTargets = gd.GetRenderTargets();
             RenderTarget2D? rt = null;
             try
@@ -365,7 +366,7 @@ namespace XenoEnergistics.UI
                     Vector2 size = rel.SizeRelativeTo(frameF);
                     if (size.X <= 0.5f || size.Y <= 0.5f) { continue; }
 
-                    if (me is Structure s && s.Sprite != null)
+                    if (me is Structure s && s.Sprite != null && XeRuleIconHelper.IsSpriteDrawable(s.Sprite))
                     {
                         var sp = s.Sprite;
                         Vector2 texOffset = s.TextureOffset;
@@ -385,7 +386,7 @@ namespace XenoEnergistics.UI
                             depth: s.SpriteDepth,
                             spriteEffects: sp.effects ^ s.SpriteEffects);
                     }
-                    else if (me is Item item && item.Sprite != null)
+                    else if (me is Item item && item.Sprite != null && XeRuleIconHelper.IsSpriteDrawable(item.Sprite))
                     {
                         var sp = item.Sprite;
                         Vector2 scale = new Vector2(size.X / Math.Max(1f, sp.size.X), size.Y / Math.Max(1f, sp.size.Y));
@@ -404,7 +405,10 @@ namespace XenoEnergistics.UI
             }
             finally
             {
-                gd.SetRenderTargets(prevTargets);
+                if (!gd.IsDisposed)
+                {
+                    gd.SetRenderTargets(prevTargets);
+                }
             }
         }
 
@@ -584,11 +588,36 @@ namespace XenoEnergistics.UI
         {
             var rect = component.Rect;
             if (rect.Width <= 20 || rect.Height <= 20) { return; }
+            if (sb.GraphicsDevice == null || sb.GraphicsDevice.IsDisposed) { return; }
 
             GUI.DrawRectangle(sb, new Vector2(rect.X, rect.Y), new Vector2(rect.Width, rect.Height), new Color(7, 13, 20, 245), isFilled: true);
             GUI.DrawRectangle(sb, new Vector2(rect.X, rect.Y), new Vector2(rect.Width, rect.Height), new Color(48, 80, 102, 200), isFilled: false);
 
-            EnsureVanillaMiniMapBuilt();
+            var sub = ResolveSubmarine(out _);
+            bool needsRebuild = sub == null
+                ? miniMapFrame != null
+                : (rebuildRequested ||
+                   miniMapFrame == null ||
+                   builtSubId != sub.ID ||
+                   builtViewportSize != rect.Size ||
+                   builtHullCount != Hull.HullList.Count ||
+                   (blueprintTexture != null && blueprintTexture.IsDisposed));
+
+            if (needsRebuild)
+            {
+                // Always end the outer SpriteBatch before switching RenderTarget2D or disposing old targets
+                Rectangle prevScissor = sb.GraphicsDevice.ScissorRectangle;
+                sb.End();
+                try
+                {
+                    EnsureVanillaMiniMapBuilt();
+                }
+                finally
+                {
+                    sb.GraphicsDevice.ScissorRectangle = prevScissor;
+                    sb.Begin(SpriteSortMode.Deferred, null, GUI.SamplerState, null, GameMain.ScissorTestEnable);
+                }
+            }
 
             if (blueprintTexture != null &&
                 !blueprintTexture.IsDisposed &&
@@ -597,6 +626,7 @@ namespace XenoEnergistics.UI
             {
                 Rectangle prevScissor = sb.GraphicsDevice.ScissorRectangle;
                 sb.End();
+                bool innerEnded = false;
                 try
                 {
                     var fx = GameMain.GameScreen.BlueprintEffect;
@@ -614,6 +644,16 @@ namespace XenoEnergistics.UI
                     Vector2 origin = new Vector2(blueprintTexture.Width * 0.5f, blueprintTexture.Height * 0.5f);
                     sb.Draw(blueprintTexture, miniMapFrame.Center, null, BlueprintTint * 0.22f, 0f, origin, 1f, SpriteEffects.None, 0f);
                     sb.End();
+                    innerEnded = true;
+                }
+                catch (InvalidOperationException)
+                {
+                    if (!innerEnded)
+                    {
+                        try { sb.End(); } catch { }
+                    }
+                    DisposeBlueprintTexture();
+                    rebuildRequested = true;
                 }
                 finally
                 {
@@ -656,10 +696,10 @@ namespace XenoEnergistics.UI
             {
                 Vector2 tp = ProjectEntityCenter(termItem);
                 Sprite? hereSprite = GUIStyle.YouAreHereCircle.Value?.Sprite;
-                if (hereSprite != null && hereSprite.size.X > 0.1f)
+                if (XeRuleIconHelper.IsSpriteDrawable(hereSprite))
                 {
                     float targetPx = Math.Clamp(rect.Width / 46f, 10f, 16f);
-                    float scale = targetPx / hereSprite.size.X;
+                    float scale = targetPx / hereSprite!.size.X;
                     hereSprite.Draw(sb, tp, GUIStyle.Red * 0.85f, hereSprite.Origin, 0f, scale);
                 }
                 else

@@ -127,15 +127,15 @@
   <xe.craft.mode.craft>制造</xe.craft.mode.craft>
   <xe.craft.mode.deconstruct>拆解</xe.craft.mode.deconstruct>
   <xe.craft.craftableonly>仅可制</xe.craft.craftableonly>
-  <xe.craft.badge.ready>材料就绪</xe.craft.badge.ready>
-  <xe.craft.badge.subcraft>可递归合成</xe.craft.badge.subcraft>
+  <xe.craft.badge.ready>就绪</xe.craft.badge.ready>
+  <xe.craft.badge.subcraft>可递归</xe.craft.badge.subcraft>
   <xe.craft.badge.missing>缺料</xe.craft.badge.missing>
   <xe.craft.selecthint>在左侧选择一项配方或库存物品以查看详情并下单</xe.craft.selecthint>
   <xe.craft.qualitynote>自动化制造：0 技能经验 | 固定普通品质</xe.craft.qualitynote>
-  <xe.craft.ingredients>所需材料（当前库存 / 需要数量）：</xe.craft.ingredients>
-  <xe.craft.substeps>将自动逐级前置合成：</xe.craft.substeps>
-  <xe.craft.missing>缺少基础材料：</xe.craft.missing>
-  <xe.craft.outputs>预计拆解产物：</xe.craft.outputs>
+  <xe.craft.ingredients>所需材料</xe.craft.ingredients>
+  <xe.craft.substeps>自动前置</xe.craft.substeps>
+  <xe.craft.missing>缺失原料</xe.craft.missing>
+  <xe.craft.outputs>拆解产物</xe.craft.outputs>
   <xe.craft.queuecraft>下单制造</xe.craft.queuecraft>
   <xe.craft.queuedeconstruct>加入拆解</xe.craft.queuedeconstruct>
   <xe.craft.max>最大</xe.craft.max>
@@ -318,7 +318,7 @@
   <xe.display.redo>重做</xe.display.redo>
   <xe.display.clearinvalid>清失效</xe.display.clearinvalid>
   <xe.display.clone.btn>复制已有屏</xe.display.clone.btn>
-  <xe.display.clone.title>选择船上已有显示屏配置进行复制</xe.display.clone.title>
+  <xe.display.clone.title>复制已有屏</xe.display.clone.title>
   <xe.display.clone.empty>本船暂无其他已配置的显示屏</xe.display.clone.empty>
   <xe.display.staging>暂存区（点选下方组件后点击网格空位放回）</xe.display.staging>
   <xe.display.staging.empty>暂无暂存组件</xe.display.staging.empty>
@@ -444,7 +444,7 @@
   <xe.wpower.profile.combat>战备</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>应急</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>已切换全船无线配电情景模式</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5秒:%1 / 30秒:%2 kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1 · 30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>保留</xe.powerhub.reserve>
   <xe.powerhub.chargecap>充限</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>暂停</xe.powerhub.chargeoff>
@@ -482,8 +482,8 @@
   <xe.power.filter.all>全部</xe.power.filter.all>
 
   <xe.power.cellcount>%1 块能量盘</xe.power.cellcount>
-  <xe.power.reactorline>反应堆供能: %1 kW</xe.power.reactorline>
-  <xe.power.dockedline>电网/岸电: %1 kW</xe.power.dockedline>
+  <xe.power.reactorline>堆 %1kW</xe.power.reactorline>
+  <xe.power.dockedline>岸电 %1kW</xe.power.dockedline>
   <xe.power.wirelesscap>无线容量: %1 / %2 kW</xe.power.wirelesscap>
   <xe.power.dev.wiredpending>物理供电中</xe.power.dev.wiredpending>
   <xe.power.dev.wiredpending.tip>该设备当前仍由原版物理电网供电（通常因与核心控制器耦合或存在供电回路保护，未启用软件隔离）。</xe.power.dev.wiredpending.tip>
@@ -582,14 +582,14 @@
   <xe.drive.preset.lockersfirst>船柜优先</xe.drive.preset.lockersfirst>
   <xe.drive.preset.disksfirst>磁盘优先</xe.drive.preset.disksfirst>
   <xe.tip.drivepreset>一键设定驱动器与全船常规储物柜的存入先后顺序</xe.tip.drivepreset>
-  <xe.drive.summary.ro>‖color:gui.orange‖仅读取模式‖color:end‖：仅从磁盘取出，新存入物品不会进入此驱动器</xe.drive.summary.ro>
-  <xe.drive.summary.lockersfirst>‖color:gui.green‖优先级 %1（船柜优先）‖color:end‖：全船储物柜先收纳，满柜后再由磁盘兜底</xe.drive.summary.lockersfirst>
-  <xe.drive.summary.disksfirst>‖color:gui.yellow‖优先级 %1（磁盘优先）‖color:end‖：新存入物品优先写入此驱动器磁盘，其次才入船柜</xe.drive.summary.disksfirst>
-  <xe.drive.summary.default>‖color:gui.yellow‖默认优先级 (0)‖color:end‖：与船柜同级，同级下磁盘优先于未设标签柜</xe.drive.summary.default>
-  <xe.bus.summary.bufferin>‖color:gui.yellow‖缓冲回收（优先 %1）‖color:end‖：定时清扫此容器，转存至更高优先级的磁盘或柜子</xe.bus.summary.bufferin>
-  <xe.bus.summary.pickupout>‖color:gui.green‖补给输出（优先 %1）‖color:end‖：自动从全网调货补满此容器的补给配额</xe.bus.summary.pickupout>
-  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖定向存储（优先 %1 · %2）‖color:end‖：按过滤标签优先收纳与供应对应物资</xe.bus.summary.storagefiltered>
-  <xe.bus.summary.storage>‖color:gui.blue‖常规存储（优先 %1 · %2）‖color:end‖：将此容器接入全网存储（按原版标签归类）</xe.bus.summary.storage>
+  <xe.drive.summary.ro>‖color:gui.orange‖仅读取‖color:end‖（不接新存入）</xe.drive.summary.ro>
+  <xe.drive.summary.lockersfirst>‖color:gui.green‖船柜优先（优先 %1）‖color:end‖（满柜入盘）</xe.drive.summary.lockersfirst>
+  <xe.drive.summary.disksfirst>‖color:gui.yellow‖磁盘优先（优先 %1）‖color:end‖</xe.drive.summary.disksfirst>
+  <xe.drive.summary.default>‖color:gui.yellow‖均衡（优先 0）‖color:end‖</xe.drive.summary.default>
+  <xe.bus.summary.bufferin>‖color:gui.yellow‖缓冲回收（%1）‖color:end‖</xe.bus.summary.bufferin>
+  <xe.bus.summary.pickupout>‖color:gui.green‖补给输出（%1）‖color:end‖</xe.bus.summary.pickupout>
+  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖定向存储（%1，%2）‖color:end‖</xe.bus.summary.storagefiltered>
+  <xe.bus.summary.storage>‖color:gui.blue‖常规存储（%1，%2）‖color:end‖</xe.bus.summary.storage>
   <xe.craft.autorefillglobal>全网耗材自动回充</xe.craft.autorefillglobal>
   <xe.state.on>已开启</xe.state.on>
   <xe.state.off>已关闭</xe.state.off>
@@ -620,7 +620,7 @@
 
   <xe.display.sizebadge>%1 (%2 块屏)</xe.display.sizebadge>
   <xe.display.templates.btn>模板 / 复制屏</xe.display.templates.btn>
-  <xe.display.templates.title>快捷布局模板与复制已有监控屏</xe.display.templates.title>
+  <xe.display.templates.title>模板与复制</xe.display.templates.title>
   <xe.display.preview.btn>纯净预览</xe.display.preview.btn>
   <xe.display.pintohud.btn>固定到屏幕 HUD</xe.display.pintohud.btn>
   <xe.display.palette.tip>向画布添加「%1」组件</xe.display.palette.tip>
@@ -743,13 +743,13 @@
   <xe.net.room.clear.tip>清除舱室筛选，显示全船</xe.net.room.clear.tip>
   <xe.net.room.title>选择舱室筛选储物柜</xe.net.room.title>
   <xe.net.room.all>全部舱室</xe.net.room.all>
-  <xe.net.room.hint>点击舱室立即筛选并自动关闭 · 亮青=含存储节点 · 金色=当前筛选</xe.net.room.hint>
+  <xe.net.room.hint>点击舱室筛选 · 亮青=有存储 · 金色=当前</xe.net.room.hint>
   <xe.net.room.tipnodes>%1 · %2 个存储节点</xe.net.room.tipnodes>
   <xe.net.room.tipempty>%1 · 无已接入储物柜</xe.net.room.tipempty>
   <xe.power.search.tip>按设备名或舱室名筛选无线用电设备...</xe.power.search.tip>
   <xe.power.room.btn.tip>打开整船舱室图，点击任意房间筛选无线用电设备</xe.power.room.btn.tip>
   <xe.power.room.title>选择舱室筛选无线设备</xe.power.room.title>
-  <xe.power.room.hint>点击舱室立即筛选并自动关闭 · 亮青=有接入设备 · 金色=当前筛选</xe.power.room.hint>
+  <xe.power.room.hint>点击舱室筛选 · 亮青=有设备 · 金色=当前</xe.power.room.hint>
   <xe.power.room.tipnodes>%1 · %2 个无线设备</xe.power.room.tipnodes>
   <xe.power.room.tipempty>%1 · 无已接入无线设备</xe.power.room.tipempty>
   <xe.vanilladisplay.preview>实机预览</xe.vanilladisplay.preview>
@@ -776,7 +776,7 @@
   <xe.power.bulk.btn>批量操作</xe.power.bulk.btn>
   <xe.power.bulk.tip>一键接入全船设备或清空全部无线供电绑定</xe.power.bulk.tip>
   <xe.craft.esttime>约 %1s</xe.craft.esttime>
-  <xe.craft.basematerials>底层基础原料总消耗（当前库存 / 需要数量）：</xe.craft.basematerials>
+  <xe.craft.basematerials>底层原料</xe.craft.basematerials>
   <xe.craft.autoeject.hint>当前网络无适配此成品的储物柜或磁盘，制造完成后将自动弹出至终端旁</xe.craft.autoeject.hint>
   <xe.craft.clearqueue>清空队列</xe.craft.clearqueue>
   <xe.craft.clearqueue.tip>取消当前网络全部排队与运行中的自动化任务，并将已抽原料退回仓库</xe.craft.clearqueue.tip>
@@ -803,7 +803,7 @@
   <xe.msg.autorefillthreshold>已将自动回充阈值设为 ≤%1%</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>点击切换自动回充触发阈值（0% / 20% / 50% / 99%）。充气架与充电座直接按此阈值轮换；加工台回充配方仍受原版配方最大耐久上限限制。</xe.craft.autorefillthreshold.tip>
   <entityname.xe_access_panel>XE 壁挂存取面板</entityname.xe_access_panel>
-  <entitydescription.xe_access_panel>小巧的壁挂式纯存取分机，适合安装在气闸室、医疗室或炮塔走廊。接入 xe_data_in 数据线或位于 AP 无线覆盖内即可访问全船仓库；船内 AI 船员也会自动使用。支持按面板独立固定打开筛选与专属白名单。</entitydescription.xe_access_panel>
+  <entitydescription.xe_access_panel>小巧的壁挂式纯存取分机，适合安装在气闸室、医疗室或炮塔走廊。接入数据线或位于 AP 无线覆盖内即可访问全船仓库；船内 AI 船员也会自动使用。支持按面板独立固定打开筛选与专属白名单。</entitydescription.xe_access_panel>
   <xe.bus.keeplist>保留</xe.bus.keeplist>
   <xe.bus.keeplist.tip>逗号分隔的物品 ID/标签，可带数量（如 underwaterscooter:2, plasmacutter:1, oxygentank）。默认模式下清单内物品留在柜中，不被一键入盘或整理吸走。</xe.bus.keeplist.tip>
   <xe.bus.invertkeep>翻转</xe.bus.invertkeep>
@@ -866,4 +866,24 @@
   <xe.ui.freezelayout.state.locked>锁定排序：已锁定</xe.ui.freezelayout.state.locked>
   <xe.ui.freezelayout.state.unlocked>锁定排序：未锁定</xe.ui.freezelayout.state.unlocked>
   <xe.ui.favorite.tip>已收藏（固定在顶部）</xe.ui.favorite.tip>
+  <xe.craft.machinefilter.all>全部机器</xe.craft.machinefilter.all>
+  <xe.craft.machinefilter.fab>加工台</xe.craft.machinefilter.fab>
+  <xe.craft.machinefilter.med>医疗加工台</xe.craft.machinefilter.med>
+  <xe.craft.machinefilter.tip>机器筛选：%1（点击切换）</xe.craft.machinefilter.tip>
+  <xe.craft.sort.craftable>可制优先</xe.craft.sort.craftable>
+  <xe.craft.sort.category>按类别</xe.craft.sort.category>
+  <xe.craft.sort.name>按名称</xe.craft.sort.name>
+  <xe.craft.sort.stock>按库存</xe.craft.sort.stock>
+  <xe.craft.sort.tip>排序：%1（点击切换）</xe.craft.sort.tip>
+  <xe.craft.favfilter.tip>仅显示收藏条目（悬停列表按 P 置顶）</xe.craft.favfilter.tip>
+  <xe.craft.favbtn.tip>收藏 / 取消收藏（置顶显示）</xe.craft.favbtn.tip>
+  <xe.craft.favbtn.remove.tip>已收藏，点击取消收藏</xe.craft.favbtn.remove.tip>
+  <xe.craft.back.tip>返回 %1</xe.craft.back.tip>
+  <xe.craft.badge.locked>未解锁</xe.craft.badge.locked>
+  <xe.craft.meta.stock>库存 %1</xe.craft.meta.stock>
+  <xe.craft.meta.cycletime>单轮 %1s</xe.craft.meta.cycletime>
+  <xe.craft.meta.decontime>单件 %1s</xe.craft.meta.decontime>
+  <xe.craft.meta.fixedquality>固定普通品质</xe.craft.meta.fixedquality>
+  <xe.craft.meta.skills>参考技能：%1</xe.craft.meta.skills>
+  <xe.craft.qualitynote.tip>自动制造不提供技能经验且固定产出普通品质；如需练级或制作高品质装备，请直接操作原版加工台。</xe.craft.qualitynote.tip>
 </infotexts>

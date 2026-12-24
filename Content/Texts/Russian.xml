@@ -128,14 +128,14 @@
   <xe.craft.mode.deconstruct>Разбор</xe.craft.mode.deconstruct>
   <xe.craft.craftableonly>Доступные</xe.craft.craftableonly>
   <xe.craft.badge.ready>Готово</xe.craft.badge.ready>
-  <xe.craft.badge.subcraft>Подкрафт</xe.craft.badge.subcraft>
+  <xe.craft.badge.subcraft>Под</xe.craft.badge.subcraft>
   <xe.craft.badge.missing>Не хватает</xe.craft.badge.missing>
   <xe.craft.selecthint>Выберите рецепт или предмет слева для просмотра и постановки в очередь</xe.craft.selecthint>
   <xe.craft.qualitynote>Автокрафт: 0 опыта | Обычное качество</xe.craft.qualitynote>
-  <xe.craft.ingredients>Требуемые материалы (В наличии / Нужно):</xe.craft.ingredients>
-  <xe.craft.substeps>Шаги автоподкрафта:</xe.craft.substeps>
-  <xe.craft.missing>Недостающие базовые материалы:</xe.craft.missing>
-  <xe.craft.outputs>Результат разборки:</xe.craft.outputs>
+  <xe.craft.ingredients>Материалы</xe.craft.ingredients>
+  <xe.craft.substeps>Подкрафт</xe.craft.substeps>
+  <xe.craft.missing>Не хватает</xe.craft.missing>
+  <xe.craft.outputs>Выход</xe.craft.outputs>
   <xe.craft.queuecraft>Заказать крафт</xe.craft.queuecraft>
   <xe.craft.queuedeconstruct>Заказать разбор</xe.craft.queuedeconstruct>
   <xe.craft.max>Макс</xe.craft.max>
@@ -318,7 +318,7 @@
   <xe.display.redo>Повтор</xe.display.redo>
   <xe.display.clearinvalid>Очистить</xe.display.clearinvalid>
   <xe.display.clone.btn>Копия экрана</xe.display.clone.btn>
-  <xe.display.clone.title>Выберите дисплей для копирования</xe.display.clone.title>
+  <xe.display.clone.title>Копировать экран</xe.display.clone.title>
   <xe.display.clone.empty>На подлодке нет других настроенных дисплеев</xe.display.clone.empty>
   <xe.display.staging>Буфер (выберите карточку ниже, затем пустую клетку)</xe.display.staging>
   <xe.display.staging.empty>Пусто</xe.display.staging.empty>
@@ -444,7 +444,7 @@
   <xe.wpower.profile.combat>Боевой</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>Аварийный</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>Профиль беспроводного питания обновлён</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5с:%1 / 30с:%2 кВт</xe.wpower.ema>
+  <xe.wpower.ema>5s %1 · 30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>Резерв</xe.powerhub.reserve>
   <xe.powerhub.chargecap>Лимит зар.</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>Выкл</xe.powerhub.chargeoff>
@@ -482,8 +482,8 @@
   <xe.power.filter.all>Все</xe.power.filter.all>
 
   <xe.power.cellcount>Ячеек: %1</xe.power.cellcount>
-  <xe.power.reactorline>Реактор: %1 кВт</xe.power.reactorline>
-  <xe.power.dockedline>Сеть/Док: %1 кВт</xe.power.dockedline>
+  <xe.power.reactorline>Ген. %1kW</xe.power.reactorline>
+  <xe.power.dockedline>Сеть %1kW</xe.power.dockedline>
   <xe.power.wirelesscap>Беспровод.: %1 / %2 кВт</xe.power.wirelesscap>
   <xe.power.dev.wiredpending>Проводное питание</xe.power.dev.wiredpending>
   <xe.power.dev.wiredpending.tip>Устройство сейчас питается от ванильной проводной сети (программная изоляция пропущена из-за связи с контроллером или защиты от петли).</xe.power.dev.wiredpending.tip>
@@ -582,14 +582,14 @@
   <xe.drive.preset.lockersfirst>Сначала шкафы</xe.drive.preset.lockersfirst>
   <xe.drive.preset.disksfirst>Сначала диски</xe.drive.preset.disksfirst>
   <xe.tip.drivepreset>Быстрый пресет приоритета между ячейками ME-привода и шкафами подлодки</xe.tip.drivepreset>
-  <xe.drive.summary.ro>‖color:gui.orange‖Только чтение‖color:end‖: только извлечение из ячеек; новые предметы пропускают привод</xe.drive.summary.ro>
-  <xe.drive.summary.lockersfirst>‖color:gui.green‖Приоритет %1 (Сначала шкафы)‖color:end‖: сначала заполняются шкафы, излишки идут на диски</xe.drive.summary.lockersfirst>
-  <xe.drive.summary.disksfirst>‖color:gui.yellow‖Приоритет %1 (Сначала диски)‖color:end‖: новые предметы идут на диски раньше шкафов</xe.drive.summary.disksfirst>
-  <xe.drive.summary.default>‖color:gui.yellow‖Обычный приоритет (0)‖color:end‖: наравне со шкафами; диски выше шкафов без тегов</xe.drive.summary.default>
-  <xe.bus.summary.bufferin>‖color:gui.yellow‖Буфер автосбора (Приор. %1)‖color:end‖: забирает вещи в хранилище с более высоким приоритетом</xe.bus.summary.bufferin>
-  <xe.bus.summary.pickupout>‖color:gui.green‖Выдача пополнения (Приор. %1)‖color:end‖: поддерживает квоту контейнера из сети</xe.bus.summary.pickupout>
-  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖Фильтр. хранение (Приор. %1 · %2)‖color:end‖: принимает отмеченные тегами предметы в первую очередь</xe.bus.summary.storagefiltered>
-  <xe.bus.summary.storage>‖color:gui.blue‖Хранение (Приор. %1 · %2)‖color:end‖: подключает контейнер к сетевому хранилищу</xe.bus.summary.storage>
+  <xe.drive.summary.ro>‖color:gui.orange‖Только чтение‖color:end‖</xe.drive.summary.ro>
+  <xe.drive.summary.lockersfirst>‖color:gui.green‖Приор. %1, Шкафы‖color:end‖</xe.drive.summary.lockersfirst>
+  <xe.drive.summary.disksfirst>‖color:gui.yellow‖Приор. %1, Диски‖color:end‖</xe.drive.summary.disksfirst>
+  <xe.drive.summary.default>‖color:gui.yellow‖Приор. 0, Баланс‖color:end‖</xe.drive.summary.default>
+  <xe.bus.summary.bufferin>‖color:gui.yellow‖Буфер, %1‖color:end‖</xe.bus.summary.bufferin>
+  <xe.bus.summary.pickupout>‖color:gui.green‖Снабж., %1‖color:end‖</xe.bus.summary.pickupout>
+  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖Фильтр, %1, %2‖color:end‖</xe.bus.summary.storagefiltered>
+  <xe.bus.summary.storage>‖color:gui.blue‖Склад, %1, %2‖color:end‖</xe.bus.summary.storage>
   <xe.craft.autorefillglobal>Автозарядка 0% расходников</xe.craft.autorefillglobal>
   <xe.state.on>ВКЛ</xe.state.on>
   <xe.state.off>ВЫКЛ</xe.state.off>
@@ -620,7 +620,7 @@
 
   <xe.display.sizebadge>%1 (%2 плит.)</xe.display.sizebadge>
   <xe.display.templates.btn>Шаблоны / Копия</xe.display.templates.btn>
-  <xe.display.templates.title>Шаблоны макетов и копирование экрана</xe.display.templates.title>
+  <xe.display.templates.title>Шаблоны и копия</xe.display.templates.title>
   <xe.display.preview.btn>Предпросмотр</xe.display.preview.btn>
   <xe.display.pintohud.btn>На HUD</xe.display.pintohud.btn>
   <xe.display.palette.tip>Разместить виджет «%1» на холсте</xe.display.palette.tip>
@@ -743,13 +743,13 @@
   <xe.net.room.clear.tip>Сбросить фильтр отсека и показать все отсеки</xe.net.room.clear.tip>
   <xe.net.room.title>Фильтр контейнеров по отсеку</xe.net.room.title>
   <xe.net.room.all>Все отсеки</xe.net.room.all>
-  <xe.net.room.hint>Клик по отсеку фильтрует и закрывает · Голубой = есть склад · Золотой = выбран</xe.net.room.hint>
+  <xe.net.room.hint>Отсек · Голубой=склад · Золотой=выбран</xe.net.room.hint>
   <xe.net.room.tipnodes>%1 · узлов хранения: %2</xe.net.room.tipnodes>
   <xe.net.room.tipempty>%1 · Нет привязанных контейнеров</xe.net.room.tipempty>
   <xe.power.search.tip>Фильтр беспроводных устройств по имени или отсеку...</xe.power.search.tip>
   <xe.power.room.btn.tip>Открыть карту отсеков подлодки для фильтрации беспроводных устройств</xe.power.room.btn.tip>
   <xe.power.room.title>Фильтр беспроводных устройств по отсеку</xe.power.room.title>
-  <xe.power.room.hint>Клик по отсеку фильтрует и закрывает · Голубой = есть устройства · Золотой = выбран</xe.power.room.hint>
+  <xe.power.room.hint>Отсек · Голубой=приборы · Золотой=выбран</xe.power.room.hint>
   <xe.power.room.tipnodes>%1 · беспровод. устройств: %2</xe.power.room.tipnodes>
   <xe.power.room.tipempty>%1 · Нет подключённых устройств</xe.power.room.tipempty>
   <xe.vanilladisplay.preview>Предпросмотр</xe.vanilladisplay.preview>
@@ -776,7 +776,7 @@
   <xe.power.bulk.btn>Массово</xe.power.bulk.btn>
   <xe.power.bulk.tip>Подключить все устройства подлодки или очистить все беспроводные привязки</xe.power.bulk.tip>
   <xe.craft.esttime>~%1с</xe.craft.esttime>
-  <xe.craft.basematerials>Всего базового сырья (В наличии / Нужно):</xe.craft.basematerials>
+  <xe.craft.basematerials>Сырьё</xe.craft.basematerials>
   <xe.craft.autoeject.hint>Нет подходящего хранилища для результата; готовый предмет выпадет рядом с терминалом.</xe.craft.autoeject.hint>
   <xe.craft.clearqueue>Очистить очередь</xe.craft.clearqueue>
   <xe.craft.clearqueue.tip>Отменить все ожидающие и активные задачи и вернуть зарезервированные материалы</xe.craft.clearqueue.tip>
@@ -803,7 +803,7 @@
   <xe.msg.autorefillthreshold>Порог автозарядки установлен на ≤%1%</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>Нажмите для смены порога автозарядки (0% / 20% / 50% / 99%). Стойки кислорода и зарядки используют этот порог напрямую; рецепты переработки ограничены ванильным maxcondition.</xe.craft.autorefillthreshold.tip>
   <entityname.xe_access_panel>Настенная панель доступа XE</entityname.xe_access_panel>
-  <entitydescription.xe_access_panel>Компактный настенный терминал для быстрого доступа к складу из шлюза или медотсека. Подключается по xe_data_in или через AP; ИИ-экипаж также использует его. Поддерживает фильтры по умолчанию и белый список.</entitydescription.xe_access_panel>
+  <entitydescription.xe_access_panel>Компактный настенный терминал для быстрого доступа к складу из шлюза или медотсека. Подключается по или через AP; ИИ-экипаж также использует его. Поддерживает фильтры по умолчанию и белый список.</entitydescription.xe_access_panel>
   <xe.bus.keeplist>Оставить</xe.bus.keeplist>
   <xe.bus.keeplist.tip>ID/теги через запятую с опц. количеством (напр. underwaterscooter:2, plasmacutter:1). По умолчанию остаются в шкафу при импорте/сортировке.</xe.bus.keeplist.tip>
   <xe.bus.invertkeep>Инверс.</xe.bus.invertkeep>
@@ -866,4 +866,24 @@
   <xe.ui.freezelayout.state.locked>Порядок: закреплён</xe.ui.freezelayout.state.locked>
   <xe.ui.freezelayout.state.unlocked>Порядок: свободный</xe.ui.freezelayout.state.unlocked>
   <xe.ui.favorite.tip>Избранное (Закреплено сверху)</xe.ui.favorite.tip>
+  <xe.craft.machinefilter.all>Все станки</xe.craft.machinefilter.all>
+  <xe.craft.machinefilter.fab>Фабрикатор</xe.craft.machinefilter.fab>
+  <xe.craft.machinefilter.med>Мед. фабрикатор</xe.craft.machinefilter.med>
+  <xe.craft.machinefilter.tip>Фильтр станков: %1 (нажмите для смены)</xe.craft.machinefilter.tip>
+  <xe.craft.sort.craftable>Сначала доступные</xe.craft.sort.craftable>
+  <xe.craft.sort.category>Категория</xe.craft.sort.category>
+  <xe.craft.sort.name>Название</xe.craft.sort.name>
+  <xe.craft.sort.stock>Запас</xe.craft.sort.stock>
+  <xe.craft.sort.tip>Сортировка: %1 (нажмите для смены)</xe.craft.sort.tip>
+  <xe.craft.favfilter.tip>Только избранное (наведите и нажмите P для закрепления)</xe.craft.favfilter.tip>
+  <xe.craft.favbtn.tip>Избранное (закрепить сверху)</xe.craft.favbtn.tip>
+  <xe.craft.favbtn.remove.tip>В избранном — нажмите, чтобы убрать</xe.craft.favbtn.remove.tip>
+  <xe.craft.back.tip>Назад к %1</xe.craft.back.tip>
+  <xe.craft.badge.locked>Закрыто</xe.craft.badge.locked>
+  <xe.craft.meta.stock>Запас: %1</xe.craft.meta.stock>
+  <xe.craft.meta.cycletime>%1с/цикл</xe.craft.meta.cycletime>
+  <xe.craft.meta.decontime>%1с/шт</xe.craft.meta.decontime>
+  <xe.craft.meta.fixedquality>Обычное качество</xe.craft.meta.fixedquality>
+  <xe.craft.meta.skills>Навыки (справка): %1</xe.craft.meta.skills>
+  <xe.craft.qualitynote.tip>Автокрафт не даёт опыта навыков и всегда создаёт предметы обычного качества. Для опыта и высокого качества используйте обычный фабрикатор вручную.</xe.craft.qualitynote.tip>
 </infotexts>

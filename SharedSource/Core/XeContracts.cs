@@ -618,7 +618,7 @@ namespace XenoEnergistics.Core
         public static void RequestUpdateTerminalPreset(ushort terminalId, string defaultOpenFilter, string pinnedFilterIds)
         {
             string normFilter = Barotrauma.Items.Components.XeTerminalComponent.NormalizeDefaultOpenFilter(defaultOpenFilter);
-            string normPinned = pinnedFilterIds ?? string.Empty;
+            string normPinned = Barotrauma.Items.Components.XeTerminalComponent.NormalizePinnedFilterIds(pinnedFilterIds);
             if (Authority.IsServerAuthority)
             {
                 if (Entity.FindEntityByID(terminalId) is Item item &&

@@ -274,5 +274,44 @@ namespace XenoEnergistics.Tests.Storage
             Assert.Equal(50, restored.CountTotalItemsForIdentifier(new Identifier("smgmagazine")));
             Assert.Single(restored.BuildItemSnapshots(_ => 1));
         }
+
+        [Fact]
+        public void DeserializeV3_RejectsCorruptCounts_AndSafeCapsInputs()
+        {
+            var cell = new XeVirtualCellStore(maxBytes: 4096, maxTypes: 63, bytesPerType: 8);
+
+            // Corrupt v3 payload claiming 2,000,000 L1 keys inside a 5-byte buffer
+            string badCountB64;
+            using (var rawMs = new System.IO.MemoryStream())
+            using (var compMs = new System.IO.MemoryStream())
+            {
+                using (var writer = new System.IO.BinaryWriter(rawMs, System.Text.Encoding.UTF8, leaveOpen: true))
+                {
+                    writer.Write((byte)3); // BinaryFormatV3
+                    writer.Write(2_000_000);
+                }
+                rawMs.Position = 0;
+                using (var deflate = new System.IO.Compression.DeflateStream(compMs, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
+                {
+                    rawMs.CopyTo(deflate);
+                }
+                badCountB64 = Convert.ToBase64String(compMs.ToArray());
+            }
+
+            cell.Deserialize("v3;" + badCountB64);
+            Assert.Equal(0, cell.StoredItemCount);
+            Assert.Equal(0, cell.VaultItemCount);
+
+            // Pinned filter normalization: dedup + count cap (128) + length cap (2048)
+            string hugePinned = string.Join(",", Enumerable.Range(0, 200).Select(i => $"item_{i}"));
+            string normPinned = Barotrauma.Items.Components.XeTerminalComponent.NormalizePinnedFilterIds(hugePinned);
+            Assert.True(normPinned.Length <= Barotrauma.Items.Components.XeTerminalComponent.MaxPinnedFilterRawLength);
+            Assert.Equal(Barotrauma.Items.Components.XeTerminalComponent.MaxPinnedFilterIds, normPinned.Split(',').Length);
+
+            // Oversized display config JSON returns safe default config
+            string hugeJson = "{\"DisplayName\":\"" + new string('A', XenoEnergistics.Display.XeDisplayConfigCodec.MaxSerializedLength + 16) + "\"}";
+            var parsed = XenoEnergistics.Display.XeDisplayConfigCodec.Deserialize(hugeJson);
+            Assert.Equal(string.Empty, parsed.DisplayName);
+        }
     }
 }

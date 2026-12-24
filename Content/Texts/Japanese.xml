@@ -127,15 +127,15 @@
   <xe.craft.mode.craft>製造</xe.craft.mode.craft>
   <xe.craft.mode.deconstruct>分解</xe.craft.mode.deconstruct>
   <xe.craft.craftableonly>製造可のみ</xe.craft.craftableonly>
-  <xe.craft.badge.ready>準備完了</xe.craft.badge.ready>
-  <xe.craft.badge.subcraft>自動中間製造</xe.craft.badge.subcraft>
+  <xe.craft.badge.ready>可</xe.craft.badge.ready>
+  <xe.craft.badge.subcraft>連鎖</xe.craft.badge.subcraft>
   <xe.craft.badge.missing>素材不足</xe.craft.badge.missing>
   <xe.craft.selecthint>左側からレシピまたは保管アイテムを選択して詳細確認・発注してください</xe.craft.selecthint>
   <xe.craft.qualitynote>自動製造: スキル経験値 0 | 通常品質固定</xe.craft.qualitynote>
-  <xe.craft.ingredients>必要素材（在庫 / 必要数）:</xe.craft.ingredients>
-  <xe.craft.substeps>自動中間製造ステップ:</xe.craft.substeps>
-  <xe.craft.missing>不足している基礎素材:</xe.craft.missing>
-  <xe.craft.outputs>分解産出物:</xe.craft.outputs>
+  <xe.craft.ingredients>必要素材</xe.craft.ingredients>
+  <xe.craft.substeps>自動中間製作</xe.craft.substeps>
+  <xe.craft.missing>不足素材</xe.craft.missing>
+  <xe.craft.outputs>分解結果</xe.craft.outputs>
   <xe.craft.queuecraft>製造発注</xe.craft.queuecraft>
   <xe.craft.queuedeconstruct>分解発注</xe.craft.queuedeconstruct>
   <xe.craft.max>最大</xe.craft.max>
@@ -318,7 +318,7 @@
   <xe.display.redo>やり直す</xe.display.redo>
   <xe.display.clearinvalid>無効削除</xe.display.clearinvalid>
   <xe.display.clone.btn>他画面を複写</xe.display.clone.btn>
-  <xe.display.clone.title>コピー元の既存ディスプレイを選択</xe.display.clone.title>
+  <xe.display.clone.title>既存画面を複製</xe.display.clone.title>
   <xe.display.clone.empty>艦内に他の設定済ディスプレイがありません</xe.display.clone.empty>
   <xe.display.staging>仮置きトレイ（下のカードを選び、空きマスをクリックして配置）</xe.display.staging>
   <xe.display.staging.empty>空</xe.display.staging.empty>
@@ -444,7 +444,7 @@
   <xe.wpower.profile.combat>戦闘</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>緊急</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>無線配電プロファイルを切り替えました</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5秒:%1 / 30秒:%2 kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1 · 30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>予備残量</xe.powerhub.reserve>
   <xe.powerhub.chargecap>充電上限</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>停止</xe.powerhub.chargeoff>
@@ -482,8 +482,8 @@
   <xe.power.filter.all>すべて</xe.power.filter.all>
 
   <xe.power.cellcount>セル %1 枚</xe.power.cellcount>
-  <xe.power.reactorline>原子炉供給: %1 kW</xe.power.reactorline>
-  <xe.power.dockedline>電力網/陸電: %1 kW</xe.power.dockedline>
+  <xe.power.reactorline>供給 %1kW</xe.power.reactorline>
+  <xe.power.dockedline>外部 %1kW</xe.power.dockedline>
   <xe.power.wirelesscap>無線容量: %1 / %2 kW</xe.power.wirelesscap>
   <xe.power.dev.wiredpending>有線給電中</xe.power.dev.wiredpending>
   <xe.power.dev.wiredpending.tip>この機器は現在バニラの有線電力網から給電されています（コア結合やループ保護によりソフト分離がスキップされています）。</xe.power.dev.wiredpending.tip>
@@ -582,14 +582,14 @@
   <xe.drive.preset.lockersfirst>ロッカー優先</xe.drive.preset.lockersfirst>
   <xe.drive.preset.disksfirst>ディスク優先</xe.drive.preset.disksfirst>
   <xe.tip.drivepreset>ME ドライブセルと艦内ロッカーの収納優先度をワンクリックで設定します</xe.tip.drivepreset>
-  <xe.drive.summary.ro>‖color:gui.orange‖読込専用‖color:end‖：セルからの取り出しのみ行い、新規収納はスキップします</xe.drive.summary.ro>
-  <xe.drive.summary.lockersfirst>‖color:gui.green‖優先度 %1（ロッカー優先）‖color:end‖：艦内ロッカーを先に埋め、溢れた分をディスクへ収納</xe.drive.summary.lockersfirst>
-  <xe.drive.summary.disksfirst>‖color:gui.yellow‖優先度 %1（ディスク優先）‖color:end‖：新規収納アイテムを艦内ロッカーより先にディスクへ保存</xe.drive.summary.disksfirst>
-  <xe.drive.summary.default>‖color:gui.yellow‖既定優先度 (0)‖color:end‖：ロッカーと同順位（同順位ではタグなしロッカーよりディスク優先）</xe.drive.summary.default>
-  <xe.bus.summary.bufferin>‖color:gui.yellow‖自動回収バッファ（優先 %1）‖color:end‖：このコンテナの中身を上位の保管先へ自動回収</xe.bus.summary.bufferin>
-  <xe.bus.summary.pickupout>‖color:gui.green‖補給出力（優先 %1）‖color:end‖：ネットワークから補給枠の在庫を自動維持</xe.bus.summary.pickupout>
-  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖条件付保管（優先 %1 · %2）‖color:end‖：指定タグのアイテムを優先的に保管</xe.bus.summary.storagefiltered>
-  <xe.bus.summary.storage>‖color:gui.blue‖通常保管（優先 %1 · %2）‖color:end‖：ネットワークストレージへマウント</xe.bus.summary.storage>
+  <xe.drive.summary.ro>‖color:gui.orange‖読取専用‖color:end‖</xe.drive.summary.ro>
+  <xe.drive.summary.lockersfirst>‖color:gui.green‖優先 %1, ロッカー優先‖color:end‖</xe.drive.summary.lockersfirst>
+  <xe.drive.summary.disksfirst>‖color:gui.yellow‖優先 %1, ディスク優先‖color:end‖</xe.drive.summary.disksfirst>
+  <xe.drive.summary.default>‖color:gui.yellow‖優先 0, 標準‖color:end‖</xe.drive.summary.default>
+  <xe.bus.summary.bufferin>‖color:gui.yellow‖自動仕分, %1‖color:end‖</xe.bus.summary.bufferin>
+  <xe.bus.summary.pickupout>‖color:gui.green‖補給出力, %1‖color:end‖</xe.bus.summary.pickupout>
+  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖指定収納, %1, %2‖color:end‖</xe.bus.summary.storagefiltered>
+  <xe.bus.summary.storage>‖color:gui.blue‖通常収納, %1, %2‖color:end‖</xe.bus.summary.storage>
   <xe.craft.autorefillglobal>0% 消耗品の自動補充</xe.craft.autorefillglobal>
   <xe.state.on>ON</xe.state.on>
   <xe.state.off>OFF</xe.state.off>
@@ -620,7 +620,7 @@
 
   <xe.display.sizebadge>%1 (%2 枚)</xe.display.sizebadge>
   <xe.display.templates.btn>テンプレート / 複写</xe.display.templates.btn>
-  <xe.display.templates.title>レイアウトテンプレートと既存画面の複写</xe.display.templates.title>
+  <xe.display.templates.title>テンプレート・複製</xe.display.templates.title>
   <xe.display.preview.btn>プレビュー</xe.display.preview.btn>
   <xe.display.pintohud.btn>HUD に固定</xe.display.pintohud.btn>
   <xe.display.palette.tip>「%1」ウィジェットをキャンバスに配置</xe.display.palette.tip>
@@ -743,13 +743,13 @@
   <xe.net.room.clear.tip>区画フィルタを解除し全区画を表示</xe.net.room.clear.tip>
   <xe.net.room.title>区画でコンテナを絞り込み</xe.net.room.title>
   <xe.net.room.all>全区画</xe.net.room.all>
-  <xe.net.room.hint>区画をクリックして即座に絞込 · シアン=保管ノードあり · ゴールド=選択中</xe.net.room.hint>
+  <xe.net.room.hint>部屋をクリック · 青=収納あり · 金=選択中</xe.net.room.hint>
   <xe.net.room.tipnodes>%1 · 保管ノード %2 個</xe.net.room.tipnodes>
   <xe.net.room.tipempty>%1 · リンク済コンテナなし</xe.net.room.tipempty>
   <xe.power.search.tip>機器名・区画名で無線機器を絞り込み...</xe.power.search.tip>
   <xe.power.room.btn.tip>艦内マップを開き、区画をクリックして無線機器を絞り込みます</xe.power.room.btn.tip>
   <xe.power.room.title>区画で無線機器を絞り込み</xe.power.room.title>
-  <xe.power.room.hint>区画をクリックして即座に絞込 · シアン=登録機器あり · ゴールド=選択中</xe.power.room.hint>
+  <xe.power.room.hint>部屋をクリック · 青=設備あり · 金=選択中</xe.power.room.hint>
   <xe.power.room.tipnodes>%1 · 無線機器 %2 台</xe.power.room.tipnodes>
   <xe.power.room.tipempty>%1 · 登録済無線機器なし</xe.power.room.tipempty>
   <xe.vanilladisplay.preview>ライブプレビュー</xe.vanilladisplay.preview>
@@ -776,7 +776,7 @@
   <xe.power.bulk.btn>一括操作</xe.power.bulk.btn>
   <xe.power.bulk.tip>全艦機器の一括登録または全無線リンクの解除を行います</xe.power.bulk.tip>
   <xe.craft.esttime>約 %1秒</xe.craft.esttime>
-  <xe.craft.basematerials>必要基礎素材の合計（在庫 / 必要数）:</xe.craft.basematerials>
+  <xe.craft.basematerials>基本原料</xe.craft.basematerials>
   <xe.craft.autoeject.hint>出力先の対応ストレージがありません。完成品はターミナル横に自動排出されます。</xe.craft.autoeject.hint>
   <xe.craft.clearqueue>キュー消去</xe.craft.clearqueue>
   <xe.craft.clearqueue.tip>待機中・稼働中のすべての自動タスクをキャンセルし、搬入済素材を返却します</xe.craft.clearqueue.tip>
@@ -803,7 +803,7 @@
   <xe.msg.autorefillthreshold>自動補充しきい値を ≤%1% に設定しました</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>クリックで自動補充しきい値を切替（0% / 20% / 50% / 99%）。酸素・充電ラックはこの値で直接動作し、工作レシピの補充はバニラの最大耐久制限を受けます。</xe.craft.autorefillthreshold.tip>
   <entityname.xe_access_panel>XE 壁掛けアクセスパネル</entityname.xe_access_panel>
-  <entitydescription.xe_access_panel>エアロックや医務室向けの小型壁掛けアクセス端末。xe_data_in 配線または AP 無線範囲内で利用でき、AI クルーも自動で利用します。パネルごとの初期フィルタとホワイトリストを保存可能。</entitydescription.xe_access_panel>
+  <entitydescription.xe_access_panel>エアロックや医務室向けの小型壁掛けアクセス端末。配線または AP 無線範囲内で利用でき、AI クルーも自動で利用します。パネルごとの初期フィルタとホワイトリストを保存可能。</entitydescription.xe_access_panel>
   <xe.bus.keeplist>保持</xe.bus.keeplist>
   <xe.bus.keeplist.tip>カンマ区切りの ID/タグ（例: underwaterscooter:2, plasmacutter:1）。通常モードではこのリスト内のアイテムを保管庫に残します。</xe.bus.keeplist.tip>
   <xe.bus.invertkeep>反転</xe.bus.invertkeep>
@@ -866,4 +866,24 @@
   <xe.ui.freezelayout.state.locked>並び固定：オン</xe.ui.freezelayout.state.locked>
   <xe.ui.freezelayout.state.unlocked>並び固定：オフ</xe.ui.freezelayout.state.unlocked>
   <xe.ui.favorite.tip>お気に入り（先頭に固定）</xe.ui.favorite.tip>
+  <xe.craft.machinefilter.all>全設備</xe.craft.machinefilter.all>
+  <xe.craft.machinefilter.fab>ファブリケーター</xe.craft.machinefilter.fab>
+  <xe.craft.machinefilter.med>医療用ファブリケーター</xe.craft.machinefilter.med>
+  <xe.craft.machinefilter.tip>設備フィルター：%1（クリックで切替）</xe.craft.machinefilter.tip>
+  <xe.craft.sort.craftable>作成可能順</xe.craft.sort.craftable>
+  <xe.craft.sort.category>カテゴリ順</xe.craft.sort.category>
+  <xe.craft.sort.name>名前順</xe.craft.sort.name>
+  <xe.craft.sort.stock>在庫順</xe.craft.sort.stock>
+  <xe.craft.sort.tip>並び替え：%1（クリックで切替）</xe.craft.sort.tip>
+  <xe.craft.favfilter.tip>お気に入りのみ表示（行にカーソルを合わせて P でピン留め）</xe.craft.favfilter.tip>
+  <xe.craft.favbtn.tip>お気に入り切替（先頭に固定）</xe.craft.favbtn.tip>
+  <xe.craft.favbtn.remove.tip>お気に入り済み — クリックして解除</xe.craft.favbtn.remove.tip>
+  <xe.craft.back.tip>%1 に戻る</xe.craft.back.tip>
+  <xe.craft.badge.locked>未解放</xe.craft.badge.locked>
+  <xe.craft.meta.stock>在庫: %1</xe.craft.meta.stock>
+  <xe.craft.meta.cycletime>%1秒/回</xe.craft.meta.cycletime>
+  <xe.craft.meta.decontime>%1秒/個</xe.craft.meta.decontime>
+  <xe.craft.meta.fixedquality>通常品質固定</xe.craft.meta.fixedquality>
+  <xe.craft.meta.skills>参考スキル: %1</xe.craft.meta.skills>
+  <xe.craft.qualitynote.tip>自動製造ではスキル経験値を得られず、通常品質で固定されます。経験値や高品質品が必要な場合はバニラのファブリケーターを手動で使用してください。</xe.craft.qualitynote.tip>
 </infotexts>

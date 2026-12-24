@@ -338,8 +338,8 @@ namespace XenoEnergistics.HudOverlay
             if (maxSz <= 4f || string.IsNullOrWhiteSpace(itemId) || ItemPrefab.Prefabs == null) { return; }
             if (!ItemPrefab.Prefabs.TryGet(new Identifier(itemId.Trim()), out ItemPrefab? prefab) || prefab == null) { return; }
             Sprite? spr = prefab.InventoryIcon ?? prefab.Sprite;
-            if (spr == null || spr.size.X <= 0f || spr.size.Y <= 0f) { return; }
-            float scale = MathF.Min(maxSz / spr.size.X, maxSz / spr.size.Y);
+            if (!XenoEnergistics.UI.XeRuleIconHelper.IsSpriteDrawable(spr)) { return; }
+            float scale = MathF.Min(maxSz / spr!.size.X, maxSz / spr.size.Y);
             Color clr = ReferenceEquals(spr, prefab.InventoryIcon) ? prefab.InventoryIconColor : prefab.SpriteColor;
             if (!online) { clr *= 0.65f; }
             spr.Draw(sb, center, clr, spr.Origin, rotate: 0f, scale: scale, depth: 0.075f);

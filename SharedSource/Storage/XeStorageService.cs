@@ -1256,11 +1256,15 @@ namespace XenoEnergistics.Storage
                                         quality: key.Quality,
                                         onSpawned: spawned =>
                                         {
-                                            if (spawned != null && !spawned.Removed && spawned.MaxCondition > 0f)
+                                            if (spawned == null || spawned.Removed) { return; }
+                                            if (spawned.MaxCondition > 0f)
                                             {
                                                 spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * (actualPct / 100f), 0f, spawned.MaxCondition);
                                             }
-                                            XeMissionBridge.NotifyVirtualItemExtractedToWorld(spawned, actor.Submarine, actor);
+                                            if (actor != null && !actor.Removed)
+                                            {
+                                                XeMissionBridge.NotifyVirtualItemExtractedToWorld(spawned, actor.Submarine, actor);
+                                            }
                                         });
                                     stopActorFull = true;
                                     break;
@@ -1280,11 +1284,15 @@ namespace XenoEnergistics.Storage
                                     onSpawned: spawned =>
                                     {
                                         _pendingActorSpawns.Release(actorId, spawnedPrefabId, 1);
-                                        if (spawned != null && !spawned.Removed && spawned.MaxCondition > 0f)
+                                        if (spawned == null || spawned.Removed) { return; }
+                                        if (spawned.MaxCondition > 0f)
                                         {
                                             spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * (actualPct / 100f), 0f, spawned.MaxCondition);
                                         }
-                                        XeMissionBridge.NotifyVirtualItemExtractedToWorld(spawned, actor.Submarine, actor);
+                                        if (actor != null && !actor.Removed)
+                                        {
+                                            XeMissionBridge.NotifyVirtualItemExtractedToWorld(spawned, actor.Submarine, actor);
+                                        }
                                     },
                                     spawnIfInventoryFull: true);
 

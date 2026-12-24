@@ -1453,6 +1453,15 @@ namespace XenoEnergistics.Storage
             }
         }
 
+        private const int MaxDecompressedV3Bytes = 64 * 1024 * 1024;
+        private const int MaxV3EntryCount = 1_000_000;
+
+        private static bool IsValidV3Count(int count, long remainingBytes, int minBytesPerEntry = 1)
+        {
+            if (count < 0 || count > MaxV3EntryCount) { return false; }
+            return (long)count * minBytesPerEntry <= remainingBytes;
+        }
+
         private void DeserializeV3(string base64)
         {
             if (string.IsNullOrWhiteSpace(base64)) { return; }
@@ -1472,7 +1481,7 @@ namespace XenoEnergistics.Storage
                 using var inMs = new MemoryStream(compressed);
                 using var deflate = new DeflateStream(inMs, CompressionMode.Decompress);
                 using var rawMs = new MemoryStream();
-                deflate.CopyTo(rawMs);
+                XeVaultSerializer.CopyBounded(deflate, rawMs, MaxDecompressedV3Bytes, "Virtual cell v3 payload");
                 rawMs.Position = 0;
 
                 using var reader = new BinaryReader(rawMs, Encoding.UTF8, leaveOpen: true);
@@ -1481,12 +1490,22 @@ namespace XenoEnergistics.Storage
 
                 // L1 section
                 int l1KeyCount = reader.ReadInt32();
+                if (!IsValidV3Count(l1KeyCount, rawMs.Length - rawMs.Position, minBytesPerEntry: 6))
+                {
+                    Clear();
+                    return;
+                }
                 for (int i = 0; i < l1KeyCount; i++)
                 {
                     string idStr = reader.ReadString();
                     int quality = reader.ReadByte();
                     int bucketCount = reader.ReadInt32();
-                    if (string.IsNullOrEmpty(idStr) || bucketCount <= 0)
+                    if (!IsValidV3Count(bucketCount, rawMs.Length - rawMs.Position, minBytesPerEntry: 6))
+                    {
+                        Clear();
+                        return;
+                    }
+                    if (string.IsNullOrEmpty(idStr) || bucketCount == 0)
                     {
                         for (int skip = 0; skip < bucketCount; skip++)
                         {
@@ -1515,7 +1534,12 @@ namespace XenoEnergistics.Storage
 
                 // L2 template pool
                 int templateCount = reader.ReadInt32();
-                var templates = new string[Math.Max(0, templateCount)];
+                if (!IsValidV3Count(templateCount, rawMs.Length - rawMs.Position, minBytesPerEntry: 1))
+                {
+                    Clear();
+                    return;
+                }
+                var templates = new string[templateCount];
                 for (int i = 0; i < templateCount; i++)
                 {
                     templates[i] = reader.ReadString();
@@ -1523,6 +1547,11 @@ namespace XenoEnergistics.Storage
 
                 // L2 buckets (ZERO XML parsing!)
                 int bucketTotal = reader.ReadInt32();
+                if (!IsValidV3Count(bucketTotal, rawMs.Length - rawMs.Position, minBytesPerEntry: 32))
+                {
+                    Clear();
+                    return;
+                }
                 for (int i = 0; i < bucketTotal; i++)
                 {
                     string idStr = reader.ReadString();
@@ -1541,6 +1570,11 @@ namespace XenoEnergistics.Storage
                     bool isIgnoredByAi = reader.ReadBoolean();
 
                     int subMapState = reader.ReadInt32();
+                    if (subMapState > 0 && !IsValidV3Count(subMapState, rawMs.Length - rawMs.Position, minBytesPerEntry: 5))
+                    {
+                        Clear();
+                        return;
+                    }
                     bool subComputed = subMapState >= 0;
                     Dictionary<Identifier, int>? subCounts = null;
                     if (subMapState > 0)

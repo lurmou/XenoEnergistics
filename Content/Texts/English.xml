@@ -128,14 +128,14 @@
   <xe.craft.mode.deconstruct>Deconstruct</xe.craft.mode.deconstruct>
   <xe.craft.craftableonly>Craftable</xe.craft.craftableonly>
   <xe.craft.badge.ready>Ready</xe.craft.badge.ready>
-  <xe.craft.badge.subcraft>Sub-Craft</xe.craft.badge.subcraft>
+  <xe.craft.badge.subcraft>Sub</xe.craft.badge.subcraft>
   <xe.craft.badge.missing>Missing</xe.craft.badge.missing>
   <xe.craft.selecthint>Select a recipe or stored item on the left to inspect and queue jobs</xe.craft.selecthint>
   <xe.craft.qualitynote>Automated crafting: 0 skill XP | Fixed normal quality</xe.craft.qualitynote>
-  <xe.craft.ingredients>Required Ingredients (Stock / Needed):</xe.craft.ingredients>
-  <xe.craft.substeps>Auto Sub-Crafting Steps:</xe.craft.substeps>
-  <xe.craft.missing>Missing Base Materials:</xe.craft.missing>
-  <xe.craft.outputs>Deconstruction Outputs:</xe.craft.outputs>
+  <xe.craft.ingredients>Ingredients</xe.craft.ingredients>
+  <xe.craft.substeps>Sub-Crafts</xe.craft.substeps>
+  <xe.craft.missing>Missing</xe.craft.missing>
+  <xe.craft.outputs>Outputs</xe.craft.outputs>
   <xe.craft.queuecraft>Queue Craft</xe.craft.queuecraft>
   <xe.craft.queuedeconstruct>Queue Deconstruct</xe.craft.queuedeconstruct>
   <xe.craft.max>Max</xe.craft.max>
@@ -318,7 +318,7 @@
   <xe.display.redo>Redo</xe.display.redo>
   <xe.display.clearinvalid>Clear Lost</xe.display.clearinvalid>
   <xe.display.clone.btn>Copy Screen</xe.display.clone.btn>
-  <xe.display.clone.title>Select Existing Display to Copy</xe.display.clone.title>
+  <xe.display.clone.title>Copy Existing</xe.display.clone.title>
   <xe.display.clone.empty>No other configured displays on submarine</xe.display.clone.empty>
   <xe.display.staging>Staging Tray (select a card below, then click an empty cell)</xe.display.staging>
   <xe.display.staging.empty>Empty</xe.display.staging.empty>
@@ -445,7 +445,7 @@
   <xe.wpower.profile.combat>Combat</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>Eco</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>Updated wireless power distribution profile</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s:%1 / 30s:%2 kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1 · 30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>Reserve</xe.powerhub.reserve>
   <xe.powerhub.chargecap>Chg Cap</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>Off</xe.powerhub.chargeoff>
@@ -483,8 +483,8 @@
   <xe.power.filter.all>All</xe.power.filter.all>
 
   <xe.power.cellcount>%1 Cell(s)</xe.power.cellcount>
-  <xe.power.reactorline>Reactor Supply: %1 kW</xe.power.reactorline>
-  <xe.power.dockedline>Grid/Shore: %1 kW</xe.power.dockedline>
+  <xe.power.reactorline>Gen %1kW</xe.power.reactorline>
+  <xe.power.dockedline>Shore %1kW</xe.power.dockedline>
   <xe.power.wirelesscap>Wireless: %1 / %2 kW</xe.power.wirelesscap>
   <xe.power.dev.wiredpending>Wired Supply</xe.power.dev.wiredpending>
   <xe.power.dev.wiredpending.tip>This device is currently powered by the vanilla wired grid (software isolation skipped due to controller coupling or loop protection).</xe.power.dev.wiredpending.tip>
@@ -583,14 +583,14 @@
   <xe.drive.preset.lockersfirst>Lockers First</xe.drive.preset.lockersfirst>
   <xe.drive.preset.disksfirst>Disks First</xe.drive.preset.disksfirst>
   <xe.tip.drivepreset>One-click priority preset between ME Drive cells and auto-mounted ship lockers</xe.tip.drivepreset>
-  <xe.drive.summary.ro>‖color:gui.orange‖Read-Only‖color:end‖: extracts from cells only; new deposits skip this drive</xe.drive.summary.ro>
-  <xe.drive.summary.lockersfirst>‖color:gui.green‖Priority %1 (Lockers First)‖color:end‖: ship lockers fill first; disks catch overflow</xe.drive.summary.lockersfirst>
-  <xe.drive.summary.disksfirst>‖color:gui.yellow‖Priority %1 (Disks First)‖color:end‖: new deposits enter disks before ship lockers</xe.drive.summary.disksfirst>
-  <xe.drive.summary.default>‖color:gui.yellow‖Default Priority (0)‖color:end‖: same tier as ship lockers; disks outrank untagged lockers</xe.drive.summary.default>
-  <xe.bus.summary.bufferin>‖color:gui.yellow‖Auto-Sort Buffer (Pri %1)‖color:end‖: sweeps this container into higher-priority storage</xe.bus.summary.bufferin>
-  <xe.bus.summary.pickupout>‖color:gui.green‖Restock Output (Pri %1)‖color:end‖: keeps this container topped up to quota from network</xe.bus.summary.pickupout>
-  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖Filtered Storage (Pri %1 · %2)‖color:end‖: routes tagged items first in this container</xe.bus.summary.storagefiltered>
-  <xe.bus.summary.storage>‖color:gui.blue‖Storage (Pri %1 · %2)‖color:end‖: mounts this container into network storage</xe.bus.summary.storage>
+  <xe.drive.summary.ro>‖color:gui.orange‖Read-Only‖color:end‖</xe.drive.summary.ro>
+  <xe.drive.summary.lockersfirst>‖color:gui.green‖Lockers First (Pri %1)‖color:end‖</xe.drive.summary.lockersfirst>
+  <xe.drive.summary.disksfirst>‖color:gui.yellow‖Disks First (Pri %1)‖color:end‖</xe.drive.summary.disksfirst>
+  <xe.drive.summary.default>‖color:gui.yellow‖Balanced (Pri 0)‖color:end‖</xe.drive.summary.default>
+  <xe.bus.summary.bufferin>‖color:gui.yellow‖Buffer (%1)‖color:end‖</xe.bus.summary.bufferin>
+  <xe.bus.summary.pickupout>‖color:gui.green‖Restock (%1)‖color:end‖</xe.bus.summary.pickupout>
+  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖Filtered (%1, %2)‖color:end‖</xe.bus.summary.storagefiltered>
+  <xe.bus.summary.storage>‖color:gui.blue‖Storage (%1, %2)‖color:end‖</xe.bus.summary.storage>
   <xe.craft.autorefillglobal>Auto-Refill Consumables</xe.craft.autorefillglobal>
   <xe.state.on>ON</xe.state.on>
   <xe.state.off>OFF</xe.state.off>
@@ -621,7 +621,7 @@
 
   <xe.display.sizebadge>%1 (%2 tiles)</xe.display.sizebadge>
   <xe.display.templates.btn>Templates / Copy</xe.display.templates.btn>
-  <xe.display.templates.title>Layout Templates &amp; Copy Existing Screen</xe.display.templates.title>
+  <xe.display.templates.title>Templates &amp; Copy</xe.display.templates.title>
   <xe.display.preview.btn>Preview</xe.display.preview.btn>
   <xe.display.pintohud.btn>Pin -&gt; HUD</xe.display.pintohud.btn>
   <xe.display.palette.tip>Place %1 widget on canvas</xe.display.palette.tip>
@@ -744,13 +744,13 @@
   <xe.net.room.clear.tip>Clear room filter and show all rooms</xe.net.room.clear.tip>
   <xe.net.room.title>Filter Containers by Room</xe.net.room.title>
   <xe.net.room.all>All Rooms</xe.net.room.all>
-  <xe.net.room.hint>Click any room to filter &amp; auto-close · Cyan = has storage · Gold = active</xe.net.room.hint>
+  <xe.net.room.hint>Click room · Cyan = storage · Gold = selected</xe.net.room.hint>
   <xe.net.room.tipnodes>%1 · %2 storage node(s)</xe.net.room.tipnodes>
   <xe.net.room.tipempty>%1 · No linked containers</xe.net.room.tipempty>
   <xe.power.search.tip>Filter wireless devices by name or room...</xe.power.search.tip>
   <xe.power.room.btn.tip>Open submarine room map and click a room to filter wireless devices</xe.power.room.btn.tip>
   <xe.power.room.title>Filter Wireless Devices by Room</xe.power.room.title>
-  <xe.power.room.hint>Click any room to filter &amp; auto-close · Cyan = has devices · Gold = active</xe.power.room.hint>
+  <xe.power.room.hint>Click room · Cyan = devices · Gold = selected</xe.power.room.hint>
   <xe.power.room.tipnodes>%1 · %2 wireless device(s)</xe.power.room.tipnodes>
   <xe.power.room.tipempty>%1 · No enrolled wireless devices</xe.power.room.tipempty>
   <xe.vanilladisplay.preview>Live Preview</xe.vanilladisplay.preview>
@@ -777,7 +777,7 @@
   <xe.power.bulk.btn>Bulk Actions</xe.power.bulk.btn>
   <xe.power.bulk.tip>Enroll all submarine devices or clear all wireless power links</xe.power.bulk.tip>
   <xe.craft.esttime>~%1s</xe.craft.esttime>
-  <xe.craft.basematerials>Base Raw Materials Total (Stock / Needed):</xe.craft.basematerials>
+  <xe.craft.basematerials>Raw Materials</xe.craft.basematerials>
   <xe.craft.autoeject.hint>No compatible network storage for output; finished item will auto-eject beside terminal.</xe.craft.autoeject.hint>
   <xe.craft.clearqueue>Clear Queue</xe.craft.clearqueue>
   <xe.craft.clearqueue.tip>Cancel all queued and active automation jobs and return staged ingredients</xe.craft.clearqueue.tip>
@@ -804,7 +804,7 @@
   <xe.msg.autorefillthreshold>Auto-refill threshold set to ≤%1%</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>Click to cycle auto-refill threshold (0% / 20% / 50% / 99%). Refill racks and charging docks use this threshold directly; fabricator refill recipes remain capped by vanilla maxcondition.</xe.craft.autorefillthreshold.tip>
   <entityname.xe_access_panel>XE Wall Access Panel</entityname.xe_access_panel>
-  <entitydescription.xe_access_panel>Compact wall-mounted terminal for quick storage access from airlocks, medbays, or gunnery corridors. Wire xe_data_in or use AP wireless coverage; AI crew can also retrieve and deposit items here. Supports per-panel default open filters and personal whitelists.</entitydescription.xe_access_panel>
+  <entitydescription.xe_access_panel>Compact wall-mounted terminal for quick storage access from airlocks, medbays, or gunnery corridors. Wire a data port or stay within AP wireless coverage; AI crew can also retrieve and deposit items here. Supports per-panel default open filters and personal whitelists.</entitydescription.xe_access_panel>
   <xe.bus.keeplist>Keep</xe.bus.keeplist>
   <xe.bus.keeplist.tip>Comma-separated IDs/tags with optional counts (e.g. underwaterscooter:2, plasmacutter:1, oxygentank). Items on this list stay in the cabinet during Import/Sort unless Invert is enabled.</xe.bus.keeplist.tip>
   <xe.bus.invertkeep>Invert</xe.bus.invertkeep>
@@ -867,4 +867,24 @@ Click to configure Keep Only / Stock Quota</xe.ui.cabxe.tip>
   <xe.ui.freezelayout.state.locked>Order Lock: Locked</xe.ui.freezelayout.state.locked>
   <xe.ui.freezelayout.state.unlocked>Order Lock: Unlocked</xe.ui.freezelayout.state.unlocked>
   <xe.ui.favorite.tip>Favorited (Pinned to top)</xe.ui.favorite.tip>
+  <xe.craft.machinefilter.all>All Machines</xe.craft.machinefilter.all>
+  <xe.craft.machinefilter.fab>Fabricator</xe.craft.machinefilter.fab>
+  <xe.craft.machinefilter.med>Medical Fabricator</xe.craft.machinefilter.med>
+  <xe.craft.machinefilter.tip>Machine filter: %1 (click to cycle)</xe.craft.machinefilter.tip>
+  <xe.craft.sort.craftable>Craftable First</xe.craft.sort.craftable>
+  <xe.craft.sort.category>Category</xe.craft.sort.category>
+  <xe.craft.sort.name>Name</xe.craft.sort.name>
+  <xe.craft.sort.stock>Stock</xe.craft.sort.stock>
+  <xe.craft.sort.tip>Sort: %1 (click to cycle)</xe.craft.sort.tip>
+  <xe.craft.favfilter.tip>Show favorited items only (hover a row and press P to pin)</xe.craft.favfilter.tip>
+  <xe.craft.favbtn.tip>Toggle favorite (pin to top)</xe.craft.favbtn.tip>
+  <xe.craft.favbtn.remove.tip>Favorited — click to remove</xe.craft.favbtn.remove.tip>
+  <xe.craft.back.tip>Back to %1</xe.craft.back.tip>
+  <xe.craft.badge.locked>Locked</xe.craft.badge.locked>
+  <xe.craft.meta.stock>Stock: %1</xe.craft.meta.stock>
+  <xe.craft.meta.cycletime>%1s/cycle</xe.craft.meta.cycletime>
+  <xe.craft.meta.decontime>%1s/item</xe.craft.meta.decontime>
+  <xe.craft.meta.fixedquality>Fixed Normal Quality</xe.craft.meta.fixedquality>
+  <xe.craft.meta.skills>Skills (ref): %1</xe.craft.meta.skills>
+  <xe.craft.qualitynote.tip>Automated crafting grants 0 skill XP and always outputs normal quality. Use a vanilla Fabricator manually for skill XP and higher-quality crafts.</xe.craft.qualitynote.tip>
 </infotexts>

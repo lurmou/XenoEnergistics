@@ -152,9 +152,16 @@ namespace XenoEnergistics.UI
         private GUIButton? filterAllBtn;
         private GUIButton? filterDrivesBtn;
         private GUIButton? filterCabinetsBtn;
+        private GUIImage? filterAllIcon;
+        private GUIImage? filterDrivesIcon;
+        private GUIImage? filterCabinetsIcon;
+        private GUITextBlock? filterAllLabel;
+        private GUITextBlock? filterDrivesLabel;
+        private GUITextBlock? filterCabinetsLabel;
         private GUIButton? linkAllBtn;
         private GUIButton? unlinkAllBtn;
         private GUIButton? importAllBtn;
+        private GUIImage? roomFilterIcon;
 
         // Side room-picker popover (anchored beside left Room Filter button)
         private GUIFrame? roomPickerPopover;
@@ -184,6 +191,7 @@ namespace XenoEnergistics.UI
         private GUIFrame? configSummaryStrip;
         private GUITextBlock? configSummaryLabel;
         private GUIButton? configDrawerToggleBtn;
+        private GUIImage? configDrawerToggleIcon;
         private GUIFrame? configEditorHost;
         private GUIFrame? detailSectionFrame;
         private GUILayoutGroup? detailSectionCol;
@@ -194,9 +202,14 @@ namespace XenoEnergistics.UI
         private GUIButton? driveLockersFirstBtn;
         private GUIButton? driveBalancedBtn;
         private GUIButton? driveDisksFirstBtn;
+        private GUIImage? driveLockersFirstIcon;
+        private GUIImage? driveBalancedIcon;
+        private GUIImage? driveDisksFirstIcon;
         private GUITextBlock? drivePriorityLabel;
         private GUIButton? driveRwBtn;
         private GUIButton? driveRoBtn;
+        private GUIImage? driveRwIcon;
+        private GUIImage? driveRoIcon;
         private GUIButton? driveRawToggleBtn;
         private GUILayoutGroup? driveRawExprRow;
         private GUITextBox? driveAllowBox;
@@ -210,10 +223,17 @@ namespace XenoEnergistics.UI
         private GUIButton? busRoleStorageBtn;
         private GUIButton? busRoleBufferBtn;
         private GUIButton? busRolePickupBtn;
+        private GUIImage? busRoleStorageIcon;
+        private GUIImage? busRoleBufferIcon;
+        private GUIImage? busRolePickupIcon;
         private GUITextBlock? busPriorityLabel;
         private GUIButton? busRwBtn;
         private GUIButton? busRoBtn;
         private GUIButton? busWoBtn;
+        private GUIImage? busRwIcon;
+        private GUIImage? busRoIcon;
+        private GUIImage? busWoIcon;
+        private GUILayoutGroup? busPickupFlagsRow;
         private GUITickBox? busAutoReclaimTick;
         private GUITickBox? busReclaimUnlistedTick;
         private GUIButton? busRawToggleBtn;
@@ -323,7 +343,7 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.018f
             };
             leftSearchBox = new GUITextBox(
-                new RectTransform(new Vector2(0.58f, 1f), searchRow.RectTransform),
+                new RectTransform(new Vector2(0.86f, 1f), searchRow.RectTransform),
                 string.Empty,
                 null,
                 null,
@@ -347,14 +367,14 @@ namespace XenoEnergistics.UI
                 return true;
             };
 
-            roomFilterHost = new GUILayoutGroup(new RectTransform(new Vector2(0.40f, 1f), searchRow.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            roomFilterHost = new GUILayoutGroup(new RectTransform(new Vector2(0.12f, 1f), searchRow.RectTransform, Anchor.CenterRight), isHorizontal: true, Anchor.CenterRight)
             {
-                Stretch = true,
-                RelativeSpacing = 0.03f
+                Stretch = false,
+                RelativeSpacing = 0.04f
             };
             roomFilterBtn = new GUIButton(
-                new RectTransform(new Vector2(1f, 0.96f), roomFilterHost.RectTransform),
-                TextManager.Get("xe.net.room.btn").Fallback("Room"),
+                new RectTransform(new Vector2(0.96f, 0.96f), roomFilterHost.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                string.Empty,
                 Alignment.Center,
                 "GUIButtonSmallFreeScale")
             {
@@ -366,14 +386,20 @@ namespace XenoEnergistics.UI
                 }
             };
             roomFilterBtn.TextBlock.AutoScaleHorizontal = true;
+            roomFilterIcon = new GUIImage(new RectTransform(new Vector2(0.76f, 0.76f), roomFilterBtn.RectTransform, Anchor.Center), XeRuleIconHelper.GetUiIconSprite(XeUiIcon.RadarMap), scaleToFit: true)
+            {
+                CanBeFocused = false,
+                Color = XeRuleIconHelper.VanillaFramedIconNormal
+            };
 
             roomFilterClearBtn = new GUIButton(
-                new RectTransform(new Vector2(0.86f, 0.86f), roomFilterHost.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                new RectTransform(new Vector2(0.84f, 0.84f), roomFilterHost.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
                 string.Empty,
                 Alignment.Center,
                 "GUICancelButton")
             {
                 Visible = false,
+                IgnoreLayoutGroups = true,
                 ToolTip = TextManager.Get("xe.net.room.clear.tip").Fallback("Clear room filter and show all rooms"),
                 OnClicked = (_, _) =>
                 {
@@ -383,15 +409,42 @@ namespace XenoEnergistics.UI
             };
             SyncRoomFilterButtonVisual();
 
-            // 3) Category filter bar: All / Drives / Cabinets
-            var filterRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.052f), leftCol.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            // 3) Category filter bar: icon + count segmented tabs
+            var filterRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.048f), leftCol.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.015f
             };
-            filterAllBtn = CreateCompactButton(filterRow, 0.32f, string.Empty, "All (0)", () => SetLeftFilterMode(LeftFilterMode.All));
-            filterDrivesBtn = CreateCompactButton(filterRow, 0.34f, string.Empty, "Drives (0)", () => SetLeftFilterMode(LeftFilterMode.Drives));
-            filterCabinetsBtn = CreateCompactButton(filterRow, 0.34f, string.Empty, "Cabinets (0)", () => SetLeftFilterMode(LeftFilterMode.Cabinets));
+            filterAllBtn = XeUiChromeHelper.CreateIconLabelButton(
+                new RectTransform(new Vector2(0.32f, 1f), filterRow.RectTransform),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ViewGrid),
+                "0",
+                TextManager.GetWithVariable("xe.net.filter.all", "%1", "").Fallback("All"),
+                () => SetLeftFilterMode(LeftFilterMode.All),
+                out filterAllIcon,
+                out filterAllLabel,
+                iconRatio: 0.34f,
+                iconScale: 0.74f);
+            filterDrivesBtn = XeUiChromeHelper.CreateIconLabelButton(
+                new RectTransform(new Vector2(0.34f, 1f), filterRow.RectTransform),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.TabDrives),
+                "0",
+                TextManager.GetWithVariable("xe.net.filter.drives", "%1", "").Fallback("Drives"),
+                () => SetLeftFilterMode(LeftFilterMode.Drives),
+                out filterDrivesIcon,
+                out filterDrivesLabel,
+                iconRatio: 0.34f,
+                iconScale: 0.74f);
+            filterCabinetsBtn = XeUiChromeHelper.CreateIconLabelButton(
+                new RectTransform(new Vector2(0.34f, 1f), filterRow.RectTransform),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.TabStorage),
+                "0",
+                TextManager.GetWithVariable("xe.net.filter.cabinets", "%1", "").Fallback("Cabinets"),
+                () => SetLeftFilterMode(LeftFilterMode.Cabinets),
+                out filterCabinetsIcon,
+                out filterCabinetsLabel,
+                iconRatio: 0.34f,
+                iconScale: 0.74f);
             SyncLeftFilterButtons(0, 0, 0);
 
             // 4) Rich vanilla ListBoxElement device/cabinet list
@@ -425,57 +478,59 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.02f
             };
-            linkAllBtn = new GUIButton(
+            linkAllBtn = XeUiChromeHelper.CreateIconLabelButton(
                 new RectTransform(new Vector2(0.61f, 0.90f), linkRow.RectTransform),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionLink),
                 TextManager.Get("xe.net.linkallcabs").Fallback("Link All Containers"),
-                Alignment.Center,
-                "GUIButtonSmallFreeScale")
-            {
-                TextColor = ChipAllowColor,
-                ToolTip = TextManager.Get("xe.net.linkallcabs.tip"),
-                OnClicked = (_, _) =>
+                TextManager.Get("xe.net.linkallcabs.tip"),
+                () =>
                 {
                     CommitPendingTextEdits();
                     leftFilterMode = LeftFilterMode.All;
                     selectFirstBusOnNextDirectory = true;
                     XeCommandBus.RequestBulkContainerLink(terminalId, true, Character.Controlled);
-                    return true;
-                }
-            };
-            linkAllBtn.TextBlock.AutoScaleHorizontal = true;
+                },
+                out _,
+                out _,
+                iconTint: new Color(235, 255, 250, 255),
+                textColor: new Color(240, 255, 252, 255),
+                iconRatio: 0.18f,
+                iconScale: 0.72f);
+            XeUiChromeHelper.ApplyPrimaryButtonStyle(linkAllBtn);
 
-            unlinkAllBtn = new GUIButton(
+            unlinkAllBtn = XeUiChromeHelper.CreateIconLabelButton(
                 new RectTransform(new Vector2(0.37f, 0.90f), linkRow.RectTransform),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.UnlinkChain),
                 TextManager.Get("xe.net.unlinkallcabs").Fallback("Unlink All"),
-                Alignment.Center,
-                "GUIButtonSmallFreeScale")
-            {
-                TextColor = ChipDenyColor,
-                ToolTip = TextManager.Get("xe.net.unlinkallcabs.tip"),
-                OnClicked = (_, _) =>
+                TextManager.Get("xe.net.unlinkallcabs.tip"),
+                () =>
                 {
                     CommitPendingTextEdits();
                     XeCommandBus.RequestBulkContainerLink(terminalId, false, Character.Controlled);
-                    return true;
-                }
-            };
-            unlinkAllBtn.TextBlock.AutoScaleHorizontal = true;
+                },
+                out _,
+                out _,
+                iconTint: new Color(255, 198, 190, 255),
+                textColor: new Color(255, 198, 190, 255),
+                iconRatio: 0.24f,
+                iconScale: 0.70f);
+            XeUiChromeHelper.ApplyDangerButtonStyle(unlinkAllBtn);
 
-            importAllBtn = new GUIButton(
+            importAllBtn = XeUiChromeHelper.CreateIconLabelButton(
                 new RectTransform(new Vector2(1f, 0.44f), bulkCol.RectTransform),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.QuickDeposit),
                 TextManager.Get("xe.ui.importtodrives").Fallback("Import Sub Containers to Drives"),
-                Alignment.Center,
-                "GUIButtonSmallFreeScale")
-            {
-                ToolTip = TextManager.Get("xe.ui.importtodrives.tip"),
-                OnClicked = (_, _) =>
+                TextManager.Get("xe.ui.importtodrives.tip"),
+                () =>
                 {
                     CommitPendingTextEdits();
                     XeCommandBus.RequestImportCabinetsToDrives(terminalId, Character.Controlled);
-                    return true;
-                }
-            };
-            importAllBtn.TextBlock.AutoScaleHorizontal = true;
+                },
+                out _,
+                out _,
+                iconTint: XeRuleIconHelper.CyanActive,
+                iconRatio: 0.12f,
+                iconScale: 0.76f);
         }
 
         private void BuildRightPanel(GUILayoutGroup mainRow)
@@ -571,6 +626,8 @@ namespace XenoEnergistics.UI
                 XeRuleIconHelper.DangerIconTint,
                 iconScale: 0.76f);
 
+            XeUiChromeHelper.PopulateToolbarExtras(hdrActionsLayout, "network.header.actions", 0.92f);
+
             // 2) Collapsible inspector rule configuration drawer (default collapsed: 0.072f -> expands to 0.425f)
             configDrawerFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.072f), rightCol.RectTransform), "InnerFrameDark");
 
@@ -606,7 +663,7 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.015f
             };
             configSummaryLabel = new GUITextBlock(
-                new RectTransform(new Vector2(0.77f, 1f), summaryRow.RectTransform),
+                new RectTransform(new Vector2(0.91f, 1f), summaryRow.RectTransform),
                 string.Empty,
                 GUIStyle.TextColorBright,
                 GUIStyle.SmallFont,
@@ -616,21 +673,14 @@ namespace XenoEnergistics.UI
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            configDrawerToggleBtn = new GUIButton(
-                new RectTransform(new Vector2(0.215f, 0.92f), summaryRow.RectTransform),
-                TextManager.Get("xe.net.drawer.expand").Fallback("Rules ▼"),
-                Alignment.Center,
-                "GUIButtonSmallFreeScale")
-            {
-                ToolTip = TextManager.Get("xe.net.drawer.tip").Fallback("Expand or collapse priority, access mode, and tag filter rules"),
-                OnClicked = (_, _) =>
-                {
-                    ToggleConfigDrawer();
-                    return true;
-                }
-            };
-            configDrawerToggleBtn.TextBlock.Padding = new Vector4(4, 0, 4, 0);
-            configDrawerToggleBtn.TextBlock.AutoScaleHorizontal = true;
+            configDrawerToggleBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.90f, 0.90f), summaryRow.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ChevronDown),
+                TextManager.Get("xe.net.drawer.tip").Fallback("Expand or collapse priority, access mode, and tag filter rules"),
+                ToggleConfigDrawer,
+                out configDrawerToggleIcon,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.68f);
 
             configEditorHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.89f), activeConfigCol.RectTransform), null)
             {
@@ -854,18 +904,31 @@ namespace XenoEnergistics.UI
 
             if (roomFilterBtn != null)
             {
-                roomFilterBtn.Text = hasRoom
-                    ? leftRoomFilter
-                    : TextManager.Get("xe.net.room.btn").Fallback("Room");
+                roomFilterBtn.Text = hasRoom ? leftRoomFilter : string.Empty;
                 roomFilterBtn.Selected = hasRoom || popoverOpen;
                 roomFilterBtn.TextColor = hasRoom
                     ? Color.LightGoldenrodYellow
                     : (popoverOpen ? HeaderAccentColor : GUIStyle.TextColorNormal);
-                roomFilterBtn.RectTransform.RelativeSize = new Vector2(hasRoom ? 0.78f : 1f, 0.96f);
+                roomFilterBtn.ToolTip = hasRoom
+                    ? $"{leftRoomFilter}\n{TextManager.Get("xe.net.room.btn.tip").Fallback("Click to change room filter").Value}"
+                    : TextManager.Get("xe.net.room.btn.tip").Fallback("Open submarine room map and click a room to filter containers");
+            }
+            if (roomFilterIcon != null)
+            {
+                roomFilterIcon.Visible = !hasRoom;
+                roomFilterIcon.Color = popoverOpen ? XeRuleIconHelper.CyanActive : XeRuleIconHelper.VanillaFramedIconNormal;
+            }
+            if (roomFilterBtn != null && leftSearchBox != null && roomFilterHost != null)
+            {
+                leftSearchBox.RectTransform.RelativeSize = new Vector2(hasRoom ? 0.62f : 0.86f, 1f);
+                roomFilterHost.RectTransform.RelativeSize = new Vector2(hasRoom ? 0.36f : 0.12f, 1f);
+                roomFilterBtn.RectTransform.ScaleBasis = hasRoom ? ScaleBasis.Normal : ScaleBasis.BothHeight;
+                roomFilterBtn.RectTransform.RelativeSize = hasRoom ? new Vector2(0.76f, 0.96f) : new Vector2(0.96f, 0.96f);
             }
             if (roomFilterClearBtn != null)
             {
                 roomFilterClearBtn.Visible = hasRoom;
+                roomFilterClearBtn.IgnoreLayoutGroups = !hasRoom;
             }
             roomFilterHost?.Recalculate();
         }
@@ -880,51 +943,100 @@ namespace XenoEnergistics.UI
                 IgnoreLayoutGroups = true
             };
 
-            // Row 1: Drive policy presets + priority stepper + RW/RO access
-            var row1 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.22f), driveConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            // Row 1: Compact AE2-style icon policy presets | Access icons | Priority stepper
+            var row1 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.21f), driveConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
-                Stretch = true,
-                RelativeSpacing = 0.006f
+                Stretch = false,
+                AbsoluteSpacing = 5
             };
-            CreateRowLabel(row1, 0.095f, "xe.net.drive.presets", "Policy");
+            CreateRowLabel(row1, 0.10f, "xe.net.drive.presets", "Policy");
 
-            driveLockersFirstBtn = CreateCompactButton(row1, 0.145f, "xe.drive.preset.lockersfirst", "Lockers First", () =>
-            {
-                workingDrive.Priority = -1;
-                workingDrive.AccessMode = XeAccessMode.ReadWrite;
-                CommitDriveConfig();
-            });
-            driveBalancedBtn = CreateCompactButton(row1, 0.12f, "xe.drive.preset.balanced", "Balanced", () =>
-            {
-                workingDrive.Priority = 0;
-                workingDrive.AccessMode = XeAccessMode.ReadWrite;
-                CommitDriveConfig();
-            });
-            driveDisksFirstBtn = CreateCompactButton(row1, 0.145f, "xe.drive.preset.disksfirst", "Disks First", () =>
-            {
-                workingDrive.Priority = 1;
-                workingDrive.AccessMode = XeAccessMode.ReadWrite;
-                CommitDriveConfig();
-            });
+            driveLockersFirstBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.92f, 0.92f), row1.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.RoleStorage),
+                TextManager.Get("xe.drive.preset.lockersfirst").Fallback("Lockers First"),
+                () =>
+                {
+                    workingDrive.Priority = -1;
+                    workingDrive.AccessMode = XeAccessMode.ReadWrite;
+                    CommitDriveConfig();
+                },
+                out driveLockersFirstIcon,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.74f);
+            driveBalancedBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.92f, 0.92f), row1.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.RoleBalanced),
+                TextManager.Get("xe.drive.preset.balanced").Fallback("Balanced"),
+                () =>
+                {
+                    workingDrive.Priority = 0;
+                    workingDrive.AccessMode = XeAccessMode.ReadWrite;
+                    CommitDriveConfig();
+                },
+                out driveBalancedIcon,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.74f);
+            driveDisksFirstBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.92f, 0.92f), row1.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.RoleDriveFirst),
+                TextManager.Get("xe.drive.preset.disksfirst").Fallback("Disks First"),
+                () =>
+                {
+                    workingDrive.Priority = 1;
+                    workingDrive.AccessMode = XeAccessMode.ReadWrite;
+                    CommitDriveConfig();
+                },
+                out driveDisksFirstIcon,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.74f);
 
-            CreateCompactButton(row1, 0.048f, "", "-", () => AdjustDrivePriority(-1));
-            drivePriorityLabel = new GUITextBlock(new RectTransform(new Vector2(0.098f, 1f), row1.RectTransform), FormatPriorityBadge(0), GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.Center)
+            new GUIFrame(new RectTransform(new Point(2, 22), row1.RectTransform, isFixedSize: true), style: null)
+            {
+                Color = new Color(108, 158, 152, 180),
+                OutlineColor = Color.Transparent,
+                CanBeFocused = false
+            };
+
+            driveRwBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.92f, 0.92f), row1.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.AccessReadWrite),
+                TextManager.Get("xe.bus.access.rw").Fallback("Read/Write"),
+                () =>
+                {
+                    workingDrive.AccessMode = XeAccessMode.ReadWrite;
+                    CommitDriveConfig();
+                },
+                out driveRwIcon,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.76f);
+            driveRoBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.92f, 0.92f), row1.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.AccessReadOnly),
+                TextManager.Get("xe.bus.access.ro").Fallback("Read-Only"),
+                () =>
+                {
+                    workingDrive.AccessMode = XeAccessMode.ReadOnly;
+                    CommitDriveConfig();
+                },
+                out driveRoIcon,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.76f);
+
+            new GUIFrame(new RectTransform(new Point(2, 22), row1.RectTransform, isFixedSize: true), style: null)
+            {
+                Color = new Color(108, 158, 152, 180),
+                OutlineColor = Color.Transparent,
+                CanBeFocused = false
+            };
+
+            CreateCompactButton(row1, 0.055f, "", "-", () => AdjustDrivePriority(-1));
+            drivePriorityLabel = new GUITextBlock(new RectTransform(new Vector2(0.115f, 1f), row1.RectTransform), FormatPriorityBadge(0), GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.Center)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            CreateCompactButton(row1, 0.048f, "", "+", () => AdjustDrivePriority(1));
-
-            driveRwBtn = CreateCompactButton(row1, 0.12f, "xe.bus.access.rw", "Read/Write", () =>
-            {
-                workingDrive.AccessMode = XeAccessMode.ReadWrite;
-                CommitDriveConfig();
-            });
-            driveRoBtn = CreateCompactButton(row1, 0.12f, "xe.bus.access.ro", "Read-Only", () =>
-            {
-                workingDrive.AccessMode = XeAccessMode.ReadOnly;
-                CommitDriveConfig();
-            });
+            CreateCompactButton(row1, 0.055f, "", "+", () => AdjustDrivePriority(1));
 
             // Row 2: 3-state native icon category bar + pencil raw-expr toggle + clear
             driveRawToggleBtn = BuildCategoryChipsRow(driveConfigGroup, 0.24f, driveChips, isBus: false);
@@ -972,39 +1084,97 @@ namespace XenoEnergistics.UI
                 IgnoreLayoutGroups = true
             };
 
-            // Row 1: Role + Priority stepper
-            var row1 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.14f), busConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            // Row 1: Unified AE2-style icon segmented row — Role icons | Access icons | Priority stepper
+            var row1 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.17f), busConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
-                Stretch = true,
-                RelativeSpacing = 0.008f
+                Stretch = false,
+                AbsoluteSpacing = 5
             };
-            CreateRowLabel(row1, 0.085f, "xe.bus.role", "Role");
-            busRoleStorageBtn = CreateCompactButton(row1, 0.165f, "xe.bus.role.storage", "Storage", () => SetBusRole(XeBusRole.Storage));
-            busRoleBufferBtn = CreateCompactButton(row1, 0.17f, "xe.bus.role.bufferin", "Auto-Sort", () => SetBusRole(XeBusRole.BufferIn));
-            busRolePickupBtn = CreateCompactButton(row1, 0.165f, "xe.bus.role.pickupout", "Restock", () => SetBusRole(XeBusRole.PickupOut));
+            CreateRowLabel(row1, 0.082f, "xe.bus.role", "Role");
+            busRoleStorageBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.92f, 0.92f), row1.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.RoleStorage),
+                TextManager.Get("xe.bus.role.storage").Fallback("Storage"),
+                () => SetBusRole(XeBusRole.Storage),
+                out busRoleStorageIcon,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.74f);
+            busRoleBufferBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.92f, 0.92f), row1.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.RoleBufferIn),
+                TextManager.Get("xe.bus.role.bufferin").Fallback("Auto-Sort"),
+                () => SetBusRole(XeBusRole.BufferIn),
+                out busRoleBufferIcon,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.74f);
+            busRolePickupBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.92f, 0.92f), row1.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.RolePickupOut),
+                TextManager.Get("xe.bus.role.pickupout").Fallback("Restock"),
+                () => SetBusRole(XeBusRole.PickupOut),
+                out busRolePickupIcon,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.74f);
 
-            CreateRowLabel(row1, 0.085f, "xe.net.priorityshort", "Priority");
-            CreateCompactButton(row1, 0.052f, "", "-", () => AdjustBusPriority(-1));
-            busPriorityLabel = new GUITextBlock(new RectTransform(new Vector2(0.11f, 1f), row1.RectTransform), FormatPriorityBadge(0), GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.Center)
+            new GUIFrame(new RectTransform(new Point(2, 22), row1.RectTransform, isFixedSize: true), style: null)
+            {
+                Color = new Color(108, 158, 152, 180),
+                OutlineColor = Color.Transparent,
+                CanBeFocused = false
+            };
+
+            CreateRowLabel(row1, 0.082f, "xe.bus.access", "Access");
+            busRwBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.92f, 0.92f), row1.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.AccessReadWrite),
+                TextManager.Get("xe.bus.access.rw").Fallback("Read/Write"),
+                () => SetBusAccess(XeAccessMode.ReadWrite),
+                out busRwIcon,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.76f);
+            busRoBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.92f, 0.92f), row1.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.AccessReadOnly),
+                TextManager.Get("xe.bus.access.ro").Fallback("Read-Only"),
+                () => SetBusAccess(XeAccessMode.ReadOnly),
+                out busRoIcon,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.76f);
+            busWoBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.92f, 0.92f), row1.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.AccessWriteOnly),
+                TextManager.Get("xe.bus.access.wo").Fallback("Write-Only"),
+                () => SetBusAccess(XeAccessMode.WriteOnly),
+                out busWoIcon,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.76f);
+
+            new GUIFrame(new RectTransform(new Point(2, 22), row1.RectTransform, isFixedSize: true), style: null)
+            {
+                Color = new Color(108, 158, 152, 180),
+                OutlineColor = Color.Transparent,
+                CanBeFocused = false
+            };
+
+            CreateCompactButton(row1, 0.055f, "", "-", () => AdjustBusPriority(-1));
+            busPriorityLabel = new GUITextBlock(new RectTransform(new Vector2(0.115f, 1f), row1.RectTransform), FormatPriorityBadge(0), GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.Center)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            CreateCompactButton(row1, 0.052f, "", "+", () => AdjustBusPriority(1));
+            CreateCompactButton(row1, 0.055f, "", "+", () => AdjustBusPriority(1));
 
-            // Row 2: Access mode + Auto-reclaim toggles
-            var row2 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.14f), busConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            // Conditional PickupOut flags strip (hidden for Storage / BufferIn to reclaim vertical height)
+            busPickupFlagsRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.115f), busConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
-                Stretch = true,
-                RelativeSpacing = 0.008f
+                Stretch = false,
+                RelativeSpacing = 0.025f,
+                Visible = false,
+                IgnoreLayoutGroups = true
             };
-            CreateRowLabel(row2, 0.085f, "xe.bus.access", "Access");
-            busRwBtn = CreateCompactButton(row2, 0.155f, "xe.bus.access.rw", "Read/Write", () => SetBusAccess(XeAccessMode.ReadWrite));
-            busRoBtn = CreateCompactButton(row2, 0.155f, "xe.bus.access.ro", "Read-Only", () => SetBusAccess(XeAccessMode.ReadOnly));
-            busWoBtn = CreateCompactButton(row2, 0.155f, "xe.bus.access.wo", "Write-Only", () => SetBusAccess(XeAccessMode.WriteOnly));
 
             busAutoReclaimTick = new GUITickBox(
-                new RectTransform(new Vector2(0.21f, 1f), row2.RectTransform),
+                new RectTransform(new Vector2(0.28f, 1f), busPickupFlagsRow.RectTransform),
                 TextManager.Get("xe.bus.autoreclaim.short").Fallback("Reclaim Excess"),
                 GUIStyle.SmallFont)
             {
@@ -1020,7 +1190,7 @@ namespace XenoEnergistics.UI
             busAutoReclaimTick.TextBlock.AutoScaleHorizontal = true;
 
             busReclaimUnlistedTick = new GUITickBox(
-                new RectTransform(new Vector2(0.20f, 1f), row2.RectTransform),
+                new RectTransform(new Vector2(0.28f, 1f), busPickupFlagsRow.RectTransform),
                 TextManager.Get("xe.bus.reclaimunlisted.short").Fallback("Clear Junk"),
                 GUIStyle.SmallFont)
             {
@@ -1035,14 +1205,14 @@ namespace XenoEnergistics.UI
             };
             busReclaimUnlistedTick.TextBlock.AutoScaleHorizontal = true;
 
-            // Row 3: 3-state native icon category bar + pencil raw-expr toggle + clear
-            busRawToggleBtn = BuildCategoryChipsRow(busConfigGroup, 0.16f, busChips, isBus: true);
+            // Row 2: 3-state native icon category bar + pencil raw-expr toggle + clear
+            busRawToggleBtn = BuildCategoryChipsRow(busConfigGroup, 0.18f, busChips, isBus: true);
 
-            // Row 4: Labeled visual filter icon chip strip + exact-item drag-drop zone
-            busGhostZone = BuildVisualFilterStrip(busConfigGroup, 0.27f, out busChipStrip, out busDropHintLabel);
+            // Row 3: Labeled visual filter icon chip strip + exact-item drag-drop zone
+            busGhostZone = BuildVisualFilterStrip(busConfigGroup, 0.30f, out busChipStrip, out busDropHintLabel);
 
-            // Row 5: Labeled host for Quota / Keep icon chip strips + balance button
-            busContextHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.27f), busConfigGroup.RectTransform), null)
+            // Row 4: Labeled host for Quota / Keep icon chip strips + balance button
+            busContextHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.30f), busConfigGroup.RectTransform), null)
             {
                 CanBeFocused = false
             };
@@ -2186,27 +2356,38 @@ namespace XenoEnergistics.UI
 
         private void SyncLeftFilterButtons(int totalCount, int driveCount, int cabinetCount)
         {
+            if (filterAllLabel != null)
+            {
+                filterAllLabel.Text = totalCount.ToString(CultureInfo.InvariantCulture);
+            }
             if (filterAllBtn != null)
             {
-                filterAllBtn.Text = TextManager.GetWithVariable("xe.net.filter.all", "%1", totalCount.ToString(CultureInfo.InvariantCulture))
+                filterAllBtn.ToolTip = TextManager.GetWithVariable("xe.net.filter.all", "%1", totalCount.ToString(CultureInfo.InvariantCulture))
                     .Fallback($"All ({totalCount})");
-                filterAllBtn.Selected = leftFilterMode == LeftFilterMode.All;
-                filterAllBtn.TextColor = leftFilterMode == LeftFilterMode.All ? HeaderAccentColor : DimHintColor;
+            }
+            XeUiChromeHelper.SetIconLabelButtonColors(filterAllBtn, filterAllIcon, filterAllLabel, leftFilterMode == LeftFilterMode.All, HeaderAccentColor, DimHintColor);
+
+            if (filterDrivesLabel != null)
+            {
+                filterDrivesLabel.Text = driveCount.ToString(CultureInfo.InvariantCulture);
             }
             if (filterDrivesBtn != null)
             {
-                filterDrivesBtn.Text = TextManager.GetWithVariable("xe.net.filter.drives", "%1", driveCount.ToString(CultureInfo.InvariantCulture))
+                filterDrivesBtn.ToolTip = TextManager.GetWithVariable("xe.net.filter.drives", "%1", driveCount.ToString(CultureInfo.InvariantCulture))
                     .Fallback($"Drives ({driveCount})");
-                filterDrivesBtn.Selected = leftFilterMode == LeftFilterMode.Drives;
-                filterDrivesBtn.TextColor = leftFilterMode == LeftFilterMode.Drives ? HeaderAccentColor : DimHintColor;
+            }
+            XeUiChromeHelper.SetIconLabelButtonColors(filterDrivesBtn, filterDrivesIcon, filterDrivesLabel, leftFilterMode == LeftFilterMode.Drives, HeaderAccentColor, DimHintColor);
+
+            if (filterCabinetsLabel != null)
+            {
+                filterCabinetsLabel.Text = cabinetCount.ToString(CultureInfo.InvariantCulture);
             }
             if (filterCabinetsBtn != null)
             {
-                filterCabinetsBtn.Text = TextManager.GetWithVariable("xe.net.filter.cabinets", "%1", cabinetCount.ToString(CultureInfo.InvariantCulture))
+                filterCabinetsBtn.ToolTip = TextManager.GetWithVariable("xe.net.filter.cabinets", "%1", cabinetCount.ToString(CultureInfo.InvariantCulture))
                     .Fallback($"Cabinets ({cabinetCount})");
-                filterCabinetsBtn.Selected = leftFilterMode == LeftFilterMode.Cabinets;
-                filterCabinetsBtn.TextColor = leftFilterMode == LeftFilterMode.Cabinets ? HeaderAccentColor : DimHintColor;
             }
+            XeUiChromeHelper.SetIconLabelButtonColors(filterCabinetsBtn, filterCabinetsIcon, filterCabinetsLabel, leftFilterMode == LeftFilterMode.Cabinets, HeaderAccentColor, DimHintColor);
         }
 
         private bool MatchesRoomFilter(string room)
@@ -2228,10 +2409,11 @@ namespace XenoEnergistics.UI
         private bool MatchesTextQuery(string name, string room, string? allowTags, string? denyTags)
         {
             if (string.IsNullOrEmpty(leftSearchQuery)) { return true; }
-            return name.Contains(leftSearchQuery, StringComparison.OrdinalIgnoreCase) ||
-                   room.Contains(leftSearchQuery, StringComparison.OrdinalIgnoreCase) ||
-                   (!string.IsNullOrEmpty(allowTags) && allowTags.Contains(leftSearchQuery, StringComparison.OrdinalIgnoreCase)) ||
-                   (!string.IsNullOrEmpty(denyTags) && denyTags.Contains(leftSearchQuery, StringComparison.OrdinalIgnoreCase));
+            string combinedName = string.IsNullOrEmpty(room) ? name : $"{name} {room}";
+            string? combinedTags = string.IsNullOrEmpty(allowTags)
+                ? denyTags
+                : (string.IsNullOrEmpty(denyTags) ? allowTags : $"{allowTags},{denyTags}");
+            return XeSearchMatcher.Matches(leftSearchQuery, combinedName, room, combinedTags);
         }
 
         private bool MatchesLeftQuery(string name, string room, string? allowTags, string? denyTags)
@@ -2276,9 +2458,23 @@ namespace XenoEnergistics.UI
             }
         }
 
+        public static void ResetStaticCache()
+        {
+            cachedLockSprite = null;
+            cachedFilterTagSprite = null;
+            cachedVirtualCrateSprite = null;
+            styleSpritesLoaded = false;
+        }
+
         private static void EnsureVanillaStyleSprites()
         {
-            if (styleSpritesLoaded) { return; }
+            if (styleSpritesLoaded &&
+                (cachedLockSprite == null || XeRuleIconHelper.IsSpriteDrawable(cachedLockSprite)) &&
+                (cachedFilterTagSprite == null || XeRuleIconHelper.IsSpriteDrawable(cachedFilterTagSprite)) &&
+                (cachedVirtualCrateSprite == null || XeRuleIconHelper.IsSpriteDrawable(cachedVirtualCrateSprite)))
+            {
+                return;
+            }
             styleSpritesLoaded = true;
             cachedLockSprite = GUIStyle.GetComponentStyle("LockIcon")?.GetDefaultSprite();
             cachedFilterTagSprite = GUIStyle.GetComponentStyle("EditContainerTagsButton")?.GetDefaultSprite();
@@ -2324,11 +2520,11 @@ namespace XenoEnergistics.UI
             int totalSlots)
         {
             var sb = new StringBuilder(128);
-            sb.Append(name).Append(" · ").Append(room);
+            sb.Append(name).Append(" (").Append(room).Append(')');
             sb.Append('\n').Append(accessText);
-            if (!string.IsNullOrEmpty(roleText)) { sb.Append(" · ").Append(roleText); }
-            if (priority != 0) { sb.Append(" · ").Append(FormatPriorityBadge(priority)); }
-            if (totalSlots > 0) { sb.Append(" · ").Append(usedSlots).Append('/').Append(totalSlots); }
+            if (!string.IsNullOrEmpty(roleText)) { sb.Append(", ").Append(roleText); }
+            if (priority != 0) { sb.Append(", ").Append(FormatPriorityBadge(priority)); }
+            if (totalSlots > 0) { sb.Append(", ").Append(usedSlots).Append('/').Append(totalSlots); }
             if (!string.IsNullOrWhiteSpace(allowTags)) { sb.Append("\n+ ").Append(allowTags.Trim()); }
             if (!string.IsNullOrWhiteSpace(denyTags)) { sb.Append("\n- ").Append(denyTags.Trim()); }
             return sb.ToString();
@@ -2472,8 +2668,8 @@ namespace XenoEnergistics.UI
             };
 
             float badgeWidth = 0f;
-            bool hasFilterSprite = showFilterIcon && cachedFilterTagSprite != null;
-            bool hasLockSprite = showLockIcon && cachedLockSprite != null;
+            bool hasFilterSprite = showFilterIcon && XeRuleIconHelper.IsSpriteDrawable(cachedFilterTagSprite);
+            bool hasLockSprite = showLockIcon && XeRuleIconHelper.IsSpriteDrawable(cachedLockSprite);
             bool hasRoleText = !string.IsNullOrEmpty(roleBadge);
             bool hasPriText = !string.IsNullOrEmpty(priorityText);
             if (hasFilterSprite) { badgeWidth += 0.08f; }
@@ -2767,32 +2963,35 @@ namespace XenoEnergistics.UI
                 configDrawerToggleBtn.Visible = canEditRules;
                 configDrawerToggleBtn.IgnoreLayoutGroups = !canEditRules;
                 configDrawerToggleBtn.Selected = expanded;
-                configDrawerToggleBtn.Text = expanded
-                    ? TextManager.Get("xe.net.drawer.collapse").Fallback("Hide ▲")
-                    : TextManager.Get("xe.net.drawer.expand").Fallback("Rules ▼");
-                Color btnClr = expanded ? HeaderAccentColor : GUIStyle.TextColorNormal;
-                configDrawerToggleBtn.TextColor = btnClr;
-                configDrawerToggleBtn.TextBlock.OverrideTextColor(btnClr);
+                configDrawerToggleBtn.ToolTip = expanded
+                    ? TextManager.Get("xe.net.drawer.collapse").Fallback("Collapse Rules")
+                    : TextManager.Get("xe.net.drawer.expand").Fallback("Expand Rules");
+            }
+            if (configDrawerToggleIcon != null)
+            {
+                configDrawerToggleIcon.Sprite = XeRuleIconHelper.GetUiIconSprite(expanded ? XeUiIcon.ChevronUp : XeUiIcon.ChevronDown);
+                configDrawerToggleIcon.Color = expanded ? HeaderAccentColor : XeRuleIconHelper.VanillaFramedIconNormal;
             }
             if (configSummaryLabel != null)
             {
-                configSummaryLabel.RectTransform.RelativeSize = new Vector2(canEditRules ? 0.77f : 1f, 1f);
+                configSummaryLabel.RectTransform.RelativeSize = new Vector2(canEditRules ? 0.91f : 1f, 1f);
             }
+            bool isPickupExpanded = expanded && selectedKind == SourceKind.Bus && workingBus.Role == XeBusRole.PickupOut;
             if (configDrawerFrame != null)
             {
-                configDrawerFrame.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.61f : 0.072f);
+                configDrawerFrame.RectTransform.RelativeSize = new Vector2(1f, expanded ? (isPickupExpanded ? 0.56f : 0.49f) : 0.072f);
             }
             if (activeConfigCol != null)
             {
-                activeConfigCol.RectTransform.RelativeSize = expanded ? new Vector2(0.97f, 0.94f) : new Vector2(0.96f, 0.80f);
+                activeConfigCol.RectTransform.RelativeSize = expanded ? new Vector2(0.97f, 0.93f) : new Vector2(0.96f, 0.80f);
             }
             if (configSummaryStrip != null)
             {
-                configSummaryStrip.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.095f : 1f);
+                configSummaryStrip.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.11f : 1f);
             }
             if (configEditorHost != null)
             {
-                configEditorHost.RectTransform.RelativeSize = new Vector2(1f, 0.89f);
+                configEditorHost.RectTransform.RelativeSize = new Vector2(1f, 0.87f);
                 configEditorHost.Visible = expanded;
                 configEditorHost.IgnoreLayoutGroups = !expanded;
             }
@@ -2891,12 +3090,12 @@ namespace XenoEnergistics.UI
                     drivePriorityLabel.Text = FormatPriorityBadge(workingDrive.Priority);
                 }
 
-                if (driveLockersFirstBtn != null) { driveLockersFirstBtn.Selected = workingDrive.Priority < 0 && workingDrive.AccessMode == XeAccessMode.ReadWrite; }
-                if (driveBalancedBtn != null) { driveBalancedBtn.Selected = workingDrive.Priority == 0 && workingDrive.AccessMode == XeAccessMode.ReadWrite; }
-                if (driveDisksFirstBtn != null) { driveDisksFirstBtn.Selected = workingDrive.Priority > 0 && workingDrive.AccessMode == XeAccessMode.ReadWrite; }
+                XeUiChromeHelper.SetIconButtonState(driveLockersFirstBtn, driveLockersFirstIcon, workingDrive.Priority < 0 && workingDrive.AccessMode == XeAccessMode.ReadWrite, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
+                XeUiChromeHelper.SetIconButtonState(driveBalancedBtn, driveBalancedIcon, workingDrive.Priority == 0 && workingDrive.AccessMode == XeAccessMode.ReadWrite, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
+                XeUiChromeHelper.SetIconButtonState(driveDisksFirstBtn, driveDisksFirstIcon, workingDrive.Priority > 0 && workingDrive.AccessMode == XeAccessMode.ReadWrite, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
 
-                if (driveRwBtn != null) { driveRwBtn.Selected = workingDrive.AccessMode != XeAccessMode.ReadOnly; }
-                if (driveRoBtn != null) { driveRoBtn.Selected = workingDrive.AccessMode == XeAccessMode.ReadOnly; }
+                XeUiChromeHelper.SetIconButtonState(driveRwBtn, driveRwIcon, workingDrive.AccessMode != XeAccessMode.ReadOnly, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
+                XeUiChromeHelper.SetIconButtonState(driveRoBtn, driveRoIcon, workingDrive.AccessMode == XeAccessMode.ReadOnly, XeRuleIconHelper.GoldActive, XeRuleIconHelper.VanillaFramedIconNormal);
 
                 if (driveAllowBox != null && !driveAllowBox.Selected)
                 {
@@ -2925,26 +3124,41 @@ namespace XenoEnergistics.UI
             suppressControlEvents = true;
             try
             {
-                if (busRoleStorageBtn != null) { busRoleStorageBtn.Selected = workingBus.Role == XeBusRole.Storage; }
-                if (busRoleBufferBtn != null) { busRoleBufferBtn.Selected = workingBus.Role == XeBusRole.BufferIn; }
-                if (busRolePickupBtn != null) { busRolePickupBtn.Selected = workingBus.Role == XeBusRole.PickupOut; }
+                XeUiChromeHelper.SetIconButtonState(busRoleStorageBtn, busRoleStorageIcon, workingBus.Role == XeBusRole.Storage, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
+                XeUiChromeHelper.SetIconButtonState(busRoleBufferBtn, busRoleBufferIcon, workingBus.Role == XeBusRole.BufferIn, XeRuleIconHelper.AllowColor, XeRuleIconHelper.VanillaFramedIconNormal);
+                XeUiChromeHelper.SetIconButtonState(busRolePickupBtn, busRolePickupIcon, workingBus.Role == XeBusRole.PickupOut, XeRuleIconHelper.QuotaColor, XeRuleIconHelper.VanillaFramedIconNormal);
 
                 if (busPriorityLabel != null)
                 {
                     busPriorityLabel.Text = FormatPriorityBadge(workingBus.Priority);
                 }
 
-                if (busRwBtn != null) { busRwBtn.Selected = workingBus.AccessMode == XeAccessMode.ReadWrite; }
-                if (busRoBtn != null) { busRoBtn.Selected = workingBus.AccessMode == XeAccessMode.ReadOnly; }
-                if (busWoBtn != null) { busWoBtn.Selected = workingBus.AccessMode == XeAccessMode.WriteOnly; }
+                XeUiChromeHelper.SetIconButtonState(busRwBtn, busRwIcon, workingBus.AccessMode == XeAccessMode.ReadWrite, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
+                XeUiChromeHelper.SetIconButtonState(busRoBtn, busRoIcon, workingBus.AccessMode == XeAccessMode.ReadOnly, XeRuleIconHelper.GoldActive, XeRuleIconHelper.VanillaFramedIconNormal);
+                XeUiChromeHelper.SetIconButtonState(busWoBtn, busWoIcon, workingBus.AccessMode == XeAccessMode.WriteOnly, XeRuleIconHelper.AllowColor, XeRuleIconHelper.VanillaFramedIconNormal);
                 if (busAutoReclaimTick != null) { busAutoReclaimTick.Selected = workingBus.AutoReclaimExcess; }
                 if (busReclaimUnlistedTick != null) { busReclaimUnlistedTick.Selected = workingBus.ReclaimUnlisted; }
                 if (busCellsOnlyTick != null) { busCellsOnlyTick.Selected = workingBus.RestockFromCellsOnly; }
                 if (busAutoCraftTick != null) { busAutoCraftTick.Selected = workingBus.AutoCraftMissing; }
 
                 bool isPickup = workingBus.Role == XeBusRole.PickupOut;
-                if (busAutoReclaimTick != null) { busAutoReclaimTick.Enabled = isPickup; }
-                if (busReclaimUnlistedTick != null) { busReclaimUnlistedTick.Enabled = isPickup; }
+                if (busPickupFlagsRow != null)
+                {
+                    busPickupFlagsRow.Visible = isPickup;
+                    busPickupFlagsRow.IgnoreLayoutGroups = !isPickup;
+                }
+                if (busAutoReclaimTick != null)
+                {
+                    busAutoReclaimTick.Enabled = isPickup;
+                    busAutoReclaimTick.Visible = isPickup;
+                    busAutoReclaimTick.IgnoreLayoutGroups = !isPickup;
+                }
+                if (busReclaimUnlistedTick != null)
+                {
+                    busReclaimUnlistedTick.Enabled = isPickup;
+                    busReclaimUnlistedTick.Visible = isPickup;
+                    busReclaimUnlistedTick.IgnoreLayoutGroups = !isPickup;
+                }
                 if (busCellsOnlyTick != null) { busCellsOnlyTick.Enabled = isPickup; }
                 if (busPickupRow != null)
                 {
@@ -3666,7 +3880,7 @@ namespace XenoEnergistics.UI
                         var sum = rm.Summary;
                         if (rowRef.MetaLabel != null)
                         {
-                            rowRef.MetaLabel.Text = $"{typeTag}: {sum.UsedTypes}/{sum.MaxTypes}  ·  ×{sum.StoredItemCount}";
+                            rowRef.MetaLabel.Text = $"{typeTag} {sum.UsedTypes}/{sum.MaxTypes}, ×{sum.StoredItemCount}";
                         }
                         float ratio = sum.MaxBytes > 0 ? Math.Clamp((float)sum.UsedBytes / sum.MaxBytes, 0f, 1f) : 0f;
                         rowRef.Bar.BarSize = ratio;
@@ -3713,7 +3927,7 @@ namespace XenoEnergistics.UI
             if (emptySlots > 0)
             {
                 int firstEmpty = Math.Max(1, totalSlots - emptySlots + 1);
-                string rangeText = emptySlots == 1 ? $"{firstEmpty}" : $"{firstEmpty}..{totalSlots} (×{emptySlots})";
+                string rangeText = emptySlots == 1 ? $"{firstEmpty}" : $"{firstEmpty}–{totalSlots} (×{emptySlots})";
                 new GUITextBlock(
                     new RectTransform(new Point(width, 26), detailsListBox.Content.RectTransform, isFixedSize: true),
                     TextManager.GetWithVariable("xe.net.cell.emptyname", "%1", rangeText)
@@ -3786,7 +4000,7 @@ namespace XenoEnergistics.UI
             };
 
             string typeTag = TextManager.Get("xe.ui.types").Fallback("Types").Value;
-            string metaText = $"{typeTag}: {sum.UsedTypes}/{sum.MaxTypes}  ·  ×{sum.StoredItemCount}";
+            string metaText = $"{typeTag} {sum.UsedTypes}/{sum.MaxTypes}, ×{sum.StoredItemCount}";
             var metaLbl = new GUITextBlock(
                 new RectTransform(new Vector2(0.42f, 1f), topRow.RectTransform),
                 metaText,
@@ -3804,15 +4018,21 @@ namespace XenoEnergistics.UI
             {
                 CanBeFocused = false
             };
+            new GUIFrame(new RectTransform(new Vector2(0.98f, 0.84f), bar.RectTransform, Anchor.Center), style: null)
+            {
+                Color = new Color(8, 14, 16, 118),
+                CanBeFocused = false
+            };
 
             int pct = (int)MathF.Round(ratio * 100f);
             var barLbl = new GUITextBlock(
                 new RectTransform(Vector2.One, bar.RectTransform, Anchor.Center),
                 $"{sum.UsedBytes:N0} / {sum.MaxBytes:N0} B ({pct}%)",
-                Color.White,
+                new Color(242, 252, 250, 255),
                 GUIStyle.SmallFont,
                 Alignment.Center)
             {
+                Shadow = true,
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
@@ -3881,16 +4101,22 @@ namespace XenoEnergistics.UI
             {
                 CanBeFocused = false
             };
+            new GUIFrame(new RectTransform(new Vector2(0.98f, 0.84f), bar.RectTransform, Anchor.Center), style: null)
+            {
+                Color = new Color(8, 14, 16, 118),
+                CanBeFocused = false
+            };
             int pct = (int)MathF.Round(chargeRatio * 100f);
             float storedKj = storedWMin * 0.06f;
             float capKj = capWMin * 0.06f;
             var barLbl = new GUITextBlock(
                 new RectTransform(Vector2.One, bar.RectTransform, Anchor.Center),
                 $"{storedKj:0.#} / {capKj:0.#} kJ ({pct}%)",
-                Color.White,
+                new Color(242, 252, 250, 255),
                 GUIStyle.SmallFont,
                 Alignment.Center)
             {
+                Shadow = true,
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
@@ -4112,9 +4338,9 @@ namespace XenoEnergistics.UI
 
                 bool rowQuickAdd = showQuickAdd && !entry.PrefabId.IsEmpty;
                 float nameRelW = rowQuickAdd
-                    ? (itemSprite != null ? 0.50f : 0.56f)
+                    ? (itemSprite != null ? 0.64f : 0.70f)
                     : (itemSprite != null ? 0.72f : 0.78f);
-                float countRelW = rowQuickAdd ? 0.12f : 0.19f;
+                float countRelW = rowQuickAdd ? 0.14f : 0.19f;
 
                 new GUITextBlock(new RectTransform(new Vector2(nameRelW, 1f), rowLayout.RectTransform), itemLabel, itemColor, GUIStyle.SmallFont, Alignment.CenterLeft)
                 {
@@ -4129,39 +4355,26 @@ namespace XenoEnergistics.UI
                 if (rowQuickAdd)
                 {
                     Identifier capturedId = entry.PrefabId;
-                    var addFilterBtn = new GUIButton(
-                        new RectTransform(new Vector2(0.135f, 0.90f), rowLayout.RectTransform),
-                        TextManager.Get("xe.net.quickadd.filter").Fallback("+Filter"),
-                        Alignment.Center,
-                        "GUIButtonSmallFreeScale")
-                    {
-                        ToolTip = TextManager.Get("xe.net.quickadd.filter.tip").Fallback("Add to storage filter above"),
-                        OnClicked = (_, _) =>
-                        {
-                            OnItemDroppedToTagPicker(capturedId);
-                            return true;
-                        }
-                    };
-                    addFilterBtn.TextBlock.AutoScaleHorizontal = true;
+                    XeUiChromeHelper.CreateFramedIconButton(
+                        new RectTransform(new Vector2(0.88f, 0.88f), rowLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                        XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionFilter),
+                        TextManager.Get("xe.net.quickadd.filter.tip").Fallback("Add to storage filter above"),
+                        () => OnItemDroppedToTagPicker(capturedId),
+                        out _,
+                        ChipAllowColor,
+                        iconScale: 0.72f);
 
-                    string ctxKey = isQuotaRole ? "xe.net.quickadd.quota" : "xe.net.quickadd.keep";
-                    string ctxFallback = isQuotaRole ? "+Quota" : "+Keep";
                     string ctxTipKey = isQuotaRole ? "xe.net.quickadd.quota.tip" : "xe.net.quickadd.keep.tip";
                     string ctxTipFallback = isQuotaRole ? "Add to stock quota above (+1)" : "Add to keep list above (+1)";
-                    var addCtxBtn = new GUIButton(
-                        new RectTransform(new Vector2(0.135f, 0.90f), rowLayout.RectTransform),
-                        TextManager.Get(ctxKey).Fallback(ctxFallback),
-                        Alignment.Center,
-                        "GUIButtonSmallFreeScale")
-                    {
-                        ToolTip = TextManager.Get(ctxTipKey).Fallback(ctxTipFallback),
-                        OnClicked = (_, _) =>
-                        {
-                            OnItemDroppedToContextStrip(capturedId);
-                            return true;
-                        }
-                    };
-                    addCtxBtn.TextBlock.AutoScaleHorizontal = true;
+                    Color ctxColor = isQuotaRole ? XeRuleIconHelper.QuotaColor : XeRuleIconHelper.KeepColor;
+                    XeUiChromeHelper.CreateFramedIconButton(
+                        new RectTransform(new Vector2(0.88f, 0.88f), rowLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                        XeRuleIconHelper.GetUiIconSprite(isQuotaRole ? XeUiIcon.ActionQuota : XeUiIcon.PinCorner),
+                        TextManager.Get(ctxTipKey).Fallback(ctxTipFallback),
+                        () => OnItemDroppedToContextStrip(capturedId),
+                        out _,
+                        ctxColor,
+                        iconScale: 0.72f);
                 }
                 busItemRowCache.Add(new BusItemRowRefs { IsIoOverflow = false, CountLabel = countLbl });
             }

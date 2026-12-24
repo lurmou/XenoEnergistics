@@ -127,15 +127,15 @@
   <xe.craft.mode.craft>제작</xe.craft.mode.craft>
   <xe.craft.mode.deconstruct>분해</xe.craft.mode.deconstruct>
   <xe.craft.craftableonly>제작 가능만</xe.craft.craftableonly>
-  <xe.craft.badge.ready>준비됨</xe.craft.badge.ready>
-  <xe.craft.badge.subcraft>하위 제작</xe.craft.badge.subcraft>
+  <xe.craft.badge.ready>가능</xe.craft.badge.ready>
+  <xe.craft.badge.subcraft>연쇄</xe.craft.badge.subcraft>
   <xe.craft.badge.missing>재료 부족</xe.craft.badge.missing>
   <xe.craft.selecthint>왼쪽에서 레시피나 보관 아이템을 선택해 상세 확인 및 작업을 예약하세요</xe.craft.selecthint>
   <xe.craft.qualitynote>자동 제작: 스킬 경험치 0 | 일반 품질 고정</xe.craft.qualitynote>
-  <xe.craft.ingredients>필요 재료 (재고 / 필요):</xe.craft.ingredients>
-  <xe.craft.substeps>자동 하위 제작 단계:</xe.craft.substeps>
-  <xe.craft.missing>부족한 기초 재료:</xe.craft.missing>
-  <xe.craft.outputs>분해 산출물:</xe.craft.outputs>
+  <xe.craft.ingredients>필요 재료</xe.craft.ingredients>
+  <xe.craft.substeps>자동 하위 제작</xe.craft.substeps>
+  <xe.craft.missing>부족 재료</xe.craft.missing>
+  <xe.craft.outputs>분해 결과</xe.craft.outputs>
   <xe.craft.queuecraft>제작 예약</xe.craft.queuecraft>
   <xe.craft.queuedeconstruct>분해 예약</xe.craft.queuedeconstruct>
   <xe.craft.max>최대</xe.craft.max>
@@ -318,7 +318,7 @@
   <xe.display.redo>다시 실행</xe.display.redo>
   <xe.display.clearinvalid>오류 정리</xe.display.clearinvalid>
   <xe.display.clone.btn>화면 복사</xe.display.clone.btn>
-  <xe.display.clone.title>복사할 기존 디스플레이 선택</xe.display.clone.title>
+  <xe.display.clone.title>기존 화면 복사</xe.display.clone.title>
   <xe.display.clone.empty>잠수함에 다른 설정된 디스플레이가 없습니다</xe.display.clone.empty>
   <xe.display.staging>임시 보관함 (아래 카드를 선택한 뒤 빈 칸 클릭)</xe.display.staging>
   <xe.display.staging.empty>비어 있음</xe.display.staging.empty>
@@ -444,7 +444,7 @@
   <xe.wpower.profile.combat>전투</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>비상</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>무선 배전 프로필이 변경되었습니다</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5초:%1 / 30초:%2 kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1 · 30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>예비량</xe.powerhub.reserve>
   <xe.powerhub.chargecap>충전 상한</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>중지</xe.powerhub.chargeoff>
@@ -482,8 +482,8 @@
   <xe.power.filter.all>전체</xe.power.filter.all>
 
   <xe.power.cellcount>셀 %1개</xe.power.cellcount>
-  <xe.power.reactorline>원자로 공급: %1 kW</xe.power.reactorline>
-  <xe.power.dockedline>전력망/육전: %1 kW</xe.power.dockedline>
+  <xe.power.reactorline>발전 %1kW</xe.power.reactorline>
+  <xe.power.dockedline>육전 %1kW</xe.power.dockedline>
   <xe.power.wirelesscap>무선 용량: %1 / %2 kW</xe.power.wirelesscap>
   <xe.power.dev.wiredpending>유선 공급 중</xe.power.dev.wiredpending>
   <xe.power.dev.wiredpending.tip>이 장치는 현재 바닐라 유선 전력망에서 전력을 공급받고 있습니다 (컨트롤러 결합 또는 루프 보호로 소프트웨어 격리가 생략됨).</xe.power.dev.wiredpending.tip>
@@ -582,14 +582,14 @@
   <xe.drive.preset.lockersfirst>사물함 우선</xe.drive.preset.lockersfirst>
   <xe.drive.preset.disksfirst>디스크 우선</xe.drive.preset.disksfirst>
   <xe.tip.drivepreset>ME 드라이브 셀과 함내 사물함 간의 저장 우선순위를 원클릭으로 설정합니다</xe.tip.drivepreset>
-  <xe.drive.summary.ro>‖color:gui.orange‖읽기 전용‖color:end‖: 셀에서 꺼내기만 하며 새 아이템은 보관하지 않습니다</xe.drive.summary.ro>
-  <xe.drive.summary.lockersfirst>‖color:gui.green‖우선순위 %1 (사물함 우선)‖color:end‖: 사물함이 먼저 채워지고 넘치는 물품이 디스크에 저장됩니다</xe.drive.summary.lockersfirst>
-  <xe.drive.summary.disksfirst>‖color:gui.yellow‖우선순위 %1 (디스크 우선)‖color:end‖: 새 아이템을 사물함보다 먼저 디스크에 저장합니다</xe.drive.summary.disksfirst>
-  <xe.drive.summary.default>‖color:gui.yellow‖기본 우선순위 (0)‖color:end‖: 사물함과 동일 등급이며 태그 없는 사물함보다 디스크가 우선합니다</xe.drive.summary.default>
-  <xe.bus.summary.bufferin>‖color:gui.yellow‖자동 수거 버퍼 (우선 %1)‖color:end‖: 이 컨테이너의 물품을 상위 저장소로 자동 이동합니다</xe.bus.summary.bufferin>
-  <xe.bus.summary.pickupout>‖color:gui.green‖보급 출력 (우선 %1)‖color:end‖: 네트워크에서 할당량만큼 재고를 자동 보충합니다</xe.bus.summary.pickupout>
-  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖필터 저장 (우선 %1 · %2)‖color:end‖: 지정 태그 아이템을 우선 보관합니다</xe.bus.summary.storagefiltered>
-  <xe.bus.summary.storage>‖color:gui.blue‖일반 저장 (우선 %1 · %2)‖color:end‖: 이 컨테이너를 네트워크 저장소에 마운트합니다</xe.bus.summary.storage>
+  <xe.drive.summary.ro>‖color:gui.orange‖읽기 전용‖color:end‖</xe.drive.summary.ro>
+  <xe.drive.summary.lockersfirst>‖color:gui.green‖우선 %1, 캐비닛 우선‖color:end‖</xe.drive.summary.lockersfirst>
+  <xe.drive.summary.disksfirst>‖color:gui.yellow‖우선 %1, 디스크 우선‖color:end‖</xe.drive.summary.disksfirst>
+  <xe.drive.summary.default>‖color:gui.yellow‖우선 0, 균형‖color:end‖</xe.drive.summary.default>
+  <xe.bus.summary.bufferin>‖color:gui.yellow‖자동 정리, %1‖color:end‖</xe.bus.summary.bufferin>
+  <xe.bus.summary.pickupout>‖color:gui.green‖보급 출력, %1‖color:end‖</xe.bus.summary.pickupout>
+  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖필터 저장, %1, %2‖color:end‖</xe.bus.summary.storagefiltered>
+  <xe.bus.summary.storage>‖color:gui.blue‖일반 저장, %1, %2‖color:end‖</xe.bus.summary.storage>
   <xe.craft.autorefillglobal>0% 소모품 자동 충전</xe.craft.autorefillglobal>
   <xe.state.on>켜짐</xe.state.on>
   <xe.state.off>꺼짐</xe.state.off>
@@ -620,7 +620,7 @@
 
   <xe.display.sizebadge>%1 (%2 타일)</xe.display.sizebadge>
   <xe.display.templates.btn>템플릿 / 복사</xe.display.templates.btn>
-  <xe.display.templates.title>레이아웃 템플릿 및 기존 화면 복사</xe.display.templates.title>
+  <xe.display.templates.title>템플릿 및 복사</xe.display.templates.title>
   <xe.display.preview.btn>미리보기</xe.display.preview.btn>
   <xe.display.pintohud.btn>HUD에 고정</xe.display.pintohud.btn>
   <xe.display.palette.tip>캔버스에 %1 위젯 배치</xe.display.palette.tip>
@@ -743,13 +743,13 @@
   <xe.net.room.clear.tip>구역 필터를 해제하고 전체 구역 표시</xe.net.room.clear.tip>
   <xe.net.room.title>구역별 컨테이너 필터</xe.net.room.title>
   <xe.net.room.all>모든 구역</xe.net.room.all>
-  <xe.net.room.hint>구역 클릭 시 즉시 필터링 후 닫힘 · 청록=저장 노드 있음 · 금색=선택됨</xe.net.room.hint>
+  <xe.net.room.hint>방 클릭 · 청록=저장소 · 금색=선택됨</xe.net.room.hint>
   <xe.net.room.tipnodes>%1 · 저장 노드 %2개</xe.net.room.tipnodes>
   <xe.net.room.tipempty>%1 · 연결된 컨테이너 없음</xe.net.room.tipempty>
   <xe.power.search.tip>장치명 또는 구역명으로 무선 장치 필터...</xe.power.search.tip>
   <xe.power.room.btn.tip>잠수함 구역 지도를 열어 원하는 구역의 무선 장치만 필터링합니다</xe.power.room.btn.tip>
   <xe.power.room.title>구역별 무선 장치 필터</xe.power.room.title>
-  <xe.power.room.hint>구역 클릭 시 즉시 필터링 후 닫힘 · 청록=장치 있음 · 금색=선택됨</xe.power.room.hint>
+  <xe.power.room.hint>방 클릭 · 청록=장치 · 금색=선택됨</xe.power.room.hint>
   <xe.power.room.tipnodes>%1 · 무선 장치 %2대</xe.power.room.tipnodes>
   <xe.power.room.tipempty>%1 · 등록된 무선 장치 없음</xe.power.room.tipempty>
   <xe.vanilladisplay.preview>실시간 미리보기</xe.vanilladisplay.preview>
@@ -776,7 +776,7 @@
   <xe.power.bulk.btn>일괄 작업</xe.power.bulk.btn>
   <xe.power.bulk.tip>잠수함 전체 장치를 등록하거나 모든 무선 전력 연결을 해제합니다</xe.power.bulk.tip>
   <xe.craft.esttime>약 %1초</xe.craft.esttime>
-  <xe.craft.basematerials>총 필요 기초 재료 (재고 / 필요):</xe.craft.basematerials>
+  <xe.craft.basematerials>기본 원자재</xe.craft.basematerials>
   <xe.craft.autoeject.hint>호환되는 저장소가 없습니다. 완성품이 터미널 옆으로 자동 배출됩니다.</xe.craft.autoeject.hint>
   <xe.craft.clearqueue>대기열 비우기</xe.craft.clearqueue>
   <xe.craft.clearqueue.tip>모든 대기 및 진행 중인 자동화 작업을 취소하고 투입된 재료를 반환합니다</xe.craft.clearqueue.tip>
@@ -803,7 +803,7 @@
   <xe.msg.autorefillthreshold>자동 충전 기준이 ≤%1%로 설정됨</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>클릭하여 자동 충전 기준을 전환합니다(0% / 20% / 50% / 99%). 산소/충전 거치대는 즉시 적용되며 제작기 충전 레시피는 바닐라 최대 내구도 제한을 따릅니다.</xe.craft.autorefillthreshold.tip>
   <entityname.xe_access_panel>XE 벽면 액세스 패널</entityname.xe_access_panel>
-  <entitydescription.xe_access_panel>에어록·의무실용 소형 벽면 단말기. xe_data_in 배선 또는 AP 무선 범위 내에서 사용하며 AI 승무원도 자동으로 이용합니다. 패널별 기본 필터와 화이트리스트 지원.</entitydescription.xe_access_panel>
+  <entitydescription.xe_access_panel>에어록·의무실용 소형 벽면 단말기. 배선 또는 AP 무선 범위 내에서 사용하며 AI 승무원도 자동으로 이용합니다. 패널별 기본 필터와 화이트리스트 지원.</entitydescription.xe_access_panel>
   <xe.bus.keeplist>유지</xe.bus.keeplist>
   <xe.bus.keeplist.tip>쉼표로 구분된 ID/태그(예: underwaterscooter:2, plasmacutter:1). 기본 모드에서 목록의 아이템을 캐비닛에 유지합니다.</xe.bus.keeplist.tip>
   <xe.bus.invertkeep>반전</xe.bus.invertkeep>
@@ -866,4 +866,24 @@
   <xe.ui.freezelayout.state.locked>정렬 고정: 잠금</xe.ui.freezelayout.state.locked>
   <xe.ui.freezelayout.state.unlocked>정렬 고정: 해제</xe.ui.freezelayout.state.unlocked>
   <xe.ui.favorite.tip>즐겨찾기 (상단 고정)</xe.ui.favorite.tip>
+  <xe.craft.machinefilter.all>모든 장치</xe.craft.machinefilter.all>
+  <xe.craft.machinefilter.fab>제작기</xe.craft.machinefilter.fab>
+  <xe.craft.machinefilter.med>의료 제작기</xe.craft.machinefilter.med>
+  <xe.craft.machinefilter.tip>장치 필터: %1 (클릭하여 전환)</xe.craft.machinefilter.tip>
+  <xe.craft.sort.craftable>제작 가능 우선</xe.craft.sort.craftable>
+  <xe.craft.sort.category>카테고리</xe.craft.sort.category>
+  <xe.craft.sort.name>이름</xe.craft.sort.name>
+  <xe.craft.sort.stock>재고</xe.craft.sort.stock>
+  <xe.craft.sort.tip>정렬: %1 (클릭하여 전환)</xe.craft.sort.tip>
+  <xe.craft.favfilter.tip>즐겨찾기 항목만 표시 (항목 위에서 P로 고정)</xe.craft.favfilter.tip>
+  <xe.craft.favbtn.tip>즐겨찾기 전환 (상단 고정)</xe.craft.favbtn.tip>
+  <xe.craft.favbtn.remove.tip>즐겨찾기됨 — 클릭하여 해제</xe.craft.favbtn.remove.tip>
+  <xe.craft.back.tip>%1(으)로 돌아가기</xe.craft.back.tip>
+  <xe.craft.badge.locked>잠김</xe.craft.badge.locked>
+  <xe.craft.meta.stock>재고: %1</xe.craft.meta.stock>
+  <xe.craft.meta.cycletime>%1초/회</xe.craft.meta.cycletime>
+  <xe.craft.meta.decontime>%1초/개</xe.craft.meta.decontime>
+  <xe.craft.meta.fixedquality>일반 품질 고정</xe.craft.meta.fixedquality>
+  <xe.craft.meta.skills>참고 숙련도: %1</xe.craft.meta.skills>
+  <xe.craft.qualitynote.tip>자동 제작은 숙련도 경험치를 주지 않으며 항상 일반 품질로 제작됩니다. 경험치나 고품질 제작은 기본 제작기를 직접 사용하세요.</xe.craft.qualitynote.tip>
 </infotexts>

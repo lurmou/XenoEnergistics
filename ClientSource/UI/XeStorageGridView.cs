@@ -855,7 +855,7 @@ namespace XenoEnergistics.UI
                 return false;
             }
             icon = prefab.InventoryIcon ?? prefab.Sprite;
-            if (icon == null || icon.size.X <= 0f || icon.size.Y <= 0f)
+            if (!XeRuleIconHelper.IsSpriteDrawable(icon))
             {
                 icon = null;
                 return false;
@@ -996,7 +996,7 @@ namespace XenoEnergistics.UI
 
             ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out ItemPrefab? prefab);
             Sprite? icon = prefab?.InventoryIcon ?? prefab?.Sprite;
-            if (icon != null && icon.size.X > 0f && icon.size.Y > 0f)
+            if (XeRuleIconHelper.IsSpriteDrawable(icon))
             {
                 Color iconColor = prefab == null
                     ? Color.White
@@ -1012,7 +1012,7 @@ namespace XenoEnergistics.UI
                 }
 
                 float maxIcon = cellRect.Width * 0.68f;
-                float scale = Math.Min(maxIcon / icon.size.X, maxIcon / icon.size.Y);
+                float scale = Math.Min(maxIcon / icon!.size.X, maxIcon / icon.size.Y);
                 Vector2 center = new Vector2(cellRect.Center.X, cellRect.Center.Y - 2f);
                 icon.Draw(spriteBatch, center, iconColor, icon.Origin, rotate: 0f, scale: scale);
             }
@@ -1127,7 +1127,7 @@ namespace XenoEnergistics.UI
             ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out ItemPrefab? prefab);
             Sprite? icon = prefab?.InventoryIcon ?? prefab?.Sprite;
             int iconBox = rowRect.Height - 6;
-            if (icon != null && icon.size.X > 0f && icon.size.Y > 0f)
+            if (XeRuleIconHelper.IsSpriteDrawable(icon))
             {
                 Color iconColor = prefab == null
                     ? Color.White
@@ -1136,7 +1136,7 @@ namespace XenoEnergistics.UI
                 {
                     iconColor *= 0.72f;
                 }
-                float scale = Math.Min((float)iconBox / icon.size.X, (float)iconBox / icon.size.Y);
+                float scale = Math.Min((float)iconBox / icon!.size.X, (float)iconBox / icon.size.Y);
                 Vector2 iconCenter = new Vector2(rowRect.X + 6 + iconBox * 0.5f, rowRect.Center.Y);
                 icon.Draw(spriteBatch, iconCenter, iconColor, icon.Origin, rotate: 0f, scale: scale);
             }
@@ -1392,6 +1392,12 @@ namespace XenoEnergistics.UI
         private static Sprite? _starSprite;
         private static bool _starSpriteResolved;
 
+        public static void ResetStaticCache()
+        {
+            _starSprite = null;
+            _starSpriteResolved = false;
+        }
+
         private static void DrawPinStar(SpriteBatch sb, Vector2 center, float targetSize)
         {
             DrawTintedStar(sb, center, targetSize, Color.Gold);
@@ -1399,15 +1405,15 @@ namespace XenoEnergistics.UI
 
         private static void DrawTintedStar(SpriteBatch sb, Vector2 center, float targetSize, Color tint)
         {
-            if (!_starSpriteResolved)
+            if (!_starSpriteResolved || (_starSprite != null && !XeRuleIconHelper.IsSpriteDrawable(_starSprite)))
             {
                 _starSpriteResolved = true;
                 _starSprite = GUIStyle.GetComponentStyle("GUIStarIconBright")?.GetDefaultSprite();
             }
 
-            if (_starSprite != null && _starSprite.size.X > 0f)
+            if (XeRuleIconHelper.IsSpriteDrawable(_starSprite))
             {
-                float scale = targetSize / Math.Max(_starSprite.size.X, _starSprite.size.Y);
+                float scale = targetSize / Math.Max(_starSprite!.size.X, _starSprite.size.Y);
                 _starSprite.Draw(sb, center + new Vector2(1f, 1f), Color.Black * 0.75f, _starSprite.Origin, 0f, scale);
                 _starSprite.Draw(sb, center, tint, _starSprite.Origin, 0f, scale);
                 return;

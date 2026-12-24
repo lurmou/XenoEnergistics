@@ -128,14 +128,14 @@
   <xe.craft.mode.deconstruct>Parçala</xe.craft.mode.deconstruct>
   <xe.craft.craftableonly>Üretilebilir</xe.craft.craftableonly>
   <xe.craft.badge.ready>Hazır</xe.craft.badge.ready>
-  <xe.craft.badge.subcraft>Alt-Üretim</xe.craft.badge.subcraft>
+  <xe.craft.badge.subcraft>Alt</xe.craft.badge.subcraft>
   <xe.craft.badge.missing>Eksik</xe.craft.badge.missing>
   <xe.craft.selecthint>İncelemek ve sıraya almak için soldan bir tarif veya eşya seçin</xe.craft.selecthint>
   <xe.craft.qualitynote>Otomatik üretim: 0 beceri XP | Sabit normal kalite</xe.craft.qualitynote>
-  <xe.craft.ingredients>Gerekli Malzemeler (Stok / Gerekli):</xe.craft.ingredients>
-  <xe.craft.substeps>Otomatik Alt-Üretim Adımları:</xe.craft.substeps>
-  <xe.craft.missing>Eksik Temel Malzemeler:</xe.craft.missing>
-  <xe.craft.outputs>Parçalama Çıktıları:</xe.craft.outputs>
+  <xe.craft.ingredients>Malzemeler</xe.craft.ingredients>
+  <xe.craft.substeps>Alt adım</xe.craft.substeps>
+  <xe.craft.missing>Eksik</xe.craft.missing>
+  <xe.craft.outputs>Çıktı</xe.craft.outputs>
   <xe.craft.queuecraft>Üretimi Başlat</xe.craft.queuecraft>
   <xe.craft.queuedeconstruct>Parçalamayı Başlat</xe.craft.queuedeconstruct>
   <xe.craft.max>Maks</xe.craft.max>
@@ -318,7 +318,7 @@
   <xe.display.redo>Yinele</xe.display.redo>
   <xe.display.clearinvalid>Temizle</xe.display.clearinvalid>
   <xe.display.clone.btn>Ekran Kopyala</xe.display.clone.btn>
-  <xe.display.clone.title>Kopyalanacak Mevcut Ekranı Seçin</xe.display.clone.title>
+  <xe.display.clone.title>Mevcut ekranı kopyala</xe.display.clone.title>
   <xe.display.clone.empty>Denizaltıda başka yapılandırılmış ekran yok</xe.display.clone.empty>
   <xe.display.staging>Bekleme Tepsisi (aşağıdan kart seçip boş hücreye tıklayın)</xe.display.staging>
   <xe.display.staging.empty>Boş</xe.display.staging.empty>
@@ -444,7 +444,7 @@
   <xe.wpower.profile.combat>Savaş</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>Acil</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>Kablosuz güç dağıtım profili güncellendi</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s:%1 / 30s:%2 kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1 · 30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>Rezerv</xe.powerhub.reserve>
   <xe.powerhub.chargecap>Şarj Sın.</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>Kapalı</xe.powerhub.chargeoff>
@@ -482,8 +482,8 @@
   <xe.power.filter.all>Tümü</xe.power.filter.all>
 
   <xe.power.cellcount>%1 Hücre</xe.power.cellcount>
-  <xe.power.reactorline>Reaktör Beslemesi: %1 kW</xe.power.reactorline>
-  <xe.power.dockedline>Şebeke/Kıyı: %1 kW</xe.power.dockedline>
+  <xe.power.reactorline>Ürt. %1kW</xe.power.reactorline>
+  <xe.power.dockedline>Rıht. %1kW</xe.power.dockedline>
   <xe.power.wirelesscap>Kablosuz: %1 / %2 kW</xe.power.wirelesscap>
   <xe.power.dev.wiredpending>Kablolu Besleme</xe.power.dev.wiredpending>
   <xe.power.dev.wiredpending.tip>Bu cihaz şu anda standart kablolu şebekeden besleniyor (kontrolcü bağlantısı veya döngü koruması nedeniyle yazılım yalıtımı atlandı).</xe.power.dev.wiredpending.tip>
@@ -582,14 +582,14 @@
   <xe.drive.preset.lockersfirst>Önce Dolaplar</xe.drive.preset.lockersfirst>
   <xe.drive.preset.disksfirst>Önce Diskler</xe.drive.preset.disksfirst>
   <xe.tip.drivepreset>ME Sürücü hücreleri ile gemi dolapları arasında tek tıkla öncelik ayarı</xe.tip.drivepreset>
-  <xe.drive.summary.ro>‖color:gui.orange‖Salt Okunur‖color:end‖: yalnızca hücrelerden alır; yeni yatırımlar bu sürücüyü atlar</xe.drive.summary.ro>
-  <xe.drive.summary.lockersfirst>‖color:gui.green‖Öncelik %1 (Önce Dolaplar)‖color:end‖: önce dolaplar dolar, taşanlar disklere gider</xe.drive.summary.lockersfirst>
-  <xe.drive.summary.disksfirst>‖color:gui.yellow‖Öncelik %1 (Önce Diskler)‖color:end‖: yeni yatırımlar dolaplardan önce disklere gider</xe.drive.summary.disksfirst>
-  <xe.drive.summary.default>‖color:gui.yellow‖Varsayılan Öncelik (0)‖color:end‖: dolaplarla aynı seviye; diskler etiketsiz dolaplardan öndedir</xe.drive.summary.default>
-  <xe.bus.summary.bufferin>‖color:gui.yellow‖Oto-Topla Tamponu (Önc %1)‖color:end‖: bu kabı daha yüksek öncelikli depoya aktarır</xe.bus.summary.bufferin>
-  <xe.bus.summary.pickupout>‖color:gui.green‖İkmal Çıkışı (Önc %1)‖color:end‖: bu kabı ağdan kotasına kadar dolu tutar</xe.bus.summary.pickupout>
-  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖Filtreli Depo (Önc %1 · %2)‖color:end‖: etiketli eşyaları önce buraya yönlendirir</xe.bus.summary.storagefiltered>
-  <xe.bus.summary.storage>‖color:gui.blue‖Depo (Önc %1 · %2)‖color:end‖: bu kabı ağ depolamasına bağlar</xe.bus.summary.storage>
+  <xe.drive.summary.ro>‖color:gui.orange‖Salt okunur‖color:end‖</xe.drive.summary.ro>
+  <xe.drive.summary.lockersfirst>‖color:gui.green‖Önc. %1, Dolaplar‖color:end‖</xe.drive.summary.lockersfirst>
+  <xe.drive.summary.disksfirst>‖color:gui.yellow‖Önc. %1, Diskler‖color:end‖</xe.drive.summary.disksfirst>
+  <xe.drive.summary.default>‖color:gui.yellow‖Önc. 0, Dengeli‖color:end‖</xe.drive.summary.default>
+  <xe.bus.summary.bufferin>‖color:gui.yellow‖Tampon, %1‖color:end‖</xe.bus.summary.bufferin>
+  <xe.bus.summary.pickupout>‖color:gui.green‖İkmal, %1‖color:end‖</xe.bus.summary.pickupout>
+  <xe.bus.summary.storagefiltered>‖color:gui.yellow‖Filtreli, %1, %2‖color:end‖</xe.bus.summary.storagefiltered>
+  <xe.bus.summary.storage>‖color:gui.blue‖Depo, %1, %2‖color:end‖</xe.bus.summary.storage>
   <xe.craft.autorefillglobal>%0 Sarf Oto-Dolum</xe.craft.autorefillglobal>
   <xe.state.on>AÇIK</xe.state.on>
   <xe.state.off>KAPALI</xe.state.off>
@@ -620,7 +620,7 @@
 
   <xe.display.sizebadge>%1 (%2 karo)</xe.display.sizebadge>
   <xe.display.templates.btn>Şablon / Kopya</xe.display.templates.btn>
-  <xe.display.templates.title>Düzen Şablonları ve Mevcut Ekranı Kopyala</xe.display.templates.title>
+  <xe.display.templates.title>Şablonlar ve kopya</xe.display.templates.title>
   <xe.display.preview.btn>Önizleme</xe.display.preview.btn>
   <xe.display.pintohud.btn>HUD Sabitle</xe.display.pintohud.btn>
   <xe.display.palette.tip>%1 aracını tuvale yerleştir</xe.display.palette.tip>
@@ -743,13 +743,13 @@
   <xe.net.room.clear.tip>Oda filtresini temizle ve tüm odaları göster</xe.net.room.clear.tip>
   <xe.net.room.title>Kapları Odaya Göre Filtrele</xe.net.room.title>
   <xe.net.room.all>Tüm Odalar</xe.net.room.all>
-  <xe.net.room.hint>Filtrelemek için odaya tıkla · Camgöbeği = depo var · Altın = aktif</xe.net.room.hint>
+  <xe.net.room.hint>Oda · Camgöbeği=depo · Altın=seçili</xe.net.room.hint>
   <xe.net.room.tipnodes>%1 · %2 depolama düğümü</xe.net.room.tipnodes>
   <xe.net.room.tipempty>%1 · Bağlı kap yok</xe.net.room.tipempty>
   <xe.power.search.tip>Kablosuz cihazları ad veya odaya göre filtrele...</xe.power.search.tip>
   <xe.power.room.btn.tip>Kablosuz cihazları filtrelemek için oda haritasını aç</xe.power.room.btn.tip>
   <xe.power.room.title>Kablosuz Cihazları Odaya Göre Filtrele</xe.power.room.title>
-  <xe.power.room.hint>Filtrelemek için odaya tıkla · Camgöbeği = cihaz var · Altın = aktif</xe.power.room.hint>
+  <xe.power.room.hint>Oda · Camgöbeği=cihaz · Altın=seçili</xe.power.room.hint>
   <xe.power.room.tipnodes>%1 · %2 kablosuz cihaz</xe.power.room.tipnodes>
   <xe.power.room.tipempty>%1 · Kayıtlı kablosuz cihaz yok</xe.power.room.tipempty>
   <xe.vanilladisplay.preview>Canlı Önizleme</xe.vanilladisplay.preview>
@@ -776,7 +776,7 @@
   <xe.power.bulk.btn>Toplu İşlem</xe.power.bulk.btn>
   <xe.power.bulk.tip>Tüm denizaltı cihazlarını kaydet veya tüm kablosuz bağlantıları temizle</xe.power.bulk.tip>
   <xe.craft.esttime>~%1s</xe.craft.esttime>
-  <xe.craft.basematerials>Toplam Temel Ham Madde (Stok / Gerekli):</xe.craft.basematerials>
+  <xe.craft.basematerials>Hammaddeler</xe.craft.basematerials>
   <xe.craft.autoeject.hint>Uyumlu ağ deposu yok; biten eşya terminalin yanına otomatik atılacak.</xe.craft.autoeject.hint>
   <xe.craft.clearqueue>Kuyruğu Temizle</xe.craft.clearqueue>
   <xe.craft.clearqueue.tip>Sıradaki ve aktif tüm otomasyon işlerini iptal eder ve malzemeleri iade eder</xe.craft.clearqueue.tip>
@@ -803,7 +803,7 @@
   <xe.msg.autorefillthreshold>Otomatik dolum eşiği ≤%1% olarak ayarlandı</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>Eşiği değiştirmek için tıklayın (0% / 20% / 50% / 99%). Raflar doğrudan kullanır; üretim tarifleri maxcondition sınırına tabidir.</xe.craft.autorefillthreshold.tip>
   <entityname.xe_access_panel>XE Duvar Erişim Paneli</entityname.xe_access_panel>
-  <entitydescription.xe_access_panel>Hava kilidi veya revirden hızlı depo erişimi için kompakt duvar terminali. xe_data_in veya AP kablosuz kapsamıyla çalışır; yapay zekâ mürettebat da kullanır. Varsayılan filtre ve beyaz liste destekler.</entitydescription.xe_access_panel>
+  <entitydescription.xe_access_panel>Hava kilidi veya revirden hızlı depo erişimi için kompakt duvar terminali. veya AP kablosuz kapsamıyla çalışır; yapay zekâ mürettebat da kullanır. Varsayılan filtre ve beyaz liste destekler.</entitydescription.xe_access_panel>
   <xe.bus.keeplist>Tut</xe.bus.keeplist>
   <xe.bus.keeplist.tip>İsteğe bağlı adetli virgülle ayrılmış ID/etiketler (örn. underwaterscooter:2). İçe aktarma/sıralama sırasında dolapta kalır.</xe.bus.keeplist.tip>
   <xe.bus.invertkeep>Tersine</xe.bus.invertkeep>
@@ -866,4 +866,24 @@ Yalnızca Tut / Stok Kotası yapılandırmak için tıklayın</xe.ui.cabxe.tip>
   <xe.ui.freezelayout.state.locked>Sıra Kilidi: Açık</xe.ui.freezelayout.state.locked>
   <xe.ui.freezelayout.state.unlocked>Sıra Kilidi: Kapalı</xe.ui.freezelayout.state.unlocked>
   <xe.ui.favorite.tip>Favori (Üste sabitli)</xe.ui.favorite.tip>
+  <xe.craft.machinefilter.all>Tüm Makineler</xe.craft.machinefilter.all>
+  <xe.craft.machinefilter.fab>Üretici</xe.craft.machinefilter.fab>
+  <xe.craft.machinefilter.med>Tıbbi Üretici</xe.craft.machinefilter.med>
+  <xe.craft.machinefilter.tip>Makine filtresi: %1 (değiştirmek için tıkla)</xe.craft.machinefilter.tip>
+  <xe.craft.sort.craftable>Üretilebilirler Önce</xe.craft.sort.craftable>
+  <xe.craft.sort.category>Kategori</xe.craft.sort.category>
+  <xe.craft.sort.name>Ad</xe.craft.sort.name>
+  <xe.craft.sort.stock>Stok</xe.craft.sort.stock>
+  <xe.craft.sort.tip>Sıralama: %1 (değiştirmek için tıkla)</xe.craft.sort.tip>
+  <xe.craft.favfilter.tip>Yalnızca favoriler (üzerine gel + P ile sabitle)</xe.craft.favfilter.tip>
+  <xe.craft.favbtn.tip>Favori değiştir (üste sabitle)</xe.craft.favbtn.tip>
+  <xe.craft.favbtn.remove.tip>Favorilerde — kaldırmak için tıklayın</xe.craft.favbtn.remove.tip>
+  <xe.craft.back.tip>%1 öğesine dön</xe.craft.back.tip>
+  <xe.craft.badge.locked>Kilitli</xe.craft.badge.locked>
+  <xe.craft.meta.stock>Stok: %1</xe.craft.meta.stock>
+  <xe.craft.meta.cycletime>%1sn/tur</xe.craft.meta.cycletime>
+  <xe.craft.meta.decontime>%1sn/adet</xe.craft.meta.decontime>
+  <xe.craft.meta.fixedquality>Sabit Normal Kalite</xe.craft.meta.fixedquality>
+  <xe.craft.meta.skills>Yetenekler (ref.): %1</xe.craft.meta.skills>
+  <xe.craft.qualitynote.tip>Otomatik üretim 0 yetenek DP verir ve her zaman normal kalite üretir. DP ve yüksek kalite için standart üreticiyi elle kullanın.</xe.craft.qualitynote.tip>
 </infotexts>

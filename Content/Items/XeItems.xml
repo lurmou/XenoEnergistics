@@ -32,7 +32,7 @@
     <XeTerminalComponent canbeselected="true" msg="ItemMsgInteractSelect" AllowInGameEditing="false">
       <GuiFrame relativesize="0.68,0.76" minsize="900,560" anchor="Center" relativeoffset="-0.08,-0.03" style="ItemUI" />
     </XeTerminalComponent>
-    <ItemContainer capacity="6" maxstacksize="1" slotsperrow="2" canbeselected="true" hideitems="true" drawinventory="true" msg="ItemMsgInteractSelect" uilabel="XeHostBay">
+    <ItemContainer capacity="6" maxstacksize="1" slotsperrow="2" canbeselected="true" hideitems="true" drawinventory="true" msg="ItemMsgInteractSelect" uilabel="XeHostBay" hudlayer="-1">
       <GuiFrame relativesize="0.14,0.68" minsize="178,460" anchor="CenterRight" relativeoffset="0.015,-0.03" style="ItemUI" />
       <SlotIcon slotindex="0" texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="4,432,64,64" origin="0.5,0.5" />
       <SlotIcon slotindex="1" texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="4,432,64,64" origin="0.5,0.5" />

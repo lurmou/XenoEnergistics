@@ -824,11 +824,33 @@ namespace XenoEnergistics.Storage
         {
             if (string.IsNullOrWhiteSpace(record.PayloadBase64)) { return null; }
 
-            string? xml = TryDecodePayloadToXml(record.PayloadBase64);
-            if (string.IsNullOrWhiteSpace(xml)) { return null; }
+            try
+            {
+                string? xml = TryDecodePayloadToXml(record.PayloadBase64);
+                if (string.IsNullOrWhiteSpace(xml)) { return null; }
 
-            var rootNode = XElement.Parse(xml, LoadOptions.None);
-            return RestoreNode(rootNode, targetSubmarine, fallbackWorldPos, parentOwnInv: null, parentSlot: -1, depth: 0);
+                var rootNode = XElement.Parse(xml, LoadOptions.None);
+                return RestoreNode(rootNode, targetSubmarine, fallbackWorldPos, parentOwnInv: null, parentSlot: -1, depth: 0);
+            }
+            catch (InvalidDataException)
+            {
+                // Preserve explicit decompression-limit rejection contract for security tests and callers
+                throw;
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError(
+                        $"[XenoEnergistics] Failed to restore vault record '{record.Key.Identifier}': {ex.Message}",
+                        ex);
+                }
+                catch
+                {
+                    // Ignore logging failures outside a live plugin host (e.g. unit tests)
+                }
+                return null;
+            }
         }
 
         private static Item? RestoreNode(
@@ -1012,24 +1034,29 @@ namespace XenoEnergistics.Storage
             return DecompressFromBase64(payload);
         }
 
+        internal static void CopyBounded(Stream source, MemoryStream destination, int maxBytes, string payloadName = "Vault payload")
+        {
+            byte[] buffer = new byte[8192];
+            int totalRead = 0;
+            int read;
+            while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                totalRead += read;
+                if (totalRead > maxBytes)
+                {
+                    throw new InvalidDataException($"{payloadName} exceeds maximum allowed size of {maxBytes} bytes.");
+                }
+                destination.Write(buffer, 0, read);
+            }
+        }
+
         private static string DecompressFromBase64(string base64)
         {
             byte[] compressed = Convert.FromBase64String(base64);
             using var inMs = new MemoryStream(compressed);
             using var gzip = new GZipStream(inMs, CompressionMode.Decompress);
             using var outMs = new MemoryStream();
-            byte[] buffer = new byte[8192];
-            int totalRead = 0;
-            int read;
-            while ((read = gzip.Read(buffer, 0, buffer.Length)) > 0)
-            {
-                totalRead += read;
-                if (totalRead > MaxDecompressedXmlBytes)
-                {
-                    throw new InvalidDataException($"Vault payload exceeds maximum allowed size of {MaxDecompressedXmlBytes} bytes.");
-                }
-                outMs.Write(buffer, 0, read);
-            }
+            CopyBounded(gzip, outMs, MaxDecompressedXmlBytes);
             return Encoding.UTF8.GetString(outMs.ToArray());
         }
     }

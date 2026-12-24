@@ -185,6 +185,10 @@ namespace XenoEnergistics.Net
             XeDragDropBridge.Clear();
             XeCabinetLocatorOverlay.Clear();
             XeDisplayWorldRenderer.ClearCaches();
+            XenoEnergistics.Rendering.XeDisplayChrome.Reset();
+            XenoEnergistics.UI.XeRuleIconHelper.ResetCache();
+            XenoEnergistics.UI.XeStorageGridView.ResetStaticCache();
+            XenoEnergistics.UI.XeNetworkManagerTab.ResetStaticCache();
             XenoEnergistics.HudOverlay.XeHudOverlayController.ResetRound();
         }
 

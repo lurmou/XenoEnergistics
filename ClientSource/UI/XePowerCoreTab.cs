@@ -79,14 +79,25 @@ namespace XenoEnergistics.UI
         private GUIButton? hubModeXeBtn;
         private GUIButton? hubModePeakBtn;
         private GUIButton? hubModeFullBtn;
+        private GUIImage? hubModeXeIcon;
+        private GUIImage? hubModePeakIcon;
+        private GUIImage? hubModeFullIcon;
+        private GUITextBlock? hubModeXeLabel;
+        private GUITextBlock? hubModePeakLabel;
+        private GUITextBlock? hubModeFullLabel;
         private GUITextBlock? coreParamsSummaryLabel;
         private GUIButton? coreSettingsBtn;
         private GUIFrame? coreSettingsBackdrop;
         private GUITextBlock? hubReserveValueLabel;
+        private GUIScrollBar? hubReserveSlider;
         private GUIButton? hubGridChargeToggleBtn;
+        private GUIImage? hubGridChargeToggleIcon;
         private GUITextBlock? hubChargeCapValueLabel;
+        private GUIScrollBar? hubChargeCapSlider;
         private float lastNonZeroChargeCap = 1.0f;
         private GUITextBlock? ctrlDelayValueLabel;
+        private GUIScrollBar? ctrlDelaySlider;
+        private bool isSyncingSliders;
 
         private GUITextBlock? storagePermSummaryLabel;
         private GUITextBlock? adminPermSummaryLabel;
@@ -115,6 +126,7 @@ namespace XenoEnergistics.UI
         private GUITextBox? deviceSearchBox;
         private GUILayoutGroup? roomFilterHost;
         private GUIButton? roomFilterBtn;
+        private GUIImage? roomFilterIcon;
         private GUIButton? roomFilterClearBtn;
         private GUIFrame? roomPickerPopover;
         private XeSubmarineMinimapWidget? roomPickerMap;
@@ -183,11 +195,15 @@ namespace XenoEnergistics.UI
             CloseCoreSettingsOverlay();
             CloseRoomPickerPopover();
             CloseBulkActionPopover();
+            bool firstOpen = !directoryRequested;
             directoryRequested = true;
             nextLiveRefreshTime = 0;
-            lastDeviceListSignature = string.Empty;
+            if (firstOpen)
+            {
+                lastDeviceListSignature = string.Empty;
+            }
             XeCommandBus.RequestGridDirectory(terminalId);
-            RefreshLive(forceSyncControls: true);
+            RefreshLive(forceSyncControls: firstOpen);
         }
 
         public void ApplyDirectory(XeNetGridDirectorySync sync)
@@ -416,9 +432,9 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.015f
             };
-            hubModeXeBtn = MakeHubModeBtn(modeRow, XePowerHubMode.XeOnly, "xe.powerhub.mode.xeonly", "XE Only", "xe.tip.powermode.onlyxe");
-            hubModePeakBtn = MakeHubModeBtn(modeRow, XePowerHubMode.PeakShave, "xe.powerhub.mode.peakshave", "Peak Shave", "xe.tip.powermode.peakshave");
-            hubModeFullBtn = MakeHubModeBtn(modeRow, XePowerHubMode.FullEmergency, "xe.powerhub.mode.fullemergency", "Full Backup", "xe.tip.powermode.emergency");
+            hubModeXeBtn = MakeHubModeBtn(modeRow, XePowerHubMode.XeOnly, XeUiIcon.PowerXeOnly, "xe.powerhub.mode.xeonly", "XE Only", "xe.tip.powermode.onlyxe", out hubModeXeIcon, out hubModeXeLabel);
+            hubModePeakBtn = MakeHubModeBtn(modeRow, XePowerHubMode.PeakShave, XeUiIcon.PowerPeakShave, "xe.powerhub.mode.peakshave", "Peak Shave", "xe.tip.powermode.peakshave", out hubModePeakIcon, out hubModePeakLabel);
+            hubModeFullBtn = MakeHubModeBtn(modeRow, XePowerHubMode.FullEmergency, XeUiIcon.PowerFullBackup, "xe.powerhub.mode.fullemergency", "Full Backup", "xe.tip.powermode.emergency", out hubModeFullIcon, out hubModeFullLabel);
 
             // Row B: Compact Core Parameters Summary + Settings Modal Button
             var paramRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.18f), coreBody.RectTransform), isHorizontal: true, Anchor.CenterLeft)
@@ -572,37 +588,54 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.015f
             };
-            new GUITextBlock(new RectTransform(new Vector2(0.46f, 1f), resRow.RectTransform), TextManager.Get("xe.powerhub.reserve").Fallback("Reserve"), GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
+            new GUITextBlock(new RectTransform(new Vector2(0.26f, 1f), resRow.RectTransform), TextManager.Get("xe.powerhub.reserve").Fallback("Reserve"), GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 ToolTip = TextManager.Get("xe.tip.reserve"),
                 AutoScaleHorizontal = true
             };
-            MakeHubTuningBtn(resRow, isReserve: true, -0.05f, "-5%", "xe.tip.reserve", 0.16f);
-            hubReserveValueLabel = new GUITextBlock(new RectTransform(new Vector2(0.20f, 1f), resRow.RectTransform), "15%", GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.Center)
+            hubReserveSlider = new GUIScrollBar(new RectTransform(new Vector2(0.56f, 0.56f), resRow.RectTransform, Anchor.CenterLeft), 0.12f, null, "GUISlider")
+            {
+                Range = new Vector2(0f, 80f),
+                Step = 5f / 80f,
+                ToolTip = TextManager.Get("xe.tip.reserve"),
+                OnMoved = (sb, _) =>
+                {
+                    if (isSyncingSliders) { return true; }
+                    int pct = Math.Clamp((int)MathF.Round(sb.BarScrollValue / 5f) * 5, 0, 80);
+                    if (hubReserveValueLabel != null) { hubReserveValueLabel.Text = $"{pct}%"; }
+                    var ctrl = FindPrimaryController();
+                    if (ctrl?.Item != null && Math.Abs(ctrl.ReserveRatio - pct / 100f) > 0.004f)
+                    {
+                        XeCommandBus.RequestUpdatePowerHubMode(ctrl.Item.ID, ctrl.HubMode, Character.Controlled, terminalId, pct / 100f, ctrl.ChargeRateLimitRatio);
+                    }
+                    return true;
+                }
+            };
+            hubReserveValueLabel = new GUITextBlock(new RectTransform(new Vector2(0.15f, 1f), resRow.RectTransform), "15%", GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterRight)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            MakeHubTuningBtn(resRow, isReserve: true, 0.05f, "+5%", "xe.tip.reserve", 0.16f);
 
             // Row 2: Grid Charge Policy (Pause/Resume + Cap 0%..100%)
             var capRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.21f), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.012f
+                RelativeSpacing = 0.015f
             };
-            new GUITextBlock(new RectTransform(new Vector2(0.32f, 1f), capRow.RectTransform), TextManager.Get("xe.powerhub.chargecap").Fallback("Chg Cap"), GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
+            new GUITextBlock(new RectTransform(new Vector2(0.26f, 1f), capRow.RectTransform), TextManager.Get("xe.powerhub.chargecap").Fallback("Chg Cap"), GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 ToolTip = TextManager.Get("xe.tip.chargecap"),
                 AutoScaleHorizontal = true
             };
-            hubGridChargeToggleBtn = new GUIButton(new RectTransform(new Vector2(0.18f, 1f), capRow.RectTransform), TextManager.Get("xe.powerhub.chargepause").Fallback("Pause"), Alignment.Center, "GUIButtonSmall")
-            {
-                ToolTip = TextManager.Get("xe.tip.chargepause"),
-                OnClicked = (_, _) =>
+            hubGridChargeToggleBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.62f, 0.62f), capRow.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionPause),
+                TextManager.Get("xe.tip.chargepause"),
+                () =>
                 {
                     var ctrl = FindPrimaryController();
-                    if (ctrl?.Item == null) { return false; }
+                    if (ctrl?.Item == null) { return; }
                     float nextCap;
                     if (ctrl.ChargeRateLimitRatio > 0.001f)
                     {
@@ -615,38 +648,75 @@ namespace XenoEnergistics.UI
                     }
                     XeCommandBus.RequestUpdatePowerHubMode(ctrl.Item.ID, ctrl.HubMode, Character.Controlled, terminalId, ctrl.ReserveRatio, nextCap);
                     RefreshLive(forceSyncControls: false);
+                },
+                out hubGridChargeToggleIcon,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.62f);
+            hubChargeCapSlider = new GUIScrollBar(new RectTransform(new Vector2(0.365f, 0.56f), capRow.RectTransform, Anchor.CenterLeft), 0.12f, null, "GUISlider")
+            {
+                Range = new Vector2(0f, 100f),
+                Step = 10f / 100f,
+                ToolTip = TextManager.Get("xe.tip.chargecap"),
+                OnMoved = (sb, _) =>
+                {
+                    if (isSyncingSliders) { return true; }
+                    int pct = Math.Clamp((int)MathF.Round(sb.BarScrollValue / 10f) * 10, 0, 100);
+                    if (pct > 0) { lastNonZeroChargeCap = pct / 100f; }
+                    if (hubChargeCapValueLabel != null)
+                    {
+                        hubChargeCapValueLabel.Text = pct == 0
+                            ? TextManager.Get("xe.powerhub.chargeoff").Fallback("Off").Value
+                            : $"{pct}%";
+                        hubChargeCapValueLabel.TextColor = pct == 0 ? GUIStyle.Orange : GUIStyle.TextColorBright;
+                    }
+                    var ctrl = FindPrimaryController();
+                    if (ctrl?.Item != null && Math.Abs(ctrl.ChargeRateLimitRatio - pct / 100f) > 0.004f)
+                    {
+                        XeCommandBus.RequestUpdatePowerHubMode(ctrl.Item.ID, ctrl.HubMode, Character.Controlled, terminalId, ctrl.ReserveRatio, pct / 100f);
+                    }
                     return true;
                 }
             };
-            hubGridChargeToggleBtn.TextBlock.AutoScaleHorizontal = true;
-            MakeHubTuningBtn(capRow, isReserve: false, -0.10f, "-10%", "xe.tip.chargecap", 0.14f);
-            hubChargeCapValueLabel = new GUITextBlock(new RectTransform(new Vector2(0.18f, 1f), capRow.RectTransform), "100%", GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.Center)
+            hubChargeCapValueLabel = new GUITextBlock(new RectTransform(new Vector2(0.15f, 1f), capRow.RectTransform), "100%", GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterRight)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            MakeHubTuningBtn(capRow, isReserve: false, 0.10f, "+10%", "xe.tip.chargecap", 0.14f);
 
             // Row 3: Restart Delay
             var delayRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.21f), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.012f
+                RelativeSpacing = 0.015f
             };
-            new GUITextBlock(new RectTransform(new Vector2(0.36f, 1f), delayRow.RectTransform), TextManager.Get("xe.ui.controller.restartdelay").Fallback("Heavy Restart Delay"), GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
+            new GUITextBlock(new RectTransform(new Vector2(0.26f, 1f), delayRow.RectTransform), TextManager.Get("xe.ui.controller.restartdelay").Fallback("Heavy Restart Delay"), GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 ToolTip = TextManager.Get("xe.tip.restartdelay"),
                 AutoScaleHorizontal = true
             };
-            MakeDelayStepBtn(delayRow, -5f, "-5s", 0.11f);
-            MakeDelayStepBtn(delayRow, -1f, "-1s", 0.11f);
-            ctrlDelayValueLabel = new GUITextBlock(new RectTransform(new Vector2(0.16f, 1f), delayRow.RectTransform), "5s", GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.Center)
+            ctrlDelaySlider = new GUIScrollBar(new RectTransform(new Vector2(0.56f, 0.56f), delayRow.RectTransform, Anchor.CenterLeft), 0.12f, null, "GUISlider")
+            {
+                Range = new Vector2(0f, 30f),
+                Step = 1f / 30f,
+                ToolTip = TextManager.Get("xe.tip.restartdelay"),
+                OnMoved = (sb, _) =>
+                {
+                    if (isSyncingSliders) { return true; }
+                    float sec = Math.Clamp(MathF.Round(sb.BarScrollValue), 0f, 30f);
+                    if (Math.Abs(workingRestartDelay - sec) > 0.1f)
+                    {
+                        workingRestartDelay = sec;
+                        if (ctrlDelayValueLabel != null) { ctrlDelayValueLabel.Text = $"{workingRestartDelay:0}s"; }
+                        SendControllerConfigUpdate();
+                    }
+                    return true;
+                }
+            };
+            ctrlDelayValueLabel = new GUITextBlock(new RectTransform(new Vector2(0.15f, 1f), delayRow.RectTransform), "5s", GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterRight)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            MakeDelayStepBtn(delayRow, 1f, "+1s", 0.11f);
-            MakeDelayStepBtn(delayRow, 5f, "+5s", 0.11f);
         }
 
         private void OpenCoreSettingsOverlay()
@@ -812,6 +882,7 @@ namespace XenoEnergistics.UI
                 }
             };
             applyBtn.TextBlock.AutoScaleHorizontal = true;
+            XeUiChromeHelper.ApplyPrimaryButtonStyle(applyBtn);
         }
 
         private void BuildRightColumn(GUILayoutGroup split)
@@ -898,25 +969,25 @@ namespace XenoEnergistics.UI
                 return true;
             };
 
-            bulkActionBtn = new GUIButton(new RectTransform(new Vector2(0.30f, 1f), controlsRow.RectTransform), TextManager.Get("xe.power.bulk.btn").Fallback("Bulk Actions"), Alignment.Center, "GUIButtonSmall")
-            {
-                ToolTip = TextManager.Get("xe.power.bulk.tip").Fallback("Enroll all submarine devices or clear all wireless power links"),
-                OnClicked = (_, _) =>
-                {
-                    ToggleBulkActionPopover();
-                    return true;
-                }
-            };
-            bulkActionBtn.TextBlock.AutoScaleHorizontal = true;
+            bulkActionBtn = XeUiChromeHelper.CreateFramedIconButton(
+                new RectTransform(new Vector2(0.92f, 0.92f), controlsRow.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionMenu),
+                TextManager.Get("xe.power.bulk.tip").Fallback("Enroll all submarine devices or clear all wireless power links"),
+                ToggleBulkActionPopover,
+                out _,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.72f);
 
-            // Row 2: Search + By Room
+            XeUiChromeHelper.PopulateToolbarExtras(controlsRow, "power.header.actions", 0.92f);
+
+            // Row 2: Search + Compact Room Map Icon Button
             var searchRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.27f), topBox.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.015f
             };
             deviceSearchBox = new GUITextBox(
-                new RectTransform(new Vector2(0.66f, 1f), searchRow.RectTransform),
+                new RectTransform(new Vector2(0.88f, 1f), searchRow.RectTransform),
                 deviceSearchQuery,
                 null,
                 null,
@@ -941,14 +1012,14 @@ namespace XenoEnergistics.UI
                 return true;
             };
 
-            roomFilterHost = new GUILayoutGroup(new RectTransform(new Vector2(0.325f, 1f), searchRow.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            roomFilterHost = new GUILayoutGroup(new RectTransform(new Vector2(0.105f, 1f), searchRow.RectTransform, Anchor.CenterRight), isHorizontal: true, Anchor.CenterRight)
             {
-                Stretch = true,
+                Stretch = false,
                 RelativeSpacing = 0.03f
             };
             roomFilterBtn = new GUIButton(
-                new RectTransform(new Vector2(1f, 1f), roomFilterHost.RectTransform),
-                TextManager.Get("xe.net.room.btn").Fallback("By Room"),
+                new RectTransform(new Vector2(0.96f, 0.96f), roomFilterHost.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                string.Empty,
                 Alignment.Center,
                 "GUIButtonSmallFreeScale")
             {
@@ -960,6 +1031,11 @@ namespace XenoEnergistics.UI
                 }
             };
             roomFilterBtn.TextBlock.AutoScaleHorizontal = true;
+            roomFilterIcon = new GUIImage(new RectTransform(new Vector2(0.76f, 0.76f), roomFilterBtn.RectTransform, Anchor.Center), XeRuleIconHelper.GetUiIconSprite(XeUiIcon.RadarMap), scaleToFit: true)
+            {
+                CanBeFocused = false,
+                Color = XeRuleIconHelper.VanillaFramedIconNormal
+            };
 
             roomFilterClearBtn = new GUIButton(
                 new RectTransform(new Vector2(0.84f, 0.84f), roomFilterHost.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
@@ -968,6 +1044,7 @@ namespace XenoEnergistics.UI
                 "GUICancelButton")
             {
                 Visible = false,
+                IgnoreLayoutGroups = true,
                 ToolTip = TextManager.Get("xe.net.room.clear.tip").Fallback("Clear room filter and show all rooms"),
                 OnClicked = (_, _) =>
                 {
@@ -1039,6 +1116,7 @@ namespace XenoEnergistics.UI
                 }
             };
             clearAllBtn.TextBlock.AutoScaleHorizontal = true;
+            XeUiChromeHelper.ApplyDangerButtonStyle(clearAllBtn);
         }
 
         private void ToggleBulkActionPopover()
@@ -1228,19 +1306,33 @@ namespace XenoEnergistics.UI
 
             if (roomFilterBtn != null)
             {
-                roomFilterBtn.Text = hasRoom
-                    ? deviceRoomFilter
-                    : TextManager.Get("xe.net.room.btn").Fallback("By Room");
+                roomFilterBtn.Text = hasRoom ? deviceRoomFilter : string.Empty;
                 roomFilterBtn.Selected = hasRoom || popoverOpen;
                 roomFilterBtn.TextColor = hasRoom
                     ? Color.LightGoldenrodYellow
                     : (popoverOpen ? Color.LightCyan : GUIStyle.TextColorNormal);
-                roomFilterBtn.RectTransform.RelativeSize = new Vector2(hasRoom ? 0.78f : 1f, 1f);
+                roomFilterBtn.ToolTip = hasRoom
+                    ? $"{deviceRoomFilter}\n{TextManager.Get("xe.power.room.btn.tip").Fallback("Click to change room filter").Value}"
+                    : TextManager.Get("xe.power.room.btn.tip").Fallback("Open submarine room map and click a room to filter wireless devices");
+            }
+            if (roomFilterIcon != null)
+            {
+                roomFilterIcon.Visible = !hasRoom;
+                roomFilterIcon.Color = popoverOpen ? XeRuleIconHelper.CyanActive : XeRuleIconHelper.VanillaFramedIconNormal;
+            }
+            if (roomFilterBtn != null && deviceSearchBox != null && roomFilterHost != null)
+            {
+                deviceSearchBox.RectTransform.RelativeSize = new Vector2(hasRoom ? 0.66f : 0.88f, 1f);
+                roomFilterHost.RectTransform.RelativeSize = new Vector2(hasRoom ? 0.325f : 0.105f, 1f);
+                roomFilterBtn.RectTransform.ScaleBasis = hasRoom ? ScaleBasis.Normal : ScaleBasis.BothHeight;
+                roomFilterBtn.RectTransform.RelativeSize = hasRoom ? new Vector2(0.78f, 0.96f) : new Vector2(0.96f, 0.96f);
             }
             if (roomFilterClearBtn != null)
             {
                 roomFilterClearBtn.Visible = hasRoom;
+                roomFilterClearBtn.IgnoreLayoutGroups = !hasRoom;
             }
+            roomFilterHost?.Recalculate();
         }
 
         private void UpdateRoomPickerBeacons(int subId)
@@ -1406,9 +1498,9 @@ namespace XenoEnergistics.UI
             }
 
             var activeHubMode = ctrl != null ? ctrl.HubMode : poolSnap.Mode;
-            if (hubModeXeBtn != null) { hubModeXeBtn.Selected = activeHubMode == XePowerHubMode.XeOnly; }
-            if (hubModePeakBtn != null) { hubModePeakBtn.Selected = activeHubMode == XePowerHubMode.PeakShave; }
-            if (hubModeFullBtn != null) { hubModeFullBtn.Selected = activeHubMode == XePowerHubMode.FullEmergency; }
+            XeUiChromeHelper.SetIconLabelButtonColors(hubModeXeBtn, hubModeXeIcon, hubModeXeLabel, activeHubMode == XePowerHubMode.XeOnly, new Color(225, 255, 248, 255), new Color(165, 182, 186, 255), alsoStyleBg: true);
+            XeUiChromeHelper.SetIconLabelButtonColors(hubModePeakBtn, hubModePeakIcon, hubModePeakLabel, activeHubMode == XePowerHubMode.PeakShave, new Color(225, 255, 248, 255), new Color(165, 182, 186, 255), alsoStyleBg: true);
+            XeUiChromeHelper.SetIconLabelButtonColors(hubModeFullBtn, hubModeFullIcon, hubModeFullLabel, activeHubMode == XePowerHubMode.FullEmergency, new Color(225, 255, 248, 255), new Color(165, 182, 186, 255), alsoStyleBg: true);
 
             float curRes = ctrl != null ? Math.Clamp(ctrl.ReserveRatio, 0f, 0.80f) : poolSnap.ReserveRatio;
             float curCap = ctrl != null ? Math.Clamp(ctrl.ChargeRateLimitRatio, 0.0f, 1.0f) : Math.Clamp(poolSnap.ChargeRateLimitRatio, 0.0f, 1.0f);
@@ -1425,12 +1517,28 @@ namespace XenoEnergistics.UI
                     : $"{curCap * 100f:0}%";
                 hubChargeCapValueLabel.TextColor = chargePaused ? GUIStyle.Orange : GUIStyle.TextColorBright;
             }
+            isSyncingSliders = true;
+            try
+            {
+                if (hubReserveSlider != null) { hubReserveSlider.BarScrollValue = curRes * 100f; }
+                if (hubChargeCapSlider != null) { hubChargeCapSlider.BarScrollValue = curCap * 100f; }
+                if (ctrlDelaySlider != null) { ctrlDelaySlider.BarScrollValue = workingRestartDelay; }
+            }
+            finally
+            {
+                isSyncingSliders = false;
+            }
             if (hubGridChargeToggleBtn != null)
             {
-                hubGridChargeToggleBtn.Text = chargePaused
-                    ? TextManager.Get("xe.powerhub.chargeresume").Fallback("Resume").Value
-                    : TextManager.Get("xe.powerhub.chargepause").Fallback("Pause").Value;
+                hubGridChargeToggleBtn.ToolTip = chargePaused
+                    ? TextManager.Get("xe.powerhub.chargeresume").Fallback("Resume")
+                    : TextManager.Get("xe.powerhub.chargepause").Fallback("Pause");
                 hubGridChargeToggleBtn.Selected = chargePaused;
+            }
+            if (hubGridChargeToggleIcon != null)
+            {
+                hubGridChargeToggleIcon.Sprite = XeRuleIconHelper.GetUiIconSprite(chargePaused ? XeUiIcon.ActionPlay : XeUiIcon.ActionPause);
+                hubGridChargeToggleIcon.Color = chargePaused ? GUIStyle.Orange : XeRuleIconHelper.VanillaFramedIconNormal;
             }
 
             RefreshControllerSection(ctrl, wpSnap, forceSyncControls);
@@ -1776,12 +1884,13 @@ namespace XenoEnergistics.UI
                 discovered.Add(extraJobs[i]);
             }
 
-            // 3. Any live crew job (even if marked hidden by a custom mod)
+            // 3. Any live player-team crew job (even if marked hidden by a custom mod), excluding outpost/NPC jobs
             if (Character.CharacterList != null)
             {
                 foreach (var c in Character.CharacterList)
                 {
-                    var jp = c?.Info?.Job?.Prefab;
+                    if (c == null || c.Removed || !c.IsOnPlayerTeam || c.TeamID == CharacterTeamType.FriendlyNPC) { continue; }
+                    var jp = c.Info?.Job?.Prefab;
                     if (jp == null || jp.Identifier.IsEmpty) { continue; }
                     if (seen.Add(jp.Identifier.Value))
                     {
@@ -2081,9 +2190,8 @@ namespace XenoEnergistics.UI
                 {
                     string name = dev != null && !dev.Removed ? dev.Name : string.Empty;
                     string idStr = dev?.Prefab?.Identifier.Value ?? string.Empty;
-                    bool matches = name.Contains(deviceSearchQuery, StringComparison.OrdinalIgnoreCase)
-                        || roomName.Contains(deviceSearchQuery, StringComparison.OrdinalIgnoreCase)
-                        || idStr.Contains(deviceSearchQuery, StringComparison.OrdinalIgnoreCase);
+                    string combinedName = string.IsNullOrEmpty(roomName) ? name : $"{name} {roomName}";
+                    bool matches = XeSearchMatcher.Matches(deviceSearchQuery, combinedName, idStr);
                     if (!matches) { continue; }
                 }
                 float kw = XeWirelessPowerGridService.GetItemInstantWatts(dev) / 1000f;
@@ -2230,7 +2338,7 @@ namespace XenoEnergistics.UI
                     CurrentTier = entry.Tier
                 };
 
-                var tierBtn = new GUIButton(new RectTransform(new Vector2(0.16f, 0.84f), rowLayout.RectTransform), tierLbl, Alignment.Center, "GUIButtonSmallFreeScale")
+                var tierBtn = new GUIButton(new RectTransform(new Vector2(0.13f, 0.80f), rowLayout.RectTransform), tierLbl, Alignment.Center, "GUIButtonSmallFreeScale")
                 {
                     TextColor = tierClr,
                     OnClicked = (_, _) =>
@@ -2564,67 +2672,25 @@ namespace XenoEnergistics.UI
             }
         }
 
-        private GUIButton MakeHubModeBtn(GUILayoutGroup row, XePowerHubMode mode, string key, string fallback, string tipKey)
+        private GUIButton MakeHubModeBtn(GUILayoutGroup row, XePowerHubMode mode, XeUiIcon icon, string key, string fallback, string tipKey, out GUIImage iconImg, out GUITextBlock textBlock)
         {
-            var btn = new GUIButton(new RectTransform(new Vector2(0.33f, 1f), row.RectTransform), TextManager.Get(key).Fallback(fallback), Alignment.Center, "GUIButtonSmall")
-            {
-                ToolTip = TextManager.Get(tipKey),
-                OnClicked = (_, _) =>
+            return XeUiChromeHelper.CreateIconLabelButton(
+                new RectTransform(new Vector2(0.325f, 1f), row.RectTransform),
+                XeRuleIconHelper.GetUiIconSprite(icon),
+                TextManager.Get(key).Fallback(fallback),
+                TextManager.Get(tipKey),
+                () =>
                 {
                     var ctrl = FindPrimaryController();
-                    if (ctrl?.Item == null) { return false; }
+                    if (ctrl?.Item == null) { return; }
                     XeCommandBus.RequestUpdatePowerHubMode(ctrl.Item.ID, mode, Character.Controlled, terminalId);
                     RefreshLive(forceSyncControls: false);
-                    return true;
-                }
-            };
-            btn.TextBlock.AutoScaleHorizontal = true;
-            return btn;
-        }
-
-        private void MakeHubTuningBtn(GUILayoutGroup row, bool isReserve, float delta, string label, string tipKey, float relWidth = 0.10f)
-        {
-            var btn = new GUIButton(new RectTransform(new Vector2(relWidth, 1f), row.RectTransform), label, Alignment.Center, "GUIButtonSmall")
-            {
-                ToolTip = TextManager.Get(tipKey),
-                OnClicked = (_, _) =>
-                {
-                    var ctrl = FindPrimaryController();
-                    if (ctrl?.Item == null) { return false; }
-                    float nextReserve = isReserve ? Math.Clamp(ctrl.ReserveRatio + delta, 0f, 0.80f) : ctrl.ReserveRatio;
-                    float nextCap = !isReserve ? Math.Clamp(ctrl.ChargeRateLimitRatio + delta, 0.0f, 1.0f) : ctrl.ChargeRateLimitRatio;
-                    if (!isReserve && nextCap > 0.001f)
-                    {
-                        lastNonZeroChargeCap = nextCap;
-                    }
-                    XeCommandBus.RequestUpdatePowerHubMode(ctrl.Item.ID, ctrl.HubMode, Character.Controlled, terminalId, nextReserve, nextCap);
-                    RefreshLive(forceSyncControls: false);
-                    return true;
-                }
-            };
-            btn.TextBlock.AutoScaleHorizontal = true;
-        }
-
-        private void MakeDelayStepBtn(GUILayoutGroup row, float deltaSeconds, string label, float relWidth = 0.12f)
-        {
-            var btn = new GUIButton(new RectTransform(new Vector2(relWidth, 1f), row.RectTransform), label, Alignment.Center, "GUIButtonSmall")
-            {
-                ToolTip = TextManager.Get("xe.tip.restartdelay"),
-                OnClicked = (_, _) =>
-                {
-                    var ctrl = FindPrimaryController();
-                    if (ctrl?.Item == null) { return false; }
-                    workingRestartDelay = Math.Clamp(workingRestartDelay + deltaSeconds, 0f, 30f);
-                    if (ctrlDelayValueLabel != null)
-                    {
-                        ctrlDelayValueLabel.Text = $"{workingRestartDelay:0}s";
-                    }
-                    SendControllerConfigUpdate();
-                    RefreshLive(forceSyncControls: false);
-                    return true;
-                }
-            };
-            btn.TextBlock.AutoScaleHorizontal = true;
+                },
+                out iconImg,
+                out textBlock,
+                style: "GUIButtonSmall",
+                iconRatio: 0.25f,
+                iconScale: 0.78f);
         }
 
         private void SendControllerConfigUpdate()

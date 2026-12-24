@@ -1304,7 +1304,7 @@ namespace XenoEnergistics.Power
             {
                 case XeWirelessPowerAction.ToggleDevice:
                 {
-                    if (Entity.FindEntityByID(targetEntityId) is not Item targetItem || !IsEligibleConsumer(targetItem))
+                    if (Entity.FindEntityByID(targetEntityId) is not Item targetItem || targetItem.Removed || targetItem.Submarine != sub || !IsEligibleConsumer(targetItem))
                     {
                         return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
                     }
@@ -1332,20 +1332,25 @@ namespace XenoEnergistics.Power
                 }
                 case XeWirelessPowerAction.UnenrollDevice:
                 {
+                    if (Entity.FindEntityByID(targetEntityId) is not Item targetItem || targetItem.Removed || targetItem.Submarine != sub)
+                    {
+                        return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+                    }
                     if (!EnrolledDevices.Remove(targetEntityId))
                     {
                         return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.linkfail.notlinked");
                     }
-                    if (Entity.FindEntityByID(targetEntityId) is Item removedItem)
-                    {
-                        MarkItemPowerConnectionsDirty(removedItem);
-                    }
+                    MarkItemPowerConnectionsDirty(targetItem);
                     changedCount = 1;
                     msgKey = "xe.wpower.msg.unenrolled";
                     break;
                 }
                 case XeWirelessPowerAction.CycleTier:
                 {
+                    if (Entity.FindEntityByID(targetEntityId) is not Item targetItem || targetItem.Removed || targetItem.Submarine != sub)
+                    {
+                        return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+                    }
                     if (!EnrolledDevices.TryGetValue(targetEntityId, out var curTier))
                     {
                         return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.linkfail.notlinked");
@@ -1370,7 +1375,7 @@ namespace XenoEnergistics.Power
                     }
                     var targetItem = Entity.FindEntityByID(targetEntityId) as Item;
                     var hull = targetItem?.CurrentHull;
-                    if (hull == null || Item.ItemList == null)
+                    if (targetItem == null || targetItem.Removed || targetItem.Submarine != sub || hull == null || hull.Submarine != sub || Item.ItemList == null)
                     {
                         return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
                     }

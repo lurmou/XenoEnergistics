@@ -22,7 +22,8 @@ namespace XenoEnergistics.UI
         private static XeItemPickerHelper? _picker;
         private static GUITextBox? _customLabelBox;
         private static GUITextBlock? _previewTextBlock;
-        private static GUITextBlock? _thresholdLabel;
+        private static GUITextBox? _thresholdBox;
+        private static bool _updatingThresholdBox;
         private static GUIButton? _formatCountBtn;
         private static GUIButton? _formatNameCountBtn;
         private static GUIButton? _formatAlertBtn;
@@ -391,10 +392,22 @@ namespace XenoEnergistics.UI
             };
             MakeDeltaBtn(thrRow, 0.13f, "-10", -10);
             MakeDeltaBtn(thrRow, 0.12f, "-1", -1);
-            _thresholdLabel = new GUITextBlock(new RectTransform(new Vector2(0.22f, 1f), thrRow.RectTransform), _working.LowThreshold.ToString(), GUIStyle.TextColorBright, GUIStyle.Font, Alignment.Center)
+            _thresholdBox = new GUITextBox(new RectTransform(new Vector2(0.22f, 1f), thrRow.RectTransform), _working.LowThreshold.ToString(), null, null, Alignment.Center, wrap: false, "", null, createClearButton: false)
             {
-                CanBeFocused = false
+                OverflowClip = true
             };
+            _thresholdBox.OnTextChanged += (_, txt) =>
+            {
+                if (_updatingThresholdBox) { return true; }
+                if (int.TryParse((txt ?? string.Empty).Trim(), out int val))
+                {
+                    _working.LowThreshold = Math.Clamp(val, 0, 999999);
+                    RefreshPreview();
+                }
+                return true;
+            };
+            _thresholdBox.OnDeselected += (_, _) => SyncThresholdBox();
+            _thresholdBox.OnEnterPressed += (tb, _) => { tb.Deselect(); return true; };
             MakeDeltaBtn(thrRow, 0.12f, "+1", 1);
             MakeDeltaBtn(thrRow, 0.13f, "+10", 10);
 
@@ -415,6 +428,7 @@ namespace XenoEnergistics.UI
                 }
             };
             bindBtn.TextBlock.AutoScaleHorizontal = true;
+            XeUiChromeHelper.ApplyPrimaryButtonStyle(bindBtn);
 
             var unbindBtn = new GUIButton(new RectTransform(new Vector2(0.32f, 1f), actRow.RectTransform), TextManager.Get("xe.vanilladisplay.unbind").Fallback("Unbind"), Alignment.Center, "GUIButtonSmall")
             {
@@ -425,6 +439,7 @@ namespace XenoEnergistics.UI
                 }
             };
             unbindBtn.TextBlock.AutoScaleHorizontal = true;
+            XeUiChromeHelper.ApplyDangerButtonStyle(unbindBtn);
 
             var doneBtn = new GUIButton(new RectTransform(new Vector2(0.24f, 1f), actRow.RectTransform), TextManager.Get("xe.ui.close").Fallback("Close"), Alignment.Center, "GUIButtonSmall")
             {
@@ -525,15 +540,20 @@ namespace XenoEnergistics.UI
 
         private static void ApplyFormatButtonVisual(GUIButton? btn, bool active)
         {
-            if (btn == null) { return; }
-            btn.Selected = active;
-            btn.TextColor = active ? Color.LightCyan : GUIStyle.TextColorNormal;
-            btn.TextBlock.OverrideTextColor(active ? Color.LightCyan : GUIStyle.TextColorNormal);
+            XeUiChromeHelper.ApplyAccentToggleStyle(btn, active);
+        }
+
+        private static void SyncThresholdBox()
+        {
+            if (_thresholdBox == null) { return; }
+            _updatingThresholdBox = true;
+            try { _thresholdBox.Text = _working.LowThreshold.ToString(); }
+            finally { _updatingThresholdBox = false; }
         }
 
         private static void RefreshControls()
         {
-            if (_thresholdLabel != null) _thresholdLabel.Text = _working.LowThreshold.ToString();
+            SyncThresholdBox();
             ApplyFormatButtonVisual(_formatCountBtn, _working.Format == XeVanillaDisplayFormat.CountOnly);
             ApplyFormatButtonVisual(_formatNameCountBtn, _working.Format == XeVanillaDisplayFormat.NameAndCount);
             ApplyFormatButtonVisual(_formatAlertBtn, _working.Format == XeVanillaDisplayFormat.CompactAlert);

@@ -441,10 +441,15 @@ namespace XenoEnergistics.Core
             XenoEnergistics.UI.XeStatusMonitorBridge.OnSearchItemsPostfix(__instance);
         }
 
-        private static bool OnGetQuickUseActionPrefix(CharacterInventory __instance, Item item)
+        private static bool OnGetQuickUseActionPrefix(CharacterInventory __instance, Item item, ref object? __result)
         {
             if (XenoEnergistics.UI.XeDragDropBridge.TryConsumeInventoryDoubleClick(__instance, item))
             {
+                EnsureQuickUseEnumResolved();
+                if (_quickUseNone != null)
+                {
+                    __result = _quickUseNone;
+                }
                 return false;
             }
             return true;

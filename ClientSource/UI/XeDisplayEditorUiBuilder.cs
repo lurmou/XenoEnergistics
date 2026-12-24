@@ -279,11 +279,15 @@ namespace XenoEnergistics.UI
             for (int i = 0; i < templates.Length; i++)
             {
                 var tpl = templates[i];
-                MakeToolbarBtn(presetRow, 0.24f, TextManager.Get(tpl.Key).Fallback(tpl.Fallback).Value, () =>
+                var tplBtn = MakeToolbarBtn(presetRow, 0.24f, TextManager.Get(tpl.Key).Fallback(tpl.Fallback).Value, () =>
                 {
                     ApplyPresetTemplate(tpl.Id);
                     if (_templatesOverlay != null) { _templatesOverlay.Visible = false; }
                 });
+                if (tpl.Id == "clear")
+                {
+                    XeUiChromeHelper.ApplyDangerButtonStyle(tplBtn);
+                }
             }
 
             new GUITextBlock(new RectTransform(new Vector2(1f, 0.06f), layout.RectTransform), TextManager.Get("xe.display.clone.title").Fallback("Or Copy Existing Screen:"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.CenterLeft)

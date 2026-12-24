@@ -77,12 +77,12 @@ namespace Barotrauma.Items.Components
 
             Color ghostClr = validPlacement ? new Color(85, 240, 175, 165) : new Color(255, 95, 95, 165);
             Sprite? spr = prefab.Sprite;
-            if (spr != null)
+            if (XenoEnergistics.UI.XeRuleIconHelper.IsSpriteDrawable(spr))
             {
                 float scale = (SavedScale > 0.05f ? SavedScale : prefab.Scale) * cam.Zoom;
                 Vector2 screenPos = cam.WorldToScreen(snappedWorld);
                 SpriteEffects fx = _previewFlippedX ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
-                spr.Draw(spriteBatch, screenPos, ghostClr, spr.Origin, rotate: 0f, scale: scale, spriteEffect: fx);
+                spr!.Draw(spriteBatch, screenPos, ghostClr, spr.Origin, rotate: 0f, scale: scale, spriteEffect: fx);
             }
 
             string title = !string.IsNullOrWhiteSpace(TargetDisplayName)
