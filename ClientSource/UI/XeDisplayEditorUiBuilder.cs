@@ -142,7 +142,7 @@ namespace XenoEnergistics.UI
                 }
             };
 
-            _sizeBadge = new GUITextBlock(new RectTransform(new Vector2(0.11f, 1f), topBar.RectTransform), string.Empty, new Color(126, 214, 198, 255), GUIStyle.SmallFont, Alignment.Center)
+            _sizeBadge = new GUITextBlock(new RectTransform(new Vector2(0.11f, 1f), topBar.RectTransform), string.Empty, XeUiPalette.AccentTeal, GUIStyle.SmallFont, Alignment.Center)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
@@ -240,7 +240,7 @@ namespace XenoEnergistics.UI
             // Solid dark matte backing plate inside vanilla GUIFrame bezel so underlying canvas/inspector do not bleed through
             new GUIFrame(new RectTransform(new Vector2(0.984f, 0.972f), _templatesOverlay.RectTransform, Anchor.Center), null)
             {
-                Color = new Color(11, 18, 22, 250),
+                Color = XeUiPalette.PanelDark,
                 CanBeFocused = false
             };
 
@@ -254,7 +254,7 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.02f
             };
-            new GUITextBlock(new RectTransform(new Vector2(0.90f, 1f), hdr.RectTransform), TextManager.Get("xe.display.templates.title").Fallback("Layout Templates & Copy Existing Screen"), new Color(126, 214, 198, 255), GUIStyle.SubHeadingFont, Alignment.CenterLeft)
+            new GUITextBlock(new RectTransform(new Vector2(0.90f, 1f), hdr.RectTransform), TextManager.Get("xe.display.templates.title").Fallback("Layout Templates & Copy Existing Screen"), XeUiPalette.AccentTeal, GUIStyle.SubHeadingFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
@@ -652,7 +652,7 @@ namespace XenoEnergistics.UI
                 var e = entries[i];
                 var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), _cloneList.Content.RectTransform, isFixedSize: true), "ListBoxElement")
                 {
-                    Color = new Color(210, 235, 240, 120),
+                    Color = XeUiPalette.BorderSubtle,
                     UserData = e
                 };
                 var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.84f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
@@ -814,7 +814,7 @@ namespace XenoEnergistics.UI
             if (_previewBtn != null)
             {
                 _previewBtn.Selected = _previewOnly;
-                _previewBtn.TextColor = _previewOnly ? new Color(110, 232, 165, 255) : GUIStyle.TextColorNormal;
+                _previewBtn.TextColor = _previewOnly ? XeUiPalette.StatusGreen : GUIStyle.TextColorNormal;
             }
             for (int i = 0; i < _paletteButtons.Count; i++)
             {
@@ -1677,7 +1677,7 @@ namespace XenoEnergistics.UI
                         GUIStyle.TextColorDim,
                         (ushort)0,
                         selected: w.TargetMachineId == 0);
-                    autoRow.Color = new Color(210, 235, 240, 120);
+                    autoRow.Color = XeUiPalette.BorderSubtle;
 
                     var panelItem = Entity.FindEntityByID(PanelId) as Item;
                     var sub = panelItem?.Submarine;
@@ -1686,7 +1686,7 @@ namespace XenoEnergistics.UI
                         for (int i = 0; i < Item.ItemList.Count; i++)
                         {
                             var cand = Item.ItemList[i];
-                            if (cand == null || cand.Removed || cand.Submarine != sub) { continue; }
+                            if (cand == null || cand.Removed || cand.NonInteractable || cand.HiddenInGame || cand.Submarine != sub) { continue; }
                             if (cand.GetComponent<Reactor>() == null &&
                                 cand.GetComponent<Fabricator>() == null &&
                                 cand.GetComponent<Deconstructor>() == null &&
@@ -1707,7 +1707,7 @@ namespace XenoEnergistics.UI
                                 GUIStyle.TextColorDim,
                                 cand.ID,
                                 selected: isSel);
-                            mRow.Color = new Color(210, 235, 240, 120);
+                            mRow.Color = XeUiPalette.BorderSubtle;
                         }
                     }
                     break;
@@ -1759,7 +1759,7 @@ namespace XenoEnergistics.UI
 
                             var card = new GUIFrame(new RectTransform(new Point(rw, rh), fList.Content.RectTransform, isFixedSize: true), "ListBoxElement")
                             {
-                                Color = new Color(210, 235, 240, 120),
+                                Color = XeUiPalette.BorderSubtle,
                                 UserData = f
                             };
                             var cardRow = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.86f), card.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
@@ -1953,7 +1953,7 @@ namespace XenoEnergistics.UI
             new GUITextBlock(
                 new RectTransform(new Vector2(1f, 0.07f), _inspectorHost.RectTransform),
                 TextManager.Get("xe.display.screen.settings").Fallback("Wall Screen & Merge Settings"),
-                new Color(126, 214, 198, 255),
+                XeUiPalette.AccentTeal,
                 GUIStyle.SubHeadingFont,
                 Alignment.CenterLeft)
             {
@@ -1969,7 +1969,7 @@ namespace XenoEnergistics.UI
                 "GUIButtonSmall")
             {
                 Selected = _working.Standalone,
-                TextColor = _working.Standalone ? GUIStyle.Yellow : new Color(110, 232, 165, 255),
+                TextColor = _working.Standalone ? GUIStyle.Yellow : XeUiPalette.StatusGreen,
                 OnClicked = (_, _) =>
                 {
                     CommitEdit(c => c.Standalone = !c.Standalone);
@@ -2031,7 +2031,7 @@ namespace XenoEnergistics.UI
                 Alignment.Center,
                 "GUIButtonSmall")
             {
-                TextColor = new Color(126, 214, 198, 255),
+                TextColor = XeUiPalette.AccentTeal,
                 OnClicked = (_, _) =>
                 {
                     XeHudOverlayController.OpenEditMode();

@@ -163,7 +163,7 @@ namespace XenoEnergistics.UI
                         xeSprite,
                         scaleToFit: true)
                     {
-                        Color = new Color(169, 212, 187, 255),
+                        Color = XeUiPalette.TextSage,
                         CanBeFocused = false
                     };
                 }
@@ -269,7 +269,7 @@ namespace XenoEnergistics.UI
             {
                 state.IconImage.Color = showingFeedback
                     ? textClr
-                    : (hasRecipe && !fab.IsActive ? new Color(169, 212, 187, 255) : new Color(125, 140, 135, 140));
+                    : (hasRecipe && !fab.IsActive ? XeUiPalette.TextSage : new Color(125, 140, 135, 140));
             }
         }
 

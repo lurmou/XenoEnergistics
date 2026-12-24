@@ -23,7 +23,7 @@ namespace XenoEnergistics.Storage
                 foreach (var cellMc in _mountedCells.Values)
                 {
                     if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
-                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                    if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(cellMc.Item.Submarine)) { continue; }
                     total += cellMc.Cell.Store.CountTotalItemsForIdentifier(itemIdentifier);
                 }
                 return total;
@@ -47,7 +47,7 @@ namespace XenoEnergistics.Storage
                 {
                     if (remaining <= 0) { break; }
                     if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
-                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                    if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(cellMc.Item.Submarine)) { continue; }
 
                     int took = cellMc.Cell.Store.TryConsumeForMission(itemIdentifier, remaining);
                     if (took > 0)
@@ -82,7 +82,7 @@ namespace XenoEnergistics.Storage
                 foreach (var cellMc in _mountedCells.Values)
                 {
                     if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
-                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                    if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(cellMc.Item.Submarine)) { continue; }
                     cellMc.Cell.Store.AccumulateOwnedCounts(dest);
                 }
             }
@@ -102,7 +102,7 @@ namespace XenoEnergistics.Storage
                 foreach (var cellMc in _mountedCells.Values)
                 {
                     if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
-                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                    if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(cellMc.Item.Submarine)) { continue; }
                     ushort gid = cellMc.GridId;
                     cellMc.Cell.Store.CollectL1CountsByIdentifier(
                         dest,
@@ -127,7 +127,7 @@ namespace XenoEnergistics.Storage
                 foreach (var cellMc in _mountedCells.Values)
                 {
                     if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
-                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                    if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(cellMc.Item.Submarine)) { continue; }
                     ushort gid = cellMc.GridId;
                     total += cellMc.Cell.Store.CountL1Matching(k =>
                     {
@@ -159,7 +159,7 @@ namespace XenoEnergistics.Storage
                 foreach (var cellMc in _mountedCells.Values)
                 {
                     if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
-                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                    if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(cellMc.Item.Submarine)) { continue; }
                     ushort gid = cellMc.GridId;
                     Func<XeItemKey, bool> predicate = k => !IsKeyAiLocked(gid, k);
                     cellMc.Cell.Store.CollectL1CountsByIdentifier(
@@ -196,7 +196,7 @@ namespace XenoEnergistics.Storage
                 {
                     if (remaining <= 0) { break; }
                     if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
-                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                    if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(cellMc.Item.Submarine)) { continue; }
                     ushort gid = cellMc.GridId;
                     int took = cellMc.Cell.Store.TryConsumeL1Matching(k =>
                     {
@@ -217,7 +217,7 @@ namespace XenoEnergistics.Storage
                     {
                         if (remaining <= 0) { break; }
                         if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
-                        if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                        if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(cellMc.Item.Submarine)) { continue; }
                         ushort gid = cellMc.GridId;
                         int took = cellMc.Cell.Store.TryConsumeSellableStatelessVaultMatching(k =>
                         {
@@ -259,7 +259,7 @@ namespace XenoEnergistics.Storage
                 {
                     if (remaining <= 0) { break; }
                     if (cellMc.Item == null || cellMc.Item.Removed) { continue; }
-                    if (cellMc.Item.Submarine?.Info?.Type != SubmarineType.Player) { continue; }
+                    if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(cellMc.Item.Submarine)) { continue; }
                     ushort gid = cellMc.GridId;
                     int took = cellMc.Cell.Store.TryConsumeL1Matching(k =>
                     {

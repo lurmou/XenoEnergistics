@@ -468,6 +468,39 @@ def audit_safe_sprite_slice() -> list[str]:
     return [f"SAFE_SPRITE_SLICE OK (calls={hits})"]
 
 
+def audit_no_raw_subtype_player() -> list[str]:
+    shared_dir = MOD_DIR / "SharedSource"
+    raw_re = re.compile(r"SubmarineType\.Player")
+    violations: list[str] = []
+    for path in sorted(shared_dir.rglob("*.cs")):
+        rel = path.relative_to(MOD_DIR).as_posix()
+        if rel.endswith(("SubmarineBoundaryGuard.cs", "XeConsoleCommands.cs", "XeConsoleCommands.SelfTest.cs", "XePowerSimHarness.cs")):
+            continue
+        src = path.read_text(encoding="utf-8", errors="replace")
+        for m in raw_re.finditer(src):
+            line_no = src.count("\n", 0, m.start()) + 1
+            violations.append(f"{rel}:{line_no} raw SubmarineType.Player; use SubmarineBoundaryGuard.IsPlayerManagedSubmarine()")
+    if violations:
+        fail("Raw SubmarineType.Player checks found (blocks player-owned outposts):\n  " + "\n  ".join(violations))
+    return ["NO_RAW_SUBTYPE_PLAYER OK"]
+
+
+def audit_no_persistent_noninteractable() -> list[str]:
+    shared_dir = MOD_DIR / "SharedSource"
+    assign_re = re.compile(r"\.NonInteractable\s*=(?!=)")
+    violations: list[str] = []
+    for path in sorted(shared_dir.rglob("*.cs")):
+        rel = path.relative_to(MOD_DIR).as_posix()
+        src = path.read_text(encoding="utf-8", errors="replace")
+        for line_no, raw_line in enumerate(src.splitlines(), 1):
+            code = raw_line.split("//", 1)[0]
+            if assign_re.search(code):
+                violations.append(f"{rel}:{line_no} mutates save-persistent NonInteractable flag")
+    if violations:
+        fail("Save-persistent NonInteractable mutation(s) found:\n  " + "\n  ".join(violations))
+    return ["NO_PERSISTENT_NONINTERACTABLE OK"]
+
+
 def main() -> None:
     lines: list[str] = []
     lines.extend(audit_items_xml())
@@ -482,6 +515,8 @@ def main() -> None:
     lines.extend(audit_server_handler_guards())
     lines.extend(audit_bounded_decompress())
     lines.extend(audit_safe_sprite_slice())
+    lines.extend(audit_no_raw_subtype_player())
+    lines.extend(audit_no_persistent_noninteractable())
     for l in lines:
         print(f"[PASS] {l}")
 

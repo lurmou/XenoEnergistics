@@ -886,4 +886,42 @@
   <xe.craft.meta.fixedquality>固定普通品質</xe.craft.meta.fixedquality>
   <xe.craft.meta.skills>參考技能：%1</xe.craft.meta.skills>
   <xe.craft.qualitynote.tip>自動製造不提供技能經驗且固定產出普通品質；如需練級或製作高品質裝備，請直接操作原版加工台。</xe.craft.qualitynote.tip>
+
+  <!-- Floor Item Collector -->
+  <entityname.xe_module_floor_collector>XE 散落物回收模組</entityname.xe_module_floor_collector>
+  <entitydescription.xe_module_floor_collector>插入主機擴充槽後，可在終端頂欄按需掃描並回收本船或己方基地內散落在地板上的物品（消耗少量能量池電量，預設跳過武器、工具、潛水服與任務物品）。</entitydescription.xe_module_floor_collector>
+  <xe.floor.btn.tip>散落物回收</xe.floor.btn.tip>
+  <xe.floor.title>散落物回收模組</xe.floor.title>
+  <xe.floor.cat.materials>材料/礦石</xe.floor.cat.materials>
+  <xe.floor.cat.misc>雜項/廢料</xe.floor.cat.misc>
+  <xe.floor.cat.consumables>消耗品</xe.floor.cat.consumables>
+  <xe.floor.cat.equipment>裝備/工具</xe.floor.cat.equipment>
+  <xe.floor.cat.weapons>武器/彈藥</xe.floor.cat.weapons>
+  <xe.floor.cat.medical>醫療品</xe.floor.cat.medical>
+  <xe.floor.scanning>正在掃描…</xe.floor.scanning>
+  <xe.floor.summary>散落 %1 件 · 預計耗電 %2 kJ（單次上限 %3 件）</xe.floor.summary>
+  <xe.floor.btn.scan>掃描</xe.floor.btn.scan>
+  <xe.floor.btn.collect>一鍵回收</xe.floor.btn.collect>
+  <xe.floor.msg.empty>未發現符合條件的散落物品。</xe.floor.msg.empty>
+  <xe.floor.msg.cooldown>冷卻中（%1 秒）</xe.floor.msg.cooldown>
+  <xe.floor.msg.needmodule>請先在主機擴充槽插入 XE 散落物回收模組。</xe.floor.msg.needmodule>
+  <xe.floor.msg.noenergy>XE 能量池電量不足，無法啟動回收。</xe.floor.msg.noenergy>
+  <xe.floor.msg.collected>已回收 %1 件散落物品。</xe.floor.msg.collected>
+  <xe.floor.msg.collectedpartial>已回收 %1 件（部分因空間不足保留原地）。</xe.floor.msg.collectedpartial>
+
+  <!-- Docked Outpost Sync -->
+  <xe.dock.btn.tip>停靠同步</xe.dock.btn.tip>
+  <xe.dock.title>停靠物流同步</xe.dock.title>
+  <xe.dock.partner>已停靠：%1（共 %2 艘/模組）</xe.dock.partner>
+  <xe.dock.notdocked>目前未停靠至己方基地或潛艇</xe.dock.notdocked>
+  <xe.dock.bufferin.summary>卸貨櫃（BufferIn）：%1 個，待卸 %2 堆</xe.dock.bufferin.summary>
+  <xe.dock.pickupout.summary>補給櫃（PickupOut）：%1 個（依配額補滿）</xe.dock.pickupout.summary>
+  <xe.dock.hint>僅在停靠己方潛艇或玩家前哨站時可用；搭配無線橋接卡可跨船存取。</xe.dock.hint>
+  <xe.dock.btn.unload>一鍵卸貨</xe.dock.btn.unload>
+  <xe.dock.btn.refill>一鍵補滿</xe.dock.btn.refill>
+  <xe.dock.btn.sync>雙向同步</xe.dock.btn.sync>
+  <xe.dock.msg.synced>已同步轉移 %1 堆物資。</xe.dock.msg.synced>
+  <xe.dock.msg.nothing>沒有需要卸貨或補給的物資。</xe.dock.msg.nothing>
+  <xe.dock.msg.notdocked>未停靠至己方基地或潛艇，無法執行停靠同步。</xe.dock.msg.notdocked>
+  <xe.dock.msg.cooldown>冷卻中（%1 秒）</xe.dock.msg.cooldown>
 </infotexts>

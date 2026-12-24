@@ -161,6 +161,112 @@ namespace XenoEnergistics.Storage
             return XeCommandResult.Ok(moved, "xe.msg.rebalanced");
         }
 
+        public void GetDockCabinetStats(ushort gridId, out int bufferInCabinets, out int bufferInStacks, out int pickupOutCabinets)
+        {
+            bufferInCabinets = 0;
+            bufferInStacks = 0;
+            pickupOutCabinets = 0;
+
+            for (int i = 0; i < _cachedBufferInCabinets.Count; i++)
+            {
+                var (gId, cabId) = _cachedBufferInCabinets[i];
+                if (gId != gridId) { continue; }
+                if (!ResolveCabinetHostAndConfig(cabId, out _, out var cfg) || cfg.Role != XeBusRole.BufferIn) { continue; }
+                bufferInCabinets++;
+                if (_mountedContainers.TryGetValue(cabId, out var mc) && mc.Item != null && !mc.Item.Removed)
+                {
+                    var inv = mc.Container?.Inventory;
+                    if (inv != null)
+                    {
+                        for (int s = 0; s < inv.Capacity; s++)
+                        {
+                            var it = inv.GetItemAt(s);
+                            if (it != null && !it.Removed) { bufferInStacks++; }
+                        }
+                    }
+                    var extSlots = new List<XeExternalStorageSlot>();
+                    XeExternalStorageRegistry.CollectSlots(mc.Item, extSlots);
+                    for (int e = 0; e < extSlots.Count; e++)
+                    {
+                        if (extSlots[e].CurrentCount > 0) { bufferInStacks++; }
+                    }
+                }
+            }
+
+            for (int i = 0; i < _cachedPickupOutCabinets.Count; i++)
+            {
+                var (gId, cabId) = _cachedPickupOutCabinets[i];
+                if (gId != gridId) { continue; }
+                if (!ResolveCabinetHostAndConfig(cabId, out _, out var cfg) || cfg.Role != XeBusRole.PickupOut) { continue; }
+                pickupOutCabinets++;
+            }
+        }
+
+        public void ExecuteDockTransferOnGrid(ushort gridId, bool unloadBufferIn, bool refillPickupOut, int maxMoves, out int moved)
+        {
+            moved = 0;
+            if (maxMoves <= 0) { return; }
+
+            var targets = new List<(int Priority, ushort BusId, XeBusConfig Config)>();
+            if (unloadBufferIn)
+            {
+                for (int i = 0; i < _cachedBufferInCabinets.Count; i++)
+                {
+                    var (gId, cabId) = _cachedBufferInCabinets[i];
+                    if (gId != gridId) { continue; }
+                    if (!ResolveCabinetHostAndConfig(cabId, out _, out var cfg) ||
+                        cfg.Role != XeBusRole.BufferIn ||
+                        cfg.AccessMode == XeAccessMode.WriteOnly)
+                    {
+                        continue;
+                    }
+                    targets.Add((cfg.Priority, cabId, cfg));
+                }
+            }
+            if (refillPickupOut)
+            {
+                for (int i = 0; i < _cachedPickupOutCabinets.Count; i++)
+                {
+                    var (gId, cabId) = _cachedPickupOutCabinets[i];
+                    if (gId != gridId) { continue; }
+                    if (!ResolveCabinetHostAndConfig(cabId, out _, out var cfg) ||
+                        cfg.Role != XeBusRole.PickupOut ||
+                        cfg.AccessMode == XeAccessMode.ReadOnly)
+                    {
+                        continue;
+                    }
+                    targets.Add((cfg.Priority, cabId, cfg));
+                }
+            }
+
+            if (targets.Count == 0) { return; }
+            targets.Sort(static (a, b) =>
+            {
+                int cmp = b.Priority.CompareTo(a.Priority);
+                return cmp != 0 ? cmp : a.BusId.CompareTo(b.BusId);
+            });
+
+            EnterMountsScope();
+            try
+            {
+                for (int i = 0; i < targets.Count && moved < maxMoves; i++)
+                {
+                    int budget = maxMoves - moved;
+                    int delta = RebalanceCabinetOnGrid(gridId, targets[i].BusId, targets[i].Config, maxMoves: budget, respectSelection: false);
+                    moved += delta;
+                    _pickupOutBackoff.Remove(targets[i].BusId);
+                }
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+
+            FlushDirtyContainers();
+            FlushDirtyCellAccounting();
+            _interestTracker.MarkAllViewersNeedSnapshot();
+        }
+
         private int RebalanceCabinetOnGrid(ushort gridId, ushort busId, XeBusConfig cfg, int maxMoves, bool respectSelection = false)
         {
             if (maxMoves <= 0) { return 0; }
@@ -292,6 +398,7 @@ namespace XenoEnergistics.Storage
                         var it = items[i];
                         if (it == null || it.Removed || it.IsInRemoveQueue || it.Prefab == null) { continue; }
                         if (it.HasTag(DontTakeTag) || it.OrderedToBeIgnored || it.HasTag(Tags.IgnoredByAI) || _pendingVirtualRemoveIds.Contains(it.ID) || XeMissionBridge.IsProtectedMissionItem(it) || XeExternalStorageRegistry.IsExternalStorageItem(it)) { continue; }
+                        if (IsDivingSuitLocker(container.Item) && IsDivingSuitItem(it)) { continue; }
                         if (HasRemainingVirtualAtSlot(remainingVirtualBySlot, destInv.FindIndex(it))) { continue; }
                         bool matchedKeep = keepPhysical.Contains(it.ID);
                         bool matchesFilter = !hasFilter || CabinetMatchesItem(cfg, it);

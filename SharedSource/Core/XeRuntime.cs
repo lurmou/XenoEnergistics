@@ -103,6 +103,7 @@ namespace XenoEnergistics.Core
             XeServices.Storage?.Reset();
             XeServices.Network?.Reset();
             XenoEnergistics.Network.XeNodeRegistry.Clear();
+            XeSessionLifecycle.RunRoundResets();
 #if SERVER
             XenoEnergistics.Net.ServerMessenger.ClearRoundCaches();
 #endif
@@ -111,6 +112,11 @@ namespace XenoEnergistics.Core
             XenoEnergistics.UI.XeWirelessHotkeyController.Reset();
             XenoEnergistics.UI.XeVanillaDisplayUiBuilder.ClosePopup();
             XenoEnergistics.UI.XeCabinetQuickRuleOverlay.Reset();
+            XenoEnergistics.UI.XeFloorCollectorOverlay.Reset();
+            XenoEnergistics.UI.XeDockTransferOverlay.Reset();
+            XenoEnergistics.UI.XeDragDropBridge.Clear();
+            XenoEnergistics.Rendering.XeCabinetLocatorOverlay.Clear();
+            XenoEnergistics.Rendering.XeDisplayChrome.Reset();
             XenoEnergistics.Net.ClientMessenger.ClearCaches();
 #endif
         }
@@ -168,6 +174,8 @@ namespace XenoEnergistics.Core
             XeServices.Storage?.Reset();
             XeServices.Network?.Reset();
             XenoEnergistics.Network.XeNodeRegistry.Clear();
+            XeSessionLifecycle.RunRoundResets();
+            XeSessionLifecycle.ClearRegistrations();
         }
     }
 }

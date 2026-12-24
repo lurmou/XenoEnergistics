@@ -198,7 +198,7 @@ namespace XenoEnergistics.Core
             }
 
             var sub = actor.Submarine;
-            if (sub == null || (!XeDebugMode.Enabled && (sub.Info == null || sub.Info.Type != SubmarineType.Player)))
+            if (sub == null || (!XeDebugMode.Enabled && !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(sub, actor.TeamID)))
             {
                 return new XeDeployValidationResult
                 {
@@ -374,7 +374,7 @@ namespace XenoEnergistics.Core
                 return false;
             }
 
-            if (!XeDebugMode.Enabled && (sub.Info == null || sub.Info.Type != SubmarineType.Player))
+            if (!XeDebugMode.Enabled && !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(sub, actor?.TeamID ?? CharacterTeamType.None))
             {
                 failReasonKey = "xe.linkfail.outpostprotected";
                 return false;

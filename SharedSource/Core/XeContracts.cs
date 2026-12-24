@@ -601,6 +601,10 @@ namespace XenoEnergistics.Core
         public static Action<XeNetDeployFixtureRequest>? ClientSendDeployFixture;
         public static Action<XeNetHudTelemetrySubscribe>? ClientSendHudTelemetrySubscribe;
         public static Action<XeNetTerminalPresetUpdate>? ClientSendTerminalPresetUpdate;
+        public static Action<XeNetFloorCollectorScanRequest>? ClientSendFloorCollectorScanRequest;
+        public static Action<XeNetFloorCollectorCollectRequest>? ClientSendFloorCollectorCollectRequest;
+        public static Action<XeNetDockTransferStatusRequest>? ClientSendDockTransferStatusRequest;
+        public static Action<XeNetDockTransferExecuteRequest>? ClientSendDockTransferExecuteRequest;
         public static Action<Identifier>? ClientSendStoreDeliverToXeIntent;
 
         public static event Action<ushort, XeCommandResult>? OnCommandFeedback;
@@ -609,6 +613,105 @@ namespace XenoEnergistics.Core
         public static event Action<XeNetAutomationStateSync>? OnAutomationStateReady;
         public static event Action<ushort, List<XenoEnergistics.Display.XeDisplayDirectoryEntry>>? OnDisplayDirectoryReady;
         public static event Action<ushort, string, string>? OnTerminalPresetSynced;
+        public static event Action<XeNetFloorCollectorScanResult>? OnFloorCollectorScanReady;
+        public static event Action<XeNetDockTransferStatus>? OnDockTransferStatusReady;
+
+        public static void NotifyDockTransferStatusReady(XeNetDockTransferStatus status)
+        {
+            OnDockTransferStatusReady?.Invoke(status);
+        }
+
+        public static void RequestDockTransferStatus(ushort terminalId, Character? actor = null)
+        {
+            if (Authority.IsServerAuthority)
+            {
+#if CLIENT
+                actor ??= Character.Controlled;
+#endif
+                var res = XenoEnergistics.Network.XeDockTransferService.InspectDockStatus(terminalId, actor);
+                NotifyDockTransferStatusReady(res);
+            }
+            else
+            {
+                ClientSendDockTransferStatusRequest?.Invoke(new XeNetDockTransferStatusRequest
+                {
+                    TerminalId = terminalId
+                });
+            }
+        }
+
+        public static void RequestDockTransferExecute(ushort terminalId, XeDockSyncMode mode, Character? actor = null)
+        {
+            if (Authority.IsServerAuthority)
+            {
+#if CLIENT
+                actor ??= Character.Controlled;
+#endif
+                var res = XenoEnergistics.Network.XeDockTransferService.ExecuteDockSync(actor, terminalId, mode);
+                NotifyFeedback(terminalId, res);
+                RequestDockTransferStatus(terminalId, actor);
+            }
+            else
+            {
+                ClientSendDockTransferExecuteRequest?.Invoke(new XeNetDockTransferExecuteRequest
+                {
+                    TerminalId = terminalId,
+                    Mode = (byte)mode
+                });
+            }
+        }
+
+        public static void NotifyFloorCollectorScanReady(XeNetFloorCollectorScanResult result)
+        {
+            OnFloorCollectorScanReady?.Invoke(result);
+        }
+
+        public static void RequestFloorCollectorScan(ushort terminalId, byte categoryMask, Character? actor = null)
+        {
+            if (Authority.IsServerAuthority)
+            {
+#if CLIENT
+                actor ??= Character.Controlled;
+#endif
+                var res = XenoEnergistics.Storage.XeFloorCollectorService.ScanLooseItems(
+                    terminalId,
+                    actor,
+                    (XenoEnergistics.Storage.XeFloorCollectorCategory)categoryMask);
+                NotifyFloorCollectorScanReady(res);
+            }
+            else
+            {
+                ClientSendFloorCollectorScanRequest?.Invoke(new XeNetFloorCollectorScanRequest
+                {
+                    TerminalId = terminalId,
+                    CategoryMask = categoryMask
+                });
+            }
+        }
+
+        public static void RequestFloorCollectorCollect(ushort terminalId, byte categoryMask, Character? actor = null)
+        {
+            if (Authority.IsServerAuthority)
+            {
+#if CLIENT
+                actor ??= Character.Controlled;
+#endif
+                var res = XenoEnergistics.Storage.XeFloorCollectorService.ExecuteCollect(
+                    actor,
+                    terminalId,
+                    (XenoEnergistics.Storage.XeFloorCollectorCategory)categoryMask);
+                NotifyFeedback(terminalId, res);
+                RequestFloorCollectorScan(terminalId, categoryMask, actor);
+            }
+            else
+            {
+                ClientSendFloorCollectorCollectRequest?.Invoke(new XeNetFloorCollectorCollectRequest
+                {
+                    TerminalId = terminalId,
+                    CategoryMask = categoryMask
+                });
+            }
+        }
 
         public static void NotifyTerminalPresetSynced(ushort terminalId, string defaultOpenFilter, string pinnedFilterIds)
         {
@@ -1901,12 +2004,18 @@ namespace XenoEnergistics.Core
             ClientSendDeployFixture = null;
             ClientSendHudTelemetrySubscribe = null;
             ClientSendTerminalPresetUpdate = null;
+            ClientSendFloorCollectorScanRequest = null;
+            ClientSendFloorCollectorCollectRequest = null;
+            ClientSendDockTransferStatusRequest = null;
+            ClientSendDockTransferExecuteRequest = null;
             OnCommandFeedback = null;
             OnGridDirectoryReady = null;
             OnLocateResult = null;
             OnAutomationStateReady = null;
             OnDisplayDirectoryReady = null;
             OnTerminalPresetSynced = null;
+            OnFloorCollectorScanReady = null;
+            OnDockTransferStatusReady = null;
         }
 
         private static XeResultCode MapLinkReason(XeLinkFailReason reason) => reason switch

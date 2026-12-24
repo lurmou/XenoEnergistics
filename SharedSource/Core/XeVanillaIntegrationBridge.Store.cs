@@ -35,7 +35,7 @@ namespace XenoEnergistics.Core
                 if (Entity.FindEntityByID(grid.ControllerId) is not Item ctrlItem ||
                     ctrlItem.Removed ||
                     ctrlItem.Submarine == null ||
-                    ctrlItem.Submarine.Info?.Type != SubmarineType.Player ||
+                    !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(ctrlItem.Submarine) ||
                     !allowedSubs.Contains(ctrlItem.Submarine))
                 {
                     continue;
@@ -244,7 +244,7 @@ namespace XenoEnergistics.Core
             for (int i = 0; i < Item.ItemList.Count; i++)
             {
                 var it = Item.ItemList[i];
-                if (it == null || it.Removed || it.Submarine == null || it.Submarine.Info?.Type != SubmarineType.Player || !allowedSubs.Contains(it.Submarine)) { continue; }
+                if (it == null || it.Removed || it.Submarine == null || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(it.Submarine) || !allowedSubs.Contains(it.Submarine)) { continue; }
                 var cell = it.GetComponent<XeStorageCellComponent>();
                 if (cell == null) { continue; }
                 cell.Store.AccumulateOwnedCounts(dest);
@@ -356,7 +356,7 @@ namespace XenoEnergistics.Core
             for (int i = 0; i < Item.ItemList.Count; i++)
             {
                 var it = Item.ItemList[i];
-                if (it == null || it.Removed || it.Submarine == null || it.Submarine.Info?.Type != SubmarineType.Player || !allowedSubs.Contains(it.Submarine)) { continue; }
+                if (it == null || it.Removed || it.Submarine == null || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(it.Submarine) || !allowedSubs.Contains(it.Submarine)) { continue; }
                 var cell = it.GetComponent<XeStorageCellComponent>();
                 if (cell == null) { continue; }
                 cell.Store.CollectL1CountsByIdentifier(dest, keyPredicate: null, usableOnly: true, minCondition10ById: GetMinSellCondition10);
@@ -459,7 +459,7 @@ namespace XenoEnergistics.Core
             for (int i = 0; i < Item.ItemList.Count; i++)
             {
                 var it = Item.ItemList[i];
-                if (it == null || it.Removed || it.Submarine == null || it.Submarine.Info?.Type != SubmarineType.Player || !allowedSubs.Contains(it.Submarine))
+                if (it == null || it.Removed || it.Submarine == null || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(it.Submarine) || !allowedSubs.Contains(it.Submarine))
                 {
                     continue;
                 }

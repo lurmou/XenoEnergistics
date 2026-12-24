@@ -180,7 +180,7 @@ namespace XenoEnergistics.UI
                         targetPrefab?.Name?.Value ?? b.TargetItemId,
                         GUIStyle.TextColorDim,
                         b);
-                    row.Color = new Color(210, 235, 240, 120);
+                    row.Color = XeUiPalette.BorderSubtle;
                     added++;
                 }
                 else
@@ -211,7 +211,7 @@ namespace XenoEnergistics.UI
                             itemName,
                             GUIStyle.TextColorDim,
                             derived);
-                        row.Color = new Color(210, 235, 240, 120);
+                        row.Color = XeUiPalette.BorderSubtle;
                         added++;
                     }
                 }
@@ -246,7 +246,7 @@ namespace XenoEnergistics.UI
             // Solid dark matte backing plate inside vanilla GUIFrame bezel so world/HUD text does not bleed through
             new GUIFrame(new RectTransform(new Vector2(0.984f, 0.972f), _rootFrame.RectTransform, Anchor.Center), null)
             {
-                Color = new Color(11, 18, 22, 250),
+                Color = XeUiPalette.PanelDark,
                 CanBeFocused = false
             };
 
@@ -462,7 +462,7 @@ namespace XenoEnergistics.UI
             };
             new GUIFrame(new RectTransform(new Vector2(0.984f, 0.972f), _cloneOverlay.RectTransform, Anchor.Center), null)
             {
-                Color = new Color(11, 18, 22, 250),
+                Color = XeUiPalette.PanelDark,
                 CanBeFocused = false
             };
             var cloneLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.92f, 0.90f), _cloneOverlay.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopCenter)

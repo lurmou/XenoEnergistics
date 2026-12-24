@@ -1,0 +1,630 @@
+using System;
+using System.Collections.Generic;
+using Barotrauma;
+using Barotrauma.Items.Components;
+using XenoEnergistics.Automation;
+using XenoEnergistics.Compat;
+using XenoEnergistics.Core;
+using XenoEnergistics.Protocol;
+using Microsoft.Xna.Framework;
+
+namespace XenoEnergistics.Storage
+{
+    /// <summary>
+    /// Authoritative event-driven storage engine implementing AE2 NetworkStorage semantics,
+    /// 100% real Item conservation, priority/2-pass routing, deposit tray absorption,
+    /// BUFFER_IN auto-sort, PICKUP_OUT restocking, and throttled terminal delta pushes.
+    /// </summary>
+    public sealed partial class XeStorageService : IStorageService
+    {
+
+        private static bool IsSpecializedContainer(ItemContainer container)
+        {
+            if (container?.Item == null || container.Item.Removed) { return false; }
+
+            if (container.ContainableItemIdentifiers != null)
+            {
+                foreach (var id in container.ContainableItemIdentifiers)
+                {
+                    if (!id.IsEmpty)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            if (SpecializedContainerTags.Contains(container.Item.Prefab.Identifier.Value))
+            {
+                return true;
+            }
+
+            foreach (var tag in container.Item.GetTags())
+            {
+                if (!tag.IsEmpty && SpecializedContainerTags.Contains(tag.Value))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsDivingSuitLocker(Item? item) => XeItemPolicy.IsDivingSuitLocker(item);
+
+        private static int ComputeContainerPreferenceTier(XeBusConfig? config, ItemContainer container, Item item)
+        {
+            // Tier 10: Degraded O2/battery matching a powered refill/recharge station
+            if (NeedsRefillOrRecharge(item, out bool isOxy, out bool isBat))
+            {
+                bool matchingStation = (isOxy && IsOxygenRefillStation(container.Item)) ||
+                                       (isBat && IsBatteryRechargeStation(container.Item));
+                if (matchingStation && IsStationPowered(container.Item))
+                {
+                    return 10;
+                }
+            }
+
+            // Tier 8: Linked cabinet with explicit user-defined AllowTags
+            if (config != null && !string.IsNullOrWhiteSpace(config.AllowTags))
+            {
+                return 8;
+            }
+
+            // Tier 4 & 3: Vanilla PreferredContainers & ShouldBeContained restrictions (supports edited container tags!)
+            bool primaryVanilla = item.Prefab.IsContainerPreferred(item, container, out bool isPrefDefined, out bool isSecondary);
+            bool explicitRestriction = container.ShouldBeContained(item, out bool hasRestrictions) && hasRestrictions;
+
+            if ((primaryVanilla && isPrefDefined && !isSecondary) || explicitRestriction)
+            {
+                return 4;
+            }
+
+            if (primaryVanilla && isPrefDefined && isSecondary)
+            {
+                return 3;
+            }
+
+            // Tier 2 & 1: Generic / unspecialized cabinets (stack same-item first, avoid polluting wrong specialized cabinets)
+            if (!IsSpecializedContainer(container))
+            {
+                return container.ContainsItemsWithSameIdentifier(item) ? 2 : 1;
+            }
+
+            // Tier 0: Specialized cabinet of an unrelated category (strictly overflow fallback)
+            return 0;
+        }
+
+        private List<ushort>? _gridLinkedCabinets(ushort gridId)
+        {
+            if (gridId == 0) { return null; }
+            return _gridToLinkedCabinets.TryGetValue(gridId, out var list) ? list : null;
+        }
+
+        private XeGridSnapshot? ResolveGridForTerminal(ushort terminalId)
+        {
+            if (terminalId == 0 || _boundNetwork == null) { return null; }
+            return _boundNetwork.ResolveGridForTerminal(terminalId);
+        }
+
+        private bool ValidateTerminalInteraction(
+            Character? actor,
+            ushort terminalId,
+            out Item? terminalItem,
+            out XeGridSnapshot? grid,
+            out XeCommandResult failResult)
+        {
+            terminalItem = null;
+            grid = null;
+
+            if (!ValidateActorBase(actor, out failResult))
+            {
+                return false;
+            }
+
+            terminalItem = Entity.FindEntityByID(terminalId) as Item;
+            var termComp = terminalItem?.GetComponent<XeTerminalComponent>();
+            if (terminalItem == null || terminalItem.Removed || termComp == null)
+            {
+                failResult = XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+                return false;
+            }
+
+            if (termComp.IsWireless)
+            {
+                if (!XeDebugMode.Enabled && !ReferenceEquals(terminalItem.GetRootInventoryOwner(), actor))
+                {
+                    failResult = XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized");
+                    return false;
+                }
+
+                grid = _boundNetwork?.ResolveGridForTerminal(terminalId, actor);
+                if (grid == null && XeDebugMode.Enabled && _boundNetwork != null)
+                {
+                    _boundNetwork.MarkTopologyDirty();
+                    _boundNetwork.FlushTopologyIfDirty();
+                    ReconcileMountsSafe();
+                    grid = _boundNetwork.ResolveGridForTerminal(terminalId, actor);
+                }
+
+                if (grid == null)
+                {
+                    failResult = XeCommandResult.Fail(XeResultCode.OutOfWirelessRange, "xe.result.outofwirelessrange");
+                    return false;
+                }
+
+                if (!grid.IsOnline)
+                {
+                    failResult = FailFromNetworkStatus(grid.Status);
+                    return false;
+                }
+
+                if (!XeDebugMode.Enabled &&
+                    grid.TeamId != CharacterTeamType.None &&
+                    actor!.TeamID != grid.TeamId)
+                {
+                    failResult = XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized");
+                    return false;
+                }
+
+                if (!XeDebugMode.Enabled && _boundNetwork != null && !_boundNetwork.HasStoragePermission(actor, grid.GridId))
+                {
+                    failResult = XeCommandResult.Fail(XeResultCode.AccessDenied, "xe.result.accessdenied");
+                    return false;
+                }
+
+                failResult = default;
+                return true;
+            }
+
+            if (!ValidateActorReachAndTeam(actor!, terminalItem, out failResult))
+            {
+                return false;
+            }
+
+            grid = ResolveGridForTerminal(terminalId);
+            if ((grid == null || !grid.IsOnline) && XeDebugMode.Enabled && _boundNetwork != null)
+            {
+                _boundNetwork.MarkTopologyDirty();
+                _boundNetwork.FlushTopologyIfDirty();
+                ReconcileMountsSafe();
+                grid = ResolveGridForTerminal(terminalId);
+            }
+            if (grid == null)
+            {
+                failResult = XeCommandResult.Fail(XeResultCode.NetworkOffline, "xe.result.networkoffline");
+                return false;
+            }
+
+            if (!grid.IsOnline)
+            {
+                failResult = FailFromNetworkStatus(grid.Status);
+                return false;
+            }
+
+            if (!XeDebugMode.Enabled && _boundNetwork != null && !_boundNetwork.HasStoragePermission(actor, grid.GridId))
+            {
+                failResult = XeCommandResult.Fail(XeResultCode.AccessDenied, "xe.result.accessdenied");
+                return false;
+            }
+
+            failResult = default;
+            return true;
+        }
+
+        private bool ValidateCabinetRuleInteraction(
+            Character? actor,
+            ushort cabinetId,
+            out XeControllerComponent? hostCtrl,
+            out Item? cabinetItem,
+            out XeCommandResult failResult)
+        {
+            hostCtrl = null;
+            cabinetItem = Entity.FindEntityByID(cabinetId) as Item;
+            if (cabinetItem == null || cabinetItem.Removed || cabinetItem.GetComponent<ItemContainer>() == null)
+            {
+                failResult = XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+                return false;
+            }
+
+            if (!ResolveCabinetHostAndConfig(cabinetId, out hostCtrl, out _) || hostCtrl == null)
+            {
+                failResult = XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+                return false;
+            }
+
+            if (actor != null)
+            {
+                if (!ValidateActorBase(actor, out failResult))
+                {
+                    return false;
+                }
+                if (!ValidateActorReachAndTeam(actor, cabinetItem, out failResult) &&
+                    !ValidateActorReachAndTeam(actor, hostCtrl.Item, out _) &&
+                    !CanActorAccessEntityViaTerminal(actor, hostCtrl.Item.ID) &&
+                    !CanActorAccessEntityViaTerminal(actor, cabinetId))
+                {
+                    return false;
+                }
+            }
+
+            failResult = default;
+            return true;
+        }
+
+        private static bool ValidateActorBase(Character? actor, out XeCommandResult failResult)
+        {
+            if (actor == null || actor.Removed || actor.IsDead || actor.IsUnconscious || actor.IsIncapacitated)
+            {
+                failResult = XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
+                return false;
+            }
+
+            if (actor.IsHandcuffed || actor.LockHands || !actor.CanInteract || actor.IsPrisoner || actor.IsEscorted)
+            {
+                failResult = XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized");
+                return false;
+            }
+
+            failResult = default;
+            return true;
+        }
+
+        private bool ValidateActorReachAndTeam(Character actor, Item targetItem, out XeCommandResult failResult)
+        {
+            if (XeDebugMode.Enabled)
+            {
+                failResult = default;
+                return true;
+            }
+
+            if (_boundNetwork != null && !_boundNetwork.CanInteractWithEntity(actor, targetItem.ID))
+            {
+                failResult = XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized");
+                return false;
+            }
+
+            if (targetItem.Submarine != null &&
+                !XePermissionGuard.IsSameTeamForSubmarineAccess(
+                    actor.TeamID,
+                    targetItem.Submarine.TeamID,
+                    targetItem.Submarine.Info?.IsOutpost == true))
+            {
+                failResult = XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized");
+                return false;
+            }
+
+            bool isSelected = actor.SelectedItem == targetItem || actor.SelectedSecondaryItem == targetItem;
+            float dist = Vector2.Distance(actor.WorldPosition, targetItem.WorldPosition);
+            if (dist > MaxFallbackInteractDistance && !isSelected)
+            {
+                failResult = XeCommandResult.Fail(XeResultCode.OutOfRange, "xe.result.outofrange");
+                return false;
+            }
+
+            if (!isSelected && !actor.CanInteractWith(targetItem, checkLinked: false))
+            {
+                failResult = XeCommandResult.Fail(XeResultCode.OutOfRange, "xe.result.outofrange");
+                return false;
+            }
+
+            failResult = default;
+            return true;
+        }
+
+        private static bool TryPutIntoCharacterInventory(Character actor, Item item)
+        {
+            var inv = actor.Inventory;
+            if (inv == null || item == null || item.Removed) { return false; }
+
+            if (inv.TryPutItem(item, actor, allowedSlots: CharacterInventory.AnySlot, createNetworkEvent: true))
+            {
+                return true;
+            }
+
+            if (HasAnyAllowedSlot(item))
+            {
+                return inv.TryPutItem(item, actor, allowedSlots: item.AllowedSlots, createNetworkEvent: true);
+            }
+
+            return false;
+        }
+
+        private static bool AllowsAnySlot(Item item)
+        {
+            if (item?.AllowedSlots == null) { return false; }
+            foreach (var slot in item.AllowedSlots)
+            {
+                if (slot.HasFlag(InvSlotType.Any))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool HasAnyAllowedSlot(Item item)
+        {
+            if (item?.AllowedSlots == null) { return false; }
+            foreach (var _ in item.AllowedSlots)
+            {
+                return true;
+            }
+            return false;
+        }
+
+        private static (bool AllowsAny, bool IsDivingSuit) GetPrefabSlotProfile(ItemPrefab prefab)
+            => XeItemPolicy.GetPrefabSlotProfile(prefab);
+
+        private static bool IsDivingSuitItem(Item item)
+            => XeItemPolicy.IsDivingSuitItem(item);
+
+        private static void DropItemAtActorFeet(Item item, Character actor)
+        {
+            if (item == null || item.Removed || actor == null) { return; }
+            item.Drop(actor, createNetworkEvent: true, setTransform: true);
+            item.SetTransform(actor.SimPosition, 0f, findNewHull: true, setPrevTransform: true, forceSubmarine: actor.Submarine);
+        }
+
+        private void SyncSourceInventoryInMp(Inventory? sourceInv, Inventory? destInv)
+        {
+            if (!Authority.IsMultiplayer || sourceInv == null || ReferenceEquals(sourceInv, destInv))
+            {
+                return;
+            }
+            if (_mountsInUse > 0)
+            {
+                _deferredMpSyncInventories.Add(sourceInv);
+                return;
+            }
+            sourceInv.CreateNetworkEvent();
+        }
+
+        private void FlushDeferredMpInventorySyncs()
+        {
+            if (_deferredMpSyncInventories.Count == 0)
+            {
+                return;
+            }
+
+            _deferredMpSyncFlushBuffer.Clear();
+            foreach (var inv in _deferredMpSyncInventories)
+            {
+                _deferredMpSyncFlushBuffer.Add(inv);
+            }
+            _deferredMpSyncInventories.Clear();
+
+            for (int i = 0; i < _deferredMpSyncFlushBuffer.Count; i++)
+            {
+                var inv = _deferredMpSyncFlushBuffer[i];
+                if (inv == null) { continue; }
+                if (inv.Owner is Item ownerItem && ownerItem.Removed) { continue; }
+                if (inv.Owner is Character ownerChar && ownerChar.Removed) { continue; }
+                inv.CreateNetworkEvent();
+            }
+            _deferredMpSyncFlushBuffer.Clear();
+        }
+
+        private static bool IsContainerSelectedByAnyCharacter(Item containerItem)
+        {
+            foreach (var c in Character.CharacterList)
+            {
+                if (c == null || c.Removed || c.IsDead) { continue; }
+                if (c.SelectedItem == containerItem || c.SelectedSecondaryItem == containerItem)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool IsProtectedQuickDepositItem(Item item)
+            => XeItemPolicy.IsProtectedQuickDepositItem(item);
+
+        private static bool IsActorAllowedToDepositItem(Character actor, Item item)
+        {
+            if (XeDebugMode.Enabled)
+            {
+                return true;
+            }
+
+            var inv = item.ParentInventory;
+            for (int depth = 0; depth < 8 && inv != null; depth++)
+            {
+                if (ReferenceEquals(inv.Owner, actor))
+                {
+                    return true;
+                }
+                if (actor.SelectedSecondaryItem != null && ReferenceEquals(inv.Owner, actor.SelectedSecondaryItem))
+                {
+                    return true;
+                }
+                if (inv.Owner is Item ownerItem)
+                {
+                    inv = ownerItem.ParentInventory;
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            return Vector2.DistanceSquared(actor.WorldPosition, item.WorldPosition) <=
+                   MaxFallbackInteractDistance * MaxFallbackInteractDistance;
+        }
+
+        private static bool ContainerContainsKey(Inventory inv, XeItemKey key)
+        {
+            var extSlots = new List<XeExternalStorageSlot>();
+            if (inv.Owner is Item ownerItem)
+            {
+                XeExternalStorageRegistry.CollectSlots(ownerItem, extSlots);
+                for (int s = 0; s < extSlots.Count; s++)
+                {
+                    var slot = extSlots[s];
+                    if (slot.CurrentCount > 0 && slot.ItemPrefab != null && slot.Key == key)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            foreach (var item in inv.AllItems)
+            {
+                if (item == null || item.Removed) { continue; }
+                XeExternalStorageRegistry.CollectSlots(item, extSlots);
+                if (extSlots.Count > 0)
+                {
+                    for (int s = 0; s < extSlots.Count; s++)
+                    {
+                        var slot = extSlots[s];
+                        if (slot.CurrentCount > 0 && slot.ItemPrefab != null && slot.Key == key)
+                        {
+                            return true;
+                        }
+                        if (item.OwnInventory is { } ioInv &&
+                            slot.PhysicalSlotIndex >= 0 &&
+                            slot.PhysicalSlotIndex < ioInv.Capacity)
+                        {
+                            foreach (var inner in ioInv.GetItemsAt(slot.PhysicalSlotIndex))
+                            {
+                                if (inner != null && !inner.Removed &&
+                                    inner.Prefab.Identifier == key.Identifier &&
+                                    inner.Quality == key.Quality &&
+                                    XeItemVariantHelper.BuildItemKey(inner, out _) == key)
+                                {
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                    continue;
+                }
+
+                if (item.Prefab.Identifier == key.Identifier &&
+                    item.Quality == key.Quality &&
+                    XeItemVariantHelper.BuildItemKey(item, out _) == key)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static List<Item> SnapshotInventoryItems(Inventory inv)
+        {
+            var list = new List<Item>();
+            foreach (var item in inv.AllItems)
+            {
+                if (item != null && !item.Removed)
+                {
+                    list.Add(item);
+                }
+            }
+            return list;
+        }
+
+        private static float GetSafeConditionPercentage(Item item)
+        {
+            return item.MaxCondition <= 0f ? 100f : item.ConditionPercentage;
+        }
+
+        private static bool CabinetMatchesItem(XeBusConfig config, Item candidate)
+        {
+            if (candidate == null || candidate.Removed || candidate.Prefab == null) { return false; }
+            if (string.IsNullOrWhiteSpace(config.AllowTags) && string.IsNullOrWhiteSpace(config.DenyTags))
+            {
+                return true;
+            }
+
+            return XeTagFilter.MatchesExpressions(
+                candidate.Prefab.Identifier.Value,
+                candidate.Prefab.Category.ToString(),
+                candidate.GetTags(),
+                config.AllowTags,
+                config.DenyTags);
+        }
+
+        private static bool CabinetMatchesPrefab(XeBusConfig config, ItemPrefab prefab)
+        {
+            if (prefab == null) { return false; }
+            if (string.IsNullOrWhiteSpace(config.AllowTags) && string.IsNullOrWhiteSpace(config.DenyTags))
+            {
+                return true;
+            }
+
+            return XeTagFilter.MatchesExpressions(
+                prefab.Identifier.Value,
+                prefab.Category.ToString(),
+                prefab.Tags,
+                config.AllowTags,
+                config.DenyTags);
+        }
+
+        private bool ResolveCabinetHostAndConfig(
+            ushort cabinetId,
+            out XeControllerComponent? hostCtrl,
+            out XeBusConfig config)
+        {
+            hostCtrl = null;
+            config = new XeBusConfig();
+            if (cabinetId == 0) { return false; }
+
+            ushort hostId = 0;
+            if (!_cabinetToHost.TryGetValue(cabinetId, out hostId) || hostId == 0)
+            {
+                var hosts = _boundNetwork?.GetBusesForContainer(cabinetId);
+                if (hosts != null && hosts.Count > 0)
+                {
+                    hostId = hosts[0];
+                }
+            }
+
+            if (hostId == 0 || Entity.FindEntityByID(hostId) is not Item hostItem || hostItem.Removed)
+            {
+                return false;
+            }
+
+            hostCtrl = hostItem.GetComponent<XeControllerComponent>();
+            if (hostCtrl == null)
+            {
+                return false;
+            }
+
+            config = hostCtrl.GetCabinetConfig(cabinetId);
+            return true;
+        }
+
+        private static XeDriveComponent? FindDriveComponent(ushort driveId)
+        {
+            return Entity.FindEntityByID(driveId) is Item item && !item.Removed
+                ? item.GetComponent<XeDriveComponent>()
+                : null;
+        }
+
+        private static ItemContainer? FindItemContainer(ushort containerItemId)
+        {
+            return Entity.FindEntityByID(containerItemId) is Item item && !item.Removed
+                ? item.GetComponent<ItemContainer>()
+                : null;
+        }
+
+        private void EmitSnapshot(ulong clientKey, XeNetTerminalSnapshot snapshot)
+        {
+            OnTerminalSnapshotReady?.Invoke(clientKey, snapshot);
+        }
+
+        private void EmitDelta(ulong clientKey, XeNetTerminalDelta delta)
+        {
+            OnTerminalDeltaReady?.Invoke(clientKey, delta);
+        }
+
+        private static XeCommandResult FailFromNetworkStatus(XeNetworkStatus status) => status switch
+        {
+            XeNetworkStatus.NoPower => XeCommandResult.Fail(XeResultCode.NoPower, "xe.result.nopower"),
+            XeNetworkStatus.NoBandwidth => XeCommandResult.Fail(XeResultCode.NoBandwidth, "xe.result.nobandwidth"),
+            XeNetworkStatus.OutOfRange => XeCommandResult.Fail(XeResultCode.OutOfWirelessRange, "xe.result.outofwirelessrange"),
+            _ => XeCommandResult.Fail(XeResultCode.NetworkOffline, "xe.result.networkoffline")
+        };
+
+    }
+}

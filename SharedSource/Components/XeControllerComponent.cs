@@ -41,6 +41,7 @@ namespace Barotrauma.Items.Components
         private static readonly Identifier WirelessPowerModuleId = new("xe_module_wireless_power");
         private static readonly Identifier WirelessApModuleId = new("xe_module_wireless_ap");
         private static readonly Identifier WirelessBridgeModuleId = new("xe_module_wireless_bridge");
+        private static readonly Identifier FloorCollectorModuleId = new("xe_module_floor_collector");
 
         private float _recoveryElapsed;
         private bool _wasMainPowered = true;
@@ -61,6 +62,7 @@ namespace Barotrauma.Items.Components
         private bool _hasWirelessPowerModule;
         private bool _hasWirelessApModule;
         private bool _hasWirelessBridgeModule;
+        private bool _hasFloorCollectorModule;
         private PowerContainer? _cachedAutoCoupledPc;
         private double _lastAutoCoupleScanTime = double.NegativeInfinity;
         private ItemContainer? _cachedHostBayContainer;
@@ -279,6 +281,7 @@ namespace Barotrauma.Items.Components
         public bool HasWirelessPowerModule => _hasWirelessPowerModule;
         public bool HasWirelessApModule => _hasWirelessApModule;
         public bool HasWirelessBridgeModule => _hasWirelessBridgeModule;
+        public bool HasFloorCollectorModule => _hasFloorCollectorModule;
         public float WirelessApRange => _hasWirelessApModule ? 2500f : 0f;
         public float WirelessBridgeRange => _hasWirelessBridgeModule ? 3000f : 0f;
         public bool IsWirelessPowerUnlocked => _hasWirelessPowerModule || XeDebugMode.Enabled;
@@ -489,6 +492,7 @@ namespace Barotrauma.Items.Components
             bool wp = false;
             bool ap = false;
             bool bridge = false;
+            bool floorCollector = false;
 
             _cachedHostBayContainer ??= item?.GetComponent<ItemContainer>();
             var inv = _cachedHostBayContainer?.Inventory;
@@ -520,6 +524,10 @@ namespace Barotrauma.Items.Components
                         {
                             bridge = true;
                         }
+                        else if (id == FloorCollectorModuleId)
+                        {
+                            floorCollector = true;
+                        }
                     }
                 }
             }
@@ -528,6 +536,7 @@ namespace Barotrauma.Items.Components
             _hasWirelessPowerModule = wp;
             _hasWirelessApModule = ap;
             _hasWirelessBridgeModule = bridge;
+            _hasFloorCollectorModule = floorCollector;
             _modulesDirty = false;
             _lastModuleRefreshTime = Timing.TotalTime;
         }

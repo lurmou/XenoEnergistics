@@ -54,7 +54,7 @@ namespace XenoEnergistics.Core
 
         private static void OnSubmarineCheckFuelPostfix(Submarine __instance, ref bool __result)
         {
-            if (__result || __instance == null || __instance.Info?.Type != SubmarineType.Player) { return; }
+            if (__result || __instance == null || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(__instance)) { return; }
             if (!Authority.IsServerAuthority) { return; }
             if (HasVirtualUsableWithTag(ReactorFuelTag))
             {

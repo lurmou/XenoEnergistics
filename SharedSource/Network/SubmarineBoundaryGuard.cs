@@ -30,6 +30,35 @@ namespace XenoEnergistics.Network
             return new SubBoundaryInfo(sub.ID, sub.TeamID, sub.Info?.IsOutpost ?? false);
         }
 
+        /// <summary>
+        /// Returns true for player submarines/shuttles and player-team-owned outposts/modules
+        /// (e.g., Home &amp; Harbor or custom player bases), while strictly excluding NPC outposts,
+        /// enemy subs, wrecks, beacon stations, and ruins.
+        /// </summary>
+        public static bool IsPlayerManagedTypeAndTeam(SubmarineType type, CharacterTeamType subTeam, CharacterTeamType effectivePlayerTeam)
+        {
+            if (type == SubmarineType.Player) { return true; }
+            if (type == SubmarineType.Outpost || type == SubmarineType.OutpostModule)
+            {
+                return subTeam != CharacterTeamType.None &&
+                       subTeam != CharacterTeamType.FriendlyNPC &&
+                       effectivePlayerTeam != CharacterTeamType.None &&
+                       subTeam == effectivePlayerTeam;
+            }
+            return false;
+        }
+
+        public static bool IsPlayerManagedSubmarine(Submarine? sub, CharacterTeamType playerTeam = CharacterTeamType.None)
+        {
+            if (sub?.Info == null) { return false; }
+            CharacterTeamType effectiveTeam = playerTeam != CharacterTeamType.None
+                ? playerTeam
+                : (Submarine.MainSub?.TeamID is { } mainTeam && mainTeam != CharacterTeamType.None
+                    ? mainTeam
+                    : CharacterTeamType.Team1);
+            return IsPlayerManagedTypeAndTeam(sub.Info.Type, sub.TeamID, effectiveTeam);
+        }
+
         public static bool CanTraverseWire(
             CharacterTeamType gridTeam,
             SubBoundaryInfo? fromSub,

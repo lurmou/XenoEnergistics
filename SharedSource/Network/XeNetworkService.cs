@@ -1816,11 +1816,11 @@ namespace XenoEnergistics.Network
 
         private static bool IsDebugAutoMountMachine(Item item, bool isFabricator)
         {
-            if (item == null || item.Removed || item.ParentInventory != null) { return false; }
+            if (XeLinkerComponent.IsHiddenOrNonInteractable(item) || item.ParentInventory != null) { return false; }
             if (item.HasTag(HiddenTag)) { return false; }
             return isFabricator
                 ? XeLinkerComponent.IsVanillaFabricator(item)
-                : item.GetComponent<Deconstructor>() != null;
+                : XeLinkerComponent.IsVanillaDeconstructor(item);
         }
 
         private static IReadOnlyList<ushort> ResolveDebugContainersForCluster(
@@ -1840,7 +1840,7 @@ namespace XenoEnergistics.Network
                     clusterSubIds.Add(subInfo.SubId);
                     clusterTeams.Add(subInfo.TeamId);
                     if (subById.TryGetValue(subInfo.SubId, out var cNodeSub) &&
-                        cNodeSub.Info?.Type == SubmarineType.Player)
+                        SubmarineBoundaryGuard.IsPlayerManagedSubmarine(cNodeSub))
                     {
                         clusterHasPlayerSub = true;
                     }
@@ -1855,7 +1855,7 @@ namespace XenoEnergistics.Network
                     var c = debugContainers[i];
                     var cSub = c.Submarine;
                     if (cSub == null) { continue; }
-                    if (clusterHasPlayerSub && cSub.Info?.Type != SubmarineType.Player) { continue; }
+                    if (clusterHasPlayerSub && !SubmarineBoundaryGuard.IsPlayerManagedSubmarine(cSub)) { continue; }
 
                     bool include = clusterSubIds.Contains(cSub.ID);
                     if (!include && clusterTeams.Contains(cSub.TeamID))

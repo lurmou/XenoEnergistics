@@ -592,7 +592,7 @@ namespace XenoEnergistics.Storage
                 }
             }
 
-            if (fabSub == null || fabSub.Info?.Type != SubmarineType.Player) { return null; }
+            if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(fabSub)) { return null; }
 
             for (int i = 0; i < grids.Count; i++)
             {
@@ -601,7 +601,7 @@ namespace XenoEnergistics.Storage
                 if (g.ControllerId != 0 &&
                     Entity.FindEntityByID(g.ControllerId) is Item ctrlItem &&
                     !ctrlItem.Removed &&
-                    ctrlItem.Submarine?.Info?.Type == SubmarineType.Player &&
+                    XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(ctrlItem.Submarine) &&
                     (ReferenceEquals(fabSub, ctrlItem.Submarine) || XenoEnergistics.Network.SubmarineBoundaryGuard.AreSubmarinesConnected(fabSub, ctrlItem.Submarine)))
                 {
                     return g;

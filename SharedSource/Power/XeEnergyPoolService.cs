@@ -442,6 +442,27 @@ namespace XenoEnergistics.Power
             }
         }
 
+        public static bool TryConsumeKilojoules(int submarineId, float kilojoules)
+        {
+            if (kilojoules <= 0f) { return true; }
+            if (submarineId == 0) { return false; }
+            EnsureFresh();
+            if (!PoolsBySub.TryGetValue(submarineId, out var pool) || pool.TotalCapacityWMin <= 0.01f)
+            {
+                return false;
+            }
+
+            float needWMin = kilojoules * (1000f / 60f);
+            if (pool.TotalStoredWMin + 0.001f < needWMin)
+            {
+                return false;
+            }
+
+            pool.TotalStoredWMin = Math.Max(0f, pool.TotalStoredWMin - needWMin);
+            pool.ConditionDirty = true;
+            return true;
+        }
+
         public static void ClearNetFlow(int submarineId)
         {
             if (submarineId == 0) { return; }

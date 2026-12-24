@@ -614,22 +614,24 @@ namespace XenoEnergistics.UI
                 }
                 finally
                 {
-                    sb.GraphicsDevice.ScissorRectangle = prevScissor;
-                    sb.Begin(SpriteSortMode.Deferred, null, GUI.SamplerState, null, GameMain.ScissorTestEnable);
+                    if (!sb.GraphicsDevice.IsDisposed)
+                    {
+                        sb.GraphicsDevice.ScissorRectangle = prevScissor;
+                        sb.Begin(SpriteSortMode.Deferred, null, GUI.SamplerState, null, GameMain.ScissorTestEnable);
+                    }
                 }
             }
 
             if (blueprintTexture != null &&
                 !blueprintTexture.IsDisposed &&
                 miniMapFrame != null &&
-                GameMain.GameScreen?.BlueprintEffect != null)
+                GameMain.GameScreen?.BlueprintEffect is { IsDisposed: false } fx)
             {
                 Rectangle prevScissor = sb.GraphicsDevice.ScissorRectangle;
                 sb.End();
                 bool innerEnded = false;
                 try
                 {
-                    var fx = GameMain.GameScreen.BlueprintEffect;
                     fx.Parameters["width"]?.SetValue((float)blueprintTexture.Width);
                     fx.Parameters["height"]?.SetValue((float)blueprintTexture.Height);
 
@@ -657,8 +659,11 @@ namespace XenoEnergistics.UI
                 }
                 finally
                 {
-                    sb.GraphicsDevice.ScissorRectangle = prevScissor;
-                    sb.Begin(SpriteSortMode.Deferred, null, GUI.SamplerState, null, GameMain.ScissorTestEnable);
+                    if (!sb.GraphicsDevice.IsDisposed)
+                    {
+                        sb.GraphicsDevice.ScissorRectangle = prevScissor;
+                        sb.Begin(SpriteSortMode.Deferred, null, GUI.SamplerState, null, GameMain.ScissorTestEnable);
+                    }
                 }
             }
         }

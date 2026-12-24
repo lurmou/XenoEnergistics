@@ -80,6 +80,8 @@ namespace XenoEnergistics.Net
             gameNetwork.RegisterHandler<XeNetHeader, XeNetPackedFixtureSync>(XeNetHeader.PackedFixtureSync, OnPackedFixtureSync);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetTerminalPresetSync>(XeNetHeader.TerminalPresetSync, OnTerminalPresetSync);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetStoreDeliverToXeResult>(XeNetHeader.StoreDeliverToXeResult, OnStoreDeliverToXeResult);
+            gameNetwork.RegisterHandler<XeNetHeader, XeNetFloorCollectorScanResult>(XeNetHeader.FloorCollectorScanResult, OnFloorCollectorScanResult);
+            gameNetwork.RegisterHandler<XeNetHeader, XeNetDockTransferStatus>(XeNetHeader.DockTransferStatusResult, OnDockTransferStatusResult);
 
             XeCommandBus.ClientSendTerminalInterest = SendTerminalInterest;
             XeCommandBus.ClientSendTerminalAction = SendTerminalAction;
@@ -109,6 +111,12 @@ namespace XenoEnergistics.Net
             XeCommandBus.ClientSendHudTelemetrySubscribe = SendHudTelemetrySubscribe;
             XeCommandBus.ClientSendTerminalPresetUpdate = SendTerminalPresetUpdate;
             XeCommandBus.ClientSendStoreDeliverToXeIntent = SendStoreDeliverToXeIntent;
+            XeCommandBus.ClientSendFloorCollectorScanRequest = SendFloorCollectorScanRequest;
+            XeCommandBus.ClientSendFloorCollectorCollectRequest = SendFloorCollectorCollectRequest;
+            XeCommandBus.ClientSendDockTransferStatusRequest = SendDockTransferStatusRequest;
+            XeCommandBus.ClientSendDockTransferExecuteRequest = SendDockTransferExecuteRequest;
+            XenoEnergistics.UI.XeFloorCollectorOverlay.RegisterToolbarButton();
+            XenoEnergistics.UI.XeDockTransferOverlay.RegisterToolbarButton();
 
             try
             {
@@ -189,6 +197,8 @@ namespace XenoEnergistics.Net
             XenoEnergistics.UI.XeRuleIconHelper.ResetCache();
             XenoEnergistics.UI.XeStorageGridView.ResetStaticCache();
             XenoEnergistics.UI.XeNetworkManagerTab.ResetStaticCache();
+            XenoEnergistics.UI.XeFloorCollectorOverlay.Reset();
+            XenoEnergistics.UI.XeDockTransferOverlay.Reset();
             XenoEnergistics.HudOverlay.XeHudOverlayController.ResetRound();
         }
 
@@ -728,6 +738,40 @@ namespace XenoEnergistics.Net
         private static void OnStoreDeliverToXeResult(XeNetStoreDeliverToXeResult packet)
         {
             XeVanillaIntegrationBridge.ShowStoreDeliverNotification(packet.DepositedCount, packet.OverflowCount);
+        }
+
+        private static void SendFloorCollectorScanRequest(XeNetFloorCollectorScanRequest req)
+        {
+            if (!Authority.IsClientOnly || req.TerminalId == 0) { return; }
+            gameNetwork?.Send(XeNetHeader.FloorCollectorScanRequest, req);
+        }
+
+        private static void SendFloorCollectorCollectRequest(XeNetFloorCollectorCollectRequest req)
+        {
+            if (!Authority.IsClientOnly || req.TerminalId == 0) { return; }
+            gameNetwork?.Send(XeNetHeader.FloorCollectorCollectRequest, req);
+        }
+
+        private static void OnFloorCollectorScanResult(XeNetFloorCollectorScanResult packet)
+        {
+            XeCommandBus.NotifyFloorCollectorScanReady(packet);
+        }
+
+        private static void SendDockTransferStatusRequest(XeNetDockTransferStatusRequest req)
+        {
+            if (!Authority.IsClientOnly || req.TerminalId == 0) { return; }
+            gameNetwork?.Send(XeNetHeader.DockTransferStatusRequest, req);
+        }
+
+        private static void SendDockTransferExecuteRequest(XeNetDockTransferExecuteRequest req)
+        {
+            if (!Authority.IsClientOnly || req.TerminalId == 0) { return; }
+            gameNetwork?.Send(XeNetHeader.DockTransferExecuteRequest, req);
+        }
+
+        private static void OnDockTransferStatusResult(XeNetDockTransferStatus packet)
+        {
+            XeCommandBus.NotifyDockTransferStatusReady(packet);
         }
     }
 }

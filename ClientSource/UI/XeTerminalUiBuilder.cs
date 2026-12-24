@@ -67,22 +67,22 @@ namespace XenoEnergistics.UI
         public static void ApplyPrimaryButtonStyle(GUIButton? btn)
         {
             if (btn == null) { return; }
-            btn.Color = new Color(92, 182, 174, 255);
-            btn.HoverColor = new Color(118, 218, 210, 255);
-            btn.PressedColor = new Color(68, 138, 132, 255);
-            btn.SelectedColor = new Color(112, 212, 204, 255);
-            btn.TextColor = new Color(240, 255, 252, 255);
-            btn.TextBlock?.OverrideTextColor(new Color(240, 255, 252, 255));
+            btn.Color = XeUiPalette.PrimaryBtn;
+            btn.HoverColor = XeUiPalette.PrimaryBtnHover;
+            btn.PressedColor = XeUiPalette.PrimaryBtnPressed;
+            btn.SelectedColor = XeUiPalette.PrimaryBtnSelected;
+            btn.TextColor = XeUiPalette.TextIceBright;
+            btn.TextBlock?.OverrideTextColor(XeUiPalette.TextIceBright);
         }
 
         public static void ApplyDangerButtonStyle(GUIButton? btn)
         {
             if (btn == null) { return; }
-            btn.Color = new Color(140, 78, 74, 235);
-            btn.HoverColor = new Color(188, 92, 86, 255);
-            btn.PressedColor = new Color(115, 58, 56, 255);
-            btn.TextColor = new Color(255, 198, 190, 255);
-            btn.TextBlock?.OverrideTextColor(new Color(255, 198, 190, 255));
+            btn.Color = XeUiPalette.DangerBtn;
+            btn.HoverColor = XeUiPalette.DangerBtnHover;
+            btn.PressedColor = XeUiPalette.DangerBtnPressed;
+            btn.TextColor = XeUiPalette.TextDangerSoft;
+            btn.TextBlock?.OverrideTextColor(XeUiPalette.TextDangerSoft);
         }
 
         public static void ApplyAccentToggleStyle(GUIButton? btn, bool active)
@@ -107,6 +107,8 @@ namespace XenoEnergistics.UI
             public Color? NormalTint { get; init; }
             public Func<bool>? IsVisible { get; init; }
             public Action? OnClick { get; init; }
+            public Action<ushort>? OnClickWithTerminal { get; init; }
+            public Func<ushort, bool>? IsVisibleForTerminal { get; init; }
         }
 
         /// <summary>
@@ -154,7 +156,7 @@ namespace XenoEnergistics.UI
             }
         }
 
-        public static void PopulateToolbarExtras(GUILayoutGroup target, string slotId, float heightScale = 0.88f)
+        public static void PopulateToolbarExtras(GUILayoutGroup target, string slotId, float heightScale = 0.88f, ushort terminalId = 0)
         {
             if (target == null) { return; }
             var specs = XeUiToolbarRegistry.Get(slotId);
@@ -162,12 +164,19 @@ namespace XenoEnergistics.UI
             {
                 var spec = specs[i];
                 if (spec.IsVisible != null && !spec.IsVisible()) { continue; }
+                if (spec.IsVisibleForTerminal != null && !spec.IsVisibleForTerminal(terminalId)) { continue; }
                 var sprite = spec.IconProvider?.Invoke() ?? spec.Icon;
+                var captured = spec;
+                ushort capturedTermId = terminalId;
                 CreateFramedIconButton(
                     new RectTransform(new Vector2(heightScale, heightScale), target.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
                     sprite,
                     spec.Tooltip ?? spec.Id,
-                    () => spec.OnClick?.Invoke(),
+                    () =>
+                    {
+                        if (captured.OnClickWithTerminal != null) { captured.OnClickWithTerminal(capturedTermId); }
+                        else { captured.OnClick?.Invoke(); }
+                    },
                     out _,
                     spec.NormalTint ?? XeRuleIconHelper.VanillaFramedIconNormal,
                     iconScale: 0.74f);
@@ -882,10 +891,10 @@ namespace XenoEnergistics.UI
             slotsBar = new GUIProgressBar(new RectTransform(new Vector2(0.39f, 0.78f), slotRow.RectTransform, Anchor.Center), 0f, GUIStyle.Green);
             new GUIFrame(new RectTransform(new Vector2(0.98f, 0.84f), slotsBar.RectTransform, Anchor.Center), style: null)
             {
-                Color = new Color(8, 14, 16, 118),
+                Color = XeUiPalette.BackdropDim,
                 CanBeFocused = false
             };
-            slotsBarLabel = new GUITextBlock(new RectTransform(Vector2.One, slotsBar.RectTransform, Anchor.Center), string.Empty, new Color(242, 252, 250, 255), GUIStyle.SmallFont, Alignment.Center)
+            slotsBarLabel = new GUITextBlock(new RectTransform(Vector2.One, slotsBar.RectTransform, Anchor.Center), string.Empty, XeUiPalette.TextPanelLight, GUIStyle.SmallFont, Alignment.Center)
             {
                 Shadow = true,
                 AutoScaleHorizontal = true,
@@ -901,10 +910,10 @@ namespace XenoEnergistics.UI
             energyBar = new GUIProgressBar(new RectTransform(new Vector2(0.37f, 0.78f), slotRow.RectTransform, Anchor.Center), 0f, GUIStyle.ColorInventoryFull);
             new GUIFrame(new RectTransform(new Vector2(0.98f, 0.84f), energyBar.RectTransform, Anchor.Center), style: null)
             {
-                Color = new Color(8, 14, 16, 118),
+                Color = XeUiPalette.BackdropDim,
                 CanBeFocused = false
             };
-            energyBarLabel = new GUITextBlock(new RectTransform(Vector2.One, energyBar.RectTransform, Anchor.Center), string.Empty, new Color(242, 252, 250, 255), GUIStyle.SmallFont, Alignment.Center)
+            energyBarLabel = new GUITextBlock(new RectTransform(Vector2.One, energyBar.RectTransform, Anchor.Center), string.Empty, XeUiPalette.TextPanelLight, GUIStyle.SmallFont, Alignment.Center)
             {
                 Shadow = true,
                 AutoScaleHorizontal = true,
@@ -974,7 +983,7 @@ namespace XenoEnergistics.UI
                 Stretch = false,
                 AbsoluteSpacing = 5
             };
-            XeUiChromeHelper.PopulateToolbarExtras(tabExtras, "terminal.header.actions", 0.88f);
+            XeUiChromeHelper.PopulateToolbarExtras(tabExtras, "terminal.header.actions", 0.88f, terminalId);
 
             bool isAccessPanel = (Entity.FindEntityByID(terminalId) as Item)?.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>()?.IsAccessPanel == true;
             if (isAccessPanel)

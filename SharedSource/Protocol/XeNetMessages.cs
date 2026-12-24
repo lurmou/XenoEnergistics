@@ -55,7 +55,13 @@ namespace XenoEnergistics.Protocol
         TerminalPresetSync = 48,
         BusRebalance = 49,
         StoreDeliverToXeIntent = 50,
-        StoreDeliverToXeResult = 51
+        StoreDeliverToXeResult = 51,
+        FloorCollectorScanRequest = 52,
+        FloorCollectorScanResult = 53,
+        FloorCollectorCollectRequest = 54,
+        DockTransferStatusRequest = 55,
+        DockTransferStatusResult = 56,
+        DockTransferExecuteRequest = 57
     }
 
     public enum XeTerminalActionType
@@ -1300,5 +1306,115 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public int OverflowCount;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetFloorCollectorEntry : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public Identifier ItemIdentifier;
+
+        [NetworkSerialize]
+        public string DisplayName;
+
+        [NetworkSerialize]
+        public string RoomName;
+
+        [NetworkSerialize]
+        public byte Category;
+
+        [NetworkSerialize]
+        public int Count;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetFloorCollectorScanRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public byte CategoryMask;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetFloorCollectorScanResult : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public byte CategoryMask;
+
+        [NetworkSerialize]
+        public int TotalLooseCount;
+
+        [NetworkSerialize]
+        public float EstimatedCostKj;
+
+        [NetworkSerialize]
+        public XeNetFloorCollectorEntry[] Entries;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetFloorCollectorCollectRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public byte CategoryMask;
+    }
+
+    public enum XeDockSyncMode : byte
+    {
+        UnloadBufferIn = 1,
+        RefillPickupOut = 2,
+        SyncBoth = 3
+    }
+
+    [NetworkSerialize]
+    public struct XeNetDockTransferStatusRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetDockTransferStatus : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public ushort GridId;
+
+        [NetworkSerialize]
+        public int PartnerCount;
+
+        [NetworkSerialize]
+        public string PartnerName;
+
+        [NetworkSerialize]
+        public int BufferInCabinetCount;
+
+        [NetworkSerialize]
+        public int BufferInItemCount;
+
+        [NetworkSerialize]
+        public int PickupOutCabinetCount;
+
+        [NetworkSerialize]
+        public bool CanSync;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetDockTransferExecuteRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort TerminalId;
+
+        [NetworkSerialize]
+        public byte Mode;
     }
 }

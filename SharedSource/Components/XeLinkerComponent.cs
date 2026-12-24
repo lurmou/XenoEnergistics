@@ -79,6 +79,49 @@ namespace Barotrauma.Items.Components
         private static readonly Identifier OxygenGeneratorCompKey = "OxygenGenerator".ToIdentifier();
         private static readonly Identifier RelocatorIdKey = "xe_relocator".ToIdentifier();
         private static readonly Identifier PackedFixtureIdKey = "xe_packed_fixture".ToIdentifier();
+        private static readonly Identifier GeneticResearchStationTag = "geneticresearchstation".ToIdentifier();
+        private static readonly Identifier OpResearchTerminalId = "op_researchterminal".ToIdentifier();
+        private static readonly Identifier ResearchStationId = "researchstation".ToIdentifier();
+
+        public static bool IsHiddenOrNonInteractable(Item? item)
+        {
+            return item == null || item.Removed || item.NonInteractable || item.HiddenInGame;
+        }
+
+        public static void CollectPrefabAndVariantIds(ItemPrefab? prefab, System.Collections.Generic.ISet<Identifier> target)
+        {
+            var cur = prefab;
+            for (int depth = 0; cur != null && depth < 8; depth++)
+            {
+                if (!cur.Identifier.IsEmpty)
+                {
+                    target.Add(cur.Identifier);
+                }
+                if (cur.VariantOf.IsEmpty || !ItemPrefab.Prefabs.TryGet(cur.VariantOf, out var parent) || ReferenceEquals(parent, cur))
+                {
+                    break;
+                }
+                cur = parent;
+            }
+        }
+
+        public static bool MatchesPrefabOrVariant(ItemPrefab? prefab, Identifier targetId)
+        {
+            var cur = prefab;
+            for (int depth = 0; cur != null && depth < 8; depth++)
+            {
+                if (cur.Identifier == targetId || cur.VariantOf == targetId)
+                {
+                    return true;
+                }
+                if (cur.VariantOf.IsEmpty || !ItemPrefab.Prefabs.TryGet(cur.VariantOf, out var parent) || ReferenceEquals(parent, cur))
+                {
+                    break;
+                }
+                cur = parent;
+            }
+            return false;
+        }
 
 #if CLIENT
         public XenoEnergistics.Display.XeDisplayConfig? CopiedPanelConfig { get; set; }
@@ -138,15 +181,24 @@ namespace Barotrauma.Items.Components
 
         public static bool IsVanillaFabricator(Item? item)
         {
-            if (item == null || item.Removed) { return false; }
-            var fab = item.GetComponent<Fabricator>();
+            if (IsHiddenOrNonInteractable(item)) { return false; }
+            var fab = item!.GetComponent<Fabricator>();
             return fab != null && fab.InputContainer?.Inventory is { Capacity: > 0 };
         }
 
         public static bool IsVanillaDeconstructor(Item? item)
         {
-            if (item == null || item.Removed) { return false; }
-            return item.GetComponent<Deconstructor>() != null;
+            if (IsHiddenOrNonInteractable(item)) { return false; }
+            if (item!.GetComponent<Deconstructor>() == null) { return false; }
+            // Vanilla op_researchterminal & DLC descendantresearchstation reuse the Deconstructor
+            // component for genetic combining and must never be dispatched as regular deconstructors.
+            if (item.HasTag(GeneticResearchStationTag) ||
+                MatchesPrefabOrVariant(item.Prefab, OpResearchTerminalId) ||
+                MatchesPrefabOrVariant(item.Prefab, ResearchStationId))
+            {
+                return false;
+            }
+            return true;
         }
 
         public static bool IsAutomationMachine(Item? item)
@@ -156,8 +208,8 @@ namespace Barotrauma.Items.Components
 
         public static bool IsLinkableContainer(Item? item)
         {
-            if (item == null || item.Removed) { return false; }
-            if (item.ParentInventory != null) { return false; }
+            if (IsHiddenOrNonInteractable(item)) { return false; }
+            if (item!.ParentInventory != null) { return false; }
             if (IsController(item) || IsDrive(item) || IsAutoAssembler(item) || IsWirelessTerminal(item) || IsDisplayPanel(item))
             {
                 return false;
@@ -220,7 +272,7 @@ namespace Barotrauma.Items.Components
             for (int i = 0; i < Item.ItemList.Count; i++)
             {
                 var candidate = Item.ItemList[i];
-                if (candidate == null || candidate.Removed || candidate.ParentInventory != null) { continue; }
+                if (IsHiddenOrNonInteractable(candidate) || candidate.ParentInventory != null) { continue; }
                 float distSq = Vector2.DistanceSquared(candidate.WorldPosition, worldPos);
                 if (distSq > broadSq) { continue; }
                 if (!predicate(candidate)) { continue; }

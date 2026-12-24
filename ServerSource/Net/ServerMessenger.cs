@@ -80,6 +80,10 @@ namespace XenoEnergistics.Net
             network.RegisterHandler<XeNetHeader, XeNetHudTelemetrySubscribe>(XeNetHeader.HudTelemetrySubscribe, OnHudTelemetrySubscribe);
             network.RegisterHandler<XeNetHeader, XeNetTerminalPresetUpdate>(XeNetHeader.TerminalPresetUpdate, OnTerminalPresetUpdate);
             network.RegisterHandler<XeNetHeader, XeNetStoreDeliverToXeIntent>(XeNetHeader.StoreDeliverToXeIntent, OnStoreDeliverToXeIntent);
+            network.RegisterHandler<XeNetHeader, XeNetFloorCollectorScanRequest>(XeNetHeader.FloorCollectorScanRequest, OnFloorCollectorScanRequest);
+            network.RegisterHandler<XeNetHeader, XeNetFloorCollectorCollectRequest>(XeNetHeader.FloorCollectorCollectRequest, OnFloorCollectorCollectRequest);
+            network.RegisterHandler<XeNetHeader, XeNetDockTransferStatusRequest>(XeNetHeader.DockTransferStatusRequest, OnDockTransferStatusRequest);
+            network.RegisterHandler<XeNetHeader, XeNetDockTransferExecuteRequest>(XeNetHeader.DockTransferExecuteRequest, OnDockTransferExecuteRequest);
 
             clientJoinedHook = OnClientJoinedRound;
             clientDisconnectedHook = OnClientDisconnected;
@@ -1332,6 +1336,74 @@ namespace XenoEnergistics.Net
                 DepositedCount = depositedCount,
                 OverflowCount = overflowCount
             });
+        }
+
+        private static void OnFloorCollectorScanRequest(XeNetFloorCollectorScanRequest data, Client client)
+        {
+            if (client == null || gameNetwork == null) { return; }
+            if (!AllowClientRequest(client, 16, 0.40)) { return; }
+            if (!TryValidateActor(client, data.TerminalId, out var actor, out var fail))
+            {
+                SendFeedback(client, data.TerminalId, fail);
+                return;
+            }
+            var result = XenoEnergistics.Storage.XeFloorCollectorService.ScanLooseItems(
+                data.TerminalId,
+                actor,
+                (XenoEnergistics.Storage.XeFloorCollectorCategory)data.CategoryMask);
+            gameNetwork.SendToClient(client, XeNetHeader.FloorCollectorScanResult, result);
+        }
+
+        private static void OnFloorCollectorCollectRequest(XeNetFloorCollectorCollectRequest data, Client client)
+        {
+            if (client == null || gameNetwork == null) { return; }
+            if (!AllowClientRequest(client, 16, 3.00)) { return; }
+            if (!TryValidateActor(client, data.TerminalId, out var actor, out var fail))
+            {
+                SendFeedback(client, data.TerminalId, fail);
+                return;
+            }
+            var cmdRes = XenoEnergistics.Storage.XeFloorCollectorService.ExecuteCollect(
+                actor,
+                data.TerminalId,
+                (XenoEnergistics.Storage.XeFloorCollectorCategory)data.CategoryMask);
+            SendFeedback(client, data.TerminalId, cmdRes);
+            var scanRes = XenoEnergistics.Storage.XeFloorCollectorService.ScanLooseItems(
+                data.TerminalId,
+                actor,
+                (XenoEnergistics.Storage.XeFloorCollectorCategory)data.CategoryMask);
+            gameNetwork.SendToClient(client, XeNetHeader.FloorCollectorScanResult, scanRes);
+        }
+
+        private static void OnDockTransferStatusRequest(XeNetDockTransferStatusRequest data, Client client)
+        {
+            if (client == null || gameNetwork == null) { return; }
+            if (!AllowClientRequest(client, 16, 0.40)) { return; }
+            if (!TryValidateActor(client, data.TerminalId, out var actor, out var fail))
+            {
+                SendFeedback(client, data.TerminalId, fail);
+                return;
+            }
+            var status = XenoEnergistics.Network.XeDockTransferService.InspectDockStatus(data.TerminalId, actor);
+            gameNetwork.SendToClient(client, XeNetHeader.DockTransferStatusResult, status);
+        }
+
+        private static void OnDockTransferExecuteRequest(XeNetDockTransferExecuteRequest data, Client client)
+        {
+            if (client == null || gameNetwork == null) { return; }
+            if (!AllowClientRequest(client, 16, 1.50)) { return; }
+            if (!TryValidateActor(client, data.TerminalId, out var actor, out var fail))
+            {
+                SendFeedback(client, data.TerminalId, fail);
+                return;
+            }
+            var cmdRes = XenoEnergistics.Network.XeDockTransferService.ExecuteDockSync(
+                actor,
+                data.TerminalId,
+                (XeDockSyncMode)data.Mode);
+            SendFeedback(client, data.TerminalId, cmdRes);
+            var status = XenoEnergistics.Network.XeDockTransferService.InspectDockStatus(data.TerminalId, actor);
+            gameNetwork.SendToClient(client, XeNetHeader.DockTransferStatusResult, status);
         }
 
         private static Client? FindClient(ulong clientKey)

@@ -77,6 +77,26 @@ namespace XenoEnergistics.Tests.Core
             Assert.True(res.NodeStates[5].IsOnline);
         }
 
+        [Theory]
+        [InlineData(SubmarineType.Player, CharacterTeamType.Team1, CharacterTeamType.Team1, true)]
+        [InlineData(SubmarineType.Outpost, CharacterTeamType.Team1, CharacterTeamType.Team1, true)]
+        [InlineData(SubmarineType.OutpostModule, CharacterTeamType.Team1, CharacterTeamType.Team1, true)]
+        [InlineData(SubmarineType.Outpost, CharacterTeamType.Team2, CharacterTeamType.Team2, true)]
+        [InlineData(SubmarineType.Outpost, CharacterTeamType.FriendlyNPC, CharacterTeamType.Team1, false)]
+        [InlineData(SubmarineType.OutpostModule, CharacterTeamType.FriendlyNPC, CharacterTeamType.Team1, false)]
+        [InlineData(SubmarineType.Outpost, CharacterTeamType.Team2, CharacterTeamType.Team1, false)]
+        [InlineData(SubmarineType.Wreck, CharacterTeamType.None, CharacterTeamType.Team1, false)]
+        [InlineData(SubmarineType.BeaconStation, CharacterTeamType.FriendlyNPC, CharacterTeamType.Team1, false)]
+        [InlineData(SubmarineType.Ruin, CharacterTeamType.None, CharacterTeamType.Team1, false)]
+        public void IsPlayerManagedTypeAndTeam_AllowsOwnedOutpostsAndBlocksNpcAndWrecks(
+            SubmarineType type,
+            CharacterTeamType subTeam,
+            CharacterTeamType playerTeam,
+            bool expected)
+        {
+            Assert.Equal(expected, SubmarineBoundaryGuard.IsPlayerManagedTypeAndTeam(type, subTeam, playerTeam));
+        }
+
         [Fact]
         public void GridBuilder_AggregatesPermissionTagsOnlyFromActiveControllers()
         {
@@ -110,6 +130,29 @@ namespace XenoEnergistics.Tests.Core
             Assert.False(SubmarineBoundaryGuard.CanTraverseWire(CharacterTeamType.Team1, playerSub, shuttleSub, areSubsConnected: false));
             Assert.False(SubmarineBoundaryGuard.CanTraverseWire(CharacterTeamType.Team1, playerSub, outpostSub, areSubsConnected: true));
             Assert.False(SubmarineBoundaryGuard.CanTraverseWire(CharacterTeamType.Team1, playerSub, enemySub, areSubsConnected: true));
+        }
+
+        [Fact]
+        public void SessionLifecycle_DeduplicatesAndRunsRegisteredRoundResets()
+        {
+            int count = 0;
+            XeSessionLifecycle.ClearRegistrations();
+            XeSessionLifecycle.RegisterRoundReset("test_reset", () => count++);
+            XeSessionLifecycle.RegisterRoundReset("test_reset", () => count++);
+            XeSessionLifecycle.RunRoundResets();
+            Assert.Equal(1, count);
+            XeSessionLifecycle.ClearRegistrations();
+        }
+
+        [Fact]
+        public void DockTransferService_HandlesNullAndZeroTerminalSafely()
+        {
+            Assert.False(XeDockTransferService.HasDockedPartnerSub(0));
+            Assert.Equal(0, XeDockTransferService.FindDockedPartnerSubs(null, null, out string firstName));
+            Assert.Equal(string.Empty, firstName);
+            var status = XeDockTransferService.InspectDockStatus(0, null);
+            Assert.False(status.CanSync);
+            Assert.Equal(0, status.PartnerCount);
         }
     }
 }

@@ -886,4 +886,42 @@ Cliquer pour configurer Conserver / Quota de stock</xe.ui.cabxe.tip>
   <xe.craft.meta.fixedquality>Qualité normale fixe</xe.craft.meta.fixedquality>
   <xe.craft.meta.skills>Compétences (réf.) : %1</xe.craft.meta.skills>
   <xe.craft.qualitynote.tip>La fabrication automatique ne donne aucune XP et produit toujours une qualité normale. Utilisez un fabricateur standard manuellement pour l'XP et les qualités supérieures.</xe.craft.qualitynote.tip>
+
+  <!-- Floor Item Collector -->
+  <entityname.xe_module_floor_collector>XE Floor Collector Module</entityname.xe_module_floor_collector>
+  <entitydescription.xe_module_floor_collector>Install in a Host expansion bay to scan and collect loose floor items inside your submarine or owned outpost on demand (uses minor energy pool charge; skips weapons, tools, diving suits, and mission items by default).</entitydescription.xe_module_floor_collector>
+  <xe.floor.btn.tip>Floor Collector</xe.floor.btn.tip>
+  <xe.floor.title>Floor Item Collector</xe.floor.title>
+  <xe.floor.cat.materials>Materials</xe.floor.cat.materials>
+  <xe.floor.cat.misc>Misc / Scrap</xe.floor.cat.misc>
+  <xe.floor.cat.consumables>Consumables</xe.floor.cat.consumables>
+  <xe.floor.cat.equipment>Equipment</xe.floor.cat.equipment>
+  <xe.floor.cat.weapons>Weapons / Ammo</xe.floor.cat.weapons>
+  <xe.floor.cat.medical>Medical</xe.floor.cat.medical>
+  <xe.floor.scanning>Scanning...</xe.floor.scanning>
+  <xe.floor.summary>%1 loose items | est. %2 kJ (max %3/batch)</xe.floor.summary>
+  <xe.floor.btn.scan>Scan</xe.floor.btn.scan>
+  <xe.floor.btn.collect>Collect All</xe.floor.btn.collect>
+  <xe.floor.msg.empty>No matching loose items found.</xe.floor.msg.empty>
+  <xe.floor.msg.cooldown>Cooling down (%1s)</xe.floor.msg.cooldown>
+  <xe.floor.msg.needmodule>Install an XE Floor Collector Module in the Host bay first.</xe.floor.msg.needmodule>
+  <xe.floor.msg.noenergy>Not enough XE Energy Pool charge for collection.</xe.floor.msg.noenergy>
+  <xe.floor.msg.collected>Collected %1 loose items.</xe.floor.msg.collected>
+  <xe.floor.msg.collectedpartial>Collected %1 items (some left due to insufficient space).</xe.floor.msg.collectedpartial>
+
+  <!-- Docked Outpost Sync -->
+  <xe.dock.btn.tip>Docked Sync</xe.dock.btn.tip>
+  <xe.dock.title>Docked Logistics Sync</xe.dock.title>
+  <xe.dock.partner>Docked: %1 (%2 connected)</xe.dock.partner>
+  <xe.dock.notdocked>Not docked to a player-owned base or sub</xe.dock.notdocked>
+  <xe.dock.bufferin.summary>Unload (BufferIn): %1 cabinets, %2 stacks</xe.dock.bufferin.summary>
+  <xe.dock.pickupout.summary>Restock (PickupOut): %1 cabinets (by quota)</xe.dock.pickupout.summary>
+  <xe.dock.hint>Available while docked to your submarine or player-owned outpost; pair with a Wireless Bridge card for cross-ship links.</xe.dock.hint>
+  <xe.dock.btn.unload>Unload</xe.dock.btn.unload>
+  <xe.dock.btn.refill>Restock</xe.dock.btn.refill>
+  <xe.dock.btn.sync>Sync Both</xe.dock.btn.sync>
+  <xe.dock.msg.synced>Synced %1 item stacks.</xe.dock.msg.synced>
+  <xe.dock.msg.nothing>Nothing to unload or restock right now.</xe.dock.msg.nothing>
+  <xe.dock.msg.notdocked>Not docked to a player-owned base or submarine.</xe.dock.msg.notdocked>
+  <xe.dock.msg.cooldown>Cooling down (%1s)</xe.dock.msg.cooldown>
 </infotexts>

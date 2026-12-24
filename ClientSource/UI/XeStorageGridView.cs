@@ -979,7 +979,7 @@ namespace XenoEnergistics.UI
             var entry = item.Entry;
             Color bg = isHovered
                 ? new Color(36, 52, 46, 250)
-                : (item.IsInProgress ? new Color(42, 34, 18, 240) : (item.IsPinned ? new Color(24, 38, 34, 240) : new Color(18, 26, 23, 235)));
+                : (item.IsInProgress ? XeUiPalette.WarnBgDark : (item.IsPinned ? new Color(24, 38, 34, 240) : new Color(18, 26, 23, 235)));
             GUI.DrawRectangle(spriteBatch, cellRect, bg, isFilled: true);
 
             Color border = isHovered

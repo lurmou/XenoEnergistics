@@ -155,7 +155,7 @@ namespace XenoEnergistics.Core
         /// </summary>
         public static void NotifyItemTreeDepositedToVirtualCell(Submarine? hostSubmarine, Item rootItem, IReadOnlyList<Item> subItems)
         {
-            if (Authority.IsClientOnly || MineralMissionType == null || hostSubmarine?.Info?.Type != SubmarineType.Player) { return; }
+            if (Authority.IsClientOnly || MineralMissionType == null || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(hostSubmarine)) { return; }
             var missions = GameMain.GameSession?.Missions;
             if (missions == null) { return; }
 
@@ -514,9 +514,9 @@ namespace XenoEnergistics.Core
 
         private static bool IsPlayerSubOrCrew(Submarine? targetSub, Item spawnedItem, Character? actor)
         {
-            if (targetSub?.Info?.Type == SubmarineType.Player ||
-                spawnedItem.Submarine?.Info?.Type == SubmarineType.Player ||
-                actor?.Submarine?.Info?.Type == SubmarineType.Player)
+            if (XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(targetSub) ||
+                XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(spawnedItem.Submarine) ||
+                XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(actor?.Submarine))
             {
                 return true;
             }

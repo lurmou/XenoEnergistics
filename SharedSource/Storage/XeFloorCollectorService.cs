@@ -1,0 +1,364 @@
+using System;
+using System.Collections.Generic;
+using Barotrauma;
+using Barotrauma.Items.Components;
+using XenoEnergistics.Compat;
+using XenoEnergistics.Core;
+using XenoEnergistics.Network;
+using XenoEnergistics.Power;
+using XenoEnergistics.Protocol;
+
+namespace XenoEnergistics.Storage
+{
+    [Flags]
+    public enum XeFloorCollectorCategory : byte
+    {
+        None = 0,
+        Materials = 1 << 0,
+        Misc = 1 << 1,
+        Consumables = 1 << 2,
+        Equipment = 1 << 3,
+        Weapons = 1 << 4,
+        Medical = 1 << 5,
+        DefaultMask = Materials | Misc | Consumables,
+        All = Materials | Misc | Consumables | Equipment | Weapons | Medical
+    }
+
+    /// <summary>
+    /// On-demand loose floor item scanner &amp; collector for player-managed submarines and outposts.
+    /// Zero per-frame cost: scans Submarine.GetItems(true) only when the user clicks Scan or Collect.
+    /// </summary>
+    public static class XeFloorCollectorService
+    {
+        public const int MaxScanEntries = 100;
+        public const int MaxCollectPerBatch = 64;
+        public const float BaseEnergyCostKj = 1.0f;
+        public const float EnergyCostPerItemKj = 0.2f;
+
+        private static readonly Identifier DontTakeTag = new("donttakeitems");
+        private static readonly Identifier MaterialTag = new("material");
+        private static readonly Identifier OreTag = new("ore");
+        private static readonly Identifier ScrapTag = new("scrap");
+        private static readonly Identifier AmmoTag = new("ammobox");
+        private static readonly Identifier WeaponTag = new("weapon");
+        private static readonly Identifier MedicalTag = new("medical");
+        private static readonly Identifier DivingSuitTag = new("divingsuit");
+        private static readonly Identifier ToolTag = new("tool");
+        private static readonly Identifier WeldingToolTag = new("weldingequipment");
+        private static readonly Identifier FuelTag = new("fuel");
+        private static readonly Identifier OxygenTag = new("oxygensource");
+        private static readonly Identifier BatteryTag = new("mobilebattery");
+        private static readonly Identifier MagTag = new("magazine");
+
+        public static XeFloorCollectorCategory ClassifyPrefab(ItemPrefab? prefab)
+        {
+            if (prefab == null || prefab.Identifier.IsEmpty) { return XeFloorCollectorCategory.Misc; }
+
+            var cat = prefab.Category;
+            if (cat.HasFlag(MapEntityCategory.Medical) || prefab.Tags.Contains(MedicalTag))
+            {
+                return XeFloorCollectorCategory.Medical;
+            }
+            if (cat.HasFlag(MapEntityCategory.Weapon) || prefab.Tags.Contains(WeaponTag) || prefab.Tags.Contains(AmmoTag))
+            {
+                return XeFloorCollectorCategory.Weapons;
+            }
+            if (prefab.Tags.Contains(DivingSuitTag) ||
+                prefab.Tags.Contains(ToolTag) ||
+                prefab.Tags.Contains(WeldingToolTag) ||
+                cat.HasFlag(MapEntityCategory.Equipment))
+            {
+                if (prefab.Tags.Contains(FuelTag) || prefab.Tags.Contains(OxygenTag) ||
+                    prefab.Tags.Contains(BatteryTag) || prefab.Tags.Contains(MagTag))
+                {
+                    return XeFloorCollectorCategory.Consumables;
+                }
+                return XeFloorCollectorCategory.Equipment;
+            }
+            if (prefab.Tags.Contains(FuelTag) || prefab.Tags.Contains(OxygenTag) ||
+                prefab.Tags.Contains(BatteryTag) || prefab.Tags.Contains(MagTag))
+            {
+                return XeFloorCollectorCategory.Consumables;
+            }
+            if (cat.HasFlag(MapEntityCategory.Material) || prefab.Tags.Contains(MaterialTag) || prefab.Tags.Contains(OreTag) || prefab.Tags.Contains(ScrapTag))
+            {
+                return XeFloorCollectorCategory.Materials;
+            }
+            return XeFloorCollectorCategory.Misc;
+        }
+
+        public static bool IsEligibleLooseFloorItem(Item? item)
+        {
+            if (item == null || item.Removed || item.IsInRemoveQueue || item.ParentInventory != null)
+            {
+                return false;
+            }
+            if (item.Prefab == null || !item.IsPlayerTeamInteractable || item.NonInteractable)
+            {
+                return false;
+            }
+            if (item.HasTag(DontTakeTag) || item.OrderedToBeIgnored)
+            {
+                return false;
+            }
+            if (XeMissionBridge.IsProtectedMissionItem(item) || XeExternalStorageRegistry.IsExternalStorageItem(item))
+            {
+                return false;
+            }
+
+            var holdable = item.GetComponent<Holdable>();
+            if (holdable == null || holdable.Attached)
+            {
+                return false;
+            }
+
+            // Never scoop wired components or fixed ship equipment
+            if (item.GetComponent<ConnectionPanel>() != null ||
+                item.GetComponent<Reactor>() != null ||
+                item.GetComponent<Fabricator>() != null ||
+                item.GetComponent<Deconstructor>() != null ||
+                item.GetComponent<Pump>() != null ||
+                item.GetComponent<Door>() != null ||
+                item.GetComponent<Turret>() != null ||
+                item.GetComponent<XeControllerComponent>() != null ||
+                item.GetComponent<XeTerminalComponent>() != null ||
+                item.GetComponent<XeDriveComponent>() != null ||
+                item.GetComponent<XeAutoAssemblerComponent>() != null ||
+                item.GetComponent<XeDisplayPanelComponent>() != null)
+            {
+                return false;
+            }
+
+            if (item.GetComponent<Wire>() is { } wire)
+            {
+                foreach (var conn in wire.Connections)
+                {
+                    if (conn != null) { return false; }
+                }
+            }
+
+            // Skip furniture-like containers mounted in the world (diving suit lockers, cabinets, shelves)
+            if (item.GetComponent<ItemContainer>() is { } ic &&
+                item.GetComponent<Holdable>() is { Attachable: true })
+            {
+                _ = ic;
+                return false;
+            }
+
+            return true;
+        }
+
+        public static bool HasCollectorModuleOnGrid(ushort gridId)
+        {
+            if (XeDebugMode.Enabled) { return true; }
+            var net = XeServices.Network;
+            if (net == null || gridId == 0) { return false; }
+            var grid = net.GetGridById(gridId);
+            if (grid == null || !grid.IsOnline) { return false; }
+            for (int i = 0; i < grid.OnlineControllerIds.Count; i++)
+            {
+                if (Entity.FindEntityByID(grid.OnlineControllerIds[i]) is Item ctrlItem &&
+                    !ctrlItem.Removed &&
+                    ctrlItem.GetComponent<XeControllerComponent>() is { HasFloorCollectorModule: true })
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public static bool HasCollectorCardOnConnectedSubs(ushort terminalId)
+        {
+            if (XeDebugMode.Enabled) { return true; }
+            if (Entity.FindEntityByID(terminalId) is not Item termItem || termItem.Removed || termItem.Submarine == null)
+            {
+                return false;
+            }
+            var allowedSubs = new HashSet<Submarine>(termItem.Submarine.GetConnectedSubs());
+            var controllers = XeNodeRegistry.GetControllers();
+            for (int i = 0; i < controllers.Count; i++)
+            {
+                var ctrlItem = controllers[i];
+                if (ctrlItem == null || ctrlItem.Removed || ctrlItem.Submarine == null) { continue; }
+                if (!allowedSubs.Contains(ctrlItem.Submarine)) { continue; }
+                if (ctrlItem.GetComponent<XeControllerComponent>() is { HasFloorCollectorModule: true })
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public static XeNetFloorCollectorScanResult ScanLooseItems(
+            ushort terminalId,
+            Character? actor,
+            XeFloorCollectorCategory categoryMask)
+        {
+            var empty = new XeNetFloorCollectorScanResult
+            {
+                TerminalId = terminalId,
+                CategoryMask = (byte)categoryMask,
+                TotalLooseCount = 0,
+                EstimatedCostKj = 0f,
+                Entries = Array.Empty<XeNetFloorCollectorEntry>()
+            };
+
+            if (Entity.FindEntityByID(terminalId) is not Item termItem || termItem.Removed || termItem.Submarine == null)
+            {
+                return empty;
+            }
+            if (!XeDebugMode.Enabled && !SubmarineBoundaryGuard.IsPlayerManagedSubmarine(termItem.Submarine, actor?.TeamID ?? CharacterTeamType.None))
+            {
+                return empty;
+            }
+
+            var grouped = new Dictionary<(Identifier Id, string Room), (string Name, XeFloorCollectorCategory Cat, int Count)>();
+            int totalMatched = 0;
+            var allItems = termItem.Submarine.GetItems(alsoFromConnectedSubs: true);
+            CharacterTeamType team = actor?.TeamID ?? CharacterTeamType.None;
+            for (int i = 0; i < allItems.Count; i++)
+            {
+                var it = allItems[i];
+                if (!IsEligibleLooseFloorItem(it)) { continue; }
+                if (!XeDebugMode.Enabled && !SubmarineBoundaryGuard.IsPlayerManagedSubmarine(it.Submarine, team)) { continue; }
+
+                var cat = ClassifyPrefab(it.Prefab);
+                if (!categoryMask.HasFlag(cat)) { continue; }
+
+                totalMatched++;
+                string room = it.CurrentHull?.DisplayName?.Value ?? string.Empty;
+                var key = (it.Prefab.Identifier, room);
+                if (grouped.TryGetValue(key, out var existing))
+                {
+                    grouped[key] = (existing.Name, existing.Cat, existing.Count + 1);
+                }
+                else
+                {
+                    string name = !string.IsNullOrWhiteSpace(it.Prefab.Name?.Value) ? it.Prefab.Name.Value : it.Prefab.Identifier.Value;
+                    grouped[key] = (name, cat, 1);
+                }
+            }
+
+            var list = new List<XeNetFloorCollectorEntry>(Math.Min(grouped.Count, MaxScanEntries));
+            foreach (var kv in grouped)
+            {
+                list.Add(new XeNetFloorCollectorEntry
+                {
+                    ItemIdentifier = kv.Key.Id,
+                    DisplayName = kv.Value.Name,
+                    RoomName = kv.Key.Room,
+                    Category = (byte)kv.Value.Cat,
+                    Count = kv.Value.Count
+                });
+            }
+            list.Sort(static (a, b) =>
+            {
+                int cmp = b.Count.CompareTo(a.Count);
+                return cmp != 0 ? cmp : string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase);
+            });
+            if (list.Count > MaxScanEntries)
+            {
+                list.RemoveRange(MaxScanEntries, list.Count - MaxScanEntries);
+            }
+
+            int batchCount = Math.Min(totalMatched, MaxCollectPerBatch);
+            float estCost = batchCount > 0 ? BaseEnergyCostKj + EnergyCostPerItemKj * batchCount : 0f;
+
+            return new XeNetFloorCollectorScanResult
+            {
+                TerminalId = terminalId,
+                CategoryMask = (byte)categoryMask,
+                TotalLooseCount = totalMatched,
+                EstimatedCostKj = estCost,
+                Entries = list.ToArray()
+            };
+        }
+
+        public static XeCommandResult ExecuteCollect(
+            Character? actor,
+            ushort terminalId,
+            XeFloorCollectorCategory categoryMask)
+        {
+            if (XeServices.Network == null || XeServices.Storage is not XeStorageService storage)
+            {
+                return XeCommandResult.Fail(XeResultCode.NetworkOffline, "xe.result.networkoffline");
+            }
+            if (!XePermissionGuard.IsCharacterInteractionEligible(actor))
+            {
+                return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
+            }
+            if (Entity.FindEntityByID(terminalId) is not Item termItem || termItem.Removed || termItem.Submarine == null)
+            {
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+            }
+
+            var grid = XeServices.Network.ResolveGridForTerminal(terminalId, actor);
+            if (grid == null || !grid.IsOnline)
+            {
+                return XeCommandResult.Fail(XeResultCode.NetworkOffline, "xe.result.networkoffline");
+            }
+            if (!XeServices.Network.HasStoragePermission(actor, grid.GridId))
+            {
+                return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
+            }
+            if (!HasCollectorModuleOnGrid(grid.GridId))
+            {
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.floor.msg.needmodule");
+            }
+            if (!XeDebugMode.Enabled && !SubmarineBoundaryGuard.IsPlayerManagedSubmarine(termItem.Submarine, actor!.TeamID))
+            {
+                return XeCommandResult.Fail(XeResultCode.OutOfRange, "xe.linkfail.outpostprotected");
+            }
+
+            var targets = new List<Item>(MaxCollectPerBatch);
+            var allItems = termItem.Submarine.GetItems(alsoFromConnectedSubs: true);
+            for (int i = 0; i < allItems.Count && targets.Count < MaxCollectPerBatch; i++)
+            {
+                var it = allItems[i];
+                if (!IsEligibleLooseFloorItem(it)) { continue; }
+                if (!XeDebugMode.Enabled && !SubmarineBoundaryGuard.IsPlayerManagedSubmarine(it.Submarine, actor!.TeamID)) { continue; }
+                if (!categoryMask.HasFlag(ClassifyPrefab(it.Prefab))) { continue; }
+                targets.Add(it);
+            }
+
+            if (targets.Count == 0)
+            {
+                return XeCommandResult.Ok(0, "xe.floor.msg.empty");
+            }
+
+            int subId = termItem.Submarine.ID;
+            float costKj = BaseEnergyCostKj + EnergyCostPerItemKj * targets.Count;
+            if (!XeDebugMode.Enabled)
+            {
+                var energySnap = XeEnergyPoolService.GetSnapshot(subId);
+                if (energySnap.CapacityWMin > 0.01f && !XeEnergyPoolService.TryConsumeKilojoules(subId, costKj))
+                {
+                    return XeCommandResult.Fail(XeResultCode.NetworkOffline, "xe.floor.msg.noenergy");
+                }
+            }
+
+            int moved = 0;
+            bool sawFull = false;
+            for (int i = 0; i < targets.Count; i++)
+            {
+                var item = targets[i];
+                if (item.Removed || item.IsInRemoveQueue || item.ParentInventory != null) { continue; }
+                if (storage.TryInsertLooseItemFromFloor(grid.GridId, item, actor, out var failCode))
+                {
+                    moved++;
+                }
+                else if (failCode == XeResultCode.ContainerFull)
+                {
+                    sawFull = true;
+                }
+            }
+
+            if (moved > 0)
+            {
+                return XeCommandResult.Ok(moved, sawFull ? "xe.floor.msg.collectedpartial" : "xe.floor.msg.collected");
+            }
+            return XeCommandResult.Fail(sawFull ? XeResultCode.ContainerFull : XeResultCode.NoMatchingBus,
+                sawFull ? "xe.result.containerfull" : "xe.result.nomatchingbus");
+        }
+    }
+}

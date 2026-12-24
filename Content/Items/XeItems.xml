@@ -923,6 +923,29 @@
     <Holdable slots="Any,RightHand,LeftHand" aimpos="30,0" handle1="0,0" msg="ItemMsgPickUpSelect" />
   </Item>
 
+  <Item name="" identifier="xe_module_floor_collector" tags="smallitem,xe_expansion_module" category="Electrical" description="" maxstacksize="1" maxstacksizecharacterinventory="1" scale="0.5" impactsoundtag="impact_metal_light" isshootable="true" spritecolor="128,242,202,255" inventoryiconcolor="128,242,202,255">
+    <PreferredContainer primary="engcab" />
+    <Deconstruct time="10">
+      <Item identifier="copper" />
+      <Item identifier="fpgacircuit" />
+    </Deconstruct>
+    <Fabricate suitablefabricators="fabricator" requiredtime="10">
+      <RequiredSkill identifier="electrical" level="35" />
+      <RequiredItem identifier="fpgacircuit" />
+      <RequiredItem identifier="copper" amount="2" />
+      <RequiredItem identifier="steel" amount="2" />
+    </Fabricate>
+    <Price baseprice="280" minleveldifficulty="8">
+      <Price storeidentifier="merchantcity" multiplier="0.95" />
+      <Price storeidentifier="merchantresearch" multiplier="1.10" />
+      <Price storeidentifier="merchantengineering" multiplier="0.90" />
+    </Price>
+    <InventoryIcon texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="344,299,64,64" origin="0.5,0.5" />
+    <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="4,367,40,34" depth="0.55" origin="0.5,0.5" />
+    <Body width="34" height="20" density="15" />
+    <Holdable slots="Any,RightHand,LeftHand" aimpos="30,0" handle1="0,0" msg="ItemMsgPickUpSelect" />
+  </Item>
+
 
 
   <!-- XE Handheld Wireless Logistics Terminal -->

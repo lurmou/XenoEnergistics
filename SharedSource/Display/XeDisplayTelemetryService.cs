@@ -115,7 +115,7 @@ namespace XenoEnergistics.Display
                     for (int i = 0; i < Item.ItemList.Count; i++)
                     {
                         var item = Item.ItemList[i];
-                        if (item == null || item.Removed || item.ParentInventory != null || item.Submarine != sub)
+                        if (item == null || item.Removed || item.NonInteractable || item.HiddenInGame || item.ParentInventory != null || item.Submarine != sub)
                         {
                             continue;
                         }

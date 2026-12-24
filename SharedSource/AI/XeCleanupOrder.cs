@@ -253,7 +253,7 @@ namespace XenoEnergistics.AI
             {
                 var item = Item.ItemList[i];
                 if (item == null || item.Removed) { continue; }
-                if (item.Submarine == null || item.Submarine.Info?.Type != SubmarineType.Player || !allowedSubs.Contains(item.Submarine)) { continue; }
+                if (item.Submarine == null || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(item.Submarine) || !allowedSubs.Contains(item.Submarine)) { continue; }
 
                 var term = item.GetComponent<XeTerminalComponent>();
                 if (term == null || term.IsWireless) { continue; }
