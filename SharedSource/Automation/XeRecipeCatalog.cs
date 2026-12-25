@@ -21,6 +21,11 @@ namespace XenoEnergistics.Automation
             _built = false;
         }
 
+        public static void WarmUp()
+        {
+            EnsureBuilt();
+        }
+
         public static IReadOnlyList<(Identifier Id, float MinCondition, float MaxCondition, int MinCondPermille, int MaxCondPermille)> GetConditionalIngredientQueries()
         {
             EnsureBuilt();

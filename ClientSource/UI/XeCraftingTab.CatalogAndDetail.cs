@@ -786,11 +786,10 @@ namespace XenoEnergistics.UI
                         {
                             XeAutoRuleKind.MaintainStock => $"{rule.CurrentCount}/{rule.TargetCount}",
                             XeAutoRuleKind.AutoRefill => $"≤{currentState?.AutoRefillThresholdPct ?? 99}%:{rule.CurrentCount}",
-                            _ => TextManager.GetWithVariables("xe.craft.autorule.deconsummary", ("%1", rule.CurrentCount.ToString()), ("%2", rule.TargetCount.ToString()))
-                                .Fallback($"Stock {rule.CurrentCount} / Keep {rule.TargetCount}").Value
+                            _ => $"{rule.CurrentCount}/{rule.TargetCount}"
                         };
                         cached.LeftLabel.Text = $"{kindTag}  {itemName} ({countStr})";
-                        var (statusText, statusColor) = FormatAutoRuleStatus(rule.Status);
+                        var (statusText, statusColor) = FormatAutoRuleStatus(rule.Status, rule.Kind);
                         cached.RightLabel.Text = statusText;
                         cached.RightLabel.TextColor = statusColor;
                     }
@@ -840,8 +839,7 @@ namespace XenoEnergistics.UI
                     {
                         XeAutoRuleKind.MaintainStock => $"{rule.CurrentCount}/{rule.TargetCount}",
                         XeAutoRuleKind.AutoRefill => $"≤{currentState?.AutoRefillThresholdPct ?? 99}%:{rule.CurrentCount}",
-                        _ => TextManager.GetWithVariables("xe.craft.autorule.deconsummary", ("%1", rule.CurrentCount.ToString()), ("%2", rule.TargetCount.ToString()))
-                            .Fallback($"Stock {rule.CurrentCount} / Keep {rule.TargetCount}").Value
+                        _ => $"{rule.CurrentCount}/{rule.TargetCount}"
                     };
                     var leftLbl = new GUITextBlock(new RectTransform(new Vector2(0.64f, 1f), rowLayout.RectTransform), $"{kindTag}  {itemName} ({countStr})", GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
                     {
@@ -856,7 +854,7 @@ namespace XenoEnergistics.UI
                         CanBeFocused = false
                     };
 
-                    var (statusText, statusColor) = FormatAutoRuleStatus(rule.Status);
+                    var (statusText, statusColor) = FormatAutoRuleStatus(rule.Status, rule.Kind);
                     var rightLbl = new GUITextBlock(new RectTransform(new Vector2(0.20f, 1f), rowLayout.RectTransform), statusText, statusColor, GUIStyle.SmallFont, Alignment.CenterRight)
                     {
                         Padding = Vector4.Zero,
@@ -1441,7 +1439,7 @@ namespace XenoEnergistics.UI
                     headerPrefab = rPrefab;
                     string itemName = viewModel.GetLocalizedName(selectedRule.TargetIdentifier, rPrefab);
                     string kindTag = FormatAutoRuleKindTag(selectedRule.Kind);
-                    var (statusText, statusColor) = FormatAutoRuleStatus(selectedRule.Status);
+                    var (statusText, statusColor) = FormatAutoRuleStatus(selectedRule.Status, selectedRule.Kind);
                     string statusHex = XMLExtensions.ToStringHex(statusColor);
                     selectedTitleLabel.Text = $"{kindTag}  {itemName}";
                     metaText = $"{TextManager.Get("xe.craft.autorule.status").Fallback("Rule Status").Value}: {statusText}";
@@ -1481,25 +1479,26 @@ namespace XenoEnergistics.UI
                     else
                     {
                         int excess = Math.Max(0, selectedRule.CurrentCount - selectedRule.TargetCount - selectedRule.InFlightCount);
-                        string pendingColorHex = XMLExtensions.ToStringHex(excess > 0 ? GUIStyle.Orange : GUIStyle.Green);
+                        string pendingColorHex = XMLExtensions.ToStringHex(excess > 0 ? GUIStyle.Orange : GUIStyle.TextColorDim);
                         desiredRows.Add(new DetailRowSpec(
                             DetailRowKind.ItemCard,
                             selectedRule.TargetIdentifier,
                             itemName,
                             GUIStyle.TextColorBright,
-                            TextManager.GetWithVariables("xe.craft.autorule.deconsummary", ("%1", selectedRule.CurrentCount.ToString()), ("%2", selectedRule.TargetCount.ToString()))
-                                .Fallback($"Stock {selectedRule.CurrentCount} / Keep {selectedRule.TargetCount}").Value,
-                            excess > 0 ? GUIStyle.Orange : GUIStyle.Green));
-                        string pendingText = TextManager.GetWithVariables(
-                            "xe.craft.autorule.pendingdecon",
-                            ("%1", selectedRule.InFlightCount.ToString()),
-                            ("%2", excess.ToString()))
-                            .Fallback($"Active: {selectedRule.InFlightCount}   Queued / Pending: {excess}").Value;
+                            excess > 0 ? $"+{excess}" : statusText,
+                            excess > 0 ? GUIStyle.Orange : statusColor));
+                        string summaryLine = TextManager.GetWithVariables(
+                            "xe.craft.autorule.deconsummaryline",
+                            ("%1", selectedRule.CurrentCount.ToString()),
+                            ("%2", selectedRule.TargetCount.ToString()),
+                            ("%3", excess.ToString()),
+                            ("%4", selectedRule.InFlightCount.ToString()))
+                            .Fallback($"Stock {selectedRule.CurrentCount}   Keep {selectedRule.TargetCount}   Pending {excess}   Active {selectedRule.InFlightCount}").Value;
                         desiredRows.Add(new DetailRowSpec(
                             DetailRowKind.TextLine,
                             Identifier.Empty,
-                            $"‖color:{pendingColorHex}‖{pendingText}‖color:end‖",
-                            excess > 0 ? GUIStyle.Orange : GUIStyle.Green));
+                            $"‖color:{pendingColorHex}‖{summaryLine}‖color:end‖",
+                            excess > 0 ? GUIStyle.Orange : GUIStyle.TextColorDim));
 
                         if (rPrefab != null && rPrefab.DeconstructItems.Length > 0)
                         {

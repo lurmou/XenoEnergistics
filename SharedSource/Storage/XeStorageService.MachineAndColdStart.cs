@@ -48,7 +48,7 @@ namespace XenoEnergistics.Storage
 
         public int CountItemsMatchingCondition(ushort gridId, Identifier identifier, float minCondition, float maxCondition, bool excludeAiLocked = false)
         {
-            if (gridId == 0 || identifier.IsEmpty) { return 0; }
+            if (gridId == 0 || identifier.IsEmpty || minCondition > maxCondition) { return 0; }
 
             float minPct = Math.Clamp(minCondition * 100f, 0f, 100f);
             float maxPct = Math.Clamp(maxCondition * 100f, 0f, 100f);
@@ -461,22 +461,36 @@ namespace XenoEnergistics.Storage
             if (IsKeyAiLocked(gridId, key)) { return 0; }
 
             int total = 0;
+            var extSlots = new List<XeExternalStorageSlot>();
             foreach (var mc in _mountedContainers.Values)
             {
                 if (mc.GridId != gridId || !mc.AccountedInTerminal || mc.Item.Removed) { continue; }
                 if (!XeDebugMode.Enabled && !mc.Container.HasRequiredItems(null, addMessage: false)) { continue; }
                 var inv = mc.Container.Inventory;
-                if (inv == null || inv.IsEmpty()) { continue; }
-                foreach (var it in inv.AllItems)
+                if (inv != null && !inv.IsEmpty())
                 {
-                    if (it == null || it.Removed) { continue; }
-                    if (it.Prefab.Identifier == key.Identifier &&
-                        it.Quality == key.Quality &&
-                        IsSafeForMachineConsumption(it) &&
-                        XeItemVariantHelper.BuildItemKey(it, out _) == key)
+                    foreach (var it in inv.AllItems)
                     {
-                        total++;
+                        if (it == null || it.Removed) { continue; }
+                        if (it.Prefab.Identifier == key.Identifier &&
+                            it.Quality == key.Quality &&
+                            IsSafeForMachineConsumption(it) &&
+                            XeItemVariantHelper.BuildItemKey(it, out _) == key)
+                        {
+                            total++;
+                        }
                     }
+                }
+
+                extSlots.Clear();
+                XeExternalStorageRegistry.CollectSlots(mc.Item, extSlots);
+                for (int s = 0; s < extSlots.Count; s++)
+                {
+                    var slot = extSlots[s];
+                    if (slot.CurrentCount <= 0 || !slot.IsValid || slot.Key != key) { continue; }
+                    if (slot.HostItem == null || slot.HostItem.Removed || slot.HostItem.IsInRemoveQueue) { continue; }
+                    if (IsKeyAiLocked(gridId, slot.Key)) { continue; }
+                    total += slot.CurrentCount;
                 }
             }
 
@@ -750,7 +764,7 @@ namespace XenoEnergistics.Storage
                         if (cand.Source.PhysicalItem is { } phys)
                         {
                             if (phys.Removed || phys.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(phys.ID) || reservedPhysicalIds.Contains(phys.ID)) { continue; }
-                            if (IsKeyAiLocked(gridId, XeItemVariantHelper.BuildItemKey(phys, out _))) { continue; }
+                            if (respectAiLock && IsKeyAiLocked(gridId, XeItemVariantHelper.BuildItemKey(phys, out _))) { continue; }
                             if (!targetInventory.CanBePut(phys))
                             {
                                 diagRejectedCanBePut++;
@@ -769,7 +783,7 @@ namespace XenoEnergistics.Storage
                         else if (cand.Source.HasExternalSlot)
                         {
                             var extSlot = cand.Source.ExternalSlot;
-                            if (!extSlot.IsValid || extSlot.HostItem.IsInRemoveQueue || IsKeyAiLocked(gridId, cand.VirtualKey)) { continue; }
+                            if (!extSlot.IsValid || extSlot.HostItem.IsInRemoveQueue || (respectAiLock && IsKeyAiLocked(gridId, cand.VirtualKey))) { continue; }
                             if (!ItemPrefab.Prefabs.TryGet(cand.VirtualKey.Identifier, out var prefab) || prefab == null) { continue; }
                             float? checkCond = prefab.Health > 0f ? prefab.Health * (cand.Source.ConditionPercentage / 100f) : null;
                             var spawnKey = (cand.VirtualKey.Identifier, cand.VirtualKey.Quality);
@@ -1185,11 +1199,7 @@ namespace XenoEnergistics.Storage
                     }
                 }
 
-                bool prefabForbiddenInCell =
-                    prefab.Tags.Contains(DontTakeTag) ||
-                    prefab.Tags.Contains(CellTag) ||
-                    prefab.Tags.Contains("xe_node".ToIdentifier()) ||
-                    prefab.Tags.Contains("xe_energy_cell".ToIdentifier());
+                bool prefabForbiddenInCell = !CanStorePrefabInVirtualCell(prefab);
 
                 if (!prefabForbiddenInCell)
                 {

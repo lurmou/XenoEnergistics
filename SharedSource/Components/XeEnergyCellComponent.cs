@@ -94,7 +94,7 @@ namespace Barotrauma.Items.Components
                 ("%4", ratePair),
                 ("%5", hex),
                 ("%6", cyanHex))
-                .Fallback($"Charge: ‖color:{hex}‖{storedKj:0} / {capKj:0} kJ ({pct}%)‖color:end‖ · Chg/Dis ‖color:{cyanHex}‖{ratePair} kW‖color:end‖").Value;
+                .Fallback($"Charge: ‖color:{hex}‖{storedKj:0} / {capKj:0} kJ ({pct}%)‖color:end‖ | Chg/Dis ‖color:{cyanHex}‖{ratePair} kW‖color:end‖").Value;
 
             description = string.IsNullOrEmpty(description?.Value)
                 ? statusLine

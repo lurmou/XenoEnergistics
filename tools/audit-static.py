@@ -576,6 +576,63 @@ def audit_no_raw_deconstructor_qualify() -> list[str]:
     return ["NO_RAW_DECONSTRUCTOR_QUALIFY OK"]
 
 
+def audit_no_raw_ratelimit_and_feedback() -> list[str]:
+    path = MOD_DIR / "ServerSource" / "Net" / "ServerMessenger.cs"
+    src = path.read_text(encoding="utf-8", errors="replace")
+    raw_bucket = re.search(r"AllowClientRequest\([^,]+,\s*(?:bucket:\s*)?\d+", src)
+    if raw_bucket:
+        fail(f"Raw numeric rate-limit bucket in ServerMessenger.cs: {raw_bucket.group(0)}")
+    if re.search(r"private static void SendFeedback\s*\(\s*Client\s+\w+,\s*ushort\s+\w+,\s*XeCommandResult", src):
+        fail("Forbidden 3-arg SendFeedback overload restored in ServerMessenger.cs (must require sourceTerminalId)")
+    return ["NO_RAW_RATELIMIT_AND_FEEDBACK OK"]
+
+
+def audit_no_silent_cell_clear() -> list[str]:
+    path = MOD_DIR / "SharedSource" / "Storage" / "XeVirtualCellStore.cs"
+    src = path.read_text(encoding="utf-8", errors="replace")
+    methods = {name: body for name, _, body in _iter_csharp_methods(src)}
+    body = methods.get("DeserializeV3", "")
+    if not body:
+        fail("DeserializeV3 method not found in XeVirtualCellStore.cs")
+    if re.search(r"\bClear\s*\(", body):
+        fail("DeserializeV3 must not call Clear() on corrupt/oversized v3 payload; preserve raw read-only instead")
+    return ["NO_SILENT_CELL_CLEAR OK"]
+
+
+def audit_no_middle_dot_ui() -> list[str]:
+    violations: list[str] = []
+    for xml_path in sorted((MOD_DIR / "Content" / "Texts").glob("*.xml")):
+        for idx, line in enumerate(xml_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if "·" in line:
+                violations.append(f"{xml_path.relative_to(MOD_DIR).as_posix()}:{idx}")
+    for sub in ("ClientSource", "SharedSource", "ServerSource"):
+        root = MOD_DIR / sub
+        if not root.exists():
+            continue
+        for cs_path in sorted(root.rglob("*.cs")):
+            rel = cs_path.relative_to(MOD_DIR).as_posix()
+            if rel.endswith("XeSearchAndMath.cs"):
+                continue
+            for idx, line in enumerate(cs_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                if line.strip().startswith("//"):
+                    continue
+                if "·" in line:
+                    violations.append(f"{rel}:{idx}")
+    if violations:
+        fail("Stray middle-dot '·' found in player-facing text/code:\n  " + "\n  ".join(violations[:20]))
+    return ["NO_MIDDLE_DOT_UI OK"]
+
+
+def audit_no_stale_refill_zero_pct() -> list[str]:
+    for xml_path in sorted((MOD_DIR / "Content" / "Texts").glob("*.xml")):
+        root = ET.parse(xml_path).getroot()
+        el = root.find("xe.craft.autorule.refillline")
+        txt = (el.text or "") if el is not None else ""
+        if "0%" in txt or "%0" in txt:
+            fail(f"Stale hardcoded 0% in {xml_path.name} xe.craft.autorule.refillline: {txt!r}")
+    return ["NO_STALE_REFILL_ZERO_PCT OK"]
+
+
 def main() -> None:
     lines: list[str] = []
     lines.extend(audit_items_xml())
@@ -595,6 +652,10 @@ def main() -> None:
     lines.extend(audit_world_entity_interactable())
     lines.extend(audit_no_persistent_noninteractable())
     lines.extend(audit_no_raw_deconstructor_qualify())
+    lines.extend(audit_no_raw_ratelimit_and_feedback())
+    lines.extend(audit_no_silent_cell_clear())
+    lines.extend(audit_no_middle_dot_ui())
+    lines.extend(audit_no_stale_refill_zero_pct())
     for l in lines:
         print(f"[PASS] {l}")
 

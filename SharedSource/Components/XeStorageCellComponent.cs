@@ -183,7 +183,7 @@ namespace Barotrauma.Items.Components
                     ("%1", _clientSyncedUsedTypes.ToString()),
                     ("%2", _clientSyncedUsedBytes.ToString()),
                     ("%3", cMaxB.ToString()))
-                    .Fallback($"{_clientSyncedUsedTypes} types · {_clientSyncedUsedBytes}/{cMaxB}B").Value;
+                    .Fallback($"{_clientSyncedUsedTypes} types / {_clientSyncedUsedBytes}/{cMaxB}B").Value;
                 name = $"{name} ‖color:{cHex}‖[{cBadge}]‖color:end‖";
                 string cSummary = TextManager.GetWithVariables(
                     "xe.cell.tooltip.summary",
@@ -193,7 +193,7 @@ namespace Barotrauma.Items.Components
                     ("%4", cMaxB.ToString()),
                     ("%5", cPct.ToString()),
                     ("%6", _clientSyncedStoredCount.ToString()))
-                    .Fallback($"Stored: {_clientSyncedUsedTypes}/{cMaxT} types · {_clientSyncedUsedBytes}/{cMaxB} B ({cPct}%) · {_clientSyncedStoredCount} items").Value;
+                    .Fallback($"Stored: {_clientSyncedUsedTypes}/{cMaxT} types / {_clientSyncedUsedBytes}/{cMaxB} B ({cPct}%) / {_clientSyncedStoredCount} items").Value;
                 description = string.IsNullOrEmpty(description?.Value)
                     ? $"‖color:{cHex}‖{cSummary}‖color:end‖"
                     : $"‖color:{cHex}‖{cSummary}‖color:end‖\n{description}";
@@ -208,7 +208,7 @@ namespace Barotrauma.Items.Components
                     "xe.cell.tooltip.capacity",
                     ("%1", _store.MaxTypes.ToString()),
                     ("%2", _store.MaxBytes.ToString()))
-                    .Fallback($"Stored: 0/{_store.MaxTypes} types · 0/{_store.MaxBytes} B").Value;
+                    .Fallback($"Stored: 0/{_store.MaxTypes} types / 0/{_store.MaxBytes} B").Value;
 
                 description = string.IsNullOrEmpty(description?.Value)
                     ? $"‖color:{dimHex}‖{capLine}‖color:end‖"
@@ -229,7 +229,7 @@ namespace Barotrauma.Items.Components
                 ("%1", _store.UsedTypes.ToString()),
                 ("%2", _store.UsedBytes.ToString()),
                 ("%3", _store.MaxBytes.ToString()))
-                .Fallback($"{_store.UsedTypes} types · {_store.UsedBytes}/{_store.MaxBytes}B").Value;
+                .Fallback($"{_store.UsedTypes} types / {_store.UsedBytes}/{_store.MaxBytes}B").Value;
             name = $"{name} ‖color:{usageHex}‖[{badge}]‖color:end‖";
 
             var sb = new StringBuilder(256);
@@ -241,7 +241,7 @@ namespace Barotrauma.Items.Components
                 ("%4", _store.MaxBytes.ToString()),
                 ("%5", bytePct.ToString()),
                 ("%6", _store.StoredItemCount.ToString()))
-                .Fallback($"Stored: {_store.UsedTypes}/{_store.MaxTypes} types · {_store.UsedBytes}/{_store.MaxBytes} B ({bytePct}%) · {_store.StoredItemCount} items").Value;
+                .Fallback($"Stored: {_store.UsedTypes}/{_store.MaxTypes} types / {_store.UsedBytes}/{_store.MaxBytes} B ({bytePct}%) / {_store.StoredItemCount} items").Value;
             sb.Append("‖color:").Append(usageHex).Append('‖').Append(summaryLine).Append("‖color:end‖");
 
             var snapshots = _store.BuildItemSnapshots(static id =>

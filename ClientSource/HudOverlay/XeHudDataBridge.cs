@@ -76,7 +76,7 @@ namespace XenoEnergistics.HudOverlay
             {
                 _lastMpSubscribed = wantSub;
                 _lastMpWatchedCsv = csv;
-                _nextMpResyncTime = now + 12.0;
+                _nextMpResyncTime = now + 6.0;
                 XeCommandBus.RequestHudTelemetrySubscribe(wantSub, csv);
             }
         }

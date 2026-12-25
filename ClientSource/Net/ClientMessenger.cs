@@ -94,6 +94,7 @@ namespace XenoEnergistics.Net
             gameNetwork.RegisterHandler<XeNetHeader, XeNetVanillaDisplayVisualSync>(XeNetHeader.VanillaDisplayVisualSync, OnVanillaDisplayVisualSync);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetStatusMonitorSearchResult>(XeNetHeader.StatusMonitorSearchResult, OnStatusMonitorSearchResult);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetProtocolVersionSync>(XeNetHeader.ProtocolVersionSync, OnProtocolVersionSync);
+            gameNetwork.RegisterHandler<XeNetHeader, XeNetDriveConfigSync>(XeNetHeader.DriveConfigSync, OnDriveConfigSync);
 
             XeCommandBus.ClientSendTerminalInterest = SendTerminalInterest;
             XeCommandBus.ClientSendTerminalAction = SendTerminalAction;
@@ -220,6 +221,7 @@ namespace XenoEnergistics.Net
             XenoEnergistics.UI.XeRuleIconHelper.ResetCache();
             XenoEnergistics.UI.XeStorageGridView.ResetStaticCache();
             XenoEnergistics.UI.XeNetworkManagerTab.ResetStaticCache();
+            XenoEnergistics.UI.XeCraftingTab.ResetStaticCache();
             XenoEnergistics.UI.XeFloorCollectorOverlay.Reset();
             XenoEnergistics.UI.XeDockTransferOverlay.Reset();
             XenoEnergistics.UI.XeToastOverlay.Reset();
@@ -584,7 +586,7 @@ namespace XenoEnergistics.Net
         {
             GridHeaderCache[packet.Header.GridId] = packet.Header;
             ProjectionVersion++;
-            TerminalViewModel.Active.ApplyGridStatus(packet.Header);
+            TerminalViewModel.ApplyGridStatusToMatchingSessions(packet.Header);
             OnGridStatusSynced?.Invoke(packet.Header);
         }
 
@@ -776,7 +778,28 @@ namespace XenoEnergistics.Net
             if (packet.SchemaVersion == XeNetProtocol.SchemaVersion) { return; }
             string msg = $"[XenoEnergistics] Network protocol mismatch (server={packet.SchemaVersion:X8}, client={XeNetProtocol.SchemaVersion:X8}). Update both client and server to the same mod version.";
             try { PluginServiceProvider.GetService<IDebugConsole>()?.ThrowError(msg); } catch { }
-            TerminalViewModel.Active.SetFeedback(0, XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized"));
+            XeToastOverlay.Show(
+                TextManager.Get("xe.result.protocolmismatch").Fallback($"XE protocol mismatch (S:{packet.SchemaVersion:X4} / C:{XeNetProtocol.SchemaVersion:X4})").Value,
+                XeToastTone.Error);
+        }
+
+        private static void OnDriveConfigSync(XeNetDriveConfigSync packet)
+        {
+            if (packet.DriveId == 0) { return; }
+            var cfg = new XeDriveConfig
+            {
+                Priority = Math.Clamp(packet.Priority, -999, 999),
+                AccessMode = Enum.IsDefined(typeof(XeAccessMode), packet.AccessMode) ? packet.AccessMode : XeAccessMode.ReadWrite,
+                AllowTags = packet.AllowTags ?? string.Empty,
+                DenyTags = packet.DenyTags ?? string.Empty
+            };
+            ProjectionVersion++;
+            if (Entity.FindEntityByID(packet.DriveId) is Item item &&
+                !item.Removed &&
+                item.GetComponent<Barotrauma.Items.Components.XeDriveComponent>() is { } drive)
+            {
+                drive.ApplyConfig(cfg);
+            }
         }
 
         private static void OnControllerConfigSync(XeNetControllerConfigSync packet)

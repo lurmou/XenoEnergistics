@@ -365,7 +365,7 @@ namespace XenoEnergistics.UI
                     }
                 }
                 var vmTotals = new Dictionary<Identifier, int>();
-                TerminalViewModel.Instance.GetTotalCountsByIdentifier(vmTotals);
+                TerminalViewModel.CollectAllSessionTotalsByIdentifier(vmTotals);
                 foreach (var kv in vmTotals)
                 {
                     if (kv.Key.IsEmpty || kv.Value <= 0) { continue; }

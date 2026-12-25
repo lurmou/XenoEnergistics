@@ -72,6 +72,13 @@ namespace XenoEnergistics.UI
             _cloneOverlay = null;
             _cloneList = null;
             _picker = null;
+            _customLabelBox = null;
+            _thresholdBox = null;
+            _formatCountBtn = null;
+            _formatNameCountBtn = null;
+            _formatAlertBtn = null;
+            _usableTick = null;
+            _feedbackLabel = null;
             _previewTextBlock = null;
             _feedbackUntil = 0;
             if (_subscribed)

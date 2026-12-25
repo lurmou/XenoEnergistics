@@ -41,6 +41,10 @@
   <xe.bus.access.rw>可讀寫</xe.bus.access.rw>
   <xe.bus.access.ro>僅讀取</xe.bus.access.ro>
   <xe.bus.access.wo>僅寫入</xe.bus.access.wo>
+  <xe.bus.tagsrc.vanilla>跟隨原版</xe.bus.tagsrc.vanilla>
+  <xe.bus.tagsrc.custom>自訂</xe.bus.tagsrc.custom>
+  <xe.bus.tagsrc.any>全收</xe.bus.tagsrc.any>
+  <xe.bus.tagsrc.tip>原版標籤: %1（點擊右上角自動分區可重新同步）</xe.bus.tagsrc.tip>
   <xe.bus.autozone>自動分區</xe.bus.autozone>
   <xe.bus.allowtags>允許標籤</xe.bus.allowtags>
   <xe.bus.denytags>排除標籤</xe.bus.denytags>
@@ -58,6 +62,7 @@
   <xe.msg.unlinked>已解除儲物櫃綁定</xe.msg.unlinked>
 
   <xe.result.unauthorized>權限不足或陣營不符</xe.result.unauthorized>
+  <xe.result.protocolmismatch>XE 模組雙端協定版本不一致，請更新至同一版本</xe.result.protocolmismatch>
   <xe.result.outofrange>超出互動距離</xe.result.outofrange>
   <xe.result.networkoffline>物流網路離線</xe.result.networkoffline>
   <xe.result.nopower>設備電力不足</xe.result.nopower>
@@ -221,11 +226,13 @@
   <xe.craft.autorule.title>自動維護總覽</xe.craft.autorule.title>
   <xe.craft.autorule.status>規則狀態</xe.craft.autorule.status>
   <xe.craft.autorule.stockline>可用庫存 / 目標水位 / 在製</xe.craft.autorule.stockline>
-  <xe.craft.autorule.refillline>0% 空罐數 / 在製回充</xe.craft.autorule.refillline>
+  <xe.craft.autorule.refillline>待回充 / 在製回充</xe.craft.autorule.refillline>
   <xe.craft.autorule.deconline>可拆庫存 / 保留底線 / 在拆</xe.craft.autorule.deconline>
   <xe.craft.autorule.deconsummary>目前 %1 / 保留 %2</xe.craft.autorule.deconsummary>
   <xe.craft.autorule.pendingdecon>拆解中: %1   待拆解: %2</xe.craft.autorule.pendingdecon>
+  <xe.craft.autorule.deconsummaryline>庫存 %1   保留 %2   待拆 %3   在拆 %4</xe.craft.autorule.deconsummaryline>
   <xe.craft.autorule.status.satisfied>達標</xe.craft.autorule.status.satisfied>
+  <xe.craft.autorule.status.standby>待命</xe.craft.autorule.status.standby>
   <xe.craft.autorule.status.active>執行中</xe.craft.autorule.status.active>
   <xe.craft.autorule.status.missing>缺料</xe.craft.autorule.status.missing>
   <xe.craft.autorule.status.nomachine>無設備</xe.craft.autorule.status.nomachine>
@@ -560,6 +567,17 @@
   <xe.power.legend.gen>總發電</xe.power.legend.gen>
   <xe.power.legend.load>無線</xe.power.legend.load>
   <xe.power.breakdown.tip>‖color:#f2c44d‖全船總發電拆解 (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖船載無線託管: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖XE 系統自耗: %3 kW‖color:end‖（主機/驅動器/自動機器/監控屏）\n  ‖color:#4ce69e‖能源矩陣充電: %4 kW‖color:end‖\n  ‖color:#8da2ad‖其他實體接線: %5 kW‖color:end‖（未納入無線的燈具/門控/中繼器等）</xe.power.breakdown.tip>
+  <xe.net.autozoneall>全船自動分區</xe.net.autozoneall>
+  <xe.net.autozoneall.tip>僅為未配置篩選規則的儲物櫃自動分區（不覆蓋自訂規則）</xe.net.autozoneall.tip>
+  <xe.msg.bulkautozoned>已自動分區 %1 個空白儲物櫃</xe.msg.bulkautozoned>
+  <xe.power.nodes.header>XE 內建節點供電（免登記）</xe.power.nodes.header>
+  <xe.power.breakdown.discharge>矩陣放電補足: %1 kW</xe.power.breakdown.discharge>
+  <xe.power.breakdown.deficit>供電缺口 / 欠壓: %1 kW</xe.power.breakdown.deficit>
+  <xe.power.breakdown.xebreak>主機 %1 / 驅動 %2 / 自動機 %3 / 監控 %4 kW</xe.power.breakdown.xebreak>
+  <xe.power.breakdown.totaldemand>總需求負載: %1 kW</xe.power.breakdown.totaldemand>
+  <xe.power.breakdown.supply>反應爐輸出: %1 kW</xe.power.breakdown.supply>
+  <xe.power.breakdown.charge>能源矩陣充電: %1 kW</xe.power.breakdown.charge>
+  <xe.power.breakdown.other>其他實體接線 / 餘量: %1 kW</xe.power.breakdown.other>
   <xe.header.energyflow>淨功率 %1kW</xe.header.energyflow>
   <xe.header.energyidle>能源</xe.header.energyidle>
   <xe.header.energycharge>充電 %1kW</xe.header.energycharge>
@@ -860,6 +878,7 @@
   <xe.store.delivertoxe.done>已將 %1 件補給品直接存入 XE 終端</xe.store.delivertoxe.done>
   <xe.store.delivertoxe.partial>已將 %1 件補給品存入 XE 終端，%2 件因容量不足轉入隨身物品欄</xe.store.delivertoxe.partial>
   <xe.bus.filterstrip.label>篩選規則</xe.bus.filterstrip.label>
+  <xe.ui.cats.short>快捷分類</xe.ui.cats.short>
   <xe.net.quickadd.filter>+濾</xe.net.quickadd.filter>
   <xe.net.quickadd.filter.tip>將此物品加入篩選規則</xe.net.quickadd.filter.tip>
   <xe.net.quickadd.keep>+留</xe.net.quickadd.keep>

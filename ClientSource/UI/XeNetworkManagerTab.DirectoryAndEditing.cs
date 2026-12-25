@@ -954,14 +954,17 @@ namespace XenoEnergistics.UI
             int usedSlots,
             int totalSlots)
         {
-            var sb = new StringBuilder(128);
-            sb.Append(name).Append(" (").Append(room).Append(')');
-            sb.Append('\n').Append(accessText);
-            if (!string.IsNullOrEmpty(roleText)) { sb.Append(", ").Append(roleText); }
-            if (priority != 0) { sb.Append(", ").Append(FormatPriorityBadge(priority)); }
-            if (totalSlots > 0) { sb.Append(", ").Append(usedSlots).Append('/').Append(totalSlots); }
-            if (!string.IsNullOrWhiteSpace(allowTags)) { sb.Append("\n+ ").Append(allowTags.Trim()); }
-            if (!string.IsNullOrWhiteSpace(denyTags)) { sb.Append("\n- ").Append(denyTags.Trim()); }
+            // Only show tooltips with information NOT already visible on the list row (filter allow/deny rules).
+            bool hasAllow = !string.IsNullOrWhiteSpace(allowTags);
+            bool hasDeny = !string.IsNullOrWhiteSpace(denyTags);
+            if (!hasAllow && !hasDeny) { return string.Empty; }
+            var sb = new StringBuilder(64);
+            if (hasAllow) { sb.Append("+ ").Append(allowTags!.Trim()); }
+            if (hasDeny)
+            {
+                if (sb.Length > 0) { sb.Append('\n'); }
+                sb.Append("- ").Append(denyTags!.Trim());
+            }
             return sb.ToString();
         }
 
@@ -1395,51 +1398,78 @@ namespace XenoEnergistics.UI
                 configDrawerToggleIcon.Sprite = XeRuleIconHelper.GetUiIconSprite(expanded ? XeUiIcon.ChevronUp : XeUiIcon.ChevronDown);
                 configDrawerToggleIcon.Color = expanded ? HeaderAccentColor : XeRuleIconHelper.VanillaFramedIconNormal;
             }
+            bool showTagSource = selectedKind == SourceKind.Bus && busTagSourceLabel != null;
+            if (busTagSourceLabel != null)
+            {
+                busTagSourceLabel.Visible = showTagSource;
+                busTagSourceLabel.IgnoreLayoutGroups = !showTagSource;
+            }
             if (configSummaryLabel != null)
             {
-                configSummaryLabel.RectTransform.RelativeSize = new Vector2(canEditRules ? 0.91f : 1f, 1f);
+                float summaryW = canEditRules ? (showTagSource ? 0.73f : 0.91f) : 1f;
+                configSummaryLabel.RectTransform.RelativeSize = new Vector2(summaryW, 1f);
             }
             bool isPickupExpanded = expanded && selectedKind == SourceKind.Bus && workingBus.Role == XeBusRole.PickupOut;
+            bool showRaw = expanded && rawExprExpanded;
+            string layoutKey = $"{(int)selectedKind}|{expanded}|{isPickupExpanded}|{showRaw}";
+            bool drawerGeometryChanged = !string.Equals(layoutKey, lastDrawerLayoutKey, StringComparison.Ordinal);
+            lastDrawerLayoutKey = layoutKey;
+
+            float drawerH = !expanded
+                ? 0.072f
+                : selectedKind switch
+                {
+                    SourceKind.Drive => showRaw ? 0.37f : 0.30f,
+                    SourceKind.WirelessBridge => 0.20f,
+                    _ => isPickupExpanded ? (showRaw ? 0.54f : 0.47f) : (showRaw ? 0.45f : 0.38f)
+                };
+            float detailH = expanded ? Math.Max(0.24f, 0.784f - drawerH) : 0.832f;
+
             if (configDrawerFrame != null)
             {
-                configDrawerFrame.RectTransform.RelativeSize = new Vector2(1f, expanded ? (isPickupExpanded ? 0.56f : 0.49f) : 0.072f);
+                configDrawerFrame.RectTransform.RelativeSize = new Vector2(1f, drawerH);
             }
             if (activeConfigCol != null)
             {
-                activeConfigCol.RectTransform.RelativeSize = expanded ? new Vector2(0.97f, 0.93f) : new Vector2(0.96f, 0.80f);
+                activeConfigCol.RectTransform.RelativeSize = expanded ? new Vector2(0.97f, 0.92f) : new Vector2(0.96f, 0.80f);
             }
             if (configSummaryStrip != null)
             {
-                configSummaryStrip.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.11f : 1f);
+                configSummaryStrip.RectTransform.RelativeSize = new Vector2(1f, expanded ? Math.Clamp(0.056f / drawerH, 0.11f, 0.26f) : 1f);
             }
             if (configEditorHost != null)
             {
-                configEditorHost.RectTransform.RelativeSize = new Vector2(1f, 0.87f);
+                float summaryFrac = Math.Clamp(0.056f / drawerH, 0.11f, 0.26f);
+                configEditorHost.RectTransform.RelativeSize = new Vector2(1f, Math.Max(0.70f, 0.98f - summaryFrac));
                 configEditorHost.Visible = expanded;
                 configEditorHost.IgnoreLayoutGroups = !expanded;
             }
             if (detailSectionFrame != null)
             {
-                detailSectionFrame.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.294f : 0.832f);
+                detailSectionFrame.RectTransform.RelativeSize = new Vector2(1f, detailH);
             }
             if (detailsHeaderLabel != null)
             {
-                detailsHeaderLabel.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.145f : 0.056f);
+                detailsHeaderLabel.RectTransform.RelativeSize = new Vector2(1f, expanded ? Math.Clamp(0.044f / detailH, 0.07f, 0.16f) : 0.056f);
             }
             if (detailSectionBodyHost != null)
             {
-                detailSectionBodyHost.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.835f : 0.926f);
+                float hdrFrac = Math.Clamp(0.044f / detailH, 0.07f, 0.16f);
+                detailSectionBodyHost.RectTransform.RelativeSize = new Vector2(1f, expanded ? Math.Max(0.80f, 0.98f - hdrFrac) : 0.926f);
             }
 
-            XeUiKit.FlushLayout(rightColLayout, commitVisible: true);
-            if (expanded)
+            if (drawerGeometryChanged)
             {
-                lastDriveChipSig = string.Empty;
-                lastBusChipSig = string.Empty;
-                lastBusContextChipSig = string.Empty;
-                lastBusKeepChipSig = string.Empty;
-                if (selectedKind == SourceKind.Drive) { SyncDriveUiFromWorking(); }
-                else if (selectedKind == SourceKind.Bus) { SyncBusUiFromWorking(); }
+                XeUiKit.FlushLayout(rightColLayout, commitVisible: true);
+                if (expanded)
+                {
+                    lastDriveChipSig = string.Empty;
+                    lastBusChipSig = string.Empty;
+                    lastBusContextChipSig = string.Empty;
+                    lastBusKeepChipSig = string.Empty;
+                    if (selectedKind == SourceKind.Drive) { SyncDriveUiFromWorking(); }
+                    else if (selectedKind == SourceKind.Bus) { SyncBusUiFromWorking(); }
+                }
             }
         }
 
@@ -1556,6 +1586,14 @@ namespace XenoEnergistics.UI
                     busPriorityLabel.Text = FormatPriorityBadge(workingBus.Priority);
                 }
 
+                bool showAccess = workingBus.Role == XeBusRole.Storage;
+                if (busAccessDivider != null) { busAccessDivider.Visible = showAccess; busAccessDivider.IgnoreLayoutGroups = !showAccess; }
+                if (busAccessLabel != null) { busAccessLabel.Visible = showAccess; busAccessLabel.IgnoreLayoutGroups = !showAccess; }
+                if (busRwBtn != null) { busRwBtn.Visible = showAccess; busRwBtn.IgnoreLayoutGroups = !showAccess; }
+                if (busRoBtn != null) { busRoBtn.Visible = showAccess; busRoBtn.IgnoreLayoutGroups = !showAccess; }
+                if (busWoBtn != null) { busWoBtn.Visible = showAccess; busWoBtn.IgnoreLayoutGroups = !showAccess; }
+                busRoleRow?.Recalculate();
+
                 XeUiKit.SetIconButtonState(busRwBtn, busRwIcon, workingBus.AccessMode == XeAccessMode.ReadWrite, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
                 XeUiKit.SetIconButtonState(busRoBtn, busRoIcon, workingBus.AccessMode == XeAccessMode.ReadOnly, XeRuleIconHelper.GoldActive, XeRuleIconHelper.VanillaFramedIconNormal);
                 XeUiKit.SetIconButtonState(busWoBtn, busWoIcon, workingBus.AccessMode == XeAccessMode.WriteOnly, XeRuleIconHelper.AllowColor, XeRuleIconHelper.VanillaFramedIconNormal);
@@ -1623,11 +1661,64 @@ namespace XenoEnergistics.UI
                 {
                     configSummaryLabel.SetRichText(BuildBusSummaryText(workingBus));
                 }
+                UpdateBusTagSourceBadge();
             }
             finally
             {
                 suppressControlEvents = false;
             }
+        }
+
+        private void UpdateBusTagSourceBadge()
+        {
+            if (busTagSourceLabel == null) { return; }
+            if (selectedKind != SourceKind.Bus || selectedEntityId == 0)
+            {
+                busTagSourceLabel.Visible = false;
+                busTagSourceLabel.IgnoreLayoutGroups = true;
+                return;
+            }
+
+            string derived = string.Empty;
+            if (Entity.FindEntityByID(selectedEntityId) is Item cabItem &&
+                !cabItem.Removed &&
+                cabItem.GetComponent<Barotrauma.Items.Components.ItemContainer>() is { } cont)
+            {
+                derived = AutoZoningService.ComputeTagsFromVanillaContainerTags(cont);
+            }
+
+            string allowTrim = (workingBus.AllowTags ?? string.Empty).Trim();
+            string denyTrim = (workingBus.DenyTags ?? string.Empty).Trim();
+            bool hasDerived = !string.IsNullOrWhiteSpace(derived);
+            bool hasCustomFilter = !string.IsNullOrEmpty(allowTrim) || !string.IsNullOrEmpty(denyTrim);
+
+            if (hasDerived && string.IsNullOrEmpty(denyTrim) &&
+                string.Equals(allowTrim, derived.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                busTagSourceLabel.Text = TextManager.Get("xe.bus.tagsrc.vanilla").Fallback("Vanilla").Value;
+                busTagSourceLabel.TextColor = new Color(126, 214, 198, 235);
+                busTagSourceLabel.ToolTip = TextManager.GetWithVariable("xe.bus.tagsrc.tip", "%1", derived)
+                    .Fallback($"Vanilla tags: {derived}");
+            }
+            else if (hasCustomFilter)
+            {
+                busTagSourceLabel.Text = TextManager.Get("xe.bus.tagsrc.custom").Fallback("Custom").Value;
+                busTagSourceLabel.TextColor = XeRuleIconHelper.GoldActive;
+                busTagSourceLabel.ToolTip = hasDerived
+                    ? TextManager.GetWithVariable("xe.bus.tagsrc.tip", "%1", derived).Fallback($"Vanilla tags: {derived}")
+                    : string.Empty;
+            }
+            else
+            {
+                busTagSourceLabel.Text = TextManager.Get("xe.bus.tagsrc.any").Fallback("Accept All").Value;
+                busTagSourceLabel.TextColor = GUIStyle.TextColorDim;
+                busTagSourceLabel.ToolTip = hasDerived
+                    ? TextManager.GetWithVariable("xe.bus.tagsrc.tip", "%1", derived).Fallback($"Vanilla tags: {derived}")
+                    : string.Empty;
+            }
+
+            busTagSourceLabel.Visible = true;
+            busTagSourceLabel.IgnoreLayoutGroups = false;
         }
 
         private static void UpdateChipHighlights(List<ChipControl> chips, string? allowRaw, string? denyRaw)
@@ -2134,7 +2225,7 @@ namespace XenoEnergistics.UI
                 XeToastTone.Undoable,
                 undoAction: () =>
                 {
-                    XeCommandBus.RequestLinkBus(capturedHostId, unlinkedBusId, Character.Controlled);
+                    XeCommandBus.RequestLinkBus(capturedHostId, unlinkedBusId, Character.Controlled, terminalId);
                     XeCommandBus.RequestUpdateBusConfig(unlinkedBusId, prevBusCfg.Clone(), Character.Controlled, terminalId);
                     RequestDirectory();
                 });

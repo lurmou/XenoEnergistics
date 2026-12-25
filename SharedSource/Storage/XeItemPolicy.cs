@@ -13,6 +13,7 @@ namespace XenoEnergistics.Storage
     /// </summary>
     public static class XeItemPolicy
     {
+        private static readonly Identifier DontTakeTag = new("donttakeitems");
         private static readonly Identifier IdCardTag = new("idcard");
         private static readonly Identifier XeLinkerTag = new("xe_linker");
         private static readonly Identifier CellTag = new("xe_storage_cell");
@@ -235,6 +236,30 @@ namespace XenoEnergistics.Storage
         public static bool IsWorldEntityInteractable(Item? item)
         {
             return item != null && !item.Removed && !item.IsInRemoveQueue && item.IsPlayerTeamInteractable && !item.IsHidden;
+        }
+
+        /// <summary>
+        /// Single source of truth for whether an automated storage/bus/refill/deconstruct path may move or consume a physical item.
+        /// Keeps donttakeitems, external virtual storage, mission protection, pending virtual removals, and AI locks consistent everywhere.
+        /// </summary>
+        public static bool CanMoveAutomatedItem(
+            Item? item,
+            IReadOnlySet<ushort>? pendingVirtualRemoveIds = null,
+            bool respectAiLock = true,
+            bool allowExternalStorage = false,
+            Func<Item, bool>? isKeyAiLocked = null)
+        {
+            if (item == null || item.Removed || item.IsInRemoveQueue || item.Prefab == null) { return false; }
+            if (item.HasTag(DontTakeTag)) { return false; }
+            if (!allowExternalStorage && XeExternalStorageRegistry.IsExternalStorageItem(item)) { return false; }
+            if (pendingVirtualRemoveIds != null && pendingVirtualRemoveIds.Contains(item.ID)) { return false; }
+            if (XeMissionBridge.IsProtectedMissionItem(item)) { return false; }
+            if (respectAiLock)
+            {
+                if (item.OrderedToBeIgnored || item.HasTag(Tags.IgnoredByAI)) { return false; }
+                if (isKeyAiLocked != null && isKeyAiLocked(item)) { return false; }
+            }
+            return true;
         }
 
         public static bool IsProtectedQuickDepositItem(Item? item)

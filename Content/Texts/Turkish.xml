@@ -41,6 +41,10 @@
   <xe.bus.access.rw>Oku/Yaz</xe.bus.access.rw>
   <xe.bus.access.ro>Salt Okunur</xe.bus.access.ro>
   <xe.bus.access.wo>Salt Yazılır</xe.bus.access.wo>
+  <xe.bus.tagsrc.vanilla>Varsayılan</xe.bus.tagsrc.vanilla>
+  <xe.bus.tagsrc.custom>Özel</xe.bus.tagsrc.custom>
+  <xe.bus.tagsrc.any>Tümü</xe.bus.tagsrc.any>
+  <xe.bus.tagsrc.tip>Orijinal etiketler: %1 (yeniden eşitlemek için Otomatik Bölge)</xe.bus.tagsrc.tip>
   <xe.bus.autozone>Oto-Bölge</xe.bus.autozone>
   <xe.bus.allowtags>İzinli Etiketler</xe.bus.allowtags>
   <xe.bus.denytags>Hariç Etiketler</xe.bus.denytags>
@@ -58,6 +62,7 @@
   <xe.msg.unlinked>Dolap bağlantısı kesildi</xe.msg.unlinked>
 
   <xe.result.unauthorized>Yetkisiz veya farklı takım</xe.result.unauthorized>
+  <xe.result.protocolmismatch>İstemci ve sunucu XE protokol sürümü uyumsuz</xe.result.protocolmismatch>
   <xe.result.outofrange>Hedef menzil dışında</xe.result.outofrange>
   <xe.result.networkoffline>Lojistik ağı çevrimdışı</xe.result.networkoffline>
   <xe.result.nopower>Cihazda güç yok</xe.result.nopower>
@@ -221,11 +226,13 @@
   <xe.craft.autorule.title>Otomatik Bakım Özeti</xe.craft.autorule.title>
   <xe.craft.autorule.status>Kural Durumu</xe.craft.autorule.status>
   <xe.craft.autorule.stockline>Sağlam / Hedef / İşlemde</xe.craft.autorule.stockline>
-  <xe.craft.autorule.refillline>%0 Boş / Doluyor</xe.craft.autorule.refillline>
+  <xe.craft.autorule.refillline>Dolacak / Doluyor</xe.craft.autorule.refillline>
   <xe.craft.autorule.deconline>Stok / Tut / Parçalanıyor</xe.craft.autorule.deconline>
   <xe.craft.autorule.deconsummary>Stok %1 / Tut %2</xe.craft.autorule.deconsummary>
   <xe.craft.autorule.pendingdecon>İşlemde: %1   Fazlalık: %2</xe.craft.autorule.pendingdecon>
+  <xe.craft.autorule.deconsummaryline>Stok %1   Tut %2   Bekleyen %3   Aktif %4</xe.craft.autorule.deconsummaryline>
   <xe.craft.autorule.status.satisfied>Tamam</xe.craft.autorule.status.satisfied>
+  <xe.craft.autorule.status.standby>Beklemede</xe.craft.autorule.status.standby>
   <xe.craft.autorule.status.active>Aktif</xe.craft.autorule.status.active>
   <xe.craft.autorule.status.missing>Eksik</xe.craft.autorule.status.missing>
   <xe.craft.autorule.status.nomachine>Makine Yok</xe.craft.autorule.status.nomachine>
@@ -560,6 +567,17 @@
   <xe.power.legend.gen>Toplam</xe.power.legend.gen>
   <xe.power.legend.load>Kablosuz</xe.power.legend.load>
   <xe.power.breakdown.tip>‖color:#f2c44d‖Gemi Güç Dağılımı (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖Gemi Kablosuz: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖XE Sistemi: %3 kW‖color:end‖ (Ana/Sürücü/Makine/Panel)\n  ‖color:#4ce69e‖Matris Şarjı: %4 kW‖color:end‖\n  ‖color:#8da2ad‖Diğer Kablolu: %5 kW‖color:end‖ (ışıklar/kapılar/röleler)</xe.power.breakdown.tip>
+  <xe.net.autozoneall>Boşları Otomatik Böl</xe.net.autozoneall>
+  <xe.net.autozoneall.tip>Yalnızca filtresiz dolapları otomatik bölgeler (özel kuralları ezmez)</xe.net.autozoneall.tip>
+  <xe.msg.bulkautozoned>%1 boş dolap otomatik bölgelendi</xe.msg.bulkautozoned>
+  <xe.power.nodes.header>XE Dahili Düğümler (Otomatik Güç)</xe.power.nodes.header>
+  <xe.power.breakdown.discharge>Matris Deşarjı: %1 kW</xe.power.breakdown.discharge>
+  <xe.power.breakdown.deficit>Güç Açığı: %1 kW</xe.power.breakdown.deficit>
+  <xe.power.breakdown.xebreak>Ana %1 / Sürücü %2 / Makine %3 / Ekran %4 kW</xe.power.breakdown.xebreak>
+  <xe.power.breakdown.totaldemand>Toplam Talep: %1 kW</xe.power.breakdown.totaldemand>
+  <xe.power.breakdown.supply>Reaktör Çıkışı: %1 kW</xe.power.breakdown.supply>
+  <xe.power.breakdown.charge>Matris Şarjı: %1 kW</xe.power.breakdown.charge>
+  <xe.power.breakdown.other>Diğer Hatlar / Pay: %1 kW</xe.power.breakdown.other>
   <xe.header.energyflow>Net %1kW</xe.header.energyflow>
   <xe.header.energyidle>Enerji</xe.header.energyidle>
   <xe.header.energycharge>Şrj %1kW</xe.header.energycharge>
@@ -860,6 +878,7 @@ Yalnızca Tut / Stok Kotası yapılandırmak için tıklayın</xe.ui.cabxe.tip>
   <xe.store.delivertoxe.done>%1 satın alınan eşya doğrudan XE Terminaline aktarıldı</xe.store.delivertoxe.done>
   <xe.store.delivertoxe.partial>%1 eşya XE Terminaline aktarıldı; %2 eşya yer yetersizliğinden envantere taşındı</xe.store.delivertoxe.partial>
   <xe.bus.filterstrip.label>Filtreler</xe.bus.filterstrip.label>
+  <xe.ui.cats.short>Kategoriler</xe.ui.cats.short>
   <xe.net.quickadd.filter>+Flt</xe.net.quickadd.filter>
   <xe.net.quickadd.filter.tip>Bu eşyayı filtre kurallarına ekle</xe.net.quickadd.filter.tip>
   <xe.net.quickadd.keep>+Tut</xe.net.quickadd.keep>

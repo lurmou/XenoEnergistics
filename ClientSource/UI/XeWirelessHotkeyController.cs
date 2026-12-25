@@ -187,6 +187,7 @@ namespace XenoEnergistics.UI
         public static void Reset()
         {
             ActiveTerminalId = 0;
+            suppressedWhileEquipped = false;
             toastText = null;
             toastUntil = 0;
         }

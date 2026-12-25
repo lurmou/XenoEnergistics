@@ -17,14 +17,14 @@ namespace XenoEnergistics.UI
     public static class XeUiKit
     {
         public static int BtnSm => Math.Max(22, GUI.IntScale(24f));
-        public static int BtnMd => Math.Max(24, GUI.IntScale(28f));
-        public static int ChipSize => Math.Max(24, GUI.IntScale(28f));
+        public static int BtnMd => Math.Max(28, GUI.IntScale(32f));
+        public static int ChipSize => Math.Max(28, GUI.IntScale(32f));
         public static int GapXs => Math.Max(2, GUI.IntScale(4f));
         public static int GapSm => Math.Max(4, GUI.IntScale(6f));
         public static int GapMd => Math.Max(6, GUI.IntScale(10f));
         public static int LabelColPx => Math.Max(58, GUI.IntScale(74f));
         public static int DividerW => Math.Max(1, GUI.IntScale(2f));
-        public static int DividerH => Math.Max(14, GUI.IntScale(18f));
+        public static int DividerH => Math.Max(16, GUI.IntScale(22f));
 
         // ── Layout Primitives ────────────────────────────────────────────────────
 
@@ -751,12 +751,8 @@ namespace XenoEnergistics.UI
         public static void FlushListBox(GUIListBox? listBox, float targetScroll)
         {
             if (listBox == null) { return; }
-            listBox.RectTransform.RecalculateChildren(true);
             FlushLayoutPass(listBox);
             listBox.UpdateScrollBarSize();
-            listBox.BarScroll = targetScroll;
-            listBox.RectTransform.RecalculateChildren(true);
-            FlushLayoutPass(listBox);
             listBox.BarScroll = targetScroll;
             listBox.RecalculateChildren();
         }

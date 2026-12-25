@@ -571,13 +571,17 @@ namespace XenoEnergistics.UI
                      .Append(':').Append(r.Unwired ? 'U' : 'W').Append(';');
             }
 
+            ComputeSubXeSystemBreakdown(subId, out _, out _, out _, out _, out int xeNodeCount);
+            float xeTotalW = ComputeSubXeSystemWatts(subId);
+            sigSb.Append("|XN:").Append(xeNodesExpanded ? '1' : '0').Append(':').Append((int)xeTotalW);
+            structSb.Append("|XN:").Append(xeNodesExpanded ? '1' : '0').Append(':').Append(xeNodeCount > 0 ? '1' : '0');
             string sig = sigSb.ToString();
             if (string.Equals(sig, lastDeviceListSignature, StringComparison.Ordinal)) { return; }
             lastDeviceListSignature = sig;
 
             if (emptyDeviceLabel != null)
             {
-                emptyDeviceLabel.Visible = filtered.Count == 0;
+                emptyDeviceLabel.Visible = filtered.Count == 0 && xeNodeCount == 0;
             }
 
             string structSig = structSb.ToString();
@@ -609,7 +613,6 @@ namespace XenoEnergistics.UI
             deviceListBox.ClearChildren();
             deviceRowCache.Clear();
             locateButtons.Clear();
-            if (filtered.Count == 0) { return; }
 
             int rowH = Math.Max(36, GUI.IntScale(38f));
             for (int i = 0; i < filtered.Count; i++)
@@ -719,7 +722,106 @@ namespace XenoEnergistics.UI
                 };
             }
 
+            // Read-only collapsible summary of XE built-in auto-powered nodes (host/drive/machines/displays).
+            AppendXeBuiltInNodesSection(subId, rowW, rowH);
+
             XeUiKit.FlushListBox(deviceListBox, prevScroll);
+        }
+
+        private void AppendXeBuiltInNodesSection(int subId, int rowW, int rowH)
+        {
+            if (deviceListBox == null || subId == 0) { return; }
+            var xeNodes = new List<(Item Item, string Room, float Watts)>();
+            float totalW = 0f;
+            var allNodes = XenoEnergistics.Network.XeNodeRegistry.GetNodes();
+            for (int i = 0; i < allNodes.Count; i++)
+            {
+                var node = allNodes[i];
+                if (node == null || node.Removed || node.ParentInventory != null || node.Submarine?.ID != subId) { continue; }
+                XenoEnergistics.Network.XeNodeRegistry.GetCachedPowerComponents(node, out var controller, out var powered);
+                float w = 0f;
+                if (controller != null)
+                {
+                    if (controller.IsHealthy) { w = Math.Max(0f, controller.PowerConsumption); }
+                }
+                else if (powered != null && node.ConditionPercentage > 0.01f)
+                {
+                    w = Math.Max(0f, powered.PowerConsumption);
+                }
+                totalW += w;
+                xeNodes.Add((node, node.CurrentHull?.DisplayName?.Value ?? "-", w));
+            }
+            if (xeNodes.Count == 0) { return; }
+
+            var hdrBtn = new GUIButton(
+                new RectTransform(new Point(rowW, Math.Max(26, GUI.IntScale(28f))), deviceListBox.Content.RectTransform, isFixedSize: true),
+                $"{(xeNodesExpanded ? "▾" : "▸")} {TextManager.Get("xe.power.nodes.header").Fallback("XE Built-in Nodes (Auto-Powered)").Value}  ({xeNodes.Count}  {totalW / 1000f:0.00} kW)",
+                Alignment.CenterLeft,
+                "GUIButtonSmall")
+            {
+                TextColor = new Color(126, 214, 198, 255),
+                OnClicked = (_, _) =>
+                {
+                    xeNodesExpanded = !xeNodesExpanded;
+                    lastDeviceListSignature = string.Empty;
+                    lastDeviceStructureSignature = string.Empty;
+                    RebuildDeviceListIfChanged(subId, default);
+                    return true;
+                }
+            };
+            if (hdrBtn.TextBlock != null)
+            {
+                hdrBtn.TextBlock.Padding = new Vector4(6, 0, 6, 0);
+                hdrBtn.TextBlock.AutoScaleHorizontal = true;
+            }
+
+            if (!xeNodesExpanded) { return; }
+
+            xeNodes.Sort(static (a, b) => b.Watts.CompareTo(a.Watts));
+            for (int i = 0; i < xeNodes.Count; i++)
+            {
+                var (nodeItem, room, watts) = xeNodes[i];
+                ushort nodeId = nodeItem.ID;
+                string nodeName = nodeItem.Name;
+                var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, Math.Max(30, rowH - 6)), deviceListBox.Content.RectTransform, isFixedSize: true), "ListBoxElement")
+                {
+                    Color = new Color(18, 28, 32, 165)
+                };
+                var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.965f, 0.80f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
+                {
+                    Stretch = true,
+                    RelativeSpacing = 0.014f
+                };
+                var sp = nodeItem.Prefab?.InventoryIcon ?? nodeItem.Prefab?.Sprite;
+                if (sp != null)
+                {
+                    new GUIImage(new RectTransform(new Vector2(0.84f, 0.84f), rowLayout.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), sp, scaleToFit: true)
+                    {
+                        Color = nodeItem.Prefab!.InventoryIcon != null ? nodeItem.Prefab.InventoryIconColor : nodeItem.Prefab.SpriteColor,
+                        CanBeFocused = false
+                    };
+                }
+                new GUITextBlock(new RectTransform(new Vector2(0.56f, 1f), rowLayout.RectTransform), nodeName, GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
+                {
+                    AutoScaleHorizontal = true,
+                    CanBeFocused = false
+                };
+                new GUITextBlock(new RectTransform(new Vector2(0.28f, 1f), rowLayout.RectTransform), $"{room}  {watts:0}W", new Color(150, 210, 210), GUIStyle.SmallFont, Alignment.CenterRight)
+                {
+                    AutoScaleHorizontal = true,
+                    CanBeFocused = false
+                };
+                var locBtn = XeUiKit.IconButton(
+                    new RectTransform(new Vector2(0.82f, 0.82f), rowLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                    XeRuleIconHelper.GetUiIconSprite(XeUiIcon.LocateTarget),
+                    TextManager.Get("xe.tip.locate"),
+                    () => LocateEntity(nodeId),
+                    out _,
+                    XeRuleIconHelper.VanillaIconNormal,
+                    iconScale: 0.74f);
+                XeCabinetLocatorOverlay.AttachHoldPan(locBtn, () => nodeId, () => $"{nodeName} ({room})");
+                locateButtons.Add((locBtn, nodeId));
+            }
         }
 
         private static void ResolveDeviceRowVisuals(
@@ -784,8 +886,24 @@ namespace XenoEnergistics.UI
 
         private static float ComputeSubXeSystemWatts(int subId)
         {
-            if (subId == 0) { return 0f; }
-            float totalW = 0f;
+            ComputeSubXeSystemBreakdown(subId, out float ctrlW, out float driveW, out float machW, out float dispW, out _);
+            return ctrlW + driveW + machW + dispW;
+        }
+
+        private static void ComputeSubXeSystemBreakdown(
+            int subId,
+            out float ctrlW,
+            out float driveW,
+            out float machW,
+            out float dispW,
+            out int count)
+        {
+            ctrlW = 0f;
+            driveW = 0f;
+            machW = 0f;
+            dispW = 0f;
+            count = 0;
+            if (subId == 0) { return; }
             var nodes = XenoEnergistics.Network.XeNodeRegistry.GetNodes();
             for (int i = 0; i < nodes.Count; i++)
             {
@@ -794,20 +912,22 @@ namespace XenoEnergistics.UI
                 {
                     continue;
                 }
+                count++;
                 XenoEnergistics.Network.XeNodeRegistry.GetCachedPowerComponents(node, out var controller, out var powered);
+                float w = 0f;
                 if (controller != null)
                 {
-                    if (controller.IsHealthy)
-                    {
-                        totalW += Math.Max(0f, controller.PowerConsumption);
-                    }
+                    if (controller.IsHealthy) { w = Math.Max(0f, controller.PowerConsumption); }
+                    ctrlW += w;
                 }
                 else if (powered != null && node.ConditionPercentage > 0.01f)
                 {
-                    totalW += Math.Max(0f, powered.PowerConsumption);
+                    w = Math.Max(0f, powered.PowerConsumption);
+                    if (node.GetComponent<XeDriveComponent>() != null) { driveW += w; }
+                    else if (node.GetComponent<XeAutoAssemblerComponent>() != null) { machW += w; }
+                    else { dispW += w; }
                 }
             }
-            return totalW;
         }
 
         private static string BuildPowerBreakdownTooltip(
@@ -817,24 +937,36 @@ namespace XenoEnergistics.UI
             float supplyWatts)
         {
             float safeSupplyW = Math.Max(0f, supplyWatts);
-            float wirelessW = Math.Max(0f, wpSnap.TotalDemandWatts);
-            float xeSelfW = ComputeSubXeSystemWatts(subId);
+            float dischargeW = Math.Max(0f, -poolSnap.NetFlowWatts);
             float chargeW = Math.Max(0f, poolSnap.NetFlowWatts);
-            float otherWiredW = Math.Max(0f, safeSupplyW - wirelessW - xeSelfW - chargeW);
+            float wirelessW = Math.Max(0f, wpSnap.TotalDemandWatts);
+            ComputeSubXeSystemBreakdown(subId, out float ctrlW, out float driveW, out float machW, out float dispW, out _);
+            float xeSelfW = ctrlW + driveW + machW + dispW;
+            float totalDemandW = wirelessW + xeSelfW + chargeW;
+            float balanceW = safeSupplyW + dischargeW - totalDemandW;
 
-            return TextManager.GetWithVariables(
-                "xe.power.breakdown.tip",
-                ("%1", $"{safeSupplyW / 1000f:0.00}"),
-                ("%2", $"{wirelessW / 1000f:0.00}"),
-                ("%3", $"{xeSelfW / 1000f:0.00}"),
-                ("%4", $"{chargeW / 1000f:0.00}"),
-                ("%5", $"{otherWiredW / 1000f:0.00}"))
-                .Fallback(
-                    $"‖color:#f2c44d‖Ship Power Breakdown ({safeSupplyW / 1000f:0.00} kW)‖color:end‖\n" +
-                    $"  ‖color:#4cd4f0‖Ship Wireless: {wirelessW / 1000f:0.00} kW‖color:end‖\n" +
-                    $"  ‖color:#c8d6dc‖XE System Self: {xeSelfW / 1000f:0.00} kW‖color:end‖ (Host/Drives/Machines/Panels)\n" +
-                    $"  ‖color:#4ce69e‖Matrix Charging: {chargeW / 1000f:0.00} kW‖color:end‖\n" +
-                    $"  ‖color:#8da2ad‖Other Wired Grid: {otherWiredW / 1000f:0.00} kW‖color:end‖ (Unenrolled lights/doors/relays)").Value;
+            var sb = new StringBuilder(256);
+            sb.Append($"‖color:#f2c44d‖{TextManager.GetWithVariable("xe.power.breakdown.totaldemand", "%1", $"{totalDemandW / 1000f:0.00}").Fallback($"Total Demand: {totalDemandW / 1000f:0.00} kW").Value}‖color:end‖");
+            sb.Append($"\n  ‖color:#4cd4f0‖{TextManager.GetWithVariable("xe.power.breakdown.supply", "%1", $"{safeSupplyW / 1000f:0.00}").Fallback($"Reactor Output: {safeSupplyW / 1000f:0.00} kW").Value}‖color:end‖");
+            if (dischargeW > 1f)
+            {
+                sb.Append($"\n  ‖color:#4ce69e‖{TextManager.GetWithVariable("xe.power.breakdown.discharge", "%1", $"{dischargeW / 1000f:0.00}").Fallback($"Matrix Discharge: {dischargeW / 1000f:0.00} kW").Value}‖color:end‖");
+            }
+            sb.Append($"\n  ‖color:#4cd4f0‖T0 {wpSnap.Tier0DemandWatts / 1000f:0.00} / T1 {wpSnap.Tier1DemandWatts / 1000f:0.00} / T2 {wpSnap.Tier2DemandWatts / 1000f:0.00} kW ({wirelessW / 1000f:0.00} kW)‖color:end‖");
+            sb.Append($"\n  ‖color:#c8d6dc‖{TextManager.GetWithVariables("xe.power.breakdown.xebreak", ("%1", $"{ctrlW / 1000f:0.00}"), ("%2", $"{driveW / 1000f:0.00}"), ("%3", $"{machW / 1000f:0.00}"), ("%4", $"{dispW / 1000f:0.00}")).Fallback($"Host {ctrlW / 1000f:0.00} / Drive {driveW / 1000f:0.00} / Machines {machW / 1000f:0.00} / Display {dispW / 1000f:0.00} kW").Value}‖color:end‖");
+            if (chargeW > 1f)
+            {
+                sb.Append($"\n  ‖color:#4ce69e‖{TextManager.GetWithVariable("xe.power.breakdown.charge", "%1", $"{chargeW / 1000f:0.00}").Fallback($"Matrix Charging: {chargeW / 1000f:0.00} kW").Value}‖color:end‖");
+            }
+            if (balanceW >= -5f)
+            {
+                sb.Append($"\n  ‖color:#8da2ad‖{TextManager.GetWithVariable("xe.power.breakdown.other", "%1", $"{Math.Max(0f, balanceW) / 1000f:0.00}").Fallback($"Other Wired / Margin: {Math.Max(0f, balanceW) / 1000f:0.00} kW").Value}‖color:end‖");
+            }
+            else
+            {
+                sb.Append($"\n  ‖color:#eb6c62‖{TextManager.GetWithVariable("xe.power.breakdown.deficit", "%1", $"{balanceW / 1000f:0.00}").Fallback($"Deficit / Unmet: {balanceW / 1000f:0.00} kW").Value}‖color:end‖");
+            }
+            return sb.ToString();
         }
 
         private void DrawTrendLegend(SpriteBatch sb, GUICustomComponent component)

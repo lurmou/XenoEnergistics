@@ -41,6 +41,10 @@
   <xe.bus.access.rw>Read/Write</xe.bus.access.rw>
   <xe.bus.access.ro>Read-Only</xe.bus.access.ro>
   <xe.bus.access.wo>Write-Only</xe.bus.access.wo>
+  <xe.bus.tagsrc.vanilla>Vanilla</xe.bus.tagsrc.vanilla>
+  <xe.bus.tagsrc.custom>Custom</xe.bus.tagsrc.custom>
+  <xe.bus.tagsrc.any>Accept All</xe.bus.tagsrc.any>
+  <xe.bus.tagsrc.tip>Vanilla tags: %1 (click Auto-Zone above to re-sync)</xe.bus.tagsrc.tip>
   <xe.bus.autozone>Auto-Zone</xe.bus.autozone>
   <xe.bus.allowtags>Allow Tags</xe.bus.allowtags>
   <xe.bus.denytags>Deny Tags</xe.bus.denytags>
@@ -58,6 +62,7 @@
   <xe.msg.unlinked>Unlinked cabinet from Host Terminal</xe.msg.unlinked>
 
   <xe.result.unauthorized>Unauthorized or team mismatch</xe.result.unauthorized>
+  <xe.result.protocolmismatch>XE protocol mismatch between client and server; update both</xe.result.protocolmismatch>
   <xe.result.outofrange>Target out of range</xe.result.outofrange>
   <xe.result.networkoffline>Logistics network offline</xe.result.networkoffline>
   <xe.result.nopower>Device has no power</xe.result.nopower>
@@ -221,11 +226,13 @@
   <xe.craft.autorule.title>Auto-Maintenance Overview</xe.craft.autorule.title>
   <xe.craft.autorule.status>Rule Status</xe.craft.autorule.status>
   <xe.craft.autorule.stockline>Usable / Target / In-Flight</xe.craft.autorule.stockline>
-  <xe.craft.autorule.refillline>0% Empty / In-Flight</xe.craft.autorule.refillline>
+  <xe.craft.autorule.refillline>To Refill / In-Flight</xe.craft.autorule.refillline>
   <xe.craft.autorule.deconline>Stock / Keep Target / In-Flight</xe.craft.autorule.deconline>
   <xe.craft.autorule.deconsummary>Stock %1 / Keep %2</xe.craft.autorule.deconsummary>
   <xe.craft.autorule.pendingdecon>In progress: %1   Excess pending: %2</xe.craft.autorule.pendingdecon>
+  <xe.craft.autorule.deconsummaryline>Stock %1   Keep %2   Pending %3   Active %4</xe.craft.autorule.deconsummaryline>
   <xe.craft.autorule.status.satisfied>OK</xe.craft.autorule.status.satisfied>
+  <xe.craft.autorule.status.standby>Standby</xe.craft.autorule.status.standby>
   <xe.craft.autorule.status.active>Active</xe.craft.autorule.status.active>
   <xe.craft.autorule.status.missing>Missing</xe.craft.autorule.status.missing>
   <xe.craft.autorule.status.nomachine>No Machine</xe.craft.autorule.status.nomachine>
@@ -560,6 +567,17 @@
   <xe.power.legend.gen>Total</xe.power.legend.gen>
   <xe.power.legend.load>Wireless</xe.power.legend.load>
   <xe.power.breakdown.tip>‖color:#f2c44d‖Ship Power Breakdown (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖Ship Wireless: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖XE System Self: %3 kW‖color:end‖ (Host/Drives/Machines/Panels)\n  ‖color:#4ce69e‖Matrix Charging: %4 kW‖color:end‖\n  ‖color:#8da2ad‖Other Wired Grid: %5 kW‖color:end‖ (Unenrolled lights/doors/relays)</xe.power.breakdown.tip>
+  <xe.net.autozoneall>Auto-Zone Empty</xe.net.autozoneall>
+  <xe.net.autozoneall.tip>Auto-zone only unconfigured cabinets (never overwrites custom rules)</xe.net.autozoneall.tip>
+  <xe.msg.bulkautozoned>Auto-zoned %1 empty cabinets</xe.msg.bulkautozoned>
+  <xe.power.nodes.header>XE Built-in Nodes (Auto-Powered)</xe.power.nodes.header>
+  <xe.power.breakdown.discharge>Matrix Discharge: %1 kW</xe.power.breakdown.discharge>
+  <xe.power.breakdown.deficit>Deficit / Unmet: %1 kW</xe.power.breakdown.deficit>
+  <xe.power.breakdown.xebreak>Host %1 / Drive %2 / Machines %3 / Display %4 kW</xe.power.breakdown.xebreak>
+  <xe.power.breakdown.totaldemand>Total Demand: %1 kW</xe.power.breakdown.totaldemand>
+  <xe.power.breakdown.supply>Reactor Output: %1 kW</xe.power.breakdown.supply>
+  <xe.power.breakdown.charge>Matrix Charging: %1 kW</xe.power.breakdown.charge>
+  <xe.power.breakdown.other>Other Wired / Margin: %1 kW</xe.power.breakdown.other>
   <xe.header.energyflow>Net %1kW</xe.header.energyflow>
   <xe.header.energyidle>Energy</xe.header.energyidle>
   <xe.header.energycharge>Chg %1kW</xe.header.energycharge>
@@ -860,6 +878,7 @@ Click to configure Keep Only / Stock Quota</xe.ui.cabxe.tip>
   <xe.store.delivertoxe.done>Delivered %1 purchased item(s) directly to the XE Terminal</xe.store.delivertoxe.done>
   <xe.store.delivertoxe.partial>Delivered %1 item(s) to the XE Terminal; %2 overflow item(s) moved to inventory</xe.store.delivertoxe.partial>
   <xe.bus.filterstrip.label>Filter Rules</xe.bus.filterstrip.label>
+  <xe.ui.cats.short>Categories</xe.ui.cats.short>
   <xe.net.quickadd.filter>+Flt</xe.net.quickadd.filter>
   <xe.net.quickadd.filter.tip>Add this item to filter rules</xe.net.quickadd.filter.tip>
   <xe.net.quickadd.keep>+Keep</xe.net.quickadd.keep>

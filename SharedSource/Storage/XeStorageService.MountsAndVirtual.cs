@@ -591,15 +591,18 @@ namespace XenoEnergistics.Storage
                 string prevDerived = mc.LastVanillaDerivedTags;
                 mc.LastVanillaDerivedTags = syncedTags;
                 // Only auto-follow vanilla container tag edits when the cabinet's AllowTags has NOT been
-                // customized in XE (empty, or still matches the previously derived vanilla tags).
+                // customized in XE (matches the previously derived vanilla tags, or both empty).
                 // Use the Auto-Zone button to explicitly re-sync and resume following vanilla tags.
-                bool isFollowingVanilla = string.IsNullOrWhiteSpace(cfg.AllowTags) ||
-                                          string.Equals(cfg.AllowTags.Trim(), prevDerived.Trim(), StringComparison.Ordinal);
+                bool isFollowingVanilla = string.IsNullOrWhiteSpace(prevDerived)
+                    ? string.IsNullOrWhiteSpace(cfg.AllowTags)
+                    : string.Equals(cfg.AllowTags.Trim(), prevDerived.Trim(), StringComparison.Ordinal);
                 if (!isFollowingVanilla) { continue; }
                 if (!string.Equals(cfg.AllowTags, syncedTags, StringComparison.Ordinal))
                 {
                     cfg.AllowTags = syncedTags;
                     hostCtrl.SetCabinetConfig(mc.ContainerId, cfg);
+                    _pickupOutBackoff.Remove(mc.ContainerId);
+                    ReconcileMountsSafe();
                     OnBusConfigSynced?.Invoke(mc.ContainerId, hostCtrl.GetCabinetConfig(mc.ContainerId), new[] { mc.ContainerId });
                 }
             }
@@ -714,7 +717,7 @@ namespace XenoEnergistics.Storage
                                     if (inner == null || inner.Removed) { continue; }
                                     int innerMaxStack = Math.Min(inner.Prefab.GetMaxStackSize(ioInv), nestedIo.MaxCount);
                                     items.Add(new ItemSnapshot(
-                                        new XeItemKey(inner.Prefab.Identifier, inner.Quality),
+                                        XeItemVariantHelper.BuildItemKey(inner, out _),
                                         GetSafeConditionPercentage(inner),
                                         Math.Max(1, innerMaxStack)));
                                 }

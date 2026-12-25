@@ -118,7 +118,7 @@ namespace Barotrauma.Items.Components
             Color condClr = condPct < 35 ? GUIStyle.Red : (condPct < 70 ? GUIStyle.Orange : GUIStyle.Green);
             string condHex = XMLExtensions.ToStringHex(condClr);
             string qSuffix = SavedQuality > 0
-                ? $" · ‖color:{GetQualityHex(SavedQuality)}‖Q{SavedQuality}‖color:end‖"
+                ? $" | ‖color:{GetQualityHex(SavedQuality)}‖Q{SavedQuality}‖color:end‖"
                 : string.Empty;
             string detailLine = TextManager.GetWithVariables(
                 "xe.packed.tooltip.detail",

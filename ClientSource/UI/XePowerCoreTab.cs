@@ -63,8 +63,7 @@ namespace XenoEnergistics.UI
         // Summary & Matrix UI
         private GUITextBlock? matrixSummaryLabel;
         private GUIButton? locateMatrixBtn;
-        private GUIProgressBar? matrixBar;
-        private GUITextBlock? matrixBarLabel;
+        private bool xeNodesExpanded;
 
         // Trend Graph UI
         private GUITextBlock? trendStatusLabel;
@@ -278,25 +277,19 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.012f
             };
 
-            // 1) Energy Matrix Card (0.14)
-            var matrixFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.14f), leftCol.RectTransform), "InnerFrameDark");
-            var matrixCol = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.88f), matrixFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopLeft)
-            {
-                Stretch = true,
-                RelativeSpacing = 0.08f
-            };
-
-            var matrixHdr = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.48f), matrixCol.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            // 1) Compact Energy Matrix Summary Header (0.075 — top header already hosts the live kJ bar)
+            var matrixFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.075f), leftCol.RectTransform), "InnerFrameDark");
+            var matrixHdr = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.80f), matrixFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.02f
             };
-            new GUITextBlock(new RectTransform(new Vector2(0.22f, 1f), matrixHdr.RectTransform), TextManager.Get("xe.power.matrix").Fallback("XE Energy Matrix"), Color.LightGreen, GUIStyle.SmallFont, Alignment.CenterLeft)
+            new GUITextBlock(new RectTransform(new Vector2(0.24f, 1f), matrixHdr.RectTransform), TextManager.Get("xe.power.matrix").Fallback("XE Energy Matrix"), Color.LightGreen, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 ToolTip = TextManager.Get("xe.tip.matrix"),
                 AutoScaleHorizontal = true
             };
-            matrixSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(0.70f, 1f), matrixHdr.RectTransform), string.Empty, GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
+            matrixSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(0.68f, 1f), matrixHdr.RectTransform), string.Empty, GUIStyle.TextColorBright, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 ToolTip = TextManager.Get("xe.tip.matrix"),
                 AutoScaleHorizontal = true
@@ -314,15 +307,8 @@ namespace XenoEnergistics.UI
                 FindEnergyCellDriveIds,
                 () => TextManager.Get("xe.power.matrix").Fallback("XE Energy Matrix").Value);
 
-            matrixBar = new GUIProgressBar(new RectTransform(new Vector2(1f, 0.44f), matrixCol.RectTransform), 0f, GUIStyle.ColorInventoryFull);
-            matrixBarLabel = new GUITextBlock(new RectTransform(Vector2.One, matrixBar.RectTransform, Anchor.Center), string.Empty, Color.White, GUIStyle.SmallFont, Alignment.Center)
-            {
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
-            };
-
-            // 2) Native 90s 3-Curve Trend Chart (0.38)
-            var trendFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.38f), leftCol.RectTransform), "InnerFrameDark");
+            // 2) Native 90s 3-Curve Trend Chart (0.445 — reclaimed height from removed duplicate energy bar)
+            var trendFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.445f), leftCol.RectTransform), "InnerFrameDark");
             var trendCol = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.94f), trendFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopLeft)
             {
                 Stretch = true,
@@ -1430,27 +1416,6 @@ namespace XenoEnergistics.UI
                     matrixSummaryLabel.SetRichText(XeUiPalette.JoinMetrics(
                         $"‖color:{dimHex}‖{etaText}‖color:end‖",
                         $"‖color:{dimHex}‖{cellStr}‖color:end‖"));
-                }
-            }
-
-            if (matrixBar != null)
-            {
-                float ratio = poolSnap.CapacityWMin > 0.01f ? Math.Clamp(poolSnap.ChargeRatio, 0f, 1f) : 0f;
-                float resRatio = Math.Clamp(poolSnap.ReserveRatio, 0f, 0.80f);
-                bool lowWarn = poolSnap.CapacityWMin > 0.01f && ratio < Math.Max(0.16f, resRatio);
-                bool midWarn = poolSnap.CapacityWMin > 0.01f && !lowWarn && ratio < 0.35f;
-                matrixBar.BarSize = ratio;
-                matrixBar.Color = lowWarn
-                    ? GUIStyle.Red
-                    : (midWarn ? GUIStyle.Orange : GUIStyle.ColorInventoryFull);
-                if (matrixBarLabel != null)
-                {
-                    float storedKj = poolSnap.StoredWMin * 0.06f;
-                    float capKj = poolSnap.CapacityWMin * 0.06f;
-                    matrixBarLabel.Text = poolSnap.CapacityWMin > 0.01f
-                        ? $"{storedKj:0} / {capKj:0} kJ ({ratio * 100f:0.0}%)"
-                        : TextManager.Get("xe.header.energyempty").Fallback("Energy: No Cells").Value;
-                    matrixBarLabel.TextColor = poolSnap.CapacityWMin > 0.01f ? Color.White : GUIStyle.TextColorDim;
                 }
             }
 

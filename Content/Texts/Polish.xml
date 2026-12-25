@@ -41,6 +41,10 @@
   <xe.bus.access.rw>Odczyt/Zapis</xe.bus.access.rw>
   <xe.bus.access.ro>Tylko odczyt</xe.bus.access.ro>
   <xe.bus.access.wo>Tylko zapis</xe.bus.access.wo>
+  <xe.bus.tagsrc.vanilla>Jak oryginał</xe.bus.tagsrc.vanilla>
+  <xe.bus.tagsrc.custom>Własne</xe.bus.tagsrc.custom>
+  <xe.bus.tagsrc.any>Wszystko</xe.bus.tagsrc.any>
+  <xe.bus.tagsrc.tip>Tagi bazowe: %1 (kliknij Auto-Strefa, aby zsynchronizować)</xe.bus.tagsrc.tip>
   <xe.bus.autozone>Auto-strefa</xe.bus.autozone>
   <xe.bus.allowtags>Dozwolone tagi</xe.bus.allowtags>
   <xe.bus.denytags>Wykluczone tagi</xe.bus.denytags>
@@ -58,6 +62,7 @@
   <xe.msg.unlinked>Odłączono szafkę od Terminala głównego</xe.msg.unlinked>
 
   <xe.result.unauthorized>Brak uprawnień lub inna drużyna</xe.result.unauthorized>
+  <xe.result.protocolmismatch>Niezgodna wersja protokołu XE między klientem a serwerem</xe.result.protocolmismatch>
   <xe.result.outofrange>Cel poza zasięgiem</xe.result.outofrange>
   <xe.result.networkoffline>Sieć logistyczna offline</xe.result.networkoffline>
   <xe.result.nopower>Urządzenie bez zasilania</xe.result.nopower>
@@ -221,11 +226,13 @@
   <xe.craft.autorule.title>Przegląd auto-konserwacji</xe.craft.autorule.title>
   <xe.craft.autorule.status>Status reguły</xe.craft.autorule.status>
   <xe.craft.autorule.stockline>Sprawne / Cel / W toku</xe.craft.autorule.stockline>
-  <xe.craft.autorule.refillline>Puste 0% / W uzupełn.</xe.craft.autorule.refillline>
+  <xe.craft.autorule.refillline>Do uzupełn. / W uzupełn.</xe.craft.autorule.refillline>
   <xe.craft.autorule.deconline>Zapas / Zachowaj / W rozb.</xe.craft.autorule.deconline>
   <xe.craft.autorule.deconsummary>Stan %1 / Zachowaj %2</xe.craft.autorule.deconsummary>
   <xe.craft.autorule.pendingdecon>W trakcie: %1   Nadmiar: %2</xe.craft.autorule.pendingdecon>
+  <xe.craft.autorule.deconsummaryline>Zapas %1   Zachowaj %2   Oczekuje %3   Aktywne %4</xe.craft.autorule.deconsummaryline>
   <xe.craft.autorule.status.satisfied>OK</xe.craft.autorule.status.satisfied>
+  <xe.craft.autorule.status.standby>Gotowy</xe.craft.autorule.status.standby>
   <xe.craft.autorule.status.active>Aktywna</xe.craft.autorule.status.active>
   <xe.craft.autorule.status.missing>Braki</xe.craft.autorule.status.missing>
   <xe.craft.autorule.status.nomachine>Brak masz.</xe.craft.autorule.status.nomachine>
@@ -560,6 +567,17 @@
   <xe.power.legend.gen>Razem</xe.power.legend.gen>
   <xe.power.legend.load>Bezprzew.</xe.power.legend.load>
   <xe.power.breakdown.tip>‖color:#f2c44d‖Podział mocy okrętu (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖Bezprzew. okrętu: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖System XE: %3 kW‖color:end‖ (Host/Napędy/Maszyny/Panele)\n  ‖color:#4ce69e‖Ładowanie matrycy: %4 kW‖color:end‖\n  ‖color:#8da2ad‖Inne przewodowe: %5 kW‖color:end‖ (światła/drzwi/przekaźniki)</xe.power.breakdown.tip>
+  <xe.net.autozoneall>Auto-strefa pustych</xe.net.autozoneall>
+  <xe.net.autozoneall.tip>Auto-strefa tylko dla szafek bez filtra (nie nadpisuje własnych reguł)</xe.net.autozoneall.tip>
+  <xe.msg.bulkautozoned>Automatycznie przypisano %1 pustych szafek</xe.msg.bulkautozoned>
+  <xe.power.nodes.header>Wbudowane węzły XE (Auto-zasilanie)</xe.power.nodes.header>
+  <xe.power.breakdown.discharge>Rozładowanie matrycy: %1 kW</xe.power.breakdown.discharge>
+  <xe.power.breakdown.deficit>Deficyt mocy: %1 kW</xe.power.breakdown.deficit>
+  <xe.power.breakdown.xebreak>Host %1 / Napęd %2 / Maszyny %3 / Ekran %4 kW</xe.power.breakdown.xebreak>
+  <xe.power.breakdown.totaldemand>Całkowite zapotrzebowanie: %1 kW</xe.power.breakdown.totaldemand>
+  <xe.power.breakdown.supply>Moc Reaktora: %1 kW</xe.power.breakdown.supply>
+  <xe.power.breakdown.charge>Ładowanie Matrycy: %1 kW</xe.power.breakdown.charge>
+  <xe.power.breakdown.other>Inne / Zapas: %1 kW</xe.power.breakdown.other>
   <xe.header.energyflow>Netto %1kW</xe.header.energyflow>
   <xe.header.energyidle>Energia</xe.header.energyidle>
   <xe.header.energycharge>Ład %1kW</xe.header.energycharge>
@@ -860,6 +878,7 @@ Kliknij, aby skonfigurować Tylko zachowaj / Limit zapasu</xe.ui.cabxe.tip>
   <xe.store.delivertoxe.done>Dostarczono %1 zakupionych przedmiotów bezpośrednio do terminala XE</xe.store.delivertoxe.done>
   <xe.store.delivertoxe.partial>Dostarczono %1 przedmiot(ów) do terminala XE; %2 przeniesiono do ekwipunku z braku miejsca</xe.store.delivertoxe.partial>
   <xe.bus.filterstrip.label>Reguły filtru</xe.bus.filterstrip.label>
+  <xe.ui.cats.short>Kategorie</xe.ui.cats.short>
   <xe.net.quickadd.filter>+Flt</xe.net.quickadd.filter>
   <xe.net.quickadd.filter.tip>Dodaj ten przedmiot do reguł filtru</xe.net.quickadd.filter.tip>
   <xe.net.quickadd.keep>+Zch</xe.net.quickadd.keep>

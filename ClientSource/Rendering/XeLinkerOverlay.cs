@@ -135,8 +135,8 @@ namespace XenoEnergistics.Rendering
                     Color hintClr = hasClip ? GUIStyle.Green : Color.Cyan;
                     DrawWorldBox(spriteBatch, cam, hoveredItem, hintClr, 2.5f);
                     string hint = hasClip
-                        ? TextManager.Get("xe.vanilladisplay.hint.paste").Fallback("LMB: Paste Binding · RMB: Copy").Value
-                        : TextManager.Get("xe.vanilladisplay.hint.bind").Fallback("LMB: Wireless XE Config · RMB: Copy").Value;
+                        ? TextManager.Get("xe.vanilladisplay.hint.paste").Fallback("LMB: Paste Binding / RMB: Copy").Value
+                        : TextManager.Get("xe.vanilladisplay.hint.bind").Fallback("LMB: Wireless XE Config / RMB: Copy").Value;
                     GUI.DrawString(spriteBatch, cursorScreen + new Vector2(18f, 18f), hint, hintClr, Color.Black * 0.8f, 3, GUIStyle.SmallFont);
                 }
                 else if (XeLinkerComponent.IsDisplayPanel(hoveredItem))
@@ -145,7 +145,7 @@ namespace XenoEnergistics.Rendering
                     Color hintClr = hasClip ? GUIStyle.Green : Color.Cyan;
                     DrawWorldBox(spriteBatch, cam, hoveredItem, hintClr, 2.5f);
                     string hint = hasClip
-                        ? TextManager.Get("xe.display.hint.paste").Fallback("LMB: Paste Screen Layout · RMB: Copy").Value
+                        ? TextManager.Get("xe.display.hint.paste").Fallback("LMB: Paste Screen Layout / RMB: Copy").Value
                         : TextManager.Get("xe.display.hint.copy").Fallback("RMB: Copy Screen Layout (E: Open Editor)").Value;
                     GUI.DrawString(spriteBatch, cursorScreen + new Vector2(18f, 18f), hint, hintClr, Color.Black * 0.8f, 3, GUIStyle.SmallFont);
                 }

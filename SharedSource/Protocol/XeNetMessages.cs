@@ -69,7 +69,8 @@ namespace XenoEnergistics.Protocol
         VanillaDisplayVisualSync = 62,
         StatusMonitorSearchRequest = 63,
         StatusMonitorSearchResult = 64,
-        ProtocolVersionSync = 65
+        ProtocolVersionSync = 65,
+        DriveConfigSync = 66
     }
 
     public static class XeNetProtocol
@@ -566,6 +567,25 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public ushort SourceTerminalId;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetDriveConfigSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort DriveId;
+
+        [NetworkSerialize]
+        public int Priority;
+
+        [NetworkSerialize]
+        public XeAccessMode AccessMode;
+
+        [NetworkSerialize]
+        public string AllowTags;
+
+        [NetworkSerialize]
+        public string DenyTags;
     }
 
     [NetworkSerialize]

@@ -1011,12 +1011,30 @@ namespace XenoEnergistics.UI
             GUI.DrawRectangle(spriteBatch, cellRect, border, isFilled: false, thickness: borderThickness);
 
             ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out ItemPrefab? prefab);
-            Sprite? icon = prefab?.InventoryIcon ?? prefab?.Sprite;
+            Sprite? icon;
+            if (XeRuleIconHelper.IsSpriteDrawable(prefab?.InventoryIcon))
+            {
+                icon = prefab!.InventoryIcon;
+            }
+            else if (XeRuleIconHelper.IsSpriteDrawable(prefab?.Sprite))
+            {
+                icon = prefab!.Sprite;
+            }
+            else if (prefab != null)
+            {
+                icon = XeRuleIconHelper.GetMiscFallbackSprite();
+            }
+            else
+            {
+                icon = null;
+            }
             if (XeRuleIconHelper.IsSpriteDrawable(icon))
             {
                 Color iconColor = prefab == null
                     ? Color.White
-                    : (ReferenceEquals(icon, prefab.InventoryIcon) ? prefab.InventoryIconColor : prefab.SpriteColor);
+                    : (ReferenceEquals(icon, prefab.InventoryIcon)
+                        ? prefab.InventoryIconColor
+                        : (ReferenceEquals(icon, prefab.Sprite) ? prefab.SpriteColor : Color.White * 0.72f));
 
                 if (entry.TotalCount == 0 && item.IsCraftable)
                 {
@@ -1141,13 +1159,19 @@ namespace XenoEnergistics.UI
             }
 
             ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out ItemPrefab? prefab);
-            Sprite? icon = prefab?.InventoryIcon ?? prefab?.Sprite;
+            Sprite? icon = XeRuleIconHelper.IsSpriteDrawable(prefab?.InventoryIcon)
+                ? prefab!.InventoryIcon
+                : (XeRuleIconHelper.IsSpriteDrawable(prefab?.Sprite)
+                    ? prefab!.Sprite
+                    : (prefab != null ? XeRuleIconHelper.GetMiscFallbackSprite() : null));
             int iconBox = rowRect.Height - 6;
             if (XeRuleIconHelper.IsSpriteDrawable(icon))
             {
                 Color iconColor = prefab == null
                     ? Color.White
-                    : (ReferenceEquals(icon, prefab.InventoryIcon) ? prefab.InventoryIconColor : prefab.SpriteColor);
+                    : (ReferenceEquals(icon, prefab.InventoryIcon)
+                        ? prefab.InventoryIconColor
+                        : (ReferenceEquals(icon, prefab.Sprite) ? prefab.SpriteColor : Color.White * 0.72f));
                 if (entry.TotalCount == 0 && item.IsCraftable)
                 {
                     iconColor *= 0.72f;

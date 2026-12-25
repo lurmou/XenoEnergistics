@@ -41,6 +41,10 @@
   <xe.bus.access.rw>読込/書込</xe.bus.access.rw>
   <xe.bus.access.ro>読込専用</xe.bus.access.ro>
   <xe.bus.access.wo>書込専用</xe.bus.access.wo>
+  <xe.bus.tagsrc.vanilla>バニラ追従</xe.bus.tagsrc.vanilla>
+  <xe.bus.tagsrc.custom>カスタム</xe.bus.tagsrc.custom>
+  <xe.bus.tagsrc.any>全許可</xe.bus.tagsrc.any>
+  <xe.bus.tagsrc.tip>バニラタグ: %1（右上の自動区分で再同期）</xe.bus.tagsrc.tip>
   <xe.bus.autozone>自動分類</xe.bus.autozone>
   <xe.bus.allowtags>許可タグ</xe.bus.allowtags>
   <xe.bus.denytags>除外タグ</xe.bus.denytags>
@@ -58,6 +62,7 @@
   <xe.msg.unlinked>キャビネットのリンクを解除しました</xe.msg.unlinked>
 
   <xe.result.unauthorized>権限不足またはチーム不一致</xe.result.unauthorized>
+  <xe.result.protocolmismatch>XE モッドのバージョンがクライアントとサーバーで不一致です</xe.result.protocolmismatch>
   <xe.result.outofrange>対象が範囲外です</xe.result.outofrange>
   <xe.result.networkoffline>物流ネットワークがオフラインです</xe.result.networkoffline>
   <xe.result.nopower>機器に電力が供給されていません</xe.result.nopower>
@@ -221,11 +226,13 @@
   <xe.craft.autorule.title>自動メンテナンス概要</xe.craft.autorule.title>
   <xe.craft.autorule.status>ルール状態</xe.craft.autorule.status>
   <xe.craft.autorule.stockline>使用可在庫 / 目標数 / 処理中</xe.craft.autorule.stockline>
-  <xe.craft.autorule.refillline>0% 空容器 / 補充中</xe.craft.autorule.refillline>
+  <xe.craft.autorule.refillline>要補充 / 補充中</xe.craft.autorule.refillline>
   <xe.craft.autorule.deconline>分解対象 / 保持下限 / 分解中</xe.craft.autorule.deconline>
   <xe.craft.autorule.deconsummary>在庫 %1 / 保持 %2</xe.craft.autorule.deconsummary>
   <xe.craft.autorule.pendingdecon>分解中: %1   超過分: %2</xe.craft.autorule.pendingdecon>
+  <xe.craft.autorule.deconsummaryline>在庫 %1   保持 %2   待機 %3   分解中 %4</xe.craft.autorule.deconsummaryline>
   <xe.craft.autorule.status.satisfied>達成</xe.craft.autorule.status.satisfied>
+  <xe.craft.autorule.status.standby>待機</xe.craft.autorule.status.standby>
   <xe.craft.autorule.status.active>稼働中</xe.craft.autorule.status.active>
   <xe.craft.autorule.status.missing>素材不足</xe.craft.autorule.status.missing>
   <xe.craft.autorule.status.nomachine>機器なし</xe.craft.autorule.status.nomachine>
@@ -560,6 +567,17 @@
   <xe.power.legend.gen>総発電</xe.power.legend.gen>
   <xe.power.legend.load>無線</xe.power.legend.load>
   <xe.power.breakdown.tip>‖color:#f2c44d‖艦内電力内訳 (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖艦内無線給電: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖XE システム消費: %3 kW‖color:end‖（ホスト/ドライブ/機器/パネル）\n  ‖color:#4ce69e‖マトリクス充電: %4 kW‖color:end‖\n  ‖color:#8da2ad‖その他有線負荷: %5 kW‖color:end‖（未登録の照明/ドア/リレー等）</xe.power.breakdown.tip>
+  <xe.net.autozoneall>一括自動区分</xe.net.autozoneall>
+  <xe.net.autozoneall.tip>未設定の収納のみ自動区分します（カスタム規則は上書きしません）</xe.net.autozoneall.tip>
+  <xe.msg.bulkautozoned>%1 個の未設定収納を自動区分しました</xe.msg.bulkautozoned>
+  <xe.power.nodes.header>XE 内蔵ノード電力（自動給電）</xe.power.nodes.header>
+  <xe.power.breakdown.discharge>マトリクス放電: %1 kW</xe.power.breakdown.discharge>
+  <xe.power.breakdown.deficit>不足 / 電圧低下: %1 kW</xe.power.breakdown.deficit>
+  <xe.power.breakdown.xebreak>ホスト %1 / ドライブ %2 / 自動機 %3 / 画面 %4 kW</xe.power.breakdown.xebreak>
+  <xe.power.breakdown.totaldemand>総需要負荷: %1 kW</xe.power.breakdown.totaldemand>
+  <xe.power.breakdown.supply>原子炉出力: %1 kW</xe.power.breakdown.supply>
+  <xe.power.breakdown.charge>マトリクス充電: %1 kW</xe.power.breakdown.charge>
+  <xe.power.breakdown.other>その他配線 / 余剰: %1 kW</xe.power.breakdown.other>
   <xe.header.energyflow>純出力 %1kW</xe.header.energyflow>
   <xe.header.energyidle>電力</xe.header.energyidle>
   <xe.header.energycharge>充電 %1kW</xe.header.energycharge>
@@ -860,6 +878,7 @@
   <xe.store.delivertoxe.done>%1 個の購入物資を XE ターミナルに直接格納しました</xe.store.delivertoxe.done>
   <xe.store.delivertoxe.partial>%1 個を XE ターミナルに格納しました。%2 個は容量不足のため所持品へ移動しました</xe.store.delivertoxe.partial>
   <xe.bus.filterstrip.label>フィルタ規則</xe.bus.filterstrip.label>
+  <xe.ui.cats.short>分類</xe.ui.cats.short>
   <xe.net.quickadd.filter>+濾</xe.net.quickadd.filter>
   <xe.net.quickadd.filter.tip>このアイテムをフィルタ規則に追加</xe.net.quickadd.filter.tip>
   <xe.net.quickadd.keep>+保</xe.net.quickadd.keep>

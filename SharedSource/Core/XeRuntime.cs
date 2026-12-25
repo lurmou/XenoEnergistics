@@ -87,6 +87,7 @@ namespace XenoEnergistics.Core
                 }
                 catch { }
             }
+            XenoEnergistics.Automation.XeRecipeCatalog.WarmUp();
             if (Authority.IsServerAuthority)
             {
                 XeServices.Network?.MarkTopologyDirty();

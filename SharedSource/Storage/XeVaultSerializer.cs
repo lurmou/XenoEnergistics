@@ -21,7 +21,7 @@ namespace XenoEnergistics.Storage
     public static class XeVaultSerializer
     {
         private const int MaxContainerNestingDepth = 2;
-        private const int MaxDecompressedXmlBytes = 4 * 1024 * 1024;
+        public const int MaxDecompressedXmlBytes = 4 * 1024 * 1024;
         private const int MaxRestoreRecursionDepth = MaxContainerNestingDepth + 2;
 
         private static readonly Identifier CellTag = new("xe_storage_cell");
@@ -700,6 +700,13 @@ namespace XenoEnergistics.Storage
             return XenoEnergistics.Compat.XeExternalStorageRegistry.IsExternalStorageItem(item);
         }
 
+        public static bool IsWithinPayloadSizeLimit(string? payload)
+        {
+            if (string.IsNullOrEmpty(payload)) { return false; }
+            // UTF-8 byte count never exceeds MaxDecompressedXmlBytes for any admitted L2 record.
+            return Encoding.UTF8.GetByteCount(payload) <= MaxDecompressedXmlBytes;
+        }
+
         public static XeVaultRecord Capture(Item rootItem)
         {
             int subCount = 0;
@@ -862,7 +869,16 @@ namespace XenoEnergistics.Storage
             int parentSlot,
             int depth)
         {
-            if (depth > MaxRestoreRecursionDepth) { return null; }
+            if (depth > MaxRestoreRecursionDepth)
+            {
+                try
+                {
+                    Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError(
+                        $"[XenoEnergistics] Vault restore skipped nested child beyond depth {MaxRestoreRecursionDepth}.");
+                }
+                catch { }
+                return null;
+            }
             var itemEl = vaultNode.Element("Item");
             if (itemEl == null) { return null; }
 
@@ -944,7 +960,16 @@ namespace XenoEnergistics.Storage
                               parentOwnInv.TryPutItem(restored, parentSlot, allowSwapping: false, allowCombine: false, null, createNetworkEvent: false, ignoreCondition: true);
                 if (!placed)
                 {
-                    parentOwnInv.TryPutItem(restored, null, createNetworkEvent: false);
+                    bool fallbackPlaced = parentOwnInv.TryPutItem(restored, null, createNetworkEvent: false);
+                    if (!fallbackPlaced)
+                    {
+                        try
+                        {
+                            Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError(
+                                $"[XenoEnergistics] Vault restore could not re-insert child '{restored.Prefab?.Identifier}' into parent inventory; left at fallback position.");
+                        }
+                        catch { }
+                    }
                 }
             }
 

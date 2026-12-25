@@ -422,6 +422,15 @@ namespace XenoEnergistics.Display
             card.OffsetY = MathF.Round(bottomHalf ? Math.Max(DefaultScreenEdgeMargin, sh - (y + h)) : y);
         }
 
+        public const int MaxCards = 24;
+
+        public static void ComputeToastPreviewSize(float uiScale, out float width, out float height)
+        {
+            float s = float.IsFinite(uiScale) && uiScale > 0.25f ? uiScale : 1f;
+            width = MathF.Round(Math.Clamp(220f * s, 180f, 360f));
+            height = MathF.Round(Math.Max(34f, 40f * s));
+        }
+
         public static XeHudRect ResolveToastRect(XeHudLayoutConfig? config, float width, float height, int screenW, int screenH)
         {
             float sw = Math.Max(320, screenW);

@@ -285,6 +285,7 @@ namespace XenoEnergistics.Storage
         public event Action<ulong, XeNetTerminalSnapshot>? OnTerminalSnapshotReady;
         public event Action<ulong, XeNetTerminalDelta>? OnTerminalDeltaReady;
         public event Action<ushort, XeBusConfig, IReadOnlyList<ushort>>? OnBusConfigSynced;
+        public event Action<ushort, XeDriveConfig>? OnDriveConfigSynced;
 
         public XeStorageService()
         {
@@ -863,6 +864,7 @@ namespace XenoEnergistics.Storage
                                         {
                                             if (inner == null || inner.Removed || inner.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(inner.ID)) { continue; }
                                             if (inner.Prefab.Identifier != key.Identifier || inner.Quality != key.Quality) { continue; }
+                                            if (XeItemVariantHelper.BuildItemKey(inner, out _) != key) { continue; }
                                             candidates.Add(new ExtractCandidate<ExtractSource>(
                                                 new ExtractSource(inner),
                                                 busPriority,
@@ -1162,7 +1164,7 @@ namespace XenoEnergistics.Storage
                                         : null;
                                     double nowVault = Timing.TotalTime;
                                     int pendingVaultMain = _pendingActorSpawns.GetReserved(actor.ID, virtualPrefab.Identifier, nowVault);
-                                    if (!CanActorHoldAnyMore(actor, virtualPrefab, checkCond, pendingVaultMain, _pendingActorSpawns, nowVault))
+                                    if (!CanActorHoldAnyMore(actor, virtualPrefab, checkCond, pendingVaultMain, _pendingActorSpawns, nowVault, key.Quality))
                                     {
                                         sawFullActorInventory = true;
                                         stopActorFull = true;

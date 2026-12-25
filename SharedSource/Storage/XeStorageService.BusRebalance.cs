@@ -50,6 +50,7 @@ namespace XenoEnergistics.Storage
             ReconcileMountsSafe();
             FlushDirtyContainers();
             _interestTracker.MarkAllViewersNeedSnapshot();
+            OnDriveConfigSynced?.Invoke(driveId, drive.GetConfig());
 
             return XeCommandResult.Ok(0, "xe.msg.driveupdated");
         }
@@ -124,6 +125,51 @@ namespace XenoEnergistics.Storage
 
             OnBusConfigSynced?.Invoke(busId, hostCtrl.GetCabinetConfig(busId), new[] { busId });
             return XeCommandResult.Ok(0, "xe.msg.autozoned");
+        }
+
+        public XeCommandResult ExecuteBulkAutoZone(Character? actor, ushort terminalId)
+        {
+            EnsureNetworkBound();
+            if (!ValidateTerminalInteraction(actor, terminalId, out _, out var grid, out var fail))
+            {
+                return fail;
+            }
+            if (grid == null)
+            {
+                return XeCommandResult.Fail(XeResultCode.NetworkOffline, "xe.result.networkoffline");
+            }
+            if (actor != null && _boundNetwork != null && !_boundNetwork.HasAdminPermission(actor, grid.GridId))
+            {
+                return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
+            }
+
+            int updated = 0;
+            var linkedIds = _gridLinkedCabinets(grid.GridId);
+            if (linkedIds != null)
+            {
+                for (int i = 0; i < linkedIds.Count; i++)
+                {
+                    ushort cabId = linkedIds[i];
+                    if (!ResolveCabinetHostAndConfig(cabId, out var hostCtrl, out var cfg) || hostCtrl == null) { continue; }
+                    // Only fill unconfigured cabinets — never overwrite custom AllowTags/DenyTags.
+                    if (!string.IsNullOrWhiteSpace(cfg.AllowTags) || !string.IsNullOrWhiteSpace(cfg.DenyTags)) { continue; }
+                    if (Entity.FindEntityByID(cabId) is not Item cabItem || cabItem.Removed) { continue; }
+                    if (cabItem.GetComponent<ItemContainer>() is not { } cont) { continue; }
+
+                    string computed = AutoZoningService.ComputeAllowTags(new[] { cont });
+                    if (string.IsNullOrWhiteSpace(computed)) { continue; }
+                    cfg.AllowTags = computed;
+                    hostCtrl.SetCabinetConfig(cabId, cfg);
+                    OnBusConfigSynced?.Invoke(cabId, hostCtrl.GetCabinetConfig(cabId), new[] { cabId });
+                    updated++;
+                }
+            }
+
+            if (updated > 0)
+            {
+                _interestTracker.MarkAllViewersNeedSnapshot();
+            }
+            return XeCommandResult.Ok(updated, "xe.msg.bulkautozoned");
         }
 
         public XeCommandResult ExecuteRebalanceCabinet(Character? actor, ushort busId)
@@ -655,7 +701,11 @@ namespace XenoEnergistics.Storage
                                     continue;
                                 }
 
-                                if (!vaultCellMc.Cell.Store.TryExtractVault(src.VirtualKey, out var vaultRecord, skipIgnoredByAi: true))
+                                if (!vaultCellMc.Cell.Store.TryExtractVaultMatching(
+                                        src.VirtualKey,
+                                        r => !requireUsable || prefab.Health <= 0f || r.ConditionPercentage > 0.01f,
+                                        out var vaultRecord,
+                                        skipIgnoredByAi: true))
                                 {
                                     continue;
                                 }
@@ -781,7 +831,8 @@ namespace XenoEnergistics.Storage
             XeExternalStorageSlot slot,
             int requestedCount,
             HashSet<MountedCell>? dirtyCells,
-            bool cellsOnly = false)
+            bool cellsOnly = false,
+            int maxPhysicalSpawns = 16)
         {
             if (requestedCount <= 0) { return 0; }
             if (!XeExternalStorageRegistry.TryRefreshSlot(in slot, out var liveSlot) ||
@@ -893,8 +944,7 @@ namespace XenoEnergistics.Storage
                     return cmp != 0 ? cmp : a.ContainerId.CompareTo(b.ContainerId);
                 });
 
-                const int MaxPhysicalSpawnPerCall = 16;
-                int spawnedBudget = MaxPhysicalSpawnPerCall;
+                int spawnedBudget = Math.Max(0, maxPhysicalSpawns);
                 for (int i = 0; i < destCabinets.Count && remaining > 0 && spawnedBudget > 0; i++)
                 {
                     var destMc = destCabinets[i].Mc;
@@ -1045,7 +1095,7 @@ namespace XenoEnergistics.Storage
                 if (!virtBudgetById.TryGetValue(id, out int virtNeed) || virtNeed <= 0) { continue; }
 
                 int take = Math.Min(Math.Min(slot.CurrentCount, virtNeed), MaxVirtualDrainPerReclaim - moved);
-                int drained = TryTransferExternalSlotUnitsToGrid(gridId, destId, slot, take, dirtyCells, cellsOnly: false);
+                int drained = TryTransferExternalSlotUnitsToGrid(gridId, destId, slot, take, dirtyCells, cellsOnly: false, maxPhysicalSpawns: Math.Max(0, budget));
                 if (drained > 0)
                 {
                     virtBudgetById[id] = virtNeed - drained;
@@ -1071,6 +1121,7 @@ namespace XenoEnergistics.Storage
                     if (allowEmptyReclaim)
                     {
                         toReclaim.Add(it);
+                        physMoved++;
                     }
                     continue;
                 }
@@ -1403,6 +1454,12 @@ namespace XenoEnergistics.Storage
                     {
                         var ext = srcExtSlots[s];
                         if (ext.CurrentCount <= 0 || ext.ItemPrefab is not { } extPrefab) { continue; }
+                        if (ext.HostItem == null || ext.HostItem.Removed || ext.HostItem.IsInRemoveQueue ||
+                            ext.HostItem.HasTag(DontTakeTag) || ext.HostItem.OrderedToBeIgnored || ext.HostItem.HasTag(Tags.IgnoredByAI) ||
+                            XeMissionBridge.IsProtectedMissionItem(ext.HostItem) || IsKeyAiLocked(gridId, ext.Key))
+                        {
+                            continue;
+                        }
                         if (requireUsable && extPrefab.Health > 0f && ext.ConditionPercentage <= 0.01f) { continue; }
                         if (quotaDeficit != null
                             ? (!quotaDeficit.TryGetValue(extPrefab.Identifier, out int needExt) || needExt <= 0)
@@ -1440,7 +1497,14 @@ namespace XenoEnergistics.Storage
                         if (HasRemainingVirtualAtSlot(srcVirtBySlot, slot)) { continue; }
                         foreach (var item in srcInv.GetItemsAt(slot))
                         {
-                            if (item == null || item.Removed || XeExternalStorageRegistry.IsExternalStorageItem(item)) { continue; }
+                            if (!XeItemPolicy.CanMoveAutomatedItem(
+                                    item,
+                                    _pendingVirtualRemoveIds,
+                                    respectAiLock: true,
+                                    isKeyAiLocked: it => IsKeyAiLocked(gridId, XeItemVariantHelper.BuildItemKey(it, out _))))
+                            {
+                                continue;
+                            }
                             if (requireUsable && IsEmptyDepletableItem(item)) { continue; }
                             if (quotaDeficit != null
                                 ? (!quotaDeficit.TryGetValue(item.Prefab.Identifier, out int need) || need <= 0)
@@ -1488,6 +1552,12 @@ namespace XenoEnergistics.Storage
                     {
                         var ext = srcExtSlots[s];
                         if (ext.CurrentCount <= 0 || ext.ItemPrefab is not { } extPrefab) { continue; }
+                        if (ext.HostItem == null || ext.HostItem.Removed || ext.HostItem.IsInRemoveQueue ||
+                            ext.HostItem.HasTag(DontTakeTag) || ext.HostItem.OrderedToBeIgnored || ext.HostItem.HasTag(Tags.IgnoredByAI) ||
+                            XeMissionBridge.IsProtectedMissionItem(ext.HostItem) || IsKeyAiLocked(gridId, ext.Key))
+                        {
+                            continue;
+                        }
                         if (requireUsable && extPrefab.Health > 0f && ext.ConditionPercentage <= 0.01f) { continue; }
                         if (quotaDeficit != null
                             ? (!quotaDeficit.TryGetValue(extPrefab.Identifier, out int needExt) || needExt <= 0)
@@ -1525,7 +1595,14 @@ namespace XenoEnergistics.Storage
                         if (HasRemainingVirtualAtSlot(srcVirtBySlot, slot)) { continue; }
                         foreach (var item in srcInv.GetItemsAt(slot))
                         {
-                            if (item == null || item.Removed || XeExternalStorageRegistry.IsExternalStorageItem(item)) { continue; }
+                            if (!XeItemPolicy.CanMoveAutomatedItem(
+                                    item,
+                                    _pendingVirtualRemoveIds,
+                                    respectAiLock: true,
+                                    isKeyAiLocked: it => IsKeyAiLocked(gridId, XeItemVariantHelper.BuildItemKey(it, out _))))
+                            {
+                                continue;
+                            }
                             if (requireUsable && IsEmptyDepletableItem(item)) { continue; }
                             if (quotaDeficit != null
                                 ? (!quotaDeficit.TryGetValue(item.Prefab.Identifier, out int need) || need <= 0)
@@ -1794,11 +1871,16 @@ namespace XenoEnergistics.Storage
                 {
                     foreach (var it in inv.GetItemsAt(slot))
                     {
-                        if (it == null || it.Removed || it.MaxCondition <= 0f || it.ConditionPercentage >= refillCutoffPct) { continue; }
-                        if (XeExternalStorageRegistry.IsExternalStorageItem(it)) { continue; }
-                        if (it.OrderedToBeIgnored || it.HasTag(Tags.IgnoredByAI) || it.HasTag(DontTakeTag)) { continue; }
+                        if (it == null || it.MaxCondition <= 0f || it.ConditionPercentage >= refillCutoffPct) { continue; }
                         if (!it.HasTag(itemTag)) { continue; }
-                        if (IsKeyAiLocked(gridId, XeItemVariantHelper.BuildItemKey(it, out _))) { continue; }
+                        if (!XeItemPolicy.CanMoveAutomatedItem(
+                                it,
+                                _pendingVirtualRemoveIds,
+                                respectAiLock: true,
+                                isKeyAiLocked: x => IsKeyAiLocked(gridId, XeItemVariantHelper.BuildItemKey(x, out _))))
+                        {
+                            continue;
+                        }
                         if (!seenItemIds.Add(it.ID)) { continue; }
                         waiting.Add((it.ConditionPercentage, it, null, default));
                     }
@@ -1914,7 +1996,12 @@ namespace XenoEnergistics.Storage
                     Item? fullItem = null;
                     foreach (var it in destInv.AllItems)
                     {
-                        if (it != null && !it.Removed && it.HasTag(itemTag) && it.MaxCondition > 0f && it.ConditionPercentage >= 99.9f)
+                        if (it != null && it.HasTag(itemTag) && it.MaxCondition > 0f && it.ConditionPercentage >= 99.9f &&
+                            XeItemPolicy.CanMoveAutomatedItem(
+                                it,
+                                _pendingVirtualRemoveIds,
+                                respectAiLock: true,
+                                isKeyAiLocked: x => IsKeyAiLocked(gridId, XeItemVariantHelper.BuildItemKey(x, out _))))
                         {
                             fullItem = it;
                             break;

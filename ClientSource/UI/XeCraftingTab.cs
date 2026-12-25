@@ -838,6 +838,11 @@ namespace XenoEnergistics.UI
 
         private static readonly Dictionary<string, string> MachineTagDisplayNameCache = new(StringComparer.OrdinalIgnoreCase);
 
+        public static void ResetStaticCache()
+        {
+            MachineTagDisplayNameCache.Clear();
+        }
+
         private void RefreshAvailableMachineFilters()
         {
             availableMachineFilters.Clear();

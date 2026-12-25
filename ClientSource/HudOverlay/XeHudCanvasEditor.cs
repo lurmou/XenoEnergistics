@@ -106,6 +106,9 @@ namespace XenoEnergistics.HudOverlay
             _cardNoteBox = null;
             _itemSearchBox = null;
             _itemPickList = null;
+            _snapBtn = null;
+            _visibleBtn = null;
+            _onlineOnlyBtn = null;
         }
 
         public void Update(float deltaTime, Character? character)
@@ -178,7 +181,7 @@ namespace XenoEnergistics.HudOverlay
                 RelativeSpacing = 0.01f
             };
 
-            new GUITextBlock(new RectTransform(new Vector2(0.18f, 1f), tbRow.RectTransform),
+            new GUITextBlock(new RectTransform(new Vector2(0.16f, 1f), tbRow.RectTransform),
                 TextManager.Get("xe.hud.editor.title").Fallback("HUD Canvas"),
                 new Color(126, 214, 198, 255),
                 GUIStyle.SmallFont,
@@ -193,30 +196,30 @@ namespace XenoEnergistics.HudOverlay
                 if (_addMenuFrame != null) { _addMenuFrame.Visible = !_addMenuFrame.Visible; }
                 if (_presetMenuFrame != null) { _presetMenuFrame.Visible = false; }
             });
-            _snapBtn = XeUiKit.SmallButton(tbRow, 0.14f, string.Empty, () =>
+            _snapBtn = XeUiKit.SmallButton(tbRow, 0.13f, string.Empty, () =>
             {
                 _layout.GridSnapEnabled = !_layout.GridSnapEnabled;
                 RefreshToolbarLabels();
                 SaveLayout();
             });
-            XeUiKit.SmallButton(tbRow, 0.13f, TextManager.Get("xe.hud.editor.presets").Fallback("Presets").Value, () =>
+            XeUiKit.SmallButton(tbRow, 0.12f, TextManager.Get("xe.hud.editor.presets").Fallback("Presets").Value, () =>
             {
                 if (_presetMenuFrame != null) { _presetMenuFrame.Visible = !_presetMenuFrame.Visible; }
                 if (_addMenuFrame != null) { _addMenuFrame.Visible = false; }
             });
-            _visibleBtn = XeUiKit.SmallButton(tbRow, 0.14f, string.Empty, () =>
+            _visibleBtn = XeUiKit.SmallButton(tbRow, 0.13f, string.Empty, () =>
             {
                 _layout.Enabled = !_layout.Enabled;
                 RefreshToolbarLabels();
                 SaveLayout();
             });
-            _onlineOnlyBtn = XeUiKit.SmallButton(tbRow, 0.15f, string.Empty, () =>
+            _onlineOnlyBtn = XeUiKit.SmallButton(tbRow, 0.14f, string.Empty, () =>
             {
                 _layout.OnlyWhenGridOnline = !_layout.OnlyWhenGridOnline;
                 RefreshToolbarLabels();
                 SaveLayout();
             });
-            XeUiKit.SmallButton(tbRow, 0.13f, TextManager.Get("xe.hud.editor.done").Fallback("Done (Esc)").Value, () => _onCloseRequested());
+            XeUiKit.SmallButton(tbRow, 0.12f, TextManager.Get("xe.hud.editor.done").Fallback("Done (Esc)").Value, () => _onCloseRequested());
 
             BuildAddCardMenu(tbW);
             BuildPresetMenu(tbW);
@@ -239,7 +242,7 @@ namespace XenoEnergistics.HudOverlay
             var col = new GUILayoutGroup(new RectTransform(new Vector2(0.92f, 0.90f), _addMenuFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopCenter)
             {
                 Stretch = true,
-                RelativeSpacing = 0.04f
+                RelativeSpacing = 0.03f
             };
 
             XeHudCardKind[] kinds =
@@ -255,7 +258,7 @@ namespace XenoEnergistics.HudOverlay
             for (int i = 0; i < kinds.Length; i++)
             {
                 XeHudCardKind kind = kinds[i];
-                var btn = new GUIButton(new RectTransform(new Vector2(1f, 0.145f), col.RectTransform), XeHudOverlayRenderer.GetDefaultCardTitle(kind), Alignment.CenterLeft, "GUIButtonSmall")
+                var btn = new GUIButton(new RectTransform(new Vector2(1f, 0.14f), col.RectTransform), XeHudOverlayRenderer.GetDefaultCardTitle(kind), Alignment.CenterLeft, "GUIButtonSmall")
                 {
                     OnClicked = (_, _) =>
                     {
@@ -378,6 +381,7 @@ namespace XenoEnergistics.HudOverlay
         private void RebuildInspector()
         {
             if (_rootFrame == null) { return; }
+            FlushTextBoxes();
             if (_itemSearchBox != null)
             {
                 _savedItemSearchQuery = _itemSearchBox.Text ?? string.Empty;
@@ -402,8 +406,10 @@ namespace XenoEnergistics.HudOverlay
             var cardRect = XeHudLayoutCore.ResolveScreenRect(card, _lastScreenW, _lastScreenH);
             _inspectorOnLeft = cardRect.CenterX >= _lastScreenW * 0.5f;
 
-            int inspH = card.Kind == XeHudCardKind.StockList ? 390 : (card.Kind == XeHudCardKind.TextNote ? 226 : 196);
-            int inspW = 344;
+            int inspW = Math.Clamp(GUI.IntScale(344f), 300, Math.Max(300, _lastScreenW - 32));
+            int inspH = card.Kind == XeHudCardKind.StockList
+                ? Math.Clamp(GUI.IntScale(436f), 416, Math.Max(416, _lastScreenH - 96))
+                : (card.Kind == XeHudCardKind.TextNote ? Math.Max(226, GUI.IntScale(236f)) : Math.Max(196, GUI.IntScale(204f)));
             _inspectorFrame = new GUIFrame(new RectTransform(new Point(inspW, inspH), _rootFrame.RectTransform, _inspectorOnLeft ? Anchor.BottomLeft : Anchor.BottomRight)
             {
                 AbsoluteOffset = new Point(16, 18)
@@ -412,10 +418,10 @@ namespace XenoEnergistics.HudOverlay
                 CanBeFocused = true
             };
 
-            var col = new GUILayoutGroup(new RectTransform(new Vector2(0.93f, 0.92f), _inspectorFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopCenter)
+            var col = new GUILayoutGroup(new RectTransform(new Vector2(0.93f, 0.94f), _inspectorFrame.RectTransform, Anchor.Center), isHorizontal: false, Anchor.TopCenter)
             {
-                Stretch = true,
-                RelativeSpacing = 0.03f
+                Stretch = false,
+                AbsoluteSpacing = Math.Max(6, GUI.IntScale(7f))
             };
 
             // Row 1: Title + Delete
@@ -424,7 +430,10 @@ namespace XenoEnergistics.HudOverlay
                 Stretch = true,
                 RelativeSpacing = 0.02f
             };
-            _cardTitleBox = new GUITextBox(new RectTransform(new Vector2(0.74f, 1f), row1.RectTransform), card.Title ?? string.Empty, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true);
+            _cardTitleBox = new GUITextBox(new RectTransform(new Vector2(0.74f, 1f), row1.RectTransform), card.Title ?? string.Empty, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true)
+            {
+                OverflowClip = true
+            };
             _cardTitleBox.OnTextChanged += (_, txt) => { card.Title = txt ?? string.Empty; return true; };
             _cardTitleBox.OnEnterPressed += (_, txt) => { card.Title = (txt ?? string.Empty).Trim(); SaveLayout(); return true; };
             _cardTitleBox.OnDeselected += (_, _) => { card.Title = (_cardTitleBox?.Text ?? string.Empty).Trim(); SaveLayout(); };
@@ -484,7 +493,10 @@ namespace XenoEnergistics.HudOverlay
 
             if (card.Kind == XeHudCardKind.TextNote)
             {
-                _cardNoteBox = new GUITextBox(new RectTransform(new Point(rw, 30), col.RectTransform), card.Text ?? string.Empty, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true);
+                _cardNoteBox = new GUITextBox(new RectTransform(new Point(rw, 30), col.RectTransform), card.Text ?? string.Empty, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true)
+                {
+                    OverflowClip = true
+                };
                 _cardNoteBox.OnTextChanged += (_, txt) => { card.Text = txt ?? string.Empty; return true; };
                 _cardNoteBox.OnEnterPressed += (_, txt) => { card.Text = (txt ?? string.Empty).Trim(); SaveLayout(); return true; };
                 _cardNoteBox.OnDeselected += (_, _) => { card.Text = (_cardNoteBox?.Text ?? string.Empty).Trim(); SaveLayout(); };
@@ -959,8 +971,7 @@ namespace XenoEnergistics.HudOverlay
 
         private XeHudRect GetToastPreviewRect(int sw, int sh)
         {
-            float w = Math.Clamp(GUI.IntScale(220f), 180, 280);
-            float h = Math.Max(34, GUI.IntScale(38f));
+            XeHudLayoutCore.ComputeToastPreviewSize(GUI.Scale, out float w, out float h);
             return XeHudLayoutCore.ResolveToastRect(_layout, w, h, sw, sh);
         }
 
@@ -981,11 +992,22 @@ namespace XenoEnergistics.HudOverlay
                     XeHudAnchor.BottomLeft => "BL",
                     _ => "BR"
                 };
-                string txt = $"● {label}  ({corner} {_layout.ToastOffsetX:0},{_layout.ToastOffsetY:0})";
+                string txt = $"● {label} ({corner} {_layout.ToastOffsetX:0},{_layout.ToastOffsetY:0})";
+                float maxTextW = Math.Max(40f, box.Width - 16f);
                 Vector2 sz = GUIStyle.SmallFont.MeasureString(txt);
-                float tx = box.X + MathF.Max(8f, (box.Width - sz.X) * 0.5f);
-                float ty = box.Y + MathF.Max(4f, (box.Height - sz.Y) * 0.5f);
-                GUIStyle.SmallFont.DrawString(sb, txt, new Vector2(tx, ty), new Color(224, 236, 228, 235));
+                float textScale = sz.X > maxTextW ? Math.Max(0.65f, maxTextW / sz.X) : 1f;
+                if (sz.X * textScale > maxTextW && txt.Length > 6)
+                {
+                    while (txt.Length > 6 && GUIStyle.SmallFont.MeasureString(txt + "...").X * textScale > maxTextW)
+                    {
+                        txt = txt.Substring(0, txt.Length - 1);
+                    }
+                    txt += "...";
+                    sz = GUIStyle.SmallFont.MeasureString(txt);
+                }
+                float tx = box.X + MathF.Max(8f, (box.Width - sz.X * textScale) * 0.5f);
+                float ty = box.Y + MathF.Max(4f, (box.Height - sz.Y * textScale) * 0.5f);
+                GUIStyle.SmallFont.DrawString(sb, txt, new Vector2(tx, ty), new Color(224, 236, 228, 235), 0f, Vector2.Zero, textScale, SpriteEffects.None, 0f);
             }
         }
 

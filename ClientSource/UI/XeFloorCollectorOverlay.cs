@@ -395,8 +395,18 @@ namespace XenoEnergistics.UI
 
             if (activeTerminalId == 0 ||
                 Entity.FindEntityByID(activeTerminalId) is not Item termItem ||
-                termItem.Removed ||
-                (character.SelectedItem?.ID != activeTerminalId && XeWirelessHotkeyController.ActiveTerminalId != activeTerminalId))
+                termItem.Removed)
+            {
+                Close();
+                return;
+            }
+            bool equippedWireless =
+                termItem.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>()?.IsWireless == true &&
+                character.HasEquippedItem(termItem) &&
+                character.SelectedItem == null;
+            if (character.SelectedItem?.ID != activeTerminalId &&
+                XeWirelessHotkeyController.ActiveTerminalId != activeTerminalId &&
+                !equippedWireless)
             {
                 Close();
             }

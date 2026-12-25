@@ -160,6 +160,7 @@ namespace XenoEnergistics.UI
         private GUITextBlock? filterCabinetsLabel;
         private GUIButton? linkAllBtn;
         private GUIButton? unlinkAllBtn;
+        private readonly Dictionary<string, bool> nestedExpandOverrides = new();
         private GUIButton? importAllBtn;
         private GUIImage? roomFilterIcon;
 
@@ -190,6 +191,7 @@ namespace XenoEnergistics.UI
         private GUILayoutGroup? activeConfigCol;
         private GUIFrame? configSummaryStrip;
         private GUITextBlock? configSummaryLabel;
+        private GUITextBlock? busTagSourceLabel;
         private GUIButton? configDrawerToggleBtn;
         private GUIImage? configDrawerToggleIcon;
         private GUIFrame? configEditorHost;
@@ -220,6 +222,10 @@ namespace XenoEnergistics.UI
 
         // Bus editor group
         private GUILayoutGroup? busConfigGroup;
+        private GUILayoutGroup? busRoleRow;
+        private GUIFrame? busAccessDivider;
+        private GUITextBlock? busAccessLabel;
+        private string lastDrawerLayoutKey = string.Empty;
         private GUIButton? busRoleStorageBtn;
         private GUIButton? busRoleBufferBtn;
         private GUIButton? busRolePickupBtn;
@@ -523,8 +529,13 @@ namespace XenoEnergistics.UI
                 iconScale: 0.64f);
             XeUiKit.ApplyDangerButtonStyle(unlinkAllBtn);
 
+            var importRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.44f), bulkCol.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.02f
+            };
             importAllBtn = XeUiKit.CreateIconLabelButton(
-                new RectTransform(new Vector2(1f, 0.44f), bulkCol.RectTransform),
+                new RectTransform(new Vector2(0.58f, 1f), importRow.RectTransform),
                 XeRuleIconHelper.GetUiIconSprite(XeUiIcon.QuickDeposit),
                 TextManager.Get("xe.ui.importtodrives").Fallback("Import Sub Containers to Drives"),
                 TextManager.Get("xe.ui.importtodrives.tip"),
@@ -536,8 +547,24 @@ namespace XenoEnergistics.UI
                 out _,
                 out _,
                 iconTint: XeRuleIconHelper.CyanActive,
-                iconRatio: 0.12f,
-                iconScale: 0.76f);
+                iconRatio: 0.16f,
+                iconScale: 0.72f);
+
+            XeUiKit.CreateIconLabelButton(
+                new RectTransform(new Vector2(0.40f, 1f), importRow.RectTransform),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.AutoZone),
+                TextManager.Get("xe.net.autozoneall").Fallback("Auto-Zone Empty"),
+                TextManager.Get("xe.net.autozoneall.tip"),
+                () =>
+                {
+                    CommitPendingTextEdits();
+                    XeCommandBus.RequestBulkAutoZone(terminalId, Character.Controlled);
+                },
+                out _,
+                out _,
+                iconTint: XeRuleIconHelper.AllowColor,
+                iconRatio: 0.20f,
+                iconScale: 0.70f);
         }
 
         private void BuildRightPanel(GUILayoutGroup mainRow)
@@ -669,7 +696,7 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.015f
             };
             configSummaryLabel = new GUITextBlock(
-                new RectTransform(new Vector2(0.91f, 1f), summaryRow.RectTransform),
+                new RectTransform(new Vector2(0.73f, 1f), summaryRow.RectTransform),
                 string.Empty,
                 GUIStyle.TextColorBright,
                 GUIStyle.SmallFont,
@@ -678,6 +705,19 @@ namespace XenoEnergistics.UI
                 Padding = new Vector4(4, 0, 4, 0),
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
+            };
+            busTagSourceLabel = new GUITextBlock(
+                new RectTransform(new Vector2(0.18f, 1f), summaryRow.RectTransform),
+                string.Empty,
+                GUIStyle.TextColorDim,
+                GUIStyle.SmallFont,
+                Alignment.CenterRight)
+            {
+                Padding = new Vector4(2, 0, 6, 0),
+                AutoScaleHorizontal = true,
+                Visible = false,
+                IgnoreLayoutGroups = true,
+                CanBeFocused = true
             };
             configDrawerToggleBtn = XeUiKit.SquareIconButton(
                 summaryRow.RectTransform,
@@ -1029,10 +1069,10 @@ namespace XenoEnergistics.UI
                 out drivePriorityLabel);
 
             // Row 2: 3-state native icon category bar + pencil raw-expr toggle + clear
-            driveRawToggleBtn = BuildCategoryChipsRow(driveConfigGroup, 0.24f, driveChips, isBus: false);
+            driveRawToggleBtn = BuildCategoryChipsRow(driveConfigGroup, 0.28f, driveChips, isBus: false);
 
             // Row 3: Visual icon chip strip & exact-item drag-drop zone
-            driveGhostZone = BuildVisualFilterStrip(driveConfigGroup, 0.46f, out driveChipStrip, out driveDropHintLabel);
+            driveGhostZone = BuildVisualFilterStrip(driveConfigGroup, 0.40f, out driveChipStrip, out driveDropHintLabel);
             AttachDropZoneHighlight(driveGhostZone, ChipAllowColor);
 
             // Row 4: Collapsed raw boolean expression editors (toggled via pencil icon)
@@ -1078,11 +1118,12 @@ namespace XenoEnergistics.UI
             // Row 1: Unified AE2-style icon segmented row — Role icons | Access icons | Priority stepper
             int b1Btn = XeUiKit.BtnMd;
             int b1Gap = XeUiKit.GapXs;
-            var row1 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.17f), busConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            busRoleRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.17f), busConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = false,
                 AbsoluteSpacing = b1Gap
             };
+            var row1 = busRoleRow;
             XeUiKit.FixedRowLabel(row1, XeUiKit.LabelColPx, b1Btn, "xe.bus.role", "Role");
             busRoleStorageBtn = XeUiKit.SquareIconButton(row1.RectTransform, b1Btn,
                 XeRuleIconHelper.GetUiIconSprite(XeUiIcon.RoleStorage),
@@ -1106,9 +1147,9 @@ namespace XenoEnergistics.UI
                 XeRuleIconHelper.VanillaFramedIconNormal,
                 iconScale: 0.72f);
 
-            XeUiKit.VDivider(row1.RectTransform);
+            busAccessDivider = XeUiKit.VDivider(row1.RectTransform);
 
-            XeUiKit.FixedRowLabel(row1, Math.Max(46, GUI.IntScale(56f)), b1Btn, "xe.bus.access", "Access");
+            busAccessLabel = XeUiKit.FixedRowLabel(row1, Math.Max(46, GUI.IntScale(56f)), b1Btn, "xe.bus.access", "Access");
             busRwBtn = XeUiKit.SquareIconButton(row1.RectTransform, b1Btn,
                 XeRuleIconHelper.GetUiIconSprite(XeUiIcon.AccessReadWrite),
                 TextManager.Get("xe.bus.access.rw").Fallback("Read/Write"),
@@ -1424,12 +1465,8 @@ namespace XenoEnergistics.UI
                 AbsoluteSpacing = XeUiKit.GapXs
             };
 
-            // Align category strip strictly with the Filter / Quota / Keep inner boxes below.
-            new GUIFrame(new RectTransform(new Point(XeUiKit.LabelColPx + XeUiKit.GapSm - XeUiKit.GapXs, 1), row.RectTransform, isFixedSize: true), style: null)
-            {
-                Color = Color.Transparent,
-                CanBeFocused = false
-            };
+            // Replace blank spacer with crisp row label aligned with Policy / Role / Filter Rules.
+            XeUiKit.FixedRowLabel(row, XeUiKit.LabelColPx, chipSz, "xe.ui.cats.short", "Categories");
 
             var defs = XeRuleIconHelper.QuickCategories;
             for (int i = 0; i < defs.Length; i++)
@@ -1444,7 +1481,7 @@ namespace XenoEnergistics.UI
                     tint,
                     XeRuleIconHelper.FormatCategoryTooltip(def, 0),
                     () => ToggleQuickCategoryTag(tagVal, isBus),
-                    iconScale: 0.72f);
+                    iconScale: 0.78f);
                 chipList.Add(new ChipControl(def, frame, btn, icon));
             }
 
@@ -1470,8 +1507,7 @@ namespace XenoEnergistics.UI
                     }
                     if (driveRawToggleBtn != null) { driveRawToggleBtn.Selected = rawExprExpanded; }
                     if (busRawToggleBtn != null) { busRawToggleBtn.Selected = rawExprExpanded; }
-                    if (driveConfigGroup != null) { XeUiKit.FlushLayout(driveConfigGroup, commitVisible: true); }
-                    if (busConfigGroup != null) { XeUiKit.FlushLayout(busConfigGroup, commitVisible: true); }
+                    SyncConfigDrawerLayout();
                     lastDriveChipSig = string.Empty;
                     lastBusChipSig = string.Empty;
                     lastBusContextChipSig = string.Empty;

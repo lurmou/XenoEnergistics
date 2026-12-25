@@ -243,14 +243,35 @@ namespace XenoEnergistics.UI
             _cachedFavoriteIds.Clear();
         }
 
+        public static void CollectAllSessionTotalsByIdentifier(Dictionary<Identifier, int> totals)
+        {
+            if (CurrentActiveTerminalId != 0)
+            {
+                Active.GetTotalCountsByIdentifier(totals);
+                return;
+            }
+            foreach (var session in Sessions.Values)
+            {
+                if (session.entries.Count == 0) { continue; }
+                session.GetTotalCountsByIdentifier(totals);
+                if (totals.Count > 0) { return; }
+            }
+        }
+
+        public static void ApplyGridStatusToMatchingSessions(XeNetGridHeader header)
+        {
+            if (header.GridId == 0) { return; }
+            foreach (var session in Sessions.Values)
+            {
+                session.ApplyGridStatus(header);
+            }
+        }
+
         public HashSet<Identifier> GetActiveTerminalPinnedIds()
         {
             if (ActiveTerminalId != 0 &&
-                Entity.FindEntityByID(ActiveTerminalId) is Item item &&
-                !item.Removed &&
-                item.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>() is { } term)
+                XenoEnergistics.Net.XeReadView.Current.TryGetTerminalPreset(ActiveTerminalId, out _, out string raw))
             {
-                string raw = term.PinnedFilterIds ?? string.Empty;
                 if (_cachedFavoriteTerminalId != ActiveTerminalId ||
                     !string.Equals(_cachedFavoriteRaw, raw, StringComparison.Ordinal))
                 {
@@ -270,16 +291,20 @@ namespace XenoEnergistics.UI
         public bool ToggleItemFavorite(ushort terminalId, Identifier itemId)
         {
             if (terminalId == 0 || itemId.IsEmpty) { return false; }
-            if (Entity.FindEntityByID(terminalId) is not Item item ||
-                item.Removed ||
-                item.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>() is not { } term)
+            if (!XenoEnergistics.Net.XeReadView.Current.TryGetTerminalPreset(terminalId, out string defaultFilter, out string currentPinned))
             {
                 return false;
             }
-            string updated = Barotrauma.Items.Components.XeTerminalComponent.TogglePinnedFilterId(term.PinnedFilterIds, itemId, out bool added);
-            term.PinnedFilterIds = updated;
+            string updated = Barotrauma.Items.Components.XeTerminalComponent.TogglePinnedFilterId(currentPinned, itemId, out bool added);
+            if (!Authority.IsClientOnly &&
+                Entity.FindEntityByID(terminalId) is Item item &&
+                !item.Removed &&
+                item.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>() is { } term)
+            {
+                term.PinnedFilterIds = updated;
+            }
             InvalidateTerminalFavoritesCache();
-            XeCommandBus.RequestUpdateTerminalPreset(terminalId, term.DefaultOpenFilter, updated, Character.Controlled);
+            XeCommandBus.RequestUpdateTerminalPreset(terminalId, defaultFilter, updated, Character.Controlled);
             string msgKey = added ? "xe.msg.whitelistadded" : "xe.msg.whitelistremoved";
             SetFeedback(terminalId, XeCommandResult.Ok(1, msgKey));
             Version++;
@@ -503,7 +528,7 @@ namespace XenoEnergistics.UI
                 return;
             }
 
-            if (Header.GridId == 0 || header.GridId == Header.GridId)
+            if (Header.GridId != 0 && header.GridId == Header.GridId)
             {
                 Header = header;
                 HeaderVersion++;

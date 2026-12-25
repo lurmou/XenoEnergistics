@@ -131,6 +131,9 @@ namespace XenoEnergistics.Storage
 
         public int VaultItemCount { get; private set; }
         public int VaultBytes { get; private set; }
+        public bool IsCorruptReadOnly { get; private set; }
+        public string? LastDeserializeError { get; private set; }
+        private string? _preservedRawPayload;
 
         public int UsedTypes => _entries.Count + _vaultEntries.Count;
 
@@ -340,7 +343,7 @@ namespace XenoEnergistics.Storage
 
         public bool CanInsert(XeItemKey key, int count = 1)
         {
-            if (IsArmoryCell || count <= 0 || key.Identifier.IsEmpty)
+            if (IsCorruptReadOnly || IsArmoryCell || count <= 0 || key.Identifier.IsEmpty)
             {
                 return false;
             }
@@ -377,7 +380,7 @@ namespace XenoEnergistics.Storage
 
         public bool CanInsertVault(XeItemKey key, int subItemCount)
         {
-            if (key.Identifier.IsEmpty || subItemCount < 0)
+            if (IsCorruptReadOnly || key.Identifier.IsEmpty || subItemCount < 0)
             {
                 return false;
             }
@@ -394,7 +397,9 @@ namespace XenoEnergistics.Storage
 
         public bool TryInsertVault(XeVaultRecord record)
         {
-            if (string.IsNullOrEmpty(record.PayloadBase64) || !CanInsertVault(record.Key, record.SubItemCount))
+            if (string.IsNullOrEmpty(record.PayloadBase64) ||
+                !XeVaultSerializer.IsWithinPayloadSizeLimit(record.PayloadBase64) ||
+                !CanInsertVault(record.Key, record.SubItemCount))
             {
                 return false;
             }
@@ -1256,6 +1261,11 @@ namespace XenoEnergistics.Storage
 
         public string Serialize()
         {
+            if (IsCorruptReadOnly && !string.IsNullOrEmpty(_preservedRawPayload))
+            {
+                return _preservedRawPayload;
+            }
+
             if (_entries.Count == 0 && VaultItemCount == 0)
             {
                 return string.Empty;
@@ -1550,7 +1560,7 @@ namespace XenoEnergistics.Storage
                 int l1KeyCount = reader.ReadInt32();
                 if (!IsValidV3Count(l1KeyCount, rawMs.Length - rawMs.Position, minBytesPerEntry: 6))
                 {
-                    Clear();
+                    MarkCorruptPreserveRaw(PayloadV3Prefix + base64, $"Invalid v3 L1 key count: {l1KeyCount}");
                     return;
                 }
                 for (int i = 0; i < l1KeyCount; i++)
@@ -1560,7 +1570,7 @@ namespace XenoEnergistics.Storage
                     int bucketCount = reader.ReadInt32();
                     if (!IsValidV3Count(bucketCount, rawMs.Length - rawMs.Position, minBytesPerEntry: 6))
                     {
-                        Clear();
+                        MarkCorruptPreserveRaw(PayloadV3Prefix + base64, $"Invalid v3 L1 bucket count: {bucketCount}");
                         return;
                     }
                     if (string.IsNullOrEmpty(idStr) || bucketCount == 0)
@@ -1594,7 +1604,7 @@ namespace XenoEnergistics.Storage
                 int templateCount = reader.ReadInt32();
                 if (!IsValidV3Count(templateCount, rawMs.Length - rawMs.Position, minBytesPerEntry: 1))
                 {
-                    Clear();
+                    MarkCorruptPreserveRaw(PayloadV3Prefix + base64, $"Invalid v3 template count: {templateCount}");
                     return;
                 }
                 var templates = new string[templateCount];
@@ -1607,7 +1617,7 @@ namespace XenoEnergistics.Storage
                 int bucketTotal = reader.ReadInt32();
                 if (!IsValidV3Count(bucketTotal, rawMs.Length - rawMs.Position, minBytesPerEntry: 32))
                 {
-                    Clear();
+                    MarkCorruptPreserveRaw(PayloadV3Prefix + base64, $"Invalid v3 bucket count: {bucketTotal}");
                     return;
                 }
                 for (int i = 0; i < bucketTotal; i++)
@@ -1630,7 +1640,7 @@ namespace XenoEnergistics.Storage
                     int subMapState = reader.ReadInt32();
                     if (subMapState > 0 && !IsValidV3Count(subMapState, rawMs.Length - rawMs.Position, minBytesPerEntry: 5))
                     {
-                        Clear();
+                        MarkCorruptPreserveRaw(PayloadV3Prefix + base64, $"Invalid v3 sub-item map count: {subMapState}");
                         return;
                     }
                     bool subComputed = subMapState >= 0;
@@ -1672,9 +1682,22 @@ namespace XenoEnergistics.Storage
             }
             catch (Exception ex)
             {
-                try { Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError($"[XenoEnergistics] Failed to deserialize virtual cell v3 payload (clearing cell): {ex.Message}", ex); } catch { }
-                Clear();
+                MarkCorruptPreserveRaw(PayloadV3Prefix + base64, ex.Message, ex);
             }
+        }
+
+        private void MarkCorruptPreserveRaw(string rawPayload, string reason, Exception? ex = null)
+        {
+            IsCorruptReadOnly = true;
+            LastDeserializeError = reason;
+            _preservedRawPayload = rawPayload;
+            try
+            {
+                Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError(
+                    $"[XenoEnergistics] Failed to deserialize virtual cell v3 payload (preserving raw data read-only instead of clearing): {reason}",
+                    ex);
+            }
+            catch { }
         }
 
         private void DeserializeL1Segment(string idToken, string qualityToken, string condToken, string countToken)
@@ -1720,6 +1743,9 @@ namespace XenoEnergistics.Storage
             _l1ItemCount = 0;
             VaultItemCount = 0;
             VaultBytes = 0;
+            IsCorruptReadOnly = false;
+            LastDeserializeError = null;
+            _preservedRawPayload = null;
         }
     }
 }

@@ -43,8 +43,18 @@ namespace XenoEnergistics.Automation
                         return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
                     }
 
-                    int minTarget = req.Kind == XeAutoRuleKind.MaintainStock ? 1 : 0;
-                    int targetCount = Math.Clamp(req.TargetCount, minTarget, 9999);
+                    int targetCount;
+                    if (req.Kind == XeAutoRuleKind.AutoDeconstruct && req.TargetCount < 0)
+                    {
+                        targetCount = XeServices.Storage != null
+                            ? GetSafeDeconstructableAllQualities(XeServices.Storage, grid!.GridId, req.TargetIdentifier, out _, out _)
+                            : 0;
+                    }
+                    else
+                    {
+                        int minTarget = req.Kind == XeAutoRuleKind.MaintainStock ? 1 : 0;
+                        targetCount = Math.Clamp(req.TargetCount, minTarget, 9999);
+                    }
                     int triggerBelow = req.Kind == XeAutoRuleKind.MaintainStock
                         ? Math.Clamp(req.TriggerBelow <= 0 ? targetCount : req.TriggerBelow, 1, targetCount)
                         : 0;
@@ -551,7 +561,7 @@ namespace XenoEnergistics.Automation
 
                         var plan = PlanCraftWithPartialFallback(
                             spec,
-                            needed * spec.OutputAmount,
+                            needed,
                             recipesByTarget,
                             totalStock,
                             supportedTypes,
@@ -648,7 +658,7 @@ namespace XenoEnergistics.Automation
                     for (int e = 0; e < aggEntries.Count; e++)
                     {
                         var agg = aggEntries[e];
-                        if (agg.DegradedCount <= 0 || agg.Key.Identifier.IsEmpty) { continue; }
+                        if ((autoRefillThresholdPct < 20 && agg.DegradedCount <= 0) || agg.Key.Identifier.IsEmpty) { continue; }
                         var id = agg.Key.Identifier;
                         if (!scannedIds.Add(id)) { continue; }
                         if (explicitAutoRefillTargets.Contains(id) || explicitAutoDeconTargets.Contains(id)) { continue; }
@@ -668,7 +678,7 @@ namespace XenoEnergistics.Automation
 
                         var plan = PlanCraftWithPartialFallback(
                             spec,
-                            needed * spec.OutputAmount,
+                            needed,
                             recipesByTarget,
                             totalStock,
                             supportedTypes,
@@ -1034,7 +1044,8 @@ namespace XenoEnergistics.Automation
                 {
                     continue;
                 }
-                sum += remCycles;
+                int outPerCycle = Math.Max(1, js.OutputAmount);
+                sum += remCycles * outPerCycle;
             }
             return sum;
         }
@@ -1079,7 +1090,7 @@ namespace XenoEnergistics.Automation
                         {
                             continue;
                         }
-                        sum += remCycles;
+                        sum += remCycles * Math.Max(1, js.OutputAmount);
                     }
                     else
                     {
@@ -1202,8 +1213,8 @@ namespace XenoEnergistics.Automation
             if (hasStrictEmptyRecipeCap)
             {
                 minCond = Math.Clamp(recipeMinCond, 0f, 1f);
-                maxCond = Math.Min(Math.Clamp(recipeMaxCond, 0.01f, 1f), userMax);
-                if (maxCond < minCond) { maxCond = minCond; }
+                maxCond = Math.Min(Math.Clamp(recipeMaxCond, 0f, 1f), userMax);
+                // When userMax < recipeMinCond, keep minCond > maxCond so callers treat the range as empty (0 matches).
                 return;
             }
 

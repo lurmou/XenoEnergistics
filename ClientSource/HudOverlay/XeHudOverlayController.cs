@@ -81,6 +81,13 @@ namespace XenoEnergistics.HudOverlay
             }
 
             var layout = EnsureLayout();
+            if (layout.Cards.Count >= XeHudLayoutCore.MaxCards)
+            {
+                XenoEnergistics.UI.XeToastOverlay.Show(
+                    TextManager.Get("xe.result.rulelimitreached").Fallback($"HUD card limit reached ({XeHudLayoutCore.MaxCards})").Value,
+                    XenoEnergistics.UI.XeToastTone.Error);
+                return string.Empty;
+            }
             layout.Enabled = true;
 
             XeHudCardKind targetKind = widget.Type switch
@@ -128,17 +135,23 @@ namespace XenoEnergistics.HudOverlay
         public static void HandleUpdate(float deltaTime, Character? character)
         {
             if (GameMain.GameSession == null ||
+                Screen.Selected != GameMain.GameScreen ||
                 GUI.PauseMenuOpen ||
                 GUI.DisableHUD ||
                 character == null ||
                 character != Character.Controlled ||
                 character.Removed ||
                 character.IsDead ||
+                character.IsIncapacitated ||
                 CharacterHUD.IsCampaignInterfaceOpen)
             {
                 if (_isEditing)
                 {
                     CloseEditMode();
+                }
+                if (_layout != null)
+                {
+                    DataProvider.SyncSubscription(_layout, character: null, isEditing: false);
                 }
                 return;
             }
@@ -189,11 +202,13 @@ namespace XenoEnergistics.HudOverlay
         public static void HandleDraw(SpriteBatch spriteBatch, Character? character)
         {
             if (spriteBatch == null ||
+                Screen.Selected != GameMain.GameScreen ||
                 GUI.DisableHUD ||
                 GUI.PauseMenuOpen ||
                 CharacterHUD.IsCampaignInterfaceOpen ||
                 character == null ||
-                character != Character.Controlled)
+                character != Character.Controlled ||
+                character.IsIncapacitated)
             {
                 return;
             }

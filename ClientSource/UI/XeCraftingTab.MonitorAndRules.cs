@@ -104,10 +104,55 @@ namespace XenoEnergistics.UI
             RefreshDetail(force: true);
         }
 
+        private static string WrapLongTextForWidth(string raw, GUIFont? font, float maxWidth)
+        {
+            if (string.IsNullOrEmpty(raw) || font == null || maxWidth <= 40f) { return raw; }
+            var sb = new StringBuilder(raw.Length + 16);
+            string[] paragraphs = raw.Split('\n');
+            for (int p = 0; p < paragraphs.Length; p++)
+            {
+                if (p > 0) { sb.Append('\n'); }
+                string para = paragraphs[p];
+                if (para.Length == 0 || font.MeasureString(para).X <= maxWidth)
+                {
+                    sb.Append(para);
+                    continue;
+                }
+                int lineStart = 0;
+                int lastBreak = -1;
+                for (int i = 0; i < para.Length; i++)
+                {
+                    char c = para[i];
+                    if (c == ' ' || c == '\t' || c == '，' || c == '。' || c == '、' || c == '；' || c == ',' || c == ';')
+                    {
+                        lastBreak = i;
+                    }
+                    string candidate = para.Substring(lineStart, i - lineStart + 1);
+                    if (font.MeasureString(candidate).X > maxWidth && i > lineStart)
+                    {
+                        int cut = lastBreak > lineStart ? lastBreak + 1 : i;
+                        sb.Append(para, lineStart, cut - lineStart).Append('\n');
+                        lineStart = cut;
+                        while (lineStart < para.Length && para[lineStart] == ' ') { lineStart++; }
+                        i = Math.Max(lineStart - 1, i - 1);
+                        lastBreak = -1;
+                    }
+                }
+                if (lineStart < para.Length)
+                {
+                    sb.Append(para, lineStart, para.Length - lineStart);
+                }
+            }
+            return sb.ToString();
+        }
+
         private void AddDetailDescriptionBlock(int width, LocalizedString text, Color color)
         {
             int maxHeight = Math.Max(88, GUI.IntScale(120f));
+            int textW = Math.Max(120, width - 20);
+            string wrapped = WrapLongTextForWidth(text.Value, GUIStyle.SmallFont, textW - 8f);
             RichString richFull = RichString.Rich(text.Value);
+            RichString richWrapped = RichString.Rich(wrapped);
             var host = new GUIFrame(new RectTransform(new Point(width, maxHeight), detailListBox!.Content.RectTransform, isFixedSize: true), style: null)
             {
                 Color = new Color(14, 22, 26, 120),
@@ -115,7 +160,7 @@ namespace XenoEnergistics.UI
                 HoverCursor = CursorState.Default,
                 UserData = null
             };
-            var tb = new GUITextBlock(new RectTransform(new Point(Math.Max(120, width - 12), maxHeight - 4), host.RectTransform, Anchor.Center, isFixedSize: true), richFull, color, GUIStyle.SmallFont, Alignment.CenterLeft, wrap: true)
+            var tb = new GUITextBlock(new RectTransform(new Point(textW, maxHeight - 4), host.RectTransform, Anchor.Center, isFixedSize: true), richWrapped, color, GUIStyle.SmallFont, Alignment.CenterLeft, wrap: false)
             {
                 Padding = new Vector4(4, 2, 4, 2),
                 CanBeFocused = false
@@ -126,11 +171,11 @@ namespace XenoEnergistics.UI
             {
                 host.CanBeFocused = true;
                 XeUiKit.SetClippedRowToolTip(host, detailListBox, richFull);
-                tb.RectTransform.NonScaledSize = new Point(Math.Max(120, width - 12), maxHeight - 4);
+                tb.RectTransform.NonScaledSize = new Point(textW, maxHeight - 4);
             }
             else
             {
-                tb.RectTransform.NonScaledSize = new Point(Math.Max(120, width - 12), tb.Rect.Height);
+                tb.RectTransform.NonScaledSize = new Point(textW, tb.Rect.Height);
             }
             int finalH = Math.Clamp(tb.Rect.Height + 6, Math.Max(22, GUI.IntScale(24f)), maxHeight);
             host.RectTransform.NonScaledSize = new Point(width, finalH);
@@ -1054,10 +1099,7 @@ namespace XenoEnergistics.UI
             else if (mode == CraftingMode.Deconstruct)
             {
                 if (selectedDeconstructKey.Identifier.IsEmpty) { return; }
-                // Safe non-destructive default: keep current stock count so a misclick never immediately shreds items.
-                int safeKeep = totalStockByIdentifier.TryGetValue(selectedDeconstructKey.Identifier, out int curStock)
-                    ? Math.Max(0, curStock)
-                    : 0;
+                // Safe non-destructive default: pass -1 sentinel so the server locks keep count to its exact safe deconstructable stock.
                 XeCommandBus.RequestAutoRuleUpdate(new XeNetAutoRuleUpdateRequest
                 {
                     TerminalId = terminalId,
@@ -1065,8 +1107,8 @@ namespace XenoEnergistics.UI
                     Kind = XeAutoRuleKind.AutoDeconstruct,
                     TargetIdentifier = selectedDeconstructKey.Identifier,
                     RecipeHash = 0,
-                    TargetCount = safeKeep,
-                    TriggerBelow = safeKeep,
+                    TargetCount = -1,
+                    TriggerBelow = -1,
                     Enabled = true
                 }, Character.Controlled);
             }
@@ -1116,8 +1158,10 @@ namespace XenoEnergistics.UI
             _ => TextManager.Get("xe.craft.badge.decon").Fallback("Decon").Value
         };
 
-        private static (string Text, Color Color) FormatAutoRuleStatus(XeAutoRuleStatus status) => status switch
+        private static (string Text, Color Color) FormatAutoRuleStatus(XeAutoRuleStatus status, XeAutoRuleKind kind = XeAutoRuleKind.MaintainStock) => status switch
         {
+            XeAutoRuleStatus.Satisfied when kind == XeAutoRuleKind.AutoDeconstruct =>
+                (TextManager.Get("xe.craft.autorule.status.standby").Fallback("Standby").Value, GUIStyle.TextColorDim),
             XeAutoRuleStatus.Satisfied => (TextManager.Get("xe.craft.autorule.status.satisfied").Fallback("OK").Value, GUIStyle.Green),
             XeAutoRuleStatus.Active => (TextManager.Get("xe.craft.autorule.status.active").Fallback("Active").Value, Color.Cyan),
             XeAutoRuleStatus.MissingMaterials => (TextManager.Get("xe.craft.autorule.status.missing").Fallback("Missing").Value, GUIStyle.Orange),

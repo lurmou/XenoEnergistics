@@ -41,6 +41,10 @@
   <xe.bus.access.rw>Чтение/Запись</xe.bus.access.rw>
   <xe.bus.access.ro>Только чтение</xe.bus.access.ro>
   <xe.bus.access.wo>Только запись</xe.bus.access.wo>
+  <xe.bus.tagsrc.vanilla>Как в игре</xe.bus.tagsrc.vanilla>
+  <xe.bus.tagsrc.custom>Своё</xe.bus.tagsrc.custom>
+  <xe.bus.tagsrc.any>Всё</xe.bus.tagsrc.any>
+  <xe.bus.tagsrc.tip>Базовые теги: %1 (нажмите Автозона для синхронизации)</xe.bus.tagsrc.tip>
   <xe.bus.autozone>Автозона</xe.bus.autozone>
   <xe.bus.allowtags>Разреш. теги</xe.bus.allowtags>
   <xe.bus.denytags>Исключ. теги</xe.bus.denytags>
@@ -58,6 +62,7 @@
   <xe.msg.unlinked>Шкаф отвязан от Хост-терминала</xe.msg.unlinked>
 
   <xe.result.unauthorized>Нет прав или другая команда</xe.result.unauthorized>
+  <xe.result.protocolmismatch>Версия протокола XE не совпадает между клиентом и сервером</xe.result.protocolmismatch>
   <xe.result.outofrange>Цель вне досягаемости</xe.result.outofrange>
   <xe.result.networkoffline>Логистическая сеть не в сети</xe.result.networkoffline>
   <xe.result.nopower>Устройство без питания</xe.result.nopower>
@@ -221,11 +226,13 @@
   <xe.craft.autorule.title>Обзор автообслуживания</xe.craft.autorule.title>
   <xe.craft.autorule.status>Статус правила</xe.craft.autorule.status>
   <xe.craft.autorule.stockline>Годные / Цель / В работе</xe.craft.autorule.stockline>
-  <xe.craft.autorule.refillline>Пустых 0% / В зарядке</xe.craft.autorule.refillline>
+  <xe.craft.autorule.refillline>К зарядке / В зарядке</xe.craft.autorule.refillline>
   <xe.craft.autorule.deconline>Запас / Оставить / В разборе</xe.craft.autorule.deconline>
   <xe.craft.autorule.deconsummary>Запас %1 / Оставить %2</xe.craft.autorule.deconsummary>
   <xe.craft.autorule.pendingdecon>В работе: %1   Избыток: %2</xe.craft.autorule.pendingdecon>
+  <xe.craft.autorule.deconsummaryline>Запас %1   Оставить %2   Ожидает %3   В работе %4</xe.craft.autorule.deconsummaryline>
   <xe.craft.autorule.status.satisfied>Норма</xe.craft.autorule.status.satisfied>
+  <xe.craft.autorule.status.standby>Ожидание</xe.craft.autorule.status.standby>
   <xe.craft.autorule.status.active>Активно</xe.craft.autorule.status.active>
   <xe.craft.autorule.status.missing>Нет сырья</xe.craft.autorule.status.missing>
   <xe.craft.autorule.status.nomachine>Нет машины</xe.craft.autorule.status.nomachine>
@@ -560,6 +567,17 @@
   <xe.power.legend.gen>Всего</xe.power.legend.gen>
   <xe.power.legend.load>Беспр.</xe.power.legend.load>
   <xe.power.breakdown.tip>‖color:#f2c44d‖Разбивка мощности подлодки (%1 кВт)‖color:end‖\n  ‖color:#4cd4f0‖Беспроводная сеть: %2 кВт‖color:end‖\n  ‖color:#c8d6dc‖Система XE: %3 кВт‖color:end‖ (Хост/Приводы/Машины/Панели)\n  ‖color:#4ce69e‖Заряд матрицы: %4 кВт‖color:end‖\n  ‖color:#8da2ad‖Прочая проводка: %5 кВт‖color:end‖ (свет/двери/реле)</xe.power.breakdown.tip>
+  <xe.net.autozoneall>Автозона пустых</xe.net.autozoneall>
+  <xe.net.autozoneall.tip>Автозона только для шкафов без фильтра (не перезаписывает свои правила)</xe.net.autozoneall.tip>
+  <xe.msg.bulkautozoned>Автозона применена к %1 пустым шкафам</xe.msg.bulkautozoned>
+  <xe.power.nodes.header>Встроенные узлы XE (Автопитание)</xe.power.nodes.header>
+  <xe.power.breakdown.discharge>Разряд матрицы: %1 кВт</xe.power.breakdown.discharge>
+  <xe.power.breakdown.deficit>Дефицит питания: %1 кВт</xe.power.breakdown.deficit>
+  <xe.power.breakdown.xebreak>Хост %1 / Привод %2 / Машины %3 / Экран %4 kW</xe.power.breakdown.xebreak>
+  <xe.power.breakdown.totaldemand>Общий спрос: %1 кВт</xe.power.breakdown.totaldemand>
+  <xe.power.breakdown.supply>Выход реактора: %1 кВт</xe.power.breakdown.supply>
+  <xe.power.breakdown.charge>Заряд матрицы: %1 кВт</xe.power.breakdown.charge>
+  <xe.power.breakdown.other>Прочее / запас: %1 кВт</xe.power.breakdown.other>
   <xe.header.energyflow>Нетто %1кВт</xe.header.energyflow>
   <xe.header.energyidle>Энергия</xe.header.energyidle>
   <xe.header.energycharge>Зар. %1кВт</xe.header.energycharge>
@@ -860,6 +878,7 @@
   <xe.store.delivertoxe.done>Доставлено в терминал XE: %1 шт.</xe.store.delivertoxe.done>
   <xe.store.delivertoxe.partial>В терминал XE помещено: %1 шт.; в инвентарь из-за нехватки места: %2 шт.</xe.store.delivertoxe.partial>
   <xe.bus.filterstrip.label>Фильтры</xe.bus.filterstrip.label>
+  <xe.ui.cats.short>Категории</xe.ui.cats.short>
   <xe.net.quickadd.filter>+Флт</xe.net.quickadd.filter>
   <xe.net.quickadd.filter.tip>Добавить этот предмет в правила фильтра</xe.net.quickadd.filter.tip>
   <xe.net.quickadd.keep>+Ост</xe.net.quickadd.keep>

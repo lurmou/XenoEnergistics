@@ -41,6 +41,10 @@
   <xe.bus.access.rw>Lectura/Escritura</xe.bus.access.rw>
   <xe.bus.access.ro>Solo lectura</xe.bus.access.ro>
   <xe.bus.access.wo>Solo escritura</xe.bus.access.wo>
+  <xe.bus.tagsrc.vanilla>Sigue original</xe.bus.tagsrc.vanilla>
+  <xe.bus.tagsrc.custom>Personalizado</xe.bus.tagsrc.custom>
+  <xe.bus.tagsrc.any>Acepta todo</xe.bus.tagsrc.any>
+  <xe.bus.tagsrc.tip>Etiquetas originales: %1 (pulsa Auto-Zona para resincronizar)</xe.bus.tagsrc.tip>
   <xe.bus.autozone>Auto-zona</xe.bus.autozone>
   <xe.bus.allowtags>Etiquetas perm.</xe.bus.allowtags>
   <xe.bus.denytags>Etiquetas excl.</xe.bus.denytags>
@@ -58,6 +62,7 @@
   <xe.msg.unlinked>Armario desenlazado del Terminal anfitrión</xe.msg.unlinked>
 
   <xe.result.unauthorized>Sin autorización o equipo distinto</xe.result.unauthorized>
+  <xe.result.protocolmismatch>Versión del mod XE incompatible entre cliente y servidor</xe.result.protocolmismatch>
   <xe.result.outofrange>Objetivo fuera de alcance</xe.result.outofrange>
   <xe.result.networkoffline>Red logística sin conexión</xe.result.networkoffline>
   <xe.result.nopower>El dispositivo no tiene energía</xe.result.nopower>
@@ -221,11 +226,13 @@
   <xe.craft.autorule.title>Resumen de automantenimiento</xe.craft.autorule.title>
   <xe.craft.autorule.status>Estado</xe.craft.autorule.status>
   <xe.craft.autorule.stockline>Útil / Meta / En curso</xe.craft.autorule.stockline>
-  <xe.craft.autorule.refillline>Vacíos 0% / Recargando</xe.craft.autorule.refillline>
+  <xe.craft.autorule.refillline>Por recargar / Recargando</xe.craft.autorule.refillline>
   <xe.craft.autorule.deconline>Stock / Guardar / En descon.</xe.craft.autorule.deconline>
   <xe.craft.autorule.deconsummary>Stock %1 / Mantener %2</xe.craft.autorule.deconsummary>
   <xe.craft.autorule.pendingdecon>En curso: %1   Exceso: %2</xe.craft.autorule.pendingdecon>
+  <xe.craft.autorule.deconsummaryline>Stock %1   Mantener %2   Pendiente %3   En curso %4</xe.craft.autorule.deconsummaryline>
   <xe.craft.autorule.status.satisfied>OK</xe.craft.autorule.status.satisfied>
+  <xe.craft.autorule.status.standby>En espera</xe.craft.autorule.status.standby>
   <xe.craft.autorule.status.active>Activa</xe.craft.autorule.status.active>
   <xe.craft.autorule.status.missing>Falta mat.</xe.craft.autorule.status.missing>
   <xe.craft.autorule.status.nomachine>Sin máq.</xe.craft.autorule.status.nomachine>
@@ -560,6 +567,17 @@
   <xe.power.legend.gen>Total</xe.power.legend.gen>
   <xe.power.legend.load>Inalámb.</xe.power.legend.load>
   <xe.power.breakdown.tip>‖color:#f2c44d‖Desglose de potencia (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖Inalámbrico nave: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖Sistema XE: %3 kW‖color:end‖ (Anfitrión/Unidades/Máquinas/Paneles)\n  ‖color:#4ce69e‖Carga matriz: %4 kW‖color:end‖\n  ‖color:#8da2ad‖Otra red cableada: %5 kW‖color:end‖ (luces/puertas/relés)</xe.power.breakdown.tip>
+  <xe.net.autozoneall>Auto-Zona Vacíos</xe.net.autozoneall>
+  <xe.net.autozoneall.tip>Auto-zona solo armarios sin filtro (no sobrescribe reglas personalizadas)</xe.net.autozoneall.tip>
+  <xe.msg.bulkautozoned>%1 armarios vacíos auto-zonificados</xe.msg.bulkautozoned>
+  <xe.power.nodes.header>Nodos XE Integrados (Autoalimentados)</xe.power.nodes.header>
+  <xe.power.breakdown.discharge>Descarga de Matriz: %1 kW</xe.power.breakdown.discharge>
+  <xe.power.breakdown.deficit>Déficit / Subtensión: %1 kW</xe.power.breakdown.deficit>
+  <xe.power.breakdown.xebreak>Host %1 / Unidad %2 / Máq %3 / Pantalla %4 kW</xe.power.breakdown.xebreak>
+  <xe.power.breakdown.totaldemand>Demanda total: %1 kW</xe.power.breakdown.totaldemand>
+  <xe.power.breakdown.supply>Salida del Reactor: %1 kW</xe.power.breakdown.supply>
+  <xe.power.breakdown.charge>Carga de Matriz: %1 kW</xe.power.breakdown.charge>
+  <xe.power.breakdown.other>Otro Cableado / Margen: %1 kW</xe.power.breakdown.other>
   <xe.header.energyflow>Neto %1kW</xe.header.energyflow>
   <xe.header.energyidle>Energía</xe.header.energyidle>
   <xe.header.energycharge>Crg %1kW</xe.header.energycharge>
@@ -860,6 +878,7 @@ Haz clic para configurar Solo mantener / Cuota de stock</xe.ui.cabxe.tip>
   <xe.store.delivertoxe.done>Se entregaron %1 artículo(s) directamente a la terminal XE</xe.store.delivertoxe.done>
   <xe.store.delivertoxe.partial>Se entregaron %1 artículo(s) a la terminal XE; %2 pasaron al inventario por falta de espacio</xe.store.delivertoxe.partial>
   <xe.bus.filterstrip.label>Filtros</xe.bus.filterstrip.label>
+  <xe.ui.cats.short>Categorías</xe.ui.cats.short>
   <xe.net.quickadd.filter>+Flt</xe.net.quickadd.filter>
   <xe.net.quickadd.filter.tip>Añadir este objeto a las reglas de filtro</xe.net.quickadd.filter.tip>
   <xe.net.quickadd.keep>+Mant</xe.net.quickadd.keep>

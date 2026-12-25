@@ -271,8 +271,11 @@ namespace XenoEnergistics.UI
                 IsSpriteDrawable(termPrefab?.Sprite) &&
                 termPrefab!.Sprite!.Texture is { IsDisposed: false } tex)
             {
-                cachedXeHeaderTex = tex;
-                cachedXeHeaderIcon = CreateSlicedSprite(termPrefab.Sprite, new Rectangle(960, 0, 64, 64));
+                if (cachedXeHeaderIcon == null || cachedXeHeaderTex != tex || !IsSpriteDrawable(cachedXeHeaderIcon))
+                {
+                    cachedXeHeaderTex = tex;
+                    cachedXeHeaderIcon = CreateSlicedSprite(termPrefab.Sprite, new Rectangle(960, 0, 64, 64));
+                }
                 return cachedXeHeaderIcon;
             }
             return GetBalanceIconSprite();
@@ -305,12 +308,12 @@ namespace XenoEnergistics.UI
             if (!string.IsNullOrEmpty(def.SamplePrefabId) &&
                 ItemPrefab.Prefabs.TryGet(def.SamplePrefabId.ToIdentifier(), out var pf) && pf != null)
             {
-                if (pf.InventoryIcon != null)
+                if (IsSpriteDrawable(pf.InventoryIcon))
                 {
                     tint = pf.InventoryIconColor;
                     return pf.InventoryIcon;
                 }
-                if (pf.Sprite != null)
+                if (IsSpriteDrawable(pf.Sprite))
                 {
                     tint = pf.SpriteColor;
                     return pf.Sprite;
@@ -329,12 +332,12 @@ namespace XenoEnergistics.UI
             if (ItemPrefab.Prefabs.TryGet(trimmed.ToIdentifier(), out var pf) && pf != null)
             {
                 isExactPrefab = true;
-                if (pf.InventoryIcon != null)
+                if (IsSpriteDrawable(pf.InventoryIcon))
                 {
                     tint = pf.InventoryIconColor;
                     return pf.InventoryIcon;
                 }
-                if (pf.Sprite != null)
+                if (IsSpriteDrawable(pf.Sprite))
                 {
                     tint = pf.SpriteColor;
                     return pf.Sprite;
@@ -347,6 +350,20 @@ namespace XenoEnergistics.UI
                 {
                     return ResolveCategorySprite(QuickCategories[i], out tint);
                 }
+            }
+
+            string? mappedTag = trimmed.ToLowerInvariant() switch
+            {
+                "deepdiving" => "diving",
+                "oxygensource" or "refillableoxygensource" => "oxygentank",
+                "weldingfuel" or "weldingtoolfuel" => "weldingfueltank",
+                "reactorfuel" => "fuel",
+                "coilgunammo" or "chaingunammo" or "railgunammo" or "pulselaserammo" or "flakcannonammo" or "depthchargeammo" => "ammobox",
+                _ => null
+            };
+            if (mappedTag != null)
+            {
+                return ResolveTokenSprite(mappedTag, out tint, out _);
             }
 
             var catStyle = GUIStyle.GetComponentStyle("CategoryButton." + trimmed);
@@ -372,6 +389,18 @@ namespace XenoEnergistics.UI
                 {
                     return TextManager.Get(QuickCategories[i].LangKey).Fallback(QuickCategories[i].Fallback).Value;
                 }
+            }
+            string? aliasCat = trimmed.ToLowerInvariant() switch
+            {
+                "deepdiving" => "diving",
+                "reactorfuel" => "fuel",
+                "oxygensource" or "refillableoxygensource" => "oxygentank",
+                "weldingfuel" or "weldingtoolfuel" => "weldingfueltank",
+                _ => null
+            };
+            if (aliasCat != null)
+            {
+                return ResolveTokenDisplayName(aliasCat);
             }
             return trimmed;
         }
@@ -443,7 +472,10 @@ namespace XenoEnergistics.UI
             string hint = isExactPrefab
                 ? TextManager.Get("xe.ui.chip.exact.tip").Fallback("LMB: Allow/Deny | Ctrl+Click: Switch to Tag | Shift+Click: Remove").Value
                 : TextManager.Get("xe.ui.chip.tag.tip").Fallback("LMB: Allow/Deny | Shift+Click: Remove").Value;
-            return $"{name} [{token}]\n{ruleLabel}  {matchKind}\n{hint}";
+            string header = string.Equals(name, token, StringComparison.OrdinalIgnoreCase)
+                ? name
+                : $"{name} [{token}]";
+            return $"{header}\n{ruleLabel}  {matchKind}\n{hint}";
         }
 
         public static string FormatCountChipTooltip(string token, int count, bool isQuota)
@@ -454,7 +486,10 @@ namespace XenoEnergistics.UI
                 : TextManager.Get("xe.bus.keeplist").Fallback("Keep").Value;
             string qtyText = count == int.MaxValue ? "∞" : $"x{count}";
             string hint = TextManager.Get("xe.ui.countchip.tip").Fallback("LMB: +1 | Ctrl+Click: -1 | Wheel: +/-1 | Shift+Click: Remove").Value;
-            return $"{name} [{token}]\n{modeLabel}: {qtyText}\n{hint}";
+            string header = string.Equals(name, token, StringComparison.OrdinalIgnoreCase)
+                ? name
+                : $"{name} [{token}]";
+            return $"{header}\n{modeLabel}: {qtyText}\n{hint}";
         }
     }
 }

@@ -31,20 +31,19 @@ namespace XenoEnergistics.Network
             firstName = string.Empty;
             if (hostSub == null) { return 0; }
             var team = hostSub.TeamID;
+            bool hostIsColony = hostSub.Info?.Type is SubmarineType.Outpost or SubmarineType.OutpostModule;
             var matches = new List<Submarine>();
             bool seenOutpost = false;
             foreach (var other in hostSub.GetConnectedSubs())
             {
                 if (other == null || other.ID == hostSub.ID) { continue; }
                 if (!SubmarineBoundaryGuard.IsPlayerManagedSubmarine(other, team)) { continue; }
-                // Collapse connected OutpostModules belonging to the same player colony so modules aren't double-counted.
-                if (other.Info?.Type == SubmarineType.OutpostModule)
+                // Collapse connected Outpost/OutpostModule nodes belonging to the same colony into one partner,
+                // and skip sibling modules when the host itself is already part of that colony.
+                bool otherIsColony = other.Info?.Type is SubmarineType.Outpost or SubmarineType.OutpostModule;
+                if (otherIsColony)
                 {
-                    if (seenOutpost) { continue; }
-                    seenOutpost = true;
-                }
-                else if (other.Info?.Type == SubmarineType.Outpost)
-                {
+                    if (hostIsColony || seenOutpost) { continue; }
                     seenOutpost = true;
                 }
                 matches.Add(other);

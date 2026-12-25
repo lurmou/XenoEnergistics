@@ -448,6 +448,7 @@ namespace XenoEnergistics.Core
         event Action<ulong, XeNetTerminalSnapshot>? OnTerminalSnapshotReady;
         event Action<ulong, XeNetTerminalDelta>? OnTerminalDeltaReady;
         event Action<ushort, XeBusConfig, IReadOnlyList<ushort>>? OnBusConfigSynced;
+        event Action<ushort, XeDriveConfig>? OnDriveConfigSynced;
 
         void OnItemRemoved(Item item);
         void OnDriveBayInventoryChanged(ushort driveId);
@@ -471,6 +472,7 @@ namespace XenoEnergistics.Core
         int VacuumContainerIntoGrid(ushort gridId, Item sourceContainer, Character? actor, out int remainingCount, out XeResultCode lastFailCode);
         XeCommandResult ExecuteUpdateBusConfig(Character? actor, ushort busId, XeBusConfig config);
         XeCommandResult ExecuteAutoZoneBus(Character? actor, ushort busId);
+        XeCommandResult ExecuteBulkAutoZone(Character? actor, ushort terminalId);
         XeCommandResult ExecuteRebalanceCabinet(Character? actor, ushort busId);
         XeCommandResult ExecuteUpdateDriveConfig(Character? actor, ushort driveId, XeDriveConfig config);
         XeCommandResult ExecutePullFabricatorIngredients(Character? actor, ushort fabricatorItemId, uint recipeHash, int cycles);
@@ -1822,6 +1824,22 @@ namespace XenoEnergistics.Core
             }
         }
 
+        public static void RequestBulkAutoZone(ushort terminalId, Character? actor = null)
+        {
+            if (terminalId == 0) { return; }
+            if (Authority.IsServerAuthority)
+            {
+                if (XeServices.Storage == null) { return; }
+                var res = XeServices.Storage.ExecuteBulkAutoZone(actor, terminalId);
+                NotifyFeedback(terminalId, res);
+                NotifyGridDirectory(BuildGridDirectory(terminalId));
+            }
+            else
+            {
+                ClientSendBusAutoZone?.Invoke(0, terminalId);
+            }
+        }
+
         public static XeNetBusItemSummary[] BuildBusContentPreview(
             Item? cabItem,
             out int usedSlots,
@@ -1974,7 +1992,7 @@ namespace XenoEnergistics.Core
             }
         }
 
-        public static void RequestLinkBus(ushort busId, ushort containerItemId, Character? actor = null)
+        public static void RequestLinkBus(ushort busId, ushort containerItemId, Character? actor = null, ushort sourceTerminalId = 0)
         {
             if (Authority.IsServerAuthority)
             {
@@ -2010,7 +2028,7 @@ namespace XenoEnergistics.Core
             }
             else
             {
-                ClientSendLinkAction?.Invoke(busId, containerItemId, true, 0);
+                ClientSendLinkAction?.Invoke(busId, containerItemId, true, sourceTerminalId);
             }
         }
 

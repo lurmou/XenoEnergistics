@@ -1575,15 +1575,15 @@ namespace XenoEnergistics.UI
                     if (w.Type == XeDisplayWidgetType.ProgressBar)
                     {
                         var pmRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.068f), _inspectorHost.RectTransform), isHorizontal: true, Anchor.CenterLeft) { Stretch = true, RelativeSpacing = 0.01f };
-                        XeUiKit.SmallButton(pmRow, 0.34f, TextManager.Get("xe.display.pm.item").Fallback("Item Goal").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.ProgressMode = XeProgressMode.ItemTarget; }), w.ProgressMode == XeProgressMode.ItemTarget);
-                        XeUiKit.SmallButton(pmRow, 0.33f, TextManager.Get("xe.display.pm.slots").Fallback("Grid Slots").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.ProgressMode = XeProgressMode.GridSlotUsage; }), w.ProgressMode == XeProgressMode.GridSlotUsage);
-                        XeUiKit.SmallButton(pmRow, 0.33f, TextManager.Get("xe.display.pm.cells").Fallback("Cell Bytes").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.ProgressMode = XeProgressMode.VirtualDriveUsage; }), w.ProgressMode == XeProgressMode.VirtualDriveUsage);
+                        XeUiKit.SmallButton(pmRow, 0.34f, TextManager.Get("xe.display.pm.item").Fallback("Item Goal").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.ProgressMode = XeProgressMode.ItemTarget; }), w.ProgressMode == XeProgressMode.ItemTarget, activeTextColor: Color.Cyan);
+                        XeUiKit.SmallButton(pmRow, 0.33f, TextManager.Get("xe.display.pm.slots").Fallback("Grid Slots").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.ProgressMode = XeProgressMode.GridSlotUsage; }), w.ProgressMode == XeProgressMode.GridSlotUsage, activeTextColor: Color.Cyan);
+                        XeUiKit.SmallButton(pmRow, 0.33f, TextManager.Get("xe.display.pm.cells").Fallback("Cell Bytes").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.ProgressMode = XeProgressMode.VirtualDriveUsage; }), w.ProgressMode == XeProgressMode.VirtualDriveUsage, activeTextColor: Color.Cyan);
                     }
                     else if (w.Type == XeDisplayWidgetType.StockChart)
                     {
                         var cmRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.068f), _inspectorHost.RectTransform), isHorizontal: true, Anchor.CenterLeft) { Stretch = true, RelativeSpacing = 0.02f };
-                        XeUiKit.SmallButton(cmRow, 0.50f, TextManager.Get("xe.display.cm.history").Fallback("Stock History").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.ChartMode = XeChartMode.StockHistory; }), w.ChartMode == XeChartMode.StockHistory);
-                        XeUiKit.SmallButton(cmRow, 0.50f, TextManager.Get("xe.display.cm.throughput").Fallback("Throughput /min").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.ChartMode = XeChartMode.ThroughputPerMin; }), w.ChartMode == XeChartMode.ThroughputPerMin);
+                        XeUiKit.SmallButton(cmRow, 0.50f, TextManager.Get("xe.display.cm.history").Fallback("Stock History").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.ChartMode = XeChartMode.StockHistory; }), w.ChartMode == XeChartMode.StockHistory, activeTextColor: Color.Cyan);
+                        XeUiKit.SmallButton(cmRow, 0.50f, TextManager.Get("xe.display.cm.throughput").Fallback("Throughput /min").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.ChartMode = XeChartMode.ThroughputPerMin; }), w.ChartMode == XeChartMode.ThroughputPerMin, activeTextColor: Color.Cyan);
                     }
 
                     bool needsItemPicker = w.Type != XeDisplayWidgetType.ProgressBar || w.ProgressMode == XeProgressMode.ItemTarget;
@@ -1848,8 +1848,8 @@ namespace XenoEnergistics.UI
                 case XeDisplayWidgetType.RemoteSwitch:
                 {
                     var chRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.08f), _inspectorHost.RectTransform), isHorizontal: true, Anchor.CenterLeft) { Stretch = true, RelativeSpacing = 0.02f };
-                    XeUiKit.SmallButton(chRow, 0.34f, TextManager.GetWithVariable("xe.display.sig.ch", "%1", "1").Fallback("Signal Out 1").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.SwitchChannel = 1; }), w.SwitchChannel != 2);
-                    XeUiKit.SmallButton(chRow, 0.34f, TextManager.GetWithVariable("xe.display.sig.ch", "%1", "2").Fallback("Signal Out 2").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.SwitchChannel = 2; }), w.SwitchChannel == 2);
+                    XeUiKit.SmallButton(chRow, 0.34f, TextManager.GetWithVariable("xe.display.sig.ch", "%1", "1").Fallback("Signal Out 1").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.SwitchChannel = 1; }), w.SwitchChannel != 2, activeTextColor: Color.Cyan);
+                    XeUiKit.SmallButton(chRow, 0.34f, TextManager.GetWithVariable("xe.display.sig.ch", "%1", "2").Fallback("Signal Out 2").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.SwitchChannel = 2; }), w.SwitchChannel == 2, activeTextColor: Color.Cyan);
                     XeUiKit.SmallButton(chRow, 0.32f, w.SwitchState ? "STATE: ON" : "STATE: OFF", () =>
                     {
                         var cur = FindWidgetById(_working, widgetId);
@@ -1952,16 +1952,16 @@ namespace XenoEnergistics.UI
                     {
                         ushort hubId = hub.Item.ID;
                         var modeRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.08f), _inspectorHost.RectTransform), isHorizontal: true, Anchor.CenterLeft) { Stretch = true, RelativeSpacing = 0.015f };
-                        XeUiKit.SmallButton(modeRow, 0.33f, TextManager.Get("xe.powerhub.mode.xeonly").Fallback("XE Only").Value, () => { XeCommandBus.RequestUpdatePowerHubMode(hubId, XenoEnergistics.Power.XePowerHubMode.XeOnly, Character.Controlled); RebuildInspector(); }, hub.HubMode == XenoEnergistics.Power.XePowerHubMode.XeOnly);
-                        XeUiKit.SmallButton(modeRow, 0.34f, TextManager.Get("xe.powerhub.mode.peakshave").Fallback("Peak Shave").Value, () => { XeCommandBus.RequestUpdatePowerHubMode(hubId, XenoEnergistics.Power.XePowerHubMode.PeakShave, Character.Controlled); RebuildInspector(); }, hub.HubMode == XenoEnergistics.Power.XePowerHubMode.PeakShave);
-                        XeUiKit.SmallButton(modeRow, 0.33f, TextManager.Get("xe.powerhub.mode.fullemergency").Fallback("Full Backup").Value, () => { XeCommandBus.RequestUpdatePowerHubMode(hubId, XenoEnergistics.Power.XePowerHubMode.FullEmergency, Character.Controlled); RebuildInspector(); }, hub.HubMode == XenoEnergistics.Power.XePowerHubMode.FullEmergency);
+                        XeUiKit.SmallButton(modeRow, 0.33f, TextManager.Get("xe.powerhub.mode.xeonly").Fallback("XE Only").Value, () => { XeCommandBus.RequestUpdatePowerHubMode(hubId, XenoEnergistics.Power.XePowerHubMode.XeOnly, Character.Controlled, sourceTerminalId: PanelId); RebuildInspector(); }, hub.HubMode == XenoEnergistics.Power.XePowerHubMode.XeOnly, activeTextColor: Color.Cyan);
+                        XeUiKit.SmallButton(modeRow, 0.34f, TextManager.Get("xe.powerhub.mode.peakshave").Fallback("Peak Shave").Value, () => { XeCommandBus.RequestUpdatePowerHubMode(hubId, XenoEnergistics.Power.XePowerHubMode.PeakShave, Character.Controlled, sourceTerminalId: PanelId); RebuildInspector(); }, hub.HubMode == XenoEnergistics.Power.XePowerHubMode.PeakShave, activeTextColor: Color.Cyan);
+                        XeUiKit.SmallButton(modeRow, 0.33f, TextManager.Get("xe.powerhub.mode.fullemergency").Fallback("Full Backup").Value, () => { XeCommandBus.RequestUpdatePowerHubMode(hubId, XenoEnergistics.Power.XePowerHubMode.FullEmergency, Character.Controlled, sourceTerminalId: PanelId); RebuildInspector(); }, hub.HubMode == XenoEnergistics.Power.XePowerHubMode.FullEmergency, activeTextColor: Color.Cyan);
 
                         var activeProfile = XenoEnergistics.Power.XeWirelessPowerGridService.GetProfile(subId);
                         var profRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.08f), _inspectorHost.RectTransform), isHorizontal: true, Anchor.CenterLeft) { Stretch = true, RelativeSpacing = 0.012f };
-                        XeUiKit.SmallButton(profRow, 0.25f, TextManager.Get("xe.wpower.profile.normal").Fallback("Normal").Value, () => { XeCommandBus.RequestSetWirelessPowerProfile(hubId, XenoEnergistics.Power.XePowerGridProfile.Normal, Character.Controlled); RebuildInspector(); }, activeProfile == XenoEnergistics.Power.XePowerGridProfile.Normal);
-                        XeUiKit.SmallButton(profRow, 0.25f, TextManager.Get("xe.wpower.profile.silent").Fallback("Silent").Value, () => { XeCommandBus.RequestSetWirelessPowerProfile(hubId, XenoEnergistics.Power.XePowerGridProfile.SilentRunning, Character.Controlled); RebuildInspector(); }, activeProfile == XenoEnergistics.Power.XePowerGridProfile.SilentRunning);
-                        XeUiKit.SmallButton(profRow, 0.25f, TextManager.Get("xe.wpower.profile.combat").Fallback("Combat").Value, () => { XeCommandBus.RequestSetWirelessPowerProfile(hubId, XenoEnergistics.Power.XePowerGridProfile.Combat, Character.Controlled); RebuildInspector(); }, activeProfile == XenoEnergistics.Power.XePowerGridProfile.Combat);
-                        XeUiKit.SmallButton(profRow, 0.25f, TextManager.Get("xe.wpower.profile.eco").Fallback("Eco").Value, () => { XeCommandBus.RequestSetWirelessPowerProfile(hubId, XenoEnergistics.Power.XePowerGridProfile.EmergencyBattery, Character.Controlled); RebuildInspector(); }, activeProfile == XenoEnergistics.Power.XePowerGridProfile.EmergencyBattery);
+                        XeUiKit.SmallButton(profRow, 0.25f, TextManager.Get("xe.wpower.profile.normal").Fallback("Normal").Value, () => { XeCommandBus.RequestSetWirelessPowerProfile(hubId, XenoEnergistics.Power.XePowerGridProfile.Normal, Character.Controlled, sourceTerminalId: PanelId); RebuildInspector(); }, activeProfile == XenoEnergistics.Power.XePowerGridProfile.Normal, activeTextColor: Color.Cyan);
+                        XeUiKit.SmallButton(profRow, 0.25f, TextManager.Get("xe.wpower.profile.silent").Fallback("Silent").Value, () => { XeCommandBus.RequestSetWirelessPowerProfile(hubId, XenoEnergistics.Power.XePowerGridProfile.SilentRunning, Character.Controlled, sourceTerminalId: PanelId); RebuildInspector(); }, activeProfile == XenoEnergistics.Power.XePowerGridProfile.SilentRunning, activeTextColor: Color.Cyan);
+                        XeUiKit.SmallButton(profRow, 0.25f, TextManager.Get("xe.wpower.profile.combat").Fallback("Combat").Value, () => { XeCommandBus.RequestSetWirelessPowerProfile(hubId, XenoEnergistics.Power.XePowerGridProfile.Combat, Character.Controlled, sourceTerminalId: PanelId); RebuildInspector(); }, activeProfile == XenoEnergistics.Power.XePowerGridProfile.Combat, activeTextColor: Color.Cyan);
+                        XeUiKit.SmallButton(profRow, 0.25f, TextManager.Get("xe.wpower.profile.eco").Fallback("Eco").Value, () => { XeCommandBus.RequestSetWirelessPowerProfile(hubId, XenoEnergistics.Power.XePowerGridProfile.EmergencyBattery, Character.Controlled, sourceTerminalId: PanelId); RebuildInspector(); }, activeProfile == XenoEnergistics.Power.XePowerGridProfile.EmergencyBattery, activeTextColor: Color.Cyan);
                     }
                     break;
                 }
@@ -2018,7 +2018,7 @@ namespace XenoEnergistics.UI
             for (int g = 0; g < 4; g++)
             {
                 int capturedGroup = g;
-                XeUiKit.SmallButton(grpRow, 0.16f, g.ToString(), () => CommitEdit(c => c.MergeGroup = capturedGroup), _working.MergeGroup == g);
+                XeUiKit.SmallButton(grpRow, 0.16f, g.ToString(), () => CommitEdit(c => c.MergeGroup = capturedGroup), _working.MergeGroup == g, activeTextColor: Color.Cyan);
             }
 
             int activeWidgets = 0;

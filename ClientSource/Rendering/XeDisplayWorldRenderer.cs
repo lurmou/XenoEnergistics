@@ -154,11 +154,25 @@ namespace XenoEnergistics.Rendering
             {
                 _lastTelemetryRefreshTime = Timing.TotalTime;
                 var allClusters = XeDisplayClusterManager.GetAllClusters();
+                var aliveMasters = new HashSet<ushort>();
                 for (int i = 0; i < allClusters.Count; i++)
                 {
                     if (Entity.FindEntityByID(allClusters[i].MasterEntityId) is Item m && !m.Removed)
                     {
+                        aliveMasters.Add(m.ID);
                         SpTelemetryCache[m.ID] = XeDisplayTelemetryService.BuildSnapshotForMasterPanel(m);
+                    }
+                }
+                if (SpTelemetryCache.Count > aliveMasters.Count)
+                {
+                    var staleIds = new List<ushort>();
+                    foreach (var mid in SpTelemetryCache.Keys)
+                    {
+                        if (!aliveMasters.Contains(mid)) { staleIds.Add(mid); }
+                    }
+                    for (int i = 0; i < staleIds.Count; i++)
+                    {
+                        SpTelemetryCache.Remove(staleIds[i]);
                     }
                 }
             }
@@ -587,14 +601,14 @@ namespace XenoEnergistics.Rendering
                             if (hasSignal)
                             {
                                 subLine = innerSize.X >= 175f
-                                    ? $"S{w.SignalOutputChannel} {ruleOp} -> {sigOut} · {scopeLbl}"
+                                    ? $"S{w.SignalOutputChannel} {ruleOp} -> {sigOut} | {scopeLbl}"
                                     : $"S{w.SignalOutputChannel} {ruleOp} -> {sigOut}";
                                 subClr = sigTriggered ? sigClr : TextMuted;
                             }
                             else if (w.Threshold > 0)
                             {
                                 subLine = innerSize.X >= 175f
-                                    ? $"{warnLbl} <= {w.Threshold} · {scopeLbl}"
+                                    ? $"{warnLbl} <= {w.Threshold} | {scopeLbl}"
                                     : $"{warnLbl} <= {w.Threshold}";
                                 subClr = TextMuted;
                             }
@@ -758,7 +772,7 @@ namespace XenoEnergistics.Rendering
                                 float topRowH = MathF.Max(10f, rSize.Y - condBarH - 6f);
                                 float pctW = MathF.Min(rSize.X * 0.28f, 44f);
                                 string rowTitle = !string.IsNullOrWhiteSpace(f.RoomName) && innerSize.X >= 185f
-                                    ? $"{f.Name} · {f.RoomName}"
+                                    ? $"{f.Name} ({f.RoomName})"
                                     : f.Name;
 
                                 XeDisplayChrome.DrawIndicatorDot(sb, new Vector2(rPos.X + 7f, rPos.Y + 1f + topRowH * 0.5f), 3.0f, fClr, depth + 0.0005f);
@@ -912,12 +926,12 @@ namespace XenoEnergistics.Rendering
                         _ => TextManager.Get("xe.display.energy.peak").Fallback("PEAK").Value
                     };
                     string profileBadge = wpShed
-                        ? $" · {TextManager.Get("xe.wpower.shedding").Fallback("SHED").Value}"
+                        ? $" | {TextManager.Get("xe.wpower.shedding").Fallback("SHED").Value}"
                         : wpProfile switch
                         {
-                            1 => $" · {TextManager.Get("xe.wpower.profile.silent").Fallback("SIL").Value}",
-                            2 => $" · {TextManager.Get("xe.wpower.profile.combat").Fallback("CMB").Value}",
-                            3 => $" · {TextManager.Get("xe.wpower.profile.eco").Fallback("ECO").Value}",
+                            1 => $" | {TextManager.Get("xe.wpower.profile.silent").Fallback("SIL").Value}",
+                            2 => $" | {TextManager.Get("xe.wpower.profile.combat").Fallback("CMB").Value}",
+                            3 => $" | {TextManager.Get("xe.wpower.profile.eco").Fallback("ECO").Value}",
                             _ => string.Empty
                         };
                     string ePrefix = TextManager.Get("xe.display.energy.label").Fallback("Matrix").Value;

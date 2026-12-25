@@ -41,6 +41,10 @@
   <xe.bus.access.rw>읽기/쓰기</xe.bus.access.rw>
   <xe.bus.access.ro>읽기 전용</xe.bus.access.ro>
   <xe.bus.access.wo>쓰기 전용</xe.bus.access.wo>
+  <xe.bus.tagsrc.vanilla>바닐라 따름</xe.bus.tagsrc.vanilla>
+  <xe.bus.tagsrc.custom>사용자 지정</xe.bus.tagsrc.custom>
+  <xe.bus.tagsrc.any>전체 허용</xe.bus.tagsrc.any>
+  <xe.bus.tagsrc.tip>바닐라 태그: %1 (우상단 자동 구역 클릭 시 재동기화)</xe.bus.tagsrc.tip>
   <xe.bus.autozone>자동 분류</xe.bus.autozone>
   <xe.bus.allowtags>허용 태그</xe.bus.allowtags>
   <xe.bus.denytags>제외 태그</xe.bus.denytags>
@@ -58,6 +62,7 @@
   <xe.msg.unlinked>캐비닛 연결을 해제했습니다</xe.msg.unlinked>
 
   <xe.result.unauthorized>권한 부족 또는 팀 불일치</xe.result.unauthorized>
+  <xe.result.protocolmismatch>XE 모드 프로토콜 버전이 클라이언트와 서버 간에 다릅니다</xe.result.protocolmismatch>
   <xe.result.outofrange>대상이 범위를 벗어났습니다</xe.result.outofrange>
   <xe.result.networkoffline>물류 네트워크 오프라인</xe.result.networkoffline>
   <xe.result.nopower>장치에 전력이 없습니다</xe.result.nopower>
@@ -221,11 +226,13 @@
   <xe.craft.autorule.title>자동 유지보수 개요</xe.craft.autorule.title>
   <xe.craft.autorule.status>규칙 상태</xe.craft.autorule.status>
   <xe.craft.autorule.stockline>사용 가능 / 목표 / 진행 중</xe.craft.autorule.stockline>
-  <xe.craft.autorule.refillline>0% 빈 용기 / 충전 중</xe.craft.autorule.refillline>
+  <xe.craft.autorule.refillline>충전 대기 / 충전 중</xe.craft.autorule.refillline>
   <xe.craft.autorule.deconline>재고 / 유지 하한 / 분해 중</xe.craft.autorule.deconline>
   <xe.craft.autorule.deconsummary>재고 %1 / 유지 %2</xe.craft.autorule.deconsummary>
   <xe.craft.autorule.pendingdecon>분해 중: %1   초과분: %2</xe.craft.autorule.pendingdecon>
+  <xe.craft.autorule.deconsummaryline>재고 %1   유지 %2   대기 %3   분해 중 %4</xe.craft.autorule.deconsummaryline>
   <xe.craft.autorule.status.satisfied>충족</xe.craft.autorule.status.satisfied>
+  <xe.craft.autorule.status.standby>대기</xe.craft.autorule.status.standby>
   <xe.craft.autorule.status.active>작동 중</xe.craft.autorule.status.active>
   <xe.craft.autorule.status.missing>재료 부족</xe.craft.autorule.status.missing>
   <xe.craft.autorule.status.nomachine>기계 없음</xe.craft.autorule.status.nomachine>
@@ -560,6 +567,17 @@
   <xe.power.legend.gen>총 발전</xe.power.legend.gen>
   <xe.power.legend.load>무선</xe.power.legend.load>
   <xe.power.breakdown.tip>‖color:#f2c44d‖함내 전력 내역 (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖함내 무선 부하: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖XE 시스템 자체 소비: %3 kW‖color:end‖ (호스트/드라이브/기계/패널)\n  ‖color:#4ce69e‖매트릭스 충전: %4 kW‖color:end‖\n  ‖color:#8da2ad‖기타 유선 전력망: %5 kW‖color:end‖ (미등록 조명/문/릴레이 등)</xe.power.breakdown.tip>
+  <xe.net.autozoneall>빈 보관함 자동 분류</xe.net.autozoneall>
+  <xe.net.autozoneall.tip>필터가 비어 있는 보관함만 자동 분류합니다 (사용자 규칙 유지)</xe.net.autozoneall.tip>
+  <xe.msg.bulkautozoned>빈 보관함 %1개 자동 분류 완료</xe.msg.bulkautozoned>
+  <xe.power.nodes.header>XE 내장 노드 전력 (자동 공급)</xe.power.nodes.header>
+  <xe.power.breakdown.discharge>매트릭스 방전: %1 kW</xe.power.breakdown.discharge>
+  <xe.power.breakdown.deficit>전력 부족: %1 kW</xe.power.breakdown.deficit>
+  <xe.power.breakdown.xebreak>호스트 %1 / 드라이브 %2 / 자동기 %3 / 화면 %4 kW</xe.power.breakdown.xebreak>
+  <xe.power.breakdown.totaldemand>총 요구 전력: %1 kW</xe.power.breakdown.totaldemand>
+  <xe.power.breakdown.supply>원자로 출력: %1 kW</xe.power.breakdown.supply>
+  <xe.power.breakdown.charge>매트릭스 충전: %1 kW</xe.power.breakdown.charge>
+  <xe.power.breakdown.other>기타 배선 / 여유: %1 kW</xe.power.breakdown.other>
   <xe.header.energyflow>순출력 %1kW</xe.header.energyflow>
   <xe.header.energyidle>전력</xe.header.energyidle>
   <xe.header.energycharge>충전 %1kW</xe.header.energycharge>
@@ -860,6 +878,7 @@
   <xe.store.delivertoxe.done>구매한 보급품 %1개를 XE 터미널에 바로 보관했습니다</xe.store.delivertoxe.done>
   <xe.store.delivertoxe.partial>%1개를 XE 터미널에 보관했으며, 용량 부족으로 %2개가 인벤토리로 이동되었습니다</xe.store.delivertoxe.partial>
   <xe.bus.filterstrip.label>필터 규칙</xe.bus.filterstrip.label>
+  <xe.ui.cats.short>분류</xe.ui.cats.short>
   <xe.net.quickadd.filter>+필</xe.net.quickadd.filter>
   <xe.net.quickadd.filter.tip>이 아이템을 필터 규칙에 추가</xe.net.quickadd.filter.tip>
   <xe.net.quickadd.keep>+유</xe.net.quickadd.keep>

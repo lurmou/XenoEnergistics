@@ -590,7 +590,7 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            int catBtnSz = Math.Clamp(GUI.IntScale(32f), 28, 36);
+            int catBtnSz = Math.Clamp(GUI.IntScale(38f), 32, 44);
             var catIconsRow = new GUILayoutGroup(new RectTransform(new Vector2(0.80f, 1f), catRow.RectTransform, Anchor.CenterLeft), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = false,

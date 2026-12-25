@@ -5,7 +5,7 @@ Before designing, modifying, or reviewing any code in this repository:
 1. **Read [docs/ROADMAP.md](docs/ROADMAP.md) first** to understand completed stages (`v0.1.0`), active milestones (`Gate 1`, `Stage E`, `Stage F`, `Stage G`), and **Explicitly Rejected / Deferred Decisions** (do not re-introduce rejected features like `stock_sense` or custom emergency-only batteries).
 2. **Zero `<Override>` Rule**: Never add `<Override>` tags to `Content/` XML files; all mod content is additive.
 3. **Zero Leaks / Strictly Safe .NET Plugin Rules**:
-   - Never add external network calls, host disk/filesystem reads/writes, `DllImport` / `unsafe`, `Process.Start`, registry access, or personal identifiers (`SteamID`, `IPAddress`, local machine paths).
+   - Never add external network calls, host disk/filesystem reads/writes, `DllImport` / `unsafe`, `Process.Start`, registry access, or personal identifiers (`SteamID`, `IPAddress`, local machine paths). **Explicit whitelist exemption**: [ClientSource/HudOverlay/XeHudLayoutStore.cs](ClientSource/HudOverlay/XeHudLayoutStore.cs) is permitted to persist client-only HUD canvas layout JSON (`XenoEnergistics_HudLayout.json`) under `%LOCALAPPDATA%\Daedalic Entertainment GmbH\Barotrauma\ModSettings\` (with temp-dir fallback) so layouts persist across campaigns without touching server or save state. No other file may perform host disk I/O.
    - Never commit `bin/`, `obj/`, `.dll`, or `.pdb` build artifacts to Git.
 4. **Mandatory Verification Before Finishing Any Change**:
    - Confirm `Barotrauma.exe` is not running, then run `./build.ps1` (builds Client + Server and executes all `XenoEnergistics.Tests` xUnit tests).
@@ -53,3 +53,36 @@ For client UI changes, prefer the offline preview loop when a sibling
 Chinese (plus 1280x720 for dense panels), inspect the PNGs directly for
 clipping, unlit indicator lamps, and raw localisation keys, and keep preview
 harnesses and images outside the shipped mod folder.
+
+## Steam Workshop Changelog Format (Mandatory)
+
+Write **pure player-facing** plain Chinese + English only — **never** include class/method names, internal identifiers, file paths, or build/test metrics (`0w/0e`, test counts, audit counts). Omit `新增与优化` / `Features & QoL` or `修复与兼容` / `Fixes & Compatibility` if empty (e.g., hotfixes keep only Fixes). Always separate Chinese and English with exactly 10 hyphens (`----------`):
+
+```text
+vX.Y.Z — 一句话概括本次更新重点
+
+新增与优化
+- 一行一件事，写清楚玩家能感知到的变化（需要按键/操作时顺手带括号，如：支持 Alt+H 拖动）
+- ...
+
+修复与兼容
+- 修复 [什么场景] 下 [什么问题]
+- ...
+
+----------
+
+vX.Y.Z — Short Summary of This Release
+
+Features & QoL
+- One change per line, focused on player-visible improvements
+- ...
+
+Fixes & Compatibility
+- Fixed [issue] when [condition]
+- ...
+```
+
+Rules:
+1. Title must be `vX.Y.Z — 标题` / `vX.Y.Z — Short Summary` — no mod name prefix, no `[ZH / 中文]`, no `更新内容`.
+2. One item per line starting with `- ` — never pack multiple changes into one line with semicolons.
+3. Omit empty sections, and keep exactly 10 hyphens (`----------`) between Chinese and English.
