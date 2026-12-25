@@ -35,6 +35,9 @@ namespace XenoEnergistics.Display
         private static bool _hydratedFromControllers;
 
         public static event Action<ushort, bool, XeVanillaDisplayBinding?>? OnVanillaDisplayBindSynced;
+#if SERVER
+        public static event Action<ushort, Color, bool>? OnVanillaDisplayVisualSynced;
+#endif
 
         public static bool IsVanillaDisplay(Item? item)
         {
@@ -115,10 +118,11 @@ namespace XenoEnergistics.Display
                     for (int i = 0; i < grids.Count; i++)
                     {
                         var g = grids[i];
-                        if (!g.IsOnline) { continue; }
                         if (displayItem.Submarine != null &&
                             Entity.FindEntityByID(g.ControllerId) is Item ctrl &&
-                            ctrl.Submarine?.ID == displayItem.Submarine.ID &&
+                            ctrl.Submarine != null &&
+                            (ctrl.Submarine.ID == displayItem.Submarine.ID ||
+                             XenoEnergistics.Network.SubmarineBoundaryGuard.AreSubmarinesConnected(displayItem.Submarine, ctrl.Submarine)) &&
                             !XeServices.Network.HasAdminPermission(actor, g.GridId))
                         {
                             return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
@@ -285,6 +289,7 @@ namespace XenoEnergistics.Display
                 if (GameMain.Server != null)
                 {
                     disp.CreateServerEvent(label);
+                    OnVanillaDisplayVisualSynced?.Invoke(disp.ID, targetColor, true);
                 }
 #endif
             }
@@ -343,6 +348,9 @@ namespace XenoEnergistics.Display
         public static void ClearEventHandlers()
         {
             OnVanillaDisplayBindSynced = null;
+#if SERVER
+            OnVanillaDisplayVisualSynced = null;
+#endif
         }
     }
 }

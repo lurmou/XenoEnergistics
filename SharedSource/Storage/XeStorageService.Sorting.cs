@@ -442,7 +442,14 @@ namespace XenoEnergistics.Storage
                     for (int c = 0; c < childItems.Count; c++)
                     {
                         var child = childItems[c];
-                        if (child.Removed || child.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(child.ID) || child.HasTag(DontTakeTag) || XeMissionBridge.IsProtectedMissionItem(child)) { continue; }
+                        if (child.Removed || child.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(child.ID) ||
+                            child.ID == terminalId || ItemTreeContainsEntityId(child, terminalId) ||
+                            child.HasTag(DontTakeTag) || child.HasTag(IdCardTag) ||
+                            child.GetComponent<IdCard>() != null || child.GetComponent<XeTerminalComponent>() != null ||
+                            XeMissionBridge.IsProtectedMissionItem(child))
+                        {
+                            continue;
+                        }
 
                         // Safe 2-level unpack for nested cargo crates (e.g. unitloaddevice -> metalcrate -> supplies).
                         if (IsSafeAutoUnpackCrate(child) && child.OwnInventory is { } nestedOwn && !nestedOwn.IsEmpty())
@@ -451,7 +458,14 @@ namespace XenoEnergistics.Storage
                             for (int n = 0; n < nestedItems.Count; n++)
                             {
                                 var inner = nestedItems[n];
-                                if (inner.Removed || inner.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(inner.ID) || inner.HasTag(DontTakeTag) || XeMissionBridge.IsProtectedMissionItem(inner)) { continue; }
+                                if (inner.Removed || inner.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(inner.ID) ||
+                                    inner.ID == terminalId || ItemTreeContainsEntityId(inner, terminalId) ||
+                                    inner.HasTag(DontTakeTag) || inner.HasTag(IdCardTag) ||
+                                    inner.GetComponent<IdCard>() != null || inner.GetComponent<XeTerminalComponent>() != null ||
+                                    XeMissionBridge.IsProtectedMissionItem(inner))
+                                {
+                                    continue;
+                                }
                                 if (TryInsertItemIntoGrid(grid!.GridId, inner, actor, excludeContainerId: terminalId, out var innerCode))
                                 {
                                     moved++;
@@ -494,6 +508,8 @@ namespace XenoEnergistics.Storage
             return FailFromCode(lastFail);
         }
 
+        private readonly Dictionary<ushort, double> _pendingFabPullUntil = new();
+
         public XeCommandResult ExecutePullFabricatorIngredients(Character? actor, ushort fabricatorItemId, uint recipeHash, int cycles)
         {
             EnsureNetworkBound();
@@ -510,13 +526,22 @@ namespace XenoEnergistics.Storage
             {
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
             }
+            if (fab.IsActive)
+            {
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+            }
+            double now = Timing.TotalTime;
+            if (_pendingFabPullUntil.TryGetValue(fabricatorItemId, out double pendingUntil) && now < pendingUntil)
+            {
+                return XeCommandResult.Ok(0, "xe.msg.fabpulled");
+            }
 
             if (!ValidateActorReachAndTeam(actor!, fabItem, out fail))
             {
                 return fail;
             }
 
-            var grid = ResolveOnlineGridForFabricator(fabItem);
+            var grid = ResolveOnlineGridForFabricator(fabItem, actor!.TeamID);
             if (grid == null)
             {
                 return XeCommandResult.Fail(XeResultCode.NetworkOffline, "xe.result.networkoffline");
@@ -546,7 +571,10 @@ namespace XenoEnergistics.Storage
                 pullRequests,
                 inputInv,
                 out int immediateMoved,
-                out int pendingVirtualSpawns);
+                out int pendingVirtualSpawns,
+                isStillValid: null,
+                actor: actor,
+                respectAiLock: false);
 
             if (!pulled && targetCycles > 1)
             {
@@ -561,11 +589,18 @@ namespace XenoEnergistics.Storage
                     oneCycleRequests,
                     inputInv,
                     out immediateMoved,
-                    out pendingVirtualSpawns);
+                    out pendingVirtualSpawns,
+                    isStillValid: null,
+                    actor: actor,
+                    respectAiLock: false);
             }
 
             if (pulled && immediateMoved + pendingVirtualSpawns > 0)
             {
+                if (pendingVirtualSpawns > 0)
+                {
+                    _pendingFabPullUntil[fabricatorItemId] = now + 1.0;
+                }
                 FlushDirtyContainers();
                 return XeCommandResult.Ok(immediateMoved + pendingVirtualSpawns, "xe.msg.fabpulled");
             }
@@ -573,7 +608,7 @@ namespace XenoEnergistics.Storage
             return XeCommandResult.Fail(XeResultCode.ItemNotFound, "xe.msg.fabmissing");
         }
 
-        private XeGridSnapshot? ResolveOnlineGridForFabricator(Item fabItem)
+        private XeGridSnapshot? ResolveOnlineGridForFabricator(Item fabItem, CharacterTeamType playerTeam = CharacterTeamType.None)
         {
             if (_boundNetwork == null || fabItem == null || fabItem.Removed || !XeLinkerComponent.IsVanillaFabricator(fabItem)) { return null; }
 
@@ -598,7 +633,7 @@ namespace XenoEnergistics.Storage
                 }
             }
 
-            if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(fabSub)) { return null; }
+            if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(fabSub, playerTeam)) { return null; }
 
             for (int i = 0; i < grids.Count; i++)
             {
@@ -607,7 +642,7 @@ namespace XenoEnergistics.Storage
                 if (g.ControllerId != 0 &&
                     Entity.FindEntityByID(g.ControllerId) is Item ctrlItem &&
                     !ctrlItem.Removed &&
-                    XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(ctrlItem.Submarine) &&
+                    XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(ctrlItem.Submarine, playerTeam) &&
                     (ReferenceEquals(fabSub, ctrlItem.Submarine) || XenoEnergistics.Network.SubmarineBoundaryGuard.AreSubmarinesConnected(fabSub, ctrlItem.Submarine)))
                 {
                     return g;
@@ -677,6 +712,34 @@ namespace XenoEnergistics.Storage
                 }
 
                 int missing = Math.Max(0, needed - existingCount);
+                if (req.UseCondition)
+                {
+                    float existingCondSum = 0f;
+                    foreach (var it in inputInv.AllItems)
+                    {
+                        if (it == null || it.Removed) { continue; }
+                        bool match = false;
+                        for (int a = 0; a < accepted.Count; a++)
+                        {
+                            if (it.Prefab.Identifier == accepted[a]) { match = true; break; }
+                        }
+                        if (!match) { continue; }
+                        float condPct = it.MaxCondition <= 0f ? 100f : it.ConditionPercentage;
+                        if (checkCond && (condPct + 0.05f < minPct || condPct - 0.05f > maxPct)) { continue; }
+                        existingCondSum += Math.Max(0f, it.Condition);
+                    }
+                    float requiredCondTotal = req.Amount * cycles;
+                    float missingCond = Math.Max(0f, requiredCondTotal - existingCondSum);
+                    if (missingCond <= 0.01f)
+                    {
+                        missing = 0;
+                    }
+                    else
+                    {
+                        float estUnitCond = Math.Max(1f, ItemPrefab.Prefabs.TryGet(accepted[0], out var pf) && pf.Health > 0f ? pf.Health * Math.Clamp(req.MinCondition > 0f ? req.MinCondition : 1f, 0.1f, 1f) : 100f);
+                        missing = Math.Max(1, (int)Math.Ceiling(missingCond / estUnitCond));
+                    }
+                }
                 if (missing > 0)
                 {
                     totalMissing += missing;

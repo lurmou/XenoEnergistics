@@ -55,6 +55,7 @@ namespace XenoEnergistics.UI
         private static string hoveredRuleToken = string.Empty;
         private static bool popoverJustOpened;
         private static bool subscribed;
+        private static XeBusConfig? lastCommittedConfig;
 
         public static bool IsOpen => activeCabinetId != 0 && popoverFrame != null;
 
@@ -65,6 +66,7 @@ namespace XenoEnergistics.UI
             if (subscribed)
             {
                 XeCommandBus.OnCommandFeedback -= OnCommandFeedback;
+                ClientMessenger.OnBusConfigSynced -= OnRemoteBusConfigSynced;
                 subscribed = false;
             }
         }
@@ -319,18 +321,18 @@ namespace XenoEnergistics.UI
             config = new XeBusConfig();
             if (cabinetId == 0) { return false; }
 
+            if (Authority.IsClientOnly && ClientMessenger.TryGetCachedBusConfig(cabinetId, out var cached) && cached.Config != null)
+            {
+                config = cached.Config.Clone();
+                return true;
+            }
+
             if (XeServices.Network != null &&
                 XeServices.Network.TryGetPrimaryHostForContainer(cabinetId, out ushort hostId) &&
                 Entity.FindEntityByID(hostId) is Item hostItem && !hostItem.Removed &&
                 hostItem.GetComponent<XeControllerComponent>() is { } hostCtrl)
             {
                 config = hostCtrl.GetCabinetConfig(cabinetId);
-                return true;
-            }
-
-            if (Authority.IsClientOnly && ClientMessenger.TryGetCachedBusConfig(cabinetId, out var cached) && cached.Config != null)
-            {
-                config = cached.Config.Clone();
                 return true;
             }
 
@@ -352,6 +354,7 @@ namespace XenoEnergistics.UI
             activeCabinetId = ic.Item.ID;
             activeContainer = ic;
             workingConfig = cfg.Clone();
+            lastCommittedConfig = cfg.Clone();
             lastRuleSig = string.Empty;
             hoveredRuleToken = string.Empty;
             BuildPopover();
@@ -708,9 +711,19 @@ namespace XenoEnergistics.UI
             CommitConfig();
         }
 
+        private static void OnRemoteBusConfigSynced(ushort busId, XeBusConfig config, ushort[] _)
+        {
+            if (!IsOpen || busId != activeCabinetId || config == null) { return; }
+            workingConfig = config.Clone();
+            lastCommittedConfig = config.Clone();
+            lastRuleSig = string.Empty;
+            SyncPopoverVisuals(forceRebuild: true);
+        }
+
         private static void CommitConfig()
         {
             if (activeCabinetId == 0) { return; }
+            lastCommittedConfig = workingConfig.Clone();
             XeCommandBus.RequestUpdateBusConfig(activeCabinetId, workingConfig.Clone(), Character.Controlled, sourceTerminalId: 0);
             SyncPopoverVisuals(forceRebuild: false);
         }
@@ -798,6 +811,8 @@ namespace XenoEnergistics.UI
             {
                 XeCommandBus.OnCommandFeedback -= OnCommandFeedback;
                 XeCommandBus.OnCommandFeedback += OnCommandFeedback;
+                ClientMessenger.OnBusConfigSynced -= OnRemoteBusConfigSynced;
+                ClientMessenger.OnBusConfigSynced += OnRemoteBusConfigSynced;
                 subscribed = true;
             }
         }
@@ -805,6 +820,13 @@ namespace XenoEnergistics.UI
         private static void OnCommandFeedback(ushort entityId, XeCommandResult result)
         {
             if (entityId != activeCabinetId || feedbackLabel == null) { return; }
+            if (!result.Success && activeCabinetId != 0 && TryResolveLinkedConfig(activeCabinetId, out var reverted))
+            {
+                workingConfig = reverted.Clone();
+                lastCommittedConfig = reverted.Clone();
+                lastRuleSig = string.Empty;
+                SyncPopoverVisuals(forceRebuild: true);
+            }
             feedbackLabel.Text = TerminalViewModel.FormatFeedback(result);
             feedbackLabel.TextColor = result.Success ? GUIStyle.Green : GUIStyle.Red;
             feedbackUntil = Timing.TotalTime + 2.5;

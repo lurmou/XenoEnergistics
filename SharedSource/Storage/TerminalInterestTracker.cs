@@ -263,7 +263,8 @@ namespace XenoEnergistics.Storage
                     UsedBytes = 0,
                     TotalBytes = 0,
                     IsDebugMode = isDebug,
-                    IsWireless = isWireless
+                    IsWireless = isWireless,
+                    IsEmergencyColdStart = !isWireless
                 };
             }
 
@@ -280,7 +281,8 @@ namespace XenoEnergistics.Storage
                 UsedBytes = cap.UsedBytes,
                 TotalBytes = cap.TotalBytes,
                 IsDebugMode = isDebug,
-                IsWireless = isWireless
+                IsWireless = isWireless,
+                IsEmergencyColdStart = !isWireless && !grid.IsOnline
             };
         }
     }

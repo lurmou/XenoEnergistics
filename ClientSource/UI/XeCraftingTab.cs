@@ -514,6 +514,7 @@ namespace XenoEnergistics.UI
             }
 
             OnTabActivated();
+            UpdateFilterAndSortButtons();
             SyncQtyInputBoxText();
             qtyInputBox?.Select();
             qtyInputBox?.SelectAll();
@@ -1233,7 +1234,7 @@ namespace XenoEnergistics.UI
                         GetCraftStepUnit(),
                         GetMinOrderQuantity(),
                         GetMaxOrderQuantity());
-                    if (resolved >= GetMinOrderQuantity() && resolved > 0 && orderQuantity != resolved)
+                    if (resolved >= GetMinOrderQuantity() && orderQuantity != resolved)
                     {
                         orderQuantity = resolved;
                         RefreshDetail(force: false);

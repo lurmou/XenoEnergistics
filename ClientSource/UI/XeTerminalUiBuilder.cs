@@ -701,6 +701,10 @@ namespace XenoEnergistics.UI
         private bool wasShiftFrozen;
         private bool lastDebugMode;
         private bool filterDirty = true;
+        private TerminalTab lastRenderedTab = TerminalTab.Storage;
+
+        private bool IsAccessPanelTerminal() =>
+            (Entity.FindEntityByID(terminalId) as Item)?.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>()?.IsAccessPanel == true;
 
         public XeTerminalUiBuilder(ushort terminalId, TerminalViewModel? viewModel = null)
         {
@@ -753,7 +757,12 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            SwitchTab(viewModel.ActiveTab);
+            bool isAccessPanel = IsAccessPanelTerminal();
+            if (isAccessPanel)
+            {
+                viewModel.ActiveTab = TerminalTab.Storage;
+            }
+            SwitchTab(isAccessPanel ? TerminalTab.Storage : viewModel.ActiveTab);
             XeCommandBus.OnTerminalPresetSynced -= HandleTerminalPresetSynced;
             XeCommandBus.OnTerminalPresetSynced += HandleTerminalPresetSynced;
             Refresh(force: true);
@@ -791,7 +800,7 @@ namespace XenoEnergistics.UI
 
         private void OpenCraftForItem(Identifier targetId)
         {
-            if (targetId.IsEmpty) { return; }
+            if (targetId.IsEmpty || IsAccessPanelTerminal()) { return; }
             SwitchTab(TerminalTab.Crafting);
             craftingTab.OpenRecipeForItem(targetId);
         }
@@ -1474,7 +1483,7 @@ namespace XenoEnergistics.UI
             {
                 string norm = Barotrauma.Items.Components.XeTerminalComponent.NormalizeDefaultOpenFilter(nextKey);
                 term.DefaultOpenFilter = norm;
-                XeCommandBus.RequestUpdateTerminalPreset(terminalId, norm, term.PinnedFilterIds);
+                XeCommandBus.RequestUpdateTerminalPreset(terminalId, norm, term.PinnedFilterIds, Character.Controlled);
                 UpdateFilterPresetButtons();
             }
             CloseDefaultPresetPopover();
@@ -1482,9 +1491,14 @@ namespace XenoEnergistics.UI
 
         private void SwitchTab(TerminalTab tab)
         {
+            if (IsAccessPanelTerminal())
+            {
+                tab = TerminalTab.Storage;
+            }
             searchBox?.Deselect();
             CloseDefaultPresetPopover();
             viewModel.ActiveTab = tab;
+            lastRenderedTab = tab;
             XeUiChromeHelper.SetIconLabelButtonColors(storageTabButton, storageTabIcon, storageTabLabel, tab == TerminalTab.Storage, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaIconNormal);
             XeUiChromeHelper.SetIconLabelButtonColors(craftingTabButton, craftingTabIcon, craftingTabLabel, tab == TerminalTab.Crafting, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaIconNormal);
             XeUiChromeHelper.SetIconLabelButtonColors(networkTabButton, networkTabIcon, networkTabLabel, tab == TerminalTab.Network, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaIconNormal);
@@ -1753,6 +1767,11 @@ namespace XenoEnergistics.UI
                 filterDirty = false;
             }
 
+            if (viewModel.ActiveTab != lastRenderedTab)
+            {
+                SwitchTab(IsAccessPanelTerminal() ? TerminalTab.Storage : viewModel.ActiveTab);
+            }
+
             if (viewModel.ActiveTab == TerminalTab.Crafting)
             {
                 craftingTab.RefreshIfNeeded();
@@ -1779,9 +1798,11 @@ namespace XenoEnergistics.UI
             bool debugNow = h.IsDebugMode || XeDebugMode.Enabled;
             if (titleLabel != null)
             {
-                titleLabel.Text = h.IsWireless
-                    ? TextManager.Get("entityname.xe_wireless_terminal").Fallback("Wireless Terminal")
-                    : TextManager.Get("entityname.xe_terminal").Fallback("Logistics Terminal");
+                titleLabel.Text = IsAccessPanelTerminal()
+                    ? TextManager.Get("entityname.xe_access_panel").Fallback("Access Panel")
+                    : h.IsWireless
+                        ? TextManager.Get("entityname.xe_wireless_terminal").Fallback("Wireless Terminal")
+                        : TextManager.Get("entityname.xe_terminal").Fallback("Logistics Terminal");
             }
             if (statusLamp != null)
             {
@@ -1903,10 +1924,47 @@ namespace XenoEnergistics.UI
             }
         }
 
-        private void RefreshEnergyHeader()
+        internal static Submarine? ResolveTerminalSubmarine(ushort terminalId)
         {
             var termItem = Entity.FindEntityByID(terminalId) as Item;
-            int subId = termItem?.Submarine?.ID ?? 0;
+            if (termItem == null || termItem.Removed) { return null; }
+
+            if (Authority.IsServerAuthority && XeServices.Network != null)
+            {
+                var grid = XeServices.Network.ResolveGridForTerminal(terminalId);
+                if (grid != null && grid.ControllerId != 0 &&
+                    Entity.FindEntityByID(grid.ControllerId) is Item ctrlItem &&
+                    !ctrlItem.Removed &&
+                    ctrlItem.Submarine != null)
+                {
+                    return ctrlItem.Submarine;
+                }
+            }
+
+            CharacterTeamType team = Character.Controlled?.TeamID ?? CharacterTeamType.None;
+            if (termItem.Submarine != null &&
+                XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(termItem.Submarine, team))
+            {
+                return termItem.Submarine;
+            }
+
+            var controllers = XenoEnergistics.Network.XeNodeRegistry.GetControllers();
+            for (int i = 0; i < controllers.Count; i++)
+            {
+                var c = controllers[i];
+                if (c != null && !c.Removed && c.Submarine != null &&
+                    XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(c.Submarine, team))
+                {
+                    return c.Submarine;
+                }
+            }
+
+            return termItem.Submarine ?? Character.Controlled?.Submarine ?? Submarine.MainSub;
+        }
+
+        private void RefreshEnergyHeader()
+        {
+            int subId = ResolveTerminalSubmarine(terminalId)?.ID ?? 0;
             var pool = XeEnergyPoolService.GetSnapshot(subId);
             var wp = XeWirelessPowerGridService.GetSnapshot(subId);
 

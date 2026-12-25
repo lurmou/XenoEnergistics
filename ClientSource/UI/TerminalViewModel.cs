@@ -203,7 +203,7 @@ namespace XenoEnergistics.UI
             string updated = Barotrauma.Items.Components.XeTerminalComponent.TogglePinnedFilterId(term.PinnedFilterIds, itemId, out bool added);
             term.PinnedFilterIds = updated;
             InvalidateTerminalFavoritesCache();
-            XeCommandBus.RequestUpdateTerminalPreset(terminalId, term.DefaultOpenFilter, updated);
+            XeCommandBus.RequestUpdateTerminalPreset(terminalId, term.DefaultOpenFilter, updated, Character.Controlled);
             string msgKey = added ? "xe.msg.whitelistadded" : "xe.msg.whitelistremoved";
             SetFeedback(terminalId, XeCommandResult.Ok(1, msgKey));
             Version++;

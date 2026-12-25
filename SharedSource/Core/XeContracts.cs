@@ -391,6 +391,7 @@ namespace XenoEnergistics.Core
         event Action<ushort, int>? OnWirelessBridgeConfigSynced;
         event Action<ushort, string>? OnDisplayConfigSynced;
         event Action<ushort, int, float, float>? OnPowerHubModeSynced;
+        event Action<ushort, XeControllerConfig>? OnControllerConfigSynced;
 
         void MarkTopologyDirty();
         void MarkNormalMachinesDirty();
@@ -518,7 +519,9 @@ namespace XenoEnergistics.Core
             Inventory targetInventory,
             out int immediateMoved,
             out int pendingVirtualSpawns,
-            Func<bool>? isStillValid = null);
+            Func<bool>? isStillValid = null,
+            Character? actor = null,
+            bool respectAiLock = true);
         bool TryDepositMachineOutput(ushort gridId, Item item, out XeResultCode failCode);
         bool CanGridPotentiallyStoreItem(ushort gridId, Item item);
         bool CanGridPotentiallyStorePrefab(ushort gridId, ItemPrefab prefab);
@@ -583,7 +586,7 @@ namespace XenoEnergistics.Core
         public static Action<XeNetBusConfigUpdate>? ClientSendBusConfigUpdate;
         public static Action<ushort, ushort>? ClientSendBusAutoZone;
         public static Action<ushort, ushort>? ClientSendBusRebalance;
-        public static Action<ushort, ushort, bool>? ClientSendLinkAction;
+        public static Action<ushort, ushort, bool, ushort>? ClientSendLinkAction;
         public static Action<ushort>? ClientSendGridDirectoryRequest;
         public static Action<ushort, XeItemKey>? ClientSendLocateItem;
         public static Action<XeNetDriveConfigUpdate>? ClientSendDriveConfigUpdate;
@@ -610,6 +613,8 @@ namespace XenoEnergistics.Core
         public static Action<XeNetDockTransferStatusRequest>? ClientSendDockTransferStatusRequest;
         public static Action<XeNetDockTransferExecuteRequest>? ClientSendDockTransferExecuteRequest;
         public static Action<Identifier>? ClientSendStoreDeliverToXeIntent;
+        public static Action<bool>? ClientSendStoreVirtualStockRequest;
+        public static Action<Identifier, bool>? ClientSendStatusMonitorSearchRequest;
 
         public static event Action<ushort, XeCommandResult>? OnCommandFeedback;
         public static event Action<XeNetGridDirectorySync>? OnGridDirectoryReady;
@@ -619,6 +624,12 @@ namespace XenoEnergistics.Core
         public static event Action<ushort, string, string>? OnTerminalPresetSynced;
         public static event Action<XeNetFloorCollectorScanResult>? OnFloorCollectorScanReady;
         public static event Action<XeNetDockTransferStatus>? OnDockTransferStatusReady;
+        public static event Action<XeNetStatusMonitorSearchResult>? OnStatusMonitorSearchReady;
+
+        public static void NotifyStatusMonitorSearchReady(XeNetStatusMonitorSearchResult result)
+        {
+            OnStatusMonitorSearchReady?.Invoke(result);
+        }
 
         public static void NotifyDockTransferStatusReady(XeNetDockTransferStatus status)
         {
@@ -1616,7 +1627,8 @@ namespace XenoEnergistics.Core
                     SourceEntityId = sourceEntityId,
                     TargetEntityId = targetEntityId,
                     Action = (byte)action,
-                    ExplicitTier = (byte)explicitTier
+                    ExplicitTier = (byte)explicitTier,
+                    SourceTerminalId = sourceTerminalId
                 });
             }
         }
@@ -1640,7 +1652,8 @@ namespace XenoEnergistics.Core
                     SourceEntityId = sourceEntityId,
                     TargetEntityId = 0,
                     Action = (byte)XenoEnergistics.Power.XeWirelessPowerAction.SetProfile,
-                    ExplicitTier = (byte)profile
+                    ExplicitTier = (byte)profile,
+                    SourceTerminalId = sourceTerminalId
                 });
             }
         }
@@ -1952,7 +1965,7 @@ namespace XenoEnergistics.Core
             }
             else
             {
-                ClientSendLinkAction?.Invoke(terminalId, 0, linkAll);
+                ClientSendLinkAction?.Invoke(terminalId, 0, linkAll, terminalId);
             }
         }
 
@@ -1992,11 +2005,11 @@ namespace XenoEnergistics.Core
             }
             else
             {
-                ClientSendLinkAction?.Invoke(busId, containerItemId, true);
+                ClientSendLinkAction?.Invoke(busId, containerItemId, true, 0);
             }
         }
 
-        public static void RequestUnlinkBus(ushort busId, ushort containerItemId, Character? actor = null)
+        public static void RequestUnlinkBus(ushort busId, ushort containerItemId, Character? actor = null, ushort sourceTerminalId = 0)
         {
             if (Authority.IsServerAuthority)
             {
@@ -2026,13 +2039,18 @@ namespace XenoEnergistics.Core
                 }
 
                 bool ok = XeServices.Network.TryUnlinkBusFromContainer(busId, containerItemId);
-                NotifyFeedback(busId, ok
+                var res = ok
                     ? XeCommandResult.Ok(1, "xe.msg.unlinked")
-                    : XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.linkfail.notlinked"));
+                    : XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.linkfail.notlinked");
+                NotifyFeedback(busId, res);
+                if (sourceTerminalId != 0 && sourceTerminalId != busId)
+                {
+                    NotifyFeedback(sourceTerminalId, res);
+                }
             }
             else
             {
-                ClientSendLinkAction?.Invoke(busId, containerItemId, false);
+                ClientSendLinkAction?.Invoke(busId, containerItemId, false, sourceTerminalId);
             }
         }
 
@@ -2070,6 +2088,8 @@ namespace XenoEnergistics.Core
             ClientSendDockTransferStatusRequest = null;
             ClientSendDockTransferExecuteRequest = null;
             ClientSendStoreDeliverToXeIntent = null;
+            ClientSendStoreVirtualStockRequest = null;
+            ClientSendStatusMonitorSearchRequest = null;
             OnCommandFeedback = null;
             OnGridDirectoryReady = null;
             OnLocateResult = null;
@@ -2078,6 +2098,7 @@ namespace XenoEnergistics.Core
             OnTerminalPresetSynced = null;
             OnFloorCollectorScanReady = null;
             OnDockTransferStatusReady = null;
+            OnStatusMonitorSearchReady = null;
         }
 
         private static XeResultCode MapLinkReason(XeLinkFailReason reason) => reason switch

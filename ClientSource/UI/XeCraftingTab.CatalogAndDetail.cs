@@ -785,7 +785,7 @@ namespace XenoEnergistics.UI
                         string countStr = rule.Kind switch
                         {
                             XeAutoRuleKind.MaintainStock => $"{rule.CurrentCount}/{rule.TargetCount}",
-                            XeAutoRuleKind.AutoRefill => $"0%:{rule.CurrentCount}",
+                            XeAutoRuleKind.AutoRefill => $"≤{currentState?.AutoRefillThresholdPct ?? 99}%:{rule.CurrentCount}",
                             _ => $"{rule.CurrentCount}->{rule.TargetCount}"
                         };
                         cached.LeftLabel.Text = $"{kindTag}  {itemName} ({countStr})";
@@ -838,7 +838,7 @@ namespace XenoEnergistics.UI
                     string countStr = rule.Kind switch
                     {
                         XeAutoRuleKind.MaintainStock => $"{rule.CurrentCount}/{rule.TargetCount}",
-                        XeAutoRuleKind.AutoRefill => $"0%:{rule.CurrentCount}",
+                        XeAutoRuleKind.AutoRefill => $"≤{currentState?.AutoRefillThresholdPct ?? 99}%:{rule.CurrentCount}",
                         _ => $"{rule.CurrentCount}->{rule.TargetCount}"
                     };
                     var leftLbl = new GUITextBlock(new RectTransform(new Vector2(0.64f, 1f), rowLayout.RectTransform), $"{kindTag}  {itemName} ({countStr})", GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)

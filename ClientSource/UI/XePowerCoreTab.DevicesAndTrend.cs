@@ -105,7 +105,7 @@ namespace XenoEnergistics.UI
                 workingAdminTags = ctrl.AdminIdTags ?? string.Empty;
                 workingCraftTags = ctrl.CraftIdTags ?? string.Empty;
 
-                if (currentDirectory.HasValue && currentDirectory.Value.Controllers != null)
+                if (Authority.IsServerAuthority && currentDirectory.HasValue && currentDirectory.Value.Controllers != null)
                 {
                     for (int i = 0; i < currentDirectory.Value.Controllers.Length; i++)
                     {
@@ -1057,8 +1057,16 @@ namespace XenoEnergistics.UI
 
         private int GetTerminalSubmarineId()
         {
-            var termItem = Entity.FindEntityByID(terminalId) as Item;
-            return termItem?.Submarine?.ID ?? 0;
+            if (currentDirectory.HasValue &&
+                currentDirectory.Value.Controllers != null &&
+                currentDirectory.Value.Controllers.Length > 0 &&
+                Entity.FindEntityByID(currentDirectory.Value.Controllers[0].ControllerId) is Item dirCtrl &&
+                !dirCtrl.Removed &&
+                dirCtrl.Submarine != null)
+            {
+                return dirCtrl.Submarine.ID;
+            }
+            return XeTerminalUiBuilder.ResolveTerminalSubmarine(terminalId)?.ID ?? 0;
         }
 
         private static bool IsSubmarineDocked(int subId)

@@ -19,8 +19,6 @@ namespace XenoEnergistics.AI
     /// </summary>
     public static class XeCleanupBridge
     {
-        private const float TerminalDepositRange = 220f;
-
         private static readonly FieldInfo? IgnoredContainersField =
             AccessTools.Field(typeof(AIObjectiveCleanupItem), "ignoredContainers");
         private static readonly FieldInfo? SubObjectivesField =
@@ -132,8 +130,7 @@ namespace XenoEnergistics.AI
             }
 
             // Phase 2: Actor already holds the item -> deposit whole stack at the terminal, or walk to it first.
-            float dist = Vector2.Distance(actor.WorldPosition, terminal.WorldPosition);
-            if (dist <= TerminalDepositRange)
+            if (actor.CanInteractWith(terminal, checkLinked: false))
             {
                 var idsToDeposit = CollectHeldStackIds(actor, targetItem);
                 var res = storage.ExecuteDepositItems(actor, terminal.ID, idsToDeposit);
@@ -156,7 +153,10 @@ namespace XenoEnergistics.AI
                 repeat: false,
                 getDivingGearIfNeeded: false,
                 priorityModifier: instance.PriorityModifier,
-                minimumCloseEnoughDistance: 120f);
+                minimumCloseEnoughDistance: 100f)
+            {
+                endNodeFilter = AIObjectiveGetItem.CreateEndNodeFilter(terminal)
+            };
             goToObj.Abandoned += () =>
             {
                 ignoredContainers?.Add(terminal);
@@ -169,6 +169,7 @@ namespace XenoEnergistics.AI
         {
             if (item.OrderedToBeIgnored || item.HasTag(Tags.IgnoredByAI)) { return false; }
             if (XeMissionBridge.IsProtectedMissionItem(item)) { return false; }
+            if (XenoEnergistics.Compat.HomeAndHarborCompat.IsTrackedColonyResourceItem(item)) { return false; }
             if (XeLinkerComponent.IsController(item) ||
                 XeLinkerComponent.IsDrive(item) ||
                 XeLinkerComponent.IsAutoAssembler(item) ||

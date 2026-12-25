@@ -206,8 +206,25 @@ namespace XenoEnergistics.UI
         private Submarine? ResolveSubmarine(out Item? termItem)
         {
             termItem = Entity.FindEntityByID(terminalId) as Item;
-            return termItem != null && !termItem.Removed ? termItem.Submarine : null;
+            if (termItem == null || termItem.Removed) { return null; }
+            return XeTerminalUiBuilder.ResolveTerminalSubmarine(terminalId) ?? termItem.Submarine;
         }
+
+        private static string BuildDockedSignature(Submarine sub)
+        {
+            var borders = sub.GetDockedBorders(allowDifferentTeam: false);
+            var connected = sub.GetConnectedSubs();
+            var sb = new System.Text.StringBuilder(64);
+            sb.Append((int)borders.X).Append(',').Append((int)borders.Y).Append(',')
+              .Append((int)borders.Width).Append(',').Append((int)borders.Height).Append('|');
+            foreach (var cs in connected)
+            {
+                if (cs != null) { sb.Append(cs.ID).Append(','); }
+            }
+            return sb.ToString();
+        }
+
+        private string builtDockedSignature = string.Empty;
 
         private void EnsureVanillaMiniMapBuilt()
         {
@@ -226,11 +243,13 @@ namespace XenoEnergistics.UI
             }
 
             int hullCount = Hull.HullList.Count;
+            string dockedSig = BuildDockedSignature(sub);
             bool needsRebuild = rebuildRequested ||
                                 miniMapFrame == null ||
                                 builtSubId != sub.ID ||
                                 builtViewportSize != vpRect.Size ||
-                                builtHullCount != hullCount;
+                                builtHullCount != hullCount ||
+                                !string.Equals(builtDockedSignature, dockedSig, StringComparison.Ordinal);
             if (!needsRebuild)
             {
                 return;
@@ -240,6 +259,7 @@ namespace XenoEnergistics.UI
             builtSubId = sub.ID;
             builtViewportSize = vpRect.Size;
             builtHullCount = hullCount;
+            builtDockedSignature = dockedSig;
 
             DisposeBlueprintTexture();
             miniMapHost.ClearChildren();
@@ -617,6 +637,7 @@ namespace XenoEnergistics.UI
                    builtSubId != sub.ID ||
                    builtViewportSize != rect.Size ||
                    builtHullCount != Hull.HullList.Count ||
+                   !string.Equals(builtDockedSignature, BuildDockedSignature(sub), StringComparison.Ordinal) ||
                    (blueprintTexture != null && blueprintTexture.IsDisposed));
 
             if (needsRebuild)

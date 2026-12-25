@@ -47,7 +47,8 @@ namespace XenoEnergistics.Storage
                 foreach (var cellMc in _mountedCells.Values)
                 {
                     if (!IsCellEligibleForVanillaQuery(cellMc, playerTeam, excludeOutposts, actor: null)) { continue; }
-                    total += cellMc.Cell.Store.CountTotalItemsForIdentifier(itemIdentifier);
+                    if (IsKeyAiLocked(cellMc.GridId, new XeItemKey(itemIdentifier, 0))) { continue; }
+                    total += cellMc.Cell.Store.CountTotalItemsForIdentifier(itemIdentifier, includeNestedVault: false);
                 }
                 return total;
             }

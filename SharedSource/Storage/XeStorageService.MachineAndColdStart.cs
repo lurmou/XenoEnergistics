@@ -498,7 +498,9 @@ namespace XenoEnergistics.Storage
             Inventory targetInventory,
             out int immediateMoved,
             out int pendingVirtualSpawns,
-            Func<bool>? isStillValid = null)
+            Func<bool>? isStillValid = null,
+            Character? actor = null,
+            bool respectAiLock = true)
         {
             immediateMoved = 0;
             pendingVirtualSpawns = 0;
@@ -573,7 +575,7 @@ namespace XenoEnergistics.Storage
                                 continue;
                             }
                             if (_pendingUnmountContainerIds.Contains(containerId) || !_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
-                            if (!XeDebugMode.Enabled && !mc.Container.HasRequiredItems(null, addMessage: false)) { continue; }
+                            if (!XeDebugMode.Enabled && !mc.Container.HasRequiredItems(actor, addMessage: false)) { continue; }
                             var inv = mc.Container.Inventory;
                             if (inv == null) { continue; }
                             scannedBusConts++;
@@ -622,7 +624,7 @@ namespace XenoEnergistics.Storage
                                 {
                                     var key = matchedCellKeys[k];
                                     if (req.ExactVariantKey != null && key.NormalizedVariantKey != req.ExactVariantKey) { continue; }
-                                    if (IsKeyAiLocked(gridId, key)) { continue; }
+                                    if (respectAiLock && IsKeyAiLocked(gridId, key)) { continue; }
                                     var buckets = mc.Cell.Store.PeekExtractOrder(key);
                                     int remainingNeed = req.Amount;
                                     for (int bk = 0; bk < buckets.Count && remainingNeed > 0; bk++)
@@ -1370,10 +1372,13 @@ namespace XenoEnergistics.Storage
             var inventories = new List<Inventory>();
             foreach (var ic in containers)
             {
-                if (ic?.Inventory != null)
+                if (ic?.Inventory == null) { continue; }
+                if (!XeDebugMode.Enabled && actor != null && !ic.HasRequiredItems(actor, addMessage: false))
                 {
-                    inventories.Add(ic.Inventory);
+                    lastFailCode = XeResultCode.AccessDenied;
+                    return 0;
                 }
+                inventories.Add(ic.Inventory);
             }
             if (inventories.Count == 0)
             {
@@ -1402,7 +1407,7 @@ namespace XenoEnergistics.Storage
             EnterMountsScope();
             try
             {
-                // Step 1: Drain external virtual overflow slots first so VirtualCount hits 0 before physical anchors move.
+                    // Step 1: Drain external virtual overflow slots first so VirtualCount hits 0 before physical anchors move.
                 for (int s = 0; s < extSlots.Count; s++)
                 {
                     var ext = extSlots[s];
@@ -1520,6 +1525,25 @@ namespace XenoEnergistics.Storage
         {
             // xe-physical-only: reserves physical target Inventory slot stack space before spawning.
             int maxStack = Math.Max(1, prefab.GetMaxStackSize(targetInventory));
+            if (targetInventory is ItemInventory itemInv && itemInv.Container != null)
+            {
+                int containerMax = int.MaxValue;
+                for (int s = 0; s < targetInventory.Capacity; s++)
+                {
+                    int slotMax = itemInv.Container.GetMaxStackSize(s);
+                    if (slotMax > 0 && slotMax < containerMax) { containerMax = slotMax; }
+                }
+                if (containerMax != int.MaxValue)
+                {
+                    maxStack = Math.Min(maxStack, Math.Max(1, containerMax));
+                }
+            }
+            // Vanilla Inventory.CanBePut only stacks full-condition (1000) or empty (0) items; partial-condition items never stack.
+            bool canStackCondition = cond10 <= 0 || cond10 >= 1000;
+            if (!canStackCondition)
+            {
+                maxStack = 1;
+            }
             var stackKey = (prefab.Identifier, quality, cond10);
 
             if (maxStack > 1)
@@ -1536,6 +1560,11 @@ namespace XenoEnergistics.Storage
                     int existingFree = 0;
                     for (int s = 0; s < targetInventory.Capacity; s++)
                     {
+                        int slotMax = maxStack;
+                        if (targetInventory is ItemInventory slotItemInv && slotItemInv.Container != null)
+                        {
+                            slotMax = Math.Min(Math.Max(1, prefab.GetMaxStackSize(targetInventory)), Math.Max(1, slotItemInv.Container.GetMaxStackSize(s)));
+                        }
                         var itemsAtSlot = targetInventory.GetItemsAt(s);
                         bool hasMatch = false;
                         int slotCount = 0;
@@ -1550,9 +1579,9 @@ namespace XenoEnergistics.Storage
                                 hasMatch = true;
                             }
                         }
-                        if (hasMatch && slotCount < maxStack)
+                        if (hasMatch && slotCount < slotMax)
                         {
-                            existingFree += maxStack - slotCount;
+                            existingFree += slotMax - slotCount;
                         }
                     }
 
@@ -2099,6 +2128,8 @@ namespace XenoEnergistics.Storage
                                 },
                                 spawnIfInventoryFull: true);
                         }
+                        FlushDirtyContainers();
+                        _interestTracker.MarkAllViewersNeedSnapshot();
                         return XeCommandResult.Ok(1, "xe.msg.coldstartextracted");
                     }
                 }
@@ -2113,11 +2144,17 @@ namespace XenoEnergistics.Storage
                     {
                         DropItemAtActorFeet(bestPhysical, actor);
                         SyncSourceInventoryInMp(sourceInv, null);
+                        if (sourceInv?.Owner is Item srcOwner && !srcOwner.Removed) { _dirtyQueue.Enqueue(srcOwner.ID); }
+                        FlushDirtyContainers();
+                        _interestTracker.MarkAllViewersNeedSnapshot();
                         return XeCommandResult.Ok(1, "xe.msg.coldstartextracted");
                     }
                     return XeCommandResult.Fail(XeResultCode.ContainerFull, "xe.result.containerfull");
                 }
                 SyncSourceInventoryInMp(sourceInv, actor.Inventory);
+                if (sourceInv?.Owner is Item srcOwner2 && !srcOwner2.Removed) { _dirtyQueue.Enqueue(srcOwner2.ID); }
+                FlushDirtyContainers();
+                _interestTracker.MarkAllViewersNeedSnapshot();
                 return XeCommandResult.Ok(1, "xe.msg.coldstartextracted");
             }
 
@@ -2161,6 +2198,8 @@ namespace XenoEnergistics.Storage
                             cellComp.MarkPayloadDirty();
                             cellComp.SyncPayloadFromStore(force: true);
                             _dirtyPayloadCells.Add(cellComp);
+                            FlushDirtyContainers();
+                            _interestTracker.MarkAllViewersNeedSnapshot();
                             return XeCommandResult.Ok(1, "xe.msg.coldstartextracted");
                         }
                         cellComp.Store.TryInsertVault(vaultRecord);
@@ -2234,6 +2273,8 @@ namespace XenoEnergistics.Storage
                                     },
                                     spawnIfInventoryFull: true);
                             }
+                            FlushDirtyContainers();
+                            _interestTracker.MarkAllViewersNeedSnapshot();
                             return XeCommandResult.Ok(1, "xe.msg.coldstartextracted");
                         }
                     }

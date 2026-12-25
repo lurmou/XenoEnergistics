@@ -35,6 +35,7 @@ namespace XenoEnergistics.Net
         private static readonly Dictionary<ushort, XeNetGridHeader> GridHeaderCache = new Dictionary<ushort, XeNetGridHeader>();
         private static readonly Dictionary<ushort, int> DisplayConfigVersions = new Dictionary<ushort, int>();
         private static readonly Dictionary<ushort, ulong> LastAutomationHashByTerminal = new Dictionary<ushort, ulong>();
+        private static readonly Dictionary<ushort, (XeNetPackedFixtureSync Packet, double ExpiresAt)> PendingPackedFixtureSyncs = new();
 
         private static IGameNetwork? gameNetwork;
         private static ISimpleHookService? hookService;
@@ -43,6 +44,7 @@ namespace XenoEnergistics.Net
 
         public static event Action<ushort, XeBusConfig, ushort[]>? OnBusConfigSynced;
         public static event Action<XeNetGridHeader>? OnGridStatusSynced;
+        public static event Action<ushort, XeControllerConfig>? OnControllerConfigSynced;
 
         public static void Initialize()
         {
@@ -82,6 +84,11 @@ namespace XenoEnergistics.Net
             gameNetwork.RegisterHandler<XeNetHeader, XeNetStoreDeliverToXeResult>(XeNetHeader.StoreDeliverToXeResult, OnStoreDeliverToXeResult);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetFloorCollectorScanResult>(XeNetHeader.FloorCollectorScanResult, OnFloorCollectorScanResult);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetDockTransferStatus>(XeNetHeader.DockTransferStatusResult, OnDockTransferStatusResult);
+            gameNetwork.RegisterHandler<XeNetHeader, XeNetControllerConfigSync>(XeNetHeader.ControllerConfigSync, OnControllerConfigSync);
+            gameNetwork.RegisterHandler<XeNetHeader, XeNetCellSellProtectSync>(XeNetHeader.CellSellProtectSync, OnCellSellProtectSync);
+            gameNetwork.RegisterHandler<XeNetHeader, XeNetStoreVirtualStockSync>(XeNetHeader.StoreVirtualStockSync, OnStoreVirtualStockSync);
+            gameNetwork.RegisterHandler<XeNetHeader, XeNetVanillaDisplayVisualSync>(XeNetHeader.VanillaDisplayVisualSync, OnVanillaDisplayVisualSync);
+            gameNetwork.RegisterHandler<XeNetHeader, XeNetStatusMonitorSearchResult>(XeNetHeader.StatusMonitorSearchResult, OnStatusMonitorSearchResult);
 
             XeCommandBus.ClientSendTerminalInterest = SendTerminalInterest;
             XeCommandBus.ClientSendTerminalAction = SendTerminalAction;
@@ -108,6 +115,8 @@ namespace XenoEnergistics.Net
             XeCommandBus.ClientSendWirelessPowerEnrollUpdate = SendWirelessPowerEnrollUpdate;
             XeCommandBus.ClientSendPackFixture = SendPackFixture;
             XeCommandBus.ClientSendDeployFixture = SendDeployFixture;
+            XeCommandBus.ClientSendStoreVirtualStockRequest = SendStoreVirtualStockRequest;
+            XeCommandBus.ClientSendStatusMonitorSearchRequest = SendStatusMonitorSearchRequest;
             XeCommandBus.ClientSendHudTelemetrySubscribe = SendHudTelemetrySubscribe;
             XeCommandBus.ClientSendTerminalPresetUpdate = SendTerminalPresetUpdate;
             XeCommandBus.ClientSendStoreDeliverToXeIntent = SendStoreDeliverToXeIntent;
@@ -145,6 +154,7 @@ namespace XenoEnergistics.Net
             XenoEnergistics.UI.XeUiChromeHelper.XeUiToolbarRegistry.Clear();
             OnBusConfigSynced = null;
             OnGridStatusSynced = null;
+            OnControllerConfigSynced = null;
             gameNetwork = null;
             initialized = false;
         }
@@ -190,6 +200,7 @@ namespace XenoEnergistics.Net
             GridHeaderCache.Clear();
             DisplayConfigVersions.Clear();
             LastAutomationHashByTerminal.Clear();
+            PendingPackedFixtureSyncs.Clear();
             TerminalViewModel.Instance.ResetAll();
             XeDragDropBridge.Clear();
             XeCabinetLocatorOverlay.Clear();
@@ -296,7 +307,7 @@ namespace XenoEnergistics.Net
             });
         }
 
-        private static void SendLinkAction(ushort busId, ushort containerItemId, bool isLink)
+        private static void SendLinkAction(ushort busId, ushort containerItemId, bool isLink, ushort sourceTerminalId)
         {
             if (!Authority.IsClientOnly)
             {
@@ -306,7 +317,8 @@ namespace XenoEnergistics.Net
             {
                 BusId = busId,
                 ContainerItemId = containerItemId,
-                IsLink = isLink
+                IsLink = isLink,
+                SourceTerminalId = sourceTerminalId
             });
         }
 
@@ -509,6 +521,13 @@ namespace XenoEnergistics.Net
             var linked = packet.LinkedContainerIds ?? Array.Empty<ushort>();
             int nextVersion = BusCache.TryGetValue(packet.BusId, out var existing) ? existing.Version + 1 : 1;
             BusCache[packet.BusId] = new CachedBusState(config, linked, nextVersion);
+            if (XeServices.Network != null &&
+                XeServices.Network.TryGetPrimaryHostForContainer(packet.BusId, out ushort hostId) &&
+                Entity.FindEntityByID(hostId) is Item hostItem && !hostItem.Removed &&
+                hostItem.GetComponent<Barotrauma.Items.Components.XeControllerComponent>() is { } hostCtrl)
+            {
+                hostCtrl.SetCabinetConfig(packet.BusId, config);
+            }
             OnBusConfigSynced?.Invoke(packet.BusId, config, linked);
         }
 
@@ -692,6 +711,21 @@ namespace XenoEnergistics.Net
                 packet.IncludeEntries);
         }
 
+        public static bool TryTakePendingPackedFixtureSync(ushort itemId, out XeNetPackedFixtureSync packet)
+        {
+            if (itemId != 0 && PendingPackedFixtureSyncs.TryGetValue(itemId, out var entry))
+            {
+                PendingPackedFixtureSyncs.Remove(itemId);
+                if (entry.ExpiresAt >= Timing.TotalTime)
+                {
+                    packet = entry.Packet;
+                    return true;
+                }
+            }
+            packet = default;
+            return false;
+        }
+
         private static void OnPackedFixtureSync(XeNetPackedFixtureSync packet)
         {
             if (packet.ItemId == 0) { return; }
@@ -707,7 +741,100 @@ namespace XenoEnergistics.Net
                 comp.SavedFlippedX = packet.SavedFlippedX;
                 comp.SavedTags = packet.SavedTags ?? string.Empty;
                 comp.SavedColorRgba = packet.SavedColorRgba ?? string.Empty;
+                return;
             }
+
+            if (PendingPackedFixtureSyncs.Count >= 128)
+            {
+                double now = Timing.TotalTime;
+                var stale = new List<ushort>();
+                foreach (var kv in PendingPackedFixtureSyncs)
+                {
+                    if (kv.Value.ExpiresAt < now) { stale.Add(kv.Key); }
+                }
+                for (int i = 0; i < stale.Count; i++) { PendingPackedFixtureSyncs.Remove(stale[i]); }
+            }
+            if (PendingPackedFixtureSyncs.Count < 128)
+            {
+                PendingPackedFixtureSyncs[packet.ItemId] = (packet, Timing.TotalTime + 15.0);
+            }
+        }
+
+        private static void OnControllerConfigSync(XeNetControllerConfigSync packet)
+        {
+            if (packet.ControllerId == 0) { return; }
+            var cfg = new XeControllerConfig
+            {
+                StorageIdTags = packet.StorageIdTags ?? string.Empty,
+                AdminIdTags = packet.AdminIdTags ?? string.Empty,
+                CraftIdTags = packet.CraftIdTags ?? string.Empty,
+                RestartDelaySeconds = Math.Clamp(packet.RestartDelaySeconds, 0f, 30f)
+            };
+            if (Entity.FindEntityByID(packet.ControllerId) is Item item &&
+                !item.Removed &&
+                item.GetComponent<Barotrauma.Items.Components.XeControllerComponent>() is { } ctrl)
+            {
+                ctrl.ApplyConfig(cfg);
+            }
+            OnControllerConfigSynced?.Invoke(packet.ControllerId, cfg);
+        }
+
+        private static void OnCellSellProtectSync(XeNetCellSellProtectSync packet)
+        {
+            if (packet.CellItemId == 0) { return; }
+            if (Entity.FindEntityByID(packet.CellItemId) is Item item &&
+                !item.Removed &&
+                item.GetComponent<Barotrauma.Items.Components.XeStorageCellComponent>() is { } cell)
+            {
+                cell.ApplyClientCellSummary(
+                    packet.DisallowSelling,
+                    packet.UsedTypes,
+                    packet.UsedBytes,
+                    packet.MaxTypes,
+                    packet.MaxBytes,
+                    packet.StoredItemCount);
+            }
+        }
+
+        private static void SendStoreVirtualStockRequest(bool includeSellable)
+        {
+            if (!Authority.IsClientOnly) { return; }
+            gameNetwork?.Send(XeNetHeader.StoreVirtualStockRequest, new XeNetStoreVirtualStockRequest
+            {
+                IncludeSellable = includeSellable
+            });
+        }
+
+        private static void OnStoreVirtualStockSync(XeNetStoreVirtualStockSync packet)
+        {
+            XeVanillaIntegrationBridge.ApplyClientVirtualStockSync(packet);
+        }
+
+        private static void OnVanillaDisplayVisualSync(XeNetVanillaDisplayVisualSync packet)
+        {
+            if (packet.DisplayItemId == 0) { return; }
+            if (Entity.FindEntityByID(packet.DisplayItemId) is Item disp &&
+                !disp.Removed &&
+                disp.GetComponent<Barotrauma.Items.Components.ItemLabel>() is { } label)
+            {
+                label.IgnoreLocalization = packet.IgnoreLocalization;
+                label.TextColor = new Microsoft.Xna.Framework.Color(packet.ColorR, packet.ColorG, packet.ColorB, packet.ColorA);
+            }
+        }
+
+        private static void SendStatusMonitorSearchRequest(Identifier itemId, bool catalogOnly)
+        {
+            if (!Authority.IsClientOnly) { return; }
+            gameNetwork?.Send(XeNetHeader.StatusMonitorSearchRequest, new XeNetStatusMonitorSearchRequest
+            {
+                ItemIdentifier = itemId,
+                CatalogOnly = catalogOnly
+            });
+        }
+
+        private static void OnStatusMonitorSearchResult(XeNetStatusMonitorSearchResult packet)
+        {
+            XeCommandBus.NotifyStatusMonitorSearchReady(packet);
         }
 
         private static void SendTerminalPresetUpdate(XeNetTerminalPresetUpdate req)

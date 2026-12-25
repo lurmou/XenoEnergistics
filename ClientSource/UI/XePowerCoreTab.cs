@@ -1523,9 +1523,18 @@ namespace XenoEnergistics.UI
             isSyncingSliders = true;
             try
             {
-                if (hubReserveSlider != null) { hubReserveSlider.BarScrollValue = curRes * 100f; }
-                if (hubChargeCapSlider != null) { hubChargeCapSlider.BarScrollValue = curCap * 100f; }
-                if (ctrlDelaySlider != null) { ctrlDelaySlider.BarScrollValue = workingRestartDelay; }
+                if (hubReserveSlider != null && GUIScrollBar.DraggingBar != hubReserveSlider)
+                {
+                    hubReserveSlider.BarScrollValue = curRes * 100f;
+                }
+                if (hubChargeCapSlider != null && GUIScrollBar.DraggingBar != hubChargeCapSlider)
+                {
+                    hubChargeCapSlider.BarScrollValue = curCap * 100f;
+                }
+                if (ctrlDelaySlider != null && GUIScrollBar.DraggingBar != ctrlDelaySlider)
+                {
+                    ctrlDelaySlider.BarScrollValue = workingRestartDelay;
+                }
             }
             finally
             {

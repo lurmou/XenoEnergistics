@@ -60,6 +60,7 @@ namespace XenoEnergistics.Network
         public event Action<ushort, int>? OnWirelessBridgeConfigSynced;
         public event Action<ushort, string>? OnDisplayConfigSynced;
         public event Action<ushort, int, float, float>? OnPowerHubModeSynced;
+        public event Action<ushort, XeControllerConfig>? OnControllerConfigSynced;
 
         public void MarkTopologyDirty()
         {
@@ -364,6 +365,7 @@ namespace XenoEnergistics.Network
 
             ctrlComp.ApplyConfig(config);
             FlushTopologyIfDirty();
+            OnControllerConfigSynced?.Invoke(controllerId, ctrlComp.GetConfig());
             return XeCommandResult.Ok(1, "xe.msg.controllerupdated");
         }
 
@@ -417,7 +419,7 @@ namespace XenoEnergistics.Network
             ushort masterId = XenoEnergistics.Display.XeDisplayClusterManager.ResolveMasterPanelId(panelId);
             var panelItem = Entity.FindEntityByID(masterId) as Item;
             var panelComp = panelItem != null && !panelItem.Removed ? panelItem.GetComponent<XeDisplayPanelComponent>() : null;
-            if (panelItem == null || panelComp == null)
+            if (panelItem == null || panelComp == null || !panelComp.IsMountedFast)
             {
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
             }
@@ -473,6 +475,11 @@ namespace XenoEnergistics.Network
             return XeCommandResult.Ok(1, "xe.display.msg.updated");
         }
 
+        public void NotifyDisplayConfigSynced(ushort panelId, string configJson)
+        {
+            OnDisplayConfigSynced?.Invoke(panelId, configJson);
+        }
+
         public XeCommandResult ExecuteToggleDisplaySwitch(Character? actor, ushort panelId, int channel, bool? explicitState)
         {
             if (panelId == 0)
@@ -483,7 +490,7 @@ namespace XenoEnergistics.Network
             ushort masterId = XenoEnergistics.Display.XeDisplayClusterManager.ResolveMasterPanelId(panelId);
             var panelItem = Entity.FindEntityByID(masterId) as Item;
             var panelComp = panelItem != null && !panelItem.Removed ? panelItem.GetComponent<XeDisplayPanelComponent>() : null;
-            if (panelItem == null || panelComp == null)
+            if (panelItem == null || panelComp == null || !panelComp.IsMountedFast)
             {
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
             }

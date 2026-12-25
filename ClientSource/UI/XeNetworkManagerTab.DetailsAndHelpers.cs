@@ -70,7 +70,9 @@ namespace XenoEnergistics.UI
             var cells = drive.Cells ?? Array.Empty<XeNetCellSummary>();
             var driveItem = Entity.FindEntityByID(drive.DriveId) as Item;
             var driveInv = driveItem != null && !driveItem.Removed ? driveItem.GetComponent<ItemContainer>()?.Inventory : null;
-            int totalSlots = driveInv?.Capacity ?? 10;
+            int totalSlots = driveInv != null
+                ? (driveItem!.GetComponent<XeTerminalComponent>() != null ? Math.Min(driveInv.Capacity, 6) : driveInv.Capacity)
+                : 10;
             int width = Math.Max(220, detailsListBox!.Content.Rect.Width - 10);
 
             var summaryLookup = new Dictionary<ushort, XeNetCellSummary>();
@@ -89,7 +91,7 @@ namespace XenoEnergistics.UI
 
             if (driveInv != null)
             {
-                for (int s = 0; s < driveInv.Capacity; s++)
+                for (int s = 0; s < totalSlots; s++)
                 {
                     var item = driveInv.GetItemAt(s);
                     if (item == null || item.Removed)
@@ -1189,24 +1191,34 @@ namespace XenoEnergistics.UI
                 OverflowClip = true,
                 ToolTip = string.IsNullOrEmpty(tipKey) ? string.Empty : TextManager.Get(tipKey)
             };
+            string textAtFocus = string.Empty;
+            box.OnSelected += (_, _) =>
+            {
+                textAtFocus = box.Text ?? string.Empty;
+            };
             box.OnEnterPressed += (_, text) =>
             {
-                onCommit(text ?? string.Empty);
+                string next = text ?? string.Empty;
+                textAtFocus = next;
+                onCommit(next);
                 return true;
             };
             box.OnTextChanged += (_, text) =>
             {
                 if (!suppressControlEvents && string.IsNullOrEmpty(text))
                 {
+                    textAtFocus = string.Empty;
                     onCommit(string.Empty);
                 }
                 return true;
             };
             box.OnDeselected += (_, _) =>
             {
-                if (!suppressControlEvents)
+                string next = box.Text ?? string.Empty;
+                if (!suppressControlEvents && !string.Equals(next, textAtFocus, StringComparison.Ordinal))
                 {
-                    onCommit(box.Text ?? string.Empty);
+                    textAtFocus = next;
+                    onCommit(next);
                 }
             };
             return box;

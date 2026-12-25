@@ -17,10 +17,18 @@ namespace XenoEnergistics.UI
     {
         private const double ToastDurationSeconds = 2.5;
 
+        private static bool suppressedWhileEquipped;
         public static ushort ActiveTerminalId { get; private set; }
 
         private static string? toastText;
         private static double toastUntil;
+
+        public static bool IsSuppressedWhileEquipped => suppressedWhileEquipped;
+
+        public static void SuppressWhileEquipped()
+        {
+            suppressedWhileEquipped = true;
+        }
 
         public static bool IsHotkeyPinned(ushort terminalId)
         {
@@ -34,16 +42,14 @@ namespace XenoEnergistics.UI
                 GUI.DisableHUD ||
                 character == null ||
                 character != Character.Controlled ||
-                character.Removed ||
-                character.IsDead ||
-                character.IsIncapacitated ||
-                character.Stun > 0f ||
+                !XePermissionGuard.IsCharacterInteractionEligible(character) ||
                 CharacterHUD.IsCampaignInterfaceOpen)
             {
                 if (ActiveTerminalId != 0)
                 {
                     Close();
                 }
+                suppressedWhileEquipped = false;
                 return;
             }
 
@@ -80,12 +86,21 @@ namespace XenoEnergistics.UI
                     {
                         ShowToast(TextManager.Get("xe.hotkey.nowireless").Fallback("Carry an XE Wireless Terminal in your inventory to open with O").Value);
                     }
+                    else if (character.HasEquippedItem(found) && !suppressedWhileEquipped)
+                    {
+                        suppressedWhileEquipped = true;
+                    }
                     else
                     {
+                        suppressedWhileEquipped = false;
                         ActiveTerminalId = found.ID;
                         toastUntil = 0;
                     }
                 }
+            }
+            if (suppressedWhileEquipped && FindCarriedWirelessTerminal(character) is { } eq && !character.HasEquippedItem(eq))
+            {
+                suppressedWhileEquipped = false;
             }
 
             if (ActiveTerminalId != 0 &&

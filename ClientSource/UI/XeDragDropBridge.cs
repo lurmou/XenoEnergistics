@@ -197,6 +197,7 @@ namespace XenoEnergistics.UI
                 return false;
             }
 
+            var termHostCont = (Entity.FindEntityByID(termId) as Item)?.GetComponent<Barotrauma.Items.Components.ItemContainer>();
             var seen = new HashSet<ushort>(Inventory.doubleClickedItems.Count);
             var ids = new List<ushort>(Inventory.doubleClickedItems.Count);
             for (int i = 0; i < Inventory.doubleClickedItems.Count; i++)
@@ -210,12 +211,26 @@ namespace XenoEnergistics.UI
                 {
                     continue;
                 }
+                // Let double-clicks on cells/batteries/modules flow into an open terminal's own bay when accepted.
+                if (termHostCont != null && termHostCont.Inventory != null && termHostCont.CanBeContained(it))
+                {
+                    continue;
+                }
                 // Only intercept items owned by the player (direct inventory slots or equipped bags/crates in hands),
                 // leaving external submarine cabinets/crates on normal Barotrauma double-click rules.
                 Inventory? rootOwnerInv = it.RootContainer?.ParentInventory ?? it.ParentInventory;
                 if (it.ParentInventory != inv && rootOwnerInv != inv)
                 {
                     continue;
+                }
+                // Do not strip worn equipment from dedicated non-Any slots (ID card, suit, headset, backpack, etc.).
+                if (it.ParentInventory == inv)
+                {
+                    int slotIdx = inv.FindIndex(it);
+                    if (slotIdx >= 0 && slotIdx < inv.SlotTypes.Length && inv.SlotTypes[slotIdx] != InvSlotType.Any)
+                    {
+                        continue;
+                    }
                 }
                 if (seen.Add(it.ID))
                 {

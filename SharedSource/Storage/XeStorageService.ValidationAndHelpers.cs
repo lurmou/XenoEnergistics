@@ -640,20 +640,68 @@ namespace XenoEnergistics.Storage
             {
                 return true;
             }
+            if (actor == null || item == null || item.Removed || item.IsInRemoveQueue)
+            {
+                return false;
+            }
+            if (item.HasTag(DontTakeTag) || XeMissionBridge.IsProtectedMissionItem(item))
+            {
+                return false;
+            }
+            if (item.GetComponent<Pickable>() == null || item.GetComponent<Holdable>() is { Attached: true })
+            {
+                return false;
+            }
+            if (item.SpawnedInNonPlayerOutpostOrSubmarine && !item.AllowStealing)
+            {
+                return false;
+            }
+            if (!item.IsInteractable(actor))
+            {
+                return false;
+            }
 
             var inv = item.ParentInventory;
+            if (inv == null)
+            {
+                if (item.Submarine != null &&
+                    !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(item.Submarine, actor.TeamID) &&
+                    !item.AllowStealing)
+                {
+                    return false;
+                }
+                return Vector2.DistanceSquared(actor.WorldPosition, item.WorldPosition) <=
+                       MaxFallbackInteractDistance * MaxFallbackInteractDistance;
+            }
+
             for (int depth = 0; depth < 8 && inv != null; depth++)
             {
                 if (ReferenceEquals(inv.Owner, actor))
                 {
                     return true;
                 }
-                if (actor.SelectedSecondaryItem != null && ReferenceEquals(inv.Owner, actor.SelectedSecondaryItem))
+                if (inv.Owner is Character)
                 {
-                    return true;
+                    return false;
                 }
                 if (inv.Owner is Item ownerItem)
                 {
+                    if (ownerItem.Removed || ownerItem.IsInRemoveQueue) { return false; }
+                    if (ownerItem.GetComponent<ItemContainer>() is { } cont)
+                    {
+                        if (cont.Inventory?.Locked == true || !cont.HasRequiredItems(actor, addMessage: false))
+                        {
+                            return false;
+                        }
+                    }
+                    if (ownerItem.SpawnedInNonPlayerOutpostOrSubmarine && !ownerItem.AllowStealing)
+                    {
+                        return false;
+                    }
+                    if (actor.SelectedSecondaryItem != null && ReferenceEquals(ownerItem, actor.SelectedSecondaryItem))
+                    {
+                        return true;
+                    }
                     inv = ownerItem.ParentInventory;
                 }
                 else
@@ -662,8 +710,31 @@ namespace XenoEnergistics.Storage
                 }
             }
 
-            return Vector2.DistanceSquared(actor.WorldPosition, item.WorldPosition) <=
-                   MaxFallbackInteractDistance * MaxFallbackInteractDistance;
+            return false;
+        }
+
+        private static bool ItemTreeContainsEntityId(Item? root, ushort targetId)
+        {
+            if (root == null || targetId == 0) { return false; }
+            var stack = new Stack<Item>();
+            var seen = new HashSet<ushort>();
+            stack.Push(root);
+            while (stack.Count > 0 && seen.Count < 128)
+            {
+                var cur = stack.Pop();
+                if (cur == null || !seen.Add(cur.ID)) { continue; }
+                if (cur.ID == targetId) { return true; }
+                var own = cur.OwnInventory;
+                if (own == null) { continue; }
+                foreach (var child in own.AllItems)
+                {
+                    if (child != null && !child.Removed && !seen.Contains(child.ID))
+                    {
+                        stack.Push(child);
+                    }
+                }
+            }
+            return false;
         }
 
         private static bool ContainerContainsKey(Inventory inv, XeItemKey key)

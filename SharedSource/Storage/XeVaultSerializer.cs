@@ -638,6 +638,7 @@ namespace XenoEnergistics.Storage
         private static bool IsHardForbiddenRootOrChild(Item item, bool isRoot)
         {
             if (item.HasTag(DontTakeTag)) { return true; }
+            if (item.GetComponent<Pickable>() == null || item.GetComponent<Holdable>() is { Attached: true }) { return true; }
             if (XeMissionBridge.IsProtectedMissionItem(item)) { return true; }
 
             // AE2 anti-nesting rule: never store any cell at root, and never allow a non-empty cell inside a container.

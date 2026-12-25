@@ -189,21 +189,31 @@ namespace XenoEnergistics.Rendering
                 if (XeLinkerComponent.IsLinkableContainer(target))
                 {
                     var linkedCabs = net.GetLinkedContainers(selectedSource.ID);
+                    bool isLinked = false;
                     for (int i = 0; i < linkedCabs.Count; i++)
                     {
                         if (linkedCabs[i] == target.ID)
                         {
-                            return (GUIStyle.Yellow, TextManager.Get("xe.ui.linker.alreadylinked").Fallback("Linked (Click to unlink)").Value);
+                            isLinked = true;
+                            break;
                         }
                     }
 
-                    if (net.CanLinkBusToContainer(selectedSource.ID, target.ID, out var cabReason))
-                    {
-                        return (GUIStyle.Green, TextManager.Get("xe.ui.linker.canlinkhost").Fallback("Click to link directly to Host").Value);
-                    }
+                    string storageHint = isLinked
+                        ? TextManager.Get("xe.ui.linker.alreadylinked").Fallback("Linked (Click to unlink)").Value
+                        : (net.CanLinkBusToContainer(selectedSource.ID, target.ID, out var cabReason)
+                            ? TextManager.Get("xe.ui.linker.canlinkhost").Fallback("Click to link directly to Host").Value
+                            : TextManager.Get($"xe.linkfail.{cabReason.ToString().ToLowerInvariant()}").Fallback(cabReason.ToString()).Value);
+                    Color storageColor = isLinked ? GUIStyle.Yellow : (net.CanLinkBusToContainer(selectedSource.ID, target.ID, out _) ? GUIStyle.Green : GUIStyle.Red);
 
-                    string cabReasonKey = $"xe.linkfail.{cabReason.ToString().ToLowerInvariant()}";
-                    return (GUIStyle.Red, TextManager.Get(cabReasonKey).Fallback(cabReason.ToString()).Value);
+                    if (XenoEnergistics.Power.XeWirelessPowerGridService.IsEligibleConsumer(target))
+                    {
+                        string powerSuffix = XenoEnergistics.Power.XeWirelessPowerGridService.IsEnrolled(target.ID, out var t)
+                            ? $" | RMB: [{TextManager.Get($"xe.wpower.tier.{t.ToString().ToLowerInvariant()}").Fallback(t.ToString()).Value}]"
+                            : $" | RMB: {TextManager.Get("xe.tab.powercore").Fallback("Power").Value}";
+                        return (storageColor, storageHint + powerSuffix);
+                    }
+                    return (storageColor, storageHint);
                 }
 
                 if (XenoEnergistics.Power.XeWirelessPowerGridService.IsEligibleConsumer(target))

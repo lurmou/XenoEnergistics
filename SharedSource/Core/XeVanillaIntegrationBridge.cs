@@ -238,11 +238,71 @@ namespace XenoEnergistics.Core
 #endif
         }
 
+        private static readonly Dictionary<Identifier, (int NonEmpty, int Total)> ClientVirtualOwnedCache = new();
+        private static readonly Dictionary<Identifier, int> ClientVirtualSellableCache = new();
+        private static readonly Dictionary<Identifier, int> ClientVirtualUpgradeL1Cache = new();
+        private static double _nextClientVirtualStockRequestTime;
+
+        public static void ApplyClientVirtualStockSync(XenoEnergistics.Protocol.XeNetStoreVirtualStockSync packet)
+        {
+            ClientVirtualOwnedCache.Clear();
+            if (packet.OwnedEntries != null)
+            {
+                for (int i = 0; i < packet.OwnedEntries.Length; i++)
+                {
+                    var e = packet.OwnedEntries[i];
+                    if (!e.ItemIdentifier.IsEmpty)
+                    {
+                        ClientVirtualOwnedCache[e.ItemIdentifier] = (e.NonEmpty, e.Total);
+                    }
+                }
+            }
+
+            ClientVirtualSellableCache.Clear();
+            if (packet.SellableEntries != null)
+            {
+                for (int i = 0; i < packet.SellableEntries.Length; i++)
+                {
+                    var e = packet.SellableEntries[i];
+                    if (!e.ItemIdentifier.IsEmpty && e.Count > 0)
+                    {
+                        ClientVirtualSellableCache[e.ItemIdentifier] = e.Count;
+                    }
+                }
+            }
+
+            ClientVirtualUpgradeL1Cache.Clear();
+            if (packet.UpgradeL1Entries != null)
+            {
+                for (int i = 0; i < packet.UpgradeL1Entries.Length; i++)
+                {
+                    var e = packet.UpgradeL1Entries[i];
+                    if (!e.ItemIdentifier.IsEmpty && e.Count > 0)
+                    {
+                        ClientVirtualUpgradeL1Cache[e.ItemIdentifier] = e.Count;
+                    }
+                }
+            }
+        }
+
+        private static void RequestClientVirtualStockIfStale(bool includeSellable)
+        {
+            if (!Authority.IsClientOnly) { return; }
+            double now = Timing.TotalTime;
+            if (now < _nextClientVirtualStockRequestTime) { return; }
+            _nextClientVirtualStockRequestTime = now + 1.0;
+            XeCommandBus.ClientSendStoreVirtualStockRequest?.Invoke(includeSellable);
+        }
+
         public static void Reset()
         {
             PendingDeliverToXeIntents.Clear();
             _activeDeliverToXeGridIds = null;
             _activeDeliverToXeClient = null;
+            ClientVirtualOwnedCache.Clear();
+            ClientVirtualSellableCache.Clear();
+            ClientVirtualUpgradeL1Cache.Clear();
+            _nextClientVirtualStockRequestTime = 0;
         }
 
         public static void ArmDeliverToXeIntent(byte clientKey, Identifier storeIdentifier)

@@ -243,18 +243,11 @@ namespace XenoEnergistics.Core
                 return;
             }
 
-            // Pure MP client fallback: read synced cell payloads on player's current/connected subs (no double-count of physical lockers)
-            Submarine? anchorSub = Character.Controlled?.Submarine ?? Submarine.MainSub;
-            if (anchorSub == null || Item.ItemList == null) { return; }
-            CharacterTeamType team = Character.Controlled?.TeamID ?? anchorSub.TeamID;
-            var allowedSubs = anchorSub.GetConnectedSubs();
-            for (int i = 0; i < Item.ItemList.Count; i++)
+            // Pure MP client: read server-authoritative virtual stock snapshot (request refresh if stale).
+            RequestClientVirtualStockIfStale(includeSellable: false);
+            foreach (var kv in ClientVirtualOwnedCache)
             {
-                var it = Item.ItemList[i];
-                if (it == null || it.Removed || it.Submarine == null || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(it.Submarine, team) || !allowedSubs.Contains(it.Submarine)) { continue; }
-                var cell = it.GetComponent<XeStorageCellComponent>();
-                if (cell == null) { continue; }
-                cell.Store.AccumulateOwnedCounts(dest);
+                dest[kv.Key] = kv.Value;
             }
         }
 
@@ -267,6 +260,21 @@ namespace XenoEnergistics.Core
         {
             if (!Authority.IsServerAuthority || itemsToSell == null || itemsToSell.Count == 0) { return; }
             if (XeServices.Storage is not XeStorageService storage) { return; }
+
+            // Block any attempt to sell a non-empty / sell-protected XE Storage Cell (even via Origin == Character).
+            for (int i = itemsToSell.Count - 1; i >= 0; i--)
+            {
+                var si = itemsToSell[i];
+                if (si != null && si.ID != 0 && Entity.FindEntityByID(si.ID) is Item physItem)
+                {
+                    if (physItem.DisallowSelling ||
+                        (physItem.GetComponent<XeStorageCellComponent>() is { } cell && !cell.IsCellEmpty))
+                    {
+                        itemsToSell.RemoveAt(i);
+                    }
+                }
+            }
+            if (itemsToSell.Count == 0) { return; }
 
             bool hasCandidate = false;
             for (int i = 0; i < itemsToSell.Count; i++)
@@ -337,16 +345,9 @@ namespace XenoEnergistics.Core
                 anyVirtualSold = true;
             }
 
-            if (anyVirtualSold)
+            if (anyVirtualSold && GameMain.GameSession?.Campaign?.CurrentLocation is { } loc)
             {
-                if (GameMain.GameSession?.Campaign?.CurrentLocation is { } loc)
-                {
-                    LocationNotifyStoresChangedMethod?.Invoke(loc, null);
-                }
-                if (itemsToSell.Count == 0 && CargoOnSoldItemsChangedField?.GetValue(__instance) is NamedEvent<CargoManager> ev)
-                {
-                    ev.Invoke(__instance);
-                }
+                LocationNotifyStoresChangedMethod?.Invoke(loc, null);
             }
         }
 
@@ -364,20 +365,11 @@ namespace XenoEnergistics.Core
                 return;
             }
 
-            // Pure MP client fallback: read synced L1 payloads + clean stateless L2 items on connected player subs.
-            Submarine? anchorSub = Character.Controlled?.Submarine ?? Submarine.MainSub;
-            if (anchorSub == null || Item.ItemList == null) { return; }
-            CharacterTeamType team = Character.Controlled?.TeamID ?? anchorSub.TeamID;
-            var allowedSubs = anchorSub.GetConnectedSubs();
-            string? currentLevelSeed = GameMain.GameSession?.LevelData?.Seed;
-            for (int i = 0; i < Item.ItemList.Count; i++)
+            // Pure MP client: read server-authoritative sellable snapshot (request refresh if stale).
+            RequestClientVirtualStockIfStale(includeSellable: true);
+            foreach (var kv in ClientVirtualSellableCache)
             {
-                var it = Item.ItemList[i];
-                if (it == null || it.Removed || it.Submarine == null || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(it.Submarine, team) || !allowedSubs.Contains(it.Submarine)) { continue; }
-                var cell = it.GetComponent<XeStorageCellComponent>();
-                if (cell == null) { continue; }
-                cell.Store.CollectL1CountsByIdentifier(dest, keyPredicate: null, usableOnly: true, minCondition10ById: GetMinSellCondition10);
-                cell.Store.CollectSellableStatelessVaultCounts(dest, keyPredicate: null, minCondition10ById: GetMinSellCondition10, currentLevelSeed: currentLevelSeed);
+                dest[kv.Key] = kv.Value;
             }
         }
 
@@ -702,7 +694,6 @@ namespace XenoEnergistics.Core
             var soldList = __instance.GetSoldItems(storeIdentifier, true);
             var subCrate = __instance.GetSubCrateItems(storeIdentifier, false);
             byte sellerId = GameMain.IsSingleplayer ? (byte)0 : (GameMain.Client?.SessionId ?? (byte)0);
-            bool anyVirtualQueued = false;
 
             for (int i = itemsToSell.Count - 1; i >= 0; i--)
             {
@@ -771,13 +762,8 @@ namespace XenoEnergistics.Core
                 {
                     itemsToSell.RemoveAt(i);
                 }
-                anyVirtualQueued = true;
             }
 
-            if (anyVirtualQueued && itemsToSell.Count == 0 && CargoOnSoldItemsChangedField?.GetValue(__instance) is NamedEvent<CargoManager> ev)
-            {
-                ev.Invoke(__instance);
-            }
         }
 #endif
     }

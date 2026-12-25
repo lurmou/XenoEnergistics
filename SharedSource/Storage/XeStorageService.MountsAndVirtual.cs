@@ -59,6 +59,7 @@ namespace XenoEnergistics.Storage
             _dirtyCellDrainBuffer.Clear();
             _gridInventoryVersions.Clear();
             _pickupOutBackoff.Clear();
+            _pendingFabPullUntil.Clear();
             _dirtyQueue.Clear();
             _accounting.Clear();
             _interestTracker.Clear();
@@ -1271,6 +1272,7 @@ namespace XenoEnergistics.Storage
         public static bool CanStoreInVirtualCell(Item? item)
         {
             if (item == null || item.Removed) { return false; }
+            if (item.GetComponent<Pickable>() == null || item.GetComponent<Holdable>() is { Attached: true }) { return false; }
             if (XeMissionBridge.IsProtectedMissionItem(item)) { return false; }
             if (item.GetComponent<XeStorageCellComponent>() != null ||
                 item.GetComponent<XeEnergyCellComponent>() != null ||

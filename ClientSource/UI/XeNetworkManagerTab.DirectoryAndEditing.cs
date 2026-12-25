@@ -672,7 +672,7 @@ namespace XenoEnergistics.UI
                         if (selectedKind == SourceKind.Virtual) { toSelect = card; }
                     }
 
-                    for (int i = 0; i < matchedAps.Count; i++)
+                    for (int i = 0; !otherCollapsed && i < matchedAps.Count; i++)
                     {
                         ushort apId = matchedAps[i];
                         string apName = GetEntityName(apId, "Wireless AP");
@@ -700,7 +700,7 @@ namespace XenoEnergistics.UI
                         if (selectedKind == SourceKind.WirelessAp && selectedEntityId == apId) { toSelect = card; }
                     }
 
-                    for (int i = 0; i < matchedBridges.Count; i++)
+                    for (int i = 0; !otherCollapsed && i < matchedBridges.Count; i++)
                     {
                         var br = matchedBridges[i];
                         string brName = GetEntityName(br.BridgeId, "Wireless Bridge");
@@ -1223,8 +1223,6 @@ namespace XenoEnergistics.UI
             }
             lastAppliedControlSignature = controlSig;
 
-            SyncEditorVisibility();
-
             if (selectedKind == SourceKind.Drive && FindDriveEntry(dir, selectedEntityId, out var drive))
             {
                 workingDrive = new XeDriveConfig
@@ -1236,6 +1234,7 @@ namespace XenoEnergistics.UI
                 };
                 committedDrive = workingDrive.Clone();
 
+                SyncEditorVisibility();
                 SetSelectedHeaderIcon(ResolveEntityPrefab(drive.DriveId, "xe_drive"));
                 if (selectedTitleLabel != null)
                 {
@@ -1248,6 +1247,7 @@ namespace XenoEnergistics.UI
                 workingBus = bus.Rule.ToConfig();
                 committedBus = workingBus.Clone();
 
+                SyncEditorVisibility();
                 SetSelectedHeaderIcon(ResolveBusVisualPrefab(bus));
                 if (selectedTitleLabel != null)
                 {
@@ -1259,6 +1259,7 @@ namespace XenoEnergistics.UI
             {
                 workingBridgeChannel = Math.Clamp(bridge.Channel, 1, 99);
                 string chText = FormatChannel(workingBridgeChannel);
+                SyncEditorVisibility();
                 SetSelectedHeaderIcon(ResolveEntityPrefab(bridge.BridgeId, "xe_wireless_bridge"));
                 if (selectedTitleLabel != null)
                 {
@@ -1275,6 +1276,7 @@ namespace XenoEnergistics.UI
             }
             else if (selectedKind == SourceKind.WirelessAp)
             {
+                SyncEditorVisibility();
                 SetSelectedHeaderIcon(ResolveEntityPrefab(selectedEntityId, "xe_wireless_ap"));
                 if (selectedTitleLabel != null)
                 {
@@ -1287,6 +1289,7 @@ namespace XenoEnergistics.UI
             }
             else if (selectedKind == SourceKind.Virtual)
             {
+                SyncEditorVisibility();
                 EnsureVanillaStyleSprites();
                 SetSelectedHeaderIcon(null, cachedVirtualCrateSprite);
                 int count = dir.VirtualContainerIds?.Length ?? 0;
@@ -1301,6 +1304,7 @@ namespace XenoEnergistics.UI
             }
             else if (selectedTitleLabel != null)
             {
+                SyncEditorVisibility();
                 SetSelectedHeaderIcon(null);
                 selectedTitleLabel.Text = TextManager.Get("xe.bus.title").Fallback("Storage & Drives");
             }
@@ -2002,6 +2006,7 @@ namespace XenoEnergistics.UI
             CommitBusConfig();
             if (configDrawerExpanded)
             {
+                SyncConfigDrawerLayout();
                 lastDetailsSignature = string.Empty;
                 RebuildDetailsPane(force: true);
             }
@@ -2069,12 +2074,13 @@ namespace XenoEnergistics.UI
             }
             if (hostId == 0) { return; }
 
-            XeCommandBus.RequestUnlinkBus(hostId, selectedEntityId, Character.Controlled);
+            XeCommandBus.RequestUnlinkBus(hostId, selectedEntityId, Character.Controlled, terminalId);
             selectedKind = SourceKind.None;
             selectedEntityId = 0;
             lastAppliedControlSignature = string.Empty;
             SyncEditorVisibility();
             RebuildDetailsPane(force: true);
+            RequestDirectory();
         }
 
         private void LocateSelectedEntity()

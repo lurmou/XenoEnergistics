@@ -301,7 +301,7 @@ namespace XenoEnergistics.Power
             {
                 return false;
             }
-            if (item.HasTag(DontTakeTag) || item.HasTag(HiddenTag))
+            if (item.HasTag(HiddenTag))
             {
                 return false;
             }

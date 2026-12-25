@@ -561,16 +561,31 @@ namespace Barotrauma.Items.Components
                 if (HasSelectedController)
                 {
                     var consumer = FindBestWirelessPowerConsumerAt(character.CursorWorldPosition);
-                    if (consumer != null && XenoEnergistics.Power.XeWirelessPowerGridService.IsEnrolled(consumer.ID, out var curTier))
+                    if (consumer != null)
                     {
-                        var nextTier = (XenoEnergistics.Power.XePowerPriorityTier)(((int)curTier + 1) % 3);
-                        XeCommandBus.RequestWirelessPowerAction(
-                            SelectedBusId,
-                            consumer.ID,
-                            XenoEnergistics.Power.XeWirelessPowerAction.CycleTier,
-                            nextTier,
-                            character);
-                        return true;
+                        if (XenoEnergistics.Power.XeWirelessPowerGridService.IsEnrolled(consumer.ID, out var curTier))
+                        {
+                            var nextTier = (XenoEnergistics.Power.XePowerPriorityTier)(((int)curTier + 1) % 3);
+                            XeCommandBus.RequestWirelessPowerAction(
+                                SelectedBusId,
+                                consumer.ID,
+                                XenoEnergistics.Power.XeWirelessPowerAction.CycleTier,
+                                nextTier,
+                                character);
+                            return true;
+                        }
+                        if (IsLinkableContainer(consumer))
+                        {
+                            // Resolve LMB/RMB conflict on powered containers (suit locker, O2 shelf):
+                            // LMB links storage, RMB enrolls wireless power.
+                            XeCommandBus.RequestWirelessPowerAction(
+                                SelectedBusId,
+                                consumer.ID,
+                                XenoEnergistics.Power.XeWirelessPowerAction.ToggleDevice,
+                                XenoEnergistics.Power.XePowerPriorityTier.Standard,
+                                character);
+                            return true;
+                        }
                     }
 
                     var pc = FindBestPowerContainerAt(character.CursorWorldPosition);

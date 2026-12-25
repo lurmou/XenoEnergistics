@@ -383,7 +383,7 @@ namespace XenoEnergistics.Core
 
             if (actor != null)
             {
-                if (actor.Removed || actor.IsDead || actor.IsIncapacitated)
+                if (!XePermissionGuard.IsCharacterInteractionEligible(actor))
                 {
                     failReasonKey = "xe.result.characterincapacitated";
                     return false;
@@ -401,6 +401,28 @@ namespace XenoEnergistics.Core
                     {
                         failReasonKey = "xe.result.outofrange";
                         return false;
+                    }
+
+                    foreach (var ic in target.GetComponents<ItemContainer>())
+                    {
+                        if (ic != null && !ic.HasRequiredItems(actor, addMessage: false))
+                        {
+                            failReasonKey = "xe.result.accessdenied";
+                            return false;
+                        }
+                    }
+
+                    if (Character.CharacterList != null)
+                    {
+                        foreach (var c in Character.CharacterList)
+                        {
+                            if (c == null || c.Removed || c.IsDead || ReferenceEquals(c, actor)) { continue; }
+                            if (c.SelectedItem == target || c.SelectedSecondaryItem == target)
+                            {
+                                failReasonKey = "xe.result.accessdenied";
+                                return false;
+                            }
+                        }
                     }
 
                     if (XeServices.Network != null)
@@ -733,6 +755,24 @@ namespace XenoEnergistics.Core
         }
 
 #if SERVER
+        private static readonly Identifier[] SyncedDeployedPropNames =
+        {
+            new("Scale"),
+            new("Tags"),
+            new("SpriteColor")
+        };
+
+        private static readonly System.Reflection.MethodInfo? ServerCreateEntityEventMethod =
+            HarmonyLib.AccessTools.Method(
+                typeof(Barotrauma.Networking.GameServer),
+                "CreateEntityEvent",
+                new[]
+                {
+                    typeof(Barotrauma.Networking.INetSerializable),
+                    typeof(Barotrauma.Networking.NetEntityEvent.IData),
+                    typeof(Option<uint>)
+                });
+
         private static void SyncDeployedEditableProperties(Item spawned)
         {
             if (GameMain.Server == null || spawned == null || spawned.Removed)
@@ -740,6 +780,29 @@ namespace XenoEnergistics.Core
                 return;
             }
 
+            if (ServerCreateEntityEventMethod != null)
+            {
+                ServerCreateEntityEventMethod.Invoke(GameMain.Server, new object?[]
+                {
+                    spawned,
+                    new Item.FlipItemEventData(spawned.FlippedX, spawned.FlippedY),
+                    default(Option<uint>)
+                });
+                for (int i = 0; i < SyncedDeployedPropNames.Length; i++)
+                {
+                    if (spawned.SerializableProperties != null &&
+                        spawned.SerializableProperties.TryGetValue(SyncedDeployedPropNames[i], out var prop) &&
+                        prop.GetAttribute<Editable>() != null)
+                    {
+                        ServerCreateEntityEventMethod.Invoke(GameMain.Server, new object?[]
+                        {
+                            spawned,
+                            new Item.ChangePropertyEventData(prop, spawned),
+                            default(Option<uint>)
+                        });
+                    }
+                }
+            }
             spawned.CreateStatusEvent(loadingRound: false);
         }
 #endif

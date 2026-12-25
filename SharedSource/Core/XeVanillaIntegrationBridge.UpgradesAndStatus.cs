@@ -86,10 +86,25 @@ namespace XenoEnergistics.Core
             return !HasVirtualUsableWithTag(ReactorFuelTag);
         }
 
-        private static bool OnCheckRemainingAmmoPrefix()
+        private static bool OnCheckRemainingAmmoPrefix(object? __instance)
         {
             if (!Authority.IsServerAuthority) { return true; }
-            return !HasVirtualUsableWithTag(AmmoBoxTag);
+            Identifier ammoTag = AmmoBoxTag;
+            if (__instance != null)
+            {
+                var containerField = __instance.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                    .FirstOrDefault(f => typeof(ItemContainer).IsAssignableFrom(f.FieldType));
+                if (containerField?.GetValue(__instance) is ItemContainer cont &&
+                    cont.ContainableItemIdentifiers != null)
+                {
+                    var firstId = cont.ContainableItemIdentifiers.FirstOrDefault();
+                    if (!firstId.IsEmpty)
+                    {
+                        ammoTag = firstId;
+                    }
+                }
+            }
+            return !HasVirtualUsableWithTag(ammoTag);
         }
 
         private static void OnUpgradeHasResourcesPostfix(
@@ -99,8 +114,7 @@ namespace XenoEnergistics.Core
             IEnumerable<Item>? availableResources,
             ref bool __result)
         {
-            if (__result || resourceCosts == null || XeServices.Storage is not XeStorageService storage) { return; }
-            if (!Authority.IsServerAuthority) { return; }
+            if (__result || resourceCosts == null) { return; }
 
             var costs = resourceCosts.Where(c => AppliesForLevel(c, currentLevel)).ToList();
             if (costs.Count == 0) { return; }
@@ -108,7 +122,21 @@ namespace XenoEnergistics.Core
             var physItems = availableResources?.Where(it => it != null && !it.Removed && !it.IsInRemoveQueue).ToList() ?? new List<Item>();
             var usedPhys = new HashSet<ushort>();
             var virtualCounts = new Dictionary<Identifier, int>();
-            storage.CollectPlayerSubVirtualL1Counts(virtualCounts, excludeAiLocked: true, usableOnly: true);
+            if (Authority.IsServerAuthority && XeServices.Storage is XeStorageService storage)
+            {
+                CharacterTeamType team = character?.TeamID is { } t && t != CharacterTeamType.None
+                    ? t
+                    : (Submarine.MainSub?.TeamID ?? CharacterTeamType.Team1);
+                storage.CollectPlayerSubVirtualL1Counts(virtualCounts, excludeAiLocked: true, usableOnly: true, playerTeam: team, excludeOutposts: true, actor: character);
+            }
+            else if (Authority.IsClientOnly)
+            {
+                RequestClientVirtualStockIfStale(includeSellable: false);
+                foreach (var kv in ClientVirtualUpgradeL1Cache)
+                {
+                    virtualCounts[kv.Key] = kv.Value;
+                }
+            }
             if (virtualCounts.Count == 0) { return; }
 
             for (int c = 0; c < costs.Count; c++)
@@ -205,8 +233,11 @@ namespace XenoEnergistics.Core
             }
 
             // Verify physical + virtual L1 covers every cost atomically before consuming anything.
+            CharacterTeamType team = character?.TeamID is { } t && t != CharacterTeamType.None
+                ? t
+                : (Submarine.MainSub?.TeamID ?? CharacterTeamType.Team1);
             var virtualCounts = new Dictionary<Identifier, int>();
-            storage.CollectPlayerSubVirtualL1Counts(virtualCounts, excludeAiLocked: true, usableOnly: true);
+            storage.CollectPlayerSubVirtualL1Counts(virtualCounts, excludeAiLocked: true, usableOnly: true, playerTeam: team, excludeOutposts: true, actor: character);
             if (virtualCounts.Count == 0) { return true; }
 
             var physToConsume = new List<Item>();
@@ -254,6 +285,25 @@ namespace XenoEnergistics.Core
             }
 
             var takenPrefabs = new List<ItemPrefab>(physToConsume.Count + virtualToConsume.Count);
+            // Consume virtual resources first and verify full fulfillment before queueing physical removals.
+            for (int i = 0; i < virtualToConsume.Count; i++)
+            {
+                var (id, cnt) = virtualToConsume[i];
+                if (!ItemPrefab.Prefabs.TryGet(id, out var pf) || pf == null) { return true; }
+                int consumed = storage.TryConsumePlayerSubVirtualL1Matching(
+                    p => p.Identifier.Equals(id),
+                    cnt,
+                    excludeAiLocked: true,
+                    usableOnly: true,
+                    playerTeam: team,
+                    excludeOutposts: true,
+                    actor: character);
+                for (int n = 0; n < consumed; n++)
+                {
+                    takenPrefabs.Add(pf);
+                }
+            }
+
             for (int i = 0; i < physToConsume.Count; i++)
             {
                 var it = physToConsume[i];
@@ -267,23 +317,12 @@ namespace XenoEnergistics.Core
                     it.Remove();
                 }
             }
-
-            for (int i = 0; i < virtualToConsume.Count; i++)
+#if SERVER
+            if (GameMain.NetworkMember is { IsServer: true })
             {
-                var (id, cnt) = virtualToConsume[i];
-                if (!ItemPrefab.Prefabs.TryGet(id, out var pf) || pf == null) { continue; }
-                int consumed = storage.TryConsumePlayerSubVirtualL1Matching(
-                    p => p.Identifier.Equals(id),
-                    cnt,
-                    excludeAiLocked: true,
-                    usableOnly: true,
-                    playerTeam: Submarine.MainSub?.TeamID ?? CharacterTeamType.Team1,
-                    excludeOutposts: true);
-                for (int n = 0; n < consumed; n++)
-                {
-                    takenPrefabs.Add(pf);
-                }
+                character?.Inventory?.CreateNetworkEvent();
             }
+#endif
 
             resourcesTaken = takenPrefabs;
             __result = true;

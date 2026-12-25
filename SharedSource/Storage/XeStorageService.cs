@@ -1533,6 +1533,11 @@ namespace XenoEnergistics.Storage
                         continue;
                     }
                     if (Entity.FindEntityByID(itemId) is not Item item || item.Removed || item.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(item.ID)) { continue; }
+                    if (ItemTreeContainsEntityId(item, terminalId))
+                    {
+                        lastFail = XeResultCode.InvalidTarget;
+                        continue;
+                    }
                     if (!IsActorAllowedToDepositItem(actor!, item))
                     {
                         lastFail = XeResultCode.Unauthorized;
@@ -1843,11 +1848,12 @@ namespace XenoEnergistics.Storage
                             var (vPct, subCount) = vaultItems[v];
                             if (!MatchesConditionFilter(prefab, vPct, subCount, minCondition, requireNonEmpty)) { continue; }
 
-                            if (!mc.Cell.Store.TryExtractVault(key, out var vaultRecord, skipIgnoredByAi: true)) { break; }
-
-                            if (!MatchesConditionFilter(prefab, vaultRecord.ConditionPercentage, vaultRecord.SubItemCount, minCondition, requireNonEmpty))
+                            if (!mc.Cell.Store.TryExtractVaultMatching(
+                                    key,
+                                    r => MatchesConditionFilter(prefab, r.ConditionPercentage, r.SubItemCount, minCondition, requireNonEmpty),
+                                    out var vaultRecord,
+                                    skipIgnoredByAi: true))
                             {
-                                mc.Cell.Store.TryInsertVault(vaultRecord);
                                 break;
                             }
 

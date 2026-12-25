@@ -348,10 +348,16 @@ namespace Barotrauma.Items.Components
 
         private string ResolveChannelSignal(int channel)
         {
+            if (item == null || item.Removed) { return "0"; }
+            var cluster = XeDisplayClusterManager.GetClusterForPanel(item.ID);
+            int maxCols = cluster?.LogicalCols ?? 1;
+            int maxRows = cluster?.LogicalRows ?? 1;
+
             for (int i = 0; i < _cachedConfig.Widgets.Count; i++)
             {
                 var w = _cachedConfig.Widgets[i];
                 if (w == null || w.Staged || w.SignalOutputChannel != channel) { continue; }
+                if (w.Col < 0 || w.Row < 0 || w.Col >= maxCols || w.Row >= maxRows) { continue; }
                 bool isStockCapable = w.Type == XeDisplayWidgetType.ItemStock ||
                                       (w.Type == XeDisplayWidgetType.ProgressBar && w.ProgressMode == XeProgressMode.ItemTarget);
                 if (!isStockCapable || string.IsNullOrWhiteSpace(w.TargetItemId)) { continue; }

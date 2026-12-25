@@ -1176,8 +1176,6 @@ namespace XenoEnergistics.UI
                 GUIStyle.SmallFont.DrawString(spriteBatch, "+", plusPos, plusColor);
                 nameX += GUIStyle.SmallFont.MeasureString("+ ").X;
             }
-            GUIStyle.SmallFont.DrawString(spriteBatch, displayName, new Vector2(nameX, textY), GUIStyle.TextColorNormal);
-
             bool rowFav = viewModel.IsItemFavorited(entry.Key.Identifier);
             float rightIconX = rowRect.Right - 11f;
             if (rowFav)
@@ -1215,7 +1213,11 @@ namespace XenoEnergistics.UI
                 GUIStyle.SmallFont.DrawString(spriteBatch, countStr, new Vector2(countLeftEdge, textY), GUIStyle.TextColorBright);
             }
 
-            float metaX = nameX + GUIStyle.SmallFont.MeasureString(displayName).X + 4f;
+            float maxNameWidth = Math.Max(40f, countLeftEdge - nameX - 8f);
+            string fittedName = ToolBox.LimitString(displayName, GUIStyle.SmallFont, (int)maxNameWidth).Value;
+            GUIStyle.SmallFont.DrawString(spriteBatch, fittedName, new Vector2(nameX, textY), GUIStyle.TextColorNormal);
+
+            float metaX = nameX + GUIStyle.SmallFont.MeasureString(fittedName).X + 4f;
             if (entry.Key.Quality > 0)
             {
                 string qualityTag = GetLocalizedQualityTag(entry.Key.Quality);

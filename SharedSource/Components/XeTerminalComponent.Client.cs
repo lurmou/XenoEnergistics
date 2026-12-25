@@ -54,12 +54,18 @@ namespace Barotrauma.Items.Components
                 return base.ShouldDrawHUDComponentSpecific(character);
             }
 
-            if (character == null || character.IsIncapacitated)
+            if (!XePermissionGuard.IsCharacterInteractionEligible(character))
             {
                 return false;
             }
 
-            if (!character.HasEquippedItem(item) && !XeWirelessHotkeyController.IsHotkeyPinned(item.ID))
+            bool equipped = character.HasEquippedItem(item);
+            if (equipped && XeWirelessHotkeyController.IsSuppressedWhileEquipped)
+            {
+                return false;
+            }
+
+            if (!equipped && !XeWirelessHotkeyController.IsHotkeyPinned(item.ID))
             {
                 return false;
             }

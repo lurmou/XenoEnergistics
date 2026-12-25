@@ -86,6 +86,12 @@ namespace XenoEnergistics.Rendering
             {
                 Character.Controlled.SelectedItem = null;
             }
+            if (Character.Controlled != null &&
+                Entity.FindEntityByID(terminalId) is Item tItem &&
+                Character.Controlled.HasEquippedItem(tItem))
+            {
+                XenoEnergistics.UI.XeWirelessHotkeyController.SuppressWhileEquipped();
+            }
         }
 
         public static void BeginHoldPan(ushort entityId, string label)

@@ -125,6 +125,8 @@ namespace XenoEnergistics.Power
             public float EmaNetFlowWatts;
             public bool EmaSeeded;
             public bool ConditionDirty;
+            public double ClientLastSampleTime;
+            public float ClientLastStoredWMin;
         }
 
         private static readonly Dictionary<int, SubEnergyPool> PoolsBySub = new();
@@ -396,16 +398,53 @@ namespace XenoEnergistics.Power
                 };
             }
 
+            float liveStoredWMin = pool.TotalStoredWMin;
+            if (!Authority.IsServerAuthority)
+            {
+                float sumStored = 0f;
+                float sumCap = 0f;
+                for (int i = 0; i < pool.Cells.Count; i++)
+                {
+                    var cell = pool.Cells[i];
+                    if (cell?.Item == null || cell.Item.Removed) { continue; }
+                    sumStored += cell.StoredWMin;
+                    sumCap += Math.Max(0f, cell.CapacityWMin);
+                }
+                liveStoredWMin = sumStored;
+                pool.TotalStoredWMin = sumStored;
+                if (sumCap > 0.01f) { pool.TotalCapacityWMin = sumCap; }
+
+                double now = Timing.TotalTime;
+                if (pool.ClientLastSampleTime <= 0.0)
+                {
+                    pool.ClientLastSampleTime = now;
+                    pool.ClientLastStoredWMin = liveStoredWMin;
+                }
+                else
+                {
+                    double elapsed = now - pool.ClientLastSampleTime;
+                    if (elapsed >= 0.25)
+                    {
+                        float sampleWatts = (liveStoredWMin - pool.ClientLastStoredWMin) * 60f / (float)elapsed;
+                        pool.LastNetFlowWatts = Math.Abs(sampleWatts) < 1f ? 0f : sampleWatts;
+                        pool.EmaNetFlowWatts = UpdateEma(pool.EmaNetFlowWatts, pool.LastNetFlowWatts, (float)elapsed, EmaFlowTauSeconds, pool.EmaSeeded);
+                        pool.EmaSeeded = true;
+                        pool.ClientLastSampleTime = now;
+                        pool.ClientLastStoredWMin = liveStoredWMin;
+                    }
+                }
+            }
+
             float flowForEta = pool.EmaSeeded ? pool.EmaNetFlowWatts : pool.LastNetFlowWatts;
             if (Math.Abs(flowForEta) < 1f && Math.Abs(pool.LastNetFlowWatts) >= 1f)
             {
                 flowForEta = pool.LastNetFlowWatts;
             }
-            float eta = ComputeEtaSeconds(pool.TotalStoredWMin, pool.TotalCapacityWMin, flowForEta);
+            float eta = ComputeEtaSeconds(liveStoredWMin, pool.TotalCapacityWMin, flowForEta);
             return new XeGridEnergySnapshot
             {
                 SubmarineId = submarineId,
-                StoredWMin = pool.TotalStoredWMin,
+                StoredWMin = liveStoredWMin,
                 CapacityWMin = pool.TotalCapacityWMin,
                 MaxChargeWatts = pool.MaxChargeWatts,
                 MaxTransferWatts = pool.MaxTransferWatts,

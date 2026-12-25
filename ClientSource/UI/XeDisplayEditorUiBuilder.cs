@@ -404,6 +404,16 @@ namespace XenoEnergistics.UI
 
             if (dimensionsChanged)
             {
+                bool shrank = _gridCols < prevCols || _gridRows < prevRows;
+                if (shrank)
+                {
+                    XeDisplayLayoutHelper.ClampLayoutToGrid(_working, _gridCols, _gridRows);
+                    if (Authority.IsServerAuthority)
+                    {
+                        XeCommandBus.RequestUpdateDisplayConfig(PanelId, _working.Clone(), Character.Controlled);
+                        _lastSeenCompRevision = GetCurrentComponentRevision();
+                    }
+                }
                 RebuildAllViews();
             }
         }
@@ -500,6 +510,18 @@ namespace XenoEnergistics.UI
             mutator(_working);
             if (clampAndSave)
             {
+                bool prevStandalone = _working.Standalone;
+                int prevGroup = _working.MergeGroup;
+                ResolveClusterDimensions();
+                if (prevStandalone != _working.Standalone)
+                {
+                    var cluster = XeDisplayClusterManager.GetClusterForPanel(PanelId);
+                    if (prevStandalone && cluster != null && cluster.MemberEntityIds.Count > 1)
+                    {
+                        _gridCols = 2;
+                        _gridRows = 2;
+                    }
+                }
                 XeDisplayLayoutHelper.ClampLayoutToGrid(_working, _gridCols, _gridRows);
                 if (Authority.IsClientOnly)
                 {
@@ -970,6 +992,7 @@ namespace XenoEnergistics.UI
 
         private void UpdateCanvas(float deltaTime, GUICustomComponent component)
         {
+            if (_templatesOverlay != null && _templatesOverlay.Visible) { return; }
             var rect = component.Rect;
             if (rect.Width <= 20 || rect.Height <= 20) { return; }
 
@@ -2055,11 +2078,21 @@ namespace XenoEnergistics.UI
             return null;
         }
 
+        private XeDisplayTelemetrySnapshot? _cachedSpSnapshot;
+        private double _cachedSpSnapshotUntil;
+
         private XeDisplayTelemetrySnapshot? ResolveSnapshot()
         {
             if (!Authority.IsClientOnly && XeServices.Network != null && Entity.FindEntityByID(PanelId) is Item panelItem)
             {
-                return XeDisplayTelemetryService.BuildSnapshotForMasterPanel(panelItem);
+                double now = Timing.TotalTime;
+                if (_cachedSpSnapshot != null && now < _cachedSpSnapshotUntil)
+                {
+                    return _cachedSpSnapshot;
+                }
+                _cachedSpSnapshot = XeDisplayTelemetryService.BuildSnapshotForMasterPanel(panelItem);
+                _cachedSpSnapshotUntil = now + 0.5;
+                return _cachedSpSnapshot;
             }
             return XeDisplayTelemetryService.GetCachedTelemetry(PanelId);
         }

@@ -17,6 +17,18 @@ namespace Barotrauma.Items.Components
         {
             base.OnItemLoaded();
             DrawHudWhenEquipped = true;
+            if (item != null && XenoEnergistics.Net.ClientMessenger.TryTakePendingPackedFixtureSync(item.ID, out var pending))
+            {
+                TargetPrefabId = pending.TargetPrefabId ?? string.Empty;
+                TargetDisplayName = pending.TargetDisplayName ?? string.Empty;
+                SavedConditionPct = pending.SavedConditionPct;
+                SavedQuality = pending.SavedQuality;
+                SavedScale = pending.SavedScale;
+                SavedFlippedX = pending.SavedFlippedX;
+                SavedTags = pending.SavedTags ?? string.Empty;
+                SavedColorRgba = pending.SavedColorRgba ?? string.Empty;
+                _flipInitialized = false;
+            }
         }
 
         public override void Equip(Character character)

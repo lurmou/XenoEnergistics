@@ -1,12 +1,14 @@
 #if CLIENT
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Reflection;
 using Barotrauma;
 using Barotrauma.Items.Components;
-using XenoEnergistics.Core;
 using HarmonyLib;
 using Microsoft.Xna.Framework;
+using XenoEnergistics.Core;
+using XenoEnergistics.Protocol;
 
 namespace XenoEnergistics.UI
 {
@@ -22,6 +24,33 @@ namespace XenoEnergistics.UI
         private static readonly FieldInfo? MiniMapFrameField = AccessTools.Field(typeof(MiniMap), "miniMapFrame");
         private static readonly FieldInfo? MiniMapBlipsField = AccessTools.Field(typeof(MiniMap), "MiniMapBlips");
 
+        private static bool isSubscribed;
+        private static readonly HashSet<Identifier> ClientCatalogCache = new();
+        private static readonly Dictionary<Identifier, ushort[]> ClientDriveCache = new();
+        private static WeakReference<MiniMap>? lastMiniMapRef;
+
+        public static void Reset()
+        {
+            if (isSubscribed)
+            {
+                XeCommandBus.OnStatusMonitorSearchReady -= OnStatusMonitorSearchReady;
+                isSubscribed = false;
+            }
+            ClientCatalogCache.Clear();
+            ClientDriveCache.Clear();
+            lastMiniMapRef = null;
+        }
+
+        private static void EnsureSubscribed()
+        {
+            if (!isSubscribed)
+            {
+                XeCommandBus.OnStatusMonitorSearchReady -= OnStatusMonitorSearchReady;
+                XeCommandBus.OnStatusMonitorSearchReady += OnStatusMonitorSearchReady;
+                isSubscribed = true;
+            }
+        }
+
         public static void OnCreateGuiPostfix(MiniMap __instance)
         {
             if (__instance == null || __instance.Item == null || __instance.Item.Removed)
@@ -29,10 +58,16 @@ namespace XenoEnergistics.UI
                 return;
             }
 
+            EnsureSubscribed();
             if (SearchBarField?.GetValue(__instance) is GUITextBox searchBar)
             {
                 searchBar.OnSelected += delegate
                 {
+                    lastMiniMapRef = new WeakReference<MiniMap>(__instance);
+                    if (Authority.IsClientOnly)
+                    {
+                        XeCommandBus.ClientSendStatusMonitorSearchRequest?.Invoke(Identifier.Empty, true);
+                    }
                     AppendVirtualCellItemsToFoundSet(__instance);
                 };
             }
@@ -48,21 +83,73 @@ namespace XenoEnergistics.UI
                 return;
             }
 
-            if (XeServices.Storage == null ||
-                SearchedPrefabField?.GetValue(__instance) is not ItemPrefab searchedPrefab ||
+            EnsureSubscribed();
+            if (SearchedPrefabField?.GetValue(__instance) is not ItemPrefab searchedPrefab ||
                 MiniMapFrameField?.GetValue(__instance) is not GUIComponent miniMapFrame)
             {
                 return;
             }
 
-            var sub = __instance.Item.Submarine;
-            var drives = XeServices.Storage.FindDrivesHoldingItem(sub, searchedPrefab.Identifier);
-            if (drives.Count == 0)
+            lastMiniMapRef = new WeakReference<MiniMap>(__instance);
+
+            if (Authority.IsClientOnly)
             {
+                XeCommandBus.ClientSendStatusMonitorSearchRequest?.Invoke(searchedPrefab.Identifier, false);
+                if (ClientDriveCache.TryGetValue(searchedPrefab.Identifier, out var cachedDrives) && cachedDrives.Length > 0)
+                {
+                    PlotDriveBlips(__instance, __instance.Item.Submarine, miniMapFrame, cachedDrives);
+                }
                 return;
             }
 
-            var existingBlips = MiniMapBlipsField?.GetValue(__instance) as ImmutableHashSet<Vector2>
+            if (XeServices.Storage == null) { return; }
+            var sub = __instance.Item.Submarine;
+            var drives = XeServices.Storage.FindDrivesHoldingItem(sub, searchedPrefab.Identifier);
+            if (drives.Count == 0) { return; }
+            PlotDriveBlips(__instance, sub, miniMapFrame, drives);
+        }
+
+        private static void OnStatusMonitorSearchReady(XeNetStatusMonitorSearchResult packet)
+        {
+            if (packet.ItemIdentifier.IsEmpty)
+            {
+                ClientCatalogCache.Clear();
+                if (packet.CatalogItemIds != null)
+                {
+                    for (int i = 0; i < packet.CatalogItemIds.Length; i++)
+                    {
+                        if (!packet.CatalogItemIds[i].IsEmpty)
+                        {
+                            ClientCatalogCache.Add(packet.CatalogItemIds[i]);
+                        }
+                    }
+                }
+                if (lastMiniMapRef != null && lastMiniMapRef.TryGetTarget(out var map) && map.Item != null && !map.Item.Removed)
+                {
+                    AppendVirtualCellItemsToFoundSet(map);
+                }
+                return;
+            }
+
+            ushort[] ids = packet.DriveEntityIds ?? Array.Empty<ushort>();
+            ClientDriveCache[packet.ItemIdentifier] = ids;
+            if (ids.Length > 0 &&
+                lastMiniMapRef != null &&
+                lastMiniMapRef.TryGetTarget(out var targetMap) &&
+                targetMap.Item != null &&
+                !targetMap.Item.Removed &&
+                targetMap.Item.Submarine != null &&
+                SearchedPrefabField?.GetValue(targetMap) is ItemPrefab searchedPrefab &&
+                searchedPrefab.Identifier == packet.ItemIdentifier &&
+                MiniMapFrameField?.GetValue(targetMap) is GUIComponent frame)
+            {
+                PlotDriveBlips(targetMap, targetMap.Item.Submarine, frame, ids);
+            }
+        }
+
+        private static void PlotDriveBlips(MiniMap miniMap, Submarine sub, GUIComponent miniMapFrame, IReadOnlyList<ushort> drives)
+        {
+            var existingBlips = MiniMapBlipsField?.GetValue(miniMap) as ImmutableHashSet<Vector2>
                 ?? ImmutableHashSet<Vector2>.Empty;
             var builder = existingBlips.ToBuilder();
 
@@ -80,22 +167,30 @@ namespace XenoEnergistics.UI
                 }
             }
 
-            MiniMapBlipsField?.SetValue(__instance, builder.ToImmutable());
+            MiniMapBlipsField?.SetValue(miniMap, builder.ToImmutable());
         }
 
         private static void AppendVirtualCellItemsToFoundSet(MiniMap miniMap)
         {
             var sub = miniMap.Item?.Submarine;
-            if (sub == null || XeServices.Storage == null || ItemsFoundOnSubField == null)
+            if (sub == null || ItemsFoundOnSubField == null)
             {
                 return;
             }
 
-            var ids = new HashSet<Identifier>();
-            XeServices.Storage.CollectVirtualCellItemIdentifiers(sub, ids);
-            if (ids.Count == 0)
+            IEnumerable<Identifier> ids;
+            if (Authority.IsClientOnly)
             {
-                return;
+                if (ClientCatalogCache.Count == 0) { return; }
+                ids = ClientCatalogCache;
+            }
+            else
+            {
+                if (XeServices.Storage == null) { return; }
+                var localIds = new HashSet<Identifier>();
+                XeServices.Storage.CollectVirtualCellItemIdentifiers(sub, localIds);
+                if (localIds.Count == 0) { return; }
+                ids = localIds;
             }
 
             var current = ItemsFoundOnSubField.GetValue(miniMap) as ImmutableHashSet<ItemPrefab>

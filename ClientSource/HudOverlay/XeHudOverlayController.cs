@@ -67,6 +67,13 @@ namespace XenoEnergistics.HudOverlay
 
         public static string PinWidgetFromDisplay(XeDisplayWidgetConfig widget)
         {
+            if (widget.Type == XeDisplayWidgetType.MachineStatus ||
+                widget.Type == XeDisplayWidgetType.RemoteSwitch)
+            {
+                ShowToast(TextManager.Get("xe.result.invalidtarget").Fallback("Unsupported HUD card type").Value);
+                return string.Empty;
+            }
+
             var layout = EnsureLayout();
             layout.Enabled = true;
 
@@ -75,6 +82,7 @@ namespace XenoEnergistics.HudOverlay
                 XeDisplayWidgetType.EnergyPool => XeHudCardKind.EnergyPool,
                 XeDisplayWidgetType.FaultList => XeHudCardKind.FaultAlerts,
                 XeDisplayWidgetType.NetworkPerf => XeHudCardKind.NetworkSummary,
+                XeDisplayWidgetType.ProgressBar when widget.ProgressMode != XeProgressMode.ItemTarget => XeHudCardKind.NetworkSummary,
                 XeDisplayWidgetType.TextLabel => XeHudCardKind.TextNote,
                 _ => XeHudCardKind.StockList
             };
@@ -84,11 +92,12 @@ namespace XenoEnergistics.HudOverlay
 
             if (targetKind == XeHudCardKind.StockList && !string.IsNullOrWhiteSpace(widget.TargetItemId))
             {
+                int threshold = widget.Type == XeDisplayWidgetType.ProgressBar ? widget.TargetCount : widget.Threshold;
                 card.StockItems.Clear();
                 card.StockItems.Add(new XeHudStockItemRule
                 {
                     ItemId = widget.TargetItemId.Trim(),
-                    Threshold = Math.Max(0, widget.Threshold),
+                    Threshold = Math.Max(0, threshold),
                     UsableOnly = widget.OnlyCountUsable
                 });
                 card.Height = 76f;

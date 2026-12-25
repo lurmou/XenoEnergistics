@@ -156,9 +156,36 @@ namespace XenoEnergistics.Display
             return deployedCount != LastPositions.Count;
         }
 
+        private static readonly List<XeDisplayCluster> PrevClustersBuffer = new();
+        private static readonly Dictionary<ushort, ushort> PrevMasterByMember = new();
+        private static readonly Dictionary<ushort, XeDisplayConfig> PrevConfigByMaster = new();
+        private static readonly HashSet<ushort> ActiveNewMasters = new();
+
         private static void Rebuild()
         {
             _dirty = false;
+            PrevClustersBuffer.Clear();
+            PrevMasterByMember.Clear();
+            PrevConfigByMaster.Clear();
+            ActiveNewMasters.Clear();
+
+            for (int i = 0; i < Clusters.Count; i++)
+            {
+                var prev = Clusters[i];
+                PrevClustersBuffer.Add(prev);
+                if (Entity.FindEntityByID(prev.MasterEntityId) is Item prevMaster &&
+                    !prevMaster.Removed &&
+                    prevMaster.GetComponent<XeDisplayPanelComponent>() is { } prevComp &&
+                    prevComp.CachedConfig.Widgets.Count > 0)
+                {
+                    PrevConfigByMaster[prev.MasterEntityId] = prevComp.GetConfigSnapshot();
+                }
+                for (int m = 0; m < prev.MemberEntityIds.Count; m++)
+                {
+                    PrevMasterByMember[prev.MemberEntityIds[m]] = prev.MasterEntityId;
+                }
+            }
+
             Clusters.Clear();
             ClusterByPanelId.Clear();
             LastPositions.Clear();
@@ -196,13 +223,79 @@ namespace XenoEnergistics.Display
             {
                 var cluster = solved[i];
                 Clusters.Add(cluster);
+                ActiveNewMasters.Add(cluster.MasterEntityId);
                 for (int m = 0; m < cluster.MemberEntityIds.Count; m++)
                 {
                     ClusterByPanelId[cluster.MemberEntityIds[m]] = cluster;
                 }
             }
 
+            if (Authority.IsServerAuthority && PrevConfigByMaster.Count > 0)
+            {
+                MigrateClusterMasterConfigs();
+            }
+
             OnClustersRebuilt?.Invoke();
+        }
+
+        private static void MigrateClusterMasterConfigs()
+        {
+            var netSvc = XenoEnergistics.Core.XeServices.Network as XeNetworkService;
+            for (int i = 0; i < Clusters.Count; i++)
+            {
+                var cluster = Clusters[i];
+                if (Entity.FindEntityByID(cluster.MasterEntityId) is not Item masterItem ||
+                    masterItem.Removed ||
+                    masterItem.GetComponent<XeDisplayPanelComponent>() is not { } masterComp)
+                {
+                    continue;
+                }
+                if (masterComp.CachedConfig.Widgets.Count > 0) { continue; }
+
+                ushort sourceMasterId = 0;
+                for (int m = 0; m < cluster.MemberEntityIds.Count; m++)
+                {
+                    ushort memberId = cluster.MemberEntityIds[m];
+                    if (PrevMasterByMember.TryGetValue(memberId, out ushort oldMasterId) &&
+                        oldMasterId != cluster.MasterEntityId &&
+                        !ActiveNewMasters.Contains(oldMasterId) &&
+                        PrevConfigByMaster.ContainsKey(oldMasterId))
+                    {
+                        if (sourceMasterId == 0 || oldMasterId < sourceMasterId)
+                        {
+                            sourceMasterId = oldMasterId;
+                        }
+                    }
+                }
+
+                if (sourceMasterId == 0 || !PrevConfigByMaster.TryGetValue(sourceMasterId, out var migratedCfg))
+                {
+                    continue;
+                }
+
+                PrevConfigByMaster.Remove(sourceMasterId);
+                migratedCfg.Standalone = masterComp.Standalone;
+                migratedCfg.MergeGroup = Math.Clamp(masterComp.MergeGroup, 0, 3);
+                XeDisplayLayoutHelper.ClampLayoutToGrid(migratedCfg, cluster.LogicalCols, cluster.LogicalRows);
+                masterComp.ApplyConfig(migratedCfg);
+                netSvc?.NotifyDisplayConfigSynced(cluster.MasterEntityId, XeDisplayConfigCodec.Serialize(masterComp.GetConfigSnapshot()));
+
+                // Clear config on former master if it became a non-master tile inside this same cluster.
+                if (ClusterByPanelId.TryGetValue(sourceMasterId, out var sourceCluster) &&
+                    sourceCluster.MasterEntityId == cluster.MasterEntityId &&
+                    Entity.FindEntityByID(sourceMasterId) is Item oldItem &&
+                    !oldItem.Removed &&
+                    oldItem.GetComponent<XeDisplayPanelComponent>() is { } oldComp)
+                {
+                    var blank = new XeDisplayConfig
+                    {
+                        Standalone = oldComp.Standalone,
+                        MergeGroup = Math.Clamp(oldComp.MergeGroup, 0, 3)
+                    };
+                    oldComp.ApplyConfig(blank);
+                    netSvc?.NotifyDisplayConfigSynced(sourceMasterId, XeDisplayConfigCodec.Serialize(blank));
+                }
+            }
         }
 
         public static void Reset()
@@ -210,6 +303,10 @@ namespace XenoEnergistics.Display
             Clusters.Clear();
             ClusterByPanelId.Clear();
             LastPositions.Clear();
+            PrevClustersBuffer.Clear();
+            PrevMasterByMember.Clear();
+            PrevConfigByMaster.Clear();
+            ActiveNewMasters.Clear();
             _dirty = true;
             _pollAccum = 0f;
             OnClustersRebuilt = null;

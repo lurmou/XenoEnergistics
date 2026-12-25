@@ -61,7 +61,14 @@ namespace XenoEnergistics.Protocol
         FloorCollectorCollectRequest = 54,
         DockTransferStatusRequest = 55,
         DockTransferStatusResult = 56,
-        DockTransferExecuteRequest = 57
+        DockTransferExecuteRequest = 57,
+        ControllerConfigSync = 58,
+        CellSellProtectSync = 59,
+        StoreVirtualStockRequest = 60,
+        StoreVirtualStockSync = 61,
+        VanillaDisplayVisualSync = 62,
+        StatusMonitorSearchRequest = 63,
+        StatusMonitorSearchResult = 64
     }
 
     public enum XeTerminalActionType
@@ -257,6 +264,9 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public bool IsLink;
+
+        [NetworkSerialize]
+        public ushort SourceTerminalId;
     }
 
     [NetworkSerialize]
@@ -1147,6 +1157,9 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public byte ExplicitTier;
+
+        [NetworkSerialize]
+        public ushort SourceTerminalId;
     }
 
     [NetworkSerialize]
@@ -1416,5 +1429,137 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public byte Mode;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetControllerConfigSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort ControllerId;
+
+        [NetworkSerialize]
+        public string StorageIdTags;
+
+        [NetworkSerialize]
+        public string AdminIdTags;
+
+        [NetworkSerialize]
+        public string CraftIdTags;
+
+        [NetworkSerialize]
+        public float RestartDelaySeconds;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetCellSellProtectSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort CellItemId;
+
+        [NetworkSerialize]
+        public bool DisallowSelling;
+
+        [NetworkSerialize]
+        public int UsedTypes;
+
+        [NetworkSerialize]
+        public int UsedBytes;
+
+        [NetworkSerialize]
+        public int MaxTypes;
+
+        [NetworkSerialize]
+        public int MaxBytes;
+
+        [NetworkSerialize]
+        public int StoredItemCount;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetStoreVirtualStockRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public bool IncludeSellable;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetStoreOwnedEntry : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public Identifier ItemIdentifier;
+
+        [NetworkSerialize]
+        public int NonEmpty;
+
+        [NetworkSerialize]
+        public int Total;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetItemCountEntry : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public Identifier ItemIdentifier;
+
+        [NetworkSerialize]
+        public int Count;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetStoreVirtualStockSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public XeNetStoreOwnedEntry[] OwnedEntries;
+
+        [NetworkSerialize]
+        public XeNetItemCountEntry[] SellableEntries;
+
+        [NetworkSerialize]
+        public XeNetItemCountEntry[] UpgradeL1Entries;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetVanillaDisplayVisualSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort DisplayItemId;
+
+        [NetworkSerialize]
+        public byte ColorR;
+
+        [NetworkSerialize]
+        public byte ColorG;
+
+        [NetworkSerialize]
+        public byte ColorB;
+
+        [NetworkSerialize]
+        public byte ColorA;
+
+        [NetworkSerialize]
+        public bool IgnoreLocalization;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetStatusMonitorSearchRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public Identifier ItemIdentifier;
+
+        [NetworkSerialize]
+        public bool CatalogOnly;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetStatusMonitorSearchResult : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public Identifier ItemIdentifier;
+
+        [NetworkSerialize]
+        public ushort[] DriveEntityIds;
+
+        [NetworkSerialize]
+        public Identifier[] CatalogItemIds;
     }
 }

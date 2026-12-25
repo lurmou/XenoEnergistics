@@ -74,9 +74,9 @@ namespace Barotrauma.Items.Components
 
             if (Authority.IsServerAuthority && !item.Removed)
             {
-                DriveBay?.OnContainedItemsChanged.RegisterOverwriteExisting(DriveBayChangedListenerId, OnDriveBayChanged);
                 XeServices.Network?.MarkTopologyDirty(item.ID);
             }
+            DriveBay?.OnContainedItemsChanged.RegisterOverwriteExisting(DriveBayChangedListenerId, OnDriveBayChanged);
         }
 
         public override void OnMapLoaded()

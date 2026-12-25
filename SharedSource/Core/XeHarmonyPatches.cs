@@ -349,9 +349,8 @@ namespace XenoEnergistics.Core
             }
 
 #if CLIENT
-            // In singleplayer allow holding Shift to bypass automatic magnetic alignment when deliberately placing a gap
-            if (!Authority.IsClientOnly &&
-                user == Character.Controlled &&
+            // Allow holding Shift to bypass automatic magnetic alignment when deliberately placing a gap
+            if (user == Character.Controlled &&
                 (PlayerInput.KeyDown(Keys.LeftShift) || PlayerInput.KeyDown(Keys.RightShift)))
             {
                 return;

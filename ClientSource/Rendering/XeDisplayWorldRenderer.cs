@@ -112,6 +112,8 @@ namespace XenoEnergistics.Rendering
                         -(hit.WorldMin.Y + hit.WorldSize.Y * 0.5f));
                     if (Entity.FindEntityByID(hit.MasterPanelId) is Item masterItem &&
                         !masterItem.Removed &&
+                        masterItem.GetComponent<XeDisplayPanelComponent>() is { IsMountedFast: true } &&
+                        XeDisplayClusterManager.IsMasterPanel(hit.MasterPanelId) &&
                         Vector2.Distance(character.WorldPosition, hitCenterWorld) <= 320f)
                     {
                         _hoveredSwitchMasterId = hit.MasterPanelId;
@@ -1027,7 +1029,7 @@ namespace XenoEnergistics.Rendering
             {
                 if (snap.Machines[i].EntityId == machineId) { return snap.Machines[i]; }
             }
-            return snap.Machines[0];
+            return null;
         }
 
         private static string ResolveItemDisplayName(string itemId)

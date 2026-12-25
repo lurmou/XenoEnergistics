@@ -492,7 +492,14 @@ namespace XenoEnergistics.Storage
             return result;
         }
 
-        public bool TryExtractVault(XeItemKey key, out XeVaultRecord record, bool skipIgnoredByAi = false)
+        public bool TryExtractVault(XeItemKey key, out XeVaultRecord record, bool skipIgnoredByAi = false) =>
+            TryExtractVaultMatching(key, predicate: null, out record, skipIgnoredByAi);
+
+        public bool TryExtractVaultMatching(
+            XeItemKey key,
+            Func<XeVaultRecord, bool>? predicate,
+            out XeVaultRecord record,
+            bool skipIgnoredByAi = false)
         {
             record = default;
             if (!_vaultEntries.TryGetValue(key, out var group) || group.TotalCount == 0)
@@ -501,20 +508,13 @@ namespace XenoEnergistics.Storage
             }
 
             int bestIdx = -1;
-            if (!skipIgnoredByAi)
+            for (int i = 0; i < group.Buckets.Count; i++)
             {
-                bestIdx = 0;
-            }
-            else
-            {
-                for (int i = 0; i < group.Buckets.Count; i++)
-                {
-                    if (!group.Buckets[i].Template.IsIgnoredByAi)
-                    {
-                        bestIdx = i;
-                        break;
-                    }
-                }
+                var template = group.Buckets[i].Template;
+                if (skipIgnoredByAi && template.IsIgnoredByAi) { continue; }
+                if (predicate != null && !predicate(template)) { continue; }
+                bestIdx = i;
+                break;
             }
             if (bestIdx < 0)
             {
@@ -711,7 +711,7 @@ namespace XenoEnergistics.Storage
             return totalExtracted;
         }
 
-        public int CountTotalItemsForIdentifier(Identifier itemIdentifier)
+        public int CountTotalItemsForIdentifier(Identifier itemIdentifier, bool includeNestedVault = true)
         {
             if (itemIdentifier.IsEmpty) { return 0; }
 
@@ -734,6 +734,7 @@ namespace XenoEnergistics.Storage
                     total += group.TotalCount;
                 }
 
+                if (!includeNestedVault) { continue; }
                 for (int i = 0; i < group.Buckets.Count; i++)
                 {
                     var bucket = group.Buckets[i];

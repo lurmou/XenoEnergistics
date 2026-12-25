@@ -63,7 +63,8 @@ namespace XenoEnergistics.UI
             {
                 return false;
             }
-            if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(item.Submarine))
+            CharacterTeamType team = Character.Controlled?.TeamID ?? CharacterTeamType.None;
+            if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(item.Submarine, team))
             {
                 return false;
             }
@@ -78,7 +79,7 @@ namespace XenoEnergistics.UI
                 for (int i = 0; i < controllers.Count; i++)
                 {
                     var ctrlItem = controllers[i];
-                    if (ctrlItem == null || ctrlItem.Removed || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(ctrlItem.Submarine))
+                    if (ctrlItem == null || ctrlItem.Removed || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(ctrlItem.Submarine, team))
                     {
                         continue;
                     }
@@ -255,7 +256,7 @@ namespace XenoEnergistics.UI
             {
                 if (state.LabelText != null) { state.LabelText.Text = state.FeedbackText ?? string.Empty; }
                 textClr = state.FeedbackIsError ? GUIStyle.Red : GUIStyle.Green;
-                button.Enabled = true;
+                button.Enabled = hasRecipe && !fab.IsActive;
             }
             else
             {

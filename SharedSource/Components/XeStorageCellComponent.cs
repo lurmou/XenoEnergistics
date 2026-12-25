@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Text;
 using System.Xml.Linq;
 using Barotrauma;
+using XenoEnergistics;
+using XenoEnergistics.Core;
 using XenoEnergistics.Storage;
 #if CLIENT
 using Microsoft.Xna.Framework;
@@ -61,6 +63,29 @@ namespace Barotrauma.Items.Components
             UpdateSellProtection();
         }
 
+        public static event Action<ushort, bool, int, int, int, int, int>? OnCellProtectStateChanged;
+        private bool _hasLastProtectNotify;
+        private bool _lastNotifyDisallow;
+        private int _lastNotifyCount = -1;
+        private int _clientSyncedUsedTypes = -1;
+        private int _clientSyncedUsedBytes = -1;
+        private int _clientSyncedMaxTypes = -1;
+        private int _clientSyncedMaxBytes = -1;
+        private int _clientSyncedStoredCount = -1;
+
+        public void ApplyClientCellSummary(bool disallowSelling, int usedTypes, int usedBytes, int maxTypes, int maxBytes, int storedItemCount)
+        {
+            _clientSyncedUsedTypes = usedTypes;
+            _clientSyncedUsedBytes = usedBytes;
+            _clientSyncedMaxTypes = maxTypes;
+            _clientSyncedMaxBytes = maxBytes;
+            _clientSyncedStoredCount = storedItemCount;
+            if (item != null)
+            {
+                item.DisallowSelling = disallowSelling;
+            }
+        }
+
         public static bool ShouldDisallowCellSelling(bool storeIsEmpty, bool isPayloadDirty, string? serializedPayload)
         {
             return isPayloadDirty
@@ -70,9 +95,26 @@ namespace Barotrauma.Items.Components
 
         public void UpdateSellProtection()
         {
-            if (item != null)
+            if (item == null) { return; }
+            bool disallow = Authority.IsClientOnly && _clientSyncedStoredCount >= 0
+                ? (_clientSyncedStoredCount > 0 || ShouldDisallowCellSelling(_store.IsEmpty, IsPayloadDirty, _serializedPayload))
+                : ShouldDisallowCellSelling(_store.IsEmpty, IsPayloadDirty, _serializedPayload);
+            item.DisallowSelling = disallow;
+            if (Authority.IsServerAuthority &&
+                item.ID != 0 &&
+                (!_hasLastProtectNotify || _lastNotifyDisallow != disallow || _lastNotifyCount != _store.StoredItemCount))
             {
-                item.DisallowSelling = ShouldDisallowCellSelling(_store.IsEmpty, IsPayloadDirty, _serializedPayload);
+                _hasLastProtectNotify = true;
+                _lastNotifyDisallow = disallow;
+                _lastNotifyCount = _store.StoredItemCount;
+                OnCellProtectStateChanged?.Invoke(
+                    item.ID,
+                    disallow,
+                    _store.UsedTypes,
+                    _store.UsedBytes,
+                    _store.MaxTypes,
+                    _store.MaxBytes,
+                    _store.StoredItemCount);
             }
         }
 
@@ -129,6 +171,34 @@ namespace Barotrauma.Items.Components
             }
 
             string dimHex = XMLExtensions.ToStringHex(GUIStyle.TextColorDim);
+            if (_store.IsEmpty && _clientSyncedStoredCount > 0)
+            {
+                int cMaxB = _clientSyncedMaxBytes > 0 ? _clientSyncedMaxBytes : _store.MaxBytes;
+                int cMaxT = _clientSyncedMaxTypes > 0 ? _clientSyncedMaxTypes : _store.MaxTypes;
+                int cPct = cMaxB > 0 ? Math.Clamp((int)MathF.Round(_clientSyncedUsedBytes * 100f / cMaxB), 0, 100) : 0;
+                Color cClr = cPct >= 95 ? GUIStyle.Red : (cPct >= 75 ? GUIStyle.Orange : GUIStyle.Green);
+                string cHex = XMLExtensions.ToStringHex(cClr);
+                string cBadge = TextManager.GetWithVariables(
+                    "xe.cell.tooltip.badge",
+                    ("%1", _clientSyncedUsedTypes.ToString()),
+                    ("%2", _clientSyncedUsedBytes.ToString()),
+                    ("%3", cMaxB.ToString()))
+                    .Fallback($"{_clientSyncedUsedTypes} types · {_clientSyncedUsedBytes}/{cMaxB}B").Value;
+                name = $"{name} ‖color:{cHex}‖[{cBadge}]‖color:end‖";
+                string cSummary = TextManager.GetWithVariables(
+                    "xe.cell.tooltip.summary",
+                    ("%1", _clientSyncedUsedTypes.ToString()),
+                    ("%2", cMaxT.ToString()),
+                    ("%3", _clientSyncedUsedBytes.ToString()),
+                    ("%4", cMaxB.ToString()),
+                    ("%5", cPct.ToString()),
+                    ("%6", _clientSyncedStoredCount.ToString()))
+                    .Fallback($"Stored: {_clientSyncedUsedTypes}/{cMaxT} types · {_clientSyncedUsedBytes}/{cMaxB} B ({cPct}%) · {_clientSyncedStoredCount} items").Value;
+                description = string.IsNullOrEmpty(description?.Value)
+                    ? $"‖color:{cHex}‖{cSummary}‖color:end‖"
+                    : $"‖color:{cHex}‖{cSummary}‖color:end‖\n{description}";
+                return;
+            }
             if (_store.IsEmpty)
             {
                 string emptyBadge = TextManager.Get("xe.cell.tooltip.empty").Fallback("Empty").Value;
