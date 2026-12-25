@@ -160,7 +160,8 @@ namespace XenoEnergistics.Automation
                         recipe.RequiresRecipe,
                         recipe.HideForNonTraitors,
                         recipe.RequiredMoney,
-                        recipe.DisplayName?.Value);
+                        recipe.DisplayName?.Value,
+                        recipe.OutCondition);
 
                     _allSpecs.Add(spec);
                     _specsByHash[spec.RecipeHash] = spec;

@@ -1256,24 +1256,17 @@ namespace XenoEnergistics.Power
             XeWirelessPowerAction action,
             XePowerPriorityTier explicitTier = XePowerPriorityTier.Standard)
         {
-            if (actor != null && (actor.Removed || actor.IsDead || actor.IsIncapacitated))
+            if (actor != null && !XePermissionGuard.IsCharacterInteractionEligible(actor))
             {
                 return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
             }
+            if (!Enum.IsDefined(typeof(XeWirelessPowerAction), action) ||
+                !Enum.IsDefined(typeof(XePowerPriorityTier), explicitTier))
+            {
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+            }
 
-            Submarine? sub = null;
-            if (sourceEntityId != 0 && Entity.FindEntityByID(sourceEntityId) is Item src && !src.Removed)
-            {
-                sub = src.Submarine;
-            }
-            if (sub == null && targetEntityId != 0 && Entity.FindEntityByID(targetEntityId) is Item tgt && !tgt.Removed)
-            {
-                sub = tgt.Submarine;
-            }
-            if (sub == null)
-            {
-                sub = actor?.Submarine;
-            }
+            Submarine? sub = ResolveActionSubmarine(sourceEntityId, targetEntityId, actor);
             if (sub == null)
             {
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
@@ -1289,6 +1282,17 @@ namespace XenoEnergistics.Power
 
                 if (XeServices.Network != null)
                 {
+                    bool viaTerminal = XeServices.Storage != null &&
+                                       ((sourceEntityId != 0 && XeServices.Storage.CanActorAccessEntityViaTerminal(actor, sourceEntityId)) ||
+                                        (targetEntityId != 0 && XeServices.Storage.CanActorAccessEntityViaTerminal(actor, targetEntityId)));
+                    bool canReach = viaTerminal ||
+                                    (sourceEntityId != 0 && XeServices.Network.CanInteractWithEntity(actor, sourceEntityId)) ||
+                                    (targetEntityId != 0 && XeServices.Network.CanInteractWithEntity(actor, targetEntityId));
+                    if (!canReach)
+                    {
+                        return XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized");
+                    }
+
                     var grid = ResolveAdminCheckGrid(sourceEntityId, sub, actor);
                     if (grid != null && !XeServices.Network.HasAdminPermission(actor, grid.GridId))
                     {
@@ -1380,7 +1384,7 @@ namespace XenoEnergistics.Power
                         return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
                     }
                     int skippedForeignGrid = 0;
-                    int enrolledLiveCount = 0;
+                    int matchingLiveCount = 0;
                     var newlyEnrolled = new List<ushort>();
                     for (int i = 0; i < Item.ItemList.Count; i++)
                     {
@@ -1393,15 +1397,15 @@ namespace XenoEnergistics.Power
                                 skippedForeignGrid++;
                                 continue;
                             }
+                            if (live) { matchingLiveCount++; }
                             if (EnrolledDevices.TryAdd(it.ID, ClassifyDefaultTier(it)))
                             {
                                 newlyEnrolled.Add(it.ID);
-                                if (live) { enrolledLiveCount++; }
                                 changedCount++;
                             }
                         }
                     }
-                    if (skippedForeignGrid > 0 && enrolledLiveCount == 0)
+                    if (skippedForeignGrid > 0 && matchingLiveCount == 0)
                     {
                         for (int i = 0; i < newlyEnrolled.Count; i++)
                         {
@@ -1430,7 +1434,7 @@ namespace XenoEnergistics.Power
                         return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.msg.needpowerinwire");
                     }
                     int skippedForeignGrid = 0;
-                    int enrolledLiveCount = 0;
+                    int matchingLiveCount = 0;
                     var newlyEnrolled = new List<ushort>();
                     if (Item.ItemList != null)
                     {
@@ -1445,16 +1449,16 @@ namespace XenoEnergistics.Power
                                     skippedForeignGrid++;
                                     continue;
                                 }
+                                if (live) { matchingLiveCount++; }
                                 if (EnrolledDevices.TryAdd(it.ID, ClassifyDefaultTier(it)))
                                 {
                                     newlyEnrolled.Add(it.ID);
-                                    if (live) { enrolledLiveCount++; }
                                     changedCount++;
                                 }
                             }
                         }
                     }
-                    if (skippedForeignGrid > 0 && enrolledLiveCount == 0)
+                    if (skippedForeignGrid > 0 && matchingLiveCount == 0)
                     {
                         for (int i = 0; i < newlyEnrolled.Count; i++)
                         {
@@ -1514,9 +1518,33 @@ namespace XenoEnergistics.Power
             return XeCommandResult.Ok(changedCount, msgKey);
         }
 
+        private static Submarine? ResolveActionSubmarine(ushort sourceEntityId, ushort targetEntityId, Character? actor)
+        {
+            if (sourceEntityId != 0 && Entity.FindEntityByID(sourceEntityId) is Item src && !src.Removed)
+            {
+                if (src.GetComponent<XeTerminalComponent>() != null &&
+                    XeServices.Network?.ResolveGridForTerminal(sourceEntityId, actor) is { ControllerId: > 0 } termGrid &&
+                    Entity.FindEntityByID(termGrid.ControllerId) is Item ctrlItem &&
+                    !ctrlItem.Removed &&
+                    ctrlItem.Submarine != null)
+                {
+                    return ctrlItem.Submarine;
+                }
+                if (src.Submarine != null)
+                {
+                    return src.Submarine;
+                }
+            }
+            if (targetEntityId != 0 && Entity.FindEntityByID(targetEntityId) is Item tgt && !tgt.Removed && tgt.Submarine != null)
+            {
+                return tgt.Submarine;
+            }
+            return actor?.Submarine;
+        }
+
         public static XeCommandResult ExecuteSetProfile(Character? actor, ushort sourceEntityId, XePowerGridProfile profile)
         {
-            if (actor != null && (actor.Removed || actor.IsDead || actor.IsIncapacitated))
+            if (actor != null && !XePermissionGuard.IsCharacterInteractionEligible(actor))
             {
                 return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
             }
@@ -1525,12 +1553,7 @@ namespace XenoEnergistics.Power
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
             }
 
-            Submarine? sub = null;
-            if (sourceEntityId != 0 && Entity.FindEntityByID(sourceEntityId) is Item src && !src.Removed)
-            {
-                sub = src.Submarine;
-            }
-            if (sub == null) { sub = actor?.Submarine; }
+            Submarine? sub = ResolveActionSubmarine(sourceEntityId, 0, actor);
             if (sub == null)
             {
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
@@ -1545,6 +1568,14 @@ namespace XenoEnergistics.Power
                 }
                 if (XeServices.Network != null)
                 {
+                    bool viaTerminal = sourceEntityId != 0 &&
+                                       XeServices.Storage != null &&
+                                       XeServices.Storage.CanActorAccessEntityViaTerminal(actor, sourceEntityId);
+                    bool viaPanel = XeServices.Network is XeNetworkService ns && ns.CanActorAccessSubmarineViaDisplayPanel(actor, sub);
+                    if (!viaTerminal && !viaPanel && (sourceEntityId == 0 || !XeServices.Network.CanInteractWithEntity(actor, sourceEntityId)))
+                    {
+                        return XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized");
+                    }
                     var grid = ResolveAdminCheckGrid(sourceEntityId, sub, actor);
                     if (grid != null && !XeServices.Network.HasAdminPermission(actor, grid.GridId))
                     {
@@ -1728,7 +1759,7 @@ namespace XenoEnergistics.Power
             StripIsolatedOrphanGrids();
         }
 
-        private static void PersistSubmarineEnrollments(Submarine? sub)
+        public static void PersistSubmarineEnrollments(Submarine? sub)
         {
             if (sub == null) { return; }
             XeControllerComponent? primaryCtrl = null;
@@ -1759,13 +1790,20 @@ namespace XenoEnergistics.Power
                 _cacheDirty = true;
                 if (item.Submarine != null)
                 {
+                    int subId = item.Submarine.ID;
+                    if (GetEnrolledForSubmarine(subId).Count == 0)
+                    {
+                        SnapshotsBySub.Remove(subId);
+                        EmaBySub.Remove(subId);
+                        LastSyncedBySub.Remove(subId);
+                    }
                     _topologySyncPending = true;
-                    _pendingSyncSubIds.Add(item.Submarine.ID);
+                    _pendingSyncSubIds.Add(subId);
                     if (Authority.IsServerAuthority)
                     {
-                        SyncSubmarineWirelessLoadImmediate(item.Submarine.ID);
+                        SyncSubmarineWirelessLoadImmediate(subId);
                         PersistSubmarineEnrollments(item.Submarine);
-                        OnPowerGridStateSynced?.Invoke(item.Submarine.ID, true);
+                        OnPowerGridStateSynced?.Invoke(subId, true);
                     }
                 }
             }

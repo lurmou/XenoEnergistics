@@ -32,8 +32,10 @@ namespace XenoEnergistics.Storage
         private static readonly Identifier OxygenTankRefillerTag = new("oxygentankrefiller");
         private static readonly Identifier BatteryRechargerTag = new("batterycellrecharger");
         private static readonly Identifier ChargingDockTag = new("chargingdock");
+        private static readonly Identifier GloopRechargerTag = new("gloopcontainerrecharger");
         private static readonly Identifier RefillableOxygenTag = new("refillableoxygensource");
         private static readonly Identifier MobileBatteryTag = new("mobilebattery");
+        private static readonly Identifier RechargeableGloopTag = new("rechargeablegloop");
         private static readonly Identifier ReactorFuelTag = new("reactorfuel");
         private static readonly Identifier OxygenSourceTag = new("oxygensource");
         private static readonly Identifier WeldingFuelTag = new("weldingfuel");
@@ -200,6 +202,7 @@ namespace XenoEnergistics.Storage
             public ushort SourceContainerId { get; }
             public XeItemKey VirtualKey { get; }
             public float ConditionPercentage { get; }
+            public bool IsVault { get; }
 
             public RestockSource(Item physicalItem)
             {
@@ -210,9 +213,10 @@ namespace XenoEnergistics.Storage
                 SourceContainerId = 0;
                 VirtualKey = default;
                 ConditionPercentage = 100f;
+                IsVault = false;
             }
 
-            public RestockSource(MountedCell virtualCell, XeItemKey virtualKey, float conditionPercentage)
+            public RestockSource(MountedCell virtualCell, XeItemKey virtualKey, float conditionPercentage, bool isVault = false)
             {
                 PhysicalItem = null;
                 VirtualCell = virtualCell;
@@ -221,6 +225,7 @@ namespace XenoEnergistics.Storage
                 SourceContainerId = 0;
                 VirtualKey = virtualKey;
                 ConditionPercentage = conditionPercentage;
+                IsVault = isVault;
             }
 
             public RestockSource(in XeExternalStorageSlot externalSlot, ushort sourceContainerId)
@@ -232,6 +237,7 @@ namespace XenoEnergistics.Storage
                 SourceContainerId = sourceContainerId;
                 VirtualKey = externalSlot.Key;
                 ConditionPercentage = externalSlot.ConditionPercentage;
+                IsVault = false;
             }
         }
 
@@ -622,14 +628,16 @@ namespace XenoEnergistics.Storage
             return XeCommandResult.Ok(purged, "xe.msg.purgedmissing");
         }
 
-        public int PurgeAllMissingPrefabsOnPlayerSub()
+        public int PurgeAllMissingPrefabsOnPlayerSub(Submarine? anchorSub = null)
         {
             EnsureNetworkBound();
             int purged = 0;
             var dirtyCells = new HashSet<MountedCell>();
             var touchedGrids = new HashSet<ushort>();
             var seenCellIds = new HashSet<ushort>();
-            var allowedSubs = Submarine.MainSub != null ? new HashSet<Submarine>(Submarine.MainSub.GetConnectedSubs()) : null;
+            Submarine? rootSub = anchorSub ?? Submarine.MainSub;
+            CharacterTeamType team = rootSub?.TeamID ?? CharacterTeamType.None;
+            var allowedSubs = rootSub != null ? new HashSet<Submarine>(rootSub.GetConnectedSubs()) : null;
 
             EnterMountsScope();
             try
@@ -637,7 +645,7 @@ namespace XenoEnergistics.Storage
                 foreach (var mc in _mountedCells.Values)
                 {
                     if (mc.Item == null || mc.Item.Removed) { continue; }
-                    if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(mc.Item.Submarine)) { continue; }
+                    if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(mc.Item.Submarine, team)) { continue; }
                     if (allowedSubs != null && !allowedSubs.Contains(mc.Item.Submarine)) { continue; }
                     seenCellIds.Add(mc.CellId);
 
@@ -1026,7 +1034,7 @@ namespace XenoEnergistics.Storage
                             bool spawnedToBackpack = false;
                             if (allowsAny)
                             {
-                                if (!ResolveExtractTargetInventory(actor, virtualPrefab, checkCond, nowTime, out var resolvedInv, out pendingOwnerId, out spawnedToBackpack) || resolvedInv == null)
+                                if (!ResolveExtractTargetInventory(actor, virtualPrefab, checkCond, nowTime, out var resolvedInv, out pendingOwnerId, out spawnedToBackpack, key.Quality) || resolvedInv == null)
                                 {
                                     sawFullActorInventory = true;
                                     stopActorFull = true;
@@ -1055,9 +1063,10 @@ namespace XenoEnergistics.Storage
                             if (isDivingSuit)
                             {
                                 droppedAnyToFloor = true;
+                                Vector2 spawnPos = actor.Submarine != null ? actor.Position : actor.WorldPosition;
                                 Entity.Spawner.AddItemToSpawnQueue(
                                     virtualPrefab,
-                                    actor.WorldPosition,
+                                    spawnPos,
                                     actor.Submarine,
                                     condition: spawnCond,
                                     quality: key.Quality,
@@ -1072,7 +1081,7 @@ namespace XenoEnergistics.Storage
                                 break;
                             }
 
-                            if (!allowsAny && !actor.Inventory.CanProbablyBePut(virtualPrefab, spawnCond, key.Quality))
+                            if (!allowsAny && CountCharacterInventoryPrefabCapacity(actor.Inventory, virtualPrefab, spawnCond, key.Quality) <= 0)
                             {
                                 droppedAnyToFloor = true;
                             }
@@ -1151,7 +1160,9 @@ namespace XenoEnergistics.Storage
                                     float? checkCond = virtualPrefab.Health > 0f
                                         ? virtualPrefab.Health * (src.ConditionPercentage / 100f)
                                         : null;
-                                    if (!CanActorHoldAnyMore(actor, virtualPrefab, checkCond, queuedVirtualSpawns, _pendingActorSpawns, Timing.TotalTime))
+                                    double nowVault = Timing.TotalTime;
+                                    int pendingVaultMain = _pendingActorSpawns.GetReserved(actor.ID, virtualPrefab.Identifier, nowVault);
+                                    if (!CanActorHoldAnyMore(actor, virtualPrefab, checkCond, pendingVaultMain, _pendingActorSpawns, nowVault))
                                     {
                                         sawFullActorInventory = true;
                                         stopActorFull = true;
@@ -1164,7 +1175,16 @@ namespace XenoEnergistics.Storage
                                     continue;
                                 }
 
-                                var restored = XeVaultSerializer.Restore(vaultRecord, actor.Submarine, actor.WorldPosition);
+                                Item? restored = null;
+                                try
+                                {
+                                    restored = XeVaultSerializer.Restore(vaultRecord, actor.Submarine, actor.WorldPosition);
+                                }
+                                catch (System.IO.InvalidDataException ex)
+                                {
+                                    try { Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError($"[XenoEnergistics] Vault extract restore rejected: {ex.Message}", ex); } catch { }
+                                    restored = null;
+                                }
                                 if (restored == null || restored.Removed)
                                 {
                                     cellMc.Cell.Store.TryInsertVault(vaultRecord);
@@ -1226,7 +1246,7 @@ namespace XenoEnergistics.Storage
                                 bool spawnedToBackpack = false;
                                 if (allowsAny)
                                 {
-                                    if (!ResolveExtractTargetInventory(actor, virtualPrefab, checkCond, nowTime, out var resolvedInv, out pendingOwnerId, out spawnedToBackpack) || resolvedInv == null)
+                                    if (!ResolveExtractTargetInventory(actor, virtualPrefab, checkCond, nowTime, out var resolvedInv, out pendingOwnerId, out spawnedToBackpack, key.Quality) || resolvedInv == null)
                                     {
                                         sawFullActorInventory = true;
                                         stopActorFull = true;
@@ -1252,9 +1272,10 @@ namespace XenoEnergistics.Storage
                                 if (isDivingSuit)
                                 {
                                     droppedAnyToFloor = true;
+                                    Vector2 spawnPos = actor.Submarine != null ? actor.Position : actor.WorldPosition;
                                     Entity.Spawner.AddItemToSpawnQueue(
                                         virtualPrefab,
-                                        actor.WorldPosition,
+                                        spawnPos,
                                         actor.Submarine,
                                         condition: spawnCond,
                                         quality: key.Quality,
@@ -1274,7 +1295,7 @@ namespace XenoEnergistics.Storage
                                     break;
                                 }
 
-                                if (!allowsAny && !actor.Inventory.CanProbablyBePut(virtualPrefab, spawnCond, key.Quality))
+                                if (!allowsAny && CountCharacterInventoryPrefabCapacity(actor.Inventory, virtualPrefab, spawnCond, key.Quality) <= 0)
                                 {
                                     droppedAnyToFloor = true;
                                 }
@@ -1664,7 +1685,7 @@ namespace XenoEnergistics.Storage
 
                 var term = it.GetComponent<XeTerminalComponent>();
                 if (term == null || term.IsWireless) { continue; }
-                if (!submarine.IsEntityFoundOnThisSub(it, includingConnectedSubs: true)) { continue; }
+                if (!submarine.IsEntityFoundOnThisSub(it, includingConnectedSubs: true, allowDifferentType: true)) { continue; }
                 if (!XePermissionGuard.IsSameTeamForSubmarineAccess(actor, it.Submarine)) { continue; }
                 if (!it.HasAccess(actor)) { continue; }
 
@@ -1830,7 +1851,16 @@ namespace XenoEnergistics.Storage
                                 break;
                             }
 
-                            var restored = XeVaultSerializer.Restore(vaultRecord, actor.Submarine, actor.WorldPosition);
+                            Item? restored = null;
+                            try
+                            {
+                                restored = XeVaultSerializer.Restore(vaultRecord, actor.Submarine, actor.WorldPosition);
+                            }
+                            catch (System.IO.InvalidDataException ex)
+                            {
+                                try { Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError($"[XenoEnergistics] Vault AI extract restore rejected: {ex.Message}", ex); } catch { }
+                                restored = null;
+                            }
                             if (restored == null || restored.Removed)
                             {
                                 mc.Cell.Store.TryInsertVault(vaultRecord);
@@ -1937,9 +1967,21 @@ namespace XenoEnergistics.Storage
                     return true;
                 }
 
-                if (allowVariants && !prefab.VariantOf.IsEmpty && target == prefab.VariantOf)
+                if (allowVariants)
                 {
-                    return true;
+                    var cur = prefab;
+                    for (int depth = 0; depth < 8 && !cur.VariantOf.IsEmpty; depth++)
+                    {
+                        if (target == cur.VariantOf)
+                        {
+                            return true;
+                        }
+                        if (!ItemPrefab.Prefabs.TryGet(cur.VariantOf, out var parent) || parent == null || ReferenceEquals(parent, cur))
+                        {
+                            break;
+                        }
+                        cur = parent;
+                    }
                 }
             }
 

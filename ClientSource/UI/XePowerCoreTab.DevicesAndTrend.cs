@@ -1086,6 +1086,15 @@ namespace XenoEnergistics.UI
 
         private XeControllerComponent? FindPrimaryController()
         {
+            if (terminalId != 0 &&
+                XeServices.Network?.ResolveGridForTerminal(terminalId, Character.Controlled) is { ControllerId: > 0 } termGrid &&
+                Entity.FindEntityByID(termGrid.ControllerId) is Item gridCtrlItem &&
+                !gridCtrlItem.Removed &&
+                gridCtrlItem.GetComponent<XeControllerComponent>() is { } gridCtrl)
+            {
+                return gridCtrl;
+            }
+
             int subId = GetTerminalSubmarineId();
             if (subId == 0) { return null; }
             var nodes = XenoEnergistics.Network.XeNodeRegistry.GetNodes();

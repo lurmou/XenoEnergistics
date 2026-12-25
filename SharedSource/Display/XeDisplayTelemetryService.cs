@@ -642,7 +642,7 @@ namespace XenoEnergistics.Display
                     Name = name,
                     StatusKey = statusKey,
                     Progress = MathF.Round(outRatio, 2),
-                    Detail = $"{reactor.Temperature:0}°C | {reactor.Load:0}/{reactor.MaxPowerOutput:0}kW",
+                    Detail = $"{reactor.Temperature * 100f:0}°C | {reactor.Load:0}/{reactor.MaxPowerOutput:0}kW",
                     IsHealthy = reactor.PowerOn && !reactor.TemperatureCritical && cond >= 50f
                 };
             }

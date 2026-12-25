@@ -80,7 +80,8 @@ namespace XenoEnergistics.AI
 
             Character? actor = instance.character;
             Item? targetItem = instance.item;
-            if (actor == null || actor.Removed || actor.Inventory == null || !actor.IsOnPlayerTeam)
+            if (actor == null || actor.Removed || actor.Inventory == null || !actor.IsOnPlayerTeam ||
+                !XenoEnergistics.Core.XePermissionGuard.IsCharacterInteractionEligible(actor))
             {
                 return true;
             }
@@ -212,7 +213,7 @@ namespace XenoEnergistics.AI
             {
                 if (!XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(containerItem) || containerItem!.Condition <= 0f) { continue; }
                 if (ignoredContainers != null && ignoredContainers.Contains(containerItem)) { continue; }
-                if (containerItem.Submarine == null || !itemSub.IsEntityFoundOnThisSub(containerItem, includingConnectedSubs: true)) { continue; }
+                if (containerItem.Submarine == null || !itemSub.IsEntityFoundOnThisSub(containerItem, includingConnectedSubs: true, allowDifferentType: true)) { continue; }
                 if (!containerItem.HasAccess(actor)) { continue; }
 
                 var ic = containerItem.GetComponent<ItemContainer>();
@@ -239,12 +240,13 @@ namespace XenoEnergistics.AI
             out bool cabinetNeedsItem)
         {
             cabinetNeedsItem = false;
-            if (Item.ItemList == null || XeServices.Network == null || Submarine.MainSub == null)
+            Submarine? anchorSub = actor.Submarine ?? Submarine.MainSub;
+            if (Item.ItemList == null || XeServices.Network == null || anchorSub == null)
             {
                 return null;
             }
 
-            var allowedSubs = Submarine.MainSub.GetConnectedSubs();
+            var allowedSubs = anchorSub.GetConnectedSubs();
             var checkedGrids = new HashSet<ushort>();
             Item? bestTerminal = null;
             float bestDistSq = float.MaxValue;
@@ -253,13 +255,21 @@ namespace XenoEnergistics.AI
             {
                 var item = Item.ItemList[i];
                 if (!XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(item)) { continue; }
-                if (item.Submarine == null || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(item.Submarine) || !allowedSubs.Contains(item.Submarine)) { continue; }
+                if (item.Submarine == null ||
+                    !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(item.Submarine, actor.TeamID) ||
+                    !XenoEnergistics.Core.XePermissionGuard.IsSameTeamForSubmarineAccess(actor, item.Submarine) ||
+                    !allowedSubs.Contains(item.Submarine))
+                {
+                    continue;
+                }
 
                 var term = item.GetComponent<XeTerminalComponent>();
                 if (term == null || term.IsWireless) { continue; }
+                if (!item.HasAccess(actor)) { continue; }
 
                 var grid = XeServices.Network.ResolveGridForTerminal(item.ID);
                 if (grid is not { IsOnline: true }) { continue; }
+                if (!XeServices.Network.HasStoragePermission(actor, grid.GridId)) { continue; }
 
                 if (checkedGrids.Add(grid.GridId))
                 {

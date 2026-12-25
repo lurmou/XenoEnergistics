@@ -650,5 +650,105 @@ namespace XenoEnergistics.Tests.Automation
             var medSupported = new HashSet<Identifier> { new Identifier("medicalfabricator") };
             Assert.Equal(0, XeCraftingPlanner.ComputeMaxCraftableOutput(rMed, catalog, emptyStock, medSupported));
         }
+
+        [Fact]
+        public void PlanCraft_SubRecipeOutConditionSurplus_CreditsConditionStockNotUsableWhenEmpty()
+        {
+            // Sub-recipe produces 2 empty oxygen tanks (outCondition = 0f); parent needs 1 empty tank and 1 tank in [0,100].
+            // Surplus of 1 empty tank MUST credit [0,100] conditionStock and NOT usableStock.
+            var rEmptyTank = new XeRecipeSpec(
+                300,
+                new Identifier("oxygentank"),
+                outputAmount: 2,
+                requiredTime: 2f,
+                fixedQuality: null,
+                suitableFabricators: new[] { Fab },
+                ingredients: new[] { new XeRecipeIngredient(new Identifier("aluminium"), new[] { new Identifier("aluminium") }, 1) },
+                outCondition: 0f);
+
+            var rParentEmpty = new XeRecipeSpec(
+                301,
+                new Identifier("customkit"),
+                outputAmount: 1,
+                requiredTime: 2f,
+                fixedQuality: null,
+                suitableFabricators: new[] { Fab },
+                ingredients: new[]
+                {
+                    new XeRecipeIngredient(new Identifier("oxygentank"), new[] { new Identifier("oxygentank") }, 1, minCondition: 0f, maxCondition: 1f, useCondition: false),
+                    new XeRecipeIngredient(new Identifier("oxygentank"), new[] { new Identifier("oxygentank") }, 1, minCondition: 0f, maxCondition: 0.1f, useCondition: false)
+                });
+
+            // Second scenario: full output (outCondition = 1f) produces 2 full tanks, surplus credits [500,1000]
+            var rFullPart = new XeRecipeSpec(
+                302,
+                new Identifier("batterycell"),
+                outputAmount: 2,
+                requiredTime: 2f,
+                fixedQuality: null,
+                suitableFabricators: new[] { Fab },
+                ingredients: new[] { new XeRecipeIngredient(new Identifier("zinc"), new[] { new Identifier("zinc") }, 1) },
+                outCondition: 1f);
+
+            var rParentFull = new XeRecipeSpec(
+                303,
+                new Identifier("batterypack"),
+                outputAmount: 1,
+                requiredTime: 2f,
+                fixedQuality: null,
+                suitableFabricators: new[] { Fab },
+                ingredients: new[]
+                {
+                    new XeRecipeIngredient(new Identifier("batterycell"), new[] { new Identifier("batterycell") }, 1, minCondition: 0.5f, maxCondition: 1f, useCondition: false),
+                    new XeRecipeIngredient(new Identifier("batterycell"), new[] { new Identifier("batterycell") }, 1, minCondition: 0.5f, maxCondition: 1f, useCondition: false)
+                });
+
+            var catalog = new Dictionary<Identifier, IReadOnlyList<XeRecipeSpec>>
+            {
+                [new Identifier("oxygentank")] = new[] { rEmptyTank },
+                [new Identifier("batterycell")] = new[] { rFullPart }
+            };
+
+            // Verify empty tank surplus satisfies [0,100] even when starting with empty conditionStock
+            var totalEmpty = new Dictionary<Identifier, int> { [new Identifier("aluminium")] = 1 };
+            var usableEmpty = new Dictionary<Identifier, int> { [new Identifier("aluminium")] = 1 };
+            var condEmpty = new Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int>();
+            var planEmpty = XeCraftingPlanner.PlanCraft(
+                rParentEmpty, 1, catalog, totalEmpty, DefaultMachines, usableOnlyStock: usableEmpty, conditionStock: condEmpty);
+            // Only 1 aluminium -> sub-craft produces 2 empty oxygentanks -> 1 used by ing[0], 1 surplus satisfies ing[1] [0,100]!
+            Assert.True(planEmpty.CanCraft);
+            Assert.Equal(2, planEmpty.Steps.Count);
+
+            // Verify that empty (outCondition=0f) surplus cannot satisfy a >=50% condition requirement
+            var rParentNeedsUsable = new XeRecipeSpec(
+                304,
+                new Identifier("divingrig"),
+                outputAmount: 1,
+                requiredTime: 2f,
+                fixedQuality: null,
+                suitableFabricators: new[] { Fab },
+                ingredients: new[]
+                {
+                    new XeRecipeIngredient(new Identifier("oxygentank"), new[] { new Identifier("oxygentank") }, 1, minCondition: 0f, maxCondition: 1f, useCondition: false),
+                    new XeRecipeIngredient(new Identifier("oxygentank"), new[] { new Identifier("oxygentank") }, 1, minCondition: 0.5f, maxCondition: 1f, useCondition: false)
+                });
+            var planEmptyUsable = XeCraftingPlanner.PlanCraft(
+                rParentNeedsUsable, 1, catalog,
+                new Dictionary<Identifier, int> { [new Identifier("aluminium")] = 1 },
+                DefaultMachines,
+                usableOnlyStock: new Dictionary<Identifier, int> { [new Identifier("aluminium")] = 1 },
+                conditionStock: new Dictionary<(Identifier, int, int), int>());
+            Assert.False(planEmptyUsable.CanCraft);
+
+            // Verify full batterycell surplus satisfies [500,1000] even when starting with empty conditionStock
+            var planFull = XeCraftingPlanner.PlanCraft(
+                rParentFull, 1, catalog,
+                new Dictionary<Identifier, int> { [new Identifier("zinc")] = 1 },
+                DefaultMachines,
+                usableOnlyStock: new Dictionary<Identifier, int> { [new Identifier("zinc")] = 1 },
+                conditionStock: new Dictionary<(Identifier, int, int), int>());
+            Assert.True(planFull.CanCraft);
+            Assert.Equal(2, planFull.Steps.Count);
+        }
     }
 }

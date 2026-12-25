@@ -583,20 +583,33 @@ namespace XenoEnergistics.Power
             if (submarineId == 0) { return; }
 
             var controllers = XeNodeRegistry.GetControllers();
+            XeControllerComponent? best = null;
+            bool bestHealthy = false;
+            ushort bestId = ushort.MaxValue;
             for (int i = 0; i < controllers.Count; i++)
             {
                 var c = controllers[i];
                 if (c != null && !c.Removed && c.ParentInventory == null && c.Submarine?.ID == submarineId)
                 {
                     var comp = c.GetComponent<XeControllerComponent>();
-                    if (comp != null)
+                    if (comp == null) { continue; }
+                    bool healthy = comp.IsHealthy;
+                    bool better = best == null ||
+                                  (healthy && !bestHealthy) ||
+                                  (healthy == bestHealthy && c.ID < bestId);
+                    if (better)
                     {
-                        mode = comp.HubMode;
-                        reserveRatio = Math.Clamp(comp.ReserveRatio, 0f, 0.80f);
-                        chargeRateLimitRatio = Math.Clamp(comp.ChargeRateLimitRatio, 0.0f, 1.0f);
-                        return;
+                        best = comp;
+                        bestHealthy = healthy;
+                        bestId = c.ID;
                     }
                 }
+            }
+            if (best != null)
+            {
+                mode = best.HubMode;
+                reserveRatio = Math.Clamp(best.ReserveRatio, 0f, 0.80f);
+                chargeRateLimitRatio = Math.Clamp(best.ChargeRateLimitRatio, 0.0f, 1.0f);
             }
         }
 

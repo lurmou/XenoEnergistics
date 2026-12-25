@@ -142,6 +142,9 @@ namespace XenoEnergistics.Core
         public float MinCondition { get; init; }
         public float MaxCondition { get; init; } = 1f;
         public int? ExactQuality { get; init; }
+        public string? ExactVariantKey { get; init; }
+        public Identifier PreferredIdentifier { get; init; }
+        public bool PreferLowestCondition { get; init; }
     }
 
     [NetworkSerialize]
@@ -498,14 +501,15 @@ namespace XenoEnergistics.Core
         bool CanActorAccessDriveViaTerminal(Character? actor, ushort driveId);
         bool CanActorAccessEntityViaTerminal(Character? actor, ushort entityId);
 
-        Dictionary<Identifier, int> GetUsableItemCountsByIdentifier(ushort gridId);
-        Dictionary<Identifier, int> GetTotalItemCountsByIdentifier(ushort gridId);
+        Dictionary<Identifier, int> GetUsableItemCountsByIdentifier(ushort gridId, bool excludeAiLocked = false);
+        Dictionary<Identifier, int> GetTotalItemCountsByIdentifier(ushort gridId, bool excludeAiLocked = false);
         Dictionary<Identifier, int> GetPickupOutAutoCraftDeficits(ushort gridId);
-        int CountItemsMatchingCondition(ushort gridId, Identifier identifier, float minCondition, float maxCondition);
+        int CountItemsMatchingCondition(ushort gridId, Identifier identifier, float minCondition, float maxCondition, bool excludeAiLocked = false);
         Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int> CountItemsMatchingConditionsBatch(
             ushort gridId,
             IReadOnlyList<(Identifier Id, float MinCondition, float MaxCondition, int MinCondPermille, int MaxCondPermille)> queries,
-            IReadOnlyDictionary<Identifier, int> totalStock);
+            IReadOnlyDictionary<Identifier, int> totalStock,
+            bool excludeAiLocked = false);
         int GetSafeDeconstructableCount(ushort gridId, XeItemKey key);
         string? LastPullFailureReason { get; }
         bool TryPullItemsForMachine(
@@ -718,12 +722,34 @@ namespace XenoEnergistics.Core
             OnTerminalPresetSynced?.Invoke(terminalId, defaultOpenFilter ?? string.Empty, pinnedFilterIds ?? string.Empty);
         }
 
-        public static void RequestUpdateTerminalPreset(ushort terminalId, string defaultOpenFilter, string pinnedFilterIds)
+        public static void RequestUpdateTerminalPreset(ushort terminalId, string defaultOpenFilter, string pinnedFilterIds, Character? actor = null)
         {
             string normFilter = Barotrauma.Items.Components.XeTerminalComponent.NormalizeDefaultOpenFilter(defaultOpenFilter);
             string normPinned = Barotrauma.Items.Components.XeTerminalComponent.NormalizePinnedFilterIds(pinnedFilterIds);
             if (Authority.IsServerAuthority)
             {
+                if (actor != null)
+                {
+                    if (!XePermissionGuard.IsCharacterInteractionEligible(actor))
+                    {
+                        NotifyFeedback(terminalId, XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated"));
+                        return;
+                    }
+                    if (XeServices.Network != null)
+                    {
+                        if (!XeServices.Network.CanInteractWithEntity(actor, terminalId))
+                        {
+                            NotifyFeedback(terminalId, XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized"));
+                            return;
+                        }
+                        var pGrid = XeServices.Network.ResolveGridForTerminal(terminalId, actor);
+                        if (pGrid != null && !XeServices.Network.HasStoragePermission(actor, pGrid.GridId))
+                        {
+                            NotifyFeedback(terminalId, XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied"));
+                            return;
+                        }
+                    }
+                }
                 if (Entity.FindEntityByID(terminalId) is Item item &&
                     !item.Removed &&
                     item.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>() is { } term)
@@ -973,6 +999,7 @@ namespace XenoEnergistics.Core
                     TerminalId = terminalId,
                     ItemIdentifier = key.Identifier,
                     Quality = key.Quality,
+                    VariantKey = key.VariantKey ?? string.Empty,
                     Count = count
                 });
             }
@@ -1934,6 +1961,23 @@ namespace XenoEnergistics.Core
             if (Authority.IsServerAuthority)
             {
                 if (XeServices.Network == null) { return; }
+                if (actor != null)
+                {
+                    if (!XePermissionGuard.IsCharacterInteractionEligible(actor))
+                    {
+                        NotifyFeedback(busId, XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated"));
+                        return;
+                    }
+                    bool canReach = XeDebugMode.Enabled ||
+                                    XeServices.Network.CanInteractWithEntity(actor, busId) ||
+                                    XeServices.Network.CanInteractWithEntity(actor, containerItemId) ||
+                                    (XeServices.Storage != null && XeServices.Storage.CanActorAccessEntityViaTerminal(actor, busId));
+                    if (!canReach)
+                    {
+                        NotifyFeedback(busId, XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized"));
+                        return;
+                    }
+                }
                 var busGrid = XeServices.Network.GetGridForEntity(busId);
                 if (actor != null && busGrid != null && !XeServices.Network.HasAdminPermission(actor, busGrid.GridId))
                 {
@@ -1957,6 +2001,23 @@ namespace XenoEnergistics.Core
             if (Authority.IsServerAuthority)
             {
                 if (XeServices.Network == null) { return; }
+                if (actor != null)
+                {
+                    if (!XePermissionGuard.IsCharacterInteractionEligible(actor))
+                    {
+                        NotifyFeedback(busId, XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated"));
+                        return;
+                    }
+                    bool canReach = XeDebugMode.Enabled ||
+                                    XeServices.Network.CanInteractWithEntity(actor, busId) ||
+                                    XeServices.Network.CanInteractWithEntity(actor, containerItemId) ||
+                                    (XeServices.Storage != null && XeServices.Storage.CanActorAccessEntityViaTerminal(actor, busId));
+                    if (!canReach)
+                    {
+                        NotifyFeedback(busId, XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized"));
+                        return;
+                    }
+                }
                 var busGrid = XeServices.Network.GetGridForEntity(busId);
                 if (actor != null && busGrid != null && !XeServices.Network.HasAdminPermission(actor, busGrid.GridId))
                 {
@@ -2008,6 +2069,7 @@ namespace XenoEnergistics.Core
             ClientSendFloorCollectorCollectRequest = null;
             ClientSendDockTransferStatusRequest = null;
             ClientSendDockTransferExecuteRequest = null;
+            ClientSendStoreDeliverToXeIntent = null;
             OnCommandFeedback = null;
             OnGridDirectoryReady = null;
             OnLocateResult = null;

@@ -306,7 +306,7 @@ namespace XenoEnergistics.Core
 
         public static bool IsPackableFixtureKind(Item? target)
         {
-            if (target == null || target.Removed || target.ParentInventory != null || target.body != null)
+            if (target == null || target.Removed || target.IsInRemoveQueue || target.ParentInventory != null || target.body != null)
             {
                 return false;
             }
@@ -318,7 +318,8 @@ namespace XenoEnergistics.Core
             {
                 return false;
             }
-            if (IsProtectedThirdPartyVirtualMachine(target))
+            if (IsProtectedThirdPartyVirtualMachine(target) ||
+                XenoEnergistics.Storage.XeVaultSerializer.HasSaveableThirdPartyComponent(target))
             {
                 return false;
             }
@@ -481,8 +482,18 @@ namespace XenoEnergistics.Core
             }
 
             int vacuumedCount = 0;
-            var inv = target.GetComponent<ItemContainer>()?.Inventory;
-            bool hasContents = (inv != null && !inv.IsEmpty()) || XenoEnergistics.Compat.XeContainerLogicalStock.HasExternalOverflow(target);
+            bool hasContents = XenoEnergistics.Compat.XeContainerLogicalStock.HasExternalOverflow(target);
+            if (!hasContents)
+            {
+                foreach (var ic in target.GetComponents<ItemContainer>())
+                {
+                    if (ic?.Inventory != null && !ic.Inventory.IsEmpty())
+                    {
+                        hasContents = true;
+                        break;
+                    }
+                }
+            }
             if (hasContents)
             {
                 var subForGrid = target.Submarine;
@@ -493,7 +504,19 @@ namespace XenoEnergistics.Core
                 }
 
                 vacuumedCount = XeServices.Storage.VacuumContainerIntoGrid(grid.GridId, target, actor, out int remainingCount, out _);
-                if (remainingCount > 0 || (inv != null && !inv.IsEmpty()) || XenoEnergistics.Compat.XeContainerLogicalStock.HasExternalOverflow(target))
+                bool anyLeft = remainingCount > 0 || XenoEnergistics.Compat.XeContainerLogicalStock.HasExternalOverflow(target);
+                if (!anyLeft)
+                {
+                    foreach (var ic in target.GetComponents<ItemContainer>())
+                    {
+                        if (ic?.Inventory != null && !ic.Inventory.IsEmpty())
+                        {
+                            anyLeft = true;
+                            break;
+                        }
+                    }
+                }
+                if (anyLeft)
                 {
                     return XeCommandResult.Fail(XeResultCode.ContainerFull, "xe.relocator.vacuumpartial");
                 }
@@ -585,7 +608,7 @@ namespace XenoEnergistics.Core
 
         public static XeCommandResult ExecuteDeployFixture(Character? actor, ushort packedItemId, Vector2 worldPosition, bool flippedX)
         {
-            if (actor == null || actor.Removed || actor.IsDead || actor.IsIncapacitated)
+            if (!XePermissionGuard.IsCharacterInteractionEligible(actor))
             {
                 return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
             }
@@ -593,9 +616,23 @@ namespace XenoEnergistics.Core
             if (packedItemId == 0 ||
                 Entity.FindEntityByID(packedItemId) is not Item packedItem ||
                 packedItem.Removed ||
+                packedItem.IsInRemoveQueue ||
                 packedItem.GetComponent<XePackedFixtureComponent>() is not { } comp)
             {
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+            }
+
+            if (!XeDebugMode.Enabled)
+            {
+                bool carriedByActor = ReferenceEquals(packedItem.GetRootInventoryOwner(), actor);
+                bool nearbyWorld = packedItem.ParentInventory == null &&
+                                   packedItem.Submarine == actor!.Submarine &&
+                                   Vector2.DistanceSquared(actor.WorldPosition, packedItem.WorldPosition) <= 320f * 320f &&
+                                   packedItem.IsInteractable(actor);
+                if (!carriedByActor && !nearbyWorld)
+                {
+                    return XeCommandResult.Fail(XeResultCode.OutOfRange, "xe.result.outofrange");
+                }
             }
 
             if (string.IsNullOrWhiteSpace(comp.TargetPrefabId) ||

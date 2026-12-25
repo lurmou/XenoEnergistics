@@ -458,6 +458,14 @@ namespace Barotrauma.Items.Components
             if (subId != 0)
             {
                 XeWirelessPowerGridService.MarkSubmarineEnrolledConnectionsDirty(subId);
+                if (Authority.IsServerAuthority &&
+                    item?.Submarine != null &&
+                    !item.Submarine.Removed &&
+                    GameMain.GameSession?.RoundEnding != true)
+                {
+                    XenoEnergistics.Display.XeVanillaDisplayService.PersistSubmarineBindings(item.Submarine);
+                    XeWirelessPowerGridService.PersistSubmarineEnrollments(item.Submarine);
+                }
             }
             ActiveSource = XePowerHubSource.None;
             IsSupplyingShipWireless = false;
@@ -584,13 +592,27 @@ namespace Barotrauma.Items.Components
             }
             else
             {
-                rules[cabinetId] = config.Clone();
+                var safe = config.Clone();
+                if (!Enum.IsDefined(typeof(XeBusRole), safe.Role)) { safe.Role = XeBusRole.Storage; }
+                if (!Enum.IsDefined(typeof(XeAccessMode), safe.AccessMode)) { safe.AccessMode = XeAccessMode.ReadWrite; }
+                safe.AllowTags = ClampRuleString(safe.AllowTags);
+                safe.DenyTags = ClampRuleString(safe.DenyTags);
+                safe.StockQuota = ClampRuleString(safe.StockQuota);
+                safe.KeepList = ClampRuleString(safe.KeepList);
+                rules[cabinetId] = safe;
             }
             _cabinetRulesBlob = XeCabinetRuleCodec.Serialize(rules);
             if (Authority.IsServerAuthority && item != null && !item.Removed)
             {
                 XeServices.Network?.MarkTopologyDirty(item.ID);
             }
+        }
+
+        private static string ClampRuleString(string? value)
+        {
+            const int MaxRuleStringLength = 512;
+            if (string.IsNullOrEmpty(value)) { return string.Empty; }
+            return value.Length <= MaxRuleStringLength ? value : value.Substring(0, MaxRuleStringLength);
         }
 
         public bool RemoveCabinetConfig(ushort cabinetId)

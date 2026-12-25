@@ -29,7 +29,7 @@
   <xe.ui.depositheld>Déposer en main</xe.ui.depositheld>
   <xe.ui.quickdeposit>Dépôt rapide</xe.ui.quickdeposit>
   <xe.ui.usable>Utilisable</xe.ui.usable>
-  <xe.ui.degraded>Dégradé</xe.ui.degraded>
+  <xe.ui.degraded>Faible</xe.ui.degraded>
 
   <xe.bus.title>Règle de routage d'armoire</xe.bus.title>
   <xe.bus.priority>Priorité (Haute)</xe.bus.priority>
@@ -799,7 +799,8 @@
   <xe.ui.variant.moretypes>... +%1 autres types</xe.ui.variant.moretypes>
 
   <xe.ui.variant.illicit>Restreint / Volé</xe.ui.variant.illicit>
-  <xe.ui.degraded.body>Corps endommagé (&lt;20%)</xe.ui.degraded.body>
+  <xe.ui.degraded.body>État faible (&lt;20%)</xe.ui.degraded.body>
+  <xe.ui.degraded.low>Réserve faible (&lt;20%)</xe.ui.degraded.low>
   <xe.wpower.msg.noneenrolled>Aucun nouvel appareil à connecter à l'alimentation sans fil XE</xe.wpower.msg.noneenrolled>
   <xe.msg.autorefillthreshold>Seuil de recharge auto défini à ≤%1%</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>Cliquez pour changer le seuil (0% / 20% / 50% / 99%). Les supports d'oxygène et chargeurs l'appliquent directement ; les recettes restent limitées par maxcondition.</xe.craft.autorefillthreshold.tip>

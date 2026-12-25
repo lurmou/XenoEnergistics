@@ -203,6 +203,7 @@ namespace XenoEnergistics.Core
             try
             {
                 XeVanillaIntegrationBridge.ApplyPatches(harmony);
+                XenoEnergistics.Compat.HomeAndHarborCompat.TryInstall(harmony);
             }
             catch (Exception ex)
             {
@@ -219,11 +220,39 @@ namespace XenoEnergistics.Core
             }
         }
 
+        /// <summary>
+        /// Re-probes optional DLC/mod compatibility patches after initial Init, because Barotrauma
+        /// invokes Init() and OnContentLoaded() per ContentPackage rather than globally after all packages load.
+        /// </summary>
+        public static void RetryOptionalCompatPatches()
+        {
+            if (!patched || harmony == null) { return; }
+            try
+            {
+                XenoEnergistics.Compat.HomeAndHarborCompat.TryInstall(harmony);
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    PluginServiceProvider.GetService<IDebugConsole>()?.ThrowError(
+                        $"[XenoEnergistics] Optional compat patch retry failed: {ex.Message}",
+                        ex);
+                }
+                catch
+                {
+                    // Ignore logging failures in stripped test hosts
+                }
+            }
+        }
+
         public static void Unpatch()
         {
             if (!patched) { return; }
             patched = false;
 
+            _holdableGetAttachPosDelegate = null;
+            XenoEnergistics.Compat.HomeAndHarborCompat.Reset();
             harmony?.UnpatchSelf();
             harmony = null;
         }
@@ -389,6 +418,8 @@ namespace XenoEnergistics.Core
             XenoEnergistics.UI.XeWirelessHotkeyController.HandleUpdate(deltaTime, character, cam);
             XenoEnergistics.UI.XeVanillaDisplayUiBuilder.HandleUpdate(deltaTime, character);
             XenoEnergistics.UI.XeCabinetQuickRuleOverlay.HandleUpdate(deltaTime, character);
+            XenoEnergistics.UI.XeFloorCollectorOverlay.HandleUpdate(character);
+            XenoEnergistics.UI.XeDockTransferOverlay.HandleUpdate(character);
             XenoEnergistics.HudOverlay.XeHudOverlayController.HandleUpdate(deltaTime, character);
             XenoEnergistics.Rendering.XeDisplayWorldRenderer.HandleWorldClick(character, cam);
         }
@@ -398,6 +429,8 @@ namespace XenoEnergistics.Core
             XenoEnergistics.UI.XeWirelessHotkeyController.HandleAddToGUIUpdateList(character);
             XenoEnergistics.UI.XeVanillaDisplayUiBuilder.HandleAddToGUIUpdateList(character);
             XenoEnergistics.UI.XeCabinetQuickRuleOverlay.HandleAddToGUIUpdateList(character);
+            XenoEnergistics.UI.XeFloorCollectorOverlay.HandleAddToGUIUpdateList(character);
+            XenoEnergistics.UI.XeDockTransferOverlay.HandleAddToGUIUpdateList(character);
             XenoEnergistics.HudOverlay.XeHudOverlayController.HandleAddToGUIUpdateList(character);
         }
 
@@ -409,6 +442,8 @@ namespace XenoEnergistics.Core
             XenoEnergistics.UI.XeWirelessHotkeyController.HandleDraw(spriteBatch, character, cam);
             XenoEnergistics.UI.XeVanillaDisplayUiBuilder.HandleDraw(spriteBatch);
             XenoEnergistics.UI.XeCabinetQuickRuleOverlay.HandleDraw(spriteBatch);
+            XenoEnergistics.UI.XeFloorCollectorOverlay.HandleDraw(spriteBatch);
+            XenoEnergistics.UI.XeDockTransferOverlay.HandleDraw(spriteBatch);
         }
 
         private static void OnFabricatorSelectPostfix(Fabricator __instance, Character character)

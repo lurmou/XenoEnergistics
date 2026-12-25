@@ -73,7 +73,12 @@ namespace XenoEnergistics.UI
         {
             activeCabinetId = 0;
             activeContainer = null;
-            popoverFrame = null;
+            if (popoverFrame != null)
+            {
+                popoverFrame.Visible = false;
+                popoverFrame.RectTransform.Parent = null;
+                popoverFrame = null;
+            }
             ruleChipList = null;
             emptyRuleHint = null;
             modeKeepBtn = null;

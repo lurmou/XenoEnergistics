@@ -20,6 +20,7 @@ namespace XenoEnergistics.Automation
     {
         public const int MaxActiveJobsPerGrid = 24;
         public const int MaxAutoRuleJobsPerGrid = 4;
+        public const int MaxCraftOrderCount = 999;
         private const float DispatchIntervalSeconds = 0.15f;
         private const float StagingTimeoutSeconds = 3.0f;
         private const float OrphanSweepIntervalSeconds = 1.0f;
@@ -209,6 +210,16 @@ namespace XenoEnergistics.Automation
                         return true;
                     }
                 }
+                for (int i = 0; i < grid.OnlineAssemblerIds.Count; i++)
+                {
+                    if (Entity.FindEntityByID(grid.OnlineAssemblerIds[i]) is Item asmItem &&
+                        !asmItem.Removed &&
+                        asmItem.GetComponent<XeAutoAssemblerComponent>() is { SupportsDeconstruct: true } &&
+                        XeLinkerComponent.MatchesDeconstructRequirement(asmItem, entry))
+                    {
+                        return true;
+                    }
+                }
             }
             return false;
         }
@@ -263,7 +274,7 @@ namespace XenoEnergistics.Automation
                 return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
             }
 
-            if (count <= 0)
+            if (count <= 0 || count > MaxCraftOrderCount)
             {
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
             }
@@ -305,8 +316,8 @@ namespace XenoEnergistics.Automation
 
             if (autoCraftSubItems)
             {
-                var usableStock = storage.GetUsableItemCountsByIdentifier(grid.GridId);
-                var totalStock = storage.GetTotalItemCountsByIdentifier(grid.GridId);
+                var usableStock = storage.GetUsableItemCountsByIdentifier(grid.GridId, excludeAiLocked: true);
+                var totalStock = storage.GetTotalItemCountsByIdentifier(grid.GridId, excludeAiLocked: true);
                 var conditionStock = BuildConditionStockMap(grid.GridId, storage, totalStock);
                 bool IsUnlocked(XeRecipeSpec s) =>
                     !s.RequiresRecipe ||
@@ -845,8 +856,8 @@ namespace XenoEnergistics.Automation
             Dictionary<Identifier, int>? totalStock = null;
             if (storage != null)
             {
-                usableStock = storage.GetUsableItemCountsByIdentifier(grid.GridId);
-                totalStock = storage.GetTotalItemCountsByIdentifier(grid.GridId);
+                usableStock = storage.GetUsableItemCountsByIdentifier(grid.GridId, excludeAiLocked: true);
+                totalStock = storage.GetTotalItemCountsByIdentifier(grid.GridId, excludeAiLocked: true);
                 wireConditionEntries = new List<XeNetConditionStockEntry>();
                 BuildConditionStockMap(grid.GridId, storage, totalStock, wireConditionEntries);
             }

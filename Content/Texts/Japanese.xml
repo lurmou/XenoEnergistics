@@ -29,7 +29,7 @@
   <xe.ui.depositheld>所持品を収納</xe.ui.depositheld>
   <xe.ui.quickdeposit>クイック収納</xe.ui.quickdeposit>
   <xe.ui.usable>使用可能</xe.ui.usable>
-  <xe.ui.degraded>劣化</xe.ui.degraded>
+  <xe.ui.degraded>残量低下</xe.ui.degraded>
 
   <xe.bus.title>キャビネット配送ルール</xe.bus.title>
   <xe.bus.priority>優先度(高優先)</xe.bus.priority>
@@ -799,7 +799,8 @@
   <xe.ui.variant.moretypes>... 他 +%1 種</xe.ui.variant.moretypes>
 
   <xe.ui.variant.illicit>制限付き / 盗品</xe.ui.variant.illicit>
-  <xe.ui.degraded.body>本体損傷 (&lt;20%)</xe.ui.degraded.body>
+  <xe.ui.degraded.body>耐久低下 (&lt;20%)</xe.ui.degraded.body>
+  <xe.ui.degraded.low>残量不足 (&lt;20%)</xe.ui.degraded.low>
   <xe.wpower.msg.noneenrolled>XE 無線給電に新規登録できる機器はありません</xe.wpower.msg.noneenrolled>
   <xe.msg.autorefillthreshold>自動補充しきい値を ≤%1% に設定しました</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>クリックで自動補充しきい値を切替（0% / 20% / 50% / 99%）。酸素・充電ラックはこの値で直接動作し、工作レシピの補充はバニラの最大耐久制限を受けます。</xe.craft.autorefillthreshold.tip>

@@ -526,8 +526,14 @@ namespace XenoEnergistics.UI
                 {
                     var entry = allEntriesBuffer[i];
                     if (entry.TotalCount <= 0) { continue; }
+                    string vk = entry.Key.NormalizedVariantKey;
+                    if (vk.StartsWith("load:", StringComparison.OrdinalIgnoreCase) ||
+                        vk.StartsWith("pack:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
                     if (!ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out var prefab) || prefab == null) { continue; }
-                    if (!prefab.AllowDeconstruct || prefab.DeconstructItems.IsEmpty) { continue; }
+                    if (!IsDeconstructCatalogEligible(prefab)) { continue; }
                     if (!MatchesCategoryFilter(prefab, categoryFilter)) { continue; }
                     bool isFav = viewModel.IsItemFavorited(entry.Key.Identifier);
                     if (favoritesOnlyFilter && !isFav) { continue; }
@@ -568,7 +574,7 @@ namespace XenoEnergistics.UI
                 catalogCollapsed.AppendSignature(structSb);
                 for (int i = 0; i < rows.Count; i++)
                 {
-                    structSb.Append(rows[i].Entry.Key.Identifier.Value).Append(':').Append(rows[i].Entry.Key.Quality).Append(':').Append(rows[i].IsFav ? '1' : '0').Append(';');
+                    structSb.Append(rows[i].Entry.Key.Identifier.Value).Append(':').Append(rows[i].Entry.Key.Quality).Append(':').Append(rows[i].Entry.Key.NormalizedVariantKey).Append(':').Append(rows[i].IsFav ? '1' : '0').Append(';');
                 }
                 string structSig = structSb.ToString();
 
@@ -689,7 +695,8 @@ namespace XenoEnergistics.UI
                     };
 
                     string qSuffix = r.Entry.Key.Quality > 0 ? $" Q{r.Entry.Key.Quality}" : string.Empty;
-                    var leftLbl = new GUITextBlock(new RectTransform(new Vector2(0.66f, 1f), rowLayout.RectTransform), $"{r.Name}{qSuffix}", GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
+                    string vSuffix = r.Entry.Key.HasVariant ? " *" : string.Empty;
+                    var leftLbl = new GUITextBlock(new RectTransform(new Vector2(0.66f, 1f), rowLayout.RectTransform), $"{r.Name}{qSuffix}{vSuffix}", GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
                     {
                         Padding = Vector4.Zero,
                         AutoScaleHorizontal = true,
@@ -875,6 +882,28 @@ namespace XenoEnergistics.UI
             }
         }
 
+        private bool IsDeconstructCatalogEligible(ItemPrefab prefab)
+        {
+            if (prefab == null || !prefab.AllowDeconstruct || prefab.DeconstructItems.IsEmpty)
+            {
+                return false;
+            }
+            foreach (var entry in prefab.DeconstructItems)
+            {
+                if (entry.RequiredOtherItem is { Length: > 0 }) { continue; }
+                if (entry.RequiredDeconstructor.Length == 0) { return true; }
+                for (int i = 0; i < entry.RequiredDeconstructor.Length; i++)
+                {
+                    var req = entry.RequiredDeconstructor[i];
+                    if (req == "deconstructor" || supportedMachineIds.Contains(req))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         private static void ResolveCraftTierBadge(int tier, out string badgeText, out Color badgeColor)
         {
             if (tier == 2)
@@ -956,7 +985,7 @@ namespace XenoEnergistics.UI
             int detailContentW = Math.Max(180, detailListBox.Content.Rect.Width - 2);
             Identifier activeFavId = GetSelectedFavoriteIdentifier();
             bool activeIsFav = !activeFavId.IsEmpty && viewModel.IsItemFavorited(activeFavId);
-            string sig = $"{(int)mode}:{selectedRecipeHash}:{selectedDeconstructKey.Identifier}:{selectedDeconstructKey.Quality}:{selectedRuleId}:{orderQuantity}:{lastCatalogViewVersion}:{conditionStockVersion}:{supportedMachineIds.Count}:{autoRefillEnabled}:{autoRefillThresholdPct}:{detailContentW}:{activeIsFav}:{recipeNavHistory.Count}:{ComputeAutoRulesSignature(currentState?.AutoRules)}:{ComputeDeficitSignature(currentState?.DeficitSummary)}";
+            string sig = $"{(int)mode}:{selectedRecipeHash}:{selectedDeconstructKey.Identifier}:{selectedDeconstructKey.Quality}:{selectedDeconstructKey.NormalizedVariantKey}:{selectedRuleId}:{orderQuantity}:{lastCatalogViewVersion}:{conditionStockVersion}:{supportedMachineIds.Count}:{autoRefillEnabled}:{autoRefillThresholdPct}:{detailContentW}:{activeIsFav}:{recipeNavHistory.Count}:{ComputeAutoRulesSignature(currentState?.AutoRules)}:{ComputeDeficitSignature(currentState?.DeficitSummary)}";
             if (!force && string.Equals(sig, lastDetailSig, StringComparison.Ordinal))
             {
                 return;
@@ -1264,7 +1293,8 @@ namespace XenoEnergistics.UI
                     int deconBatch = Math.Clamp(orderQuantity, 1, Math.Max(1, stockCount));
                     string itemName = viewModel.GetLocalizedName(selectedDeconstructKey.Identifier, prefab);
                     string qSuffix = selectedDeconstructKey.Quality > 0 ? $" Q{selectedDeconstructKey.Quality}" : string.Empty;
-                    selectedTitleLabel.Text = $"{itemName}{qSuffix}";
+                    string vSuffix = selectedDeconstructKey.HasVariant ? " *" : string.Empty;
+                    selectedTitleLabel.Text = $"{itemName}{qSuffix}{vSuffix}";
 
                     string deconTag = TextManager.Get("xe.machine.deconstructor").Fallback("Deconstructor").Value;
                     string dTime = TextManager.GetWithVariable("xe.craft.meta.decontime", "%1", $"{prefab.DeconstructTime:0.#}")

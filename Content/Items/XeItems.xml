@@ -1201,6 +1201,10 @@
     <Sprite texture="%ModDir%/Content/Items/XeSprites.png" sourcerect="752,299,115,62" depth="0.54" origin="0.5,0.5" />
     <Body width="110" height="58" density="22" />
     <Holdable slots="RightHand+LeftHand" holdpos="45,-25" aimpos="65,-10" handle1="-25,10" handle2="25,10" aimable="true" msg="ItemMsgPickUpSelect" />
+    <Deconstruct time="10">
+      <Item identifier="steel" />
+      <Item identifier="steel" />
+    </Deconstruct>
     <XePackedFixtureComponent canbeselected="false" />
   </Item>
 

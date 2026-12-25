@@ -461,7 +461,10 @@ namespace XenoEnergistics.UI
             }
             if (entry.DegradedCount > 0)
             {
-                string degradedLabel = TextManager.Get("xe.ui.degraded.body").Fallback("Body Damaged (<20%)").Value;
+                bool isSupply = XenoEnergistics.Storage.XeItemPolicy.IsDepletableSupplyPrefab(prefab);
+                string degradedLabel = isSupply
+                    ? TextManager.Get("xe.ui.degraded.low").Fallback("Low Supply (<20%)").Value
+                    : TextManager.Get("xe.ui.degraded.body").Fallback("Low Condition (<20%)").Value;
                 statusParts.Add($"‖color:#ffd255‖{degradedLabel}: {entry.DegradedCount}‖color:end‖");
                 statusPlainParts.Add($"{degradedLabel}: {entry.DegradedCount}");
             }

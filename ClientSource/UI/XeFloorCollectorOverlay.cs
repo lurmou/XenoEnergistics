@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Barotrauma;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using XenoEnergistics.Core;
 using XenoEnergistics.Protocol;
 using XenoEnergistics.Storage;
@@ -293,6 +294,53 @@ namespace XenoEnergistics.UI
             statusLabel.TextColor = result.Success ? GUIStyle.Green : GUIStyle.Red;
         }
 
+        public static void HandleUpdate(Character? character)
+        {
+            if (!IsOpen) { return; }
+
+            if (GameMain.GameSession == null ||
+                GUI.PauseMenuOpen ||
+                GameMain.Instance?.Paused == true ||
+                GUI.DisableHUD ||
+                Screen.Selected != GameMain.GameScreen ||
+                character == null ||
+                character != Character.Controlled ||
+                character.Removed ||
+                character.IsDead ||
+                character.IsIncapacitated ||
+                CharacterHUD.IsCampaignInterfaceOpen)
+            {
+                Close();
+                return;
+            }
+
+            if (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.Escape))
+            {
+                Close();
+                return;
+            }
+
+            if (activeTerminalId == 0 ||
+                Entity.FindEntityByID(activeTerminalId) is not Item termItem ||
+                termItem.Removed ||
+                (character.SelectedItem?.ID != activeTerminalId && XeWirelessHotkeyController.ActiveTerminalId != activeTerminalId))
+            {
+                Close();
+            }
+        }
+
+        public static void HandleAddToGUIUpdateList(Character? character)
+        {
+            if (!IsOpen || GUI.DisableHUD || character == null || character != Character.Controlled) { return; }
+            overlayFrame?.AddToGUIUpdateList(order: 2);
+        }
+
+        public static void HandleDraw(SpriteBatch spriteBatch)
+        {
+            if (!IsOpen || GUI.DisableHUD || overlayFrame == null) { return; }
+            overlayFrame.DrawManually(spriteBatch);
+        }
+
         public static void Close()
         {
             if (eventsSubscribed)
@@ -304,6 +352,7 @@ namespace XenoEnergistics.UI
             if (overlayFrame != null)
             {
                 overlayFrame.Visible = false;
+                overlayFrame.Parent?.RemoveChild(overlayFrame);
                 overlayFrame.RectTransform.Parent = null;
                 overlayFrame = null;
             }

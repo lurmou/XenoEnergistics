@@ -521,12 +521,16 @@ namespace XenoEnergistics.Core
                 return true;
             }
 
-            if (actor?.TeamID == CharacterTeamType.Team1)
+            CharacterTeamType playerTeam = Submarine.MainSub?.TeamID is { } mainTeam && mainTeam != CharacterTeamType.None
+                ? mainTeam
+                : CharacterTeamType.Team1;
+
+            if (actor?.TeamID == playerTeam)
             {
                 return true;
             }
 
-            return spawnedItem.GetRootInventoryOwner() is Character owner && owner.TeamID == CharacterTeamType.Team1;
+            return spawnedItem.GetRootInventoryOwner() is Character owner && owner.TeamID == playerTeam;
         }
 
         private static Dictionary<Identifier, int>? GetResourceAmounts(Mission mission)

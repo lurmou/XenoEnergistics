@@ -93,7 +93,7 @@ namespace XenoEnergistics.Storage
             {
                 return false;
             }
-            if (item.Prefab == null || !item.IsPlayerTeamInteractable || item.NonInteractable)
+            if (item.Prefab == null || !XeItemPolicy.IsWorldEntityInteractable(item))
             {
                 return false;
             }
@@ -101,7 +101,9 @@ namespace XenoEnergistics.Storage
             {
                 return false;
             }
-            if (XeMissionBridge.IsProtectedMissionItem(item) || XeExternalStorageRegistry.IsExternalStorageItem(item))
+            if (XeMissionBridge.IsProtectedMissionItem(item) ||
+                XeExternalStorageRegistry.IsExternalStorageItem(item) ||
+                XenoEnergistics.Compat.HomeAndHarborCompat.IsTrackedColonyResourceItem(item))
             {
                 return false;
             }
@@ -167,14 +169,31 @@ namespace XenoEnergistics.Storage
             return false;
         }
 
+        public static Submarine? ResolveTerminalSubmarine(ushort terminalId, Character? actor = null)
+        {
+            if (terminalId == 0 || Entity.FindEntityByID(terminalId) is not Item termItem || termItem.Removed)
+            {
+                return null;
+            }
+            if (XeServices.Network?.ResolveGridForTerminal(terminalId, actor) is { ControllerId: > 0 } grid &&
+                Entity.FindEntityByID(grid.ControllerId) is Item ctrlItem &&
+                !ctrlItem.Removed &&
+                ctrlItem.Submarine != null)
+            {
+                return ctrlItem.Submarine;
+            }
+            return termItem.Submarine ?? (termItem.GetRootInventoryOwner() as Entity)?.Submarine;
+        }
+
         public static bool HasCollectorCardOnConnectedSubs(ushort terminalId)
         {
             if (XeDebugMode.Enabled) { return true; }
-            if (Entity.FindEntityByID(terminalId) is not Item termItem || termItem.Removed || termItem.Submarine == null)
+            var termSub = ResolveTerminalSubmarine(terminalId);
+            if (termSub == null)
             {
                 return false;
             }
-            var allowedSubs = new HashSet<Submarine>(termItem.Submarine.GetConnectedSubs());
+            var allowedSubs = new HashSet<Submarine>(termSub.GetConnectedSubs());
             var controllers = XeNodeRegistry.GetControllers();
             for (int i = 0; i < controllers.Count; i++)
             {
@@ -203,18 +222,27 @@ namespace XenoEnergistics.Storage
                 Entries = Array.Empty<XeNetFloorCollectorEntry>()
             };
 
-            if (Entity.FindEntityByID(terminalId) is not Item termItem || termItem.Removed || termItem.Submarine == null)
+            var termSub = ResolveTerminalSubmarine(terminalId, actor);
+            if (termSub == null)
             {
                 return empty;
             }
-            if (!XeDebugMode.Enabled && !SubmarineBoundaryGuard.IsPlayerManagedSubmarine(termItem.Submarine, actor?.TeamID ?? CharacterTeamType.None))
+            if (!XeDebugMode.Enabled && !SubmarineBoundaryGuard.IsPlayerManagedSubmarine(termSub, actor?.TeamID ?? CharacterTeamType.None))
             {
                 return empty;
+            }
+            if (actor != null && XeServices.Network != null)
+            {
+                var grid = XeServices.Network.ResolveGridForTerminal(terminalId, actor);
+                if (grid != null && grid.IsOnline && !XeServices.Network.HasStoragePermission(actor, grid.GridId))
+                {
+                    return empty;
+                }
             }
 
             var grouped = new Dictionary<(Identifier Id, string Room), (string Name, XeFloorCollectorCategory Cat, int Count)>();
             int totalMatched = 0;
-            var allItems = termItem.Submarine.GetItems(alsoFromConnectedSubs: true);
+            var allItems = termSub.GetItems(alsoFromConnectedSubs: true);
             CharacterTeamType team = actor?.TeamID ?? CharacterTeamType.None;
             for (int i = 0; i < allItems.Count; i++)
             {
@@ -287,7 +315,8 @@ namespace XenoEnergistics.Storage
             {
                 return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
             }
-            if (Entity.FindEntityByID(terminalId) is not Item termItem || termItem.Removed || termItem.Submarine == null)
+            var termSub = ResolveTerminalSubmarine(terminalId, actor);
+            if (termSub == null)
             {
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
             }
@@ -305,13 +334,13 @@ namespace XenoEnergistics.Storage
             {
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.floor.msg.needmodule");
             }
-            if (!XeDebugMode.Enabled && !SubmarineBoundaryGuard.IsPlayerManagedSubmarine(termItem.Submarine, actor!.TeamID))
+            if (!XeDebugMode.Enabled && !SubmarineBoundaryGuard.IsPlayerManagedSubmarine(termSub, actor!.TeamID))
             {
                 return XeCommandResult.Fail(XeResultCode.OutOfRange, "xe.linkfail.outpostprotected");
             }
 
             var targets = new List<Item>(MaxCollectPerBatch);
-            var allItems = termItem.Submarine.GetItems(alsoFromConnectedSubs: true);
+            var allItems = termSub.GetItems(alsoFromConnectedSubs: true);
             for (int i = 0; i < allItems.Count && targets.Count < MaxCollectPerBatch; i++)
             {
                 var it = allItems[i];
@@ -326,14 +355,20 @@ namespace XenoEnergistics.Storage
                 return XeCommandResult.Ok(0, "xe.floor.msg.empty");
             }
 
-            int subId = termItem.Submarine.ID;
-            float costKj = BaseEnergyCostKj + EnergyCostPerItemKj * targets.Count;
+            int subId = termSub.ID;
+            bool checkEnergy = false;
+            float availableKj = float.PositiveInfinity;
             if (!XeDebugMode.Enabled)
             {
                 var energySnap = XeEnergyPoolService.GetSnapshot(subId);
-                if (energySnap.CapacityWMin > 0.01f && !XeEnergyPoolService.TryConsumeKilojoules(subId, costKj))
+                if (energySnap.CapacityWMin > 0.01f)
                 {
-                    return XeCommandResult.Fail(XeResultCode.NetworkOffline, "xe.floor.msg.noenergy");
+                    checkEnergy = true;
+                    availableKj = energySnap.StoredWMin * (60f / 1000f);
+                    if (availableKj + 0.001f < BaseEnergyCostKj + EnergyCostPerItemKj)
+                    {
+                        return XeCommandResult.Fail(XeResultCode.NetworkOffline, "xe.floor.msg.noenergy");
+                    }
                 }
             }
 
@@ -341,6 +376,10 @@ namespace XenoEnergistics.Storage
             bool sawFull = false;
             for (int i = 0; i < targets.Count; i++)
             {
+                if (checkEnergy && BaseEnergyCostKj + EnergyCostPerItemKj * (moved + 1) > availableKj + 0.001f)
+                {
+                    break;
+                }
                 var item = targets[i];
                 if (item.Removed || item.IsInRemoveQueue || item.ParentInventory != null) { continue; }
                 if (storage.TryInsertLooseItemFromFloor(grid.GridId, item, actor, out var failCode))
@@ -351,6 +390,12 @@ namespace XenoEnergistics.Storage
                 {
                     sawFull = true;
                 }
+            }
+
+            if (checkEnergy && moved > 0)
+            {
+                float actualCostKj = BaseEnergyCostKj + EnergyCostPerItemKj * moved;
+                XeEnergyPoolService.TryConsumeKilojoules(subId, actualCostKj);
             }
 
             if (moved > 0)

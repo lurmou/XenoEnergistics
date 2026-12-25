@@ -214,14 +214,22 @@ namespace XenoEnergistics.Automation
                 return true;
             }
 
-            var gm = GameMain.GameSession?.GameMode;
-            CharacterType type = (gm == null || !gm.IsSinglePlayer) ? CharacterType.Bot : CharacterType.Both;
-            var crew = GameSession.GetSessionCrewCharacters(type);
+            var crew = GameSession.GetSessionCrewCharacters(CharacterType.Both);
             if (crew != null)
             {
                 foreach (var c in crew)
                 {
-                    if (c != null && !c.Removed && c.HasRecipeForItem(targetPrefab.Identifier))
+                    if (c == null || c.Removed) { continue; }
+                    if (actor != null && actor.TeamID != CharacterTeamType.None && c.TeamID != CharacterTeamType.None)
+                    {
+                        if (c.TeamID != actor.TeamID) { continue; }
+                    }
+                    else if (!c.IsOnPlayerTeam)
+                    {
+                        continue;
+                    }
+
+                    if (c.HasRecipeForItem(targetPrefab.Identifier))
                     {
                         return true;
                     }

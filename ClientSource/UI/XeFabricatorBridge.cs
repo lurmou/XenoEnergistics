@@ -63,7 +63,7 @@ namespace XenoEnergistics.UI
             {
                 return false;
             }
-            if (item.Submarine?.Info?.Type != SubmarineType.Player)
+            if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(item.Submarine))
             {
                 return false;
             }
@@ -78,7 +78,7 @@ namespace XenoEnergistics.UI
                 for (int i = 0; i < controllers.Count; i++)
                 {
                     var ctrlItem = controllers[i];
-                    if (ctrlItem == null || ctrlItem.Removed || ctrlItem.Submarine?.Info?.Type != SubmarineType.Player)
+                    if (ctrlItem == null || ctrlItem.Removed || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(ctrlItem.Submarine))
                     {
                         continue;
                     }

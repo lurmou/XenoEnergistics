@@ -29,7 +29,7 @@
   <xe.ui.depositheld>Depositar en mano</xe.ui.depositheld>
   <xe.ui.quickdeposit>Depósito rápido</xe.ui.quickdeposit>
   <xe.ui.usable>Útil</xe.ui.usable>
-  <xe.ui.degraded>Deteriorado</xe.ui.degraded>
+  <xe.ui.degraded>Bajo</xe.ui.degraded>
 
   <xe.bus.title>Regla de enrutado de armario</xe.bus.title>
   <xe.bus.priority>Prioridad (Alta)</xe.bus.priority>
@@ -799,7 +799,8 @@
   <xe.ui.variant.moretypes>... +%1 tipos más</xe.ui.variant.moretypes>
 
   <xe.ui.variant.illicit>Restringido / Robado</xe.ui.variant.illicit>
-  <xe.ui.degraded.body>Cuerpo dañado (&lt;20%)</xe.ui.degraded.body>
+  <xe.ui.degraded.body>Estado bajo (&lt;20%)</xe.ui.degraded.body>
+  <xe.ui.degraded.low>Nivel bajo (&lt;20%)</xe.ui.degraded.low>
   <xe.wpower.msg.noneenrolled>No hay dispositivos nuevos para añadir a energía inalámbrica XE</xe.wpower.msg.noneenrolled>
   <xe.msg.autorefillthreshold>Umbral de recarga automática fijado en ≤%1%</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>Haz clic para alternar el umbral (0% / 20% / 50% / 99%). Los soportes lo usan directamente; las recetas de fabricador siguen limitadas por maxcondition.</xe.craft.autorefillthreshold.tip>

@@ -313,5 +313,23 @@ namespace XenoEnergistics.Tests.Storage
             var parsed = XenoEnergistics.Display.XeDisplayConfigCodec.Deserialize(hugeJson);
             Assert.Equal(string.Empty, parsed.DisplayName);
         }
+
+        [Fact]
+        public void SafeEmptyVault_CountsAndExtractsOnlyEmptyUnignoredRecords()
+        {
+            var armory = new XeVirtualCellStore(maxBytes: 1024 * 1024, maxTypes: 63, bytesPerType: 8, isArmoryCell: true);
+            var suit = new XeItemKey(new Identifier("divingmask"), 0);
+
+            armory.TryInsertVault(new XeVaultRecord(suit, 100f, subItemCount: 1, payloadBase64: "loaded", isIgnoredByAi: false));
+            armory.TryInsertVault(new XeVaultRecord(suit, 90f, subItemCount: 0, payloadBase64: "ignored", isIgnoredByAi: true));
+            armory.TryInsertVault(new XeVaultRecord(suit, 80f, subItemCount: 0, payloadBase64: "empty_safe", isIgnoredByAi: false));
+
+            Assert.Equal(1, armory.PeekSafeEmptyVaultCount(suit));
+            Assert.True(armory.TryExtractSafeEmptyVault(suit, out var extracted));
+            Assert.Equal("empty_safe", extracted.PayloadBase64);
+            Assert.Equal(0, armory.PeekSafeEmptyVaultCount(suit));
+            Assert.False(armory.TryExtractSafeEmptyVault(suit, out _));
+            Assert.Equal(2, armory.VaultItemCount);
+        }
     }
 }

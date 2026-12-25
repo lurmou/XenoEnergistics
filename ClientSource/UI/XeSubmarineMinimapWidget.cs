@@ -48,6 +48,8 @@ namespace XenoEnergistics.UI
         private Point builtViewportSize;
         private int builtHullCount;
         private bool rebuildRequested = true;
+        private int blueprintDrawFailures;
+        private readonly Dictionary<(string Room, int Count), (string Label, string Tooltip)> roomTextCache = new();
 
         private ushort selectedEntityId;
         private ushort pressedEntityId;
@@ -251,9 +253,9 @@ namespace XenoEnergistics.UI
                 for (int i = 0; i < Item.ItemList.Count; i++)
                 {
                     var it = Item.ItemList[i];
-                    if (it == null || it.Removed || it.IsHidden || it.HiddenInGame || it.NonInteractable) { continue; }
+                    if (!XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(it)) { continue; }
                     if (it.Prefab == null || !it.Prefab.ShowInStatusMonitor) { continue; }
-                    if (!sub.IsEntityFoundOnThisSub(it, includingConnectedSubs: true)) { continue; }
+                    if (!sub.IsEntityFoundOnThisSub(it, includingConnectedSubs: true, allowDifferentType: true)) { continue; }
                     if (it.GetComponent<Door>() != null)
                     {
                         doorItems.Add(it);
@@ -322,7 +324,7 @@ namespace XenoEnergistics.UI
             {
                 var me = MapEntity.MapEntityList[i];
                 if (me == null || me.IsHidden) { continue; }
-                if (!sub.IsEntityFoundOnThisSub(me, includingConnectedSubs: true)) { continue; }
+                if (!sub.IsEntityFoundOnThisSub(me, includingConnectedSubs: true, allowDifferentType: true)) { continue; }
                 if (me is Structure st && !st.IsPlatform && st.Sprite != null)
                 {
                     subEntities.Add(st);
@@ -421,7 +423,7 @@ namespace XenoEnergistics.UI
                 {
                     continue;
                 }
-                if (!sub.IsEntityFoundOnThisSub(bItem, includingConnectedSubs: true))
+                if (!sub.IsEntityFoundOnThisSub(bItem, includingConnectedSubs: true, allowDifferentType: true))
                 {
                     continue;
                 }
@@ -498,8 +500,22 @@ namespace XenoEnergistics.UI
                     borderComp.OutlineColor = MiniMap.MiniMapBaseColor * 0.48f;
                 }
 
-                rectComp.ToolTip = !string.IsNullOrEmpty(rn) ? FormatRoomTooltip(rn, cnt) : string.Empty;
+                rectComp.ToolTip = !string.IsNullOrEmpty(rn) ? GetCachedRoomText(rn, cnt).Tooltip : string.Empty;
             }
+        }
+
+        private (string Label, string Tooltip) GetCachedRoomText(string roomName, int count)
+        {
+            var key = (roomName, count);
+            if (!roomTextCache.TryGetValue(key, out var cached))
+            {
+                string label = count > 0 ? $"{roomName} ({count})" : roomName;
+                string tooltip = FormatRoomTooltip(roomName, count);
+                cached = (label, tooltip);
+                if (roomTextCache.Count > 256) { roomTextCache.Clear(); }
+                roomTextCache[key] = cached;
+            }
+            return cached;
         }
 
         private void UpdateInteraction(float deltaTime, GUICustomComponent component)
@@ -647,6 +663,7 @@ namespace XenoEnergistics.UI
                     sb.Draw(blueprintTexture, miniMapFrame.Center, null, BlueprintTint * 0.22f, 0f, origin, 1f, SpriteEffects.None, 0f);
                     sb.End();
                     innerEnded = true;
+                    blueprintDrawFailures = 0;
                 }
                 catch (InvalidOperationException)
                 {
@@ -655,7 +672,10 @@ namespace XenoEnergistics.UI
                         try { sb.End(); } catch { }
                     }
                     DisposeBlueprintTexture();
-                    rebuildRequested = true;
+                    if (++blueprintDrawFailures <= 2)
+                    {
+                        rebuildRequested = true;
+                    }
                 }
                 finally
                 {
@@ -697,7 +717,7 @@ namespace XenoEnergistics.UI
             }
 
             // Draw terminal "you are here" indicator using vanilla YouAreHereCircle sprite when available
-            if (termItem != null && !termItem.Removed && sub.IsEntityFoundOnThisSub(termItem, includingConnectedSubs: true))
+            if (termItem != null && !termItem.Removed && sub.IsEntityFoundOnThisSub(termItem, includingConnectedSubs: true, allowDifferentType: true))
             {
                 Vector2 tp = ProjectEntityCenter(termItem);
                 Sprite? hereSprite = GUIStyle.YouAreHereCircle.Value?.Sprite;
@@ -724,7 +744,7 @@ namespace XenoEnergistics.UI
                 {
                     continue;
                 }
-                if (!sub.IsEntityFoundOnThisSub(item, includingConnectedSubs: true))
+                if (!sub.IsEntityFoundOnThisSub(item, includingConnectedSubs: true, allowDifferentType: true))
                 {
                     continue;
                 }
@@ -768,7 +788,7 @@ namespace XenoEnergistics.UI
                 if (r.Width < 52 || r.Height < 24) { continue; }
 
                 roomNodeCounts.TryGetValue(rn, out int cnt);
-                string label = cnt > 0 ? $"{rn} ({cnt})" : rn;
+                string label = GetCachedRoomText(rn, cnt).Label;
                 Vector2 sz = GUIStyle.SmallFont.MeasureString(label);
                 if (sz.X > r.Width - 6)
                 {

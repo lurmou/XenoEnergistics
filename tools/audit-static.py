@@ -469,20 +469,62 @@ def audit_safe_sprite_slice() -> list[str]:
 
 
 def audit_no_raw_subtype_player() -> list[str]:
-    shared_dir = MOD_DIR / "SharedSource"
     raw_re = re.compile(r"SubmarineType\.Player")
     violations: list[str] = []
-    for path in sorted(shared_dir.rglob("*.cs")):
-        rel = path.relative_to(MOD_DIR).as_posix()
-        if rel.endswith(("SubmarineBoundaryGuard.cs", "XeConsoleCommands.cs", "XeConsoleCommands.SelfTest.cs", "XePowerSimHarness.cs")):
+    for root in (MOD_DIR / "SharedSource", MOD_DIR / "ClientSource", MOD_DIR / "ServerSource"):
+        if not root.exists():
             continue
-        src = path.read_text(encoding="utf-8", errors="replace")
-        for m in raw_re.finditer(src):
-            line_no = src.count("\n", 0, m.start()) + 1
-            violations.append(f"{rel}:{line_no} raw SubmarineType.Player; use SubmarineBoundaryGuard.IsPlayerManagedSubmarine()")
+        for path in sorted(root.rglob("*.cs")):
+            rel = path.relative_to(MOD_DIR).as_posix()
+            if rel.endswith(("SubmarineBoundaryGuard.cs", "XeConsoleCommands.cs", "XeConsoleCommands.SelfTest.cs", "XePowerSimHarness.cs")):
+                continue
+            src = path.read_text(encoding="utf-8", errors="replace")
+            for m in raw_re.finditer(src):
+                line_no = src.count("\n", 0, m.start()) + 1
+                violations.append(f"{rel}:{line_no} raw SubmarineType.Player; use SubmarineBoundaryGuard.IsPlayerManagedSubmarine()")
     if violations:
         fail("Raw SubmarineType.Player checks found (blocks player-owned outposts):\n  " + "\n  ".join(violations))
     return ["NO_RAW_SUBTYPE_PLAYER OK"]
+
+
+def audit_allow_different_type() -> list[str]:
+    violations: list[str] = []
+    for root in (MOD_DIR / "SharedSource", MOD_DIR / "ClientSource", MOD_DIR / "ServerSource"):
+        if not root.exists():
+            continue
+        for path in sorted(root.rglob("*.cs")):
+            rel = path.relative_to(MOD_DIR).as_posix()
+            if "/Diagnostics/" in rel:
+                continue
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+            for idx, raw in enumerate(lines, 1):
+                code = raw.split("//", 1)[0]
+                if "IsEntityFoundOnThisSub(" in code:
+                    window = " ".join(lines[idx - 1 : min(len(lines), idx + 2)])
+                    if "includingConnectedSubs: true" in window and "allowDifferentType" not in window:
+                        violations.append(f"{rel}:{idx} missing allowDifferentType: true on connected-sub check")
+    if violations:
+        fail("IsEntityFoundOnThisSub missing allowDifferentType: true:\n  " + "\n  ".join(violations))
+    return ["ALLOW_DIFFERENT_TYPE OK"]
+
+
+def audit_world_entity_interactable() -> list[str]:
+    violations: list[str] = []
+    raw_re = re.compile(r"\.\s*(?:HiddenInGame|NonInteractable)\b")
+    for root in (MOD_DIR / "SharedSource", MOD_DIR / "ClientSource", MOD_DIR / "ServerSource"):
+        if not root.exists():
+            continue
+        for path in sorted(root.rglob("*.cs")):
+            rel = path.relative_to(MOD_DIR).as_posix()
+            if "/Diagnostics/" in rel or rel.endswith("XeItemPolicy.cs"):
+                continue
+            for idx, raw in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                code = raw.split("//", 1)[0]
+                if raw_re.search(code):
+                    violations.append(f"{rel}:{idx} direct HiddenInGame/NonInteractable check; use XeItemPolicy.IsWorldEntityInteractable()")
+    if violations:
+        fail("Bypassed XeItemPolicy.IsWorldEntityInteractable():\n  " + "\n  ".join(violations))
+    return ["WORLD_ENTITY_INTERACTABLE OK"]
 
 
 def audit_no_persistent_noninteractable() -> list[str]:
@@ -549,6 +591,8 @@ def main() -> None:
     lines.extend(audit_bounded_decompress())
     lines.extend(audit_safe_sprite_slice())
     lines.extend(audit_no_raw_subtype_player())
+    lines.extend(audit_allow_different_type())
+    lines.extend(audit_world_entity_interactable())
     lines.extend(audit_no_persistent_noninteractable())
     lines.extend(audit_no_raw_deconstructor_qualify())
     for l in lines:

@@ -123,10 +123,13 @@ namespace Barotrauma.Items.Components
         public void ApplyConfig(XeDriveConfig config)
         {
             if (config == null) { throw new ArgumentNullException(nameof(config)); }
-            Priority = config.Priority;
-            AccessMode = config.AccessMode;
-            AllowTags = config.AllowTags ?? string.Empty;
-            DenyTags = config.DenyTags ?? string.Empty;
+            const int MaxRuleStringLength = 512;
+            Priority = Math.Clamp(config.Priority, -999, 999);
+            AccessMode = Enum.IsDefined(typeof(XeAccessMode), config.AccessMode) ? config.AccessMode : XeAccessMode.ReadWrite;
+            string allow = config.AllowTags ?? string.Empty;
+            string deny = config.DenyTags ?? string.Empty;
+            AllowTags = allow.Length <= MaxRuleStringLength ? allow : allow.Substring(0, MaxRuleStringLength);
+            DenyTags = deny.Length <= MaxRuleStringLength ? deny : deny.Substring(0, MaxRuleStringLength);
         }
 
         public IReadOnlyList<string> GetParsedAllowTags()

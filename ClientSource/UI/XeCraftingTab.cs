@@ -1612,6 +1612,10 @@ namespace XenoEnergistics.UI
             {
                 return Math.Max(1, GetSelectedDeconstructStock());
             }
+            if (mode == CraftingMode.Craft)
+            {
+                return XeAutomationService.MaxCraftOrderCount;
+            }
             return 9999;
         }
 

@@ -457,6 +457,7 @@ namespace XenoEnergistics.Automation
                 job.LastDiagnostic = string.Empty;
                 worker.State = XeJobState.Running;
                 worker.Progress = 0f;
+                worker.PeakProgress = 0f;
                 worker.StatusKey = "xe.job.running";
                 return;
             }
@@ -473,13 +474,25 @@ namespace XenoEnergistics.Automation
                 worker.State = XeJobState.Running;
                 worker.StatusKey = "xe.job.running";
                 worker.Progress = VanillaFabricatorAdapter.GetProgress(fab);
+                worker.PeakProgress = Math.Max(worker.PeakProgress, worker.Progress);
 
                 if (!VanillaFabricatorAdapter.IsBusy(fab))
                 {
-                    worker.State = XeJobState.Collecting;
-                    worker.Progress = 1f;
-                    worker.CollectGraceTimer = 0.30f;
-                    worker.StatusKey = "xe.job.collecting";
+                    if (!outputInv.IsEmpty() || worker.PeakProgress >= 0.85f)
+                    {
+                        worker.State = XeJobState.Collecting;
+                        worker.Progress = 1f;
+                        worker.CollectGraceTimer = 0.30f;
+                        worker.StatusKey = "xe.job.collecting";
+                    }
+                    else
+                    {
+                        // Machine was manually cancelled/cleared mid-cycle with zero output — retry cleanly without false completion.
+                        DepositAllFromInventory(job.GridId, outputInv);
+                        DepositAllFromInventory(job.GridId, inputInv);
+                        _retryCooldowns[job.JobId] = 0.75f;
+                        removeWorker = true;
+                    }
                 }
                 return;
             }
@@ -813,9 +826,8 @@ namespace XenoEnergistics.Automation
                         float outCondRatio;
                         if (deconstructItem.CopyCondition)
                         {
-                            // Match vanilla Deconstructor.cs:754: num3 * itemPrefab.Health * deconstructProduct.OutConditionMax
-                            float outMaxScale = deconstructItem.OutConditionMax > 0f ? deconstructItem.OutConditionMax : 1f;
-                            outCondRatio = condRatio * outMaxScale;
+                            // Match vanilla Deconstructor.cs:306: num3 * itemPrefab.Health * deconstructProduct.OutConditionMax
+                            outCondRatio = condRatio * deconstructItem.OutConditionMax;
                         }
                         else if (deconstructItem.OutConditionMax > deconstructItem.OutConditionMin)
                         {
@@ -823,7 +835,7 @@ namespace XenoEnergistics.Automation
                         }
                         else
                         {
-                            outCondRatio = deconstructItem.OutConditionMax > 0f ? deconstructItem.OutConditionMax : 1f;
+                            outCondRatio = deconstructItem.OutConditionMax;
                         }
                         outCondRatio = Math.Clamp(outCondRatio, 0f, 1f);
                         float? spawnCond = outPrefab.Health > 0f ? outPrefab.Health * outCondRatio : null;
@@ -1058,7 +1070,9 @@ namespace XenoEnergistics.Automation
                         Amount = ing.Amount,
                         MinCondition = ing.MinCondition,
                         MaxCondition = ing.MaxCondition,
-                        ExactQuality = null
+                        ExactQuality = null,
+                        PreferredIdentifier = ing.DefaultItem,
+                        PreferLowestCondition = ing.MaxCondition < 0.9999f
                     });
                 }
 
@@ -1112,6 +1126,8 @@ namespace XenoEnergistics.Automation
                 bool sawNotEmpty = false;
                 var candidates = new List<MachineCandidate>();
 
+                ItemPrefab.Prefabs.TryGet(job.DeconstructKey.Identifier, out var jobPrefab);
+
                 for (int i = 0; i < grid.OnlineAssemblerIds.Count; i++)
                 {
                     ushort id = grid.OnlineAssemblerIds[i];
@@ -1119,6 +1135,7 @@ namespace XenoEnergistics.Automation
                     var assembler = item.GetComponent<XeAutoAssemblerComponent>();
                     var chamberInv = assembler?.WorkChamber?.Inventory;
                     if (assembler == null || !assembler.SupportsDeconstruct || chamberInv == null) { continue; }
+                    if (jobPrefab != null && !CanMachineDeconstructPrefab(item, jobPrefab)) { continue; }
 
                     if (occupiedMachines.Contains(id) || assembler.IsCrafting)
                     {
@@ -1147,6 +1164,7 @@ namespace XenoEnergistics.Automation
                     var inInv = decon?.InputContainer?.Inventory;
                     var outInv = decon?.OutputContainer?.Inventory;
                     if (decon == null || inInv == null || outInv == null) { continue; }
+                    if (jobPrefab != null && !CanMachineDeconstructPrefab(item, jobPrefab)) { continue; }
 
                     if (occupiedMachines.Contains(id) || decon.IsActive)
                     {
@@ -1219,7 +1237,8 @@ namespace XenoEnergistics.Automation
                                 Amount = tryBatch,
                                 MinCondition = 0f,
                                 MaxCondition = 1f,
-                                ExactQuality = job.DeconstructKey.Quality
+                                ExactQuality = job.DeconstructKey.Quality,
+                                ExactVariantKey = job.DeconstructKey.NormalizedVariantKey
                             }
                         };
 
@@ -1255,6 +1274,20 @@ namespace XenoEnergistics.Automation
                     occupiedMachines.Add(cand.MachineId);
                 }
             }
+        }
+
+        private static bool CanMachineDeconstructPrefab(Item machineItem, ItemPrefab prefab)
+        {
+            if (prefab.DeconstructItems.IsEmpty) { return false; }
+            foreach (var entry in prefab.DeconstructItems)
+            {
+                if (entry.RequiredOtherItem is { Length: > 0 }) { continue; }
+                if (XeLinkerComponent.MatchesDeconstructRequirement(machineItem, entry))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static void SyncJobAggregateState(XeAutomationJob job)
@@ -1337,7 +1370,7 @@ namespace XenoEnergistics.Automation
             List<XeNetConditionStockEntry>? wireEntries = null)
         {
             var queries = XeRecipeCatalog.GetConditionalIngredientQueries();
-            var result = storage.CountItemsMatchingConditionsBatch(gridId, queries, totalStock);
+            var result = storage.CountItemsMatchingConditionsBatch(gridId, queries, totalStock, excludeAiLocked: true);
             if (wireEntries != null && result.Count > 0)
             {
                 foreach (var kvp in result)

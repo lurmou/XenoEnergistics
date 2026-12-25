@@ -18,24 +18,29 @@ namespace XenoEnergistics.Core
 {
     public static partial class XeVanillaIntegrationBridge
     {
-        private static List<ushort> CollectPlayerSubOnlineGridIds()
+        private static List<ushort> CollectPlayerSubOnlineGridIds(Character? actor = null)
         {
             var result = new List<(ushort GridId, int FreeSlots)>();
-            if (!Authority.IsServerAuthority || Submarine.MainSub == null || XeServices.Network == null)
+            Submarine? anchorSub = actor?.Submarine ?? Submarine.MainSub;
+            if (!Authority.IsServerAuthority || anchorSub == null || XeServices.Network == null)
             {
                 return new List<ushort>();
             }
 
-            var allowedSubs = new HashSet<Submarine>(Submarine.MainSub.GetConnectedSubs());
+            CharacterTeamType team = actor?.TeamID is { } t && t != CharacterTeamType.None
+                ? t
+                : anchorSub.TeamID;
+            var allowedSubs = new HashSet<Submarine>(anchorSub.GetConnectedSubs());
             var grids = XeServices.Network.GetAllGrids();
             for (int i = 0; i < grids.Count; i++)
             {
                 var grid = grids[i];
                 if (grid.Status != XeNetworkStatus.Online) { continue; }
+                if (actor != null && !XeServices.Network.HasStoragePermission(actor, grid.GridId)) { continue; }
                 if (Entity.FindEntityByID(grid.ControllerId) is not Item ctrlItem ||
                     ctrlItem.Removed ||
                     ctrlItem.Submarine == null ||
-                    !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(ctrlItem.Submarine) ||
+                    !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(ctrlItem.Submarine, team) ||
                     !allowedSubs.Contains(ctrlItem.Submarine))
                 {
                     continue;
@@ -78,7 +83,7 @@ namespace XenoEnergistics.Core
             byte clientKey = client?.SessionId ?? 0;
             if (!TryConsumeDeliverToXeIntent(clientKey, storeIdentifier)) { return; }
 
-            var gridIds = CollectPlayerSubOnlineGridIds();
+            var gridIds = CollectPlayerSubOnlineGridIds(client?.Character);
             if (gridIds.Count == 0) { return; }
 
             _activeDeliverToXeGridIds = gridIds;
@@ -108,7 +113,7 @@ namespace XenoEnergistics.Core
             }
 
             var gridIds = _activeDeliverToXeGridIds;
-            Submarine spawnSub = Submarine.MainSub ?? character.Submarine;
+            Submarine spawnSub = character.Submarine ?? Submarine.MainSub;
             Vector2 spawnPos = character.Position;
             if (XeServices.Network != null)
             {
@@ -238,13 +243,15 @@ namespace XenoEnergistics.Core
                 return;
             }
 
-            // Pure MP client fallback: read synced cell payloads on MainSub/connected player subs (no double-count of physical lockers)
-            if (Submarine.MainSub == null || Item.ItemList == null) { return; }
-            var allowedSubs = Submarine.MainSub.GetConnectedSubs();
+            // Pure MP client fallback: read synced cell payloads on player's current/connected subs (no double-count of physical lockers)
+            Submarine? anchorSub = Character.Controlled?.Submarine ?? Submarine.MainSub;
+            if (anchorSub == null || Item.ItemList == null) { return; }
+            CharacterTeamType team = Character.Controlled?.TeamID ?? anchorSub.TeamID;
+            var allowedSubs = anchorSub.GetConnectedSubs();
             for (int i = 0; i < Item.ItemList.Count; i++)
             {
                 var it = Item.ItemList[i];
-                if (it == null || it.Removed || it.Submarine == null || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(it.Submarine) || !allowedSubs.Contains(it.Submarine)) { continue; }
+                if (it == null || it.Removed || it.Submarine == null || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(it.Submarine, team) || !allowedSubs.Contains(it.Submarine)) { continue; }
                 var cell = it.GetComponent<XeStorageCellComponent>();
                 if (cell == null) { continue; }
                 cell.Store.AccumulateOwnedCounts(dest);
@@ -313,7 +320,10 @@ namespace XenoEnergistics.Core
 
                 int consumed = storage.TryConsumePlayerSubVirtualSellableMatching(
                     pf => pf == si.ItemPrefab,
-                    1);
+                    1,
+                    playerTeam: client?.Character?.TeamID ?? CharacterTeamType.None,
+                    excludeOutposts: true,
+                    actor: client?.Character);
                 if (consumed <= 0) { continue; }
 
                 // Mark Removed=true immediately so BuyBackSoldItems cannot refund marks without restoring virtual stock.
@@ -346,18 +356,24 @@ namespace XenoEnergistics.Core
             dest.Clear();
             if (Authority.IsServerAuthority && XeServices.Storage is XeStorageService storage)
             {
-                storage.CollectPlayerSubVirtualSellableCounts(dest);
+                storage.CollectPlayerSubVirtualSellableCounts(
+                    dest,
+                    playerTeam: Character.Controlled?.TeamID ?? CharacterTeamType.None,
+                    excludeOutposts: true,
+                    actor: Character.Controlled);
                 return;
             }
 
             // Pure MP client fallback: read synced L1 payloads + clean stateless L2 items on connected player subs.
-            if (Submarine.MainSub == null || Item.ItemList == null) { return; }
-            var allowedSubs = Submarine.MainSub.GetConnectedSubs();
+            Submarine? anchorSub = Character.Controlled?.Submarine ?? Submarine.MainSub;
+            if (anchorSub == null || Item.ItemList == null) { return; }
+            CharacterTeamType team = Character.Controlled?.TeamID ?? anchorSub.TeamID;
+            var allowedSubs = anchorSub.GetConnectedSubs();
             string? currentLevelSeed = GameMain.GameSession?.LevelData?.Seed;
             for (int i = 0; i < Item.ItemList.Count; i++)
             {
                 var it = Item.ItemList[i];
-                if (it == null || it.Removed || it.Submarine == null || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(it.Submarine) || !allowedSubs.Contains(it.Submarine)) { continue; }
+                if (it == null || it.Removed || it.Submarine == null || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(it.Submarine, team) || !allowedSubs.Contains(it.Submarine)) { continue; }
                 var cell = it.GetComponent<XeStorageCellComponent>();
                 if (cell == null) { continue; }
                 cell.Store.CollectL1CountsByIdentifier(dest, keyPredicate: null, usableOnly: true, minCondition10ById: GetMinSellCondition10);
@@ -455,12 +471,14 @@ namespace XenoEnergistics.Core
             {
                 return true;
             }
-            if (Submarine.MainSub == null || Item.ItemList == null) { return false; }
-            var allowedSubs = new HashSet<Submarine>(Submarine.MainSub.GetConnectedSubs());
+            Submarine? anchorSub = Character.Controlled?.Submarine ?? Submarine.MainSub;
+            if (anchorSub == null || Item.ItemList == null) { return false; }
+            CharacterTeamType team = Character.Controlled?.TeamID ?? anchorSub.TeamID;
+            var allowedSubs = new HashSet<Submarine>(anchorSub.GetConnectedSubs());
             for (int i = 0; i < Item.ItemList.Count; i++)
             {
                 var it = Item.ItemList[i];
-                if (it == null || it.Removed || it.Submarine == null || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(it.Submarine) || !allowedSubs.Contains(it.Submarine))
+                if (it == null || it.Removed || it.Submarine == null || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(it.Submarine, team) || !allowedSubs.Contains(it.Submarine))
                 {
                     continue;
                 }

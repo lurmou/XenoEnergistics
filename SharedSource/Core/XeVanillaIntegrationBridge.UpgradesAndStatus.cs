@@ -272,7 +272,13 @@ namespace XenoEnergistics.Core
             {
                 var (id, cnt) = virtualToConsume[i];
                 if (!ItemPrefab.Prefabs.TryGet(id, out var pf) || pf == null) { continue; }
-                int consumed = storage.TryConsumePlayerSubVirtualL1Matching(p => p.Identifier.Equals(id), cnt, excludeAiLocked: true, usableOnly: true);
+                int consumed = storage.TryConsumePlayerSubVirtualL1Matching(
+                    p => p.Identifier.Equals(id),
+                    cnt,
+                    excludeAiLocked: true,
+                    usableOnly: true,
+                    playerTeam: Submarine.MainSub?.TeamID ?? CharacterTeamType.Team1,
+                    excludeOutposts: true);
                 for (int n = 0; n < consumed; n++)
                 {
                     takenPrefabs.Add(pf);

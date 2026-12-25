@@ -109,8 +109,8 @@ namespace XenoEnergistics.Core
             RegisterOne("xe_kit", "xe_kit: Spawn XE host terminal, modules, drive, assembler, cells, tools, wires, and sample items.", null);
             RegisterOne("xe_linkall", "xe_linkall: Auto-link submarine containers directly to existing XE Host Terminals.", null);
             RegisterOne("xe_status", "xe_status: Print XE debug mode, grids, drives, cells, machines, jobs, and offline reasons.", null);
-            RegisterOne("xe_power_diag", "xe_power_diag: Dump detailed XE & vanilla power grid diagnostics to console and ModData/XenoEnergistics/power_diag.log.", null);
-            RegisterOne("xe_power_trace", "xe_power_trace [seconds=15|stop]: Continuously log 4Hz power telemetry (GridV, Reactor, VanillaBat, XE Chg/Dis, Overloads) to ModData/XenoEnergistics/power_trace.log.", null);
+            RegisterOne("xe_power_diag", "xe_power_diag: Dump detailed XE & vanilla power grid diagnostics to console (in-memory, no host disk write).", null);
+            RegisterOne("xe_power_trace", "xe_power_trace [seconds=15|stop]: Continuously sample 4Hz power telemetry (GridV, Reactor, VanillaBat, XE Chg/Dis, Overloads) and print summary to console.", null);
             RegisterOne("xe_selftest", "xe_selftest <setup|verify|verify_craft|stress_setup|stress_verify|power_sim_setup|power_sim_start>: Automated real-engine integration self-test.", null);
             RegisterOne("xe_flood", "xe_flood <start [rate=20] [mixed|bulk|weapons] [durationSec=0] [extract=0]|stop|status|bench [bulkCount=500] [weaponCount=100]>: Live random item injection & Bulk/Weapons I/O stutter benchmark.", GetFloodValidArgs);
             RegisterOne("xe_where", "xe_where <itemIdOrName>: Locate exact counts across physical cabinets, nested containers, crew, L1 cells, and L2 vault.", null);
@@ -164,14 +164,14 @@ namespace XenoEnergistics.Core
             _console.RegisterCommand(
                 name,
                 help,
-                CommandFlags.None,
+                CommandFlags.IsCheat,
                 args => DispatchLocal(name, args),
                 getValidArgs);
 #elif SERVER
             _console.RegisterCommand(
                 name,
                 help,
-                CommandFlags.None,
+                CommandFlags.IsCheat,
                 args => DispatchServerConsole(name, args),
                 (client, cursorPos, args) => DispatchClientRelayed(name, client, cursorPos, args),
                 getValidArgs);
@@ -224,13 +224,11 @@ namespace XenoEnergistics.Core
 
         private static void DispatchClientRelayed(string name, Client client, Vector2 cursorPos, string[] args)
         {
-            if (client == null ||
-                (!client.Permissions.HasFlag(ClientPermissions.ManageRound) &&
-                 !client.Permissions.HasFlag(ClientPermissions.ConsoleCommands)))
+            if (client == null || !client.Permissions.HasFlag(ClientPermissions.ConsoleCommands))
             {
                 if (client != null)
                 {
-                    GameMain.Server?.SendConsoleMessage("[XE] Permission denied (requires ManageRound or ConsoleCommands).", client, Color.OrangeRed);
+                    GameMain.Server?.SendConsoleMessage("[XE] Permission denied (requires ConsoleCommands).", client, Color.OrangeRed);
                 }
                 return;
             }
@@ -303,7 +301,7 @@ namespace XenoEnergistics.Core
                     CmdWhere(args, reply);
                     break;
                 case "xe_purge_missing":
-                    CmdPurgeMissing(reply);
+                    CmdPurgeMissing(actor, reply);
                     break;
             }
         }
@@ -804,7 +802,7 @@ namespace XenoEnergistics.Core
             }
 
             float durationSec = 15f;
-            if (args != null && args.Length > 0 && float.TryParse(args[0].Trim(), out float parsed))
+            if (args != null && args.Length > 0 && float.TryParse(args[0].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float parsed))
             {
                 durationSec = Math.Clamp(parsed, 2f, 180f);
             }
@@ -1083,32 +1081,8 @@ namespace XenoEnergistics.Core
 
         private static string WritePowerDiagLog(string content)
         {
-            try
-            {
-                string dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Daedalic Entertainment GmbH",
-                    "Barotrauma",
-                    "ModData",
-                    "XenoEnergistics");
-                Directory.CreateDirectory(dir);
-                string path = Path.Combine(dir, "power_diag.log");
-                File.AppendAllText(path, content + Environment.NewLine, Encoding.UTF8);
-                return path;
-            }
-            catch
-            {
-                string fallback = Path.Combine(Directory.GetCurrentDirectory(), "xe_power_diag.log");
-                try
-                {
-                    File.AppendAllText(fallback, content + Environment.NewLine, Encoding.UTF8);
-                }
-                catch
-                {
-                    // Ignore disk IO failure during unit tests
-                }
-                return fallback;
-            }
+            _ = content;
+            return "(console-only; host disk write disabled)";
         }
 
         private static void CmdWhere(string[] args, Action<string, Color> reply)
@@ -1297,14 +1271,14 @@ namespace XenoEnergistics.Core
             }
         }
 
-        private static void CmdPurgeMissing(Action<string, Color> reply)
+        private static void CmdPurgeMissing(Character? actor, Action<string, Color> reply)
         {
             if (XeServices.Storage is not XeStorageService storage)
             {
                 reply("[XE] Storage service unavailable.", Color.Orange);
                 return;
             }
-            int purged = storage.PurgeAllMissingPrefabsOnPlayerSub();
+            int purged = storage.PurgeAllMissingPrefabsOnPlayerSub(actor?.Submarine);
             reply($"[XE] Purged {purged} missing-mod residual virtual item(s).", purged > 0 ? Color.LightGreen : Color.LightGray);
         }
 

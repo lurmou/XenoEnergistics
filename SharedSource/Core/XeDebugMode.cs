@@ -41,7 +41,6 @@ namespace XenoEnergistics.Core
                 SyncMode = SettingSyncMode.ServerAuthority,
                 IsAllowedToSet = static (_, client) =>
                     client == null ||
-                    client.Permissions.HasFlag(ClientPermissions.ManageRound) ||
                     client.Permissions.HasFlag(ClientPermissions.ConsoleCommands)
             };
 

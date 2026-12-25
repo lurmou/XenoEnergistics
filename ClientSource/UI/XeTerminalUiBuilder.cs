@@ -121,6 +121,11 @@ namespace XenoEnergistics.UI
             private static readonly Dictionary<string, List<XeUiToolbarButtonSpec>> Slots =
                 new(StringComparer.OrdinalIgnoreCase);
 
+            public static void Clear()
+            {
+                Slots.Clear();
+            }
+
             public static void Register(string slotId, XeUiToolbarButtonSpec spec)
             {
                 if (string.IsNullOrWhiteSpace(slotId) || spec == null || string.IsNullOrWhiteSpace(spec.Id))

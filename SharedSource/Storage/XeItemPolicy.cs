@@ -18,7 +18,50 @@ namespace XenoEnergistics.Storage
         private static readonly Identifier CellTag = new("xe_storage_cell");
         private static readonly Identifier WirelessTerminalTag = new("xe_wireless_terminal");
 
+        private static readonly HashSet<Identifier> DepletableSupplyTags = new()
+        {
+            new("oxygensource"),
+            new("refillableoxygensource"),
+            new("weldingfuel"),
+            new("weldingtoolfuel"),
+            new("reactorfuel"),
+            new("mobilebattery"),
+            new("rechargeablegloop"),
+            new("ammobox"),
+            new("magazine"),
+            new("munition"),
+            new("coilgunammo"),
+            new("chaingunammo"),
+            new("pulselaserammo"),
+            new("flakcannonammo"),
+            new("depthchargeammo"),
+            new("railgunammo"),
+            new("medical"),
+            new("chem"),
+            new("flare"),
+            new("extinguisher"),
+            new("consumable"),
+            new("fuel"),
+            new("batterycell"),
+            new("xe_energy_cell")
+        };
+
+        public static bool IsDepletableSupplyPrefab(ItemPrefab? prefab)
+        {
+            if (prefab == null) { return false; }
+            if (prefab.Category.HasFlag(MapEntityCategory.Medical)) { return true; }
+            foreach (var tag in prefab.Tags)
+            {
+                if (DepletableSupplyTags.Contains(tag))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private static readonly Dictionary<Identifier, (bool AllowsAny, bool IsDivingSuit)> PrefabSlotProfileCache = new();
+        private static readonly Dictionary<Identifier, InvSlotType[]> PrefabAllowedSlotsCache = new();
         private static bool _resetRegistered;
 
         private static void EnsureResetRegistered()
@@ -31,6 +74,75 @@ namespace XenoEnergistics.Storage
         public static void ClearCaches()
         {
             PrefabSlotProfileCache.Clear();
+            PrefabAllowedSlotsCache.Clear();
+        }
+
+        public static InvSlotType[] ParseAllowedSlotCombinations(string? slotsAttr)
+        {
+            if (string.IsNullOrWhiteSpace(slotsAttr))
+            {
+                return Array.Empty<InvSlotType>();
+            }
+
+            var combos = new List<InvSlotType>();
+            var parts = slotsAttr.Split(',', StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string part = parts[i].Trim();
+                if (part.Length == 0) { continue; }
+                InvSlotType combined = InvSlotType.None;
+                var tokens = part.Split(new[] { '+', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                for (int t = 0; t < tokens.Length; t++)
+                {
+                    string tok = tokens[t].Trim();
+                    if (tok.Length == 0) { continue; }
+                    if (string.Equals(tok, "bothhands", StringComparison.OrdinalIgnoreCase))
+                    {
+                        combined |= InvSlotType.LeftHand | InvSlotType.RightHand;
+                    }
+                    else if (Enum.TryParse<InvSlotType>(tok, ignoreCase: true, out var st) && st != InvSlotType.None)
+                    {
+                        combined |= st;
+                    }
+                }
+                if (combined != InvSlotType.None && !combos.Contains(combined))
+                {
+                    combos.Add(combined);
+                }
+            }
+            return combos.Count > 0 ? combos.ToArray() : Array.Empty<InvSlotType>();
+        }
+
+        public static InvSlotType[] GetPrefabAllowedSlots(ItemPrefab? prefab)
+        {
+            if (prefab == null) { return new[] { InvSlotType.Any }; }
+            EnsureResetRegistered();
+            if (PrefabAllowedSlotsCache.TryGetValue(prefab.Identifier, out var cached))
+            {
+                return cached;
+            }
+
+            var list = new List<InvSlotType>();
+            if (prefab.ConfigElement != null)
+            {
+                foreach (var elem in prefab.ConfigElement.Elements())
+                {
+                    string slotsStr = elem.GetAttributeString("slots", string.Empty);
+                    if (string.IsNullOrWhiteSpace(slotsStr)) { continue; }
+                    var parsed = ParseAllowedSlotCombinations(slotsStr);
+                    for (int i = 0; i < parsed.Length; i++)
+                    {
+                        if (!list.Contains(parsed[i]))
+                        {
+                            list.Add(parsed[i]);
+                        }
+                    }
+                }
+            }
+
+            var result = list.Count > 0 ? list.ToArray() : new[] { InvSlotType.Any };
+            PrefabAllowedSlotsCache[prefab.Identifier] = result;
+            return result;
         }
 
         public static (bool AllowsAny, bool IsDivingSuit) GetPrefabSlotProfile(ItemPrefab? prefab)

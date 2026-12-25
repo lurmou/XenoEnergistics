@@ -1221,22 +1221,34 @@ namespace XenoEnergistics.UI
 
         private static string GetRecipeMachineTag(XeRecipeSpec spec)
         {
+            string firstOtherId = string.Empty;
             bool hasMed = false;
             for (int i = 0; i < spec.SuitableFabricators.Count; i++)
             {
-                if (spec.SuitableFabricators[i].Value.Equals("medicalfabricator", StringComparison.OrdinalIgnoreCase))
+                string val = spec.SuitableFabricators[i].Value;
+                if (val.Equals("medicalfabricator", StringComparison.OrdinalIgnoreCase))
                 {
                     hasMed = true;
                 }
-                if (spec.SuitableFabricators[i].Value.Equals("fabricator", StringComparison.OrdinalIgnoreCase))
+                else if (val.Equals("fabricator", StringComparison.OrdinalIgnoreCase))
                 {
                     return TextManager.Get("xe.craft.badge.fab").Fallback("Fabricator").Value;
                 }
+                else if (string.IsNullOrEmpty(firstOtherId) && !string.IsNullOrWhiteSpace(val))
+                {
+                    firstOtherId = val;
+                }
             }
 
-            return hasMed
-                ? TextManager.Get("xe.craft.badge.med").Fallback("Medical").Value
-                : TextManager.Get("xe.craft.badge.asm").Fallback("Assembler").Value;
+            if (hasMed)
+            {
+                return TextManager.Get("xe.craft.badge.med").Fallback("Medical").Value;
+            }
+            if (!string.IsNullOrEmpty(firstOtherId))
+            {
+                return GetMachineFilterDisplayName(firstOtherId);
+            }
+            return TextManager.Get("xe.craft.badge.asm").Fallback("Assembler").Value;
         }
 
         private static bool IsSpecUnlocked(XeRecipeSpec spec)

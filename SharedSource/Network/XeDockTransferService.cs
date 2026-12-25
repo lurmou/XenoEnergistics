@@ -18,32 +18,48 @@ namespace XenoEnergistics.Network
 
         public static bool HasDockedPartnerSub(ushort terminalId)
         {
-            if (terminalId == 0) { return false; }
-            if (Entity.FindEntityByID(terminalId) is not Item termItem || termItem.Removed || termItem.Submarine == null)
+            var termSub = XeFloorCollectorService.ResolveTerminalSubmarine(terminalId);
+            if (termSub == null)
             {
                 return false;
             }
-            return FindDockedPartnerSubs(termItem.Submarine, null, out _) > 0;
+            return FindDockedPartnerSubs(termSub, null, out _) > 0;
         }
 
         public static int FindDockedPartnerSubs(Submarine? hostSub, List<Submarine>? outPartners, out string firstName)
         {
             firstName = string.Empty;
             if (hostSub == null) { return 0; }
-            int count = 0;
             var team = hostSub.TeamID;
+            var matches = new List<Submarine>();
+            bool seenOutpost = false;
             foreach (var other in hostSub.GetConnectedSubs())
             {
                 if (other == null || other.ID == hostSub.ID) { continue; }
                 if (!SubmarineBoundaryGuard.IsPlayerManagedSubmarine(other, team)) { continue; }
-                count++;
-                if (string.IsNullOrEmpty(firstName))
+                // Collapse connected OutpostModules belonging to the same player colony so modules aren't double-counted.
+                if (other.Info?.Type == SubmarineType.OutpostModule)
                 {
-                    firstName = other.Info?.Name ?? $"Sub #{other.ID}";
+                    if (seenOutpost) { continue; }
+                    seenOutpost = true;
                 }
-                outPartners?.Add(other);
+                else if (other.Info?.Type == SubmarineType.Outpost)
+                {
+                    seenOutpost = true;
+                }
+                matches.Add(other);
             }
-            return count;
+            matches.Sort(static (a, b) => a.ID.CompareTo(b.ID));
+            for (int i = 0; i < matches.Count; i++)
+            {
+                var m = matches[i];
+                if (i == 0)
+                {
+                    firstName = m.Info?.Name ?? $"Sub #{m.ID}";
+                }
+                outPartners?.Add(m);
+            }
+            return matches.Count;
         }
 
         public static XeNetDockTransferStatus InspectDockStatus(ushort terminalId, Character? actor)
@@ -59,18 +75,27 @@ namespace XenoEnergistics.Network
                 return result;
             }
 
-            if (Entity.FindEntityByID(terminalId) is not Item termItem || termItem.Removed || termItem.Submarine == null)
+            var termSub = XeFloorCollectorService.ResolveTerminalSubmarine(terminalId, actor);
+            if (termSub == null)
             {
                 return result;
             }
 
-            result.PartnerCount = FindDockedPartnerSubs(termItem.Submarine, null, out string partnerName);
+            result.PartnerCount = FindDockedPartnerSubs(termSub, null, out string partnerName);
             result.PartnerName = partnerName;
 
-            var grid = XeServices.Network.ResolveGridForTerminal(terminalId);
+            var grid = XeServices.Network.ResolveGridForTerminal(terminalId, actor);
             if (grid == null || !grid.IsOnline)
             {
                 return result;
+            }
+            if (actor != null && !XeDebugMode.Enabled)
+            {
+                if (!XePermissionGuard.IsSameTeamForSubmarineAccess(actor, termSub) ||
+                    !XeServices.Network.HasStoragePermission(actor, grid.GridId))
+                {
+                    return result;
+                }
             }
 
             result.GridId = grid.GridId;
@@ -83,7 +108,6 @@ namespace XenoEnergistics.Network
             result.BufferInItemCount = bufferInStacks;
             result.PickupOutCabinetCount = pickupOutCabs;
             result.CanSync = result.PartnerCount > 0 && (bufferInCabs > 0 || pickupOutCabs > 0);
-            _ = actor;
             return result;
         }
 
@@ -99,7 +123,8 @@ namespace XenoEnergistics.Network
                 return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
             }
 
-            if (Entity.FindEntityByID(terminalId) is not Item termItem || termItem.Removed || termItem.Submarine == null)
+            var termSub = XeFloorCollectorService.ResolveTerminalSubmarine(terminalId, actor);
+            if (termSub == null)
             {
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
             }
@@ -109,8 +134,20 @@ namespace XenoEnergistics.Network
             {
                 return XeCommandResult.Fail(XeResultCode.NetworkOffline, "xe.result.networkoffline");
             }
+            if (!XeDebugMode.Enabled)
+            {
+                if (!XePermissionGuard.IsSameTeamForSubmarineAccess(actor, termSub) ||
+                    (actor!.TeamID != CharacterTeamType.None && grid.TeamId != CharacterTeamType.None && actor.TeamID != grid.TeamId))
+                {
+                    return XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.linkfail.notsameteam");
+                }
+                if (!XeServices.Network.HasStoragePermission(actor, grid.GridId))
+                {
+                    return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
+                }
+            }
 
-            if (FindDockedPartnerSubs(termItem.Submarine, null, out _) <= 0)
+            if (FindDockedPartnerSubs(termSub, null, out _) <= 0)
             {
                 return XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.dock.msg.notdocked");
             }

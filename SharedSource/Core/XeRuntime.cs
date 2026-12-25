@@ -35,6 +35,7 @@ namespace XenoEnergistics.Core
         public static void OnContentLoaded()
         {
             EnsureServicesCreated();
+            XeHarmonyPatches.RetryOptionalCompatPatches();
         }
 
         public static void EnsureServicesCreated()
@@ -76,6 +77,16 @@ namespace XenoEnergistics.Core
         private static void OnRoundStarted(GameSession gameSession)
         {
             EnsureServicesCreated();
+            XeHarmonyPatches.RetryOptionalCompatPatches();
+            if (Authority.IsMultiplayer && XeDebugMode.Enabled)
+            {
+                try
+                {
+                    PluginServiceProvider.GetService<IDebugConsole>()?.ThrowError(
+                        "[XenoEnergistics] WARNING: XeDebugMode is ENABLED in Multiplayer! All permission, team, range, and power guards are bypassed.");
+                }
+                catch { }
+            }
             if (Authority.IsServerAuthority)
             {
                 XeServices.Network?.MarkTopologyDirty();
@@ -85,7 +96,7 @@ namespace XenoEnergistics.Core
             }
         }
 
-        private static void OnRoundEnded(GameSession gameSession)
+        private static void RunAllRoundResets()
         {
             XeMissionBridge.Reset();
             XeVanillaIntegrationBridge.Reset();
@@ -104,6 +115,11 @@ namespace XenoEnergistics.Core
             XeServices.Network?.Reset();
             XenoEnergistics.Network.XeNodeRegistry.Clear();
             XeSessionLifecycle.RunRoundResets();
+        }
+
+        private static void OnRoundEnded(GameSession gameSession)
+        {
+            RunAllRoundResets();
 #if SERVER
             XenoEnergistics.Net.ServerMessenger.ClearRoundCaches();
 #endif
@@ -170,11 +186,7 @@ namespace XenoEnergistics.Core
             postUpdateHook = null;
             hookService = null;
 
-            XeServices.Automation?.Reset();
-            XeServices.Storage?.Reset();
-            XeServices.Network?.Reset();
-            XenoEnergistics.Network.XeNodeRegistry.Clear();
-            XeSessionLifecycle.RunRoundResets();
+            RunAllRoundResets();
             XeSessionLifecycle.ClearRegistrations();
         }
     }

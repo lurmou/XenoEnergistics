@@ -119,13 +119,26 @@ namespace Barotrauma.Items.Components
             }
         }
 
+        private static readonly Identifier StandardDeconstructorTag = new("deconstructor");
+
+        public static bool IsAutoDeconstructorTagMatch(bool isAutoDecon, Identifier requiredTag)
+        {
+            return isAutoDecon && requiredTag == StandardDeconstructorTag;
+        }
+
         public static bool MatchesDeconstructRequirement(Item? deconItem, DeconstructItem entry)
         {
             if (deconItem == null || deconItem.Removed) { return false; }
             if (entry.RequiredDeconstructor.Length == 0) { return true; }
-            // Mirror vanilla Deconstructor.cs:997 (item.HasTag(req) || item.Prefab.Identifier == req) plus VariantOf chain.
+            bool isAutoDecon = deconItem.GetComponent<XeAutoAssemblerComponent>()?.SupportsDeconstruct == true;
+            // Mirror vanilla Deconstructor.cs:997 (item.HasTag(req) || item.Prefab.Identifier == req) plus VariantOf chain,
+            // and treat XE's compact auto-deconstructor as matching the default "deconstructor" requirement (not research stations).
             foreach (var req in entry.RequiredDeconstructor)
             {
+                if (IsAutoDeconstructorTagMatch(isAutoDecon, req))
+                {
+                    return true;
+                }
                 if (deconItem.HasTag(req) || MatchesPrefabOrVariant(deconItem.Prefab, req))
                 {
                     return true;

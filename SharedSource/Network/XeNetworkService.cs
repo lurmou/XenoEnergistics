@@ -26,9 +26,10 @@ namespace XenoEnergistics.Network
         private Dictionary<ushort, XeGridSnapshot> _gridsById = new();
         private Dictionary<ushort, XeGridSnapshot> _gridByEntityId = new();
         private Dictionary<ushort, XeNodeRuntimeState> _nodeStates = new();
-        private readonly Dictionary<ushort, Vector2> _bridgePositions = new();
+        private readonly Dictionary<ushort, (int SubId, Vector2 LocalPos)> _bridgePositions = new();
         private readonly HashSet<int> _subIdsWithWirelessPower = new();
         private readonly HashSet<int> _subIdsWithHeavyNodesBlocked = new();
+        private readonly HashSet<int> _subIdsWithHealthyHeavyController = new();
         private readonly HashSet<int> _subIdsOnControllerUps = new();
         private readonly Dictionary<int, float> _wirelessVoltageBySub = new();
         private readonly Dictionary<ushort, bool> _lastHubSupplyState = new();
@@ -258,7 +259,7 @@ namespace XenoEnergistics.Network
 
                 if (team != CharacterTeamType.None &&
                     grid.TeamId != CharacterTeamType.None &&
-                    !Character.IsOnFriendlyTeam(team, grid.TeamId))
+                    team != grid.TeamId)
                 {
                     continue;
                 }
@@ -529,6 +530,15 @@ namespace XenoEnergistics.Network
             return false;
         }
 
+        public bool CanActorAccessSubmarineViaDisplayPanel(Character? actor, Submarine? targetSub)
+        {
+            if (actor == null || targetSub == null) { return false; }
+            if (actor.SelectedItem is not Item sel || sel.Removed || sel.Submarine != targetSub) { return false; }
+            if (sel.GetComponent<XeDisplayPanelComponent>() == null) { return false; }
+            if (!XePermissionGuard.IsSameTeamForSubmarineAccess(actor, targetSub)) { return false; }
+            return CanInteractWithEntity(actor, sel.ID);
+        }
+
         public XeCommandResult ExecuteUpdatePowerHubMode(
             Character? actor,
             ushort hubId,
@@ -557,7 +567,8 @@ namespace XenoEnergistics.Network
                 }
 
                 bool viaTerminal = XeServices.Storage != null && XeServices.Storage.CanActorAccessEntityViaTerminal(actor, hubId);
-                if (!XeDebugMode.Enabled && !viaTerminal && !CanInteractWithEntity(actor, hubId))
+                bool viaPanel = CanActorAccessSubmarineViaDisplayPanel(actor, hubItem.Submarine);
+                if (!XeDebugMode.Enabled && !viaTerminal && !viaPanel && !CanInteractWithEntity(actor, hubId))
                 {
                     return XeCommandResult.Fail(XeResultCode.OutOfRange, "xe.result.outofrange");
                 }
@@ -816,10 +827,25 @@ namespace XenoEnergistics.Network
             int changed = 0;
             if (linkAll)
             {
+                var allowedSubs = new HashSet<Submarine>();
+                for (int h = 0; h < hosts.Count; h++)
+                {
+                    if (hosts[h].Submarine is { } hs)
+                    {
+                        foreach (var cs in hs.GetConnectedSubs())
+                        {
+                            if (cs != null && SubmarineBoundaryGuard.IsPlayerManagedSubmarine(cs, grid.TeamId))
+                            {
+                                allowedSubs.Add(cs);
+                            }
+                        }
+                    }
+                }
                 for (int i = 0; i < Item.ItemList.Count; i++)
                 {
                     var cont = Item.ItemList[i];
                     if (!IsDebugAutoMountContainer(cont)) { continue; }
+                    if (allowedSubs.Count > 0 && (cont.Submarine == null || !allowedSubs.Contains(cont.Submarine))) { continue; }
                     if (GetBusesForContainer(cont.ID).Count > 0) { continue; }
 
                     // Pick nearest controller host with spare target capacity
@@ -1005,6 +1031,7 @@ namespace XenoEnergistics.Network
             _bridgePositions.Clear();
             _subIdsWithWirelessPower.Clear();
             _subIdsWithHeavyNodesBlocked.Clear();
+            _subIdsWithHealthyHeavyController.Clear();
             _subIdsOnControllerUps.Clear();
             _wirelessVoltageBySub.Clear();
             _controllersBuffer.Clear();
@@ -1307,17 +1334,22 @@ namespace XenoEnergistics.Network
                 }
 
                 int subId = ctrl.Item.Submarine.ID;
-                bool hasMainPower = ctrl.HasPower || ctrl.IsSupplyingWirelessPower || _subIdsWithWirelessPower.Contains(subId);
+                bool hasMainPower = ctrl.HasPower || ctrl.ActiveSource == XePowerHubSource.GridWire;
                 ctrl.TickEmergencyUps(deltaTime, hasMainPower);
                 if (ctrl.IsOnEmergencyUps)
                 {
                     _subIdsOnControllerUps.Add(subId);
                 }
-                if (!ctrl.CanRunHeavyNodes)
+                if (ctrl.CanRunHeavyNodes)
+                {
+                    _subIdsWithHealthyHeavyController.Add(subId);
+                }
+                else
                 {
                     _subIdsWithHeavyNodesBlocked.Add(subId);
                 }
             }
+            _subIdsWithHeavyNodesBlocked.ExceptWith(_subIdsWithHealthyHeavyController);
 
             if (_lastHubSupplyState.Count != _seenHubIds.Count)
             {
@@ -1356,8 +1388,9 @@ namespace XenoEnergistics.Network
                     return true;
                 }
 
-                if (_bridgePositions.TryGetValue(entityId, out var prevPos) &&
-                    Vector2.DistanceSquared(item.WorldPosition, prevPos) > 16f)
+                if (_bridgePositions.TryGetValue(entityId, out var prevBridge) &&
+                    (prevBridge.SubId != (item.Submarine?.ID ?? 0) ||
+                     Vector2.DistanceSquared(item.Position, prevBridge.LocalPos) > 16f))
                 {
                     return true;
                 }
@@ -1549,7 +1582,7 @@ namespace XenoEnergistics.Network
                     (debugMode || (hasPower && item.ConditionPercentage >= XeGridBuilder.MinConditionPercentage)))
                 {
                     activeBridges.Add((item, controller));
-                    _bridgePositions[item.ID] = item.WorldPosition;
+                    _bridgePositions[item.ID] = (item.Submarine?.ID ?? 0, item.Position);
                 }
 
                 if (panel != null)

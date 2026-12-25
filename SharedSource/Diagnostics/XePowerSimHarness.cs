@@ -1283,15 +1283,7 @@ namespace XenoEnergistics.Power
 
         private static void WriteReport(string text)
         {
-            try
-            {
-                string dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Daedalic Entertainment GmbH", "Barotrauma", "ModData", "XenoEnergistics");
-                Directory.CreateDirectory(dir);
-                File.WriteAllText(Path.Combine(dir, "power_sim_report.log"), text, Encoding.UTF8);
-            }
-            catch { }
+            _ = text;
         }
 
         public static void Reset()

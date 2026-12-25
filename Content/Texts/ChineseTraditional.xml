@@ -23,13 +23,13 @@
   <xe.ui.bandwidth>頻寬</xe.ui.bandwidth>
   <xe.ui.filter.all>全部</xe.ui.filter.all>
   <xe.ui.filter.usable>可用</xe.ui.filter.usable>
-  <xe.ui.filter.degraded>低耐久</xe.ui.filter.degraded>
+  <xe.ui.filter.degraded>低餘量/耐久</xe.ui.filter.degraded>
   <xe.ui.sort.count>按數量</xe.ui.sort.count>
   <xe.ui.sort.name>按名稱</xe.ui.sort.name>
   <xe.ui.depositheld>存入雙手物品</xe.ui.depositheld>
   <xe.ui.quickdeposit>一鍵存入</xe.ui.quickdeposit>
   <xe.ui.usable>可用</xe.ui.usable>
-  <xe.ui.degraded>受損</xe.ui.degraded>
+  <xe.ui.degraded>偏低</xe.ui.degraded>
 
   <xe.bus.title>儲物櫃規則配置</xe.bus.title>
   <xe.bus.priority>優先級(大優先)</xe.bus.priority>
@@ -799,7 +799,8 @@
   <xe.ui.variant.moretypes>... 其餘 +%1 種</xe.ui.variant.moretypes>
 
   <xe.ui.variant.illicit>來源受限 / 贓物</xe.ui.variant.illicit>
-  <xe.ui.degraded.body>本體受損 (&lt;20%)</xe.ui.degraded.body>
+  <xe.ui.degraded.body>耐久不足 (&lt;20%)</xe.ui.degraded.body>
+  <xe.ui.degraded.low>餘量不足 (&lt;20%)</xe.ui.degraded.low>
   <xe.wpower.msg.noneenrolled>無新增設備可接入 XE 無線供電</xe.wpower.msg.noneenrolled>
   <xe.msg.autorefillthreshold>已將自動回充閾值設為 ≤%1%</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>點擊切換自動回充觸發閾值（0% / 20% / 50% / 99%）。充氣架與充電座直接依此閾值輪換；加工台回充配方仍受原版最大耐久上限限制。</xe.craft.autorefillthreshold.tip>

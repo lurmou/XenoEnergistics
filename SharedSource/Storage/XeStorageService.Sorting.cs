@@ -108,6 +108,7 @@ namespace XenoEnergistics.Storage
                 for (int s = 0; s < containers.Count && moved < maxSortMoves; s++)
                 {
                     var src = containers[s];
+                    if (src.Mounted.Item.HasTag(Tags.DontSellItems)) { continue; }
                     var srcInv = src.Mounted.Container.Inventory;
                     if (srcInv == null || srcInv.IsEmpty()) { continue; }
 
@@ -229,6 +230,7 @@ namespace XenoEnergistics.Storage
                 for (int s = 0; s < containers.Count && moved < maxImportItems; s++)
                 {
                     var src = containers[s];
+                    if (src.Mounted.Item.HasTag(Tags.DontSellItems)) { continue; }
                     var srcInv = src.Mounted.Container.Inventory;
                     if (srcInv == null) { continue; }
 
@@ -440,7 +442,7 @@ namespace XenoEnergistics.Storage
                     for (int c = 0; c < childItems.Count; c++)
                     {
                         var child = childItems[c];
-                        if (child.Removed || child.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(child.ID) || child.HasTag(DontTakeTag)) { continue; }
+                        if (child.Removed || child.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(child.ID) || child.HasTag(DontTakeTag) || XeMissionBridge.IsProtectedMissionItem(child)) { continue; }
 
                         // Safe 2-level unpack for nested cargo crates (e.g. unitloaddevice -> metalcrate -> supplies).
                         if (IsSafeAutoUnpackCrate(child) && child.OwnInventory is { } nestedOwn && !nestedOwn.IsEmpty())
@@ -449,7 +451,7 @@ namespace XenoEnergistics.Storage
                             for (int n = 0; n < nestedItems.Count; n++)
                             {
                                 var inner = nestedItems[n];
-                                if (inner.Removed || inner.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(inner.ID) || inner.HasTag(DontTakeTag)) { continue; }
+                                if (inner.Removed || inner.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(inner.ID) || inner.HasTag(DontTakeTag) || XeMissionBridge.IsProtectedMissionItem(inner)) { continue; }
                                 if (TryInsertItemIntoGrid(grid!.GridId, inner, actor, excludeContainerId: terminalId, out var innerCode))
                                 {
                                     moved++;
@@ -518,6 +520,10 @@ namespace XenoEnergistics.Storage
             if (grid == null)
             {
                 return XeCommandResult.Fail(XeResultCode.NetworkOffline, "xe.result.networkoffline");
+            }
+            if (_boundNetwork != null && !_boundNetwork.HasStoragePermission(actor!, grid.GridId))
+            {
+                return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
             }
 
             if (!VanillaFabricatorAdapter.TryGetRecipe(fab, recipeHash, out var recipe) ||
@@ -680,7 +686,9 @@ namespace XenoEnergistics.Storage
                         Amount = missing,
                         MinCondition = req.MinCondition,
                         MaxCondition = req.MaxCondition,
-                        ExactQuality = null
+                        ExactQuality = null,
+                        PreferredIdentifier = req.DefaultItem,
+                        PreferLowestCondition = req.MaxCondition < 0.9999f
                     });
                 }
             }

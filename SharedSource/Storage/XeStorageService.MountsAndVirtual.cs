@@ -1346,7 +1346,7 @@ namespace XenoEnergistics.Storage
 
         private static bool IsOxygenRefillStation(Item? item)
         {
-            return item != null && !item.Removed && item.HasTag(OxygenTankRefillerTag);
+            return item != null && !item.Removed && item.HasTag(OxygenTankRefillerTag) && !XeItemPolicy.IsDivingSuitLocker(item);
         }
 
         private static bool IsBatteryRechargeStation(Item? item)
@@ -1354,15 +1354,42 @@ namespace XenoEnergistics.Storage
             return item != null && !item.Removed && (item.HasTag(BatteryRechargerTag) || item.HasTag(ChargingDockTag));
         }
 
+        private static bool IsGloopRechargeStation(Item? item)
+        {
+            return item != null && !item.Removed && item.HasTag(GloopRechargerTag);
+        }
+
         private static bool IsAnyRefillStation(Item? item)
         {
-            return IsOxygenRefillStation(item) || IsBatteryRechargeStation(item);
+            return IsOxygenRefillStation(item) || IsBatteryRechargeStation(item) || IsGloopRechargeStation(item);
         }
 
         private static bool IsStationPowered(Item? item)
         {
-            if (item == null || item.Removed) { return false; }
-            return item.GetComponent<Powered>() is not { HasPower: false };
+            if (item == null || item.Removed || item.Condition <= 0f) { return false; }
+            if (item.GetComponent<PowerContainer>() is { } pc)
+            {
+                return pc.Charge > 0.01f;
+            }
+            if (item.GetComponent<Vent>() is { } vent)
+            {
+                return vent.TotalOxygenFlow > 0f && !item.InWater;
+            }
+            bool sawPowered = false;
+            foreach (var p in item.GetComponents<Powered>())
+            {
+                if (p == null || p is LightComponent) { continue; }
+                if (string.Equals(p.GetType().Name, "OxygenGenerator", StringComparison.Ordinal))
+                {
+                    return p.HasPower || p.PowerConsumption <= 0f;
+                }
+                sawPowered = true;
+                if (p.PowerConsumption > 0f && !p.HasPower)
+                {
+                    return false;
+                }
+            }
+            return sawPowered || true;
         }
 
         private static bool NeedsRefillOrRecharge(Item? item, out bool isOxygen, out bool isBattery)

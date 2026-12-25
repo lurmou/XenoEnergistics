@@ -63,7 +63,12 @@ namespace XenoEnergistics.UI
         public static void ClosePopup()
         {
             _activeDisplayId = 0;
-            _rootFrame = null;
+            if (_rootFrame != null)
+            {
+                _rootFrame.Visible = false;
+                _rootFrame.RectTransform.Parent = null;
+                _rootFrame = null;
+            }
             _cloneOverlay = null;
             _cloneList = null;
             _picker = null;
@@ -234,6 +239,12 @@ namespace XenoEnergistics.UI
 
         private static void BuildFrame()
         {
+            if (_rootFrame != null)
+            {
+                _rootFrame.Visible = false;
+                _rootFrame.RectTransform.Parent = null;
+                _rootFrame = null;
+            }
             _lastGraphicsW = GameMain.GraphicsWidth;
             _lastGraphicsH = GameMain.GraphicsHeight;
 

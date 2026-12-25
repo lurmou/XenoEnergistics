@@ -147,18 +147,7 @@ namespace XenoEnergistics.Power
                 $"=== XE POWER TRACE END samples={_sampleCount} PeakV={_peakVoltage:0.00}V MinV={minV:0.00}V MaxChgStep={_maxChargeStepWatts:0.0}W/tick JbOverloadTicks={_jbOverloadTicks} ===";
             Buffer.AppendLine(summary);
 
-            try
-            {
-                string? dir = Path.GetDirectoryName(_logPath);
-                if (!string.IsNullOrEmpty(dir)) { Directory.CreateDirectory(dir); }
-                File.AppendAllText(_logPath, Buffer.ToString() + Environment.NewLine, Encoding.UTF8);
-            }
-            catch
-            {
-                // Ignore disk IO failure
-            }
-
-            reply?.Invoke($"[XE] {summary} -> {_logPath}", _jbOverloadTicks == 0 ? Color.LightGreen : Color.Orange);
+            reply?.Invoke($"[XE] {summary} (console-only; {Buffer.Length} chars)", _jbOverloadTicks == 0 ? Color.LightGreen : Color.Orange);
             Buffer.Clear();
             _finishReply = null;
         }
@@ -196,29 +185,18 @@ namespace XenoEnergistics.Power
             return count;
         }
 
-        private static string ResolveTraceLogPath()
-        {
-            try
-            {
-                string dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Daedalic Entertainment GmbH",
-                    "Barotrauma",
-                    "ModData",
-                    "XenoEnergistics");
-                Directory.CreateDirectory(dir);
-                return Path.Combine(dir, "power_trace.log");
-            }
-            catch
-            {
-                return Path.Combine(Directory.GetCurrentDirectory(), "xe_power_trace.log");
-            }
-        }
+        private static string ResolveTraceLogPath() => "(in-memory)";
 
         public static void Reset()
         {
             _active = false;
             _finishReply = null;
+            _peakVoltage = 0f;
+            _minVoltage = float.MaxValue;
+            _jbOverloadTicks = 0;
+            _maxChargeStepWatts = 0f;
+            _targetSubId = 0;
+            _logPath = string.Empty;
             Buffer.Clear();
         }
     }

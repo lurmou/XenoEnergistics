@@ -75,6 +75,33 @@ namespace Barotrauma.Items.Components
         partial void OnClientSelected();
         partial void OnClientRemoved();
 
+        public override void Load(ContentXElement componentElement, bool usePrefabValues, IdRemap idRemap, bool isItemSwap)
+        {
+            base.Load(componentElement, usePrefabValues, idRemap, isItemSwap);
+            if (idRemap != null && !ReferenceEquals(idRemap, IdRemap.DiscardId) && !string.IsNullOrWhiteSpace(DisplayConfigJson))
+            {
+                EnsureConfigParsed();
+                bool changed = false;
+                for (int i = 0; i < _cachedConfig.Widgets.Count; i++)
+                {
+                    var w = _cachedConfig.Widgets[i];
+                    if (w.TargetMachineId == 0) { continue; }
+                    ushort mapped = idRemap.GetOffsetId(w.TargetMachineId);
+                    if (mapped != 0 && mapped != w.TargetMachineId)
+                    {
+                        w.TargetMachineId = mapped;
+                        changed = true;
+                    }
+                }
+                if (changed)
+                {
+                    DisplayConfigJson = XeDisplayConfigCodec.Serialize(_cachedConfig);
+                    _lastParsedJson = DisplayConfigJson;
+                    ConfigRevision++;
+                }
+            }
+        }
+
         public override void OnItemLoaded()
         {
             base.OnItemLoaded();
@@ -331,8 +358,8 @@ namespace Barotrauma.Items.Components
 
                 var net = XeServices.Network;
                 var storage = XeServices.Storage;
-                var grid = net?.GetGridForEntity(item.ID);
-                if (grid != null && grid.IsOnline && net!.IsNodeOnline(item.ID) && storage != null)
+                var grid = XenoEnergistics.Display.XeDisplayTelemetryService.ResolveGridForPanel(item);
+                if (grid != null && grid.IsOnline && storage != null)
                 {
                     var counts = w.OnlyCountUsable
                         ? storage.GetUsableItemCountsByIdentifier(grid.GridId)

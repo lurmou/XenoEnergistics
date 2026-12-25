@@ -101,13 +101,29 @@ namespace XenoEnergistics.Display
 
             if (actor != null)
             {
-                if (actor.Removed || actor.IsDead || actor.IsIncapacitated)
+                if (!XePermissionGuard.IsCharacterInteractionEligible(actor))
                 {
                     return XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
                 }
-                if (!XeDebugMode.Enabled && XeServices.Network != null && !XeServices.Network.CanInteractWithEntity(actor, displayItemId))
+                if (!XeDebugMode.Enabled && XeServices.Network != null)
                 {
-                    return XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized");
+                    if (!XeServices.Network.CanInteractWithEntity(actor, displayItemId))
+                    {
+                        return XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized");
+                    }
+                    var grids = XeServices.Network.GetAllGrids();
+                    for (int i = 0; i < grids.Count; i++)
+                    {
+                        var g = grids[i];
+                        if (!g.IsOnline) { continue; }
+                        if (displayItem.Submarine != null &&
+                            Entity.FindEntityByID(g.ControllerId) is Item ctrl &&
+                            ctrl.Submarine?.ID == displayItem.Submarine.ID &&
+                            !XeServices.Network.HasAdminPermission(actor, g.GridId))
+                        {
+                            return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
+                        }
+                    }
                 }
             }
 
@@ -282,7 +298,7 @@ namespace XenoEnergistics.Display
             };
         }
 
-        private static void PersistSubmarineBindings(Submarine? sub)
+        public static void PersistSubmarineBindings(Submarine? sub)
         {
             if (sub == null) { return; }
 
@@ -322,6 +338,10 @@ namespace XenoEnergistics.Display
             EvalCaches.Clear();
             _accum = 0f;
             _hydratedFromControllers = false;
+        }
+
+        public static void ClearEventHandlers()
+        {
             OnVanillaDisplayBindSynced = null;
         }
     }

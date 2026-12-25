@@ -142,6 +142,7 @@ namespace XenoEnergistics.Net
 
             XeCommandBus.ClearTransports();
             ClearCaches();
+            XenoEnergistics.UI.XeUiChromeHelper.XeUiToolbarRegistry.Clear();
             OnBusConfigSynced = null;
             OnGridStatusSynced = null;
             gameNetwork = null;
@@ -199,6 +200,10 @@ namespace XenoEnergistics.Net
             XenoEnergistics.UI.XeNetworkManagerTab.ResetStaticCache();
             XenoEnergistics.UI.XeFloorCollectorOverlay.Reset();
             XenoEnergistics.UI.XeDockTransferOverlay.Reset();
+            XenoEnergistics.UI.XeFabricatorBridge.Reset();
+            XenoEnergistics.UI.XeWirelessHotkeyController.Reset();
+            XenoEnergistics.UI.XeVanillaDisplayUiBuilder.ClosePopup();
+            XenoEnergistics.UI.XeCabinetQuickRuleOverlay.Reset();
             XenoEnergistics.HudOverlay.XeHudOverlayController.ResetRound();
         }
 
@@ -707,6 +712,7 @@ namespace XenoEnergistics.Net
 
         private static void SendTerminalPresetUpdate(XeNetTerminalPresetUpdate req)
         {
+            if (!Authority.IsClientOnly) { return; }
             gameNetwork?.Send(XeNetHeader.TerminalPresetUpdate, req);
         }
 

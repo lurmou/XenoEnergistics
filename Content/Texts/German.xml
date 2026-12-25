@@ -29,7 +29,7 @@
   <xe.ui.depositheld>Gehaltene einlagern</xe.ui.depositheld>
   <xe.ui.quickdeposit>Schnell einlagern</xe.ui.quickdeposit>
   <xe.ui.usable>Nutzbar</xe.ui.usable>
-  <xe.ui.degraded>Beschädigt</xe.ui.degraded>
+  <xe.ui.degraded>Niedrig</xe.ui.degraded>
 
   <xe.bus.title>Schrank-Verteilungsregel</xe.bus.title>
   <xe.bus.priority>Priorität (Hoch)</xe.bus.priority>
@@ -799,7 +799,8 @@
   <xe.ui.variant.moretypes>... +%1 weitere Typen</xe.ui.variant.moretypes>
 
   <xe.ui.variant.illicit>Eingeschränkt / Gestohlen</xe.ui.variant.illicit>
-  <xe.ui.degraded.body>Gehäuse beschädigt (&lt;20%)</xe.ui.degraded.body>
+  <xe.ui.degraded.body>Zustand niedrig (&lt;20%)</xe.ui.degraded.body>
+  <xe.ui.degraded.low>Vorrat niedrig (&lt;20%)</xe.ui.degraded.low>
   <xe.wpower.msg.noneenrolled>Keine neuen Geräte für XE-Drahtlosstrom</xe.wpower.msg.noneenrolled>
   <xe.msg.autorefillthreshold>Auto-Nachfüllschwelle auf ≤%1% gesetzt</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>Klicken zum Wechseln der Schwelle (0% / 20% / 50% / 99%). Halterungen nutzen den Wert direkt; Fabrikator-Rezepte bleiben durch maxcondition begrenzt.</xe.craft.autorefillthreshold.tip>

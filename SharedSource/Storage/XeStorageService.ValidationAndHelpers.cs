@@ -339,6 +339,107 @@ namespace XenoEnergistics.Storage
             }
         }
 
+        internal static int CountCharacterInventoryPrefabCapacity(
+            CharacterInventory inv,
+            ItemPrefab prefab,
+            float? checkCond,
+            int quality)
+        {
+            if (inv == null || prefab == null) { return 0; }
+            var (allowsAny, _) = XeItemPolicy.GetPrefabSlotProfile(prefab);
+            int maxStack = Math.Max(1, prefab.GetMaxStackSize(inv));
+
+            if (allowsAny)
+            {
+                int cap = 0;
+                for (int i = 0; i < inv.Capacity; i++)
+                {
+                    if (inv.SlotTypes[i] != InvSlotType.Any) { continue; }
+                    var slotItems = inv.GetItemsAt(i);
+                    int count = 0;
+                    bool stackable = true;
+                    foreach (var existing in slotItems)
+                    {
+                        if (existing == null || existing.Removed) { continue; }
+                        count++;
+                        if (existing.Prefab.Identifier != prefab.Identifier || existing.Quality != quality)
+                        {
+                            stackable = false;
+                            break;
+                        }
+                        if (prefab.Health > 0f && checkCond.HasValue && Math.Abs(existing.Condition - checkCond.Value) >= 0.01f)
+                        {
+                            stackable = false;
+                            break;
+                        }
+                    }
+
+                    if (count == 0)
+                    {
+                        cap += maxStack;
+                    }
+                    else if (stackable && count < maxStack)
+                    {
+                        cap += maxStack - count;
+                    }
+                }
+                return cap;
+            }
+
+            var combos = XeItemPolicy.GetPrefabAllowedSlots(prefab);
+            var usedSlots = new HashSet<int>();
+            for (int c = 0; c < combos.Length; c++)
+            {
+                var combo = combos[c];
+                if (combo == InvSlotType.None || combo == InvSlotType.HealthInterface) { continue; }
+
+                usedSlots.Clear();
+                bool satisfied = true;
+                bool isSingleSlot = false;
+                int matchedFlags = 0;
+
+                foreach (InvSlotType flag in Enum.GetValues(typeof(InvSlotType)))
+                {
+                    if (flag == InvSlotType.None || flag == InvSlotType.Any || flag == InvSlotType.HealthInterface) { continue; }
+                    if (((int)flag & ((int)flag - 1)) != 0) { continue; } // skip combined flags
+                    if (!combo.HasFlag(flag)) { continue; }
+
+                    matchedFlags++;
+                    int foundSlot = -1;
+                    for (int i = 0; i < inv.Capacity; i++)
+                    {
+                        if (usedSlots.Contains(i)) { continue; }
+                        if (!inv.SlotTypes[i].HasFlag(flag) || inv.SlotTypes[i] == InvSlotType.HealthInterface) { continue; }
+                        bool empty = true;
+                        foreach (var ex in inv.GetItemsAt(i))
+                        {
+                            if (ex != null && !ex.Removed) { empty = false; break; }
+                        }
+                        if (empty)
+                        {
+                            foundSlot = i;
+                            break;
+                        }
+                    }
+
+                    if (foundSlot < 0)
+                    {
+                        satisfied = false;
+                        break;
+                    }
+                    usedSlots.Add(foundSlot);
+                }
+
+                if (satisfied && matchedFlags > 0)
+                {
+                    isSingleSlot = matchedFlags == 1;
+                    return isSingleSlot && maxStack > 1 ? maxStack : 1;
+                }
+            }
+
+            return 0;
+        }
+
         private bool ResolveExtractTargetInventory(
             Character actor,
             ItemPrefab prefab,
@@ -346,14 +447,15 @@ namespace XenoEnergistics.Storage
             double nowTime,
             out Inventory? targetInv,
             out ushort pendingOwnerId,
-            out bool isBackpack)
+            out bool isBackpack,
+            int quality = 0)
         {
             targetInv = null;
             pendingOwnerId = 0;
             isBackpack = false;
             if (actor.Inventory == null) { return false; }
 
-            int mainCap = actor.Inventory.HowManyCanBePut(prefab, checkCond);
+            int mainCap = CountCharacterInventoryPrefabCapacity(actor.Inventory, prefab, checkCond, quality);
             int mainPending = _pendingActorSpawns.GetReserved(actor.ID, prefab.Identifier, nowTime);
             if (mainCap - mainPending > 0)
             {
@@ -383,10 +485,10 @@ namespace XenoEnergistics.Storage
             return false;
         }
 
-        private static bool CanActorHoldAnyMore(Character actor, ItemPrefab prefab, float? checkCond, int alreadyPendingMain, XePendingSpawnTracker pendingTracker, double nowTime)
+        private static bool CanActorHoldAnyMore(Character actor, ItemPrefab prefab, float? checkCond, int alreadyPendingMain, XePendingSpawnTracker pendingTracker, double nowTime, int quality = 0)
         {
             if (actor.Inventory == null) { return false; }
-            if (actor.Inventory.HowManyCanBePut(prefab, checkCond) - alreadyPendingMain > 0) { return true; }
+            if (CountCharacterInventoryPrefabCapacity(actor.Inventory, prefab, checkCond, quality) - alreadyPendingMain > 0) { return true; }
 
             var wornContainers = new List<ItemContainer>();
             CollectWornStorageContainers(actor, wornContainers);

@@ -37,7 +37,12 @@ namespace XenoEnergistics.Network
         /// </summary>
         public static bool IsPlayerManagedTypeAndTeam(SubmarineType type, CharacterTeamType subTeam, CharacterTeamType effectivePlayerTeam)
         {
-            if (type == SubmarineType.Player) { return true; }
+            if (type == SubmarineType.Player)
+            {
+                return subTeam == CharacterTeamType.None ||
+                       effectivePlayerTeam == CharacterTeamType.None ||
+                       subTeam == effectivePlayerTeam;
+            }
             if (type == SubmarineType.Outpost || type == SubmarineType.OutpostModule)
             {
                 return subTeam != CharacterTeamType.None &&

@@ -47,6 +47,7 @@ namespace XenoEnergistics.Automation
         public bool HideForNonTraitors { get; }
         public int RequiredMoney { get; }
         public string DisplayName { get; }
+        public float OutCondition { get; }
 
         public XeRecipeSpec(
             uint recipeHash,
@@ -59,7 +60,8 @@ namespace XenoEnergistics.Automation
             bool requiresRecipe = false,
             bool hideForNonTraitors = false,
             int requiredMoney = 0,
-            string? displayName = null)
+            string? displayName = null,
+            float outCondition = 1f)
         {
             RecipeHash = recipeHash;
             TargetIdentifier = targetIdentifier;
@@ -72,6 +74,7 @@ namespace XenoEnergistics.Automation
             HideForNonTraitors = hideForNonTraitors;
             RequiredMoney = requiredMoney;
             DisplayName = displayName ?? string.Empty;
+            OutCondition = Math.Clamp(outCondition, 0f, 1f);
         }
     }
 
@@ -347,6 +350,7 @@ namespace XenoEnergistics.Automation
             }
 
             Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int>? workingConditionStock = CopyConditionStock(conditionStock);
+            var craftedSurplusByCond = new Dictionary<(Identifier Id, int OutCondPermille), int>();
 
             var consumedStock = new Dictionary<Identifier, int>();
             var missingMap = new Dictionary<Identifier, int>();
@@ -365,6 +369,7 @@ namespace XenoEnergistics.Automation
                 workingStock,
                 workingUsableStock,
                 workingConditionStock,
+                craftedSurplusByCond,
                 consumedStock,
                 missingMap,
                 steps,
@@ -469,6 +474,7 @@ namespace XenoEnergistics.Automation
             Dictionary<Identifier, int> workingStock,
             Dictionary<Identifier, int>? workingUsableStock,
             Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int>? workingConditionStock,
+            Dictionary<(Identifier Id, int OutCondPermille), int> craftedSurplusByCond,
             Dictionary<Identifier, int> consumedStock,
             Dictionary<Identifier, int> missingMap,
             List<XeCraftPlanStep> steps,
@@ -479,14 +485,16 @@ namespace XenoEnergistics.Automation
             for (int i = 0; i < recipe.Ingredients.Count; i++)
             {
                 var ing = recipe.Ingredients[i];
-                int needed = checked(ing.Amount * cycles);
+                long neededLong = (long)ing.Amount * Math.Max(0, cycles);
+                int needed = neededLong > int.MaxValue ? int.MaxValue : (int)neededLong;
                 int remaining = ConsumeIngredientFromStock(
                     ing,
                     needed,
                     workingStock,
                     consumedStock,
                     workingUsableStock,
-                    workingConditionStock);
+                    workingConditionStock,
+                    craftedSurplusByCond);
 
                 if (remaining <= 0)
                 {
@@ -514,6 +522,7 @@ namespace XenoEnergistics.Automation
                         workingStock,
                         workingUsableStock,
                         workingConditionStock,
+                        craftedSurplusByCond,
                         consumedStock,
                         missingMap,
                         steps,
@@ -527,11 +536,15 @@ namespace XenoEnergistics.Automation
                     {
                         workingStock.TryGetValue(subRecipe.TargetIdentifier, out int existing);
                         workingStock[subRecipe.TargetIdentifier] = existing + surplus;
-                        if (workingUsableStock != null)
+                        if (workingUsableStock != null && subRecipe.OutCondition >= 0.2f)
                         {
                             workingUsableStock.TryGetValue(subRecipe.TargetIdentifier, out int existingUsable);
                             workingUsableStock[subRecipe.TargetIdentifier] = existingUsable + surplus;
                         }
+                        int outCondPermille = (int)Math.Round(Math.Clamp(subRecipe.OutCondition, 0f, 1f) * 1000f);
+                        var surplusKey = (subRecipe.TargetIdentifier, outCondPermille);
+                        craftedSurplusByCond.TryGetValue(surplusKey, out int existingSurplus);
+                        craftedSurplusByCond[surplusKey] = existingSurplus + surplus;
                     }
                 }
                 else
@@ -730,7 +743,8 @@ namespace XenoEnergistics.Automation
             Dictionary<Identifier, int> workingStock,
             Dictionary<Identifier, int>? consumedStock,
             Dictionary<Identifier, int>? usableLimit,
-            Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int>? conditionStock)
+            Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int>? conditionStock,
+            Dictionary<(Identifier Id, int OutCondPermille), int>? craftedSurplusByCond = null)
         {
             int remaining = needed;
             bool hasNonDefaultCond = ing.HasConditionConstraint && !ing.IsDefaultFullCondition;
@@ -742,8 +756,8 @@ namespace XenoEnergistics.Automation
             if (!ing.DefaultItem.IsEmpty && remaining > 0)
             {
                 remaining = useCond
-                    ? TakeFromConditionStock(workingStock, conditionStock!, ing.DefaultItem, ing.MinCondPermille, ing.MaxCondPermille, remaining, consumedStock, usableLimit)
-                    : TakeFromStock(workingStock, ing.DefaultItem, remaining, consumedStock, usableCap, usableLimit, conditionStock);
+                    ? TakeFromConditionStock(workingStock, conditionStock!, ing.DefaultItem, ing.MinCondPermille, ing.MaxCondPermille, remaining, consumedStock, usableLimit, craftedSurplusByCond)
+                    : TakeFromStock(workingStock, ing.DefaultItem, remaining, consumedStock, usableCap, usableLimit, conditionStock, craftedSurplusByCond);
             }
 
             for (int a = 0; a < ing.AcceptedIdentifiers.Count && remaining > 0; a++)
@@ -751,8 +765,8 @@ namespace XenoEnergistics.Automation
                 var altId = ing.AcceptedIdentifiers[a];
                 if (altId.IsEmpty || altId == ing.DefaultItem) { continue; }
                 remaining = useCond
-                    ? TakeFromConditionStock(workingStock, conditionStock!, altId, ing.MinCondPermille, ing.MaxCondPermille, remaining, consumedStock, usableLimit)
-                    : TakeFromStock(workingStock, altId, remaining, consumedStock, usableCap, usableLimit, conditionStock);
+                    ? TakeFromConditionStock(workingStock, conditionStock!, altId, ing.MinCondPermille, ing.MaxCondPermille, remaining, consumedStock, usableLimit, craftedSurplusByCond)
+                    : TakeFromStock(workingStock, altId, remaining, consumedStock, usableCap, usableLimit, conditionStock, craftedSurplusByCond);
             }
 
             return remaining;
@@ -766,7 +780,8 @@ namespace XenoEnergistics.Automation
             int maxPermille,
             int needed,
             Dictionary<Identifier, int>? consumedStock,
-            Dictionary<Identifier, int>? syncUsableStock)
+            Dictionary<Identifier, int>? syncUsableStock,
+            Dictionary<(Identifier Id, int OutCondPermille), int>? craftedSurplusByCond = null)
         {
             if (needed <= 0 || id.IsEmpty) { return needed; }
             if (!workingStock.TryGetValue(id, out int totalAvail) || totalAvail <= 0)
@@ -775,58 +790,117 @@ namespace XenoEnergistics.Automation
             }
 
             var condKey = (id, minPermille, maxPermille);
-            if (!conditionStock.TryGetValue(condKey, out int condAvail) || condAvail <= 0)
+            if (conditionStock.TryGetValue(condKey, out int condAvail) && condAvail > 0)
             {
-                return needed;
-            }
-
-            int cap = Math.Min(totalAvail, condAvail);
-            int taken = Math.Min(cap, needed);
-            if (taken <= 0) { return needed; }
-
-            int left = totalAvail - taken;
-            if (left > 0)
-            {
-                workingStock[id] = left;
-            }
-            else
-            {
-                workingStock.Remove(id);
-            }
-
-            int nextCond = condAvail - taken;
-            if (nextCond > 0 && left > 0)
-            {
-                conditionStock[condKey] = Math.Min(nextCond, left);
-            }
-            else
-            {
-                conditionStock.Remove(condKey);
-            }
-
-            ClampConditionBucketsForId(conditionStock, id, left);
-
-            if (syncUsableStock != null && syncUsableStock.TryGetValue(id, out int curUsable))
-            {
-                int deductUsable = minPermille >= 200 ? taken : 0;
-                int nextUsable = Math.Min(left, curUsable - deductUsable);
-                if (nextUsable > 0)
+                int cap = Math.Min(totalAvail, condAvail);
+                int taken = Math.Min(cap, needed);
+                if (taken > 0)
                 {
-                    syncUsableStock[id] = nextUsable;
-                }
-                else
-                {
-                    syncUsableStock.Remove(id);
+                    int left = totalAvail - taken;
+                    if (left > 0)
+                    {
+                        workingStock[id] = left;
+                    }
+                    else
+                    {
+                        workingStock.Remove(id);
+                    }
+
+                    int nextCond = condAvail - taken;
+                    if (nextCond > 0 && left > 0)
+                    {
+                        conditionStock[condKey] = Math.Min(nextCond, left);
+                    }
+                    else
+                    {
+                        conditionStock.Remove(condKey);
+                    }
+
+                    ClampConditionBucketsForId(conditionStock, id, left);
+
+                    if (syncUsableStock != null && syncUsableStock.TryGetValue(id, out int curUsable))
+                    {
+                        int deductUsable = minPermille >= 200 ? taken : 0;
+                        int nextUsable = Math.Min(left, curUsable - deductUsable);
+                        if (nextUsable > 0)
+                        {
+                            syncUsableStock[id] = nextUsable;
+                        }
+                        else
+                        {
+                            syncUsableStock.Remove(id);
+                        }
+                    }
+
+                    if (consumedStock != null)
+                    {
+                        consumedStock.TryGetValue(id, out int prev);
+                        consumedStock[id] = prev + taken;
+                    }
+
+                    needed -= taken;
+                    totalAvail = left;
                 }
             }
 
-            if (consumedStock != null)
+            if (needed > 0 &&
+                totalAvail > 0 &&
+                craftedSurplusByCond != null &&
+                craftedSurplusByCond.Count > 0)
             {
-                consumedStock.TryGetValue(id, out int prev);
-                consumedStock[id] = prev + taken;
+                List<(Identifier Id, int OutCondPermille)>? matchingSurplusKeys = null;
+                foreach (var kvp in craftedSurplusByCond)
+                {
+                    if (kvp.Key.Id == id &&
+                        kvp.Key.OutCondPermille >= minPermille &&
+                        kvp.Key.OutCondPermille <= maxPermille &&
+                        kvp.Value > 0)
+                    {
+                        matchingSurplusKeys ??= new List<(Identifier, int)>(2);
+                        matchingSurplusKeys.Add(kvp.Key);
+                    }
+                }
+
+                if (matchingSurplusKeys != null)
+                {
+                    for (int i = 0; i < matchingSurplusKeys.Count && needed > 0 && totalAvail > 0; i++)
+                    {
+                        var sk = matchingSurplusKeys[i];
+                        if (!craftedSurplusByCond.TryGetValue(sk, out int sAvail) || sAvail <= 0) { continue; }
+                        int take = Math.Min(needed, Math.Min(totalAvail, sAvail));
+                        if (take <= 0) { continue; }
+
+                        int sLeft = sAvail - take;
+                        if (sLeft > 0) { craftedSurplusByCond[sk] = sLeft; }
+                        else { craftedSurplusByCond.Remove(sk); }
+
+                        int left = totalAvail - take;
+                        if (left > 0) { workingStock[id] = left; }
+                        else { workingStock.Remove(id); }
+
+                        ClampConditionBucketsForId(conditionStock, id, left);
+
+                        if (syncUsableStock != null && syncUsableStock.TryGetValue(id, out int curUsable))
+                        {
+                            int deductUsable = sk.OutCondPermille >= 200 ? take : 0;
+                            int nextUsable = Math.Min(left, curUsable - deductUsable);
+                            if (nextUsable > 0) { syncUsableStock[id] = nextUsable; }
+                            else { syncUsableStock.Remove(id); }
+                        }
+
+                        if (consumedStock != null)
+                        {
+                            consumedStock.TryGetValue(id, out int prev);
+                            consumedStock[id] = prev + take;
+                        }
+
+                        needed -= take;
+                        totalAvail = left;
+                    }
+                }
             }
 
-            return needed - taken;
+            return needed;
         }
 
         private static void ClampConditionBucketsForId(
@@ -868,7 +942,8 @@ namespace XenoEnergistics.Automation
             Dictionary<Identifier, int>? consumedStock,
             Dictionary<Identifier, int>? usableLimitStock = null,
             Dictionary<Identifier, int>? syncUsableStock = null,
-            Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int>? syncCondStock = null)
+            Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int>? syncCondStock = null,
+            Dictionary<(Identifier Id, int OutCondPermille), int>? syncSurplusByCond = null)
         {
             if (needed <= 0 || id.IsEmpty) { return needed; }
             if (!workingStock.TryGetValue(id, out int available) || available <= 0)
@@ -902,6 +977,28 @@ namespace XenoEnergistics.Automation
             if (syncCondStock != null)
             {
                 ClampConditionBucketsForId(syncCondStock, id, left);
+            }
+
+            if (syncSurplusByCond != null && syncSurplusByCond.Count > 0)
+            {
+                List<(Identifier Id, int OutCondPermille)>? toClamp = null;
+                foreach (var kvp in syncSurplusByCond)
+                {
+                    if (kvp.Key.Id == id && kvp.Value > left)
+                    {
+                        toClamp ??= new List<(Identifier, int)>(2);
+                        toClamp.Add(kvp.Key);
+                    }
+                }
+                if (toClamp != null)
+                {
+                    for (int i = 0; i < toClamp.Count; i++)
+                    {
+                        var sk = toClamp[i];
+                        if (left > 0) { syncSurplusByCond[sk] = left; }
+                        else { syncSurplusByCond.Remove(sk); }
+                    }
+                }
             }
 
             if (syncUsableStock != null && syncUsableStock.TryGetValue(id, out int curUsable))

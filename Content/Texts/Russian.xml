@@ -29,7 +29,7 @@
   <xe.ui.depositheld>Сдать из рук</xe.ui.depositheld>
   <xe.ui.quickdeposit>Быстро сдать</xe.ui.quickdeposit>
   <xe.ui.usable>Годный</xe.ui.usable>
-  <xe.ui.degraded>Повреждён</xe.ui.degraded>
+  <xe.ui.degraded>Низк.</xe.ui.degraded>
 
   <xe.bus.title>Правило маршрутизации шкафа</xe.bus.title>
   <xe.bus.priority>Приоритет (выше)</xe.bus.priority>
@@ -799,7 +799,8 @@
   <xe.ui.variant.moretypes>... ещё +%1 типов</xe.ui.variant.moretypes>
 
   <xe.ui.variant.illicit>Ограничено / Краденое</xe.ui.variant.illicit>
-  <xe.ui.degraded.body>Корпус повреждён (&lt;20%)</xe.ui.degraded.body>
+  <xe.ui.degraded.body>Низкая прочность (&lt;20%)</xe.ui.degraded.body>
+  <xe.ui.degraded.low>Мало заряда/запаса (&lt;20%)</xe.ui.degraded.low>
   <xe.wpower.msg.noneenrolled>Нет новых устройств для подключения к беспроводному питанию XE</xe.wpower.msg.noneenrolled>
   <xe.msg.autorefillthreshold>Порог автозарядки установлен на ≤%1%</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>Нажмите для смены порога автозарядки (0% / 20% / 50% / 99%). Стойки кислорода и зарядки используют этот порог напрямую; рецепты переработки ограничены ванильным maxcondition.</xe.craft.autorefillthreshold.tip>

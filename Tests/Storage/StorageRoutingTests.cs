@@ -497,5 +497,32 @@ namespace XenoEnergistics.Tests.Storage
 
             Assert.Empty(XeCabinetRuleCodec.Deserialize("{broken"));
         }
+
+        [Fact]
+        public void ParseAllowedSlotCombinations_HandlesHandsCombosAndDefaults()
+        {
+            Assert.Empty(XeItemPolicy.ParseAllowedSlotCombinations(null));
+            Assert.Empty(XeItemPolicy.ParseAllowedSlotCombinations(""));
+            Assert.Equal(new[] { InvSlotType.Any }, XeItemPolicy.ParseAllowedSlotCombinations("Any"));
+            Assert.Equal(new[] { InvSlotType.RightHand, InvSlotType.LeftHand }, XeItemPolicy.ParseAllowedSlotCombinations("RightHand,LeftHand"));
+            Assert.Equal(new[] { InvSlotType.RightHand | InvSlotType.LeftHand }, XeItemPolicy.ParseAllowedSlotCombinations("RightHand+LeftHand"));
+            Assert.Equal(new[] { InvSlotType.LeftHand | InvSlotType.RightHand }, XeItemPolicy.ParseAllowedSlotCombinations("BothHands"));
+            Assert.Equal(new[] { InvSlotType.OuterClothes }, XeItemPolicy.ParseAllowedSlotCombinations("OuterClothes"));
+        }
+
+        [Fact]
+        public void ContainerAccounting_CollectDeltaSince_PreservesPayloadSummary()
+        {
+            var accounting = new ContainerAccounting();
+            var key = new XeItemKey(new Identifier("smg"), 1, "load:1");
+            accounting.UpdateContainer(new ContainerSnapshot(10, 1, 1, 4, new[]
+            {
+                new ItemSnapshot(key, 100f, 1, payloadSummary: "ammo:18")
+            }));
+
+            var delta = accounting.CollectDeltaSince(1, 0UL);
+            Assert.Single(delta.Upserted);
+            Assert.Equal("ammo:18", delta.Upserted[0].PayloadSummary);
+        }
     }
 }

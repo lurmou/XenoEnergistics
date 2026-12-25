@@ -293,7 +293,8 @@ namespace XenoEnergistics.Storage
                         entry.VariantItemId,
                         entry.AmmoCount,
                         entry.AmmoCapacity,
-                        entry.AmmoFillPct));
+                        entry.AmmoFillPct,
+                        entry.PayloadSummary));
                 }
             }
 

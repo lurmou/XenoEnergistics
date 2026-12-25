@@ -49,6 +49,18 @@ namespace XenoEnergistics.Automation
                         ? Math.Clamp(req.TriggerBelow <= 0 ? targetCount : req.TriggerBelow, 1, targetCount)
                         : 0;
 
+                    if (req.Kind == XeAutoRuleKind.AutoDeconstruct)
+                    {
+                        if (!ItemPrefab.Prefabs.TryGet(req.TargetIdentifier, out var deconPrefab) ||
+                            deconPrefab == null ||
+                            !deconPrefab.AllowDeconstruct ||
+                            deconPrefab.DeconstructItems.IsEmpty ||
+                            !HasCompatibleDeconstructEntry(grid!, deconPrefab))
+                        {
+                            return XeCommandResult.Fail(XeResultCode.NotDeconstructable, "xe.result.notdeconstructable");
+                        }
+                    }
+
                     XeAutoRule? existing = null;
                     if (req.RuleId > 0)
                     {
@@ -424,8 +436,8 @@ namespace XenoEnergistics.Automation
                 _dynamicAutoDeficits.Remove(grid.GridId);
 
                 var rules = LoadRulesForGrid(grid);
-                var usableStock = storage.GetUsableItemCountsByIdentifier(grid.GridId);
-                var totalStock = storage.GetTotalItemCountsByIdentifier(grid.GridId);
+                var usableStock = storage.GetUsableItemCountsByIdentifier(grid.GridId, excludeAiLocked: true);
+                var totalStock = storage.GetTotalItemCountsByIdentifier(grid.GridId, excludeAiLocked: true);
                 var conditionStock = BuildConditionStockMap(grid.GridId, storage, totalStock);
                 var supportedTypes = GetGridSupportedFabricatorIds(grid.GridId);
 
@@ -461,8 +473,11 @@ namespace XenoEnergistics.Automation
 
                     if (rule.Kind == XeAutoRuleKind.MaintainStock)
                     {
-                        int usable = usableStock.TryGetValue(rule.TargetIdentifier, out int u) ? u : 0;
-                        int needed = XeAutoRuleCodec.ComputeMaintainStockOrderCount(usable, inFlight, rule.TargetCount, rule.TriggerBelow);
+                        var spec = PickMaintainStockSpec(rule.TargetIdentifier, rule.RecipeHash, supportedTypes, IsUnlocked);
+                        int currentStockForMaintain = (spec != null && spec.OutCondition < 0.2f)
+                            ? (totalStock.TryGetValue(rule.TargetIdentifier, out int totM) ? totM : 0)
+                            : (usableStock.TryGetValue(rule.TargetIdentifier, out int u) ? u : 0);
+                        int needed = XeAutoRuleCodec.ComputeMaintainStockOrderCount(currentStockForMaintain, inFlight, rule.TargetCount, rule.TriggerBelow);
                         if (needed <= 0)
                         {
                             _autoRuleBackoff.Remove(evalKey);
@@ -470,7 +485,6 @@ namespace XenoEnergistics.Automation
                             continue;
                         }
 
-                        var spec = PickMaintainStockSpec(rule.TargetIdentifier, rule.RecipeHash, supportedTypes, IsUnlocked);
                         if (spec == null || !XeCraftingPlanner.IsRecipeSupported(spec, supportedTypes))
                         {
                             ApplyRuleBackoff(grid.GridId, rule.RuleId);
@@ -526,7 +540,7 @@ namespace XenoEnergistics.Automation
                         }
 
                         GetEmptyRangeForRefillSpec(spec, rule.TargetIdentifier, autoRefillThresholdPct, out float minCond, out float maxCond);
-                        int emptyCount = storage.CountItemsMatchingCondition(grid.GridId, rule.TargetIdentifier, minCond, maxCond);
+                        int emptyCount = storage.CountItemsMatchingCondition(grid.GridId, rule.TargetIdentifier, minCond, maxCond, excludeAiLocked: true);
                         int needed = XeAutoRuleCodec.ComputeAutoRefillOrderCount(emptyCount, inFlight);
                         if (needed <= 0)
                         {
@@ -583,7 +597,10 @@ namespace XenoEnergistics.Automation
                             continue;
                         }
 
-                        if (!hasPoweredDecon)
+                        if (!hasPoweredDecon ||
+                            !ItemPrefab.Prefabs.TryGet(rule.TargetIdentifier, out var ruleDeconPrefab) ||
+                            ruleDeconPrefab == null ||
+                            !HasCompatibleDeconstructEntry(grid, ruleDeconPrefab))
                         {
                             ApplyRuleBackoff(grid.GridId, rule.RuleId);
                             _autoRuleEval[evalKey] = (XeAutoRuleStatus.NoMachine, new List<XeMissingMaterial>(0));
@@ -640,7 +657,7 @@ namespace XenoEnergistics.Automation
                         if (spec == null || !XeCraftingPlanner.IsRecipeSupported(spec, supportedTypes) || !IsUnlocked(spec)) { continue; }
 
                         GetEmptyRangeForRefillSpec(spec, id, autoRefillThresholdPct, out float minCond, out float maxCond);
-                        int emptyCount = storage.CountItemsMatchingCondition(grid.GridId, id, minCond, maxCond);
+                        int emptyCount = storage.CountItemsMatchingCondition(grid.GridId, id, minCond, maxCond, excludeAiLocked: true);
                         int inFlight = GetInFlightRecycleCraftCycles(grid.GridId, id);
                         int needed = XeAutoRuleCodec.ComputeAutoRefillOrderCount(emptyCount, inFlight);
                         if (needed <= 0)
@@ -691,16 +708,18 @@ namespace XenoEnergistics.Automation
                         int containerNeed = kvp.Value;
                         if (containerNeed <= 0 || id.IsEmpty || explicitAutoDeconTargets.Contains(id)) { continue; }
 
-                        int usableInGrid = usableStock.TryGetValue(id, out int u) ? u : 0;
+                        var spec = PickMaintainStockSpec(id, 0, supportedTypes, IsUnlocked);
+                        int stockInGrid = (spec != null && spec.OutCondition < 0.2f)
+                            ? (totalStock.TryGetValue(id, out int totB) ? totB : 0)
+                            : (usableStock.TryGetValue(id, out int u) ? u : 0);
                         int inFlight = GetInFlightCraftOutputForTarget(grid.GridId, id);
-                        int toCraft = containerNeed - usableInGrid - inFlight;
+                        int toCraft = containerNeed - stockInGrid - inFlight;
                         if (toCraft <= 0)
                         {
                             _dynamicAutoBackoff.Remove((grid.GridId, id, 2));
                             continue;
                         }
 
-                        var spec = PickMaintainStockSpec(id, 0, supportedTypes, IsUnlocked);
                         if (spec == null || !XeCraftingPlanner.IsRecipeSupported(spec, supportedTypes)) { continue; }
 
                         var plan = PlanCraftWithPartialFallback(
@@ -836,7 +855,7 @@ namespace XenoEnergistics.Automation
                     {
                         var refillSpec = PickAutoRefillSpec(r.TargetIdentifier, r.RecipeHash);
                         GetEmptyRangeForRefillSpec(refillSpec, r.TargetIdentifier, GetAutoRefillThresholdPct(grid), out float minCond, out float maxCond);
-                        current = storage.CountItemsMatchingCondition(grid.GridId, r.TargetIdentifier, minCond, maxCond);
+                        current = storage.CountItemsMatchingCondition(grid.GridId, r.TargetIdentifier, minCond, maxCond, excludeAiLocked: true);
                     }
                 }
                 else

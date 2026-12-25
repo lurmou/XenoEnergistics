@@ -555,6 +555,63 @@ namespace XenoEnergistics.Storage
             return string.Compare(a.Template.PayloadBase64, b.Template.PayloadBase64, StringComparison.Ordinal);
         }
 
+        public int PeekSafeEmptyVaultCount(XeItemKey key)
+        {
+            if (!_vaultEntries.TryGetValue(key, out var group) || group.TotalCount == 0)
+            {
+                return 0;
+            }
+
+            int total = 0;
+            for (int i = 0; i < group.Buckets.Count; i++)
+            {
+                var bucket = group.Buckets[i];
+                if (bucket.Template.SubItemCount == 0 && !bucket.Template.IsIgnoredByAi)
+                {
+                    total += bucket.Count;
+                }
+            }
+            return total;
+        }
+
+        public bool TryExtractSafeEmptyVault(XeItemKey key, out XeVaultRecord record)
+        {
+            record = default;
+            if (!_vaultEntries.TryGetValue(key, out var group) || group.TotalCount == 0)
+            {
+                return false;
+            }
+
+            int bestIdx = -1;
+            for (int i = 0; i < group.Buckets.Count; i++)
+            {
+                var tmpl = group.Buckets[i].Template;
+                if (tmpl.SubItemCount == 0 && !tmpl.IsIgnoredByAi)
+                {
+                    bestIdx = i;
+                    break;
+                }
+            }
+            if (bestIdx < 0)
+            {
+                return false;
+            }
+
+            var bucket = group.Buckets[bestIdx];
+            record = bucket.Template;
+            int unitBytes = ComputeVaultRecordBytes(record.SubItemCount, IsArmoryCell);
+            DecrementVaultBucket(group, bestIdx, take: 1, unitBytes);
+
+            if (group.TotalCount <= 0)
+            {
+                _vaultEntries.Remove(key);
+            }
+
+            VaultItemCount = Math.Max(0, VaultItemCount - 1);
+            VaultBytes = Math.Max(0, VaultBytes - unitBytes);
+            return true;
+        }
+
         public int PeekL1AvailableCount(XeItemKey key)
         {
             if (!_entries.TryGetValue(key, out var buckets))
@@ -1612,8 +1669,9 @@ namespace XenoEnergistics.Storage
                     AddVaultBucketRaw(rec, count, subComputed, subCounts);
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                try { Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError($"[XenoEnergistics] Failed to deserialize virtual cell v3 payload (clearing cell): {ex.Message}", ex); } catch { }
                 Clear();
             }
         }

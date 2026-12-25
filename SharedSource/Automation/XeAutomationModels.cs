@@ -12,6 +12,7 @@ namespace XenoEnergistics.Automation
         public XeJobState State { get; set; } = XeJobState.Staging;
         public int BatchCycles { get; set; } = 1;
         public float Progress { get; set; }
+        public float PeakProgress { get; set; }
         public float CollectGraceTimer { get; set; }
         public int ExpectedStageCount { get; set; }
         public float StageTimer { get; set; }

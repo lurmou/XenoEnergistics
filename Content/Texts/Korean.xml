@@ -29,7 +29,7 @@
   <xe.ui.depositheld>들고 있는 아이템 보관</xe.ui.depositheld>
   <xe.ui.quickdeposit>빠른 보관</xe.ui.quickdeposit>
   <xe.ui.usable>사용 가능</xe.ui.usable>
-  <xe.ui.degraded>손상됨</xe.ui.degraded>
+  <xe.ui.degraded>부족</xe.ui.degraded>
 
   <xe.bus.title>캐비닛 분배 규칙</xe.bus.title>
   <xe.bus.priority>우선순위 (높음)</xe.bus.priority>
@@ -799,7 +799,8 @@
   <xe.ui.variant.moretypes>... +%1종 더 있음</xe.ui.variant.moretypes>
 
   <xe.ui.variant.illicit>제한됨 / 장물</xe.ui.variant.illicit>
-  <xe.ui.degraded.body>본체 손상 (&lt;20%)</xe.ui.degraded.body>
+  <xe.ui.degraded.body>내구도 낮음 (&lt;20%)</xe.ui.degraded.body>
+  <xe.ui.degraded.low>잔량 부족 (&lt;20%)</xe.ui.degraded.low>
   <xe.wpower.msg.noneenrolled>XE 무선 전력에 새로 등록할 장치가 없습니다</xe.wpower.msg.noneenrolled>
   <xe.msg.autorefillthreshold>자동 충전 기준이 ≤%1%로 설정됨</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>클릭하여 자동 충전 기준을 전환합니다(0% / 20% / 50% / 99%). 산소/충전 거치대는 즉시 적용되며 제작기 충전 레시피는 바닐라 최대 내구도 제한을 따릅니다.</xe.craft.autorefillthreshold.tip>

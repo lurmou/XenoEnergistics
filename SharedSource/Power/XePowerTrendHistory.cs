@@ -202,9 +202,9 @@ namespace XenoEnergistics.Power
             }
 
             float directReactorW = SumReactorListOutput(GetSubReactors(sub));
-            if (directReactorW <= 1f && sub.DockedTo != null)
+            if (directReactorW <= 1f)
             {
-                foreach (var ds in sub.DockedTo)
+                foreach (var ds in sub.GetConnectedSubs())
                 {
                     if (ds == null || ds == sub) { continue; }
                     directReactorW += SumReactorListOutput(GetSubReactors(ds));

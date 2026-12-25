@@ -79,6 +79,9 @@ namespace XenoEnergistics.Tests.Core
 
         [Theory]
         [InlineData(SubmarineType.Player, CharacterTeamType.Team1, CharacterTeamType.Team1, true)]
+        [InlineData(SubmarineType.Player, CharacterTeamType.Team2, CharacterTeamType.Team1, false)]
+        [InlineData(SubmarineType.Player, CharacterTeamType.Team2, CharacterTeamType.Team2, true)]
+        [InlineData(SubmarineType.Player, CharacterTeamType.None, CharacterTeamType.Team1, true)]
         [InlineData(SubmarineType.Outpost, CharacterTeamType.Team1, CharacterTeamType.Team1, true)]
         [InlineData(SubmarineType.OutpostModule, CharacterTeamType.Team1, CharacterTeamType.Team1, true)]
         [InlineData(SubmarineType.Outpost, CharacterTeamType.Team2, CharacterTeamType.Team2, true)]
@@ -95,6 +98,16 @@ namespace XenoEnergistics.Tests.Core
             bool expected)
         {
             Assert.Equal(expected, SubmarineBoundaryGuard.IsPlayerManagedTypeAndTeam(type, subTeam, playerTeam));
+        }
+
+        [Theory]
+        [InlineData(true, "deconstructor", true)]
+        [InlineData(true, "geneticresearchstation", false)]
+        [InlineData(true, "op_researchterminal", false)]
+        [InlineData(false, "deconstructor", false)]
+        public void AutoDeconstructorTagMatch_MatchesDefaultDeconstructorOnly(bool isAutoDecon, string req, bool expected)
+        {
+            Assert.Equal(expected, Barotrauma.Items.Components.XeLinkerComponent.IsAutoDeconstructorTagMatch(isAutoDecon, new Identifier(req)));
         }
 
         [Fact]

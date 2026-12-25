@@ -23,13 +23,13 @@
   <xe.ui.bandwidth>Bandwidth</xe.ui.bandwidth>
   <xe.ui.filter.all>All</xe.ui.filter.all>
   <xe.ui.filter.usable>Usable</xe.ui.filter.usable>
-  <xe.ui.filter.degraded>Degraded</xe.ui.filter.degraded>
+  <xe.ui.filter.degraded>Low (&lt;20%)</xe.ui.filter.degraded>
   <xe.ui.sort.count>Sort: Count</xe.ui.sort.count>
   <xe.ui.sort.name>Sort: Name</xe.ui.sort.name>
   <xe.ui.depositheld>Deposit Held Items</xe.ui.depositheld>
   <xe.ui.quickdeposit>Quick Deposit</xe.ui.quickdeposit>
   <xe.ui.usable>Usable</xe.ui.usable>
-  <xe.ui.degraded>Degraded</xe.ui.degraded>
+  <xe.ui.degraded>Low</xe.ui.degraded>
 
   <xe.bus.title>Cabinet Routing Rule</xe.bus.title>
   <xe.bus.priority>Priority (High)</xe.bus.priority>
@@ -409,8 +409,7 @@
   <entityname.xe_relocator>XE Structural Relocator</entityname.xe_relocator>
   <entitydescription.xe_relocator>Zero-override submarine refit tool. Packs ‖color:gui.orange‖empty, unwired‖color:end‖ vanilla cabinets, ammo racks, junction boxes, and relays into portable crates without modifying vanilla XMLs.</entitydescription.xe_relocator>
   <entityname.xe_packed_fixture>XE Packed Ship Fixture</entityname.xe_packed_fixture>
-  <entitydescription.xe_packed_fixture>Contains a packed vanilla fixture (condition, quality &amp; flip preserved). Hold ‖color:gui.blue‖[RMB+LMB]‖color:end‖ to deploy on wall; press ‖color:gui.blue‖[R]‖color:end‖ to flip.</entitydescription.xe_packed_fixture>
-  <entitydescription.xe_packed_fixture>Contains a packed vanilla wall cabinet or electrical fixture with preserved condition, quality, and flip state. Hold Aim and Left-Click inside a player sub to deploy on a wall, press R to flip, or Deconstruct to recycle steel.</entitydescription.xe_packed_fixture>
+  <entitydescription.xe_packed_fixture>Contains a packed vanilla fixture (condition, quality &amp; flip preserved). Hold ‖color:gui.blue‖[RMB+LMB]‖color:end‖ to deploy on wall, press ‖color:gui.blue‖[R]‖color:end‖ to flip, or Deconstruct to recycle steel.</entitydescription.xe_packed_fixture>
 
   <xe.wpower.tier.critical>CRIT</xe.wpower.tier.critical>
   <xe.wpower.tier.standard>STD</xe.wpower.tier.standard>
@@ -521,7 +520,7 @@
   <xe.tip.quickdeposit>Deposit all eligible items from your inventory and backpack</xe.tip.quickdeposit>
   <xe.tip.viewmode>Toggle between grid icon view and detailed list view</xe.tip.viewmode>
   <xe.tip.contentfilter>Cycle content filter: All+Craft / Stored Only / Craftable Only</xe.tip.contentfilter>
-  <xe.tip.statusfilter>Filter condition: All / Usable / Degraded</xe.tip.statusfilter>
+  <xe.tip.statusfilter>Filter status: All / Usable / Low (&lt;20%)</xe.tip.statusfilter>
   <xe.tip.sortmode>Cycle sort mode: Count / Name</xe.tip.sortmode>
   <xe.tip.locate>Click to mark &amp; view target; HOLD LMB to temporarily pan camera</xe.tip.locate>
   <xe.tip.matrix>Total Energy Matrix capacity (kJ = kilojoules) and net flow. Charges from reactor surplus and assists loads based on the selected hub mode.</xe.tip.matrix>
@@ -800,7 +799,8 @@
   <xe.ui.variant.moretypes>... +%1 more types</xe.ui.variant.moretypes>
 
   <xe.ui.variant.illicit>Restricted / Stolen</xe.ui.variant.illicit>
-  <xe.ui.degraded.body>Body Damaged (&lt;20%)</xe.ui.degraded.body>
+  <xe.ui.degraded.body>Low Condition (&lt;20%)</xe.ui.degraded.body>
+  <xe.ui.degraded.low>Low Supply (&lt;20%)</xe.ui.degraded.low>
   <xe.wpower.msg.noneenrolled>No new devices to enroll in XE wireless power</xe.wpower.msg.noneenrolled>
   <xe.msg.autorefillthreshold>Auto-refill threshold set to ≤%1%</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>Click to cycle auto-refill threshold (0% / 20% / 50% / 99%). Refill racks and charging docks use this threshold directly; fabricator refill recipes remain capped by vanilla maxcondition.</xe.craft.autorefillthreshold.tip>
