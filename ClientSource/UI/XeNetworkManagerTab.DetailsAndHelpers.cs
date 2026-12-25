@@ -30,7 +30,7 @@ namespace XenoEnergistics.UI
             string label = $"{GetEntityName(entityId, "Device")} ({GetRoomName(entityId)})";
             XeCabinetLocatorOverlay.Highlight(new[] { entityId }, label);
             XeCabinetLocatorOverlay.CloseActiveTerminalForLocate(terminalId);
-            TerminalViewModel.Instance.SetFeedback(terminalId, XeCommandResult.Ok(1, "xe.msg.located"));
+            TerminalViewModel.SetFeedbackForTerminal(terminalId, XeCommandResult.Ok(1, "xe.msg.located"));
         }
 
         private void RebuildDetailsPane(bool force)
@@ -71,7 +71,7 @@ namespace XenoEnergistics.UI
             var driveItem = Entity.FindEntityByID(drive.DriveId) as Item;
             var driveInv = driveItem != null && !driveItem.Removed ? driveItem.GetComponent<ItemContainer>()?.Inventory : null;
             int totalSlots = driveInv != null
-                ? (driveItem!.GetComponent<XeTerminalComponent>() != null ? Math.Min(driveInv.Capacity, 6) : driveInv.Capacity)
+                ? GetEffectiveDriveCapacity(driveItem!, driveInv)
                 : 10;
             int width = Math.Max(220, detailsListBox!.Content.Rect.Width - 10);
 
@@ -283,7 +283,7 @@ namespace XenoEnergistics.UI
                 };
             }
 
-            XeUiChromeHelper.FlushListBox(detailsListBox, prevScroll);
+            XeUiKit.FlushListBox(detailsListBox, prevScroll);
         }
 
         private void AddStorageCellGaugeRow(int slotNum, string cellName, ItemPrefab? prefab, XeNetCellSummary sum, int width)
@@ -546,30 +546,48 @@ namespace XenoEnergistics.UI
             lastDetailsTargetKey = targetKey;
 
             string structSig = structSb.ToString();
+            // Fold third-party virtual overflow counts (e.g. IO Storage) natively into matching physical item rows.
+            var ioOverflowById = new Dictionary<Identifier, int>();
+            var hasPhysicalTopRow = new HashSet<Identifier>();
+            for (int i = 0; i < items.Length; i++)
+            {
+                var entry = items[i];
+                if (entry.PrefabId.IsEmpty) { continue; }
+                bool isOv = (entry.Flags & XeNetBusItemFlags.IoOverflow) != 0;
+                bool isNest = (entry.Flags & XeNetBusItemFlags.Nested) != 0;
+                if (isOv)
+                {
+                    ioOverflowById.TryGetValue(entry.PrefabId, out int prev);
+                    ioOverflowById[entry.PrefabId] = prev + entry.Count;
+                }
+                else if (!isNest)
+                {
+                    hasPhysicalTopRow.Add(entry.PrefabId);
+                }
+            }
+
             if (!force &&
                 sameTarget &&
                 containerReachable &&
                 items.Length > 0 &&
-                string.Equals(structSig, lastDetailsStructureSignature, StringComparison.Ordinal) &&
-                busItemRowCache.Count == items.Length)
+                string.Equals(structSig, lastDetailsStructureSignature, StringComparison.Ordinal))
             {
-                for (int i = 0; i < items.Length; i++)
+                int rowPtr = 0;
+                for (int i = 0; i < items.Length && rowPtr < busItemRowCache.Count; i++)
                 {
                     var entry = items[i];
-                    var rowRef = busItemRowCache[i];
-                    if (rowRef.IsIoOverflow && rowRef.OverflowText != null)
+                    bool isOv = (entry.Flags & XeNetBusItemFlags.IoOverflow) != 0;
+                    bool isNest = (entry.Flags & XeNetBusItemFlags.Nested) != 0;
+                    if (isOv && hasPhysicalTopRow.Contains(entry.PrefabId)) { continue; }
+                    int mergedCount = entry.Count;
+                    if (!isOv && !isNest && ioOverflowById.TryGetValue(entry.PrefabId, out int extra))
                     {
-                        string itemName = ResolvePrefabDisplayName(entry.PrefabId);
-                        string msg = TextManager.GetWithVariables(
-                            "xe.net.cabcontents.iooverflow",
-                            ("%1", entry.Count.ToString(CultureInfo.InvariantCulture)),
-                            ("%2", itemName))
-                            .Fallback($"[IO Overflow] +{entry.Count} stacked: {itemName}").Value;
-                        rowRef.OverflowText.SetRichText(msg);
+                        mergedCount += extra;
                     }
-                    else if (rowRef.CountLabel != null)
+                    var rowRef = busItemRowCache[rowPtr++];
+                    if (rowRef.CountLabel != null)
                     {
-                        rowRef.CountLabel.Text = $"×{entry.Count}";
+                        rowRef.CountLabel.Text = $"×{mergedCount}";
                     }
                 }
                 return;
@@ -592,7 +610,7 @@ namespace XenoEnergistics.UI
                 {
                     CanBeFocused = false
                 };
-                XeUiChromeHelper.FlushListBox(detailsListBox, 0f);
+                XeUiKit.FlushListBox(detailsListBox, 0f);
                 return;
             }
 
@@ -607,7 +625,7 @@ namespace XenoEnergistics.UI
                 {
                     CanBeFocused = false
                 };
-                XeUiChromeHelper.FlushListBox(detailsListBox, 0f);
+                XeUiKit.FlushListBox(detailsListBox, 0f);
                 return;
             }
 
@@ -623,31 +641,27 @@ namespace XenoEnergistics.UI
                 bool isNested = (entry.Flags & XeNetBusItemFlags.Nested) != 0;
                 bool isDegraded = (entry.Flags & XeNetBusItemFlags.Degraded) != 0;
 
-                if (isIoOverflow)
+                if (isIoOverflow && hasPhysicalTopRow.Contains(entry.PrefabId))
                 {
-                    var tb = new GUITextBlock(
-                        new RectTransform(new Point(width, 28), detailsListBox.Content.RectTransform, isFixedSize: true),
-                        string.Empty,
-                        GUIStyle.Orange,
-                        GUIStyle.SmallFont,
-                        Alignment.CenterLeft)
-                    {
-                        AutoScaleHorizontal = true,
-                        CanBeFocused = false
-                    };
-                    string msg = TextManager.GetWithVariables(
-                        "xe.net.cabcontents.iooverflow",
-                        ("%1", entry.Count.ToString(CultureInfo.InvariantCulture)),
-                        ("%2", itemName))
-                        .Fallback($"[IO Overflow] +{entry.Count} stacked: {itemName}").Value;
-                    tb.SetRichText(msg);
-                    busItemRowCache.Add(new BusItemRowRefs { IsIoOverflow = true, OverflowText = tb });
                     continue;
                 }
 
-                var rowFrame = new GUIFrame(new RectTransform(new Point(width, 28), detailsListBox.Content.RectTransform, isFixedSize: true), "ListBoxElement")
+                int mergedCount = entry.Count;
+                string rowTooltip = string.Empty;
+                if (isIoOverflow)
                 {
-                    CanBeFocused = false
+                    rowTooltip = $"{itemName} (×{entry.Count} IO)";
+                }
+                else if (!isNested && ioOverflowById.TryGetValue(entry.PrefabId, out int ioExtra) && ioExtra > 0)
+                {
+                    mergedCount += ioExtra;
+                    rowTooltip = $"{itemName}: {entry.Count} + {ioExtra} (IO)";
+                }
+
+                var rowFrame = new GUIFrame(new RectTransform(new Point(width, Math.Max(30, GUI.IntScale(32f))), detailsListBox.Content.RectTransform, isFixedSize: true), "ListBoxElement")
+                {
+                    CanBeFocused = !string.IsNullOrEmpty(rowTooltip),
+                    ToolTip = rowTooltip
                 };
                 rowIdx++;
                 var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.86f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
@@ -690,7 +704,7 @@ namespace XenoEnergistics.UI
                     AutoScaleHorizontal = true,
                     CanBeFocused = false
                 };
-                var countLbl = new GUITextBlock(new RectTransform(new Vector2(countRelW, 1f), rowLayout.RectTransform), $"×{entry.Count}", isNested ? new Color(155, 210, 220) : Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterRight)
+                var countLbl = new GUITextBlock(new RectTransform(new Vector2(countRelW, 1f), rowLayout.RectTransform), $"×{mergedCount}", isNested ? new Color(155, 210, 220) : Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterRight)
                 {
                     AutoScaleHorizontal = true,
                     CanBeFocused = false
@@ -698,28 +712,32 @@ namespace XenoEnergistics.UI
                 if (rowQuickAdd)
                 {
                     Identifier capturedId = entry.PrefabId;
-                    XeUiChromeHelper.CreateFramedIconButton(
-                        new RectTransform(new Vector2(0.88f, 0.88f), rowLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                    XeUiKit.SquareIconButton(
+                        rowLayout.RectTransform,
+                        XeUiKit.BtnSm,
                         XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionFilter),
                         TextManager.Get("xe.net.quickadd.filter.tip").Fallback("Add to storage filter above"),
                         () => OnItemDroppedToTagPicker(capturedId),
                         out _,
                         ChipAllowColor,
-                        iconScale: 0.72f);
+                        iconScale: 0.72f,
+                        anchor: Anchor.CenterLeft);
 
                     string ctxTipKey = isQuotaRole ? "xe.net.quickadd.quota.tip" : "xe.net.quickadd.keep.tip";
                     string ctxTipFallback = isQuotaRole ? "Add to stock quota above (+1)" : "Add to keep list above (+1)";
                     Color ctxColor = isQuotaRole ? XeRuleIconHelper.QuotaColor : XeRuleIconHelper.KeepColor;
-                    XeUiChromeHelper.CreateFramedIconButton(
-                        new RectTransform(new Vector2(0.88f, 0.88f), rowLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
+                    XeUiKit.SquareIconButton(
+                        rowLayout.RectTransform,
+                        XeUiKit.BtnSm,
                         XeRuleIconHelper.GetUiIconSprite(isQuotaRole ? XeUiIcon.ActionQuota : XeUiIcon.PinCorner),
                         TextManager.Get(ctxTipKey).Fallback(ctxTipFallback),
                         () => OnItemDroppedToContextStrip(capturedId),
                         out _,
                         ctxColor,
-                        iconScale: 0.72f);
+                        iconScale: 0.72f,
+                        anchor: Anchor.CenterLeft);
                 }
-                busItemRowCache.Add(new BusItemRowRefs { IsIoOverflow = false, CountLabel = countLbl });
+                busItemRowCache.Add(new BusItemRowRefs { CountLabel = countLbl });
             }
 
             if (extraTypes > 0)
@@ -736,7 +754,7 @@ namespace XenoEnergistics.UI
                 };
             }
 
-            XeUiChromeHelper.FlushListBox(detailsListBox, prevScroll);
+            XeUiKit.FlushListBox(detailsListBox, prevScroll);
         }
 
         private static XeNetBusItemSummary[] CollectLocalBusPreview(
@@ -855,7 +873,7 @@ namespace XenoEnergistics.UI
                 XeCabinetLocatorOverlay.AttachHoldPan(locBtn, () => cabId, () => label);
             }
 
-            XeUiChromeHelper.FlushListBox(detailsListBox, prevScroll);
+            XeUiKit.FlushListBox(detailsListBox, prevScroll);
         }
 
         private void UpdateMinimapBeacons()
@@ -946,14 +964,21 @@ namespace XenoEnergistics.UI
             return new Color(75, 195, 130);
         }
 
+        private static int GetEffectiveDriveCapacity(Item driveItem, Inventory inv)
+        {
+            return driveItem.GetComponent<XeTerminalComponent>() != null
+                ? Math.Min(inv.Capacity, 6)
+                : inv.Capacity;
+        }
+
         private static void GetDriveSlotUsage(XeNetDriveDirectoryEntry drive, out int occupied, out int cap)
         {
             if (Entity.FindEntityByID(drive.DriveId) is Item driveItem && !driveItem.Removed &&
                 driveItem.GetComponent<ItemContainer>()?.Inventory is { } inv)
             {
-                cap = inv.Capacity;
+                cap = GetEffectiveDriveCapacity(driveItem, inv);
                 occupied = 0;
-                for (int i = 0; i < inv.Capacity; i++)
+                for (int i = 0; i < cap; i++)
                 {
                     var it = inv.GetItemAt(i);
                     if (it != null && !it.Removed) { occupied++; }
@@ -1144,36 +1169,7 @@ namespace XenoEnergistics.UI
             return false;
         }
 
-        private static void CreateRowLabel(GUILayoutGroup parent, float widthRatio, string key, string fallback)
-        {
-            new GUITextBlock(
-                new RectTransform(new Vector2(widthRatio, 1f), parent.RectTransform),
-                string.IsNullOrEmpty(key) ? fallback : TextManager.Get(key).Fallback(fallback),
-                DimHintColor,
-                GUIStyle.SmallFont,
-                Alignment.CenterLeft)
-            {
-                Padding = new Vector4(2, 0, 2, 0),
-                AutoScaleHorizontal = true,
-                CanBeFocused = false
-            };
-        }
 
-        private static GUIButton CreateCompactButton(GUILayoutGroup parent, float widthRatio, string key, string fallback, Action onClick)
-        {
-            var text = string.IsNullOrEmpty(key) ? (LocalizedString)fallback : TextManager.Get(key).Fallback(fallback);
-            var btn = new GUIButton(new RectTransform(new Vector2(widthRatio, 0.88f), parent.RectTransform), text, Alignment.Center, "GUIButtonSmallFreeScale")
-            {
-                OnClicked = (_, _) =>
-                {
-                    onClick();
-                    return true;
-                }
-            };
-            btn.TextBlock.Padding = new Vector4(3, 0, 3, 0);
-            btn.TextBlock.AutoScaleHorizontal = true;
-            return btn;
-        }
 
         private GUITextBox CreateAutoCommitTextBox(GUILayoutGroup parent, float widthRatio, string tipKey, Action<string> onCommit)
         {
@@ -1191,36 +1187,7 @@ namespace XenoEnergistics.UI
                 OverflowClip = true,
                 ToolTip = string.IsNullOrEmpty(tipKey) ? string.Empty : TextManager.Get(tipKey)
             };
-            string textAtFocus = string.Empty;
-            box.OnSelected += (_, _) =>
-            {
-                textAtFocus = box.Text ?? string.Empty;
-            };
-            box.OnEnterPressed += (_, text) =>
-            {
-                string next = text ?? string.Empty;
-                textAtFocus = next;
-                onCommit(next);
-                return true;
-            };
-            box.OnTextChanged += (_, text) =>
-            {
-                if (!suppressControlEvents && string.IsNullOrEmpty(text))
-                {
-                    textAtFocus = string.Empty;
-                    onCommit(string.Empty);
-                }
-                return true;
-            };
-            box.OnDeselected += (_, _) =>
-            {
-                string next = box.Text ?? string.Empty;
-                if (!suppressControlEvents && !string.Equals(next, textAtFocus, StringComparison.Ordinal))
-                {
-                    textAtFocus = next;
-                    onCommit(next);
-                }
-            };
+            XeUiKit.BindAutoCommitTextBox(box, () => suppressControlEvents, onCommit);
             return box;
         }
     }

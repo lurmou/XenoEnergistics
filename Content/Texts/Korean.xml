@@ -207,9 +207,9 @@
   <xe.ui.powercorehint>에너지 매트릭스 및 무선 배전 팁:\n  호스트 power 포트에서 주 정션 박스로 전선 1가닥만 연결하면 전력 공급, 셀 충전, 무선 배전, 정전 역송전이 자동 처리됩니다 (터미널은 정션 박스가 아닙니다)\n  모든 충/방전 정책(XE 전용 / 피크 컷 / 완전 백업, 충전 일시정지, 충전 상한)은 전력 및 코어 패널에서 바로 제어합니다\n  함내 장치를 등록하려면 무선 전력 카드를 장착하고 power 포트를 주 전력망에 연결하세요</xe.ui.powercorehint>
 
   <xe.craft.mode.autorules>자동 규칙</xe.craft.mode.autorules>
-  <xe.craft.autorefillglobal.tip>개별 규칙 불필요: 제작기 충전 레시피가 있는 0% 탱크, 연료봉, 탄약 상자(모드 포함)를 자동 재충전합니다. 산소 탱크와 배터리는 전원이 켜진 충전기에서 자동 순환됩니다.</xe.craft.autorefillglobal.tip>
-  <xe.msg.autorefillon>전체 0% 소모품 자동 충전 활성화됨</xe.msg.autorefillon>
-  <xe.msg.autorefilloff>전체 0% 소모품 자동 충전 비활성화됨</xe.msg.autorefilloff>
+  <xe.craft.autorefillglobal.tip>개별 규칙 불필요: 오른쪽 임계값(≤0%/20%/50%/99%)에 따라 충전 레시피가 있는 탱크/연료봉/탄약 상자(모드 포함)를 자동 충전합니다. 제작기 레시피는 원본 maxcondition 상한(예: 탄약 상자/연료봉/용접 탱크 ≤10%, 레일건 캐니스터 =0%)을 따르며, 산소 탱크와 배터리는 충전기에서 임계값대로 교체됩니다.</xe.craft.autorefillglobal.tip>
+  <xe.msg.autorefillon>전역 소모품 자동 충전 활성화</xe.msg.autorefillon>
+  <xe.msg.autorefilloff>전역 소모품 자동 충전 비활성화</xe.msg.autorefilloff>
   <xe.craft.autorule.addcraft>+자동 보충</xe.craft.autorule.addcraft>
   <xe.craft.autorule.adddecon>+자동 분해</xe.craft.autorule.adddecon>
   <xe.craft.autorule.save>목표 저장</xe.craft.autorule.save>
@@ -217,12 +217,14 @@
   <xe.craft.autorule.enable>규칙 켜기</xe.craft.autorule.enable>
   <xe.craft.autorule.disable>규칙 끄기</xe.craft.autorule.disable>
   <xe.craft.autorule.delete>삭제</xe.craft.autorule.delete>
-  <xe.craft.autorule.empty>사용자 규칙 없음. 위에서 전체 자동 충전을 켜면 0% 소모품은 자동 처리됩니다. 제작/분해 탭에서 아이템을 선택해 +자동 보충 / +자동 분해를 추가하세요.</xe.craft.autorule.empty>
+  <xe.craft.autorule.empty>사용자 지정 규칙이 없습니다. 자동 충전이 대상 소모품을 처리합니다. 제작/분해 탭에서 항목을 선택하고 +자동 제작 / +자동 분해 를 누르세요.</xe.craft.autorule.empty>
   <xe.craft.autorule.title>자동 유지보수 개요</xe.craft.autorule.title>
   <xe.craft.autorule.status>규칙 상태</xe.craft.autorule.status>
   <xe.craft.autorule.stockline>사용 가능 / 목표 / 진행 중</xe.craft.autorule.stockline>
   <xe.craft.autorule.refillline>0% 빈 용기 / 충전 중</xe.craft.autorule.refillline>
   <xe.craft.autorule.deconline>재고 / 유지 하한 / 분해 중</xe.craft.autorule.deconline>
+  <xe.craft.autorule.deconsummary>재고 %1 / 유지 %2</xe.craft.autorule.deconsummary>
+  <xe.craft.autorule.pendingdecon>분해 중: %1   초과분: %2</xe.craft.autorule.pendingdecon>
   <xe.craft.autorule.status.satisfied>충족</xe.craft.autorule.status.satisfied>
   <xe.craft.autorule.status.active>작동 중</xe.craft.autorule.status.active>
   <xe.craft.autorule.status.missing>재료 부족</xe.craft.autorule.status.missing>
@@ -285,7 +287,7 @@
   <xe.craft.autorulenote>자동 규칙: 목표 재고를 유지하거나 잉여 아이템을 분해합니다</xe.craft.autorulenote>
 
   <entityname.xe_armory_cell>XE 무기고 저장 셀</entityname.xe_armory_cell>
-  <entitydescription.xe_armory_cell>잠수복, 스쿠터, 장전된 무기, 유전자, ID 카드, 상자 전용 셀 (‖color:gui.yellow‖256종  용량 256‖color:end‖, 본체·내부 아이템 각 1 소모, 약 128개 장비). 대량 재료는 일반 셀에 보관하세요.</entitydescription.xe_armory_cell>
+  <entitydescription.xe_armory_cell>잠수복, 스쿠터, 장전된 무기, 유전자, ID 카드, 상자 전용 셀 (‖color:gui.yellow‖256종  용량 256‖color:end‖, 본체/내부 아이템 각 1 소모, 약 128개 장비). 대량 재료는 일반 셀에 보관하세요.</entitydescription.xe_armory_cell>
   <xe.ui.dropstorewhole>왼쪽 드롭: 통째로 보관 (내용물 유지)</xe.ui.dropstorewhole>
   <xe.ui.dropunpack>오른쪽 드롭: 내용물 꺼내어 보관</xe.ui.dropunpack>
   <xe.msg.unpacked>컨테이너에서 아이템 %1개를 꺼내 네트워크에 보관했습니다</xe.msg.unpacked>
@@ -693,6 +695,7 @@
   <xe.hud.safezone.chat>바닐라 채팅</xe.hud.safezone.chat>
   <xe.hud.safezone.inv>바닐라 핫바</xe.hud.safezone.inv>
   <xe.hud.safezone.health>바닐라 체력바</xe.hud.safezone.health>
+  <xe.hud.toast.anchor>알림 팝업 위치</xe.hud.toast.anchor>
   <xe.net.linkallcabs>모든 컨테이너 연결</xe.net.linkallcabs>
   <xe.net.linkallcabs.tip>현재 잠수함(및 도킹된 선박)의 사물함, 상자, IO 박스를 스캔해 일괄 연결합니다 (잠긴 캐비닛 및 포탑 탄약기 제외).</xe.net.linkallcabs.tip>
   <xe.net.unlinkallcabs>모두 해제</xe.net.unlinkallcabs>
@@ -805,7 +808,7 @@
   <xe.msg.autorefillthreshold>자동 충전 기준이 ≤%1%로 설정됨</xe.msg.autorefillthreshold>
   <xe.craft.autorefillthreshold.tip>클릭하여 자동 충전 기준을 전환합니다(0% / 20% / 50% / 99%). 산소/충전 거치대는 즉시 적용되며 제작기 충전 레시피는 바닐라 최대 내구도 제한을 따릅니다.</xe.craft.autorefillthreshold.tip>
   <entityname.xe_access_panel>XE 벽면 액세스 패널</entityname.xe_access_panel>
-  <entitydescription.xe_access_panel>에어록·의무실용 소형 벽면 단말기. 배선 또는 AP 무선 범위 내에서 사용하며 AI 승무원도 자동으로 이용합니다. 패널별 기본 필터와 화이트리스트 지원.</entitydescription.xe_access_panel>
+  <entitydescription.xe_access_panel>에어록/의무실용 소형 벽면 단말기. 배선 또는 AP 무선 범위 내에서 사용하며 AI 승무원도 자동으로 이용합니다. 패널별 기본 필터와 화이트리스트 지원.</entitydescription.xe_access_panel>
   <xe.bus.keeplist>유지</xe.bus.keeplist>
   <xe.bus.keeplist.tip>쉼표로 구분된 ID/태그(예: underwaterscooter:2, plasmacutter:1). 기본 모드에서 목록의 아이템을 캐비닛에 유지합니다.</xe.bus.keeplist.tip>
   <xe.bus.invertkeep>반전</xe.bus.invertkeep>
@@ -891,7 +894,7 @@
 
   <!-- Floor Item Collector -->
   <entityname.xe_module_floor_collector>XE Floor Collector Module</entityname.xe_module_floor_collector>
-  <entitydescription.xe_module_floor_collector>Install in a Host expansion bay to scan and collect loose floor items inside your submarine or owned outpost on demand (uses minor energy pool charge; skips weapons, tools, diving suits, and mission items by default).</entitydescription.xe_module_floor_collector>
+  <entitydescription.xe_module_floor_collector>Install in a Host expansion bay to scan and collect loose floor items via the right side of the terminal tab bar inside your submarine or owned outpost on demand (uses minor energy pool charge; skips weapons, tools, diving suits, and mission items by default).</entitydescription.xe_module_floor_collector>
   <xe.floor.btn.tip>Floor Collector</xe.floor.btn.tip>
   <xe.floor.title>Floor Item Collector</xe.floor.title>
   <xe.floor.cat.materials>Materials</xe.floor.cat.materials>

@@ -207,9 +207,9 @@
   <xe.ui.powercorehint>Dicas da Matriz de Energia e Sem Fio:\n  Conecte 1 fio da porta power do Host a uma caixa de junção principal para alimentação, recarga, distribuição sem fio e retorno em blecaute (o terminal não é caixa de junção)\n  Controle todas as políticas (Só XE / Corte de Pico / Backup Total, pausar e limite de carga) no painel Energia e Núcleo\n  Insira uma Placa de Energia Sem Fio e ligue a porta power à rede antes de cadastrar dispositivos</xe.ui.powercorehint>
 
   <xe.craft.mode.autorules>Auto-Regras</xe.craft.mode.autorules>
-  <xe.craft.autorefillglobal.tip>Sem regra individual: recarrega automaticamente QUALQUER tanque, barra de combustível ou caixa de munição em 0% com receita de recarga (incluindo mods); tanques de O2 e baterias giram nos carregadores ligados.</xe.craft.autorefillglobal.tip>
-  <xe.msg.autorefillon>Auto-recarga global de consumíveis 0% ativada</xe.msg.autorefillon>
-  <xe.msg.autorefilloff>Auto-recarga global de consumíveis 0% desativada</xe.msg.autorefilloff>
+  <xe.craft.autorefillglobal.tip>Sem regra por item: recarrega automaticamente tanques, barras de combustível e caixas de munição com receita de recarga (incluindo mods) pelo limite à direita (≤0%/20%/50%/99%). Receitas do fabricador respeitam o maxcondition original (ex.: munição/barras/solda ≤10%, metralha de canhão =0%); cilindros de O2 e baterias usam diretamente o limite.</xe.craft.autorefillglobal.tip>
+  <xe.msg.autorefillon>Recarga automática global de consumíveis ativada</xe.msg.autorefillon>
+  <xe.msg.autorefilloff>Recarga automática global de consumíveis desativada</xe.msg.autorefilloff>
   <xe.craft.autorule.addcraft>+Auto-Estoque</xe.craft.autorule.addcraft>
   <xe.craft.autorule.adddecon>+Auto-Descon</xe.craft.autorule.adddecon>
   <xe.craft.autorule.save>Salvar Meta</xe.craft.autorule.save>
@@ -217,12 +217,14 @@
   <xe.craft.autorule.enable>Ativar Regra</xe.craft.autorule.enable>
   <xe.craft.autorule.disable>Desativar Regra</xe.craft.autorule.disable>
   <xe.craft.autorule.delete>Excluir</xe.craft.autorule.delete>
-  <xe.craft.autorule.empty>Sem regras personalizadas. A recarga global acima trata itens em 0%; selecione uma receita/item para adicionar +Auto-Estoque ou +Auto-Descon.</xe.craft.autorule.empty>
+  <xe.craft.autorule.empty>Nenhuma regra personalizada. A recarga automática trata consumíveis elegíveis; selecione um item e clique em +Auto-Fabricar / +Auto-Desmontar.</xe.craft.autorule.empty>
   <xe.craft.autorule.title>Resumo de Auto-Manutenção</xe.craft.autorule.title>
   <xe.craft.autorule.status>Status da Regra</xe.craft.autorule.status>
   <xe.craft.autorule.stockline>Utilizável / Meta / Em Curso</xe.craft.autorule.stockline>
   <xe.craft.autorule.refillline>Vazios 0% / Recarregando</xe.craft.autorule.refillline>
   <xe.craft.autorule.deconline>Estoque / Manter / Em Descon.</xe.craft.autorule.deconline>
+  <xe.craft.autorule.deconsummary>Estoque %1 / Manter %2</xe.craft.autorule.deconsummary>
+  <xe.craft.autorule.pendingdecon>Em andamento: %1   Excesso: %2</xe.craft.autorule.pendingdecon>
   <xe.craft.autorule.status.satisfied>OK</xe.craft.autorule.status.satisfied>
   <xe.craft.autorule.status.active>Ativa</xe.craft.autorule.status.active>
   <xe.craft.autorule.status.missing>Falta Mat.</xe.craft.autorule.status.missing>
@@ -693,6 +695,7 @@
   <xe.hud.safezone.chat>Chat</xe.hud.safezone.chat>
   <xe.hud.safezone.inv>Barra de Itens</xe.hud.safezone.inv>
   <xe.hud.safezone.health>Saúde</xe.hud.safezone.health>
+  <xe.hud.toast.anchor>Notificações Flutuantes</xe.hud.toast.anchor>
   <xe.net.linkallcabs>Vincular Todos Contêineres</xe.net.linkallcabs>
   <xe.net.linkallcabs.tip>Escaneia o submarino (e naves acopladas) por armários, caixas e caixas IO para vincular à rede, pulando cofres travados e munição de torres.</xe.net.linkallcabs.tip>
   <xe.net.unlinkallcabs>Desvincular Todos</xe.net.unlinkallcabs>
@@ -891,7 +894,7 @@ Clique para configurar Apenas manter / Cota de estoque</xe.ui.cabxe.tip>
 
   <!-- Floor Item Collector -->
   <entityname.xe_module_floor_collector>XE Floor Collector Module</entityname.xe_module_floor_collector>
-  <entitydescription.xe_module_floor_collector>Install in a Host expansion bay to scan and collect loose floor items inside your submarine or owned outpost on demand (uses minor energy pool charge; skips weapons, tools, diving suits, and mission items by default).</entitydescription.xe_module_floor_collector>
+  <entitydescription.xe_module_floor_collector>Install in a Host expansion bay to scan and collect loose floor items via the right side of the terminal tab bar inside your submarine or owned outpost on demand (uses minor energy pool charge; skips weapons, tools, diving suits, and mission items by default).</entitydescription.xe_module_floor_collector>
   <xe.floor.btn.tip>Floor Collector</xe.floor.btn.tip>
   <xe.floor.title>Floor Item Collector</xe.floor.title>
   <xe.floor.cat.materials>Materials</xe.floor.cat.materials>

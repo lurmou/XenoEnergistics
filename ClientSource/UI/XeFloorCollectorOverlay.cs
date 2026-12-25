@@ -24,22 +24,43 @@ namespace XenoEnergistics.UI
         private static GUITextBlock? summaryLabel;
         private static GUITextBlock? statusLabel;
         private static GUIButton? collectButton;
+        private static readonly List<(XeFloorCollectorCategory Cat, GUIFrame Frame, GUIButton Button, GUIImage Icon, string Label)> filterChips = new();
         private static ushort activeTerminalId;
         private static XeFloorCollectorCategory categoryMask = XeFloorCollectorCategory.DefaultMask;
         private static double nextCollectAllowedTime;
         private static bool eventsSubscribed;
 
+        private static readonly (XeFloorCollectorCategory Cat, string CatName, string Key, string Fallback)[] FilterDefs =
+        {
+            (XeFloorCollectorCategory.Materials, "Material", "xe.floor.cat.materials", "Materials"),
+            (XeFloorCollectorCategory.Misc, "Misc", "xe.floor.cat.misc", "Misc"),
+            (XeFloorCollectorCategory.Consumables, "Fuel", "xe.floor.cat.consumables", "Consumables"),
+            (XeFloorCollectorCategory.Equipment, "Equipment", "xe.floor.cat.equipment", "Equipment"),
+            (XeFloorCollectorCategory.Weapons, "Weapon", "xe.floor.cat.weapons", "Weapons"),
+            (XeFloorCollectorCategory.Medical, "Medical", "xe.floor.cat.medical", "Medical")
+        };
+
         public static bool IsOpen => overlayFrame != null;
+
+        private static readonly Identifier CollectorModuleId = new("xe_module_floor_collector");
 
         public static void RegisterToolbarButton()
         {
-            XeUiChromeHelper.XeUiToolbarRegistry.Register("terminal.header.actions", new XeUiChromeHelper.XeUiToolbarButtonSpec
+            XeUiKit.XeUiToolbarRegistry.Register("terminal.header.actions", new XeUiKit.XeUiToolbarButtonSpec
             {
                 Id = ToolbarButtonId,
-                IconProvider = () => XeRuleIconHelper.GetUiIconSprite(XeUiIcon.RoleBufferIn),
+                IconProvider = () =>
+                {
+                    if (ItemPrefab.Prefabs.TryGet(CollectorModuleId, out var prefab) && prefab != null)
+                    {
+                        var sp = prefab.InventoryIcon ?? prefab.Sprite;
+                        if (XeRuleIconHelper.IsSpriteDrawable(sp)) { return sp; }
+                    }
+                    return XeRuleIconHelper.GetUiIconSprite(XeUiIcon.RoleBufferIn);
+                },
                 Tooltip = TextManager.Get("xe.floor.btn.tip").Fallback("Floor Collector"),
                 Order = 50,
-                NormalTint = new Color(128, 242, 202),
+                NormalTint = Color.White,
                 IsVisibleForTerminal = termId => termId != 0 && XeFloorCollectorService.HasCollectorCardOnConnectedSubs(termId),
                 OnClickWithTerminal = Toggle
             });
@@ -68,122 +89,174 @@ namespace XenoEnergistics.UI
                 eventsSubscribed = true;
             }
 
-            int w = Math.Clamp((int)(GUI.Canvas.Rect.Width * 0.34f), 420, 620);
-            int h = Math.Clamp((int)(GUI.Canvas.Rect.Height * 0.52f), 360, 540);
-            overlayFrame = new GUIFrame(new RectTransform(new Point(w, h), GUI.Canvas, Anchor.Center), "GUIFrame");
-
-            var inner = XeUiChromeHelper.CreateVanillaPaddedBody(overlayFrame, 0.025f);
-
-            // Header
-            var hdr = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.085f), inner.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            int w = Math.Clamp((int)(GUI.Canvas.Rect.Width * 0.36f), 440, 640);
+            int h = Math.Clamp((int)(GUI.Canvas.Rect.Height * 0.56f), 400, 560);
+            overlayFrame = new GUIFrame(new RectTransform(new Point(w, h), GUI.Canvas, Anchor.Center), "GUIFrame")
             {
-                Stretch = true,
-                RelativeSpacing = 0.02f
+                CanBeFocused = true
             };
+            // Solid matte backing plate so underlying storage grid does not bleed through vanilla GUIFrame bezel.
+            new GUIFrame(new RectTransform(new Vector2(0.986f, 0.976f), overlayFrame.RectTransform, Anchor.Center), style: null)
+            {
+                Color = XeUiPalette.PanelDark,
+                CanBeFocused = false
+            };
+
+            var inner = XeUiKit.CreateVanillaPaddedBody(overlayFrame, 0f);
+            inner.AbsoluteSpacing = XeUiKit.GapSm;
+
+            // Header (fixed px)
+            var hdr = XeUiKit.Row(inner.RectTransform, XeUiKit.BtnMd, XeUiKit.GapSm, stretch: true);
             new GUITextBlock(
-                new RectTransform(new Vector2(0.84f, 1f), hdr.RectTransform),
+                new RectTransform(new Vector2(0.86f, 1f), hdr.RectTransform),
                 TextManager.Get("xe.floor.title").Fallback("Floor Item Collector"),
-                GUIStyle.TextColorBright,
+                XeUiPalette.TextIceBright,
                 GUIStyle.SubHeadingFont,
                 Alignment.CenterLeft);
-            var closeBtn = new GUIButton(new RectTransform(new Vector2(0.82f, 0.82f), hdr.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight), "×", Alignment.Center, "GUIButtonSmall");
-            closeBtn.OnClicked = (_, _) => { Close(); return true; };
+            XeUiKit.SquareTextButton(hdr.RectTransform, XeUiKit.BtnSm, "×", string.Empty, Close, style: "GUIButtonSmall", anchor: Anchor.CenterRight);
 
-            // Category toggles (Materials / Misc / Consumables ON by default; Equipment / Weapons / Medical OFF)
-            var filterGrid = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.145f), inner.RectTransform), isHorizontal: false)
+            // Category filter chip strip (reuses XeUiKit.CategoryIconSlot + native Barotrauma CategoryButton.* icons)
+            int chipSz = Math.Clamp(GUI.IntScale(32f), 28, 36);
+            var filterRow = XeUiKit.Row(inner.RectTransform, chipSz, XeUiKit.GapXs, stretch: false);
+            filterChips.Clear();
+
+            var filterIcon = new GUIImage(
+                new RectTransform(new Point(Math.Max(18, GUI.IntScale(20f)), Math.Max(18, GUI.IntScale(20f))), filterRow.RectTransform, Anchor.CenterLeft, isFixedSize: true),
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionFilter),
+                scaleToFit: true)
             {
-                Stretch = true,
-                RelativeSpacing = 0.08f
+                Color = XeUiPalette.TextMutedGray,
+                CanBeFocused = false
             };
-            BuildCategoryRow(filterGrid, new[]
-            {
-                (XeFloorCollectorCategory.Materials, "xe.floor.cat.materials", "Materials"),
-                (XeFloorCollectorCategory.Misc, "xe.floor.cat.misc", "Misc"),
-                (XeFloorCollectorCategory.Consumables, "xe.floor.cat.consumables", "Consumables")
-            });
-            BuildCategoryRow(filterGrid, new[]
-            {
-                (XeFloorCollectorCategory.Equipment, "xe.floor.cat.equipment", "Equipment"),
-                (XeFloorCollectorCategory.Weapons, "xe.floor.cat.weapons", "Weapons"),
-                (XeFloorCollectorCategory.Medical, "xe.floor.cat.medical", "Medical")
-            });
+            _ = filterIcon;
 
-            // Summary bar
+            for (int i = 0; i < FilterDefs.Length; i++)
+            {
+                var (cat, styleName, key, fallback) = FilterDefs[i];
+                string label = TextManager.Get(key).Fallback(fallback).Value;
+                var sprite = XeRuleIconHelper.GetCategoryStyleSprite(styleName);
+                var capturedCat = cat;
+                var (frame, btn, icon) = XeUiKit.CategoryIconSlot(
+                    filterRow.RectTransform,
+                    chipSz,
+                    sprite,
+                    new Color(196, 218, 214, 232),
+                    label,
+                    () =>
+                    {
+                        categoryMask ^= capturedCat;
+                        SyncFilterChipVisuals();
+                        TriggerScan();
+                    },
+                    iconScale: 0.80f);
+                filterChips.Add((cat, frame, btn, icon, label));
+            }
+
+            XeUiKit.VDivider(filterRow.RectTransform, heightPx: XeUiKit.DividerH);
+
+            var allToggleBtn = XeUiKit.SquareIconButton(
+                filterRow.RectTransform,
+                chipSz,
+                XeRuleIconHelper.GetCategoryStyleSprite("All"),
+                TextManager.Get("MapEntityCategory.All").Fallback("All"),
+                () =>
+                {
+                    const XeFloorCollectorCategory allMask =
+                        XeFloorCollectorCategory.Materials |
+                        XeFloorCollectorCategory.Misc |
+                        XeFloorCollectorCategory.Consumables |
+                        XeFloorCollectorCategory.Equipment |
+                        XeFloorCollectorCategory.Weapons |
+                        XeFloorCollectorCategory.Medical;
+                    categoryMask = (categoryMask & allMask) == allMask
+                        ? XeFloorCollectorCategory.DefaultMask
+                        : allMask;
+                    SyncFilterChipVisuals();
+                    TriggerScan();
+                },
+                out _,
+                XeRuleIconHelper.VanillaFramedIconNormal,
+                iconScale: 0.80f);
+            _ = allToggleBtn;
+            SyncFilterChipVisuals();
+
+            // Summary bar (fixed px)
+            int summaryH = Math.Max(20, GUI.IntScale(22f));
             summaryLabel = new GUITextBlock(
-                new RectTransform(new Vector2(1f, 0.06f), inner.RectTransform),
+                new RectTransform(new Vector2(1f, 0f), inner.RectTransform)
+                {
+                    MinSize = new Point(0, summaryH),
+                    MaxSize = new Point(int.MaxValue, summaryH)
+                },
                 TextManager.Get("xe.floor.scanning").Fallback("Scanning..."),
                 GUIStyle.TextColorDim,
                 GUIStyle.SmallFont,
                 Alignment.CenterLeft);
 
-            // Results list
-            var listHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.50f), inner.RectTransform), "InnerFrameDark");
+            // Results list (flexible — fills exact remaining interior height with zero overflow!)
+            var listHost = new GUIFrame(
+                new RectTransform(new Vector2(1f, 0.55f), inner.RectTransform)
+                {
+                    MinSize = new Point(0, 80)
+                },
+                "InnerFrameDark");
             resultListBox = new GUIListBox(new RectTransform(new Vector2(0.97f, 0.94f), listHost.RectTransform, Anchor.Center));
 
-            // Status text
+            // Status line (fixed px)
+            int statusH = Math.Max(18, GUI.IntScale(20f));
             statusLabel = new GUITextBlock(
-                new RectTransform(new Vector2(1f, 0.055f), inner.RectTransform),
+                new RectTransform(new Vector2(1f, 0f), inner.RectTransform)
+                {
+                    MinSize = new Point(0, statusH),
+                    MaxSize = new Point(int.MaxValue, statusH)
+                },
                 string.Empty,
-                GUIStyle.TextColorNormal,
+                XeUiPalette.TextSage,
                 GUIStyle.SmallFont,
-                Alignment.CenterLeft);
-
-            // Actions
-            var actRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.095f), inner.RectTransform), isHorizontal: true, Anchor.Center)
+                Alignment.CenterLeft)
             {
-                Stretch = true,
-                RelativeSpacing = 0.03f
+                AutoScaleHorizontal = true
             };
-            var scanBtn = new GUIButton(
-                new RectTransform(new Vector2(0.38f, 0.92f), actRow.RectTransform),
+
+            // Actions (fixed px, strictly inside frame bottom)
+            var actRow = XeUiKit.Row(inner.RectTransform, XeUiKit.BtnMd, XeUiKit.GapMd, stretch: true);
+            var scanBtn = XeUiKit.SmallButton(
+                actRow,
+                0.38f,
                 TextManager.Get("xe.floor.btn.scan").Fallback("Scan"),
-                Alignment.Center,
-                "GUIButtonSmall");
-            scanBtn.OnClicked = (_, _) =>
-            {
-                TriggerScan();
-                return true;
-            };
+                TriggerScan);
+            _ = scanBtn;
 
-            collectButton = new GUIButton(
-                new RectTransform(new Vector2(0.58f, 0.92f), actRow.RectTransform),
+            collectButton = XeUiKit.SmallButton(
+                actRow,
+                0.62f,
                 TextManager.Get("xe.floor.btn.collect").Fallback("Collect All"),
-                Alignment.Center,
-                "GUIButtonSmall");
-            collectButton.OnClicked = (_, _) =>
-            {
-                TriggerCollect();
-                return true;
-            };
+                TriggerCollect);
+            XeUiKit.ApplyPrimaryButtonStyle(collectButton);
 
+            XeUiKit.FlushLayout(overlayFrame, commitVisible: true);
             TriggerScan();
         }
 
-        private static void BuildCategoryRow(GUILayoutGroup parent, (XeFloorCollectorCategory Cat, string Key, string Fallback)[] items)
+        private static void SyncFilterChipVisuals()
         {
-            var row = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.46f), parent.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            for (int i = 0; i < filterChips.Count; i++)
             {
-                Stretch = true,
-                RelativeSpacing = 0.02f
-            };
-            float w = 1f / items.Length;
-            for (int i = 0; i < items.Length; i++)
-            {
-                var (cat, key, fallback) = items[i];
-                var tb = new GUITickBox(
-                    new RectTransform(new Vector2(w, 1f), row.RectTransform),
-                    TextManager.Get(key).Fallback(fallback),
-                    GUIStyle.SmallFont)
+                var (cat, frame, btn, icon, label) = filterChips[i];
+                bool enabled = categoryMask.HasFlag(cat);
+                btn.ToolTip = enabled ? $"{label} [ON]" : $"{label} [OFF]";
+                if (enabled)
                 {
-                    Selected = categoryMask.HasFlag(cat)
-                };
-                tb.OnSelected = box =>
+                    frame.OutlineColor = XeRuleIconHelper.AllowColor;
+                    frame.Color = new Color(32, 84, 54, 238);
+                    icon.Color = Color.White;
+                }
+                else
                 {
-                    if (box.Selected) { categoryMask |= cat; }
-                    else { categoryMask &= ~cat; }
-                    TriggerScan();
-                    return true;
-                };
+                    frame.OutlineColor = new Color(96, 134, 132, 185);
+                    frame.Color = new Color(28, 40, 44, 240);
+                    icon.Color = new Color(180, 200, 198, 210);
+                }
             }
         }
 
@@ -281,7 +354,7 @@ namespace XenoEnergistics.UI
                     };
                 }
             }
-            XeUiChromeHelper.FlushListBox(resultListBox, 0f);
+            XeUiKit.FlushListBox(resultListBox, 0f);
         }
 
         private static void OnFeedback(ushort entityId, XeCommandResult result)
@@ -360,6 +433,7 @@ namespace XenoEnergistics.UI
             summaryLabel = null;
             statusLabel = null;
             collectButton = null;
+            filterChips.Clear();
             activeTerminalId = 0;
         }
 

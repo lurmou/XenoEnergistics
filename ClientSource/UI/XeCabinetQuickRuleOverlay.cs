@@ -109,9 +109,7 @@ namespace XenoEnergistics.UI
 
         private static bool IsCabinetManaged(ushort cabinetId)
         {
-            return cabinetId != 0 &&
-                   ((XeServices.Network?.IsContainerManaged(cabinetId) ?? false) ||
-                    (Authority.IsClientOnly && ClientMessenger.IsCachedBus(cabinetId)));
+            return XeReadView.Current.IsContainerManaged(cabinetId);
         }
 
         private static void EnsureOrUpdateHeaderButton(ItemContainer ic)
@@ -318,25 +316,7 @@ namespace XenoEnergistics.UI
 
         private static bool TryResolveLinkedConfig(ushort cabinetId, out XeBusConfig config)
         {
-            config = new XeBusConfig();
-            if (cabinetId == 0) { return false; }
-
-            if (Authority.IsClientOnly && ClientMessenger.TryGetCachedBusConfig(cabinetId, out var cached) && cached.Config != null)
-            {
-                config = cached.Config.Clone();
-                return true;
-            }
-
-            if (XeServices.Network != null &&
-                XeServices.Network.TryGetPrimaryHostForContainer(cabinetId, out ushort hostId) &&
-                Entity.FindEntityByID(hostId) is Item hostItem && !hostItem.Removed &&
-                hostItem.GetComponent<XeControllerComponent>() is { } hostCtrl)
-            {
-                config = hostCtrl.GetCabinetConfig(cabinetId);
-                return true;
-            }
-
-            return false;
+            return XeReadView.Current.TryGetBusConfig(cabinetId, out config);
         }
 
         private static void TogglePopup(ItemContainer ic)
@@ -520,9 +500,9 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            XeUiChromeHelper.FlushLayout(popoverFrame, commitVisible: false);
+            XeUiKit.FlushLayout(popoverFrame, commitVisible: false);
             SyncPopoverVisuals(forceRebuild: true);
-            XeUiChromeHelper.FlushLayout(popoverFrame, commitVisible: true);
+            XeUiKit.FlushLayout(popoverFrame, commitVisible: true);
         }
 
         private static void SwitchMode(bool toPickupOut)
@@ -656,7 +636,7 @@ namespace XenoEnergistics.UI
                     AddRuleSlot(size, parsed[i].Token, parsed[i].MaxCount, isQuota: false);
                 }
             }
-            XeUiChromeHelper.FlushListBox(ruleChipList, 0f);
+            XeUiKit.FlushListBox(ruleChipList, 0f);
         }
 
         private static void AddRuleSlot(int size, string token, int count, bool isQuota)

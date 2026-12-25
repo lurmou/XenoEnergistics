@@ -228,8 +228,8 @@ namespace XenoEnergistics.HudOverlay
             string eta = XenoEnergistics.Power.XeEnergyPoolService.FormatEtaLabel(etaSec);
             Color rateClr = wpShed ? StatusRed : (flowW > 5f ? StatusGreen : (flowW < -5f ? StatusYellow : AccentCyan));
             string botText = wpShed
-                ? $"{rateStr} · {TextManager.Get("xe.wpower.shedding").Fallback("SHED").Value}"
-                : $"{rateStr} · {eta}";
+                ? $"{rateStr}  {TextManager.Get("xe.wpower.shedding").Fallback("SHED").Value}"
+                : $"{rateStr}  {eta}";
             DrawSingleLine(sb, botText, new Vector2(pos.X, botY), new Vector2(size.X, botH), rateClr, 0.075f, Alignment.CenterLeft, 0.76f);
         }
 
@@ -253,7 +253,7 @@ namespace XenoEnergistics.HudOverlay
                 Vector2 rPos = pos + new Vector2(0f, i * rowH);
                 XeDisplayChrome.DrawIndicatorDot(sb, new Vector2(rPos.X + 5f, rPos.Y + rowH * 0.5f), 2.5f, clr, 0.078f);
 
-                string label = string.IsNullOrWhiteSpace(f.RoomName) ? f.Name : $"{f.Name} · {f.RoomName}";
+                string label = string.IsNullOrWhiteSpace(f.RoomName) ? f.Name : $"{f.Name}  {f.RoomName}";
                 float pctW = 38f;
                 DrawSingleLine(sb, label, new Vector2(rPos.X + 12f, rPos.Y), new Vector2(MathF.Max(10f, size.X - pctW - 14f), rowH), TextPrimary, 0.075f, Alignment.CenterLeft, 0.74f);
                 DrawSingleLine(sb, $"{f.ConditionPct:0}%", new Vector2(rPos.X + size.X - pctW, rPos.Y), new Vector2(pctW - 2f, rowH), clr, 0.075f, Alignment.CenterRight, 0.78f);
@@ -291,7 +291,7 @@ namespace XenoEnergistics.HudOverlay
             string st = online
                 ? TextManager.Get("xe.status.online").Fallback("Online").Value
                 : TextManager.Get("xe.status.offline").Fallback("Offline").Value;
-            string line = $"{st} · BW {snap.BandwidthUsed}/{snap.BandwidthMax} · Slots {snap.UsedSlots}/{snap.TotalSlots}";
+            string line = $"{st}  BW {snap.BandwidthUsed}/{snap.BandwidthMax}  Slots {snap.UsedSlots}/{snap.TotalSlots}";
             DrawSingleLine(sb, line, pos, size, online ? AccentCyan : StatusRed, 0.075f, Alignment.Center, 0.76f);
         }
 

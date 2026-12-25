@@ -207,9 +207,9 @@
   <xe.ui.powercorehint>能源矩阵与无线配电提示:\n  仅需将主机单口 power 用 1 根线连至主干接线盒，即可自动完成取电、平滑储能、无线配电与断电反供电（终端不是接线盒，不支持多线分流）\n  充/放电策略（仅 XE / 削峰填谷 / 全力备电、暂停电网充电与充限比例）全部在左侧终端界面实时调控\n  需在主机插入「无线供电模块卡」并将 power 接入主网后才可托管船载用电器</xe.ui.powercorehint>
 
   <xe.craft.mode.autorules>自动规则</xe.craft.mode.autorules>
-  <xe.craft.autorefillglobal.tip>无需逐条添加规则：自动扫描网内任意耐久归 0% 且存在回充配方的空罐、燃料棒或弹药箱（含 Mod 物品）并自动回充；氧气罐与电池由通电充气架/充电座自动轮换完成。</xe.craft.autorefillglobal.tip>
-  <xe.msg.autorefillon>已开启全网 0% 空耗材自动回充</xe.msg.autorefillon>
-  <xe.msg.autorefilloff>已关闭全网 0% 空耗材自动回充</xe.msg.autorefilloff>
+  <xe.craft.autorefillglobal.tip>无需逐条添加规则：自动扫描网内存在回充配方的罐体、燃料棒与弹药箱（含 Mod 物品）并按右侧阈值（≤0%/20%/50%/99%）回充；注意加工台回充仍受原版配方 maxcondition 上限限制（如弹药箱/燃料棒/焊罐 ≤10%，轨道炮霰弹 =0%），氧气罐与电池由充气架/充电座直接按阈值轮换。</xe.craft.autorefillglobal.tip>
+  <xe.msg.autorefillon>已开启全网耗材自动回充</xe.msg.autorefillon>
+  <xe.msg.autorefilloff>已关闭全网耗材自动回充</xe.msg.autorefilloff>
   <xe.craft.autorule.addcraft>+自动补货</xe.craft.autorule.addcraft>
   <xe.craft.autorule.adddecon>+自动拆解</xe.craft.autorule.adddecon>
   <xe.craft.autorule.save>保存目标</xe.craft.autorule.save>
@@ -217,12 +217,14 @@
   <xe.craft.autorule.enable>启用规则</xe.craft.autorule.enable>
   <xe.craft.autorule.disable>停用规则</xe.craft.autorule.disable>
   <xe.craft.autorule.delete>删除</xe.craft.autorule.delete>
-  <xe.craft.autorule.empty>暂无自定义规则。上方开启全网回充后所有 0% 耗材会自动处理；可在制造/拆解页选中物品点击 +自动补货 / +自动拆解。</xe.craft.autorule.empty>
+  <xe.craft.autorule.empty>暂无自定义规则。上方开启自动回充后符合阈值的耗材会自动处理；可在制造/拆解页选中物品点击 +自动补货 / +自动拆解。</xe.craft.autorule.empty>
   <xe.craft.autorule.title>自动维护总览</xe.craft.autorule.title>
   <xe.craft.autorule.status>规则状态</xe.craft.autorule.status>
   <xe.craft.autorule.stockline>可用库存 / 目标水位 / 在制</xe.craft.autorule.stockline>
   <xe.craft.autorule.refillline>0% 空罐数 / 在制回充</xe.craft.autorule.refillline>
   <xe.craft.autorule.deconline>可拆库存 / 保留底线 / 在拆</xe.craft.autorule.deconline>
+  <xe.craft.autorule.deconsummary>当前 %1 / 保留 %2</xe.craft.autorule.deconsummary>
+  <xe.craft.autorule.pendingdecon>在拆: %1   待拆解: %2</xe.craft.autorule.pendingdecon>
   <xe.craft.autorule.status.satisfied>达标</xe.craft.autorule.status.satisfied>
   <xe.craft.autorule.status.active>执行中</xe.craft.autorule.status.active>
   <xe.craft.autorule.status.missing>缺料</xe.craft.autorule.status.missing>
@@ -693,6 +695,7 @@
   <xe.hud.safezone.chat>原版聊天区</xe.hud.safezone.chat>
   <xe.hud.safezone.inv>原版快捷栏</xe.hud.safezone.inv>
   <xe.hud.safezone.health>原版生命条</xe.hud.safezone.health>
+  <xe.hud.toast.anchor>通知弹窗位置</xe.hud.toast.anchor>
   <xe.net.linkallcabs>一键接入容器</xe.net.linkallcabs>
   <xe.net.linkallcabs.tip>自动扫描当前潜艇（及对接艇）上的储物柜与 IO 箱并批量接入网络，自动跳过防拿取与炮塔供弹柜。</xe.net.linkallcabs.tip>
   <xe.net.unlinkallcabs>全部断开</xe.net.unlinkallcabs>
@@ -891,7 +894,7 @@
 
   <!-- Floor Item Collector -->
   <entityname.xe_module_floor_collector>XE 散落物回收模块</entityname.xe_module_floor_collector>
-  <entitydescription.xe_module_floor_collector>插入主机扩展槽后，可在终端顶栏按需扫描并回收本船或己方基地内散落在地板上的物品（消耗少量能量池电量，默认跳过武器、工具、潜水服与任务物品）。</entitydescription.xe_module_floor_collector>
+  <entitydescription.xe_module_floor_collector>插入主机扩展槽后，可在终端标签栏右侧按需扫描并回收本船或己方基地内散落在地板上的物品（消耗少量能量池电量，默认跳过武器、工具、潜水服与任务物品）。</entitydescription.xe_module_floor_collector>
   <xe.floor.btn.tip>散落物回收</xe.floor.btn.tip>
   <xe.floor.title>散落物回收模块</xe.floor.title>
   <xe.floor.cat.materials>材料/矿石</xe.floor.cat.materials>

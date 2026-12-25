@@ -1218,7 +1218,7 @@ namespace XenoEnergistics.Automation
                 for (int i = 0; i < spec.Ingredients.Count; i++)
                 {
                     var ing = spec.Ingredients[i];
-                    if (ing.MaxCondition <= 0.1f && IngredientMatchesTarget(ing, targetId))
+                    if (ing.MaxCondition < 0.9999f && IngredientMatchesTarget(ing, targetId))
                     {
                         ComputeEffectiveRefillRange(ing.MinCondition, ing.MaxCondition, hasStrictEmptyRecipeCap: true, userThresholdPct, out minCond, out maxCond);
                         return;

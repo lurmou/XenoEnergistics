@@ -23,6 +23,25 @@ namespace XenoEnergistics.Compat
         }
     }
 
+    public readonly struct XePickupOutItemPolicy
+    {
+        /// <summary>True if this item belongs in the PickupOut cabinet (never reclaimed as "unlisted" junk).</summary>
+        public bool IsListed { get; }
+        /// <summary>True if Pass 3 is permitted to pull/restock this item into the PickupOut cabinet.</summary>
+        public bool CanRestock { get; }
+        /// <summary>True if Pass 2 may reclaim this item as unlisted junk when <c>reclaimUnlisted</c> is enabled.</summary>
+        public bool CanReclaimAsUnlisted => !IsListed && _reclaimUnlisted;
+
+        private readonly bool _reclaimUnlisted;
+
+        public XePickupOutItemPolicy(bool isListed, bool canRestock, bool reclaimUnlisted)
+        {
+            IsListed = isListed;
+            CanRestock = canRestock;
+            _reclaimUnlisted = reclaimUnlisted;
+        }
+    }
+
     /// <summary>
     /// Single consumer-side helper for reading logical container stock (physical items +
     /// registered external virtual/overflow slots) and planning virtual-first reclamation.
@@ -30,6 +49,39 @@ namespace XenoEnergistics.Compat
     /// </summary>
     public static class XeContainerLogicalStock
     {
+        /// <summary>
+        /// Single source of truth shared by PickupOut Pass 2 (reclaim) and Pass 3 (restock) so the
+        /// same item can never be simultaneously treated as unlisted junk and restocked back in.
+        /// </summary>
+        public static XePickupOutItemPolicy EvaluatePickupOutItemPolicy(
+            bool hasQuota,
+            bool inQuota,
+            bool hasFilter,
+            bool matchesFilter,
+            bool reclaimUnlisted)
+        {
+            if (hasQuota)
+            {
+                return new XePickupOutItemPolicy(
+                    isListed: inQuota,
+                    canRestock: inQuota,
+                    reclaimUnlisted: reclaimUnlisted);
+            }
+
+            if (hasFilter)
+            {
+                return new XePickupOutItemPolicy(
+                    isListed: matchesFilter,
+                    canRestock: matchesFilter,
+                    reclaimUnlisted: reclaimUnlisted);
+            }
+
+            return new XePickupOutItemPolicy(
+                isListed: !reclaimUnlisted,
+                canRestock: false,
+                reclaimUnlisted: reclaimUnlisted);
+        }
+
         public static XeExcessReclaimPlan PlanExcessReclaim(
             int physicalUsable,
             int externalVirtual,

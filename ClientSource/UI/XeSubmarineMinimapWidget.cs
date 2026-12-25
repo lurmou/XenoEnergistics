@@ -74,7 +74,7 @@ namespace XenoEnergistics.UI
                     {
                         EnsureVanillaMiniMapBuilt();
                         SyncHullVisualStates();
-                        XeUiChromeHelper.FlushLayout(containerFrame, commitVisible: true);
+                        XeUiKit.FlushLayout(containerFrame, commitVisible: true);
                     }
                 }
             }
@@ -323,7 +323,7 @@ namespace XenoEnergistics.UI
 
             TryBakeSubmarineBlueprint(sub);
             SyncHullVisualStates();
-            XeUiChromeHelper.FlushLayout(miniMapHost, commitVisible: containerFrame?.Visible ?? false);
+            XeUiKit.FlushLayout(miniMapHost, commitVisible: containerFrame?.Visible ?? false);
         }
 
         private void TryBakeSubmarineBlueprint(Submarine sub)
@@ -602,7 +602,7 @@ namespace XenoEnergistics.UI
                     }
                     selectedEntityId = b.EntityId;
                     XeCabinetLocatorOverlay.Highlight(new[] { b.EntityId }, b.Label);
-                    TerminalViewModel.Instance.SetFeedback(terminalId, Core.XeCommandResult.Ok(1, "xe.msg.located"));
+                    TerminalViewModel.SetFeedbackForTerminal(terminalId, Core.XeCommandResult.Ok(1, "xe.msg.located"));
                     OnBeaconClicked?.Invoke(b.EntityId);
                 }
             }

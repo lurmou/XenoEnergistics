@@ -351,7 +351,7 @@ namespace XenoEnergistics.UI
                         var cached = catalogRowCache[ci];
                         cached.Frame.UserData = r.Spec;
                         cached.Frame.Selected = selectedRecipeHash == r.Spec.RecipeHash;
-                        XeUiChromeHelper.SetClippedRowToolTip(cached.Frame, catalogListBox, BuildCatalogRowTooltip(r.Prefab, r.Spec, r.IsUnlocked, r.StockCount));
+                        XeUiKit.SetClippedRowToolTip(cached.Frame, catalogListBox, BuildCatalogRowTooltip(r.Prefab, r.Spec, r.IsUnlocked, r.StockCount));
                         cached.StarIcon.Visible = r.IsFav;
                         cached.StarIcon.IgnoreLayoutGroups = !r.IsFav;
                         string label = r.Spec.OutputAmount > 1 ? $"{r.Name} \u00d7{r.Spec.OutputAmount}" : r.Name;
@@ -439,7 +439,7 @@ namespace XenoEnergistics.UI
                         UserData = r.Spec,
                         Selected = selectedRecipeHash == r.Spec.RecipeHash
                     };
-                    XeUiChromeHelper.SetClippedRowToolTip(rowFrame, catalogListBox, BuildCatalogRowTooltip(r.Prefab, r.Spec, r.IsUnlocked, r.StockCount));
+                    XeUiKit.SetClippedRowToolTip(rowFrame, catalogListBox, BuildCatalogRowTooltip(r.Prefab, r.Spec, r.IsUnlocked, r.StockCount));
 
                     var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.965f, 0.86f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
                     {
@@ -515,7 +515,7 @@ namespace XenoEnergistics.UI
                     };
                 }
 
-                XeUiChromeHelper.FlushListBox(catalogListBox, prevScroll);
+                XeUiKit.FlushListBox(catalogListBox, prevScroll);
                 return;
             }
             else if (mode == CraftingMode.Deconstruct)
@@ -618,7 +618,7 @@ namespace XenoEnergistics.UI
                         var cached = catalogRowCache[ci];
                         cached.Frame.UserData = r.Entry.Key;
                         cached.Frame.Selected = selectedDeconstructKey == r.Entry.Key;
-                        XeUiChromeHelper.SetClippedRowToolTip(cached.Frame, catalogListBox, BuildCatalogRowTooltip(r.Prefab, null, true, r.Entry.TotalCount));
+                        XeUiKit.SetClippedRowToolTip(cached.Frame, catalogListBox, BuildCatalogRowTooltip(r.Prefab, null, true, r.Entry.TotalCount));
                         cached.StarIcon.Visible = r.IsFav;
                         cached.StarIcon.IgnoreLayoutGroups = !r.IsFav;
                         cached.RightLabel.Text = $"\u00d7{r.Entry.TotalCount}";
@@ -670,7 +670,7 @@ namespace XenoEnergistics.UI
                         UserData = r.Entry.Key,
                         Selected = selectedDeconstructKey == r.Entry.Key
                     };
-                    XeUiChromeHelper.SetClippedRowToolTip(rowFrame, catalogListBox, BuildCatalogRowTooltip(r.Prefab, null, true, r.Entry.TotalCount));
+                    XeUiKit.SetClippedRowToolTip(rowFrame, catalogListBox, BuildCatalogRowTooltip(r.Prefab, null, true, r.Entry.TotalCount));
 
                     var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.965f, 0.86f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
                     {
@@ -732,7 +732,7 @@ namespace XenoEnergistics.UI
                     };
                 }
 
-                XeUiChromeHelper.FlushListBox(catalogListBox, prevScroll);
+                XeUiKit.FlushListBox(catalogListBox, prevScroll);
                 return;
             }
             else
@@ -786,7 +786,8 @@ namespace XenoEnergistics.UI
                         {
                             XeAutoRuleKind.MaintainStock => $"{rule.CurrentCount}/{rule.TargetCount}",
                             XeAutoRuleKind.AutoRefill => $"≤{currentState?.AutoRefillThresholdPct ?? 99}%:{rule.CurrentCount}",
-                            _ => $"{rule.CurrentCount}->{rule.TargetCount}"
+                            _ => TextManager.GetWithVariables("xe.craft.autorule.deconsummary", ("%1", rule.CurrentCount.ToString()), ("%2", rule.TargetCount.ToString()))
+                                .Fallback($"Stock {rule.CurrentCount} / Keep {rule.TargetCount}").Value
                         };
                         cached.LeftLabel.Text = $"{kindTag}  {itemName} ({countStr})";
                         var (statusText, statusColor) = FormatAutoRuleStatus(rule.Status);
@@ -839,7 +840,8 @@ namespace XenoEnergistics.UI
                     {
                         XeAutoRuleKind.MaintainStock => $"{rule.CurrentCount}/{rule.TargetCount}",
                         XeAutoRuleKind.AutoRefill => $"≤{currentState?.AutoRefillThresholdPct ?? 99}%:{rule.CurrentCount}",
-                        _ => $"{rule.CurrentCount}->{rule.TargetCount}"
+                        _ => TextManager.GetWithVariables("xe.craft.autorule.deconsummary", ("%1", rule.CurrentCount.ToString()), ("%2", rule.TargetCount.ToString()))
+                            .Fallback($"Stock {rule.CurrentCount} / Keep {rule.TargetCount}").Value
                     };
                     var leftLbl = new GUITextBlock(new RectTransform(new Vector2(0.64f, 1f), rowLayout.RectTransform), $"{kindTag}  {itemName} ({countStr})", GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
                     {
@@ -878,7 +880,7 @@ namespace XenoEnergistics.UI
                     };
                 }
 
-                XeUiChromeHelper.FlushListBox(catalogListBox, prevScroll);
+                XeUiKit.FlushListBox(catalogListBox, prevScroll);
             }
         }
 
@@ -1445,62 +1447,133 @@ namespace XenoEnergistics.UI
                     metaText = $"{TextManager.Get("xe.craft.autorule.status").Fallback("Rule Status").Value}: {statusText}";
                     metaColor = statusColor;
 
-                    desiredRows.Add(new DetailRowSpec(
-                        DetailRowKind.TextLine,
-                        Identifier.Empty,
-                        $"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorule.status").Fallback("Rule Status").Value}:‖color:end‖ ‖color:{statusHex}‖{statusText}‖color:end‖",
-                        statusColor));
                     if (selectedRule.Kind == XeAutoRuleKind.MaintainStock)
                     {
+                        int missing = Math.Max(0, selectedRule.TargetCount - selectedRule.CurrentCount - selectedRule.InFlightCount);
+                        desiredRows.Add(new DetailRowSpec(
+                            DetailRowKind.ItemCard,
+                            selectedRule.TargetIdentifier,
+                            itemName,
+                            GUIStyle.TextColorBright,
+                            $"{selectedRule.CurrentCount} / {selectedRule.TargetCount}",
+                            selectedRule.CurrentCount >= selectedRule.TargetCount ? GUIStyle.Green : GUIStyle.Yellow));
                         desiredRows.Add(new DetailRowSpec(
                             DetailRowKind.TextLine,
                             Identifier.Empty,
-                            $"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorule.stockline").Fallback("Usable / Target / In-Flight").Value}:‖color:end‖ ‖color:{brightHex}‖{selectedRule.CurrentCount} / {selectedRule.TargetCount}‖color:end‖ ‖color:{cyanHex}‖(+{selectedRule.InFlightCount})‖color:end‖",
+                            $"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorule.stockline").Fallback("Usable / Target / In-Flight").Value}:‖color:end‖ ‖color:{brightHex}‖{selectedRule.CurrentCount} / {selectedRule.TargetCount}‖color:end‖   ‖color:{cyanHex}‖+{selectedRule.InFlightCount}‖color:end‖   ({missing})",
                             GUIStyle.TextColorNormal));
                     }
                     else if (selectedRule.Kind == XeAutoRuleKind.AutoRefill)
                     {
                         desiredRows.Add(new DetailRowSpec(
+                            DetailRowKind.ItemCard,
+                            selectedRule.TargetIdentifier,
+                            itemName,
+                            GUIStyle.TextColorBright,
+                            $"≤{autoRefillThresholdPct}%: {selectedRule.CurrentCount}",
+                            selectedRule.CurrentCount > 0 ? GUIStyle.Orange : GUIStyle.Green));
+                        desiredRows.Add(new DetailRowSpec(
                             DetailRowKind.TextLine,
                             Identifier.Empty,
-                            $"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorule.refillline").Fallback("0% Empty / In-Flight").Value}:‖color:end‖ ‖color:{brightHex}‖{selectedRule.CurrentCount}‖color:end‖ / ‖color:{cyanHex}‖+{selectedRule.InFlightCount}‖color:end‖",
+                            $"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorule.refillline").Fallback("Threshold / In-Flight").Value}:‖color:end‖ ‖color:{brightHex}‖{selectedRule.CurrentCount}‖color:end‖   ‖color:{cyanHex}‖+{selectedRule.InFlightCount}‖color:end‖",
                             Color.LightCyan));
                     }
                     else
                     {
+                        int excess = Math.Max(0, selectedRule.CurrentCount - selectedRule.TargetCount - selectedRule.InFlightCount);
+                        string pendingColorHex = XMLExtensions.ToStringHex(excess > 0 ? GUIStyle.Orange : GUIStyle.Green);
+                        desiredRows.Add(new DetailRowSpec(
+                            DetailRowKind.ItemCard,
+                            selectedRule.TargetIdentifier,
+                            itemName,
+                            GUIStyle.TextColorBright,
+                            TextManager.GetWithVariables("xe.craft.autorule.deconsummary", ("%1", selectedRule.CurrentCount.ToString()), ("%2", selectedRule.TargetCount.ToString()))
+                                .Fallback($"Stock {selectedRule.CurrentCount} / Keep {selectedRule.TargetCount}").Value,
+                            excess > 0 ? GUIStyle.Orange : GUIStyle.Green));
+                        string pendingText = TextManager.GetWithVariables(
+                            "xe.craft.autorule.pendingdecon",
+                            ("%1", selectedRule.InFlightCount.ToString()),
+                            ("%2", excess.ToString()))
+                            .Fallback($"Active: {selectedRule.InFlightCount}   Queued / Pending: {excess}").Value;
                         desiredRows.Add(new DetailRowSpec(
                             DetailRowKind.TextLine,
                             Identifier.Empty,
-                            $"‖color:{dimHex}‖{TextManager.Get("xe.craft.autorule.deconline").Fallback("Stock / Keep Target / In-Flight").Value}:‖color:end‖ ‖color:{brightHex}‖{selectedRule.CurrentCount} / {selectedRule.TargetCount}‖color:end‖ ‖color:{cyanHex}‖(-{selectedRule.InFlightCount})‖color:end‖",
-                            Color.LightCyan));
-                    }
+                            $"‖color:{pendingColorHex}‖{pendingText}‖color:end‖",
+                            excess > 0 ? GUIStyle.Orange : GUIStyle.Green));
 
-                    if (deficits.Length > 0)
-                    {
-                        desiredRows.Add(new DetailRowSpec(
-                            DetailRowKind.SectionHeader,
-                            Identifier.Empty,
-                            TextManager.Get("xe.craft.deficitheader").Fallback("Outpost Shopping Deficit Summary:"),
-                            GUIStyle.Orange));
-                        for (int i = 0; i < deficits.Length; i++)
+                        if (rPrefab != null && rPrefab.DeconstructItems.Length > 0)
                         {
-                            var d = deficits[i];
+                            if (!string.IsNullOrWhiteSpace(rPrefab.Description?.Value))
+                            {
+                                desiredRows.Add(new DetailRowSpec(
+                                    DetailRowKind.DescriptionBlock,
+                                    Identifier.Empty,
+                                    rPrefab.Description.Value.Trim(),
+                                    GUIStyle.TextColorDim));
+                            }
                             desiredRows.Add(new DetailRowSpec(
-                                DetailRowKind.ItemCard,
-                                d.Identifier,
-                                viewModel.GetLocalizedName(d.Identifier),
-                                GUIStyle.TextColorBright,
-                                $"\u00d7{d.MissingCount}",
-                                GUIStyle.Yellow));
+                                DetailRowKind.SectionHeader,
+                                Identifier.Empty,
+                                TextManager.Get("xe.craft.outputs").Fallback("Deconstruction Outputs:"),
+                                XeUiPalette.TextCyan));
+                            var outOrder = new List<Identifier>();
+                            var outQty = new Dictionary<Identifier, int>();
+                            foreach (var outItem in rPrefab.DeconstructItems)
+                            {
+                                if (outQty.TryGetValue(outItem.ItemIdentifier, out int prev))
+                                {
+                                    outQty[outItem.ItemIdentifier] = prev + outItem.Amount;
+                                }
+                                else
+                                {
+                                    outOrder.Add(outItem.ItemIdentifier);
+                                    outQty[outItem.ItemIdentifier] = outItem.Amount;
+                                }
+                            }
+                            for (int oi = 0; oi < outOrder.Count; oi++)
+                            {
+                                var oid = outOrder[oi];
+                                desiredRows.Add(new DetailRowSpec(
+                                    DetailRowKind.ItemCard,
+                                    oid,
+                                    viewModel.GetLocalizedName(oid),
+                                    GUIStyle.TextColorBright,
+                                    $"\u00d7{outQty[oid]}",
+                                    GUIStyle.TextColorNormal));
+                            }
                         }
                     }
-                    else
+
+                    // Crafting material deficits only apply to MaintainStock / AutoRefill rules, not AutoDeconstruct.
+                    if (selectedRule.Kind != XeAutoRuleKind.AutoDeconstruct)
                     {
-                        desiredRows.Add(new DetailRowSpec(
-                            DetailRowKind.TextLine,
-                            Identifier.Empty,
-                            TextManager.Get("xe.craft.nodeficit").Fallback("All active rules have sufficient base materials"),
-                            GUIStyle.Green));
+                        if (deficits.Length > 0)
+                        {
+                            desiredRows.Add(new DetailRowSpec(
+                                DetailRowKind.SectionHeader,
+                                Identifier.Empty,
+                                TextManager.Get("xe.craft.deficitheader").Fallback("Outpost Shopping Deficit Summary:"),
+                                GUIStyle.Orange));
+                            for (int i = 0; i < deficits.Length; i++)
+                            {
+                                var d = deficits[i];
+                                desiredRows.Add(new DetailRowSpec(
+                                    DetailRowKind.ItemCard,
+                                    d.Identifier,
+                                    viewModel.GetLocalizedName(d.Identifier),
+                                    GUIStyle.TextColorBright,
+                                    $"\u00d7{d.MissingCount}",
+                                    GUIStyle.Yellow));
+                            }
+                        }
+                        else
+                        {
+                            desiredRows.Add(new DetailRowSpec(
+                                DetailRowKind.TextLine,
+                                Identifier.Empty,
+                                TextManager.Get("xe.craft.nodeficit").Fallback("All active rules have sufficient base materials"),
+                                GUIStyle.Green));
+                        }
                     }
                 }
             }
@@ -1579,7 +1652,7 @@ namespace XenoEnergistics.UI
                             string tileTip = string.IsNullOrEmpty(r.RightText)
                                 ? r.LeftText.Value
                                 : $"{r.LeftText.Value} ({r.RightText})";
-                            XeUiChromeHelper.SetClippedRowToolTip(slot.Tile, detailListBox, tileTip);
+                            XeUiKit.SetClippedRowToolTip(slot.Tile, detailListBox, tileTip);
                         }
                     }
                     else if (r.Kind == DetailRowKind.TextLine && slot.LeftLabel != null)
@@ -1635,7 +1708,7 @@ namespace XenoEnergistics.UI
                 }
             }
 
-            XeUiChromeHelper.FlushListBox(detailListBox, prevScroll);
+            XeUiKit.FlushListBox(detailListBox, prevScroll);
         }
 
         private Identifier GetSelectedFavoriteIdentifier()

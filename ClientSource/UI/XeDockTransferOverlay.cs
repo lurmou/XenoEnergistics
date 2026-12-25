@@ -35,7 +35,7 @@ namespace XenoEnergistics.UI
 
         public static void RegisterToolbarButton()
         {
-            XeUiChromeHelper.XeUiToolbarRegistry.Register("terminal.header.actions", new XeUiChromeHelper.XeUiToolbarButtonSpec
+            XeUiKit.XeUiToolbarRegistry.Register("terminal.header.actions", new XeUiKit.XeUiToolbarButtonSpec
             {
                 Id = ToolbarButtonId,
                 IconProvider = () => XeRuleIconHelper.GetUiIconSprite(XeUiIcon.RolePickupOut),
@@ -72,9 +72,18 @@ namespace XenoEnergistics.UI
 
             int w = Math.Clamp((int)(GUI.Canvas.Rect.Width * 0.30f), 390, 540);
             int h = Math.Clamp((int)(GUI.Canvas.Rect.Height * 0.36f), 260, 360);
-            overlayFrame = new GUIFrame(new RectTransform(new Point(w, h), GUI.Canvas, Anchor.Center), "GUIFrame");
+            overlayFrame = new GUIFrame(new RectTransform(new Point(w, h), GUI.Canvas, Anchor.Center), "GUIFrame")
+            {
+                CanBeFocused = true
+            };
+            // Solid matte backing plate so underlying storage grid does not bleed through vanilla GUIFrame bezel.
+            new GUIFrame(new RectTransform(new Vector2(0.986f, 0.976f), overlayFrame.RectTransform, Anchor.Center), style: null)
+            {
+                Color = XeUiPalette.PanelDark,
+                CanBeFocused = false
+            };
 
-            var inner = XeUiChromeHelper.CreateVanillaPaddedBody(overlayFrame, 0.04f);
+            var inner = XeUiKit.CreateVanillaPaddedBody(overlayFrame, 0.04f);
 
             // Header
             var hdr = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.14f), inner.RectTransform), isHorizontal: true, Anchor.CenterLeft)
@@ -88,8 +97,8 @@ namespace XenoEnergistics.UI
                 XeUiPalette.TextIceBright,
                 GUIStyle.SubHeadingFont,
                 Alignment.CenterLeft);
-            var closeBtn = new GUIButton(new RectTransform(new Vector2(0.80f, 0.80f), hdr.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight), "×", Alignment.Center, "GUIButtonSmall");
-            closeBtn.OnClicked = (_, _) => { Close(); return true; };
+            var closeBtn = XeUiKit.SquareTextButton(hdr.RectTransform, XeUiKit.BtnSm, "×", string.Empty, Close, style: "GUIButtonSmall", anchor: Anchor.CenterRight);
+            _ = closeBtn;
 
             // Partner & summary card
             var card = new GUIFrame(new RectTransform(new Vector2(1f, 0.44f), inner.RectTransform), "InnerFrameDark");
@@ -138,7 +147,7 @@ namespace XenoEnergistics.UI
             refillBtn.OnClicked = (_, _) => { TriggerSync(XeDockSyncMode.RefillPickupOut); return true; };
 
             syncBtn = new GUIButton(new RectTransform(new Vector2(0.32f, 1f), actions.RectTransform), TextManager.Get("xe.dock.btn.sync").Fallback("Sync Both"), Alignment.Center, "GUIButtonSmall");
-            XeUiChromeHelper.ApplyPrimaryButtonStyle(syncBtn);
+            XeUiKit.ApplyPrimaryButtonStyle(syncBtn);
             syncBtn.OnClicked = (_, _) => { TriggerSync(XeDockSyncMode.SyncBoth); return true; };
 
             // Status line
@@ -149,6 +158,7 @@ namespace XenoEnergistics.UI
                 GUIStyle.SmallFont,
                 Alignment.CenterLeft);
 
+            XeUiKit.FlushLayout(overlayFrame, commitVisible: true);
             XeCommandBus.RequestDockTransferStatus(terminalId);
         }
 

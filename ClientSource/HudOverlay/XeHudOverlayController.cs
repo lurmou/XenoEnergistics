@@ -18,10 +18,16 @@ namespace XenoEnergistics.HudOverlay
         private static XeHudLayoutConfig? _layout;
         private static XeHudCanvasEditor? _editor;
         private static bool _isEditing;
-        private static string? _toastText;
-        private static double _toastUntil;
 
         public static bool IsEditing => _isEditing;
+
+        public static void GetToastAnchorPlacement(out XeHudAnchor anchor, out float offsetX, out float offsetY)
+        {
+            var layout = EnsureLayout();
+            anchor = Enum.IsDefined(typeof(XeHudAnchor), layout.ToastAnchor) ? layout.ToastAnchor : XeHudAnchor.BottomRight;
+            offsetX = float.IsFinite(layout.ToastOffsetX) ? Math.Clamp(layout.ToastOffsetX, XeHudLayoutCore.DefaultScreenEdgeMargin, 3840f) : 22f;
+            offsetY = float.IsFinite(layout.ToastOffsetY) ? Math.Clamp(layout.ToastOffsetY, XeHudLayoutCore.DefaultScreenEdgeMargin, 2160f) : 26f;
+        }
 
         private static XeHudLayoutConfig EnsureLayout()
         {
@@ -111,8 +117,11 @@ namespace XenoEnergistics.HudOverlay
             XeHudLayoutStore.Save(layout);
             DataProvider.SyncSubscription(layout, Character.Controlled, isEditing: _isEditing);
 
-            ShowToast(TextManager.Get("xe.hud.pinned.toast")
-                .Fallback("Pinned to screen HUD (Alt+H to arrange)").Value);
+            if (!string.IsNullOrEmpty(card.Id))
+            {
+                ShowToast(TextManager.Get("xe.hud.pinned.toast")
+                    .Fallback("Pinned to screen HUD (Alt+H to arrange)").Value);
+            }
             return card.Id;
         }
 
@@ -215,24 +224,12 @@ namespace XenoEnergistics.HudOverlay
                     }
                 }
             }
-
-            if (!string.IsNullOrEmpty(_toastText) && Timing.TotalTime < _toastUntil && GUIStyle.Font != null)
-            {
-                Vector2 tSz = GUIStyle.Font.MeasureString(_toastText);
-                Vector2 pos = new Vector2((GameMain.GraphicsWidth - tSz.X) * 0.5f, GameMain.GraphicsHeight * 0.14f);
-                var bg = new Rectangle((int)pos.X - 10, (int)pos.Y - 4, (int)tSz.X + 20, (int)tSz.Y + 8);
-                GUI.DrawRectangle(spriteBatch, bg, new Color(10, 14, 15, 210), isFilled: true);
-                GUI.DrawRectangle(spriteBatch, bg, new Color(126, 214, 198, 220), isFilled: false, thickness: 1f);
-                GUIStyle.Font.DrawString(spriteBatch, _toastText, pos, new Color(226, 222, 210, 255));
-            }
         }
 
         public static void ResetRound()
         {
             CloseEditMode();
             DataProvider.ResetRound();
-            _toastText = null;
-            _toastUntil = 0;
         }
 
         private static void SaveLayout(XeHudLayoutConfig updated)
@@ -244,8 +241,7 @@ namespace XenoEnergistics.HudOverlay
 
         private static void ShowToast(string message)
         {
-            _toastText = message;
-            _toastUntil = Timing.TotalTime + 2.5;
+            XenoEnergistics.UI.XeToastOverlay.Show(message, XenoEnergistics.UI.XeToastTone.Ok);
         }
     }
 }

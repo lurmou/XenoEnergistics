@@ -68,7 +68,34 @@ namespace XenoEnergistics.Protocol
         StoreVirtualStockSync = 61,
         VanillaDisplayVisualSync = 62,
         StatusMonitorSearchRequest = 63,
-        StatusMonitorSearchResult = 64
+        StatusMonitorSearchResult = 64,
+        ProtocolVersionSync = 65
+    }
+
+    public static class XeNetProtocol
+    {
+        public static readonly uint SchemaVersion = ComputeSchemaVersion();
+
+        public static uint ComputeSchemaVersion()
+        {
+            const uint FnvOffset = 2166136261u;
+            const uint FnvPrime = 16777619u;
+            uint hash = FnvOffset;
+            var names = Enum.GetNames(typeof(XeNetHeader));
+            var values = (XeNetHeader[])Enum.GetValues(typeof(XeNetHeader));
+            for (int i = 0; i < names.Length && i < values.Length; i++)
+            {
+                string s = names[i];
+                for (int c = 0; c < s.Length; c++)
+                {
+                    hash ^= s[c];
+                    hash *= FnvPrime;
+                }
+                hash ^= (uint)(int)values[i];
+                hash *= FnvPrime;
+            }
+            return hash;
+        }
     }
 
     public enum XeTerminalActionType
@@ -1561,5 +1588,12 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public Identifier[] CatalogItemIds;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetProtocolVersionSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public uint SchemaVersion;
     }
 }

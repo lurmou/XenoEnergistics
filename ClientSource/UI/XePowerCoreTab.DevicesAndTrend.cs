@@ -310,7 +310,7 @@ namespace XenoEnergistics.UI
                     jobChipTicks.Add((jobId, jTick));
                 }
             }
-            XeUiChromeHelper.FlushListBox(jobListBox, 0f);
+            XeUiKit.FlushListBox(jobListBox, 0f);
         }
 
         private void OpenPermissionPicker(int slot)
@@ -335,7 +335,7 @@ namespace XenoEnergistics.UI
             RebuildJobChipsIfChanged();
             RebuildCrewChipsIfChanged();
             SyncPermissionPickerButtons(skipTextbox: false);
-            XeUiChromeHelper.FlushLayout(permOverlayBackdrop, commitVisible: true);
+            XeUiKit.FlushLayout(permOverlayBackdrop, commitVisible: true);
         }
 
         private void ClosePermissionPicker()
@@ -465,7 +465,7 @@ namespace XenoEnergistics.UI
                 };
                 cTick.TextBlock.AutoScaleHorizontal = true;
             }
-            XeUiChromeHelper.FlushListBox(crewListBox, 0f);
+            XeUiKit.FlushListBox(crewListBox, 0f);
         }
 
         private void SyncPermissionPickerButtons(bool skipTextbox = false)
@@ -590,14 +590,14 @@ namespace XenoEnergistics.UI
                     var row = deviceRowCache[i];
                     ResolveDeviceRowVisuals(entry, room, kw, unwired, out string statusText, out Color nameColor, out Color subColor, out LocalizedString? rowTooltip, out string lampStyle, out bool lampLit, out string tierLbl, out Color tierClr);
                     row.CurrentTier = entry.Tier;
-                    XeUiChromeHelper.ApplyLampStyle(row.Lamp, lampStyle, lampLit);
+                    XeUiKit.ApplyLampStyle(row.Lamp, lampStyle, lampLit);
                     row.TitleBlock.TextColor = nameColor;
                     row.SubBlock.Text = $"{room}  {statusText}";
                     row.SubBlock.TextColor = subColor;
                     LocalizedString rowTip = rowTooltip ?? string.Empty;
-                    XeUiChromeHelper.SetClippedRowToolTip(row.TitleBlock, deviceListBox, rowTip);
-                    XeUiChromeHelper.SetClippedRowToolTip(row.SubBlock, deviceListBox, rowTip);
-                    XeUiChromeHelper.SetClippedRowToolTip(row.Lamp, deviceListBox, rowTip);
+                    XeUiKit.SetClippedRowToolTip(row.TitleBlock, deviceListBox, rowTip);
+                    XeUiKit.SetClippedRowToolTip(row.SubBlock, deviceListBox, rowTip);
+                    XeUiKit.SetClippedRowToolTip(row.Lamp, deviceListBox, rowTip);
                     row.TierBtn.Text = tierLbl;
                     row.TierBtn.TextColor = tierClr;
                 }
@@ -636,7 +636,7 @@ namespace XenoEnergistics.UI
                 {
                     Selected = lampLit
                 };
-                XeUiChromeHelper.MakeReadOnlyLamp(devLamp);
+                XeUiKit.MakeReadOnlyLamp(devLamp);
 
                 var devSprite = devItem?.Prefab?.InventoryIcon ?? devItem?.Prefab?.Sprite;
                 if (devSprite != null)
@@ -668,9 +668,9 @@ namespace XenoEnergistics.UI
                 };
                 if (rowTooltip != null)
                 {
-                    XeUiChromeHelper.SetClippedRowToolTip(titleBlock, deviceListBox, rowTooltip);
-                    XeUiChromeHelper.SetClippedRowToolTip(subBlock, deviceListBox, rowTooltip);
-                    XeUiChromeHelper.SetClippedRowToolTip(devLamp, deviceListBox, rowTooltip);
+                    XeUiKit.SetClippedRowToolTip(titleBlock, deviceListBox, rowTooltip);
+                    XeUiKit.SetClippedRowToolTip(subBlock, deviceListBox, rowTooltip);
+                    XeUiKit.SetClippedRowToolTip(devLamp, deviceListBox, rowTooltip);
                 }
 
                 var rowRefs = new DeviceRowRefs
@@ -697,7 +697,7 @@ namespace XenoEnergistics.UI
                 rowRefs.TierBtn = tierBtn;
                 deviceRowCache.Add(rowRefs);
 
-                var locateBtn = XeUiChromeHelper.CreateFramedIconButton(
+                var locateBtn = XeUiKit.IconButton(
                     new RectTransform(new Vector2(0.84f, 0.84f), rowLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
                     XeRuleIconHelper.GetUiIconSprite(XeUiIcon.LocateTarget),
                     TextManager.Get("xe.tip.locate"),
@@ -719,7 +719,7 @@ namespace XenoEnergistics.UI
                 };
             }
 
-            XeUiChromeHelper.FlushListBox(deviceListBox, prevScroll);
+            XeUiKit.FlushListBox(deviceListBox, prevScroll);
         }
 
         private static void ResolveDeviceRowVisuals(
@@ -1018,7 +1018,7 @@ namespace XenoEnergistics.UI
 
         private GUIButton MakeHubModeBtn(GUILayoutGroup row, XePowerHubMode mode, XeUiIcon icon, string key, string fallback, string tipKey, out GUIImage iconImg, out GUITextBlock textBlock)
         {
-            return XeUiChromeHelper.CreateIconLabelButton(
+            return XeUiKit.CreateIconLabelButton(
                 new RectTransform(new Vector2(0.325f, 1f), row.RectTransform),
                 XeRuleIconHelper.GetUiIconSprite(icon),
                 TextManager.Get(key).Fallback(fallback),
@@ -1178,13 +1178,13 @@ namespace XenoEnergistics.UI
             var ids = FindEnergyCellDriveIds();
             if (ids.Count == 0)
             {
-                TerminalViewModel.Instance.SetFeedback(terminalId, XeCommandResult.Fail(XeResultCode.ItemNotFound, "xe.power.matrix.nocells"));
+                TerminalViewModel.SetFeedbackForTerminal(terminalId, XeCommandResult.Fail(XeResultCode.ItemNotFound, "xe.power.matrix.nocells"));
                 return;
             }
             string label = TextManager.Get("xe.power.matrix").Fallback("XE Energy Matrix").Value;
             XeCabinetLocatorOverlay.Highlight(ids, label);
             XeCabinetLocatorOverlay.CloseActiveTerminalForLocate(terminalId);
-            TerminalViewModel.Instance.SetFeedback(terminalId, XeCommandResult.Ok(ids.Count, "xe.msg.located"));
+            TerminalViewModel.SetFeedbackForTerminal(terminalId, XeCommandResult.Ok(ids.Count, "xe.msg.located"));
         }
 
         private static readonly Identifier MobileBatteryTag = new("mobilebattery");
@@ -1211,7 +1211,7 @@ namespace XenoEnergistics.UI
                 : GetRoomName(entityId);
             XeCabinetLocatorOverlay.Highlight(new[] { entityId }, label);
             XeCabinetLocatorOverlay.CloseActiveTerminalForLocate(terminalId);
-            TerminalViewModel.Instance.SetFeedback(terminalId, XeCommandResult.Ok(1, "xe.msg.located"));
+            TerminalViewModel.SetFeedbackForTerminal(terminalId, XeCommandResult.Ok(1, "xe.msg.located"));
         }
 
         private void OpenOrLocateDevice(ushort devId)

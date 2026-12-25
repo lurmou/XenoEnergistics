@@ -177,7 +177,10 @@ namespace XenoEnergistics.UI
             {
                 XeDragDropBridge.Clear();
                 XeCommandBus.SetTerminalViewing(oldId, false);
-                TerminalViewModel.Instance.ClearActiveTerminal(oldId);
+                if (TerminalViewModel.TryGetSession(oldId, out var session))
+                {
+                    session.ClearActiveTerminal(oldId);
+                }
             }
         }
 

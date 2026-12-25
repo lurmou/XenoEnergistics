@@ -569,7 +569,7 @@ namespace XenoEnergistics.Core
             };
             prompt.Buttons.Add(deliverXeBtn);
 
-            XeUiChromeHelper.FlushLayout(prompt, commitVisible: false);
+            XeUiKit.FlushLayout(prompt, commitVisible: false);
             if (prompt.Buttons.Any(b => b.TextBlock.TextSize.X > b.Rect.Width))
             {
                 for (int i = 0; i < prompt.Buttons.Count; i++)
@@ -578,7 +578,7 @@ namespace XenoEnergistics.Core
                 }
             }
             GUITextBlock.AutoScaleAndNormalize(prompt.Buttons.Select(b => b.TextBlock));
-            XeUiChromeHelper.FlushLayout(prompt, commitVisible: true);
+            XeUiKit.FlushLayout(prompt, commitVisible: true);
         }
 
         [HarmonyPriority(Priority.First)]

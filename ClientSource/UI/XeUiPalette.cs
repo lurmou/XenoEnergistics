@@ -102,7 +102,7 @@ namespace XenoEnergistics.UI
         public static void RestoreListScroll(GUIListBox? listBox, float scroll)
         {
             if (listBox == null) { return; }
-            XeUiChromeHelper.FlushListBox(listBox, scroll);
+            XeUiKit.FlushListBox(listBox, scroll);
         }
     }
 }

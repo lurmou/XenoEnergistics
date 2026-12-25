@@ -535,7 +535,7 @@ namespace XenoEnergistics.Storage
                 (!destInv.IsEmpty() || XeContainerLogicalStock.HasExternalOverflow(destContainer.Item)) &&
                 (hasQuota || cfg.ReclaimUnlisted))
             {
-                moved += ReclaimExcessItemsFromCabinet(gridId, destId, destContainer.Item, destInv, parsedQuota, cfg.ReclaimUnlisted, maxMoves - moved, dirtyCells);
+                moved += ReclaimExcessItemsFromCabinet(gridId, destId, destContainer.Item, destInv, cfg, parsedQuota, cfg.ReclaimUnlisted, maxMoves - moved, dirtyCells);
             }
 
             // Pass 3: restock deficits regardless of whether the cabinet is open
@@ -951,6 +951,7 @@ namespace XenoEnergistics.Storage
             ushort destId,
             Item? hostItem,
             Inventory destInv,
+            XeBusConfig cfg,
             (Identifier Identifier, int TargetCount)[] parsedQuota,
             bool reclaimUnlisted,
             int budget,
@@ -961,6 +962,8 @@ namespace XenoEnergistics.Storage
             XeExternalStorageRegistry.CollectSlots(hostItem, extSlots);
             if (destInv.IsEmpty() && extSlots.Count == 0) { return 0; }
 
+            bool hasQuota = parsedQuota.Length > 0;
+            bool hasFilter = !string.IsNullOrWhiteSpace(cfg.AllowTags) || !string.IsNullOrWhiteSpace(cfg.DenyTags);
             var quotaMap = new Dictionary<Identifier, int>(parsedQuota.Length);
             for (int q = 0; q < parsedQuota.Length; q++)
             {
@@ -1007,10 +1010,24 @@ namespace XenoEnergistics.Storage
             var physBudgetById = new Dictionary<Identifier, int>();
             foreach (var id in allIds)
             {
-                bool isListed = quotaMap.TryGetValue(id, out int target);
+                bool inQuota = quotaMap.TryGetValue(id, out int target);
+                bool matchesFilter = !hasQuota && hasFilter &&
+                                     ItemPrefab.Prefabs.TryGet(id, out var pf) &&
+                                     pf != null &&
+                                     CabinetMatchesPrefab(cfg, pf);
+                var policy = XeContainerLogicalStock.EvaluatePickupOutItemPolicy(
+                    hasQuota,
+                    inQuota,
+                    hasFilter,
+                    matchesFilter,
+                    reclaimUnlisted);
                 physUsableById.TryGetValue(id, out int physUsable);
                 extVirtById.TryGetValue(id, out int extVirt);
-                var plan = XeContainerLogicalStock.PlanExcessReclaim(physUsable, extVirt, target, isListed, reclaimUnlisted);
+                var plan = hasQuota
+                    ? XeContainerLogicalStock.PlanExcessReclaim(physUsable, extVirt, target, policy.IsListed, reclaimUnlisted)
+                    : (policy.CanReclaimAsUnlisted
+                        ? new XeExcessReclaimPlan(extVirt, physUsable)
+                        : default);
                 if (plan.VirtualToReclaim > 0) { virtBudgetById[id] = plan.VirtualToReclaim; }
                 if (plan.PhysicalToReclaim > 0) { physBudgetById[id] = plan.PhysicalToReclaim; }
             }
@@ -1048,7 +1065,10 @@ namespace XenoEnergistics.Storage
                 var id = it.Prefab.Identifier;
                 if (IsEmptyDepletableItem(it))
                 {
-                    if (XeTagFilter.ShouldReclaimExcess(quotaMap, reclaimUnlisted, id, isEmptyDepletable: true, keptUsableById))
+                    bool allowEmptyReclaim = hasQuota
+                        ? XeTagFilter.ShouldReclaimExcess(quotaMap, reclaimUnlisted, id, isEmptyDepletable: true, keptUsableById)
+                        : (reclaimUnlisted && !CabinetMatchesItem(cfg, it));
+                    if (allowEmptyReclaim)
                     {
                         toReclaim.Add(it);
                     }
@@ -1386,7 +1406,12 @@ namespace XenoEnergistics.Storage
                         if (requireUsable && extPrefab.Health > 0f && ext.ConditionPercentage <= 0.01f) { continue; }
                         if (quotaDeficit != null
                             ? (!quotaDeficit.TryGetValue(extPrefab.Identifier, out int needExt) || needExt <= 0)
-                            : !CabinetMatchesPrefab(pickupConfig, extPrefab))
+                            : !XeContainerLogicalStock.EvaluatePickupOutItemPolicy(
+                                  hasQuota: false,
+                                  inQuota: false,
+                                  hasFilter: !string.IsNullOrWhiteSpace(pickupConfig.AllowTags) || !string.IsNullOrWhiteSpace(pickupConfig.DenyTags),
+                                  matchesFilter: CabinetMatchesPrefab(pickupConfig, extPrefab),
+                                  reclaimUnlisted: pickupConfig.ReclaimUnlisted).CanRestock)
                         {
                             continue;
                         }
@@ -1419,7 +1444,12 @@ namespace XenoEnergistics.Storage
                             if (requireUsable && IsEmptyDepletableItem(item)) { continue; }
                             if (quotaDeficit != null
                                 ? (!quotaDeficit.TryGetValue(item.Prefab.Identifier, out int need) || need <= 0)
-                                : !CabinetMatchesItem(pickupConfig, item))
+                                : !XeContainerLogicalStock.EvaluatePickupOutItemPolicy(
+                                      hasQuota: false,
+                                      inQuota: false,
+                                      hasFilter: !string.IsNullOrWhiteSpace(pickupConfig.AllowTags) || !string.IsNullOrWhiteSpace(pickupConfig.DenyTags),
+                                      matchesFilter: CabinetMatchesItem(pickupConfig, item),
+                                      reclaimUnlisted: pickupConfig.ReclaimUnlisted).CanRestock)
                             {
                                 continue;
                             }
@@ -1461,7 +1491,12 @@ namespace XenoEnergistics.Storage
                         if (requireUsable && extPrefab.Health > 0f && ext.ConditionPercentage <= 0.01f) { continue; }
                         if (quotaDeficit != null
                             ? (!quotaDeficit.TryGetValue(extPrefab.Identifier, out int needExt) || needExt <= 0)
-                            : !CabinetMatchesPrefab(pickupConfig, extPrefab))
+                            : !XeContainerLogicalStock.EvaluatePickupOutItemPolicy(
+                                  hasQuota: false,
+                                  inQuota: false,
+                                  hasFilter: !string.IsNullOrWhiteSpace(pickupConfig.AllowTags) || !string.IsNullOrWhiteSpace(pickupConfig.DenyTags),
+                                  matchesFilter: CabinetMatchesPrefab(pickupConfig, extPrefab),
+                                  reclaimUnlisted: pickupConfig.ReclaimUnlisted).CanRestock)
                         {
                             continue;
                         }
@@ -1494,7 +1529,12 @@ namespace XenoEnergistics.Storage
                             if (requireUsable && IsEmptyDepletableItem(item)) { continue; }
                             if (quotaDeficit != null
                                 ? (!quotaDeficit.TryGetValue(item.Prefab.Identifier, out int need) || need <= 0)
-                                : !CabinetMatchesItem(pickupConfig, item))
+                                : !XeContainerLogicalStock.EvaluatePickupOutItemPolicy(
+                                      hasQuota: false,
+                                      inQuota: false,
+                                      hasFilter: !string.IsNullOrWhiteSpace(pickupConfig.AllowTags) || !string.IsNullOrWhiteSpace(pickupConfig.DenyTags),
+                                      matchesFilter: CabinetMatchesItem(pickupConfig, item),
+                                      reclaimUnlisted: pickupConfig.ReclaimUnlisted).CanRestock)
                             {
                                 continue;
                             }
@@ -1537,7 +1577,12 @@ namespace XenoEnergistics.Storage
                             if (!ItemPrefab.Prefabs.TryGet(key.Identifier, out var prefab) || prefab == null) { continue; }
                             if (quotaDeficit != null
                                 ? (!quotaDeficit.TryGetValue(key.Identifier, out int need) || need <= 0)
-                                : !CabinetMatchesPrefab(pickupConfig, prefab))
+                                : !XeContainerLogicalStock.EvaluatePickupOutItemPolicy(
+                                      hasQuota: false,
+                                      inQuota: false,
+                                      hasFilter: !string.IsNullOrWhiteSpace(pickupConfig.AllowTags) || !string.IsNullOrWhiteSpace(pickupConfig.DenyTags),
+                                      matchesFilter: CabinetMatchesPrefab(pickupConfig, prefab),
+                                      reclaimUnlisted: pickupConfig.ReclaimUnlisted).CanRestock)
                             {
                                 continue;
                             }

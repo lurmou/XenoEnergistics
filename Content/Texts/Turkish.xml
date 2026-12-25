@@ -207,9 +207,9 @@
   <xe.ui.powercorehint>Enerji Matrisi ve Kablosuz İpuçları:\n  Ana power portundan ana bağlantı kutusuna tek kablo ile güç alımı, hücre şarjı, kablosuz dağıtım ve kesinti yedeklemesi sağlanır (terminal bağlantı kutusu değildir)\n  Tüm şarj/deşarj ilkelerini (Yalnız XE / Tepe Dengeleme / Tam Yedek, şarj duraklatma ve sınır) Güç ve Çekirdek panelinden yönetin\n  Cihazları kaydetmeden önce Kablosuz Güç Kartı takın ve power portunu ana şebekeye bağlayın</xe.ui.powercorehint>
 
   <xe.craft.mode.autorules>Oto-Kurallar</xe.craft.mode.autorules>
-  <xe.craft.autorefillglobal.tip>Tek tek kural gerekmez: dolum tarifi olan %0 kalmış TÜM tank, yakıt çubuğu ve cephane kutularını (modlar dahil) otomatik doldurur; O2 tankları ve piller enerjili şarj cihazlarında döner.</xe.craft.autorefillglobal.tip>
-  <xe.msg.autorefillon>Genel %0 sarf oto-dolumu açıldı</xe.msg.autorefillon>
-  <xe.msg.autorefilloff>Genel %0 sarf oto-dolumu kapatıldı</xe.msg.autorefilloff>
+  <xe.craft.autorefillglobal.tip>Öğe bazlı kural gerekmez: sağdaki eşiğe (≤0%/20%/50%/99%) göre dolum tarifine sahip tüp, yakıt çubuğu ve mühimmat kutularını (modlar dahil) otomatik doldurur. Üretici tarifleri orijinal maxcondition sınırı ile kısıtlıdır (ör. mühimmat/yakıt/kaynak ≤10%, ray topu saçması =0%); O2 tüpleri ve piller doğrudan eşiğe göre değişir.</xe.craft.autorefillglobal.tip>
+  <xe.msg.autorefillon>Genel sarf malzemesi otomatik dolumu açıldı</xe.msg.autorefillon>
+  <xe.msg.autorefilloff>Genel sarf malzemesi otomatik dolumu kapatıldı</xe.msg.autorefilloff>
   <xe.craft.autorule.addcraft>+Oto-Stok</xe.craft.autorule.addcraft>
   <xe.craft.autorule.adddecon>+Oto-Parçala</xe.craft.autorule.adddecon>
   <xe.craft.autorule.save>Hedefi Kaydet</xe.craft.autorule.save>
@@ -217,12 +217,14 @@
   <xe.craft.autorule.enable>Kuralı Aç</xe.craft.autorule.enable>
   <xe.craft.autorule.disable>Kuralı Kapat</xe.craft.autorule.disable>
   <xe.craft.autorule.delete>Sil</xe.craft.autorule.delete>
-  <xe.craft.autorule.empty>Özel kural yok. Yukarıdaki genel oto-dolum %0 eşyaları yönetir; +Oto-Stok veya +Oto-Parçala eklemek için bir tarif/eşya seçin.</xe.craft.autorule.empty>
+  <xe.craft.autorule.empty>Özel kural yok. Otomatik dolum uygun sarf malzemelerini işler; bir öğe seçip +Oto-Üret / +Oto-Parçala tıklayın.</xe.craft.autorule.empty>
   <xe.craft.autorule.title>Otomatik Bakım Özeti</xe.craft.autorule.title>
   <xe.craft.autorule.status>Kural Durumu</xe.craft.autorule.status>
   <xe.craft.autorule.stockline>Sağlam / Hedef / İşlemde</xe.craft.autorule.stockline>
   <xe.craft.autorule.refillline>%0 Boş / Doluyor</xe.craft.autorule.refillline>
   <xe.craft.autorule.deconline>Stok / Tut / Parçalanıyor</xe.craft.autorule.deconline>
+  <xe.craft.autorule.deconsummary>Stok %1 / Tut %2</xe.craft.autorule.deconsummary>
+  <xe.craft.autorule.pendingdecon>İşlemde: %1   Fazlalık: %2</xe.craft.autorule.pendingdecon>
   <xe.craft.autorule.status.satisfied>Tamam</xe.craft.autorule.status.satisfied>
   <xe.craft.autorule.status.active>Aktif</xe.craft.autorule.status.active>
   <xe.craft.autorule.status.missing>Eksik</xe.craft.autorule.status.missing>
@@ -693,6 +695,7 @@
   <xe.hud.safezone.chat>Sohbet</xe.hud.safezone.chat>
   <xe.hud.safezone.inv>Hızlı Çubuk</xe.hud.safezone.inv>
   <xe.hud.safezone.health>Sağlık</xe.hud.safezone.health>
+  <xe.hud.toast.anchor>Bildirim Kutusu</xe.hud.toast.anchor>
   <xe.net.linkallcabs>Tüm Kapları Bağla</xe.net.linkallcabs>
   <xe.net.linkallcabs.tip>Denizaltıdaki (ve kenetli gemilerdeki) dolapları, kasaları ve IO kutularını tarayıp ağa bağlar; kilitli ve taret mühimmat dolaplarını atlar.</xe.net.linkallcabs.tip>
   <xe.net.unlinkallcabs>Tümünü Ayır</xe.net.unlinkallcabs>
@@ -891,7 +894,7 @@ Yalnızca Tut / Stok Kotası yapılandırmak için tıklayın</xe.ui.cabxe.tip>
 
   <!-- Floor Item Collector -->
   <entityname.xe_module_floor_collector>XE Floor Collector Module</entityname.xe_module_floor_collector>
-  <entitydescription.xe_module_floor_collector>Install in a Host expansion bay to scan and collect loose floor items inside your submarine or owned outpost on demand (uses minor energy pool charge; skips weapons, tools, diving suits, and mission items by default).</entitydescription.xe_module_floor_collector>
+  <entitydescription.xe_module_floor_collector>Install in a Host expansion bay to scan and collect loose floor items via the right side of the terminal tab bar inside your submarine or owned outpost on demand (uses minor energy pool charge; skips weapons, tools, diving suits, and mission items by default).</entitydescription.xe_module_floor_collector>
   <xe.floor.btn.tip>Floor Collector</xe.floor.btn.tip>
   <xe.floor.title>Floor Item Collector</xe.floor.title>
   <xe.floor.cat.materials>Materials</xe.floor.cat.materials>

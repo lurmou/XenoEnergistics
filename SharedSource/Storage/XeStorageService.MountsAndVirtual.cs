@@ -588,7 +588,14 @@ namespace XenoEnergistics.Storage
                 if (!ResolveCabinetHostAndConfig(mc.ContainerId, out var hostCtrl, out var cfg) || hostCtrl == null) { continue; }
                 string syncedTags = AutoZoningService.ComputeTagsFromVanillaContainerTags(mc.Container);
                 if (string.Equals(syncedTags, mc.LastVanillaDerivedTags, StringComparison.Ordinal)) { continue; }
+                string prevDerived = mc.LastVanillaDerivedTags;
                 mc.LastVanillaDerivedTags = syncedTags;
+                // Only auto-follow vanilla container tag edits when the cabinet's AllowTags has NOT been
+                // customized in XE (empty, or still matches the previously derived vanilla tags).
+                // Use the Auto-Zone button to explicitly re-sync and resume following vanilla tags.
+                bool isFollowingVanilla = string.IsNullOrWhiteSpace(cfg.AllowTags) ||
+                                          string.Equals(cfg.AllowTags.Trim(), prevDerived.Trim(), StringComparison.Ordinal);
+                if (!isFollowingVanilla) { continue; }
                 if (!string.Equals(cfg.AllowTags, syncedTags, StringComparison.Ordinal))
                 {
                     cfg.AllowTags = syncedTags;

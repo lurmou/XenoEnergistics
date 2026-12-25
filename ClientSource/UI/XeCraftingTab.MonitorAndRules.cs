@@ -125,7 +125,7 @@ namespace XenoEnergistics.UI
             if (truncated)
             {
                 host.CanBeFocused = true;
-                XeUiChromeHelper.SetClippedRowToolTip(host, detailListBox, richFull);
+                XeUiKit.SetClippedRowToolTip(host, detailListBox, richFull);
                 tb.RectTransform.NonScaledSize = new Point(Math.Max(120, width - 12), maxHeight - 4);
             }
             else
@@ -357,7 +357,7 @@ namespace XenoEnergistics.UI
                         entry.Frame.Selected = selectedMachineFilterId == m.EntityId;
                         if (entry.Lamp != null)
                         {
-                            XeUiChromeHelper.ApplyLampStyle(entry.Lamp, lampStyle, lampLit);
+                            XeUiKit.ApplyLampStyle(entry.Lamp, lampStyle, lampLit);
                         }
                         if (entry.TitleLabel != null)
                         {
@@ -426,7 +426,7 @@ namespace XenoEnergistics.UI
                             {
                                 CanBeFocused = false
                             };
-                            XeUiChromeHelper.ApplyLampStyle(lamp, lampStyle, lampLit);
+                            XeUiKit.ApplyLampStyle(lamp, lampStyle, lampLit);
 
                             var mPrefab = ResolveMachinePrefab(m);
                             var mSprite = mPrefab?.InventoryIcon ?? mPrefab?.Sprite;
@@ -459,7 +459,7 @@ namespace XenoEnergistics.UI
                             machineRowCache.Add((m.EntityId, rowFrame, lamp, titleTb, statusTb));
                         }
                     }
-                    XeUiChromeHelper.FlushListBox(machineListBox, prevScroll);
+                    XeUiKit.FlushListBox(machineListBox, prevScroll);
                 }
             }
 
@@ -631,7 +631,7 @@ namespace XenoEnergistics.UI
                             int capturedJobId = j.JobId;
                             if (isWaitingStorage)
                             {
-                                XeUiChromeHelper.CreateFramedIconButton(
+                                XeUiKit.IconButton(
                                     new RectTransform(new Vector2(0.92f, 0.92f), topLine.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
                                     XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionEject),
                                     TextManager.Get("xe.craft.eject.tip").Fallback("Eject finished outputs waiting for storage space beside this terminal"),
@@ -672,7 +672,7 @@ namespace XenoEnergistics.UI
                             jobRowCache.Add((titleTb, statusTb, bar, pctTb));
                         }
                     }
-                    XeUiChromeHelper.FlushListBox(jobListBox, prevScroll);
+                    XeUiKit.FlushListBox(jobListBox, prevScroll);
                 }
             }
         }
@@ -699,7 +699,7 @@ namespace XenoEnergistics.UI
             {
                 openMonitorLabel.Text = jobs.Length.ToString();
             }
-            XeUiChromeHelper.SetIconLabelButtonColors(openMonitorBtn, openMonitorIcon, openMonitorLabel, jobs.Length > 0, Color.LightCyan, XeRuleIconHelper.VanillaIconNormal);
+            XeUiKit.SetIconLabelButtonColors(openMonitorBtn, openMonitorIcon, openMonitorLabel, jobs.Length > 0, Color.LightCyan, XeRuleIconHelper.VanillaIconNormal);
 
             bool anyNoPowerMachine = false;
             int busyMachineCount = 0;
@@ -741,7 +741,7 @@ namespace XenoEnergistics.UI
                 monitorStripSummaryLabel.TextColor = stateColor == GUIStyle.Orange ? GUIStyle.Orange : GUIStyle.TextColorBright;
 
                 bool isWarn = stateColor == GUIStyle.Orange;
-                XeUiChromeHelper.ApplyLampStyle(
+                XeUiKit.ApplyLampStyle(
                     monitorStripLamp,
                     isWarn ? "IndicatorLightRed" : "IndicatorLightGreen",
                     lit: true);
@@ -760,7 +760,7 @@ namespace XenoEnergistics.UI
             {
                 monitorStripSummaryLabel.Text = TextManager.Get("xe.craft.monitor.strip.nomachines").Fallback("No Production Machines Online");
                 monitorStripSummaryLabel.TextColor = GUIStyle.TextColorDim;
-                XeUiChromeHelper.ApplyLampStyle(monitorStripLamp, "IndicatorLightRed", lit: false);
+                XeUiKit.ApplyLampStyle(monitorStripLamp, "IndicatorLightRed", lit: false);
             }
             else
             {
@@ -776,7 +776,7 @@ namespace XenoEnergistics.UI
                 }
                 monitorStripSummaryLabel.SetRichText(XeUiPalette.JoinMetrics(idleParts));
                 monitorStripSummaryLabel.TextColor = anyNoPowerMachine ? GUIStyle.Orange : GUIStyle.TextColorNormal;
-                XeUiChromeHelper.ApplyLampStyle(
+                XeUiKit.ApplyLampStyle(
                     monitorStripLamp,
                     anyNoPowerMachine ? "IndicatorLightRed" : "IndicatorLightGreen",
                     lit: anyNoPowerMachine);
@@ -802,7 +802,7 @@ namespace XenoEnergistics.UI
                 }
                 if (ejectVisChanged && monitorBarLayout != null)
                 {
-                    XeUiChromeHelper.FlushLayout(monitorBarLayout, commitVisible: true);
+                    XeUiKit.FlushLayout(monitorBarLayout, commitVisible: true);
                 }
             }
 
@@ -813,7 +813,7 @@ namespace XenoEnergistics.UI
                 monitorStripBarHost.IgnoreLayoutGroups = !showBar;
                 if (barVisibilityChanged && monitorStripRow != null)
                 {
-                    XeUiChromeHelper.FlushLayout(monitorStripRow, commitVisible: true);
+                    XeUiKit.FlushLayout(monitorStripRow, commitVisible: true);
                 }
             }
 
@@ -1054,6 +1054,10 @@ namespace XenoEnergistics.UI
             else if (mode == CraftingMode.Deconstruct)
             {
                 if (selectedDeconstructKey.Identifier.IsEmpty) { return; }
+                // Safe non-destructive default: keep current stock count so a misclick never immediately shreds items.
+                int safeKeep = totalStockByIdentifier.TryGetValue(selectedDeconstructKey.Identifier, out int curStock)
+                    ? Math.Max(0, curStock)
+                    : 0;
                 XeCommandBus.RequestAutoRuleUpdate(new XeNetAutoRuleUpdateRequest
                 {
                     TerminalId = terminalId,
@@ -1061,8 +1065,8 @@ namespace XenoEnergistics.UI
                     Kind = XeAutoRuleKind.AutoDeconstruct,
                     TargetIdentifier = selectedDeconstructKey.Identifier,
                     RecipeHash = 0,
-                    TargetCount = 0,
-                    TriggerBelow = 0,
+                    TargetCount = safeKeep,
+                    TriggerBelow = safeKeep,
                     Enabled = true
                 }, Character.Controlled);
             }

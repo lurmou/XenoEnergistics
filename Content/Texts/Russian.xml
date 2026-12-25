@@ -207,9 +207,9 @@
   <xe.ui.powercorehint>Советы по энергоматрице и беспроводному питанию:\n  Подключите 1 провод от порта power хоста к главной распредкоробке для питания, зарядки ячеек, беспроводной раздачи и резерва при блэкауте (терминал — не распредкоробка)\n  Управляйте всеми режимами заряда/разряда (Только XE / Сглаживание / Полный резерв, пауза и лимит заряда) прямо в панели «Питание и ядро»\n  Вставьте карту беспроводного питания и подключите power к сети перед добавлением потребителей</xe.ui.powercorehint>
 
   <xe.craft.mode.autorules>Автоправила</xe.craft.mode.autorules>
-  <xe.craft.autorefillglobal.tip>Без отдельных правил: автоматически перезаряжает ЛЮБЫЕ пустые (0%) баллоны, топливные стержни и ящики патронов с рецептом перезарядки (включая моды); кислородные баллоны и батареи заряжаются в подключённых зарядках.</xe.craft.autorefillglobal.tip>
-  <xe.msg.autorefillon>Глобальная автоперезарядка 0% расходников включена</xe.msg.autorefillon>
-  <xe.msg.autorefilloff>Глобальная автоперезарядка 0% расходников выключена</xe.msg.autorefilloff>
+  <xe.craft.autorefillglobal.tip>Без правил для каждого предмета: автоматически заправляет баллоны, топливные стержни и ящики боеприпасов с рецептом перезарядки (включая моды) по порогу справа (≤0%/20%/50%/99%). Рецепты фабрикатора ограничены исходным maxcondition (напр. боеприпасы/стержни/сварка ≤10%, картечь =0%); кислородные баллоны и батареи меняются прямо по порогу.</xe.craft.autorefillglobal.tip>
+  <xe.msg.autorefillon>Глобальная автозаправка расходников включена</xe.msg.autorefillon>
+  <xe.msg.autorefilloff>Глобальная автозаправка расходников выключена</xe.msg.autorefilloff>
   <xe.craft.autorule.addcraft>+Автопополн.</xe.craft.autorule.addcraft>
   <xe.craft.autorule.adddecon>+Авторазбор</xe.craft.autorule.adddecon>
   <xe.craft.autorule.save>Сохранить</xe.craft.autorule.save>
@@ -217,12 +217,14 @@
   <xe.craft.autorule.enable>Включить</xe.craft.autorule.enable>
   <xe.craft.autorule.disable>Отключить</xe.craft.autorule.disable>
   <xe.craft.autorule.delete>Удалить</xe.craft.autorule.delete>
-  <xe.craft.autorule.empty>Нет правил. При включённой глобальной перезарядке выше все 0% расходники обрабатываются сами; выберите предмет для +Автопополн. / +Авторазбор.</xe.craft.autorule.empty>
+  <xe.craft.autorule.empty>Нет своих правил. Автозаправка обрабатывает расходники; выберите предмет и нажмите +Автокрафт / +Авторазбор.</xe.craft.autorule.empty>
   <xe.craft.autorule.title>Обзор автообслуживания</xe.craft.autorule.title>
   <xe.craft.autorule.status>Статус правила</xe.craft.autorule.status>
   <xe.craft.autorule.stockline>Годные / Цель / В работе</xe.craft.autorule.stockline>
   <xe.craft.autorule.refillline>Пустых 0% / В зарядке</xe.craft.autorule.refillline>
   <xe.craft.autorule.deconline>Запас / Оставить / В разборе</xe.craft.autorule.deconline>
+  <xe.craft.autorule.deconsummary>Запас %1 / Оставить %2</xe.craft.autorule.deconsummary>
+  <xe.craft.autorule.pendingdecon>В работе: %1   Избыток: %2</xe.craft.autorule.pendingdecon>
   <xe.craft.autorule.status.satisfied>Норма</xe.craft.autorule.status.satisfied>
   <xe.craft.autorule.status.active>Активно</xe.craft.autorule.status.active>
   <xe.craft.autorule.status.missing>Нет сырья</xe.craft.autorule.status.missing>
@@ -693,6 +695,7 @@
   <xe.hud.safezone.chat>Чат</xe.hud.safezone.chat>
   <xe.hud.safezone.inv>Панель инвентаря</xe.hud.safezone.inv>
   <xe.hud.safezone.health>Здоровье</xe.hud.safezone.health>
+  <xe.hud.toast.anchor>Всплывающие уведомления</xe.hud.toast.anchor>
   <xe.net.linkallcabs>Привязать все контейнеры</xe.net.linkallcabs>
   <xe.net.linkallcabs.tip>Сканирует подлодку (и пристыкованные суда) на шкафы, ящики и IO-боксы для привязки к сети, пропуская заблокированные и заряжатели турелей.</xe.net.linkallcabs.tip>
   <xe.net.unlinkallcabs>Отвязать все</xe.net.unlinkallcabs>
@@ -891,7 +894,7 @@
 
   <!-- Floor Item Collector -->
   <entityname.xe_module_floor_collector>XE Floor Collector Module</entityname.xe_module_floor_collector>
-  <entitydescription.xe_module_floor_collector>Install in a Host expansion bay to scan and collect loose floor items inside your submarine or owned outpost on demand (uses minor energy pool charge; skips weapons, tools, diving suits, and mission items by default).</entitydescription.xe_module_floor_collector>
+  <entitydescription.xe_module_floor_collector>Install in a Host expansion bay to scan and collect loose floor items via the right side of the terminal tab bar inside your submarine or owned outpost on demand (uses minor energy pool charge; skips weapons, tools, diving suits, and mission items by default).</entitydescription.xe_module_floor_collector>
   <xe.floor.btn.tip>Floor Collector</xe.floor.btn.tip>
   <xe.floor.title>Floor Item Collector</xe.floor.title>
   <xe.floor.cat.materials>Materials</xe.floor.cat.materials>

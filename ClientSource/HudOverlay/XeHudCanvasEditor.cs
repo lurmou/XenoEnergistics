@@ -30,6 +30,7 @@ namespace XenoEnergistics.HudOverlay
         private string _dragCardId = string.Empty;
         private bool _dragStarted;
         private bool _dragResizing;
+        private bool _draggingToast;
         private Vector2 _dragStartMouse;
         private XeHudRect _dragStartRect;
         private XeHudRect _dragLiveRect;
@@ -83,6 +84,7 @@ namespace XenoEnergistics.HudOverlay
             _dragCardId = string.Empty;
             _dragStarted = false;
             _dragResizing = false;
+            _draggingToast = false;
             _activeGuides.Clear();
             BuildGui();
         }
@@ -93,6 +95,7 @@ namespace XenoEnergistics.HudOverlay
             _dragCardId = string.Empty;
             _dragStarted = false;
             _dragResizing = false;
+            _draggingToast = false;
             _activeGuides.Clear();
             _rootFrame = null;
             _toolbarFrame = null;
@@ -185,35 +188,35 @@ namespace XenoEnergistics.HudOverlay
                 CanBeFocused = false
             };
 
-            MakeToolbarBtn(tbRow, 0.13f, TextManager.Get("xe.hud.editor.add").Fallback("+ Add Card").Value, () =>
+            XeUiKit.SmallButton(tbRow, 0.13f, TextManager.Get("xe.hud.editor.add").Fallback("+ Add Card").Value, () =>
             {
                 if (_addMenuFrame != null) { _addMenuFrame.Visible = !_addMenuFrame.Visible; }
                 if (_presetMenuFrame != null) { _presetMenuFrame.Visible = false; }
             });
-            _snapBtn = MakeToolbarBtn(tbRow, 0.14f, string.Empty, () =>
+            _snapBtn = XeUiKit.SmallButton(tbRow, 0.14f, string.Empty, () =>
             {
                 _layout.GridSnapEnabled = !_layout.GridSnapEnabled;
                 RefreshToolbarLabels();
                 SaveLayout();
             });
-            MakeToolbarBtn(tbRow, 0.13f, TextManager.Get("xe.hud.editor.presets").Fallback("Presets").Value, () =>
+            XeUiKit.SmallButton(tbRow, 0.13f, TextManager.Get("xe.hud.editor.presets").Fallback("Presets").Value, () =>
             {
                 if (_presetMenuFrame != null) { _presetMenuFrame.Visible = !_presetMenuFrame.Visible; }
                 if (_addMenuFrame != null) { _addMenuFrame.Visible = false; }
             });
-            _visibleBtn = MakeToolbarBtn(tbRow, 0.14f, string.Empty, () =>
+            _visibleBtn = XeUiKit.SmallButton(tbRow, 0.14f, string.Empty, () =>
             {
                 _layout.Enabled = !_layout.Enabled;
                 RefreshToolbarLabels();
                 SaveLayout();
             });
-            _onlineOnlyBtn = MakeToolbarBtn(tbRow, 0.15f, string.Empty, () =>
+            _onlineOnlyBtn = XeUiKit.SmallButton(tbRow, 0.15f, string.Empty, () =>
             {
                 _layout.OnlyWhenGridOnline = !_layout.OnlyWhenGridOnline;
                 RefreshToolbarLabels();
                 SaveLayout();
             });
-            MakeToolbarBtn(tbRow, 0.13f, TextManager.Get("xe.hud.editor.done").Fallback("Done (Esc)").Value, () => _onCloseRequested());
+            XeUiKit.SmallButton(tbRow, 0.13f, TextManager.Get("xe.hud.editor.done").Fallback("Done (Esc)").Value, () => _onCloseRequested());
 
             BuildAddCardMenu(tbW);
             BuildPresetMenu(tbW);
@@ -445,7 +448,7 @@ namespace XenoEnergistics.HudOverlay
                 GUIStyle.TextColorNormal,
                 GUIStyle.SmallFont,
                 Alignment.CenterLeft) { AutoScaleHorizontal = true, CanBeFocused = false };
-            MakeSmallBtn(row2, 0.12f, "-", () =>
+            XeUiKit.SmallButton(row2, 0.12f, "-", () =>
             {
                 card.BgAlpha = Math.Clamp(card.BgAlpha - 0.12f, 0f, 0.95f);
                 SaveLayout();
@@ -456,7 +459,7 @@ namespace XenoEnergistics.HudOverlay
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            MakeSmallBtn(row2, 0.12f, "+", () =>
+            XeUiKit.SmallButton(row2, 0.12f, "+", () =>
             {
                 card.BgAlpha = Math.Clamp(card.BgAlpha + 0.12f, 0f, 0.95f);
                 SaveLayout();
@@ -474,10 +477,10 @@ namespace XenoEnergistics.HudOverlay
                 Stretch = true,
                 RelativeSpacing = 0.015f
             };
-            MakeSmallBtn(row3, 0.24f, TextManager.Get("xe.hud.opt.header").Fallback("Header").Value, () => { card.ShowHeader = !card.ShowHeader; SaveLayout(); RebuildInspector(); }, card.ShowHeader);
-            MakeSmallBtn(row3, 0.24f, TextManager.Get("xe.hud.opt.compact").Fallback("Compact").Value, () => { card.Compact = !card.Compact; SaveLayout(); RebuildInspector(); }, card.Compact);
-            MakeSmallBtn(row3, 0.26f, TextManager.Get("xe.hud.opt.autohide").Fallback("AutoHide").Value, () => { card.AutoHideWhenEmpty = !card.AutoHideWhenEmpty; SaveLayout(); RebuildInspector(); }, card.AutoHideWhenEmpty);
-            MakeSmallBtn(row3, 0.24f, TextManager.Get("xe.hud.opt.lock").Fallback("Lock").Value, () => { card.Locked = !card.Locked; SaveLayout(); RebuildInspector(); }, card.Locked);
+            XeUiKit.SmallButton(row3, 0.24f, TextManager.Get("xe.hud.opt.header").Fallback("Header").Value, () => { card.ShowHeader = !card.ShowHeader; SaveLayout(); RebuildInspector(); }, card.ShowHeader);
+            XeUiKit.SmallButton(row3, 0.24f, TextManager.Get("xe.hud.opt.compact").Fallback("Compact").Value, () => { card.Compact = !card.Compact; SaveLayout(); RebuildInspector(); }, card.Compact);
+            XeUiKit.SmallButton(row3, 0.26f, TextManager.Get("xe.hud.opt.autohide").Fallback("AutoHide").Value, () => { card.AutoHideWhenEmpty = !card.AutoHideWhenEmpty; SaveLayout(); RebuildInspector(); }, card.AutoHideWhenEmpty);
+            XeUiKit.SmallButton(row3, 0.24f, TextManager.Get("xe.hud.opt.lock").Fallback("Lock").Value, () => { card.Locked = !card.Locked; SaveLayout(); RebuildInspector(); }, card.Locked);
 
             if (card.Kind == XeHudCardKind.TextNote)
             {
@@ -494,13 +497,13 @@ namespace XenoEnergistics.HudOverlay
             {
                 new GUITextBlock(
                     new RectTransform(new Point(rw, 44), col.RectTransform),
-                    TextManager.Get("xe.hud.draghint").Fallback("Drag card to move (Shift: free) · Drag bottom-right corner to resize").Value,
+                    TextManager.Get("xe.hud.draghint").Fallback("Drag card to move (Shift: free)  Drag bottom-right corner to resize").Value,
                     GUIStyle.TextColorDim,
                     GUIStyle.SmallFont,
                     Alignment.TopLeft,
                     wrap: true) { CanBeFocused = false };
             }
-            XeUiChromeHelper.FlushLayout(_inspectorFrame, commitVisible: true);
+            XeUiKit.FlushLayout(_inspectorFrame, commitVisible: true);
         }
 
         private void BuildStockListControls(GUILayoutGroup col, XeHudCardConfig card, int rw)
@@ -510,7 +513,7 @@ namespace XenoEnergistics.HudOverlay
                 Stretch = true,
                 RelativeSpacing = 0.02f
             };
-            MakeSmallBtn(modeRow, 0.48f, card.HorizontalLayout
+            XeUiKit.SmallButton(modeRow, 0.48f, card.HorizontalLayout
                 ? TextManager.Get("xe.hud.stock.horiz").Fallback("Layout: Row").Value
                 : TextManager.Get("xe.hud.stock.vert").Fallback("Layout: List").Value, () =>
             {
@@ -599,7 +602,7 @@ namespace XenoEnergistics.HudOverlay
                     Stretch = true,
                     RelativeSpacing = 0.01f
                 };
-                MakeSmallBtn(thrRow, 0.24f, selRule.UsableOnly
+                XeUiKit.SmallButton(thrRow, 0.24f, selRule.UsableOnly
                     ? TextManager.Get("xe.emitter.usableonly").Fallback("Usable").Value
                     : TextManager.Get("xe.display.allitems").Fallback("All").Value, () =>
                 {
@@ -613,10 +616,10 @@ namespace XenoEnergistics.HudOverlay
                     AutoScaleHorizontal = true,
                     CanBeFocused = false
                 };
-                MakeSmallBtn(thrRow, 0.13f, "-10", () => { selRule.Threshold = Math.Max(0, selRule.Threshold - 10); SaveLayout(); RebuildInspector(); }, false);
-                MakeSmallBtn(thrRow, 0.12f, "-1", () => { selRule.Threshold = Math.Max(0, selRule.Threshold - 1); SaveLayout(); RebuildInspector(); }, false);
-                MakeSmallBtn(thrRow, 0.12f, "+1", () => { selRule.Threshold = Math.Min(999999, selRule.Threshold + 1); SaveLayout(); RebuildInspector(); }, false);
-                MakeSmallBtn(thrRow, 0.15f, "+10", () => { selRule.Threshold = Math.Min(999999, selRule.Threshold + 10); SaveLayout(); RebuildInspector(); }, false);
+                XeUiKit.SmallButton(thrRow, 0.13f, "-10", () => { selRule.Threshold = Math.Max(0, selRule.Threshold - 10); SaveLayout(); RebuildInspector(); }, false);
+                XeUiKit.SmallButton(thrRow, 0.12f, "-1", () => { selRule.Threshold = Math.Max(0, selRule.Threshold - 1); SaveLayout(); RebuildInspector(); }, false);
+                XeUiKit.SmallButton(thrRow, 0.12f, "+1", () => { selRule.Threshold = Math.Min(999999, selRule.Threshold + 1); SaveLayout(); RebuildInspector(); }, false);
+                XeUiKit.SmallButton(thrRow, 0.15f, "+10", () => { selRule.Threshold = Math.Min(999999, selRule.Threshold + 10); SaveLayout(); RebuildInspector(); }, false);
             }
 
             // Search box + add item list
@@ -689,7 +692,7 @@ namespace XenoEnergistics.HudOverlay
                     AutoScaleHorizontal = true
                 };
             }
-            XeUiChromeHelper.FlushListBox(_itemPickList, Math.Clamp(preserveScroll, 0f, 1f));
+            XeUiKit.FlushListBox(_itemPickList, Math.Clamp(preserveScroll, 0f, 1f));
         }
 
         private void UpdateBackdrop(float deltaTime, GUICustomComponent component)
@@ -705,7 +708,7 @@ namespace XenoEnergistics.HudOverlay
                 (_presetMenuFrame != null && _presetMenuFrame.Visible && _presetMenuFrame.Rect.Contains(mouse)) ||
                 (_inspectorFrame != null && _inspectorFrame.Rect.Contains(mouse));
 
-            if (string.IsNullOrEmpty(_dragCardId))
+            if (string.IsNullOrEmpty(_dragCardId) && !_draggingToast)
             {
                 if (!pointerOverFloatingPanel && PlayerInput.PrimaryMouseButtonDown())
                 {
@@ -744,11 +747,77 @@ namespace XenoEnergistics.HudOverlay
                             _dragLiveRect = hitRect;
                         }
                     }
-                    else if (!string.IsNullOrEmpty(_selectedCardId))
+                    else
                     {
-                        _selectedCardId = string.Empty;
-                        RebuildInspector();
+                        var toastPreview = GetToastPreviewRect(sw, sh);
+                        if (mouse.X >= toastPreview.X && mouse.X <= toastPreview.Right &&
+                            mouse.Y >= toastPreview.Y && mouse.Y <= toastPreview.Bottom)
+                        {
+                            if (!string.IsNullOrEmpty(_selectedCardId))
+                            {
+                                _selectedCardId = string.Empty;
+                                RebuildInspector();
+                            }
+                            _draggingToast = true;
+                            _dragStarted = false;
+                            _dragStartMouse = mouse;
+                            _dragStartRect = toastPreview;
+                            _dragLiveRect = toastPreview;
+                        }
+                        else if (!string.IsNullOrEmpty(_selectedCardId))
+                        {
+                            _selectedCardId = string.Empty;
+                            RebuildInspector();
+                        }
                     }
+                }
+                return;
+            }
+
+            if (_draggingToast)
+            {
+                if (!_dragStarted && Vector2.Distance(mouse, _dragStartMouse) >= 4f)
+                {
+                    _dragStarted = true;
+                }
+                if (_dragStarted)
+                {
+                    bool shiftFree = PlayerInput.KeyDown(Keys.LeftShift) || PlayerInput.KeyDown(Keys.RightShift);
+                    bool snap = _layout.GridSnapEnabled && !shiftFree;
+                    Vector2 delta = mouse - _dragStartMouse;
+                    XeHudLayoutCore.SnapRectToGridAndPeers(
+                        "__xe_toast__",
+                        _dragStartRect.X + delta.X,
+                        _dragStartRect.Y + delta.Y,
+                        _dragStartRect.Width,
+                        _dragStartRect.Height,
+                        _layout.Cards,
+                        sw,
+                        sh,
+                        snap,
+                        _layout.GridSnapPx,
+                        out float sx,
+                        out float sy,
+                        _activeGuides);
+                    _dragLiveRect = new XeHudRect(sx, sy, _dragStartRect.Width, _dragStartRect.Height);
+                    XeHudLayoutCore.UpdateToastAnchorFromScreenRect(
+                        _layout,
+                        _dragLiveRect.X,
+                        _dragLiveRect.Y,
+                        _dragLiveRect.Width,
+                        _dragLiveRect.Height,
+                        sw,
+                        sh);
+                }
+                if (PlayerInput.PrimaryMouseButtonReleased() || !PlayerInput.PrimaryMouseButtonHeld())
+                {
+                    if (_dragStarted)
+                    {
+                        SaveLayout();
+                    }
+                    _draggingToast = false;
+                    _dragStarted = false;
+                    _activeGuides.Clear();
                 }
                 return;
             }
@@ -869,6 +938,10 @@ namespace XenoEnergistics.HudOverlay
                 XeHudOverlayRenderer.DrawCard(sb, card, r, snap, _dataProvider, isEditMode: true, isSel, isHov);
             }
 
+            var toastRect = GetToastPreviewRect(sw, sh);
+            bool toastHov = _draggingToast || (mouse.X >= toastRect.X && mouse.X <= toastRect.Right && mouse.Y >= toastRect.Y && mouse.Y <= toastRect.Bottom);
+            DrawToastAnchorPreview(sb, toastRect, toastHov);
+
             // Cyan alignment guides while dragging
             for (int i = 0; i < _activeGuides.Count; i++)
             {
@@ -881,6 +954,38 @@ namespace XenoEnergistics.HudOverlay
                 {
                     GUI.DrawLine(sb, new Vector2(0f, g.Coord), new Vector2(sw, g.Coord), Color.Cyan * 0.78f, width: 1.5f);
                 }
+            }
+        }
+
+        private XeHudRect GetToastPreviewRect(int sw, int sh)
+        {
+            float w = Math.Clamp(GUI.IntScale(220f), 180, 280);
+            float h = Math.Max(34, GUI.IntScale(38f));
+            return XeHudLayoutCore.ResolveToastRect(_layout, w, h, sw, sh);
+        }
+
+        private void DrawToastAnchorPreview(SpriteBatch sb, XeHudRect r, bool highlighted)
+        {
+            var box = new Rectangle((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height);
+            Color border = highlighted ? new Color(168, 224, 198, 235) : new Color(128, 162, 154, 165);
+            GUI.DrawRectangle(sb, box, new Color(16, 20, 22, highlighted ? 220 : 175), isFilled: true);
+            GUI.DrawRectangle(sb, box, border, isFilled: false, thickness: highlighted ? 1.5f : 1f);
+
+            if (GUIStyle.SmallFont != null)
+            {
+                string label = TextManager.Get("xe.hud.toast.anchor").Fallback("Toast Notifications").Value;
+                string corner = _layout.ToastAnchor switch
+                {
+                    XeHudAnchor.TopLeft => "TL",
+                    XeHudAnchor.TopRight => "TR",
+                    XeHudAnchor.BottomLeft => "BL",
+                    _ => "BR"
+                };
+                string txt = $"● {label}  ({corner} {_layout.ToastOffsetX:0},{_layout.ToastOffsetY:0})";
+                Vector2 sz = GUIStyle.SmallFont.MeasureString(txt);
+                float tx = box.X + MathF.Max(8f, (box.Width - sz.X) * 0.5f);
+                float ty = box.Y + MathF.Max(4f, (box.Height - sz.Y) * 0.5f);
+                GUIStyle.SmallFont.DrawString(sb, txt, new Vector2(tx, ty), new Color(224, 236, 228, 235));
             }
         }
 
@@ -924,25 +1029,7 @@ namespace XenoEnergistics.HudOverlay
             _onSave(_layout);
         }
 
-        private static GUIButton MakeToolbarBtn(GUILayoutGroup row, float w, string label, Action onClick)
-        {
-            var btn = new GUIButton(new RectTransform(new Vector2(w, 1f), row.RectTransform), label, Alignment.Center, "GUIButtonSmall")
-            {
-                OnClicked = (_, _) => { onClick(); return true; }
-            };
-            btn.TextBlock.AutoScaleHorizontal = true;
-            return btn;
-        }
 
-        private static void MakeSmallBtn(GUILayoutGroup row, float w, string label, Action onClick, bool active)
-        {
-            var btn = new GUIButton(new RectTransform(new Vector2(w, 1f), row.RectTransform), label, Alignment.Center, "GUIButtonSmall")
-            {
-                Selected = active,
-                OnClicked = (_, _) => { onClick(); return true; }
-            };
-            btn.TextBlock.AutoScaleHorizontal = true;
-        }
     }
 }
 #endif

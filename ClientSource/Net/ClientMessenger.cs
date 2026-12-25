@@ -33,9 +33,13 @@ namespace XenoEnergistics.Net
 
         private static readonly Dictionary<ushort, CachedBusState> BusCache = new Dictionary<ushort, CachedBusState>();
         private static readonly Dictionary<ushort, XeNetGridHeader> GridHeaderCache = new Dictionary<ushort, XeNetGridHeader>();
+        private static readonly Dictionary<ushort, XeControllerConfig> ControllerConfigCache = new Dictionary<ushort, XeControllerConfig>();
+        private static readonly Dictionary<ushort, (string DefaultOpenFilter, string PinnedFilterIds)> TerminalPresetCache = new Dictionary<ushort, (string, string)>();
         private static readonly Dictionary<ushort, int> DisplayConfigVersions = new Dictionary<ushort, int>();
         private static readonly Dictionary<ushort, ulong> LastAutomationHashByTerminal = new Dictionary<ushort, ulong>();
-        private static readonly Dictionary<ushort, (XeNetPackedFixtureSync Packet, double ExpiresAt)> PendingPackedFixtureSyncs = new();
+        private static readonly PendingEntityBuffer<XeNetPackedFixtureSync> PendingPackedFixtureSyncs = new(maxEntries: 128, ttlSeconds: 15.0);
+
+        public static int ProjectionVersion { get; private set; }
 
         private static IGameNetwork? gameNetwork;
         private static ISimpleHookService? hookService;
@@ -89,6 +93,7 @@ namespace XenoEnergistics.Net
             gameNetwork.RegisterHandler<XeNetHeader, XeNetStoreVirtualStockSync>(XeNetHeader.StoreVirtualStockSync, OnStoreVirtualStockSync);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetVanillaDisplayVisualSync>(XeNetHeader.VanillaDisplayVisualSync, OnVanillaDisplayVisualSync);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetStatusMonitorSearchResult>(XeNetHeader.StatusMonitorSearchResult, OnStatusMonitorSearchResult);
+            gameNetwork.RegisterHandler<XeNetHeader, XeNetProtocolVersionSync>(XeNetHeader.ProtocolVersionSync, OnProtocolVersionSync);
 
             XeCommandBus.ClientSendTerminalInterest = SendTerminalInterest;
             XeCommandBus.ClientSendTerminalAction = SendTerminalAction;
@@ -151,7 +156,7 @@ namespace XenoEnergistics.Net
 
             XeCommandBus.ClearTransports();
             ClearCaches();
-            XenoEnergistics.UI.XeUiChromeHelper.XeUiToolbarRegistry.Clear();
+            XenoEnergistics.UI.XeUiKit.XeUiToolbarRegistry.Clear();
             OnBusConfigSynced = null;
             OnGridStatusSynced = null;
             OnControllerConfigSynced = null;
@@ -161,7 +166,7 @@ namespace XenoEnergistics.Net
 
         private static void OnClientPostUpdate(float deltaTime)
         {
-            ushort activeId = TerminalViewModel.Instance.ActiveTerminalId;
+            ushort activeId = TerminalViewModel.CurrentActiveTerminalId;
             if (activeId == 0)
             {
                 return;
@@ -191,17 +196,23 @@ namespace XenoEnergistics.Net
 
             LastAutomationHashByTerminal.Remove(activeId);
             XeCommandBus.SetTerminalViewing(activeId, false);
-            TerminalViewModel.Instance.ClearActiveTerminal(activeId);
+            if (TerminalViewModel.TryGetSession(activeId, out var activeVm))
+            {
+                activeVm.ClearActiveTerminal(activeId);
+            }
         }
 
         public static void ClearCaches()
         {
             BusCache.Clear();
             GridHeaderCache.Clear();
+            ControllerConfigCache.Clear();
+            TerminalPresetCache.Clear();
             DisplayConfigVersions.Clear();
             LastAutomationHashByTerminal.Clear();
             PendingPackedFixtureSyncs.Clear();
-            TerminalViewModel.Instance.ResetAll();
+            ProjectionVersion = 0;
+            TerminalViewModel.ResetAllSessions();
             XeDragDropBridge.Clear();
             XeCabinetLocatorOverlay.Clear();
             XeDisplayWorldRenderer.ClearCaches();
@@ -211,6 +222,7 @@ namespace XenoEnergistics.Net
             XenoEnergistics.UI.XeNetworkManagerTab.ResetStaticCache();
             XenoEnergistics.UI.XeFloorCollectorOverlay.Reset();
             XenoEnergistics.UI.XeDockTransferOverlay.Reset();
+            XenoEnergistics.UI.XeToastOverlay.Reset();
             XenoEnergistics.UI.XeFabricatorBridge.Reset();
             XenoEnergistics.UI.XeWirelessHotkeyController.Reset();
             XenoEnergistics.UI.XeVanillaDisplayUiBuilder.ClosePopup();
@@ -236,6 +248,24 @@ namespace XenoEnergistics.Net
         public static bool TryGetCachedGridHeader(ushort gridId, out XeNetGridHeader header)
         {
             return GridHeaderCache.TryGetValue(gridId, out header);
+        }
+
+        public static bool TryGetCachedControllerConfig(ushort controllerId, out XeControllerConfig config)
+        {
+            return ControllerConfigCache.TryGetValue(controllerId, out config!);
+        }
+
+        public static bool TryGetCachedTerminalPreset(ushort terminalId, out string defaultOpenFilter, out string pinnedFilterIds)
+        {
+            if (TerminalPresetCache.TryGetValue(terminalId, out var cached))
+            {
+                defaultOpenFilter = cached.DefaultOpenFilter;
+                pinnedFilterIds = cached.PinnedFilterIds;
+                return true;
+            }
+            defaultOpenFilter = string.Empty;
+            pinnedFilterIds = string.Empty;
+            return false;
         }
 
         public static bool HasAnyCachedOnlineGrid()
@@ -499,20 +529,22 @@ namespace XenoEnergistics.Net
         private static void OnTerminalSnapshot(XeNetTerminalSnapshot packet)
         {
             GridHeaderCache[packet.Header.GridId] = packet.Header;
-            TerminalViewModel.Instance.ApplySnapshot(packet);
+            ProjectionVersion++;
+            TerminalViewModel.GetOrCreate(packet.TerminalId).ApplySnapshot(packet);
         }
 
         private static void OnTerminalDelta(XeNetTerminalDelta packet)
         {
             GridHeaderCache[packet.Header.GridId] = packet.Header;
-            TerminalViewModel.Instance.ApplyDelta(packet);
+            ProjectionVersion++;
+            TerminalViewModel.GetOrCreate(packet.TerminalId).ApplyDelta(packet);
         }
 
         private static void OnCommandFeedback(XeNetCommandFeedback packet)
         {
             var result = new XeCommandResult(packet.Success, packet.Code, packet.MovedCount, packet.MessageKey);
             XeCommandBus.NotifyFeedback(packet.EntityId, result);
-            TerminalViewModel.Instance.SetFeedback(packet.EntityId, result);
+            TerminalViewModel.SetFeedbackForTerminal(packet.EntityId, result);
         }
 
         private static void OnBusConfigSync(XeNetBusConfigSync packet)
@@ -521,6 +553,7 @@ namespace XenoEnergistics.Net
             var linked = packet.LinkedContainerIds ?? Array.Empty<ushort>();
             int nextVersion = BusCache.TryGetValue(packet.BusId, out var existing) ? existing.Version + 1 : 1;
             BusCache[packet.BusId] = new CachedBusState(config, linked, nextVersion);
+            ProjectionVersion++;
             if (XeServices.Network != null &&
                 XeServices.Network.TryGetPrimaryHostForContainer(packet.BusId, out ushort hostId) &&
                 Entity.FindEntityByID(hostId) is Item hostItem && !hostItem.Removed &&
@@ -550,7 +583,8 @@ namespace XenoEnergistics.Net
         private static void OnGridStatusSync(XeNetGridStatusSync packet)
         {
             GridHeaderCache[packet.Header.GridId] = packet.Header;
-            TerminalViewModel.Instance.ApplyGridStatus(packet.Header);
+            ProjectionVersion++;
+            TerminalViewModel.Active.ApplyGridStatus(packet.Header);
             OnGridStatusSynced?.Invoke(packet.Header);
         }
 
@@ -713,17 +747,7 @@ namespace XenoEnergistics.Net
 
         public static bool TryTakePendingPackedFixtureSync(ushort itemId, out XeNetPackedFixtureSync packet)
         {
-            if (itemId != 0 && PendingPackedFixtureSyncs.TryGetValue(itemId, out var entry))
-            {
-                PendingPackedFixtureSyncs.Remove(itemId);
-                if (entry.ExpiresAt >= Timing.TotalTime)
-                {
-                    packet = entry.Packet;
-                    return true;
-                }
-            }
-            packet = default;
-            return false;
+            return PendingPackedFixtureSyncs.TryTake(itemId, Timing.TotalTime, out packet);
         }
 
         private static void OnPackedFixtureSync(XeNetPackedFixtureSync packet)
@@ -744,20 +768,15 @@ namespace XenoEnergistics.Net
                 return;
             }
 
-            if (PendingPackedFixtureSyncs.Count >= 128)
-            {
-                double now = Timing.TotalTime;
-                var stale = new List<ushort>();
-                foreach (var kv in PendingPackedFixtureSyncs)
-                {
-                    if (kv.Value.ExpiresAt < now) { stale.Add(kv.Key); }
-                }
-                for (int i = 0; i < stale.Count; i++) { PendingPackedFixtureSyncs.Remove(stale[i]); }
-            }
-            if (PendingPackedFixtureSyncs.Count < 128)
-            {
-                PendingPackedFixtureSyncs[packet.ItemId] = (packet, Timing.TotalTime + 15.0);
-            }
+            PendingPackedFixtureSyncs.Store(packet.ItemId, packet, Timing.TotalTime);
+        }
+
+        private static void OnProtocolVersionSync(XeNetProtocolVersionSync packet)
+        {
+            if (packet.SchemaVersion == XeNetProtocol.SchemaVersion) { return; }
+            string msg = $"[XenoEnergistics] Network protocol mismatch (server={packet.SchemaVersion:X8}, client={XeNetProtocol.SchemaVersion:X8}). Update both client and server to the same mod version.";
+            try { PluginServiceProvider.GetService<IDebugConsole>()?.ThrowError(msg); } catch { }
+            TerminalViewModel.Active.SetFeedback(0, XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized"));
         }
 
         private static void OnControllerConfigSync(XeNetControllerConfigSync packet)
@@ -770,6 +789,8 @@ namespace XenoEnergistics.Net
                 CraftIdTags = packet.CraftIdTags ?? string.Empty,
                 RestartDelaySeconds = Math.Clamp(packet.RestartDelaySeconds, 0f, 30f)
             };
+            ControllerConfigCache[packet.ControllerId] = cfg.Clone();
+            ProjectionVersion++;
             if (Entity.FindEntityByID(packet.ControllerId) is Item item &&
                 !item.Removed &&
                 item.GetComponent<Barotrauma.Items.Components.XeControllerComponent>() is { } ctrl)
@@ -846,14 +867,18 @@ namespace XenoEnergistics.Net
         private static void OnTerminalPresetSync(XeNetTerminalPresetSync packet)
         {
             if (packet.TerminalId == 0) { return; }
+            string normFilter = packet.DefaultOpenFilter ?? string.Empty;
+            string normPinned = packet.PinnedFilterIds ?? string.Empty;
+            TerminalPresetCache[packet.TerminalId] = (normFilter, normPinned);
+            ProjectionVersion++;
             if (Entity.FindEntityByID(packet.TerminalId) is Item item &&
                 !item.Removed &&
                 item.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>() is { } term)
             {
-                term.DefaultOpenFilter = packet.DefaultOpenFilter ?? string.Empty;
-                term.PinnedFilterIds = packet.PinnedFilterIds ?? string.Empty;
+                term.DefaultOpenFilter = normFilter;
+                term.PinnedFilterIds = normPinned;
             }
-            XeCommandBus.NotifyTerminalPresetSynced(packet.TerminalId, packet.DefaultOpenFilter ?? string.Empty, packet.PinnedFilterIds ?? string.Empty);
+            XeCommandBus.NotifyTerminalPresetSynced(packet.TerminalId, normFilter, normPinned);
         }
 
         private static void SendStoreDeliverToXeIntent(Identifier storeId)

@@ -98,6 +98,9 @@ namespace XenoEnergistics.Display
         public bool OnlyWhenGridOnline { get; set; } = true;
         public bool GridSnapEnabled { get; set; } = true;
         public int GridSnapPx { get; set; } = 8;
+        public XeHudAnchor ToastAnchor { get; set; } = XeHudAnchor.BottomRight;
+        public float ToastOffsetX { get; set; } = 22f;
+        public float ToastOffsetY { get; set; } = 26f;
         public List<XeHudCardConfig> Cards { get; set; } = new();
 
         public XeHudLayoutConfig Clone()
@@ -109,6 +112,9 @@ namespace XenoEnergistics.Display
                 OnlyWhenGridOnline = OnlyWhenGridOnline,
                 GridSnapEnabled = GridSnapEnabled,
                 GridSnapPx = Math.Clamp(GridSnapPx, 2, 32),
+                ToastAnchor = Enum.IsDefined(typeof(XeHudAnchor), ToastAnchor) ? ToastAnchor : XeHudAnchor.BottomRight,
+                ToastOffsetX = float.IsFinite(ToastOffsetX) ? Math.Clamp(ToastOffsetX, 0f, 3840f) : 22f,
+                ToastOffsetY = float.IsFinite(ToastOffsetY) ? Math.Clamp(ToastOffsetY, 0f, 2160f) : 26f,
                 Cards = new List<XeHudCardConfig>(Cards?.Count ?? 0)
             };
             if (Cards != null)
@@ -217,6 +223,9 @@ namespace XenoEnergistics.Display
                 OnlyWhenGridOnline = config.OnlyWhenGridOnline,
                 GridSnapEnabled = config.GridSnapEnabled,
                 GridSnapPx = Math.Clamp(config.GridSnapPx <= 0 ? 8 : config.GridSnapPx, 2, 32),
+                ToastAnchor = Enum.IsDefined(typeof(XeHudAnchor), config.ToastAnchor) ? config.ToastAnchor : XeHudAnchor.BottomRight,
+                ToastOffsetX = float.IsFinite(config.ToastOffsetX) ? Math.Clamp(config.ToastOffsetX, 0f, 3840f) : 22f,
+                ToastOffsetY = float.IsFinite(config.ToastOffsetY) ? Math.Clamp(config.ToastOffsetY, 0f, 2160f) : 26f,
                 Cards = new List<XeHudCardConfig>()
             };
 
@@ -411,6 +420,55 @@ namespace XenoEnergistics.Display
             card.Height = MathF.Round(h);
             card.OffsetX = MathF.Round(rightHalf ? Math.Max(DefaultScreenEdgeMargin, sw - (x + w)) : x);
             card.OffsetY = MathF.Round(bottomHalf ? Math.Max(DefaultScreenEdgeMargin, sh - (y + h)) : y);
+        }
+
+        public static XeHudRect ResolveToastRect(XeHudLayoutConfig? config, float width, float height, int screenW, int screenH)
+        {
+            float sw = Math.Max(320, screenW);
+            float sh = Math.Max(240, screenH);
+            float w = Math.Clamp(width, 160f, Math.Max(160f, sw - DefaultScreenEdgeMargin * 2f));
+            float h = Math.Clamp(height, 40f, Math.Max(40f, sh - DefaultScreenEdgeMargin * 2f));
+            var anchor = config != null && Enum.IsDefined(typeof(XeHudAnchor), config.ToastAnchor)
+                ? config.ToastAnchor
+                : XeHudAnchor.BottomRight;
+            float ox = config != null && float.IsFinite(config.ToastOffsetX) ? Math.Clamp(config.ToastOffsetX, DefaultScreenEdgeMargin, sw) : 22f;
+            float oy = config != null && float.IsFinite(config.ToastOffsetY) ? Math.Clamp(config.ToastOffsetY, DefaultScreenEdgeMargin, sh) : 26f;
+
+            float x = anchor is XeHudAnchor.TopRight or XeHudAnchor.BottomRight ? sw - ox - w : ox;
+            float y = anchor is XeHudAnchor.BottomLeft or XeHudAnchor.BottomRight ? sh - oy - h : oy;
+            x = Math.Clamp(x, DefaultScreenEdgeMargin, Math.Max(DefaultScreenEdgeMargin, sw - w - DefaultScreenEdgeMargin));
+            y = Math.Clamp(y, DefaultScreenEdgeMargin, Math.Max(DefaultScreenEdgeMargin, sh - h - DefaultScreenEdgeMargin));
+            return new XeHudRect(MathF.Round(x), MathF.Round(y), MathF.Round(w), MathF.Round(h));
+        }
+
+        public static void UpdateToastAnchorFromScreenRect(
+            XeHudLayoutConfig config,
+            float rectX,
+            float rectY,
+            float rectW,
+            float rectH,
+            int screenW,
+            int screenH)
+        {
+            float sw = Math.Max(320, screenW);
+            float sh = Math.Max(240, screenH);
+            float w = Math.Clamp(rectW, 160f, Math.Max(160f, sw - DefaultScreenEdgeMargin * 2f));
+            float h = Math.Clamp(rectH, 40f, Math.Max(40f, sh - DefaultScreenEdgeMargin * 2f));
+            float x = Math.Clamp(rectX, DefaultScreenEdgeMargin, Math.Max(DefaultScreenEdgeMargin, sw - w - DefaultScreenEdgeMargin));
+            float y = Math.Clamp(rectY, DefaultScreenEdgeMargin, Math.Max(DefaultScreenEdgeMargin, sh - h - DefaultScreenEdgeMargin));
+
+            bool rightHalf = x + w * 0.5f >= sw * 0.5f;
+            bool bottomHalf = y + h * 0.5f >= sh * 0.5f;
+
+            config.ToastAnchor = (rightHalf, bottomHalf) switch
+            {
+                (false, false) => XeHudAnchor.TopLeft,
+                (true, false) => XeHudAnchor.TopRight,
+                (false, true) => XeHudAnchor.BottomLeft,
+                (true, true) => XeHudAnchor.BottomRight
+            };
+            config.ToastOffsetX = MathF.Round(rightHalf ? Math.Max(DefaultScreenEdgeMargin, sw - (x + w)) : x);
+            config.ToastOffsetY = MathF.Round(bottomHalf ? Math.Max(DefaultScreenEdgeMargin, sh - (y + h)) : y);
         }
 
         public static void SnapRectToGridAndPeers(

@@ -175,7 +175,7 @@ namespace XenoEnergistics.UI
                     if (string.IsNullOrWhiteSpace(b.TargetItemId)) { continue; }
                     ItemPrefab? targetPrefab = null;
                     ItemPrefab.Prefabs?.TryGet(new Identifier(b.TargetItemId), out targetPrefab);
-                    var row = XeUiChromeHelper.CreateItemRow(
+                    var row = XeUiKit.CreateItemRow(
                         _cloneList.Content.RectTransform,
                         rowW,
                         rowH,
@@ -206,7 +206,7 @@ namespace XenoEnergistics.UI
                         ItemPrefab? targetPrefab = null;
                         ItemPrefab.Prefabs?.TryGet(new Identifier(wg.TargetItemId), out targetPrefab);
                         string itemName = targetPrefab?.Name?.Value ?? wg.TargetItemId;
-                        var row = XeUiChromeHelper.CreateItemRow(
+                        var row = XeUiKit.CreateItemRow(
                             _cloneList.Content.RectTransform,
                             rowW,
                             rowH,
@@ -234,7 +234,7 @@ namespace XenoEnergistics.UI
                     CanBeFocused = false
                 };
             }
-            XeUiChromeHelper.FlushListBox(_cloneList, 0f);
+            XeUiKit.FlushListBox(_cloneList, 0f);
         }
 
         private static void BuildFrame()
@@ -293,7 +293,7 @@ namespace XenoEnergistics.UI
                         _cloneOverlay.Visible = !_cloneOverlay.Visible;
                         if (_cloneOverlay.Visible)
                         {
-                            XeUiChromeHelper.FlushLayout(_cloneOverlay, commitVisible: true);
+                            XeUiKit.FlushLayout(_cloneOverlay, commitVisible: true);
                             XeCommandBus.RequestDisplayDirectory(_activeDisplayId);
                         }
                     }
@@ -439,7 +439,7 @@ namespace XenoEnergistics.UI
                 }
             };
             bindBtn.TextBlock.AutoScaleHorizontal = true;
-            XeUiChromeHelper.ApplyPrimaryButtonStyle(bindBtn);
+            XeUiKit.ApplyPrimaryButtonStyle(bindBtn);
 
             var unbindBtn = new GUIButton(new RectTransform(new Vector2(0.32f, 1f), actRow.RectTransform), TextManager.Get("xe.vanilladisplay.unbind").Fallback("Unbind"), Alignment.Center, "GUIButtonSmall")
             {
@@ -450,7 +450,7 @@ namespace XenoEnergistics.UI
                 }
             };
             unbindBtn.TextBlock.AutoScaleHorizontal = true;
-            XeUiChromeHelper.ApplyDangerButtonStyle(unbindBtn);
+            XeUiKit.ApplyDangerButtonStyle(unbindBtn);
 
             var doneBtn = new GUIButton(new RectTransform(new Vector2(0.24f, 1f), actRow.RectTransform), TextManager.Get("xe.ui.close").Fallback("Close"), Alignment.Center, "GUIButtonSmall")
             {
@@ -551,7 +551,7 @@ namespace XenoEnergistics.UI
 
         private static void ApplyFormatButtonVisual(GUIButton? btn, bool active)
         {
-            XeUiChromeHelper.ApplyAccentToggleStyle(btn, active);
+            XeUiKit.ApplyAccentToggleStyle(btn, active);
         }
 
         private static void SyncThresholdBox()

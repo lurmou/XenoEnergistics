@@ -110,9 +110,12 @@ namespace XenoEnergistics.UI
                 }
                 else if (selectedKind == SourceKind.Bus)
                 {
-                    if (busContextHost != null && busContextHost.Visible && busContextHost.Rect.Width > 0 && busContextHost.Rect.Contains(mouse))
+                    GUIFrame? activeCtxHost = busPickupRow is { Visible: true }
+                        ? busQuotaDropHost
+                        : (busNonPickupHintRow is { Visible: true } ? busKeepDropHost : null);
+                    if (activeCtxHost != null && activeCtxHost.Rect.Width > 0 && activeCtxHost.Rect.Contains(mouse))
                     {
-                        XeDragDropBridge.SetActiveGhostDropZone(busContextHost.Rect, OnItemDroppedToContextStrip);
+                        XeDragDropBridge.SetActiveGhostDropZone(activeCtxHost.Rect, OnItemDroppedToContextStrip);
                     }
                     else if (busGhostZone != null && busGhostZone.Visible && busGhostZone.Rect.Width > 0)
                     {
@@ -750,14 +753,14 @@ namespace XenoEnergistics.UI
             {
                 sourceListBox.Select(toSelect, GUIListBox.Force.Yes);
             }
-            XeUiChromeHelper.FlushListBox(sourceListBox, prevScroll);
+            XeUiKit.FlushListBox(sourceListBox, prevScroll);
         }
 
         private void UpdateLeftCardUsageInPlace(LeftCardRefs refs, int usedSlots, int totalSlots, string tooltip)
         {
             if (sourceListBox != null)
             {
-                XeUiChromeHelper.SetClippedRowToolTip(refs.RowFrame, sourceListBox, tooltip);
+                XeUiKit.SetClippedRowToolTip(refs.RowFrame, sourceListBox, tooltip);
             }
             else
             {
@@ -797,7 +800,7 @@ namespace XenoEnergistics.UI
                 filterAllBtn.ToolTip = TextManager.GetWithVariable("xe.net.filter.all", "%1", totalCount.ToString(CultureInfo.InvariantCulture))
                     .Fallback($"All ({totalCount})");
             }
-            XeUiChromeHelper.SetIconLabelButtonColors(filterAllBtn, filterAllIcon, filterAllLabel, leftFilterMode == LeftFilterMode.All, HeaderAccentColor, DimHintColor);
+            XeUiKit.SetIconLabelButtonColors(filterAllBtn, filterAllIcon, filterAllLabel, leftFilterMode == LeftFilterMode.All, HeaderAccentColor, DimHintColor);
 
             if (filterDrivesLabel != null)
             {
@@ -808,7 +811,7 @@ namespace XenoEnergistics.UI
                 filterDrivesBtn.ToolTip = TextManager.GetWithVariable("xe.net.filter.drives", "%1", driveCount.ToString(CultureInfo.InvariantCulture))
                     .Fallback($"Drives ({driveCount})");
             }
-            XeUiChromeHelper.SetIconLabelButtonColors(filterDrivesBtn, filterDrivesIcon, filterDrivesLabel, leftFilterMode == LeftFilterMode.Drives, HeaderAccentColor, DimHintColor);
+            XeUiKit.SetIconLabelButtonColors(filterDrivesBtn, filterDrivesIcon, filterDrivesLabel, leftFilterMode == LeftFilterMode.Drives, HeaderAccentColor, DimHintColor);
 
             if (filterCabinetsLabel != null)
             {
@@ -819,7 +822,7 @@ namespace XenoEnergistics.UI
                 filterCabinetsBtn.ToolTip = TextManager.GetWithVariable("xe.net.filter.cabinets", "%1", cabinetCount.ToString(CultureInfo.InvariantCulture))
                     .Fallback($"Cabinets ({cabinetCount})");
             }
-            XeUiChromeHelper.SetIconLabelButtonColors(filterCabinetsBtn, filterCabinetsIcon, filterCabinetsLabel, leftFilterMode == LeftFilterMode.Cabinets, HeaderAccentColor, DimHintColor);
+            XeUiKit.SetIconLabelButtonColors(filterCabinetsBtn, filterCabinetsIcon, filterCabinetsLabel, leftFilterMode == LeftFilterMode.Cabinets, HeaderAccentColor, DimHintColor);
         }
 
         private bool MatchesRoomFilter(string room)
@@ -1428,7 +1431,7 @@ namespace XenoEnergistics.UI
                 detailSectionBodyHost.RectTransform.RelativeSize = new Vector2(1f, expanded ? 0.835f : 0.926f);
             }
 
-            XeUiChromeHelper.FlushLayout(rightColLayout, commitVisible: true);
+            XeUiKit.FlushLayout(rightColLayout, commitVisible: true);
             if (expanded)
             {
                 lastDriveChipSig = string.Empty;
@@ -1490,7 +1493,7 @@ namespace XenoEnergistics.UI
                 host.RectTransform.RelativeSize = showMinimap
                     ? new Vector2(1f, 0.50f)
                     : Vector2.One;
-                XeUiChromeHelper.FlushLayout(detailSectionFrame, commitVisible: true);
+                XeUiKit.FlushLayout(detailSectionFrame, commitVisible: true);
                 if (force)
                 {
                     lastDetailsSignature = string.Empty;
@@ -1510,12 +1513,12 @@ namespace XenoEnergistics.UI
                     drivePriorityLabel.Text = FormatPriorityBadge(workingDrive.Priority);
                 }
 
-                XeUiChromeHelper.SetIconButtonState(driveLockersFirstBtn, driveLockersFirstIcon, workingDrive.Priority < 0 && workingDrive.AccessMode == XeAccessMode.ReadWrite, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
-                XeUiChromeHelper.SetIconButtonState(driveBalancedBtn, driveBalancedIcon, workingDrive.Priority == 0 && workingDrive.AccessMode == XeAccessMode.ReadWrite, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
-                XeUiChromeHelper.SetIconButtonState(driveDisksFirstBtn, driveDisksFirstIcon, workingDrive.Priority > 0 && workingDrive.AccessMode == XeAccessMode.ReadWrite, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
+                XeUiKit.SetIconButtonState(driveLockersFirstBtn, driveLockersFirstIcon, workingDrive.Priority < 0 && workingDrive.AccessMode == XeAccessMode.ReadWrite, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
+                XeUiKit.SetIconButtonState(driveBalancedBtn, driveBalancedIcon, workingDrive.Priority == 0 && workingDrive.AccessMode == XeAccessMode.ReadWrite, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
+                XeUiKit.SetIconButtonState(driveDisksFirstBtn, driveDisksFirstIcon, workingDrive.Priority > 0 && workingDrive.AccessMode == XeAccessMode.ReadWrite, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
 
-                XeUiChromeHelper.SetIconButtonState(driveRwBtn, driveRwIcon, workingDrive.AccessMode != XeAccessMode.ReadOnly, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
-                XeUiChromeHelper.SetIconButtonState(driveRoBtn, driveRoIcon, workingDrive.AccessMode == XeAccessMode.ReadOnly, XeRuleIconHelper.GoldActive, XeRuleIconHelper.VanillaFramedIconNormal);
+                XeUiKit.SetIconButtonState(driveRwBtn, driveRwIcon, workingDrive.AccessMode != XeAccessMode.ReadOnly, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
+                XeUiKit.SetIconButtonState(driveRoBtn, driveRoIcon, workingDrive.AccessMode == XeAccessMode.ReadOnly, XeRuleIconHelper.GoldActive, XeRuleIconHelper.VanillaFramedIconNormal);
 
                 if (driveAllowBox != null && !driveAllowBox.Selected)
                 {
@@ -1544,18 +1547,18 @@ namespace XenoEnergistics.UI
             suppressControlEvents = true;
             try
             {
-                XeUiChromeHelper.SetIconButtonState(busRoleStorageBtn, busRoleStorageIcon, workingBus.Role == XeBusRole.Storage, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
-                XeUiChromeHelper.SetIconButtonState(busRoleBufferBtn, busRoleBufferIcon, workingBus.Role == XeBusRole.BufferIn, XeRuleIconHelper.AllowColor, XeRuleIconHelper.VanillaFramedIconNormal);
-                XeUiChromeHelper.SetIconButtonState(busRolePickupBtn, busRolePickupIcon, workingBus.Role == XeBusRole.PickupOut, XeRuleIconHelper.QuotaColor, XeRuleIconHelper.VanillaFramedIconNormal);
+                XeUiKit.SetIconButtonState(busRoleStorageBtn, busRoleStorageIcon, workingBus.Role == XeBusRole.Storage, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
+                XeUiKit.SetIconButtonState(busRoleBufferBtn, busRoleBufferIcon, workingBus.Role == XeBusRole.BufferIn, XeRuleIconHelper.AllowColor, XeRuleIconHelper.VanillaFramedIconNormal);
+                XeUiKit.SetIconButtonState(busRolePickupBtn, busRolePickupIcon, workingBus.Role == XeBusRole.PickupOut, XeRuleIconHelper.QuotaColor, XeRuleIconHelper.VanillaFramedIconNormal);
 
                 if (busPriorityLabel != null)
                 {
                     busPriorityLabel.Text = FormatPriorityBadge(workingBus.Priority);
                 }
 
-                XeUiChromeHelper.SetIconButtonState(busRwBtn, busRwIcon, workingBus.AccessMode == XeAccessMode.ReadWrite, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
-                XeUiChromeHelper.SetIconButtonState(busRoBtn, busRoIcon, workingBus.AccessMode == XeAccessMode.ReadOnly, XeRuleIconHelper.GoldActive, XeRuleIconHelper.VanillaFramedIconNormal);
-                XeUiChromeHelper.SetIconButtonState(busWoBtn, busWoIcon, workingBus.AccessMode == XeAccessMode.WriteOnly, XeRuleIconHelper.AllowColor, XeRuleIconHelper.VanillaFramedIconNormal);
+                XeUiKit.SetIconButtonState(busRwBtn, busRwIcon, workingBus.AccessMode == XeAccessMode.ReadWrite, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
+                XeUiKit.SetIconButtonState(busRoBtn, busRoIcon, workingBus.AccessMode == XeAccessMode.ReadOnly, XeRuleIconHelper.GoldActive, XeRuleIconHelper.VanillaFramedIconNormal);
+                XeUiKit.SetIconButtonState(busWoBtn, busWoIcon, workingBus.AccessMode == XeAccessMode.WriteOnly, XeRuleIconHelper.AllowColor, XeRuleIconHelper.VanillaFramedIconNormal);
                 if (busAutoReclaimTick != null) { busAutoReclaimTick.Selected = workingBus.AutoReclaimExcess; }
                 if (busReclaimUnlistedTick != null) { busReclaimUnlistedTick.Selected = workingBus.ReclaimUnlisted; }
                 if (busCellsOnlyTick != null) { busCellsOnlyTick.Selected = workingBus.RestockFromCellsOnly; }
@@ -1643,20 +1646,20 @@ namespace XenoEnergistics.UI
                 if (state == 1)
                 {
                     chip.Frame.OutlineColor = ChipAllowColor;
-                    chip.Frame.Color = new Color(36, 82, 54, 210);
+                    chip.Frame.Color = new Color(32, 84, 54, 238);
                     chip.Icon.Color = Color.White;
                 }
                 else if (state == 2)
                 {
                     chip.Frame.OutlineColor = ChipDenyColor;
-                    chip.Frame.Color = new Color(88, 38, 32, 210);
-                    chip.Icon.Color = new Color(255, 190, 175);
+                    chip.Frame.Color = new Color(94, 36, 32, 238);
+                    chip.Icon.Color = new Color(255, 198, 184);
                 }
                 else
                 {
-                    chip.Frame.OutlineColor = new Color(80, 95, 100, 90);
-                    chip.Frame.Color = new Color(22, 28, 30, 160);
-                    chip.Icon.Color = XeRuleIconHelper.NeutralDim;
+                    chip.Frame.OutlineColor = new Color(96, 134, 132, 185);
+                    chip.Frame.Color = new Color(28, 40, 44, 240);
+                    chip.Icon.Color = new Color(196, 218, 214, 232);
                 }
             }
         }
@@ -1685,7 +1688,7 @@ namespace XenoEnergistics.UI
             {
                 AddFilterChip(strip, size, denyTokens[i], isDeny: true, isBus);
             }
-            XeUiChromeHelper.FlushListBox(strip, 0f);
+            XeUiKit.FlushListBox(strip, 0f);
         }
 
         private void AddFilterChip(GUIListBox strip, int size, string token, bool isDeny, bool isBus)
@@ -1741,7 +1744,7 @@ namespace XenoEnergistics.UI
                 int count = parsed[i].TargetCount;
                 AddCountChip(strip, size, id, count, isQuota: true);
             }
-            XeUiChromeHelper.FlushListBox(strip, 0f);
+            XeUiKit.FlushListBox(strip, 0f);
         }
 
         private void RebuildKeepChipStrip(GUIListBox? strip, GUITextBlock? hintLabel, string? keepRaw, ref string lastSig)
@@ -1765,7 +1768,7 @@ namespace XenoEnergistics.UI
                 int maxCount = parsed[i].MaxCount;
                 AddCountChip(strip, size, token, maxCount, isQuota: false);
             }
-            XeUiChromeHelper.FlushListBox(strip, 0f);
+            XeUiKit.FlushListBox(strip, 0f);
         }
 
         private void AddCountChip(GUIListBox strip, int size, string token, int count, bool isQuota)
@@ -2026,22 +2029,63 @@ namespace XenoEnergistics.UI
             XeCommandBus.RequestUpdateWirelessBridgeConfig(selectedEntityId, workingBridgeChannel, Character.Controlled, terminalId);
         }
 
-        private void CommitDriveConfig()
+        private void CommitDriveConfig(bool allowUndoToast = true)
         {
             if (selectedKind != SourceKind.Drive || selectedEntityId == 0) { return; }
+            ushort targetDriveId = selectedEntityId;
+            var prevDrive = committedDrive.Clone();
             SyncDriveUiFromWorking();
             committedDrive = workingDrive.Clone();
-            XeCommandBus.RequestUpdateDriveConfig(selectedEntityId, committedDrive, Character.Controlled, terminalId);
+            XeCommandBus.RequestUpdateDriveConfig(targetDriveId, committedDrive, Character.Controlled, terminalId);
             RebuildLeftList(force: false);
+
+            if (allowUndoToast && !string.Equals(prevDrive.ToSignature(), committedDrive.ToSignature(), StringComparison.Ordinal))
+            {
+                XeToastOverlay.Show(
+                    TextManager.Get("xe.msg.driveupdated").Fallback("Drive rule updated").Value,
+                    XeToastTone.Undoable,
+                    undoAction: () =>
+                    {
+                        XeCommandBus.RequestUpdateDriveConfig(targetDriveId, prevDrive.Clone(), Character.Controlled, terminalId);
+                        if (selectedKind == SourceKind.Drive && selectedEntityId == targetDriveId)
+                        {
+                            workingDrive = prevDrive.Clone();
+                            committedDrive = prevDrive.Clone();
+                            SyncDriveUiFromWorking();
+                            RebuildLeftList(force: false);
+                        }
+                    });
+            }
         }
 
-        private void CommitBusConfig()
+        private void CommitBusConfig(bool allowUndoToast = true)
         {
             if (selectedKind != SourceKind.Bus || selectedEntityId == 0) { return; }
+            ushort targetBusId = selectedEntityId;
+            var prevBus = committedBus.Clone();
             SyncBusUiFromWorking();
             committedBus = workingBus.Clone();
-            XeCommandBus.RequestUpdateBusConfig(selectedEntityId, committedBus, Character.Controlled, terminalId);
+            XeCommandBus.RequestUpdateBusConfig(targetBusId, committedBus, Character.Controlled, terminalId);
             RebuildLeftList(force: false);
+
+            if (allowUndoToast && !string.Equals(prevBus.ToSignature(), committedBus.ToSignature(), StringComparison.Ordinal))
+            {
+                XeToastOverlay.Show(
+                    TextManager.Get("xe.msg.busupdated").Fallback("Container rule updated").Value,
+                    XeToastTone.Undoable,
+                    undoAction: () =>
+                    {
+                        XeCommandBus.RequestUpdateBusConfig(targetBusId, prevBus.Clone(), Character.Controlled, terminalId);
+                        if (selectedKind == SourceKind.Bus && selectedEntityId == targetBusId)
+                        {
+                            workingBus = prevBus.Clone();
+                            committedBus = prevBus.Clone();
+                            SyncBusUiFromWorking();
+                            SyncConfigDrawerLayout();
+                            RebuildLeftList(force: false);
+                        }
+                    });
+            }
         }
 
         private void CopyQuotaFromSelectedBus()
@@ -2074,13 +2118,26 @@ namespace XenoEnergistics.UI
             }
             if (hostId == 0) { return; }
 
-            XeCommandBus.RequestUnlinkBus(hostId, selectedEntityId, Character.Controlled, terminalId);
+            ushort unlinkedBusId = selectedEntityId;
+            ushort capturedHostId = hostId;
+            var prevBusCfg = committedBus.Clone();
+            XeCommandBus.RequestUnlinkBus(capturedHostId, unlinkedBusId, Character.Controlled, terminalId);
             selectedKind = SourceKind.None;
             selectedEntityId = 0;
             lastAppliedControlSignature = string.Empty;
             SyncEditorVisibility();
             RebuildDetailsPane(force: true);
             RequestDirectory();
+
+            XeToastOverlay.Show(
+                TextManager.Get("xe.msg.unlinked").Fallback("Container unlinked").Value,
+                XeToastTone.Undoable,
+                undoAction: () =>
+                {
+                    XeCommandBus.RequestLinkBus(capturedHostId, unlinkedBusId, Character.Controlled);
+                    XeCommandBus.RequestUpdateBusConfig(unlinkedBusId, prevBusCfg.Clone(), Character.Controlled, terminalId);
+                    RequestDirectory();
+                });
         }
 
         private void LocateSelectedEntity()

@@ -64,7 +64,67 @@ namespace XenoEnergistics.UI
     /// </summary>
     public sealed class TerminalViewModel
     {
-        public static TerminalViewModel Instance { get; } = new TerminalViewModel();
+        private static readonly TerminalViewModel FallbackInstance = new TerminalViewModel();
+        private static readonly Dictionary<ushort, TerminalViewModel> Sessions = new Dictionary<ushort, TerminalViewModel>();
+
+        public static ushort CurrentActiveTerminalId { get; private set; }
+        public static TerminalViewModel Active =>
+            CurrentActiveTerminalId != 0 && Sessions.TryGetValue(CurrentActiveTerminalId, out var session)
+                ? session
+                : FallbackInstance;
+        public static TerminalViewModel Instance => Active;
+
+        public static TerminalViewModel GetOrCreate(ushort terminalId)
+        {
+            if (terminalId == 0) { return FallbackInstance; }
+            if (!Sessions.TryGetValue(terminalId, out var vm))
+            {
+                vm = new TerminalViewModel();
+                vm.InitializeSession(terminalId);
+                Sessions[terminalId] = vm;
+            }
+            return vm;
+        }
+
+        public static bool TryGetSession(ushort terminalId, out TerminalViewModel vm)
+        {
+            return Sessions.TryGetValue(terminalId, out vm!);
+        }
+
+        public static void SetFeedbackForTerminal(ushort entityId, XeCommandResult result)
+        {
+            if (entityId != 0 && Sessions.TryGetValue(entityId, out var session))
+            {
+                session.SetFeedback(entityId, result);
+                return;
+            }
+            Active.SetFeedback(entityId, result);
+        }
+
+        public static void Release(ushort terminalId)
+        {
+            if (terminalId == 0) { return; }
+            if (Sessions.TryGetValue(terminalId, out var vm))
+            {
+                vm.ClearActiveTerminal(terminalId);
+                Sessions.Remove(terminalId);
+            }
+            if (CurrentActiveTerminalId == terminalId)
+            {
+                CurrentActiveTerminalId = 0;
+            }
+        }
+
+        public static void ResetAllSessions()
+        {
+            foreach (var vm in Sessions.Values)
+            {
+                vm.ResetAll();
+            }
+            Sessions.Clear();
+            CurrentActiveTerminalId = 0;
+            FallbackInstance.ResetAll();
+        }
 
         private readonly Dictionary<XeItemKey, XeAggregatedEntry> entries = new Dictionary<XeItemKey, XeAggregatedEntry>();
         private readonly Dictionary<Identifier, string> cachedDisplayNames = new Dictionary<Identifier, string>();
@@ -99,8 +159,24 @@ namespace XenoEnergistics.UI
         public double FeedbackExpiresAt { get; private set; }
         public int FeedbackVersion { get; private set; }
 
+        /// <summary>
+        /// Associates this session instance with <paramref name="terminalId"/> without stealing
+        /// <see cref="CurrentActiveTerminalId"/> from whichever terminal the player is actually viewing.
+        /// </summary>
+        private void InitializeSession(ushort terminalId)
+        {
+            if (terminalId == 0) { return; }
+            Sessions[terminalId] = this;
+            ActiveTerminalId = terminalId;
+        }
+
         public void SetActiveTerminal(ushort terminalId)
         {
+            if (terminalId != 0)
+            {
+                Sessions[terminalId] = this;
+                CurrentActiveTerminalId = terminalId;
+            }
             if (ActiveTerminalId != terminalId)
             {
                 ActiveTerminalId = terminalId;
@@ -214,6 +290,10 @@ namespace XenoEnergistics.UI
         {
             if (ActiveTerminalId == terminalId)
             {
+                if (CurrentActiveTerminalId == terminalId)
+                {
+                    CurrentActiveTerminalId = 0;
+                }
                 ActiveTerminalId = 0;
                 entries.Clear();
                 activeCraftingTargets.Clear();

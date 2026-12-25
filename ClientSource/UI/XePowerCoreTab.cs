@@ -301,7 +301,7 @@ namespace XenoEnergistics.UI
                 ToolTip = TextManager.Get("xe.tip.matrix"),
                 AutoScaleHorizontal = true
             };
-            locateMatrixBtn = XeUiChromeHelper.CreateFramedIconButton(
+            locateMatrixBtn = XeUiKit.IconButton(
                 new RectTransform(new Vector2(0.96f, 0.96f), matrixHdr.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
                 XeRuleIconHelper.GetUiIconSprite(XeUiIcon.LocateTarget),
                 TextManager.Get("xe.tip.locate"),
@@ -377,7 +377,7 @@ namespace XenoEnergistics.UI
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            locateCtrlBtn = XeUiChromeHelper.CreateFramedIconButton(
+            locateCtrlBtn = XeUiKit.IconButton(
                 new RectTransform(new Vector2(0.96f, 0.96f), ctrlHdr.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
                 XeRuleIconHelper.GetUiIconSprite(XeUiIcon.LocateTarget),
                 TextManager.Get("xe.tip.locate"),
@@ -452,7 +452,7 @@ namespace XenoEnergistics.UI
                 ToolTip = TextManager.Get("xe.power.coreparams.tip"),
                 AutoScaleHorizontal = true
             };
-            coreSettingsBtn = XeUiChromeHelper.CreateFramedIconButton(
+            coreSettingsBtn = XeUiKit.IconButton(
                 new RectTransform(new Vector2(0.96f, 0.96f), paramRow.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
                 XeRuleIconHelper.GetSettingsGearSprite(),
                 $"{TextManager.Get("xe.power.coresettings.btn").Fallback("Settings").Value}\n{TextManager.Get("xe.power.coreparams.tip").Value}",
@@ -477,7 +477,7 @@ namespace XenoEnergistics.UI
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            storagePermEditBtn = XeUiChromeHelper.CreateFramedIconButton(
+            storagePermEditBtn = XeUiKit.IconButton(
                 new RectTransform(new Vector2(0.96f, 0.96f), storageRow.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
                 XeRuleIconHelper.GetEditPencilSprite(),
                 $"{TextManager.Get("xe.perm.btn").Fallback("Permissions").Value}\n{TextManager.Get("xe.tip.perms").Value}",
@@ -502,7 +502,7 @@ namespace XenoEnergistics.UI
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            adminPermEditBtn = XeUiChromeHelper.CreateFramedIconButton(
+            adminPermEditBtn = XeUiKit.IconButton(
                 new RectTransform(new Vector2(0.96f, 0.96f), adminRow.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
                 XeRuleIconHelper.GetEditPencilSprite(),
                 $"{TextManager.Get("xe.perm.btn").Fallback("Permissions").Value}\n{TextManager.Get("xe.tip.perms").Value}",
@@ -527,7 +527,7 @@ namespace XenoEnergistics.UI
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            craftPermEditBtn = XeUiChromeHelper.CreateFramedIconButton(
+            craftPermEditBtn = XeUiKit.IconButton(
                 new RectTransform(new Vector2(0.96f, 0.96f), craftRow.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
                 XeRuleIconHelper.GetEditPencilSprite(),
                 $"{TextManager.Get("xe.perm.btn").Fallback("Permissions").Value}\n{TextManager.Get("xe.tip.perms").Value}",
@@ -628,7 +628,7 @@ namespace XenoEnergistics.UI
                 ToolTip = TextManager.Get("xe.tip.chargecap"),
                 AutoScaleHorizontal = true
             };
-            hubGridChargeToggleBtn = XeUiChromeHelper.CreateFramedIconButton(
+            hubGridChargeToggleBtn = XeUiKit.IconButton(
                 new RectTransform(new Vector2(0.62f, 0.62f), capRow.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
                 XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionPause),
                 TextManager.Get("xe.tip.chargepause"),
@@ -728,7 +728,7 @@ namespace XenoEnergistics.UI
             {
                 coreSettingsBackdrop.Visible = true;
                 RefreshLive(forceSyncControls: true);
-                XeUiChromeHelper.FlushLayout(coreSettingsBackdrop, commitVisible: true);
+                XeUiKit.FlushLayout(coreSettingsBackdrop, commitVisible: true);
             }
         }
 
@@ -882,7 +882,7 @@ namespace XenoEnergistics.UI
                 }
             };
             applyBtn.TextBlock.AutoScaleHorizontal = true;
-            XeUiChromeHelper.ApplyPrimaryButtonStyle(applyBtn);
+            XeUiKit.ApplyPrimaryButtonStyle(applyBtn);
         }
 
         private void BuildRightColumn(GUILayoutGroup split)
@@ -912,7 +912,7 @@ namespace XenoEnergistics.UI
                 Selected = true
             };
             wirelessLamp.TextBlock.AutoScaleHorizontal = true;
-            XeUiChromeHelper.MakeReadOnlyLamp(wirelessLamp);
+            XeUiKit.MakeReadOnlyLamp(wirelessLamp);
 
             wirelessEmaLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.18f), topBox.RectTransform), string.Empty, GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
@@ -969,7 +969,7 @@ namespace XenoEnergistics.UI
                 return true;
             };
 
-            bulkActionBtn = XeUiChromeHelper.CreateFramedIconButton(
+            bulkActionBtn = XeUiKit.IconButton(
                 new RectTransform(new Vector2(0.92f, 0.92f), controlsRow.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
                 XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionMenu),
                 TextManager.Get("xe.power.bulk.tip").Fallback("Enroll all submarine devices or clear all wireless power links"),
@@ -978,7 +978,7 @@ namespace XenoEnergistics.UI
                 XeRuleIconHelper.VanillaFramedIconNormal,
                 iconScale: 0.72f);
 
-            XeUiChromeHelper.PopulateToolbarExtras(controlsRow, "power.header.actions", 0.92f);
+            XeUiKit.PopulateToolbarExtras(controlsRow, "power.header.actions", 0.92f);
 
             // Row 2: Search + Compact Room Map Icon Button
             var searchRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.27f), topBox.RectTransform), isHorizontal: true, Anchor.CenterLeft)
@@ -1116,7 +1116,7 @@ namespace XenoEnergistics.UI
                 }
             };
             clearAllBtn.TextBlock.AutoScaleHorizontal = true;
-            XeUiChromeHelper.ApplyDangerButtonStyle(clearAllBtn);
+            XeUiKit.ApplyDangerButtonStyle(clearAllBtn);
         }
 
         private void ToggleBulkActionPopover()
@@ -1134,7 +1134,7 @@ namespace XenoEnergistics.UI
                 bulkActionPopover.Visible = true;
                 bulkPopoverJustOpened = true;
                 if (bulkActionBtn != null) { bulkActionBtn.Selected = true; }
-                XeUiChromeHelper.FlushLayout(bulkActionPopover, commitVisible: true);
+                XeUiKit.FlushLayout(bulkActionPopover, commitVisible: true);
             }
         }
 
@@ -1254,7 +1254,7 @@ namespace XenoEnergistics.UI
                 roomPopoverJustOpened = true;
                 UpdateRoomPickerBeacons(GetTerminalSubmarineId());
                 SyncRoomFilterButtonVisual();
-                XeUiChromeHelper.FlushLayout(roomPickerPopover, commitVisible: true);
+                XeUiKit.FlushLayout(roomPickerPopover, commitVisible: true);
             }
         }
 
@@ -1501,9 +1501,9 @@ namespace XenoEnergistics.UI
             }
 
             var activeHubMode = ctrl != null ? ctrl.HubMode : poolSnap.Mode;
-            XeUiChromeHelper.SetIconLabelButtonColors(hubModeXeBtn, hubModeXeIcon, hubModeXeLabel, activeHubMode == XePowerHubMode.XeOnly, XeUiPalette.TextMintBright, new Color(165, 182, 186, 255), alsoStyleBg: true);
-            XeUiChromeHelper.SetIconLabelButtonColors(hubModePeakBtn, hubModePeakIcon, hubModePeakLabel, activeHubMode == XePowerHubMode.PeakShave, XeUiPalette.TextMintBright, new Color(165, 182, 186, 255), alsoStyleBg: true);
-            XeUiChromeHelper.SetIconLabelButtonColors(hubModeFullBtn, hubModeFullIcon, hubModeFullLabel, activeHubMode == XePowerHubMode.FullEmergency, XeUiPalette.TextMintBright, new Color(165, 182, 186, 255), alsoStyleBg: true);
+            XeUiKit.SetIconLabelButtonColors(hubModeXeBtn, hubModeXeIcon, hubModeXeLabel, activeHubMode == XePowerHubMode.XeOnly, XeUiPalette.TextMintBright, new Color(165, 182, 186, 255), alsoStyleBg: true);
+            XeUiKit.SetIconLabelButtonColors(hubModePeakBtn, hubModePeakIcon, hubModePeakLabel, activeHubMode == XePowerHubMode.PeakShave, XeUiPalette.TextMintBright, new Color(165, 182, 186, 255), alsoStyleBg: true);
+            XeUiKit.SetIconLabelButtonColors(hubModeFullBtn, hubModeFullIcon, hubModeFullLabel, activeHubMode == XePowerHubMode.FullEmergency, XeUiPalette.TextMintBright, new Color(165, 182, 186, 255), alsoStyleBg: true);
 
             float curRes = ctrl != null ? Math.Clamp(ctrl.ReserveRatio, 0f, 0.80f) : poolSnap.ReserveRatio;
             float curCap = ctrl != null ? Math.Clamp(ctrl.ChargeRateLimitRatio, 0.0f, 1.0f) : Math.Clamp(poolSnap.ChargeRateLimitRatio, 0.0f, 1.0f);
@@ -1523,18 +1523,9 @@ namespace XenoEnergistics.UI
             isSyncingSliders = true;
             try
             {
-                if (hubReserveSlider != null && GUIScrollBar.DraggingBar != hubReserveSlider)
-                {
-                    hubReserveSlider.BarScrollValue = curRes * 100f;
-                }
-                if (hubChargeCapSlider != null && GUIScrollBar.DraggingBar != hubChargeCapSlider)
-                {
-                    hubChargeCapSlider.BarScrollValue = curCap * 100f;
-                }
-                if (ctrlDelaySlider != null && GUIScrollBar.DraggingBar != ctrlDelaySlider)
-                {
-                    ctrlDelaySlider.BarScrollValue = workingRestartDelay;
-                }
+                XeUiKit.SyncSliderValue(hubReserveSlider, curRes * 100f);
+                XeUiKit.SyncSliderValue(hubChargeCapSlider, curCap * 100f);
+                XeUiKit.SyncSliderValue(ctrlDelaySlider, workingRestartDelay);
             }
             finally
             {
@@ -1637,7 +1628,7 @@ namespace XenoEnergistics.UI
                     ("%2", $"{wpSnap.TotalDemandWatts / 1000f:0.0}"),
                     ("%3", healthText))
                     .Fallback($"Wireless: {wpSnap.EnrolledCount} dev  {wpSnap.TotalDemandWatts / 1000f:0.0} kW  {healthText}").Value;
-                XeUiChromeHelper.ApplyLampStyle(wirelessLamp, lampStyle, wpSnap.EnrolledCount > 0);
+                XeUiKit.ApplyLampStyle(wirelessLamp, lampStyle, wpSnap.EnrolledCount > 0);
                 wirelessLamp.TextBlock.SetRichText(XeUiPalette.JoinMetrics(
                     $"‖color:{XMLExtensions.ToStringHex(healthColor)}‖{summary}‖color:end‖",
                     $"‖color:#c8d6dc‖{profName}‖color:end‖"));

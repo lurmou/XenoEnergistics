@@ -94,7 +94,7 @@ namespace Barotrauma.Items.Components
                 resolutionEventId = $"xe_terminal_res_{item.ID}".ToIdentifier();
             }
 
-            uiBuilder ??= new XeTerminalUiBuilder(item.ID, TerminalViewModel.Instance);
+            uiBuilder ??= new XeTerminalUiBuilder(item.ID, TerminalViewModel.GetOrCreate(item.ID));
             uiBuilder.Build(GuiFrame);
 
             if (!eventsSubscribed)
@@ -122,20 +122,21 @@ namespace Barotrauma.Items.Components
         {
             if (character == Character.Controlled)
             {
-                if (TerminalViewModel.Instance.ActiveTerminalId != item.ID)
+                var session = TerminalViewModel.GetOrCreate(item.ID);
+                if (TerminalViewModel.CurrentActiveTerminalId != item.ID)
                 {
-                    ushort prevId = TerminalViewModel.Instance.ActiveTerminalId;
+                    ushort prevId = TerminalViewModel.CurrentActiveTerminalId;
                     if (prevId != 0)
                     {
                         XeCommandBus.SetTerminalViewing(prevId, false);
                     }
-                    TerminalViewModel.Instance.SetActiveTerminal(item.ID);
+                    session.SetActiveTerminal(item.ID);
                     XeCommandBus.SetTerminalViewing(item.ID, true);
                 }
 
                 if (Authority.IsServerAuthority)
                 {
-                    TerminalViewModel.Instance.RefreshFromLocalAuthority(item.ID);
+                    session.RefreshFromLocalAuthority(item.ID);
                 }
             }
 
@@ -159,12 +160,12 @@ namespace Barotrauma.Items.Components
                 eventsSubscribed = false;
             }
 
-            if (TerminalViewModel.Instance.ActiveTerminalId == item.ID)
+            if (TerminalViewModel.CurrentActiveTerminalId == item.ID)
             {
                 XeDragDropBridge.Clear();
                 XeCommandBus.SetTerminalViewing(item.ID, false);
-                TerminalViewModel.Instance.ClearActiveTerminal(item.ID);
             }
+            TerminalViewModel.Release(item.ID);
 
             uiBuilder?.Cleanup();
             uiBuilder = null;
@@ -184,7 +185,7 @@ namespace Barotrauma.Items.Components
             {
                 return;
             }
-            TerminalViewModel.Instance.SetFeedback(entityId, result);
+            TerminalViewModel.SetFeedbackForTerminal(entityId, result);
             uiBuilder?.Refresh();
         }
 
@@ -215,14 +216,14 @@ namespace Barotrauma.Items.Components
 
             if (result.TargetEntityIds == null || result.TargetEntityIds.Length == 0)
             {
-                TerminalViewModel.Instance.SetFeedback(
+                TerminalViewModel.SetFeedbackForTerminal(
                     item.ID,
                     XeCommandResult.Fail(XeResultCode.ItemNotFound, "xe.msg.locatenotfound"));
             }
             else
             {
                 XeCabinetLocatorOverlay.Highlight(result.TargetEntityIds, result.Label);
-                TerminalViewModel.Instance.SetFeedback(
+                TerminalViewModel.SetFeedbackForTerminal(
                     item.ID,
                     XeCommandResult.Ok(result.TargetEntityIds.Length, "xe.msg.located"));
                 XeCabinetLocatorOverlay.CloseActiveTerminalForLocate(item.ID);

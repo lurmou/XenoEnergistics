@@ -281,7 +281,7 @@ namespace XenoEnergistics.UI
             };
             BuildFullProductionMonitor(monitorViewHost);
 
-            XeUiChromeHelper.FlushLayout(root);
+            XeUiKit.FlushLayout(root);
         }
 
         private void SetMonitorViewOpen(bool open)
@@ -299,16 +299,16 @@ namespace XenoEnergistics.UI
 
             if (open)
             {
-                XeUiChromeHelper.FlushLayout(monitorViewHost);
+                XeUiKit.FlushLayout(monitorViewHost);
                 RefreshMachinesAndJobs(force: true);
-                XeUiChromeHelper.FlushLayout(monitorViewHost, commitVisible: true);
+                XeUiKit.FlushLayout(monitorViewHost, commitVisible: true);
             }
             else
             {
-                XeUiChromeHelper.FlushLayout(orderViewHost);
+                XeUiKit.FlushLayout(orderViewHost);
                 RefreshDetail(force: false);
                 RefreshMachinesAndJobs(force: false);
-                XeUiChromeHelper.FlushLayout(orderViewHost, commitVisible: true);
+                XeUiKit.FlushLayout(orderViewHost, commitVisible: true);
             }
         }
 
@@ -537,7 +537,7 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.012f
             };
 
-            modeCraftBtn = XeUiChromeHelper.CreateIconLabelButton(
+            modeCraftBtn = XeUiKit.CreateIconLabelButton(
                 new RectTransform(new Vector2(0.32f, 1f), modeRow.RectTransform),
                 XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ModeCraft),
                 TextManager.Get("xe.craft.mode.craft").Fallback("Craft"),
@@ -549,7 +549,7 @@ namespace XenoEnergistics.UI
                 iconRatio: 0.25f,
                 iconScale: 0.78f);
 
-            modeDeconstructBtn = XeUiChromeHelper.CreateIconLabelButton(
+            modeDeconstructBtn = XeUiKit.CreateIconLabelButton(
                 new RectTransform(new Vector2(0.32f, 1f), modeRow.RectTransform),
                 XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ModeDeconstruct),
                 TextManager.Get("xe.craft.mode.deconstruct").Fallback("Deconstruct"),
@@ -561,7 +561,7 @@ namespace XenoEnergistics.UI
                 iconRatio: 0.25f,
                 iconScale: 0.78f);
 
-            modeAutoRulesBtn = XeUiChromeHelper.CreateIconLabelButton(
+            modeAutoRulesBtn = XeUiKit.CreateIconLabelButton(
                 new RectTransform(new Vector2(0.36f, 1f), modeRow.RectTransform),
                 XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ModeAutoRules),
                 TextManager.Get("xe.craft.mode.autorules").Fallback("Auto Rules"),
@@ -653,7 +653,7 @@ namespace XenoEnergistics.UI
             };
             UpdateCraftableOnlyButtonVisual();
 
-            craftSortBtn = XeUiChromeHelper.CreateFramedIconButton(
+            craftSortBtn = XeUiKit.IconButton(
                 new RectTransform(new Vector2(0.94f, 0.94f), craftSubRow.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
                 GetCraftSortSprite(craftSortMode),
                 string.Empty,
@@ -672,7 +672,7 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.012f
             };
             deconSearchBox = CreateModeSearchBox(deconSubRow.RectTransform, 0.88f);
-            deconSortBtn = XeUiChromeHelper.CreateFramedIconButton(
+            deconSortBtn = XeUiKit.IconButton(
                 new RectTransform(new Vector2(0.68f, 0.68f), deconSubRow.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
                 GetDeconSortSprite(deconSortMode),
                 string.Empty,
@@ -768,7 +768,7 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            favFilterBtn = XeUiChromeHelper.CreateFramelessIconButton(
+            favFilterBtn = XeUiKit.IconButton(
                 new RectTransform(new Vector2(0.92f, 0.92f), catIconsRow.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
                 XeRuleIconHelper.GetStarIconSprite(),
                 TextManager.Get("xe.craft.favfilter.tip").Fallback("Favorites only (hover + P to pin)"),
@@ -785,7 +785,8 @@ namespace XenoEnergistics.UI
                 },
                 out favFilterIcon,
                 XeRuleIconHelper.VanillaIconNormal,
-                iconScale: 0.84f);
+                iconScale: 0.72f,
+                framed: false);
 
             // Row 4 (0.762f): Catalog List
             catalogListBox = new GUIListBox(new RectTransform(new Vector2(1f, 0.762f), layout.RectTransform), isHorizontal: false)
@@ -1180,14 +1181,15 @@ namespace XenoEnergistics.UI
             };
             navBackBtn.TextBlock.AutoScaleHorizontal = true;
 
-            selectedFavBtn = XeUiChromeHelper.CreateFramelessIconButton(
+            selectedFavBtn = XeUiKit.IconButton(
                 new RectTransform(new Vector2(0.64f, 0.64f), hdrToolsRow.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
                 XeRuleIconHelper.GetStarIconSprite(),
                 TextManager.Get("xe.craft.favbtn.tip").Fallback("Toggle favorite (pin to top)"),
                 ToggleSelectedFavorite,
                 out selectedFavIcon,
                 new Color(120, 138, 140, 105),
-                iconScale: 0.88f);
+                iconScale: 0.84f,
+                framed: false);
             selectedFavBtn.HoverColor = new Color(255, 204, 52, 30);
             selectedFavBtn.SelectedColor = Color.Transparent;
             selectedFavBtn.PressedColor = new Color(255, 204, 52, 55);
@@ -1309,7 +1311,7 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.015f,
                 Visible = mode != CraftingMode.AutoRules
             };
-            queueOrderBtn = XeUiChromeHelper.CreateIconLabelButton(
+            queueOrderBtn = XeUiKit.CreateIconLabelButton(
                 new RectTransform(new Vector2(0.58f, 0.96f), orderActionRow.RectTransform),
                 XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ModeCraft),
                 TextManager.Get("xe.craft.queuecraft").Fallback("Queue Craft"),
@@ -1322,9 +1324,9 @@ namespace XenoEnergistics.UI
                 style: "GUIButtonSmall",
                 iconRatio: 0.16f,
                 iconScale: 0.72f);
-            XeUiChromeHelper.ApplyPrimaryButtonStyle(queueOrderBtn);
+            XeUiKit.ApplyPrimaryButtonStyle(queueOrderBtn);
 
-            addAutoRuleBtn = XeUiChromeHelper.CreateIconLabelButton(
+            addAutoRuleBtn = XeUiKit.CreateIconLabelButton(
                 new RectTransform(new Vector2(0.405f, 0.96f), orderActionRow.RectTransform),
                 XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionPlusRule),
                 TextManager.Get("xe.craft.autorule.addcraft").Fallback("+Auto-Stock"),
@@ -1352,7 +1354,7 @@ namespace XenoEnergistics.UI
                 }
             };
             saveRuleBtn.TextBlock.AutoScaleHorizontal = true;
-            XeUiChromeHelper.ApplyPrimaryButtonStyle(saveRuleBtn);
+            XeUiKit.ApplyPrimaryButtonStyle(saveRuleBtn);
 
             toggleRuleBtn = new GUIButton(new RectTransform(new Vector2(0.32f, 1f), ruleActionRow.RectTransform), TextManager.Get("xe.craft.autorule.toggle").Fallback("Enable/Disable"), Alignment.Center, "GUIButtonSmall")
             {
@@ -1390,7 +1392,7 @@ namespace XenoEnergistics.UI
                 }
             };
             deleteRuleBtn.TextBlock.AutoScaleHorizontal = true;
-            XeUiChromeHelper.ApplyDangerButtonStyle(deleteRuleBtn);
+            XeUiKit.ApplyDangerButtonStyle(deleteRuleBtn);
 
             // Bottom Compact 1-Line Live Production Status Strip + AE2-style Queue Monitor Button
             var monitorBarFrame = new GUIFrame(new RectTransform(new Vector2(1f, 0.089f), rightCol.RectTransform), "InnerFrameDark");
@@ -1422,7 +1424,7 @@ namespace XenoEnergistics.UI
             {
                 CanBeFocused = false
             };
-            XeUiChromeHelper.ApplyLampStyle(monitorStripLamp, "IndicatorLightGreen", lit: false);
+            XeUiKit.ApplyLampStyle(monitorStripLamp, "IndicatorLightGreen", lit: false);
 
             monitorStripSummaryLabel = new GUITextBlock(new RectTransform(new Vector2(0.62f, 1f), monitorStripRow.RectTransform), TextManager.Get("xe.craft.monitor.strip.nomachines").Fallback("No Production Machines Online"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
@@ -1449,7 +1451,7 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            monitorStripEjectBtn = XeUiChromeHelper.CreateFramedIconButton(
+            monitorStripEjectBtn = XeUiKit.IconButton(
                 new RectTransform(new Vector2(0.92f, 0.92f), monitorBarLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
                 XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionEject),
                 TextManager.Get("xe.craft.eject.tip").Fallback("Eject finished outputs waiting for storage space beside this terminal"),
@@ -1460,7 +1462,7 @@ namespace XenoEnergistics.UI
             monitorStripEjectBtn.Visible = false;
             monitorStripEjectBtn.IgnoreLayoutGroups = true;
 
-            openMonitorBtn = XeUiChromeHelper.CreateIconLabelButton(
+            openMonitorBtn = XeUiKit.CreateIconLabelButton(
                 new RectTransform(new Vector2(0.145f, 0.92f), monitorBarLayout.RectTransform, Anchor.CenterRight),
                 XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionQueue),
                 "0",
@@ -1503,9 +1505,9 @@ namespace XenoEnergistics.UI
                 Stretch = false,
                 AbsoluteSpacing = 6
             };
-            XeUiChromeHelper.PopulateToolbarExtras(monitorActions, "crafting.monitor.actions", 0.90f);
+            XeUiKit.PopulateToolbarExtras(monitorActions, "crafting.monitor.actions", 0.90f);
 
-            clearQueueBtn = XeUiChromeHelper.CreateFramedIconButton(
+            clearQueueBtn = XeUiKit.IconButton(
                 new RectTransform(new Vector2(0.90f, 0.90f), monitorActions.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
                 XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionTrash),
                 TextManager.Get("xe.craft.clearqueue.tip").Fallback("Cancel all queued and running automation jobs and return staged ingredients"),
@@ -1514,9 +1516,9 @@ namespace XenoEnergistics.UI
                 XeRuleIconHelper.DangerIconTint,
                 iconScale: 0.72f);
             clearQueueBtn.Enabled = false;
-            XeUiChromeHelper.ApplyDangerButtonStyle(clearQueueBtn);
+            XeUiKit.ApplyDangerButtonStyle(clearQueueBtn);
 
-            backToOrderBtn = XeUiChromeHelper.CreateFramedIconButton(
+            backToOrderBtn = XeUiKit.IconButton(
                 new RectTransform(new Vector2(0.90f, 0.90f), monitorActions.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
                 XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionBack),
                 TextManager.Get("xe.craft.monitor.back").Fallback("Back to Craft"),
@@ -1729,16 +1731,18 @@ namespace XenoEnergistics.UI
 
         private void UpdateModeButtons()
         {
-            XeUiChromeHelper.SetIconLabelButtonColors(modeCraftBtn, modeCraftIcon, modeCraftLabel, mode == CraftingMode.Craft, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaIconNormal);
-            XeUiChromeHelper.SetIconLabelButtonColors(modeDeconstructBtn, modeDeconstructIcon, modeDeconstructLabel, mode == CraftingMode.Deconstruct, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaIconNormal);
-            XeUiChromeHelper.SetIconLabelButtonColors(modeAutoRulesBtn, modeAutoRulesIcon, modeAutoRulesLabel, mode == CraftingMode.AutoRules, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaIconNormal);
+            XeUiKit.SetIconLabelButtonColors(modeCraftBtn, modeCraftIcon, modeCraftLabel, mode == CraftingMode.Craft, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaIconNormal);
+            XeUiKit.SetIconLabelButtonColors(modeDeconstructBtn, modeDeconstructIcon, modeDeconstructLabel, mode == CraftingMode.Deconstruct, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaIconNormal);
+            XeUiKit.SetIconLabelButtonColors(modeAutoRulesBtn, modeAutoRulesIcon, modeAutoRulesLabel, mode == CraftingMode.AutoRules, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaIconNormal);
             if (craftSubBar != null) craftSubBar.Visible = mode == CraftingMode.Craft;
             if (deconSubBar != null) deconSubBar.Visible = mode == CraftingMode.Deconstruct;
             if (autoRulesSubBar != null) autoRulesSubBar.Visible = mode == CraftingMode.AutoRules;
             if (autoRefillTick != null)
             {
                 bool refillOn = currentState?.AutoRefillEmptyEnabled ?? true;
+                int pctForTip = currentState?.AutoRefillThresholdPct ?? 99;
                 autoRefillTick.SetSelected(refillOn, callOnSelected: false);
+                autoRefillTick.ToolTip = $"[≤{pctForTip}%] {TextManager.Get("xe.craft.autorefillglobal.tip").Value}";
             }
             if (autoRefillThresholdBtn != null)
             {
@@ -1758,9 +1762,14 @@ namespace XenoEnergistics.UI
             }
             if (addAutoRuleLabel != null)
             {
-                addAutoRuleLabel.Text = mode == CraftingMode.Craft
+                var ruleBtnText = mode == CraftingMode.Craft
                     ? TextManager.Get("xe.craft.autorule.addcraft").Fallback("+Auto-Stock")
                     : TextManager.Get("xe.craft.autorule.adddecon").Fallback("+Auto-Decon");
+                addAutoRuleLabel.Text = ruleBtnText;
+                if (addAutoRuleBtn != null)
+                {
+                    addAutoRuleBtn.ToolTip = ruleBtnText;
+                }
             }
             SyncQtyInputBoxText();
         }

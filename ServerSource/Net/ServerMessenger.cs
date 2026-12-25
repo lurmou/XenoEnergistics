@@ -228,6 +228,10 @@ namespace XenoEnergistics.Net
         private static void OnClientJoinedRound(Client client)
         {
             if (gameNetwork == null || client == null) { return; }
+            gameNetwork.SendToClient(client, XeNetHeader.ProtocolVersionSync, new XeNetProtocolVersionSync
+            {
+                SchemaVersion = XeNetProtocol.SchemaVersion
+            });
             CharacterTeamType clientTeam = client.Character?.TeamID ?? CharacterTeamType.None;
             bool CanSendTeam(CharacterTeamType targetTeam) =>
                 clientTeam == CharacterTeamType.None ||
@@ -620,15 +624,23 @@ namespace XenoEnergistics.Net
                 if (client.Character == null || !XeServices.Storage.CanActorAccessBusViaTerminal(client.Character, data.BusId))
                 {
                     SendFeedback(client, data.BusId, data.SourceTerminalId, fail);
+                    SendAuthoritativeBusResync(client, data.BusId);
                     return;
                 }
                 actor = client.Character;
+            }
+            if (!XeCallerContext.TryCreateForPlayer(actor, data.SourceTerminalId, out var caller, out var ctxFail))
+            {
+                SendFeedback(client, data.BusId, data.SourceTerminalId, ctxFail);
+                SendAuthoritativeBusResync(client, data.BusId);
+                return;
             }
 
             var cfg = data.Rule.ToConfig();
             if (!Enum.IsDefined(typeof(XeBusRole), cfg.Role) || !Enum.IsDefined(typeof(XeAccessMode), cfg.AccessMode))
             {
-                SendFeedback(client, data.BusId, data.SourceTerminalId, XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget"));
+                SendFeedback(client, data.BusId, caller.SourceTerminalId, XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget"));
+                SendAuthoritativeBusResync(client, data.BusId);
                 return;
             }
             cfg.AllowTags = ClampRuleString(cfg.AllowTags);
@@ -636,8 +648,12 @@ namespace XenoEnergistics.Net
             cfg.StockQuota = ClampRuleString(cfg.StockQuota);
             cfg.KeepList = ClampRuleString(cfg.KeepList);
 
-            var result = XeServices.Storage.ExecuteUpdateBusConfig(actor, data.BusId, cfg);
-            SendFeedback(client, data.BusId, data.SourceTerminalId, result);
+            var result = XeServices.Storage.ExecuteUpdateBusConfig(caller.Actor, data.BusId, cfg);
+            SendFeedback(client, data.BusId, caller.SourceTerminalId, result);
+            if (!result.Success)
+            {
+                SendAuthoritativeBusResync(client, data.BusId);
+            }
         }
 
         private static void OnBusAutoZone(XeNetBusAutoZone data, Client client)
@@ -806,6 +822,13 @@ namespace XenoEnergistics.Net
             if (!TryRequireEligibleCharacter(client, out var actor, out var fail))
             {
                 SendFeedback(client, data.ControllerId, data.SourceTerminalId, fail);
+                SendAuthoritativeControllerResync(client, data.ControllerId);
+                return;
+            }
+            if (!XeCallerContext.TryCreateForPlayer(actor, data.SourceTerminalId, out var caller, out var ctxFail))
+            {
+                SendFeedback(client, data.ControllerId, data.SourceTerminalId, ctxFail);
+                SendAuthoritativeControllerResync(client, data.ControllerId);
                 return;
             }
             var cfg = new XeControllerConfig
@@ -816,8 +839,12 @@ namespace XenoEnergistics.Net
                 RestartDelaySeconds = float.IsFinite(data.RestartDelaySeconds) ? data.RestartDelaySeconds : 0f
             };
 
-            var result = XeServices.Network.ExecuteUpdateControllerConfig(actor, data.ControllerId, cfg);
-            SendFeedback(client, data.ControllerId, data.SourceTerminalId, result);
+            var result = XeServices.Network.ExecuteUpdateControllerConfig(caller.Actor, data.ControllerId, cfg);
+            SendFeedback(client, data.ControllerId, caller.SourceTerminalId, result);
+            if (!result.Success)
+            {
+                SendAuthoritativeControllerResync(client, data.ControllerId);
+            }
         }
 
         private static void OnWirelessBridgeConfigUpdate(XeNetWirelessBridgeConfigUpdate data, Client client)
@@ -1161,16 +1188,86 @@ namespace XenoEnergistics.Net
             if (!TryRequireEligibleCharacter(client, out var actor, out var fail))
             {
                 SendFeedback(client, data.HubId, data.SourceTerminalId, fail);
+                SendAuthoritativePowerHubResync(client, data.HubId);
+                return;
+            }
+            if (!XeCallerContext.TryCreateForPlayer(actor, data.SourceTerminalId, out var caller, out var ctxFail))
+            {
+                SendFeedback(client, data.HubId, data.SourceTerminalId, ctxFail);
+                SendAuthoritativePowerHubResync(client, data.HubId);
                 return;
             }
             if (!Enum.IsDefined(typeof(XenoEnergistics.Power.XePowerHubMode), (int)data.Mode))
             {
-                SendFeedback(client, data.HubId, data.SourceTerminalId, XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget"));
+                SendFeedback(client, data.HubId, caller.SourceTerminalId, XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget"));
+                SendAuthoritativePowerHubResync(client, data.HubId);
                 return;
             }
             var mode = (XenoEnergistics.Power.XePowerHubMode)data.Mode;
-            var result = XeServices.Network.ExecuteUpdatePowerHubMode(actor, data.HubId, mode, data.ReserveRatio, data.ChargeRateLimitRatio);
-            SendFeedback(client, data.HubId, data.SourceTerminalId, result);
+            var result = XeServices.Network.ExecuteUpdatePowerHubMode(caller.Actor, data.HubId, mode, data.ReserveRatio, data.ChargeRateLimitRatio);
+            SendFeedback(client, data.HubId, caller.SourceTerminalId, result);
+            if (!result.Success)
+            {
+                SendAuthoritativePowerHubResync(client, data.HubId);
+            }
+        }
+
+        private static void SendAuthoritativeBusResync(Client client, ushort busId)
+        {
+            if (gameNetwork == null || busId == 0 || XeServices.Network == null) { return; }
+            if (!XeServices.Network.TryGetPrimaryHostForContainer(busId, out ushort hostId) ||
+                Entity.FindEntityByID(hostId) is not Item hostItem ||
+                hostItem.Removed ||
+                hostItem.GetComponent<XeControllerComponent>() is not { } hostCtrl)
+            {
+                return;
+            }
+            var cfg = hostCtrl.GetCabinetConfig(busId);
+            gameNetwork.SendToClient(client, XeNetHeader.BusConfigSync, new XeNetBusConfigSync
+            {
+                BusId = busId,
+                Rule = XeNetBusRulePayload.FromConfig(cfg),
+                LinkedContainerIds = new[] { busId }
+            });
+        }
+
+        private static void SendAuthoritativeControllerResync(Client client, ushort controllerId)
+        {
+            if (gameNetwork == null ||
+                controllerId == 0 ||
+                Entity.FindEntityByID(controllerId) is not Item item ||
+                item.Removed ||
+                item.GetComponent<XeControllerComponent>() is not { } ctrl)
+            {
+                return;
+            }
+            gameNetwork.SendToClient(client, XeNetHeader.ControllerConfigSync, new XeNetControllerConfigSync
+            {
+                ControllerId = controllerId,
+                StorageIdTags = ctrl.StorageIdTags ?? string.Empty,
+                AdminIdTags = ctrl.AdminIdTags ?? string.Empty,
+                CraftIdTags = ctrl.CraftIdTags ?? string.Empty,
+                RestartDelaySeconds = Math.Clamp(ctrl.RestartDelaySeconds, 0f, 30f)
+            });
+        }
+
+        private static void SendAuthoritativePowerHubResync(Client client, ushort hubId)
+        {
+            if (gameNetwork == null ||
+                hubId == 0 ||
+                Entity.FindEntityByID(hubId) is not Item item ||
+                item.Removed ||
+                item.GetComponent<XeControllerComponent>() is not { } ctrl)
+            {
+                return;
+            }
+            gameNetwork.SendToClient(client, XeNetHeader.PowerHubModeSync, new XeNetPowerHubModeSync
+            {
+                HubId = hubId,
+                Mode = (int)ctrl.HubMode,
+                ReserveRatio = ctrl.ReserveRatio,
+                ChargeRateLimitRatio = ctrl.ChargeRateLimitRatio
+            });
         }
 
         private static void OnPowerHubModeSynced(ushort hubId, int mode, float reserveRatio, float chargeRateLimitRatio)

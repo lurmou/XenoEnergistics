@@ -419,6 +419,7 @@ namespace XenoEnergistics.Core
             XenoEnergistics.UI.XeCabinetQuickRuleOverlay.HandleUpdate(deltaTime, character);
             XenoEnergistics.UI.XeFloorCollectorOverlay.HandleUpdate(character);
             XenoEnergistics.UI.XeDockTransferOverlay.HandleUpdate(character);
+            XenoEnergistics.UI.XeToastOverlay.HandleUpdate(deltaTime);
             XenoEnergistics.HudOverlay.XeHudOverlayController.HandleUpdate(deltaTime, character);
             XenoEnergistics.Rendering.XeDisplayWorldRenderer.HandleWorldClick(character, cam);
         }
@@ -430,6 +431,7 @@ namespace XenoEnergistics.Core
             XenoEnergistics.UI.XeCabinetQuickRuleOverlay.HandleAddToGUIUpdateList(character);
             XenoEnergistics.UI.XeFloorCollectorOverlay.HandleAddToGUIUpdateList(character);
             XenoEnergistics.UI.XeDockTransferOverlay.HandleAddToGUIUpdateList(character);
+            XenoEnergistics.UI.XeToastOverlay.HandleAddToGUIUpdateList();
             XenoEnergistics.HudOverlay.XeHudOverlayController.HandleAddToGUIUpdateList(character);
         }
 
@@ -443,6 +445,7 @@ namespace XenoEnergistics.Core
             XenoEnergistics.UI.XeCabinetQuickRuleOverlay.HandleDraw(spriteBatch);
             XenoEnergistics.UI.XeFloorCollectorOverlay.HandleDraw(spriteBatch);
             XenoEnergistics.UI.XeDockTransferOverlay.HandleDraw(spriteBatch);
+            XenoEnergistics.UI.XeToastOverlay.HandleDraw(spriteBatch);
         }
 
         private static void OnFabricatorSelectPostfix(Fabricator __instance, Character character)
@@ -640,7 +643,7 @@ namespace XenoEnergistics.Core
 
         private static void OnGuiUpdatePostfix()
         {
-            XenoEnergistics.UI.XeUiChromeHelper.FlushPendingUpdateList();
+            XenoEnergistics.UI.XeUiKit.FlushPendingUpdateList();
         }
 #endif
 

@@ -207,9 +207,9 @@
   <xe.ui.powercorehint>Wskazówki matrycy energii i zasilania bezprzewodowego:\n  Jeden przewód z portu power hosta do głównej skrzynki przyłączeniowej obsługuje zasilanie, ładowanie, dystrybucję bezprzewodową i podtrzymanie (terminal nie jest skrzynką rozdzielczą)\n  Zarządzaj trybami (Tylko XE / Szczytowe / Pełna rezerwa, pauza i limit ładowania) w panelu Zasilanie i rdzeń\n  Włóż kartę zasilania bezprzewodowego i podłącz power przed dodaniem odbiorników</xe.ui.powercorehint>
 
   <xe.craft.mode.autorules>Auto-reguły</xe.craft.mode.autorules>
-  <xe.craft.autorefillglobal.tip>Bez osobnych reguł: automatycznie uzupełnia KAŻDY pusty (0%) zbiornik, pręt paliwowy lub skrzynkę amunicji ze schematem uzupełniania (w tym mody); butle O2 i baterie rotują w zasilanych ładowarkach.</xe.craft.autorefillglobal.tip>
-  <xe.msg.autorefillon>Włączono globalne auto-uzupełnianie 0% zasobów</xe.msg.autorefillon>
-  <xe.msg.autorefilloff>Wyłączono globalne auto-uzupełnianie 0% zasobów</xe.msg.autorefilloff>
+  <xe.craft.autorefillglobal.tip>Bez reguł dla każdego przedmiotu: automatycznie uzupełnia butle, pręty paliwowe i skrzynki amunicji z recepturą (także z modów) wg progu po prawej (≤0%/20%/50%/99%). Receptury fabrykatora ogranicza oryginalne maxcondition (np. amunicja/paliwo/gaz ≤10%, kartacze =0%); butle O2 i baterie rotują bezpośrednio wg progu.</xe.craft.autorefillglobal.tip>
+  <xe.msg.autorefillon>Globalne automatyczne uzupełnianie włączone</xe.msg.autorefillon>
+  <xe.msg.autorefilloff>Globalne automatyczne uzupełnianie wyłączone</xe.msg.autorefilloff>
   <xe.craft.autorule.addcraft>+Auto-Zapas</xe.craft.autorule.addcraft>
   <xe.craft.autorule.adddecon>+Auto-Rozb.</xe.craft.autorule.adddecon>
   <xe.craft.autorule.save>Zapisz cel</xe.craft.autorule.save>
@@ -217,12 +217,14 @@
   <xe.craft.autorule.enable>Włącz regułę</xe.craft.autorule.enable>
   <xe.craft.autorule.disable>Wyłącz regułę</xe.craft.autorule.disable>
   <xe.craft.autorule.delete>Usuń</xe.craft.autorule.delete>
-  <xe.craft.autorule.empty>Brak własnych reguł. Globalne uzupełnianie obsługuje 0% zasoby; wybierz schemat/przedmiot, aby dodać +Auto-Zapas lub +Auto-Rozb.</xe.craft.autorule.empty>
+  <xe.craft.autorule.empty>Brak własnych reguł. Autouzupełnianie obsługuje zużywalne przedmioty; wybierz przedmiot i kliknij +Auto-Wytwarzanie / +Auto-Rozkład.</xe.craft.autorule.empty>
   <xe.craft.autorule.title>Przegląd auto-konserwacji</xe.craft.autorule.title>
   <xe.craft.autorule.status>Status reguły</xe.craft.autorule.status>
   <xe.craft.autorule.stockline>Sprawne / Cel / W toku</xe.craft.autorule.stockline>
   <xe.craft.autorule.refillline>Puste 0% / W uzupełn.</xe.craft.autorule.refillline>
   <xe.craft.autorule.deconline>Zapas / Zachowaj / W rozb.</xe.craft.autorule.deconline>
+  <xe.craft.autorule.deconsummary>Stan %1 / Zachowaj %2</xe.craft.autorule.deconsummary>
+  <xe.craft.autorule.pendingdecon>W trakcie: %1   Nadmiar: %2</xe.craft.autorule.pendingdecon>
   <xe.craft.autorule.status.satisfied>OK</xe.craft.autorule.status.satisfied>
   <xe.craft.autorule.status.active>Aktywna</xe.craft.autorule.status.active>
   <xe.craft.autorule.status.missing>Braki</xe.craft.autorule.status.missing>
@@ -693,6 +695,7 @@
   <xe.hud.safezone.chat>Czat</xe.hud.safezone.chat>
   <xe.hud.safezone.inv>Pasek ekwipunku</xe.hud.safezone.inv>
   <xe.hud.safezone.health>Zdrowie</xe.hud.safezone.health>
+  <xe.hud.toast.anchor>Powiadomienia</xe.hud.toast.anchor>
   <xe.net.linkallcabs>Połącz wszystkie pojemniki</xe.net.linkallcabs>
   <xe.net.linkallcabs.tip>Skanuje okręt (i zadokowane jednostki) w poszukiwaniu szafek, skrzyń i skrzynek IO, pomijając zamknięte i podajniki wieżyczek.</xe.net.linkallcabs.tip>
   <xe.net.unlinkallcabs>Odłącz wszystko</xe.net.unlinkallcabs>
@@ -891,7 +894,7 @@ Kliknij, aby skonfigurować Tylko zachowaj / Limit zapasu</xe.ui.cabxe.tip>
 
   <!-- Floor Item Collector -->
   <entityname.xe_module_floor_collector>XE Floor Collector Module</entityname.xe_module_floor_collector>
-  <entitydescription.xe_module_floor_collector>Install in a Host expansion bay to scan and collect loose floor items inside your submarine or owned outpost on demand (uses minor energy pool charge; skips weapons, tools, diving suits, and mission items by default).</entitydescription.xe_module_floor_collector>
+  <entitydescription.xe_module_floor_collector>Install in a Host expansion bay to scan and collect loose floor items via the right side of the terminal tab bar inside your submarine or owned outpost on demand (uses minor energy pool charge; skips weapons, tools, diving suits, and mission items by default).</entitydescription.xe_module_floor_collector>
   <xe.floor.btn.tip>Floor Collector</xe.floor.btn.tip>
   <xe.floor.title>Floor Item Collector</xe.floor.title>
   <xe.floor.cat.materials>Materials</xe.floor.cat.materials>

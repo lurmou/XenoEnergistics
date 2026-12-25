@@ -207,9 +207,9 @@
   <xe.ui.powercorehint>エネルギーマトリクス＆無線配電のヒント:\n  ホストの power ポートをメインジャンクションボックスへ電線1本で接続するだけで、受電・充電・無線配電・停電時逆送電を自動処理します（分岐用ジャンクションボックスとしては使用不可）\n  充放電ポリシー（XE専用 / ピークカット / 完全バックアップ、充電一時停止、充電上限）は「電力・コア」パネルで即時変更できます\n  艦内機器を無線登録するには、無線給電カードを挿入し power を主電力網へ接続してください</xe.ui.powercorehint>
 
   <xe.craft.mode.autorules>自動ルール</xe.craft.mode.autorules>
-  <xe.craft.autorefillglobal.tip>個別ルール不要：補充レシピを持つ耐久 0% のタンク・燃料棒・弾薬箱（Mod 含む）を自動で再充填します。酸素タンクとバッテリーは通電中の充電器で自動循環されます。</xe.craft.autorefillglobal.tip>
-  <xe.msg.autorefillon>全艦 0% 消耗品の自動補充を有効にしました</xe.msg.autorefillon>
-  <xe.msg.autorefilloff>全艦 0% 消耗品の自動補充を無効にしました</xe.msg.autorefilloff>
+  <xe.craft.autorefillglobal.tip>個別ルール不要：右側の閾値（≤0%/20%/50%/99%）に従い、補充レシピのあるタンク・燃料棒・弾薬箱（Mod品含む）を自動補充します。工作機レシピは元の maxcondition 上限（例：弾薬箱/燃料棒/溶接タンク ≤10%、レールガン散弾 =0%）に制限され、酸素タンクと電池は充電器側で閾値通りに交換されます。</xe.craft.autorefillglobal.tip>
+  <xe.msg.autorefillon>消耗品の自動補充（全体）を有効化</xe.msg.autorefillon>
+  <xe.msg.autorefilloff>消耗品の自動補充（全体）を無効化</xe.msg.autorefilloff>
   <xe.craft.autorule.addcraft>+自動補充</xe.craft.autorule.addcraft>
   <xe.craft.autorule.adddecon>+自動分解</xe.craft.autorule.adddecon>
   <xe.craft.autorule.save>目標を保存</xe.craft.autorule.save>
@@ -217,12 +217,14 @@
   <xe.craft.autorule.enable>ルール有効化</xe.craft.autorule.enable>
   <xe.craft.autorule.disable>ルール無効化</xe.craft.autorule.disable>
   <xe.craft.autorule.delete>削除</xe.craft.autorule.delete>
-  <xe.craft.autorule.empty>カスタムルールなし。上の全体自動補充が有効なら 0% 消耗品は自動処理されます。製造/分解タブでアイテムを選び +自動補充 / +自動分解 を追加してください。</xe.craft.autorule.empty>
+  <xe.craft.autorule.empty>カスタムルールはありません。自動補充が対象消耗品を処理します。製造/分解画面でアイテムを選び +自動補充 / +自動分解 を押してください。</xe.craft.autorule.empty>
   <xe.craft.autorule.title>自動メンテナンス概要</xe.craft.autorule.title>
   <xe.craft.autorule.status>ルール状態</xe.craft.autorule.status>
   <xe.craft.autorule.stockline>使用可在庫 / 目標数 / 処理中</xe.craft.autorule.stockline>
   <xe.craft.autorule.refillline>0% 空容器 / 補充中</xe.craft.autorule.refillline>
   <xe.craft.autorule.deconline>分解対象 / 保持下限 / 分解中</xe.craft.autorule.deconline>
+  <xe.craft.autorule.deconsummary>在庫 %1 / 保持 %2</xe.craft.autorule.deconsummary>
+  <xe.craft.autorule.pendingdecon>分解中: %1   超過分: %2</xe.craft.autorule.pendingdecon>
   <xe.craft.autorule.status.satisfied>達成</xe.craft.autorule.status.satisfied>
   <xe.craft.autorule.status.active>稼働中</xe.craft.autorule.status.active>
   <xe.craft.autorule.status.missing>素材不足</xe.craft.autorule.status.missing>
@@ -693,6 +695,7 @@
   <xe.hud.safezone.chat>バニラ チャット</xe.hud.safezone.chat>
   <xe.hud.safezone.inv>バニラ ホットバー</xe.hud.safezone.inv>
   <xe.hud.safezone.health>バニラ 体力表示</xe.hud.safezone.health>
+  <xe.hud.toast.anchor>通知ポップアップ位置</xe.hud.toast.anchor>
   <xe.net.linkallcabs>全コンテナ一括リンク</xe.net.linkallcabs>
   <xe.net.linkallcabs.tip>本艦（およびドッキング艇）のロッカー・クレート・IO ボックスをスキャンして一括接続します（ロック済・砲塔装填機は除外）。</xe.net.linkallcabs.tip>
   <xe.net.unlinkallcabs>全リンク解除</xe.net.unlinkallcabs>
@@ -891,7 +894,7 @@
 
   <!-- Floor Item Collector -->
   <entityname.xe_module_floor_collector>XE Floor Collector Module</entityname.xe_module_floor_collector>
-  <entitydescription.xe_module_floor_collector>Install in a Host expansion bay to scan and collect loose floor items inside your submarine or owned outpost on demand (uses minor energy pool charge; skips weapons, tools, diving suits, and mission items by default).</entitydescription.xe_module_floor_collector>
+  <entitydescription.xe_module_floor_collector>Install in a Host expansion bay to scan and collect loose floor items via the right side of the terminal tab bar inside your submarine or owned outpost on demand (uses minor energy pool charge; skips weapons, tools, diving suits, and mission items by default).</entitydescription.xe_module_floor_collector>
   <xe.floor.btn.tip>Floor Collector</xe.floor.btn.tip>
   <xe.floor.title>Floor Item Collector</xe.floor.title>
   <xe.floor.cat.materials>Materials</xe.floor.cat.materials>

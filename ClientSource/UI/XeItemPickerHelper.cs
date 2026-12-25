@@ -299,7 +299,7 @@ namespace XenoEnergistics.UI
                     CanBeFocused = false
                 };
             }
-            XeUiChromeHelper.FlushListBox(_resultsList, Math.Clamp(preserveScroll, 0f, 1f));
+            XeUiKit.FlushListBox(_resultsList, Math.Clamp(preserveScroll, 0f, 1f));
         }
 
         private void AddRow(string displayName, string rightText, string itemId, bool isStock, int rowWidth, int rowH)
@@ -312,7 +312,7 @@ namespace XenoEnergistics.UI
                 ? GUIStyle.Yellow
                 : (isStock ? GUIStyle.TextColorBright : GUIStyle.TextColorNormal);
             Color rightColor = isStock ? new Color(120, 235, 185, 255) : GUIStyle.TextColorDim;
-            XeUiChromeHelper.CreateItemRow(
+            XeUiKit.CreateItemRow(
                 _resultsList.Content.RectTransform,
                 rowWidth,
                 rowH,

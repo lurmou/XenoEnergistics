@@ -285,6 +285,11 @@ namespace XenoEnergistics.Core
                 DenyTags = DenyTags ?? string.Empty
             };
         }
+
+        public string ToSignature()
+        {
+            return $"{Priority}:{(int)AccessMode}:{AllowTags ?? ""}|{DenyTags ?? ""}";
+        }
     }
 
     public sealed class XeControllerConfig
