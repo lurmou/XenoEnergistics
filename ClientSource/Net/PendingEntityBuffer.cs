@@ -66,6 +66,24 @@ namespace XenoEnergistics.Net
             return false;
         }
 
+        public void FlushReady(double nowSeconds, Func<ushort, T, bool> tryApply)
+        {
+            if (_entries.Count == 0 || tryApply == null) { return; }
+            _staleBuffer.Clear();
+            foreach (var kv in _entries)
+            {
+                if (kv.Value.ExpiresAt < nowSeconds || tryApply(kv.Key, kv.Value.Packet))
+                {
+                    _staleBuffer.Add(kv.Key);
+                }
+            }
+            for (int i = 0; i < _staleBuffer.Count; i++)
+            {
+                _entries.Remove(_staleBuffer[i]);
+            }
+            _staleBuffer.Clear();
+        }
+
         public void Clear()
         {
             _entries.Clear();

@@ -51,6 +51,7 @@ namespace XenoEnergistics.Core
             new("XeHarmonyPatches", "OnPoweredUpdatePowerPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.Items.Components.Powered", "UpdatePower", 1, XeHarmonyPatchScope.Shared),
             new("XeHarmonyPatches", "OnValidPowerConnectionPrefix", XeHarmonyPatchKind.Prefix, "Barotrauma.Items.Components.Powered", "ValidPowerConnection", 2, XeHarmonyPatchScope.Shared),
             new("XeHarmonyPatches", "OnPoweredUpdateGridsPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.Items.Components.Powered", "UpdateGrids", 1, XeHarmonyPatchScope.Shared),
+            new("XeHarmonyPatches", "OnCampaignSwitchSubsPrefix", XeHarmonyPatchKind.Prefix, "Barotrauma.CampaignMode", "SwitchSubs", 0, XeHarmonyPatchScope.Shared),
             new("XeHarmonyPatches", "OnHoldableGetAttachPositionPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.Items.Components.Holdable", "GetAttachPosition", 2, XeHarmonyPatchScope.Shared),
             new("XeHarmonyPatches", "OnHoldableCanBeAttachedPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.Items.Components.Holdable", "CanBeAttached", 3, XeHarmonyPatchScope.Shared),
             new("XeHarmonyPatches", "OnMineralEnoughCollectedPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.MineralMission", "EnoughHaveBeenCollected", 0, XeHarmonyPatchScope.Shared),

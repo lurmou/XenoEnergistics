@@ -954,16 +954,18 @@ namespace XenoEnergistics.UI
             int usedSlots,
             int totalSlots)
         {
-            // Only show tooltips with information NOT already visible on the list row (filter allow/deny rules).
-            bool hasAllow = !string.IsNullOrWhiteSpace(allowTags);
-            bool hasDeny = !string.IsNullOrWhiteSpace(denyTags);
+            // Only show tooltips with information NOT already visible on the list row (localized allow/deny rules).
+            string allowText = XeRuleIconHelper.FormatTokenListLocalized(allowTags);
+            string denyText = XeRuleIconHelper.FormatTokenListLocalized(denyTags);
+            bool hasAllow = allowText.Length > 0;
+            bool hasDeny = denyText.Length > 0;
             if (!hasAllow && !hasDeny) { return string.Empty; }
             var sb = new StringBuilder(64);
-            if (hasAllow) { sb.Append("+ ").Append(allowTags!.Trim()); }
+            if (hasAllow) { sb.Append("+ ").Append(allowText); }
             if (hasDeny)
             {
                 if (sb.Length > 0) { sb.Append('\n'); }
-                sb.Append("- ").Append(denyTags!.Trim());
+                sb.Append("- ").Append(denyText);
             }
             return sb.ToString();
         }
@@ -1423,7 +1425,7 @@ namespace XenoEnergistics.UI
                     SourceKind.WirelessBridge => 0.20f,
                     _ => isPickupExpanded ? (showRaw ? 0.54f : 0.47f) : (showRaw ? 0.45f : 0.38f)
                 };
-            float detailH = expanded ? Math.Max(0.24f, 0.784f - drawerH) : 0.832f;
+            float detailH = expanded ? Math.Max(0.24f, 0.904f - drawerH) : 0.832f;
 
             if (configDrawerFrame != null)
             {
@@ -1631,6 +1633,7 @@ namespace XenoEnergistics.UI
                     busNonPickupHintRow.Visible = !isPickup;
                     busNonPickupHintRow.IgnoreLayoutGroups = isPickup;
                 }
+                NormalizeConfigGroupRowSizes(isPickup);
 
                 if (busAllowBox != null && !busAllowBox.Selected)
                 {
@@ -2201,9 +2204,16 @@ namespace XenoEnergistics.UI
         {
             if (selectedKind != SourceKind.Bus || selectedEntityId == 0) { return; }
             ushort hostId = 0;
-            var hosts = XeServices.Network?.GetBusesForContainer(selectedEntityId);
-            if (hosts != null && hosts.Count > 0) { hostId = hosts[0]; }
-            if (hostId == 0 && currentDirectory.HasValue && currentDirectory.Value.Controllers != null && currentDirectory.Value.Controllers.Length > 0)
+            if (XeServices.Network != null && XeServices.Network.TryGetPrimaryHostForContainer(selectedEntityId, out ushort primaryHost))
+            {
+                hostId = primaryHost;
+            }
+            if (hostId == 0)
+            {
+                var hosts = XeServices.Network?.GetBusesForContainer(selectedEntityId);
+                if (hosts != null && hosts.Count > 0) { hostId = hosts[0]; }
+            }
+            if (hostId == 0 && currentDirectory.HasValue && currentDirectory.Value.Controllers != null && currentDirectory.Value.Controllers.Length == 1)
             {
                 hostId = currentDirectory.Value.Controllers[0].ControllerId;
             }

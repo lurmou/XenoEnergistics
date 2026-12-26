@@ -168,14 +168,19 @@ namespace XenoEnergistics.AI
         private static bool IsEligibleForXeCleanupDeposit(Item item)
         {
             if (item.OrderedToBeIgnored || item.HasTag(Tags.IgnoredByAI)) { return false; }
+            if (XenoEnergistics.Storage.XeItemPolicy.IsProtectedQuickDepositItem(item)) { return false; }
             if (XeMissionBridge.IsProtectedMissionItem(item)) { return false; }
             if (XenoEnergistics.Compat.HomeAndHarborCompat.IsTrackedColonyResourceItem(item)) { return false; }
+            if (XenoEnergistics.Compat.XeExternalStorageRegistry.IsExternalStorageItem(item)) { return false; }
+            if (item.HasTag("divingsuit".ToIdentifier())) { return false; }
             if (XeLinkerComponent.IsController(item) ||
                 XeLinkerComponent.IsDrive(item) ||
                 XeLinkerComponent.IsAutoAssembler(item) ||
                 XeLinkerComponent.IsDisplayPanel(item) ||
                 item.GetComponent<XeStorageCellComponent>() != null ||
-                item.GetComponent<XeEnergyCellComponent>() != null)
+                item.GetComponent<XeEnergyCellComponent>() != null ||
+                item.GetComponent<XeRelocatorComponent>() != null ||
+                item.GetComponent<XePackedFixtureComponent>() != null)
             {
                 return false;
             }
@@ -274,7 +279,7 @@ namespace XenoEnergistics.AI
 
                 if (checkedGrids.Add(grid.GridId))
                 {
-                    if (storage.HasNeedyConfiguredCabinetForItem(grid.GridId, targetItem))
+                    if (storage.HasNeedyConfiguredCabinetForItem(grid.GridId, targetItem, actor))
                     {
                         cabinetNeedsItem = true;
                         return null;
@@ -308,7 +313,7 @@ namespace XenoEnergistics.AI
                     {
                         if (sibling != null && !sibling.Removed && sibling.ID != primaryItem.ID &&
                             sibling.Prefab == primaryItem.Prefab &&
-                            !sibling.OrderedToBeIgnored)
+                            IsEligibleForXeCleanupDeposit(sibling))
                         {
                             ids.Add(sibling.ID);
                         }

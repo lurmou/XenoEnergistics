@@ -34,7 +34,7 @@ namespace Barotrauma.Items.Components
 
         private string _serializedPayload = string.Empty;
 
-        [Serialize("", IsPropertySaveable.Yes, description: "Compact persisted digital cell payload.")]
+        [Serialize("", IsPropertySaveable.Yes, description: "Compact persisted digital cell payload.", alwaysUseInstanceValues: true)]
         public string SerializedPayload
         {
             get => _serializedPayload;
@@ -100,6 +100,7 @@ namespace Barotrauma.Items.Components
                 ? (_clientSyncedStoredCount > 0 || ShouldDisallowCellSelling(_store.IsEmpty, IsPayloadDirty, _serializedPayload))
                 : ShouldDisallowCellSelling(_store.IsEmpty, IsPayloadDirty, _serializedPayload);
             item.DisallowSelling = disallow;
+            item.AllowDeconstruct = !disallow;
             if (Authority.IsServerAuthority &&
                 item.ID != 0 &&
                 (!_hasLastProtectNotify || _lastNotifyDisallow != disallow || _lastNotifyCount != _store.StoredItemCount))

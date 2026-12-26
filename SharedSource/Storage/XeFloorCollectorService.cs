@@ -101,9 +101,21 @@ namespace XenoEnergistics.Storage
             {
                 return false;
             }
+            if (item.SpawnedInNonPlayerOutpostOrSubmarine && !item.AllowStealing)
+            {
+                return false;
+            }
             if (XeMissionBridge.IsProtectedMissionItem(item) ||
                 XeExternalStorageRegistry.IsExternalStorageItem(item) ||
                 XenoEnergistics.Compat.HomeAndHarborCompat.IsTrackedColonyResourceItem(item))
+            {
+                return false;
+            }
+            if (IsTargetedByAnyCharacterOrAi(item))
+            {
+                return false;
+            }
+            if (item.OwnInventory != null && ContainsProtectedNestedItem(item, depth: 0))
             {
                 return false;
             }
@@ -147,6 +159,69 @@ namespace XenoEnergistics.Storage
                 return false;
             }
 
+            return true;
+        }
+
+        private static bool IsTargetedByAnyCharacterOrAi(Item item)
+        {
+            if (Character.CharacterList == null) { return false; }
+            for (int i = 0; i < Character.CharacterList.Count; i++)
+            {
+                var c = Character.CharacterList[i];
+                if (c == null || c.Removed || c.IsDead) { continue; }
+                if (ReferenceEquals(c.SelectedItem, item) || ReferenceEquals(c.SelectedSecondaryItem, item))
+                {
+                    return true;
+                }
+                if (c.AIController is HumanAIController hai && hai.ObjectiveManager != null)
+                {
+                    foreach (var obj in hai.ObjectiveManager.GetActiveObjectives<AIObjectiveGetItem>())
+                    {
+                        if (ReferenceEquals(obj?.TargetItem, item))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static bool ContainsProtectedNestedItem(Item root, int depth)
+        {
+            if (depth >= 4 || root?.OwnInventory == null || root.OwnInventory.IsEmpty()) { return false; }
+            using var childrenSnap = XeInventorySnapshot.SnapshotAll(root.OwnInventory);
+            for (int i = 0; i < childrenSnap.Count; i++)
+            {
+                var child = childrenSnap[i];
+                if (child.Removed) { continue; }
+                if (child.HasTag(DontTakeTag) ||
+                    child.OrderedToBeIgnored ||
+                    child.HasTag(Tags.IgnoredByAI) ||
+                    (child.SpawnedInNonPlayerOutpostOrSubmarine && !child.AllowStealing) ||
+                    XeMissionBridge.IsProtectedMissionItem(child) ||
+                    XeExternalStorageRegistry.IsExternalStorageItem(child) ||
+                    HomeAndHarborCompat.IsTrackedColonyResourceItem(child))
+                {
+                    return true;
+                }
+                if (child.OwnInventory != null && ContainsProtectedNestedItem(child, depth + 1))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool HasStoragePermissionForCandidateSub(Character? actor, Submarine? candSub, Submarine termSub)
+        {
+            if (actor == null || candSub == null || XeDebugMode.Enabled || XeServices.Network == null) { return true; }
+            if (candSub == termSub) { return true; }
+            var candGrid = XenoEnergistics.Display.XeDisplayTelemetryService.ResolveGridForSubmarine(candSub);
+            if (candGrid != null && candGrid.IsOnline && !XeServices.Network.HasStoragePermission(actor, candGrid.GridId))
+            {
+                return false;
+            }
             return true;
         }
 
@@ -231,10 +306,10 @@ namespace XenoEnergistics.Storage
             {
                 return empty;
             }
-            if (actor != null && XeServices.Network != null)
+            if (actor != null && !XeDebugMode.Enabled && XeServices.Network != null)
             {
                 var grid = XeServices.Network.ResolveGridForTerminal(terminalId, actor);
-                if (grid != null && grid.IsOnline && !XeServices.Network.HasStoragePermission(actor, grid.GridId))
+                if (grid == null || !grid.IsOnline || !XeServices.Network.HasStoragePermission(actor, grid.GridId))
                 {
                     return empty;
                 }
@@ -249,6 +324,7 @@ namespace XenoEnergistics.Storage
                 var it = allItems[i];
                 if (!IsEligibleLooseFloorItem(it)) { continue; }
                 if (!XeDebugMode.Enabled && !SubmarineBoundaryGuard.IsPlayerManagedSubmarine(it.Submarine, team)) { continue; }
+                if (!HasStoragePermissionForCandidateSub(actor, it.Submarine, termSub)) { continue; }
 
                 var cat = ClassifyPrefab(it.Prefab);
                 if (!categoryMask.HasFlag(cat)) { continue; }
@@ -298,7 +374,7 @@ namespace XenoEnergistics.Storage
                 CategoryMask = (byte)categoryMask,
                 TotalLooseCount = totalMatched,
                 EstimatedCostKj = estCost,
-                Entries = list.ToArray()
+                Entries = XeNetLimits.ClampArray(list.ToArray(), XeNetLimits.MaxMediumEntries)
             };
         }
 
@@ -346,6 +422,7 @@ namespace XenoEnergistics.Storage
                 var it = allItems[i];
                 if (!IsEligibleLooseFloorItem(it)) { continue; }
                 if (!XeDebugMode.Enabled && !SubmarineBoundaryGuard.IsPlayerManagedSubmarine(it.Submarine, actor!.TeamID)) { continue; }
+                if (!HasStoragePermissionForCandidateSub(actor, it.Submarine, termSub)) { continue; }
                 if (!categoryMask.HasFlag(ClassifyPrefab(it.Prefab))) { continue; }
                 targets.Add(it);
             }

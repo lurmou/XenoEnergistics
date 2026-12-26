@@ -172,7 +172,7 @@ namespace XenoEnergistics.Display
 
         public static void OnItemRemoved(Item? item)
         {
-            if (item == null || MachineIndexBySub.Count == 0)
+            if (item == null || !XeRuntime.IsMainThread || Submarine.Unloading || GameMain.GameSession?.RoundEnding == true || MachineIndexBySub.Count == 0)
             {
                 return;
             }
@@ -223,9 +223,11 @@ namespace XenoEnergistics.Display
             return JsonSerializer.Serialize(snapshot, JsonOptions);
         }
 
+        public const int MaxTelemetryJsonLength = 64 * 1024;
+
         public static XeDisplayTelemetrySnapshot? DeserializeTelemetry(string? json)
         {
-            if (string.IsNullOrWhiteSpace(json)) { return null; }
+            if (string.IsNullOrWhiteSpace(json) || json.Length > MaxTelemetryJsonLength) { return null; }
             try
             {
                 return JsonSerializer.Deserialize<XeDisplayTelemetrySnapshot>(json, JsonOptions);
@@ -243,6 +245,10 @@ namespace XenoEnergistics.Display
             {
                 _clientHudTelemetryCache = snapshot;
                 return;
+            }
+            if (ClientTelemetryCache.Count >= 128 && !ClientTelemetryCache.ContainsKey(snapshot.MasterPanelId))
+            {
+                ClientTelemetryCache.Clear();
             }
             ClientTelemetryCache[snapshot.MasterPanelId] = snapshot;
         }
@@ -389,7 +395,7 @@ namespace XenoEnergistics.Display
 
         public static void Tick(float deltaTime)
         {
-            if (!Authority.IsServerAuthority) { return; }
+            if (!Authority.IsServerAuthority || !XeRuntime.IsActiveGameplayContext()) { return; }
 
             _sampleAccum += Math.Max(0f, deltaTime);
             if (_sampleAccum < SampleIntervalSeconds)
@@ -482,7 +488,7 @@ namespace XenoEnergistics.Display
 
         public static List<XeDisplayFaultEntry> ScanSubmarineFaults(Submarine? sub, int maxEntries = 8)
         {
-            if (sub == null)
+            if (sub == null || Submarine.Unloading)
             {
                 return new List<XeDisplayFaultEntry>();
             }

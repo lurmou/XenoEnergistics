@@ -180,6 +180,22 @@ namespace XenoEnergistics.UI
             }
         }
 
+        public static void DisposeCachedSprites()
+        {
+            cachedXeHeaderIcon?.Remove();
+            cachedXeHeaderIcon = null;
+            cachedXeHeaderTex = null;
+            cachedClockSprite?.Remove();
+            cachedClockSprite = null;
+            cachedClockTex = null;
+            foreach (var sprite in CachedUiIcons.Values)
+            {
+                sprite?.Remove();
+            }
+            CachedUiIcons.Clear();
+            cachedUiIconTex = null;
+        }
+
         public static Sprite? GetUiIconSprite(XeUiIcon icon)
         {
             Sprite? sourceSprite = null;
@@ -396,13 +412,39 @@ namespace XenoEnergistics.UI
                 "reactorfuel" => "fuel",
                 "oxygensource" or "refillableoxygensource" => "oxygentank",
                 "weldingfuel" or "weldingtoolfuel" => "weldingfueltank",
+                "ammo" or "magazine" => "ammobox",
                 _ => null
             };
             if (aliasCat != null)
             {
                 return ResolveTokenDisplayName(aliasCat);
             }
+            var vanillaCat = TextManager.Get("mapentitycategory." + trimmed.ToLowerInvariant());
+            if (vanillaCat.Loaded && !string.IsNullOrWhiteSpace(vanillaCat.Value))
+            {
+                return vanillaCat.Value;
+            }
             return trimmed;
+        }
+
+        public static string FormatTokenListLocalized(string? rawCsv)
+        {
+            if (string.IsNullOrWhiteSpace(rawCsv)) { return string.Empty; }
+            var tokens = XenoEnergistics.Storage.XeTagFilter.ParseTokens(rawCsv);
+            if (tokens.Length == 0) { return string.Empty; }
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var names = new List<string>(tokens.Length);
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                string tok = tokens[i];
+                if (string.IsNullOrWhiteSpace(tok)) { continue; }
+                string display = ResolveTokenDisplayName(tok);
+                if (!string.IsNullOrWhiteSpace(display) && seen.Add(display))
+                {
+                    names.Add(display);
+                }
+            }
+            return string.Join(", ", names);
         }
 
         public static List<string> CollectUsefulTags(ItemPrefab? prefab)
@@ -457,7 +499,7 @@ namespace XenoEnergistics.UI
                 _ => TextManager.Get("xe.ui.state.none").Fallback("Unset").Value
             };
             string hint = TextManager.Get("xe.ui.cat.cycle.tip").Fallback("Click: None -> Allow -> Deny -> None").Value;
-            return $"{name} ({def.Tag}): {stateLabel}\n{hint}";
+            return $"{name}: {stateLabel}\n{hint}";
         }
 
         public static string FormatFilterChipTooltip(string token, bool isDeny, bool isExactPrefab)
@@ -472,10 +514,7 @@ namespace XenoEnergistics.UI
             string hint = isExactPrefab
                 ? TextManager.Get("xe.ui.chip.exact.tip").Fallback("LMB: Allow/Deny | Ctrl+Click: Switch to Tag | Shift+Click: Remove").Value
                 : TextManager.Get("xe.ui.chip.tag.tip").Fallback("LMB: Allow/Deny | Shift+Click: Remove").Value;
-            string header = string.Equals(name, token, StringComparison.OrdinalIgnoreCase)
-                ? name
-                : $"{name} [{token}]";
-            return $"{header}\n{ruleLabel}  {matchKind}\n{hint}";
+            return $"{name}\n{ruleLabel}  {matchKind}\n{hint}";
         }
 
         public static string FormatCountChipTooltip(string token, int count, bool isQuota)
@@ -486,10 +525,7 @@ namespace XenoEnergistics.UI
                 : TextManager.Get("xe.bus.keeplist").Fallback("Keep").Value;
             string qtyText = count == int.MaxValue ? "∞" : $"x{count}";
             string hint = TextManager.Get("xe.ui.countchip.tip").Fallback("LMB: +1 | Ctrl+Click: -1 | Wheel: +/-1 | Shift+Click: Remove").Value;
-            string header = string.Equals(name, token, StringComparison.OrdinalIgnoreCase)
-                ? name
-                : $"{name} [{token}]";
-            return $"{header}\n{modeLabel}: {qtyText}\n{hint}";
+            return $"{name}\n{modeLabel}: {qtyText}\n{hint}";
         }
     }
 }

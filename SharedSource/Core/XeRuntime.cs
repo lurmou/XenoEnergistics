@@ -13,14 +13,42 @@ namespace XenoEnergistics.Core
         private static PluginRoundStartedDelegate? roundStartedHook;
         private static PluginRoundEndedDelegate? roundEndedHook;
         private static PluginOnPostUpdateDelegate? postUpdateHook;
+        private static int mainThreadId;
+        private static volatile bool pendingRoundStartInit;
         private static bool initialized;
+
+        public static bool IsMainThread => mainThreadId == 0 || Environment.CurrentManagedThreadId == mainThreadId;
+
+        public static bool IsItemRemovalBlocked() =>
+            !IsMainThread ||
+            Submarine.Unloading ||
+            GameMain.GameSession is not { IsRunning: true, RoundEnding: false } ||
+            XenoEnergistics.Compat.HomeAndHarborCompat.IsSavingOutpost;
+
+        public static bool IsGameplayServerActive() =>
+            Authority.IsServerAuthority && IsActiveGameplayContext();
+
+        private static void RegisterCoreStaticCacheResets()
+        {
+            XeSessionLifecycle.RegisterStaticCacheReset("VaultSerializer", XenoEnergistics.Storage.XeVaultSerializer.ClearStaticCaches);
+            XeSessionLifecycle.RegisterStaticCacheReset("ConditionStorageBridge", XenoEnergistics.Storage.XeConditionStorageBridge.ClearStaticCaches);
+            XeSessionLifecycle.RegisterStaticCacheReset("IoStorageSlotStackAdapter", XenoEnergistics.Compat.IoStorageSlotStackAdapter.ClearStaticCaches);
+            XeSessionLifecycle.RegisterStaticCacheReset("StorageService", XenoEnergistics.Storage.XeStorageService.ClearStaticCaches);
+            XeSessionLifecycle.RegisterStaticCacheReset("ItemVariantHelper", XenoEnergistics.Storage.XeItemVariantHelper.ClearStaticCaches);
+            XeSessionLifecycle.RegisterStaticCacheReset("InventorySnapshotPool", XenoEnergistics.Storage.XeInventorySnapshot.ClearPool);
+#if CLIENT
+            XeSessionLifecycle.RegisterStaticCacheReset("RuleIconHelper", XenoEnergistics.UI.XeRuleIconHelper.DisposeCachedSprites);
+#endif
+        }
 
         public static void Initialize(ISimpleHookService hooks)
         {
             if (initialized) { return; }
             initialized = true;
+            mainThreadId = Environment.CurrentManagedThreadId;
             hookService = hooks;
 
+            RegisterCoreStaticCacheResets();
             EnsureServicesCreated();
 
             roundStartedHook = OnRoundStarted;
@@ -34,7 +62,9 @@ namespace XenoEnergistics.Core
 
         public static void OnContentLoaded()
         {
+            RegisterCoreStaticCacheResets();
             EnsureServicesCreated();
+            XeSessionLifecycle.RunStaticCacheResets();
             XeHarmonyPatches.RetryOptionalCompatPatches();
         }
 
@@ -76,6 +106,21 @@ namespace XenoEnergistics.Core
 
         private static void OnRoundStarted(GameSession gameSession)
         {
+            _ = gameSession;
+            // Barotrauma runs PluginRoundStartedDelegate inside CampaignMode.SelectSummaryScreen's
+            // background Task.Run(StartRound) thread before IsRunning becomes true. Defer non-thread-safe
+            // Harmony.Patch, recipe catalog warmup, and controller hydration to the first main-thread tick.
+            if (!IsActiveGameplayContext())
+            {
+                pendingRoundStartInit = true;
+                return;
+            }
+            RunRoundStartInitOnMainThread();
+        }
+
+        private static void RunRoundStartInitOnMainThread()
+        {
+            pendingRoundStartInit = false;
             EnsureServicesCreated();
             XeHarmonyPatches.RetryOptionalCompatPatches();
             if (Authority.IsMultiplayer && XeDebugMode.Enabled)
@@ -120,6 +165,7 @@ namespace XenoEnergistics.Core
 
         private static void OnRoundEnded(GameSession gameSession)
         {
+            pendingRoundStartInit = false;
             RunAllRoundResets();
 #if SERVER
             XenoEnergistics.Net.ServerMessenger.ClearRoundCaches();
@@ -138,8 +184,27 @@ namespace XenoEnergistics.Core
 #endif
         }
 
+        public static bool IsActiveGameplayContext()
+        {
+            if (!IsMainThread || Submarine.Unloading) { return false; }
+            if (GameMain.GameSession is not { IsRunning: true, RoundEnding: false }) { return false; }
+#if CLIENT
+            if (Screen.Selected != GameMain.GameScreen) { return false; }
+#endif
+            return true;
+        }
+
         private static void OnPostUpdate(float deltaTime)
         {
+            // Never tick simulation/accounting while on RoundSummaryScreen, main menu, unloading, or
+            // during CampaignMode.SelectSummaryScreen's background Task.Run(StartRound) transition.
+            if (!IsActiveGameplayContext()) { return; }
+
+            if (pendingRoundStartInit)
+            {
+                RunRoundStartInitOnMainThread();
+            }
+
             if (Authority.IsClientOnly)
             {
                 XenoEnergistics.Power.XePowerTrendHistory.Tick(deltaTime);
@@ -188,6 +253,8 @@ namespace XenoEnergistics.Core
             hookService = null;
 
             RunAllRoundResets();
+            XenoEnergistics.Compat.HomeAndHarborCompat.Reset();
+            XeSessionLifecycle.RunStaticCacheResets();
             XeSessionLifecycle.ClearRegistrations();
         }
     }

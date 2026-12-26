@@ -440,6 +440,7 @@
   <xe.relocator.pack.ready>좌클릭: %1 포장</xe.relocator.pack.ready>
   <xe.relocator.notempty>포장하기 전에 컨테이너를 비우세요</xe.relocator.notempty>
   <xe.relocator.haswires>포장하기 전에 모든 전선을 분리하세요</xe.relocator.haswires>
+  <xe.relocator.linkedmachine>다른 선내 설비와 기본 연결되어 있어 포장할 수 없습니다</xe.relocator.linkedmachine>
   <xe.relocator.outsidehull>아군 잠수함 선체 내부에만 설치할 수 있습니다</xe.relocator.outsidehull>
   <xe.relocator.blockedwall>잠수함 선체 벽/갑판에 막혀 있습니다</xe.relocator.blockedwall>
   <xe.relocator.blockeditem>기존 설비 또는 캐비닛과 겹칩니다</xe.relocator.blockeditem>
@@ -448,13 +449,16 @@
   <xe.relocator.deploy.invalid>%1 (아군 잠수함 내부에서 가까이 조준하세요)</xe.relocator.deploy.invalid>
   <xe.relocator.msg.packed>함내 설비 1개를 상자로 포장했습니다</xe.relocator.msg.packed>
   <xe.relocator.msg.deployed>함내 설비를 벽에 설치했습니다</xe.relocator.msg.deployed>
+  <xe.relocator.msg.deployedlinks>함내 설비를 벽에 설치했습니다 (설비 링크 %1개 복원)</xe.relocator.msg.deployedlinks>
+  <xe.relocator.msg.deployedlinkscleared>함내 설비를 벽에 설치했습니다 (원래 연결 설비가 이 잠수함에 없어 링크 해제)</xe.relocator.msg.deployedlinkscleared>
+  <xe.packed.tooltip.links>링크 유지: %1</xe.packed.tooltip.links>
 
   <xe.wpower.profile.normal>일반</xe.wpower.profile.normal>
   <xe.wpower.profile.silent>정숙</xe.wpower.profile.silent>
   <xe.wpower.profile.combat>전투</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>비상</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>무선 배전 프로필이 변경되었습니다</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1kW  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>예비량</xe.powerhub.reserve>
   <xe.powerhub.chargecap>충전 상한</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>중지</xe.powerhub.chargeoff>

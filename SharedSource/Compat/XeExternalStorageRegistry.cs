@@ -79,6 +79,23 @@ namespace XenoEnergistics.Compat
             }
         }
 
+        public static bool IsAdaptedHostComponent(Type? componentType)
+        {
+            if (componentType == null)
+            {
+                return false;
+            }
+            var adapters = _adapters;
+            for (int i = 0; i < adapters.Length; i++)
+            {
+                if (adapters[i].IsAdaptedHostComponent(componentType))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         public static bool IsExternalStorageItem(Item? item)
         {
             if (item == null || item.Removed)

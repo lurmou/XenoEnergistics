@@ -201,9 +201,17 @@ namespace XenoEnergistics.Core
             var costs = resourceCosts.Where(c => AppliesForLevel(c, currentLevel)).ToList();
             if (costs.Count == 0) { return true; }
 
-            var physItems = (FindAllAllowedSubItemsMethod?.Invoke(null, new object?[] { character }) as IEnumerable<Item>)
-                ?.Where(it => it != null && !it.Removed && !it.IsInRemoveQueue).ToList()
-                ?? new List<Item>();
+            List<Item> physItems;
+            try
+            {
+                physItems = (FindAllAllowedSubItemsMethod?.Invoke(null, new object?[] { character }) as IEnumerable<Item>)
+                    ?.Where(it => it != null && !it.Removed && !it.IsInRemoveQueue).ToList()
+                    ?? new List<Item>();
+            }
+            catch
+            {
+                physItems = new List<Item>();
+            }
 
             // Fast check: if physical items alone cover all costs, let vanilla handle completely untouched.
             var checkPhysUsed = new HashSet<ushort>();
@@ -284,12 +292,20 @@ namespace XenoEnergistics.Core
                 }
             }
 
-            var takenPrefabs = new List<ItemPrefab>(physToConsume.Count + virtualToConsume.Count);
-            // Consume virtual resources first and verify full fulfillment before queueing physical removals.
+            // Pre-resolve every virtual prefab before consuming anything so missing prefabs never leave partial deductions.
+            var resolvedVirtual = new List<(Identifier Id, ItemPrefab Prefab, int Count)>(virtualToConsume.Count);
             for (int i = 0; i < virtualToConsume.Count; i++)
             {
                 var (id, cnt) = virtualToConsume[i];
                 if (!ItemPrefab.Prefabs.TryGet(id, out var pf) || pf == null) { return true; }
+                resolvedVirtual.Add((id, pf, cnt));
+            }
+
+            var takenPrefabs = new List<ItemPrefab>(physToConsume.Count + resolvedVirtual.Count);
+            // Consume virtual resources first and verify full fulfillment before queueing physical removals.
+            for (int i = 0; i < resolvedVirtual.Count; i++)
+            {
+                var (id, pf, cnt) = resolvedVirtual[i];
                 int consumed = storage.TryConsumePlayerSubVirtualL1Matching(
                     p => p.Identifier.Equals(id),
                     cnt,
@@ -301,6 +317,11 @@ namespace XenoEnergistics.Core
                 for (int n = 0; n < consumed; n++)
                 {
                     takenPrefabs.Add(pf);
+                }
+                if (consumed < cnt)
+                {
+                    // Mid-call stock drift prevented full virtual fulfillment; abort before removing physical items.
+                    return true;
                 }
             }
 

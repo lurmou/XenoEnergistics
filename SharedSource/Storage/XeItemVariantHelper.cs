@@ -56,6 +56,14 @@ namespace XenoEnergistics.Storage
         private static readonly Dictionary<Identifier, bool> HiddenSyntheticPrefabCache = new();
         private static readonly object HiddenSyntheticCacheLock = new();
 
+        public static void ClearStaticCaches()
+        {
+            lock (HiddenSyntheticCacheLock)
+            {
+                HiddenSyntheticPrefabCache.Clear();
+            }
+        }
+
         /// <summary>
         /// Pure XML check for Barotrauma's hidden engine-managed internal ammo/projectile chambers
         /// (e.g. fuel rods spawning hidden nucleargunbolt, magazines spawning smground/hmground,
@@ -221,10 +229,12 @@ namespace XenoEnergistics.Storage
                 return XeItemVariantInfo.Empty;
             }
 
-            var directChildren = new List<Item>();
-            foreach (var child in ownInv.AllItems)
+            using var directChildrenLease = XeInventorySnapshot.SnapshotAll(ownInv);
+            var directChildren = new List<Item>(directChildrenLease.Count);
+            for (int di = 0; di < directChildrenLease.Count; di++)
             {
-                if (child != null && !child.Removed && child.Prefab != null)
+                var child = directChildrenLease[di];
+                if (!child.Removed && child.Prefab != null)
                 {
                     directChildren.Add(child);
                 }
@@ -261,9 +271,10 @@ namespace XenoEnergistics.Storage
                 {
                     int magCap = ComputeTotalItemCapacity(magCont, magInv);
                     int magCount = 0;
-                    foreach (var bullet in magInv.AllItems)
+                    using var magSnap = XeInventorySnapshot.SnapshotAll(magInv);
+                    for (int bi = 0; bi < magSnap.Count; bi++)
                     {
-                        if (bullet != null && !bullet.Removed) { magCount++; }
+                        if (!magSnap[bi].Removed) { magCount++; }
                     }
                     float fillPct = Math.Clamp(magCount / (float)Math.Max(1, magCap), 0f, 1f);
                     string vKey = magCount <= 0
@@ -829,9 +840,11 @@ namespace XenoEnergistics.Storage
             sb.Append(magId).Append(":1:").Append(fillInt.ToString(CultureInfo.InvariantCulture));
 
             var bullets = new Dictionary<string, (int Count, float CondSum)>(StringComparer.OrdinalIgnoreCase);
-            foreach (var b in magInv.AllItems)
+            using var magSnap = XeInventorySnapshot.SnapshotAll(magInv);
+            for (int bi = 0; bi < magSnap.Count; bi++)
             {
-                if (b == null || b.Removed || b.Prefab == null) { continue; }
+                var b = magSnap[bi];
+                if (b.Removed || b.Prefab == null) { continue; }
                 string bid = b.Prefab.Identifier.Value;
                 if (string.IsNullOrEmpty(bid)) { continue; }
                 float pct = b.MaxCondition > 0f ? Math.Clamp(b.ConditionPercentage, 0f, 100f) : 100f;
@@ -952,9 +965,16 @@ namespace XenoEnergistics.Storage
 
         private static float ReadSavedConditionPercentage(XElement itemEl, Identifier prefabId)
         {
+            string? pctAttr = itemEl.Attribute("conditionpercentage")?.Value;
+            if (!string.IsNullOrWhiteSpace(pctAttr) &&
+                float.TryParse(pctAttr, NumberStyles.Float, CultureInfo.InvariantCulture, out float pct) &&
+                float.IsFinite(pct))
+            {
+                return Math.Clamp(pct, 0f, 100f);
+            }
             string? condAttr = itemEl.Attribute("condition")?.Value;
             if (string.IsNullOrWhiteSpace(condAttr)) { return 100f; }
-            if (!float.TryParse(condAttr, NumberStyles.Float, CultureInfo.InvariantCulture, out float cond)) { return 100f; }
+            if (!float.TryParse(condAttr, NumberStyles.Float, CultureInfo.InvariantCulture, out float cond) || !float.IsFinite(cond)) { return 100f; }
             if (ItemPrefab.Prefabs.TryGet(prefabId, out var prefab) && prefab != null && prefab.Health > 0f)
             {
                 return Math.Clamp((cond / prefab.Health) * 100f, 0f, 100f);

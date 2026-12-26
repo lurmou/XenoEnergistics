@@ -38,16 +38,16 @@ namespace Barotrauma.Items.Components
             }
         }
 
-        [Serialize("", IsPropertySaveable.Yes, description: "Serialized layout & widget configuration for this XE display panel.")]
+        [Serialize("", IsPropertySaveable.Yes, description: "Serialized layout & widget configuration for this XE display panel.", alwaysUseInstanceValues: true)]
         public string DisplayConfigJson { get; set; } = string.Empty;
 
-        [Serialize(false, IsPropertySaveable.Yes, description: "Keep this display panel standalone without merging into adjacent screens."), Editable]
+        [Serialize(false, IsPropertySaveable.Yes, description: "Keep this display panel standalone without merging into adjacent screens.", alwaysUseInstanceValues: true), Editable]
         public bool Standalone { get; set; }
 
-        [Serialize(0, IsPropertySaveable.Yes, description: "Merge group ID (0-3); panels only merge with matching group IDs."), Editable(0, 3)]
+        [Serialize(0, IsPropertySaveable.Yes, description: "Merge group ID (0-3); panels only merge with matching group IDs.", alwaysUseInstanceValues: true), Editable(0, 3)]
         public int MergeGroup { get; set; }
 
-        [Serialize("", IsPropertySaveable.Yes, description: "Custom screen title."), Editable]
+        [Serialize("", IsPropertySaveable.Yes, description: "Custom screen title.", alwaysUseInstanceValues: true), Editable]
         public string DisplayName { get; set; } = string.Empty;
 
         public XeDisplayConfig CachedConfig
@@ -81,23 +81,27 @@ namespace Barotrauma.Items.Components
             if (idRemap != null && !ReferenceEquals(idRemap, IdRemap.DiscardId) && !string.IsNullOrWhiteSpace(DisplayConfigJson))
             {
                 EnsureConfigParsed();
-                bool changed = false;
-                for (int i = 0; i < _cachedConfig.Widgets.Count; i++)
+                if (!_preserveCorruptRawConfig)
                 {
-                    var w = _cachedConfig.Widgets[i];
-                    if (w.TargetMachineId == 0) { continue; }
-                    ushort mapped = idRemap.GetOffsetId(w.TargetMachineId);
-                    if (mapped != 0 && mapped != w.TargetMachineId)
+                    bool changed = false;
+                    for (int i = 0; i < _cachedConfig.Widgets.Count; i++)
                     {
-                        w.TargetMachineId = mapped;
-                        changed = true;
+                        var w = _cachedConfig.Widgets[i];
+                        if (w.TargetMachineId == 0) { continue; }
+                        ushort mapped = idRemap.GetOffsetId(w.TargetMachineId);
+                        if (mapped != w.TargetMachineId)
+                        {
+                            // Clear unmapped IDs (mapped == 0) so recycled ushort IDs never collide with unrelated machines
+                            w.TargetMachineId = mapped;
+                            changed = true;
+                        }
                     }
-                }
-                if (changed)
-                {
-                    DisplayConfigJson = XeDisplayConfigCodec.Serialize(_cachedConfig);
-                    _lastParsedJson = DisplayConfigJson;
-                    ConfigRevision++;
+                    if (changed)
+                    {
+                        DisplayConfigJson = XeDisplayConfigCodec.Serialize(_cachedConfig);
+                        _lastParsedJson = DisplayConfigJson;
+                        ConfigRevision++;
+                    }
                 }
             }
         }
@@ -171,6 +175,7 @@ namespace Barotrauma.Items.Components
             MergeGroup = normalized.MergeGroup;
             DisplayName = normalized.DisplayName;
             _cachedConfig = normalized;
+            _preserveCorruptRawConfig = false;
             _lastParsedJson = XeDisplayConfigCodec.Serialize(normalized);
             DisplayConfigJson = _lastParsedJson;
             ConfigRevision++;
@@ -240,6 +245,10 @@ namespace Barotrauma.Items.Components
             {
                 return;
             }
+            if (!XeRuntime.IsActiveGameplayContext())
+            {
+                return;
+            }
 
             _signalRefreshAccum += Math.Max(0f, deltaTime);
             if (_signalRefreshAccum < SignalRefreshIntervalSeconds)
@@ -292,6 +301,8 @@ namespace Barotrauma.Items.Components
             }
         }
 
+        private bool _preserveCorruptRawConfig;
+
         private void EnsureConfigParsed()
         {
             string raw = DisplayConfigJson ?? string.Empty;
@@ -300,7 +311,17 @@ namespace Barotrauma.Items.Components
                 return;
             }
 
-            _cachedConfig = XeDisplayConfigCodec.Deserialize(raw);
+            if (!XeDisplayConfigCodec.TryDeserialize(raw, out var parsed))
+            {
+                _preserveCorruptRawConfig = true;
+                _cachedConfig = new XeDisplayConfig();
+                _lastParsedJson = raw;
+                ConfigRevision++;
+                return;
+            }
+
+            _preserveCorruptRawConfig = false;
+            _cachedConfig = parsed;
             _lastParsedJson = raw;
             if (!string.IsNullOrWhiteSpace(DisplayName) && string.IsNullOrWhiteSpace(_cachedConfig.DisplayName))
             {

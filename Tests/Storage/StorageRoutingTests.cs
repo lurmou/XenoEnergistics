@@ -499,6 +499,66 @@ namespace XenoEnergistics.Tests.Storage
         }
 
         [Fact]
+        public void XeCabinetRuleCodec_RemapWithAnchors_PreservesUnmappedCrossSubRulesSafely()
+        {
+            var rules = new Dictionary<ushort, XeBusConfig>
+            {
+                [10] = new XeBusConfig { AllowTags = "medical", Priority = 2 },
+                [20] = new XeBusConfig { AllowTags = "deepdiving", Priority = 4 }
+            };
+            var anchors = new Dictionary<ushort, XeCabinetRuleAnchor>
+            {
+                [10] = new XeCabinetRuleAnchor("medcabinet", "Barsuk", 100f, 50f),
+                [20] = new XeCabinetRuleAnchor("divingsuitlocker", "Shuttle", -40f, 12f)
+            };
+
+            string json = XeCabinetRuleCodec.SerializeWithAnchors(rules, anchors, null);
+            string remappedJson = XeCabinetRuleCodec.RemapSerializedRulesWithAnchors(
+                json,
+                oldId => oldId == 10 ? (ushort)510 : (ushort)0,
+                out var liveRules,
+                out var liveAnchors,
+                out var pendingExternal);
+
+            Assert.Single(liveRules);
+            Assert.Equal("medical", liveRules[510].AllowTags);
+            Assert.Equal("medcabinet", liveAnchors[510].PrefabId);
+
+            // Cross-sub container (ID 20) is absent from this submarine's IdRemap: must NOT collide
+            // into liveRules under stale ID 20, yet must survive in pendingExternal and re-serialize.
+            Assert.False(liveRules.ContainsKey(20));
+            Assert.Single(pendingExternal);
+            Assert.Equal((ushort)0, pendingExternal[0].CabinetId);
+            Assert.Equal("divingsuitlocker", pendingExternal[0].PrefabId);
+            Assert.Equal("Shuttle", pendingExternal[0].SubName);
+            Assert.Equal("deepdiving", pendingExternal[0].Config.AllowTags);
+
+            var reEntries = XeCabinetRuleCodec.DeserializeEntries(remappedJson);
+            Assert.Equal(2, reEntries.Count);
+        }
+
+        [Fact]
+        public void IsHardLinkSecurityViolation_SeparatesCrossTeamFromTransientDisconnects()
+        {
+            Assert.True(XenoEnergistics.Network.XeNetworkService.IsHardLinkSecurityViolation(
+                CharacterTeamType.Team1, CharacterTeamType.FriendlyNPC, XeLinkFailReason.OutpostProtected));
+            Assert.True(XenoEnergistics.Network.XeNetworkService.IsHardLinkSecurityViolation(
+                CharacterTeamType.Team1, CharacterTeamType.Team2, XeLinkFailReason.NotSameTeam));
+            Assert.True(XenoEnergistics.Network.XeNetworkService.IsHardLinkSecurityViolation(
+                CharacterTeamType.Team1, CharacterTeamType.FriendlyNPC, XeLinkFailReason.NotSameTeam));
+
+            // Temporary undock (same team), loading transition (None team), and transient interactable flags stay non-destructive.
+            Assert.False(XenoEnergistics.Network.XeNetworkService.IsHardLinkSecurityViolation(
+                CharacterTeamType.Team1, CharacterTeamType.Team1, XeLinkFailReason.NotSameTeam));
+            Assert.False(XenoEnergistics.Network.XeNetworkService.IsHardLinkSecurityViolation(
+                CharacterTeamType.Team1, CharacterTeamType.None, XeLinkFailReason.NotSameTeam));
+            Assert.False(XenoEnergistics.Network.XeNetworkService.IsHardLinkSecurityViolation(
+                CharacterTeamType.None, CharacterTeamType.Team1, XeLinkFailReason.InvalidEntity));
+            Assert.False(XenoEnergistics.Network.XeNetworkService.IsHardLinkSecurityViolation(
+                CharacterTeamType.Team1, CharacterTeamType.Team1, XeLinkFailReason.None));
+        }
+
+        [Fact]
         public void ParseAllowedSlotCombinations_HandlesHandsCombosAndDefaults()
         {
             Assert.Empty(XeItemPolicy.ParseAllowedSlotCombinations(null));

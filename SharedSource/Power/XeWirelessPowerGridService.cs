@@ -40,6 +40,14 @@ namespace XenoEnergistics.Power
     {
         public ushort EntityId { get; set; }
         public XePowerPriorityTier Tier { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? PrefabId { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? SubName { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public float? LocalX { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public float? LocalY { get; set; }
     }
 
     public readonly struct XeSubPowerGridSnapshot
@@ -210,13 +218,19 @@ namespace XenoEnergistics.Power
             return JsonSerializer.Serialize(entries, JsonOptions);
         }
 
+        public const int MaxSerializedLength = 32 * 1024;
+
         public static string RemapSerializedEntries(string? json, Func<int, ushort> remapId)
         {
             if (string.IsNullOrWhiteSpace(json) || remapId == null)
             {
                 return string.Empty;
             }
-            var parsed = DeserializeEntries(json);
+            if (!TryDeserializeEntries(json, out var parsed))
+            {
+                // Preserve corrupt or oversized raw blob read-only rather than wiping on save
+                return json;
+            }
             if (parsed.Count == 0)
             {
                 return string.Empty;
@@ -226,34 +240,59 @@ namespace XenoEnergistics.Power
             for (int i = 0; i < parsed.Count; i++)
             {
                 var e = parsed[i];
-                if (e == null || e.EntityId == 0 || !Enum.IsDefined(typeof(XePowerPriorityTier), e.Tier))
+                if (e == null || !Enum.IsDefined(typeof(XePowerPriorityTier), e.Tier))
                 {
                     continue;
                 }
-                ushort mapped = remapId(e.EntityId);
+                ushort mapped = e.EntityId != 0 ? remapId(e.EntityId) : (ushort)0;
                 if (mapped != 0 && seen.Add(mapped))
                 {
-                    remapped.Add(new XeWirelessPowerEntry { EntityId = mapped, Tier = e.Tier });
+                    remapped.Add(new XeWirelessPowerEntry
+                    {
+                        EntityId = mapped,
+                        Tier = e.Tier,
+                        PrefabId = string.IsNullOrWhiteSpace(e.PrefabId) ? null : e.PrefabId.Trim(),
+                        SubName = string.IsNullOrWhiteSpace(e.SubName) ? null : e.SubName.Trim(),
+                        LocalX = e.LocalX.HasValue && float.IsFinite(e.LocalX.Value) ? e.LocalX : null,
+                        LocalY = e.LocalY.HasValue && float.IsFinite(e.LocalY.Value) ? e.LocalY : null
+                    });
+                }
+                else if (mapped == 0 && !string.IsNullOrWhiteSpace(e.PrefabId))
+                {
+                    remapped.Add(new XeWirelessPowerEntry
+                    {
+                        EntityId = 0,
+                        Tier = e.Tier,
+                        PrefabId = e.PrefabId.Trim(),
+                        SubName = string.IsNullOrWhiteSpace(e.SubName) ? null : e.SubName.Trim(),
+                        LocalX = e.LocalX.HasValue && float.IsFinite(e.LocalX.Value) ? e.LocalX : null,
+                        LocalY = e.LocalY.HasValue && float.IsFinite(e.LocalY.Value) ? e.LocalY : null
+                    });
                 }
             }
             return remapped.Count == 0 ? string.Empty : SerializeEntries(remapped);
         }
 
+        public static bool TryDeserializeEntries(string? json, out List<XeWirelessPowerEntry> entries)
+        {
+            return XePersistentJson.TryDeserializeArray(
+                json,
+                MaxSerializedLength,
+                out entries,
+                validateAndNormalize: e =>
+                {
+                    if (!Enum.IsDefined(typeof(XePowerPriorityTier), e.Tier)) { return false; }
+                    if (e.LocalX.HasValue && !float.IsFinite(e.LocalX.Value)) { e.LocalX = null; }
+                    if (e.LocalY.HasValue && !float.IsFinite(e.LocalY.Value)) { e.LocalY = null; }
+                    return e.EntityId != 0 || !string.IsNullOrWhiteSpace(e.PrefabId);
+                },
+                options: JsonOptions);
+        }
+
         public static List<XeWirelessPowerEntry> DeserializeEntries(string? json)
         {
-            if (string.IsNullOrWhiteSpace(json))
-            {
-                return new List<XeWirelessPowerEntry>();
-            }
-            try
-            {
-                return JsonSerializer.Deserialize<List<XeWirelessPowerEntry>>(json, JsonOptions)
-                    ?? new List<XeWirelessPowerEntry>();
-            }
-            catch
-            {
-                return new List<XeWirelessPowerEntry>();
-            }
+            TryDeserializeEntries(json, out var result);
+            return result;
         }
 
         internal static Connection? GetPowerIn(Powered p)
@@ -776,7 +815,15 @@ namespace XenoEnergistics.Power
             {
                 if (Entity.FindEntityByID(kv.Key) is Item it && !it.Removed && it.Submarine?.ID == submarineId)
                 {
-                    result.Add(new XeWirelessPowerEntry { EntityId = kv.Key, Tier = kv.Value });
+                    result.Add(new XeWirelessPowerEntry
+                    {
+                        EntityId = kv.Key,
+                        Tier = kv.Value,
+                        PrefabId = it.Prefab?.Identifier.Value,
+                        SubName = it.Submarine?.Info?.Name,
+                        LocalX = it.Position.X,
+                        LocalY = it.Position.Y
+                    });
                 }
             }
             result.Sort(static (a, b) =>
@@ -1733,11 +1780,17 @@ namespace XenoEnergistics.Power
                     continue;
                 }
 
-                var list = DeserializeEntries(ctrl.WirelessPowerDevicesBlob);
+                if (!TryDeserializeEntries(ctrl.WirelessPowerDevicesBlob, out var list))
+                {
+                    // Preserve corrupt/oversized raw blob read-only rather than wiping on save
+                    continue;
+                }
+                bool anyRebound = false;
                 for (int j = 0; j < list.Count; j++)
                 {
                     var e = list[j];
-                    if (e != null && e.EntityId != 0 && Enum.IsDefined(typeof(XePowerPriorityTier), e.Tier))
+                    if (e == null || !Enum.IsDefined(typeof(XePowerPriorityTier), e.Tier)) { continue; }
+                    if (e.EntityId != 0)
                     {
                         if (Entity.FindEntityByID(e.EntityId) is not Item devItem ||
                             devItem.Removed ||
@@ -1748,6 +1801,21 @@ namespace XenoEnergistics.Power
                         }
                         EnrolledDevices[e.EntityId] = e.Tier;
                     }
+                    else if (XeEntityAnchor.TryFromNullable(e.PrefabId, e.SubName, e.LocalX, e.LocalY, out var anchor) && item.Submarine != null)
+                    {
+                        Item? matched = anchor.ResolveBestMatch(
+                            item.Submarine,
+                            cand => !EnrolledDevices.ContainsKey(cand.ID) && IsEligibleConsumer(cand));
+                        if (matched != null)
+                        {
+                            EnrolledDevices[matched.ID] = e.Tier;
+                            anyRebound = true;
+                        }
+                    }
+                }
+                if (anyRebound && Authority.IsServerAuthority)
+                {
+                    PersistSubmarineEnrollments(item.Submarine);
                 }
                 if (item.Submarine != null)
                 {
@@ -1778,13 +1846,19 @@ namespace XenoEnergistics.Power
             if (primaryCtrl == null) { return; }
 
             var entries = GetEnrolledForSubmarine(sub.ID);
+            if (entries.Count == 0 &&
+                !string.IsNullOrWhiteSpace(primaryCtrl.WirelessPowerDevicesBlob) &&
+                !TryDeserializeEntries(primaryCtrl.WirelessPowerDevicesBlob, out _))
+            {
+                return;
+            }
             primaryCtrl.WirelessPowerDevicesBlob = entries.Count == 0 ? string.Empty : SerializeEntries(entries);
             primaryCtrl.WirelessPowerProfile = (int)GetProfile(sub.ID);
         }
 
         public static void OnItemRemoved(Item? item)
         {
-            if (item == null || item.ID == 0) { return; }
+            if (item == null || item.ID == 0 || !XeRuntime.IsMainThread) { return; }
             if (EnrolledDevices.Remove(item.ID))
             {
                 _cacheDirty = true;
@@ -1799,7 +1873,9 @@ namespace XenoEnergistics.Power
                     }
                     _topologySyncPending = true;
                     _pendingSyncSubIds.Add(subId);
-                    if (Authority.IsServerAuthority)
+                    if (Authority.IsServerAuthority &&
+                        !Submarine.Unloading &&
+                        GameMain.GameSession?.RoundEnding != true)
                     {
                         SyncSubmarineWirelessLoadImmediate(subId);
                         PersistSubmarineEnrollments(item.Submarine);

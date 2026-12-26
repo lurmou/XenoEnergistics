@@ -134,8 +134,7 @@ namespace XenoEnergistics.HudOverlay
 
         public static void HandleUpdate(float deltaTime, Character? character)
         {
-            if (GameMain.GameSession == null ||
-                Screen.Selected != GameMain.GameScreen ||
+            if (!XenoEnergistics.Core.XeRuntime.IsActiveGameplayContext() ||
                 GUI.PauseMenuOpen ||
                 GUI.DisableHUD ||
                 character == null ||
@@ -202,7 +201,7 @@ namespace XenoEnergistics.HudOverlay
         public static void HandleDraw(SpriteBatch spriteBatch, Character? character)
         {
             if (spriteBatch == null ||
-                Screen.Selected != GameMain.GameScreen ||
+                !XenoEnergistics.Core.XeRuntime.IsActiveGameplayContext() ||
                 GUI.DisableHUD ||
                 GUI.PauseMenuOpen ||
                 CharacterHUD.IsCampaignInterfaceOpen ||

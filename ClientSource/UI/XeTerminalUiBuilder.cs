@@ -242,7 +242,7 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            var statusGroup = new GUILayoutGroup(new RectTransform(new Vector2(0.31f, 1f), topRow.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var statusGroup = new GUILayoutGroup(new RectTransform(new Vector2(0.27f, 1f), topRow.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = false,
                 RelativeSpacing = 0.02f
@@ -275,13 +275,13 @@ namespace XenoEnergistics.UI
                 Visible = false
             };
 
-            cabinetLabel = new GUITextBlock(new RectTransform(new Vector2(0.21f, 1f), topRow.RectTransform), string.Empty, GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
+            cabinetLabel = new GUITextBlock(new RectTransform(new Vector2(0.19f, 1f), topRow.RectTransform), string.Empty, GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
 
-            bandwidthLabel = new GUITextBlock(new RectTransform(new Vector2(0.21f, 1f), topRow.RectTransform), string.Empty, GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterRight)
+            bandwidthLabel = new GUITextBlock(new RectTransform(new Vector2(0.19f, 1f), topRow.RectTransform), string.Empty, GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterRight)
             {
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
@@ -314,7 +314,7 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            slotsBar = new GUIProgressBar(new RectTransform(new Vector2(0.39f, 0.78f), slotRow.RectTransform, Anchor.Center), 0f, GUIStyle.Green);
+            slotsBar = new GUIProgressBar(new RectTransform(new Vector2(0.36f, 0.78f), slotRow.RectTransform, Anchor.Center), 0f, GUIStyle.Green);
             new GUIFrame(new RectTransform(new Vector2(0.98f, 0.84f), slotsBar.RectTransform, Anchor.Center), style: null)
             {
                 Color = XeUiPalette.BackdropDim,
@@ -333,7 +333,7 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            energyBar = new GUIProgressBar(new RectTransform(new Vector2(0.37f, 0.78f), slotRow.RectTransform, Anchor.Center), 0f, GUIStyle.ColorInventoryFull);
+            energyBar = new GUIProgressBar(new RectTransform(new Vector2(0.36f, 0.78f), slotRow.RectTransform, Anchor.Center), 0f, GUIStyle.ColorInventoryFull);
             new GUIFrame(new RectTransform(new Vector2(0.98f, 0.84f), energyBar.RectTransform, Anchor.Center), style: null)
             {
                 Color = XeUiPalette.BackdropDim,
@@ -1567,11 +1567,32 @@ namespace XenoEnergistics.UI
         {
             if (footerFrame == null || bodyHost == null) { return false; }
             // Never resize bodyHost on transient feedback messages — prevents UI jump/deformation.
+            // Keep nominal RelativeSize sums <= 1.0f (accounting for outer RelativeSpacing = 0.01f)
+            // so GUILayoutGroup.Stretch never drifts across repeated tab toggles.
             bool showFooter = viewModel.ActiveTab == TerminalTab.Storage;
             bool changed = footerFrame.Visible != showFooter || footerFrame.IgnoreLayoutGroups == showFooter;
             footerFrame.Visible = showFooter;
             footerFrame.IgnoreLayoutGroups = !showFooter;
-            bodyHost.RectTransform.RelativeSize = new Vector2(1f, showFooter ? 0.781f : 0.849f);
+            if (showFooter)
+            {
+                XeUiKit.NormalizeStretchWeights(
+                    rootLayout,
+                    0.97f,
+                    (rootLayout?.GetChild(0), 0.105f),
+                    (rootLayout?.GetChild(1), 0.046f),
+                    (bodyHost, 0.751f),
+                    (footerFrame, 0.068f));
+            }
+            else
+            {
+                footerFrame.RectTransform.RelativeSize = new Vector2(1f, 0.068f);
+                XeUiKit.NormalizeStretchWeights(
+                    rootLayout,
+                    0.98f,
+                    (rootLayout?.GetChild(0), 0.105f),
+                    (rootLayout?.GetChild(1), 0.046f),
+                    (bodyHost, 0.829f));
+            }
             if (flush && changed && rootLayout != null)
             {
                 XeUiKit.FlushLayout(rootLayout, commitVisible: true);

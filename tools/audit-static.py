@@ -364,7 +364,7 @@ def audit_external_storage_coverage() -> list[str]:
         MOD_DIR / "SharedSource" / "Storage" / "XeStorageService.MachineAndColdStart.cs",
         MOD_DIR / "SharedSource" / "Storage" / "XeTagFilter.cs",
     ]
-    raw_scan_re = re.compile(r"\.AllItems\b|\bGetItemsAt\s*\(|\bSnapshotInventoryItems\s*\(")
+    raw_scan_re = re.compile(r"\.AllItems\b|\bGetItemsAt\s*\(|\bSnapshotInventoryItems\s*\(|\bXeInventorySnapshot\.Snapshot(?:Slot|All)\s*\(")
     violations: list[str] = []
     methods_checked = 0
     for path in targets:
@@ -402,22 +402,40 @@ def audit_server_handler_guards() -> list[str]:
         fail("No RegisterHandler handlers found in ServerMessenger.cs")
 
     methods = {name: (line_no, body) for name, line_no, body in _iter_csharp_methods(src)}
+    unified_guards = (
+        "TryBeginTerminalCommand",
+        "TryBeginBusOrDriveCommand",
+        "TryBeginCharacterCommand",
+    )
+    for helper in unified_guards:
+        if helper not in methods:
+            fail(f"Unified guard helper '{helper}' missing from ServerMessenger.cs")
+        _, h_body = methods[helper]
+        if "IsActiveServerGameplay()" not in h_body:
+            fail(f"Unified guard helper '{helper}' missing IsActiveServerGameplay()")
+        if "AllowClientRequest(" not in h_body:
+            fail(f"Unified guard helper '{helper}' missing AllowClientRequest(")
+        if "TryValidateActor(" not in h_body and "TryRequireEligibleCharacter(" not in h_body:
+            fail(f"Unified guard helper '{helper}' missing actor guard")
+
     raw_exec_re = re.compile(r"\bExecute\w*\s*\([^;]*\bclient\.Character\b")
+    unified_tokens = tuple(f"{h}(" for h in unified_guards)
     guard_tokens = (
         "TryValidateActor(",
         "TryValidateDisplayClusterActor(",
         "TryRequireEligibleCharacter(",
         "// no-actor-guard:",
-    )
+    ) + unified_tokens
     violations: list[str] = []
     for h in handlers:
         if h not in methods:
             violations.append(f"Handler '{h}' registered but method body not found")
             continue
         line_no, body = methods[h]
+        has_unified = any(tok in body for tok in unified_tokens)
         if not any(tok in body for tok in guard_tokens):
             violations.append(f"ServerMessenger.cs:{line_no} {h}() missing actor guard")
-        if "AllowClientRequest(" not in body and "// no-ratelimit:" not in body:
+        if not has_unified and "AllowClientRequest(" not in body and "// no-ratelimit:" not in body:
             violations.append(f"ServerMessenger.cs:{line_no} {h}() missing AllowClientRequest or '// no-ratelimit:'")
         if raw_exec_re.search(body):
             violations.append(f"ServerMessenger.cs:{line_no} {h}() passes raw client.Character into Execute*()")
@@ -633,6 +651,150 @@ def audit_no_stale_refill_zero_pct() -> list[str]:
     return ["NO_STALE_REFILL_ZERO_PCT OK"]
 
 
+def audit_active_gameplay_postupdate() -> list[str]:
+    path = MOD_DIR / "SharedSource" / "Core" / "XeRuntime.cs"
+    src = path.read_text(encoding="utf-8", errors="replace")
+    methods = {name: body for name, _, body in _iter_csharp_methods(src)}
+    guard = methods.get("IsActiveGameplayContext", "")
+    post = methods.get("OnPostUpdate", "")
+    if not guard or not post:
+        fail("Missing IsActiveGameplayContext() or OnPostUpdate() in SharedSource/Core/XeRuntime.cs")
+    required_guard_tokens = (
+        "Submarine.Unloading",
+        "IsRunning",
+        "RoundEnding",
+        "Screen.Selected != GameMain.GameScreen",
+    )
+    missing = [tok for tok in required_guard_tokens if tok not in guard]
+    if missing:
+        fail(f"IsActiveGameplayContext() missing guard token(s): {', '.join(missing)}")
+    if "if (!IsActiveGameplayContext())" not in post:
+        fail("OnPostUpdate() must return early when !IsActiveGameplayContext()")
+    return ["ACTIVE_GAMEPLAY_POSTUPDATE OK"]
+
+
+def audit_safe_inventory_snapshots() -> list[str]:
+    path = MOD_DIR / "SharedSource" / "Storage" / "XeStorageService.MountsAndVirtual.cs"
+    src = path.read_text(encoding="utf-8", errors="replace")
+    methods = {name: body for name, _, body in _iter_csharp_methods(src)}
+    body = methods.get("UpdateAccountingForContainer", "")
+    if not body:
+        fail("Missing UpdateAccountingForContainer() in XeStorageService.MountsAndVirtual.cs")
+    if "XeInventorySnapshot.SnapshotSlot(" not in body or "XeInventorySnapshot.SnapshotExternalSlots(" not in body:
+        fail("UpdateAccountingForContainer() must use XeInventorySnapshot.SnapshotSlot() and SnapshotExternalSlots()")
+
+    raw_foreach_re = re.compile(r"\bforeach\s*\([^)]+\bin\s+[^)\n]*(?:\.AllItems\b|\.GetItemsAt\s*\()")
+    violations: list[str] = []
+    for cs_path in sorted((MOD_DIR / "SharedSource" / "Storage").glob("*.cs")):
+        if cs_path.name == "XeInventorySnapshot.cs":
+            continue
+        for idx, line in enumerate(cs_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if line.strip().startswith("//"):
+                continue
+            if raw_foreach_re.search(line):
+                rel = cs_path.relative_to(MOD_DIR).as_posix()
+                violations.append(f"{rel}:{idx} -> {line.strip()}")
+    if violations:
+        fail("Raw foreach over mutable Inventory.AllItems/GetItemsAt found in SharedSource/Storage/:\n  " + "\n  ".join(violations))
+    return ["SAFE_INVENTORY_SNAPSHOTS OK"]
+
+
+def audit_saveable_instance_values() -> list[str]:
+    whitelist = {
+        ("XeEnergyCellComponent.cs", "CapacityWMin"),
+        ("XeEnergyCellComponent.cs", "MaxTransferWatts"),
+        ("XeEnergyCellComponent.cs", "MaxChargeWatts"),
+    }
+    attr_re = re.compile(r"\[Serialize\([^\n]*IsPropertySaveable\.Yes[^\n]*\]")
+    prop_re = re.compile(r"^\s*(?:public|internal|protected)\s+[\w<>\[\]?.,]+\s+(\w+)\b")
+    violations: list[str] = []
+    checked = 0
+    for cs_path in sorted((MOD_DIR / "SharedSource" / "Components").glob("*.cs")):
+        lines = cs_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        for idx, line in enumerate(lines):
+            if not attr_re.search(line):
+                continue
+            if "alwaysUseInstanceValues: true" in line:
+                checked += 1
+                continue
+            prop_name = "?"
+            for nxt in range(idx + 1, min(len(lines), idx + 4)):
+                m = prop_re.match(lines[nxt])
+                if m:
+                    prop_name = m.group(1)
+                    break
+            if (cs_path.name, prop_name) in whitelist:
+                checked += 1
+                continue
+            rel = cs_path.relative_to(MOD_DIR).as_posix()
+            violations.append(f"{rel}:{idx + 1} {prop_name} missing alwaysUseInstanceValues: true")
+    if violations:
+        fail("Saveable component property missing alwaysUseInstanceValues: true:\n  " + "\n  ".join(violations))
+    return [f"SAVEABLE_INSTANCE_VALUES OK (checked={checked})"]
+
+
+def audit_bounded_net_arrays() -> list[str]:
+    path = MOD_DIR / "SharedSource" / "Protocol" / "XeNetMessages.cs"
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    violations: list[str] = []
+    in_struct = False
+    brace_depth = 0
+    arr_field_re = re.compile(r"^\s*public\s+[\w.<>]+\[\]\s+(\w+)\s*;")
+    for idx, line in enumerate(lines, 1):
+        stripped = line.strip()
+        if "INetSerializableStruct" in stripped and "struct " in stripped:
+            in_struct = True
+            brace_depth = 0
+        if in_struct:
+            brace_depth += line.count("{") - line.count("}")
+            m = arr_field_re.match(line)
+            if m:
+                prev = lines[idx - 2].strip() if idx >= 2 else ""
+                if "ArrayMaxSize" not in prev:
+                    violations.append(f"XeNetMessages.cs:{idx} {m.group(1)} missing explicit ArrayMaxSize")
+            if brace_depth <= 0 and "}" in line:
+                in_struct = False
+    if violations:
+        fail("Unbounded [NetworkSerialize] array field(s):\n  " + "\n  ".join(violations))
+    return ["BOUNDED_NET_ARRAYS OK"]
+
+
+def audit_safe_clamp_bounds() -> list[str]:
+    clamp_re = re.compile(r"Math\.Clamp\([^;]*Math\.Min\([^;\n]*(?:sw|sh|GraphicsWidth|GraphicsHeight)\s*-")
+    violations: list[str] = []
+    for root in (MOD_DIR / "ClientSource" / "UI", MOD_DIR / "ClientSource" / "HudOverlay"):
+        if not root.exists():
+            continue
+        for path in sorted(root.rglob("*.cs")):
+            rel = path.relative_to(MOD_DIR).as_posix()
+            for idx, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                if clamp_re.search(line) and "Math.Max(" not in line and "MathF.Max(" not in line:
+                    violations.append(f"{rel}:{idx} -> {line.strip()}")
+    if violations:
+        fail("Unguarded Math.Clamp upper bound(s) found:\n  " + "\n  ".join(violations))
+    return ["SAFE_CLAMP_BOUNDS OK"]
+
+
+def audit_safe_item_removed_guards() -> list[str]:
+    violations: list[str] = []
+    sig_re = re.compile(r"public static void OnItemRemoved\s*\(\s*Item")
+    for path in sorted((MOD_DIR / "SharedSource").rglob("*.cs")):
+        src = path.read_text(encoding="utf-8", errors="replace")
+        if not sig_re.search(src):
+            continue
+        methods = {name: (line_no, body) for name, line_no, body in _iter_csharp_methods(src)}
+        if "OnItemRemoved" not in methods:
+            continue
+        line_no, body = methods["OnItemRemoved"]
+        has_block_helper = "XeRuntime.IsItemRemovalBlocked()" in body or "IsItemRemovalBlocked()" in body
+        if not has_block_helper and ("Submarine.Unloading" not in body or "IsMainThread" not in body):
+            rel = path.relative_to(MOD_DIR).as_posix()
+            violations.append(f"{rel}:{line_no} OnItemRemoved missing IsMainThread/Submarine.Unloading guard")
+    if violations:
+        fail("Unguarded OnItemRemoved handler(s):\n  " + "\n  ".join(violations))
+    return ["SAFE_ITEM_REMOVED_GUARDS OK"]
+
+
 def main() -> None:
     lines: list[str] = []
     lines.extend(audit_items_xml())
@@ -656,6 +818,12 @@ def main() -> None:
     lines.extend(audit_no_silent_cell_clear())
     lines.extend(audit_no_middle_dot_ui())
     lines.extend(audit_no_stale_refill_zero_pct())
+    lines.extend(audit_active_gameplay_postupdate())
+    lines.extend(audit_safe_inventory_snapshots())
+    lines.extend(audit_saveable_instance_values())
+    lines.extend(audit_bounded_net_arrays())
+    lines.extend(audit_safe_clamp_bounds())
+    lines.extend(audit_safe_item_removed_guards())
     for l in lines:
         print(f"[PASS] {l}")
 

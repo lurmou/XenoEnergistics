@@ -64,11 +64,11 @@ namespace XenoEnergistics.Display
                 Kind = Kind,
                 Title = Title ?? string.Empty,
                 Anchor = Anchor,
-                OffsetX = OffsetX,
-                OffsetY = OffsetY,
-                Width = Width,
-                Height = Height,
-                BgAlpha = Math.Clamp(BgAlpha, 0f, 0.95f),
+                OffsetX = float.IsFinite(OffsetX) ? Math.Clamp(OffsetX, 0f, 3840f) : 16f,
+                OffsetY = float.IsFinite(OffsetY) ? Math.Clamp(OffsetY, 0f, 2160f) : 72f,
+                Width = float.IsFinite(Width) && Width > 0f ? Math.Clamp(Width, 1f, 3840f) : 220f,
+                Height = float.IsFinite(Height) && Height > 0f ? Math.Clamp(Height, 1f, 2160f) : 128f,
+                BgAlpha = float.IsFinite(BgAlpha) ? Math.Clamp(BgAlpha, 0f, 0.95f) : 0.72f,
                 Compact = Compact,
                 ShowHeader = ShowHeader,
                 AutoHideWhenEmpty = AutoHideWhenEmpty,
@@ -173,6 +173,9 @@ namespace XenoEnergistics.Display
     {
         public const float DefaultScreenEdgeMargin = 6f;
         public const float PeerSnapThresholdPx = 7f;
+        public const int MaxSerializedLength = 64 * 1024;
+
+        private static float FiniteOr(float value, float fallback) => float.IsFinite(value) ? value : fallback;
 
         private static readonly JsonSerializerOptions JsonOptions = new()
         {
@@ -188,7 +191,7 @@ namespace XenoEnergistics.Display
 
         public static XeHudLayoutConfig Deserialize(string? json)
         {
-            if (string.IsNullOrWhiteSpace(json))
+            if (string.IsNullOrWhiteSpace(json) || json.Length > MaxSerializedLength)
             {
                 return CreateDefault();
             }
@@ -366,18 +369,22 @@ namespace XenoEnergistics.Display
             float sw = Math.Max(320, screenW);
             float sh = Math.Max(240, screenH);
             GetSizeBounds(card.Kind, out float minW, out float minH, out float maxW, out float maxH);
-            float w = Math.Clamp(card.Width, minW, Math.Min(maxW, sw - DefaultScreenEdgeMargin * 2f));
-            float h = Math.Clamp(card.Height, minH, Math.Min(maxH, sh - DefaultScreenEdgeMargin * 2f));
+            float safeMaxW = MathF.Max(minW, MathF.Min(maxW, sw - DefaultScreenEdgeMargin * 2f));
+            float safeMaxH = MathF.Max(minH, MathF.Min(maxH, sh - DefaultScreenEdgeMargin * 2f));
+            float w = Math.Clamp(FiniteOr(card.Width, minW), minW, safeMaxW);
+            float h = Math.Clamp(FiniteOr(card.Height, minH), minH, safeMaxH);
+            float ox = Math.Clamp(FiniteOr(card.OffsetX, 16f), 0f, sw);
+            float oy = Math.Clamp(FiniteOr(card.OffsetY, 72f), 0f, sh);
 
             float x = card.Anchor switch
             {
-                XeHudAnchor.TopRight or XeHudAnchor.BottomRight => sw - card.OffsetX - w,
-                _ => card.OffsetX
+                XeHudAnchor.TopRight or XeHudAnchor.BottomRight => sw - ox - w,
+                _ => ox
             };
             float y = card.Anchor switch
             {
-                XeHudAnchor.BottomLeft or XeHudAnchor.BottomRight => sh - card.OffsetY - h,
-                _ => card.OffsetY
+                XeHudAnchor.BottomLeft or XeHudAnchor.BottomRight => sh - oy - h,
+                _ => oy
             };
 
             x = Math.Clamp(x, DefaultScreenEdgeMargin, Math.Max(DefaultScreenEdgeMargin, sw - w - DefaultScreenEdgeMargin));
@@ -398,10 +405,12 @@ namespace XenoEnergistics.Display
             float sh = Math.Max(240, screenH);
             GetSizeBounds(card.Kind, out float minW, out float minH, out float maxW, out float maxH);
 
-            float w = Math.Clamp(rectW, minW, Math.Min(maxW, sw - DefaultScreenEdgeMargin * 2f));
-            float h = Math.Clamp(rectH, minH, Math.Min(maxH, sh - DefaultScreenEdgeMargin * 2f));
-            float x = Math.Clamp(rectX, DefaultScreenEdgeMargin, Math.Max(DefaultScreenEdgeMargin, sw - w - DefaultScreenEdgeMargin));
-            float y = Math.Clamp(rectY, DefaultScreenEdgeMargin, Math.Max(DefaultScreenEdgeMargin, sh - h - DefaultScreenEdgeMargin));
+            float safeMaxW = MathF.Max(minW, MathF.Min(maxW, sw - DefaultScreenEdgeMargin * 2f));
+            float safeMaxH = MathF.Max(minH, MathF.Min(maxH, sh - DefaultScreenEdgeMargin * 2f));
+            float w = Math.Clamp(FiniteOr(rectW, minW), minW, safeMaxW);
+            float h = Math.Clamp(FiniteOr(rectH, minH), minH, safeMaxH);
+            float x = Math.Clamp(FiniteOr(rectX, DefaultScreenEdgeMargin), DefaultScreenEdgeMargin, Math.Max(DefaultScreenEdgeMargin, sw - w - DefaultScreenEdgeMargin));
+            float y = Math.Clamp(FiniteOr(rectY, DefaultScreenEdgeMargin), DefaultScreenEdgeMargin, Math.Max(DefaultScreenEdgeMargin, sh - h - DefaultScreenEdgeMargin));
 
             float cx = x + w * 0.5f;
             float cy = y + h * 0.5f;
@@ -435,8 +444,8 @@ namespace XenoEnergistics.Display
         {
             float sw = Math.Max(320, screenW);
             float sh = Math.Max(240, screenH);
-            float w = Math.Clamp(width, 160f, Math.Max(160f, sw - DefaultScreenEdgeMargin * 2f));
-            float h = Math.Clamp(height, 40f, Math.Max(40f, sh - DefaultScreenEdgeMargin * 2f));
+            float w = Math.Clamp(FiniteOr(width, 220f), 160f, Math.Max(160f, sw - DefaultScreenEdgeMargin * 2f));
+            float h = Math.Clamp(FiniteOr(height, 40f), 40f, Math.Max(40f, sh - DefaultScreenEdgeMargin * 2f));
             var anchor = config != null && Enum.IsDefined(typeof(XeHudAnchor), config.ToastAnchor)
                 ? config.ToastAnchor
                 : XeHudAnchor.BottomRight;
@@ -461,10 +470,10 @@ namespace XenoEnergistics.Display
         {
             float sw = Math.Max(320, screenW);
             float sh = Math.Max(240, screenH);
-            float w = Math.Clamp(rectW, 160f, Math.Max(160f, sw - DefaultScreenEdgeMargin * 2f));
-            float h = Math.Clamp(rectH, 40f, Math.Max(40f, sh - DefaultScreenEdgeMargin * 2f));
-            float x = Math.Clamp(rectX, DefaultScreenEdgeMargin, Math.Max(DefaultScreenEdgeMargin, sw - w - DefaultScreenEdgeMargin));
-            float y = Math.Clamp(rectY, DefaultScreenEdgeMargin, Math.Max(DefaultScreenEdgeMargin, sh - h - DefaultScreenEdgeMargin));
+            float w = Math.Clamp(FiniteOr(rectW, 220f), 160f, Math.Max(160f, sw - DefaultScreenEdgeMargin * 2f));
+            float h = Math.Clamp(FiniteOr(rectH, 40f), 40f, Math.Max(40f, sh - DefaultScreenEdgeMargin * 2f));
+            float x = Math.Clamp(FiniteOr(rectX, DefaultScreenEdgeMargin), DefaultScreenEdgeMargin, Math.Max(DefaultScreenEdgeMargin, sw - w - DefaultScreenEdgeMargin));
+            float y = Math.Clamp(FiniteOr(rectY, DefaultScreenEdgeMargin), DefaultScreenEdgeMargin, Math.Max(DefaultScreenEdgeMargin, sh - h - DefaultScreenEdgeMargin));
 
             bool rightHalf = x + w * 0.5f >= sw * 0.5f;
             bool bottomHalf = y + h * 0.5f >= sh * 0.5f;
@@ -498,11 +507,13 @@ namespace XenoEnergistics.Display
             guidesOut?.Clear();
             float sw = Math.Max(320, screenW);
             float sh = Math.Max(240, screenH);
-            float maxX = Math.Max(DefaultScreenEdgeMargin, sw - w - DefaultScreenEdgeMargin);
-            float maxY = Math.Max(DefaultScreenEdgeMargin, sh - h - DefaultScreenEdgeMargin);
+            float safeW = MathF.Max(0f, FiniteOr(w, 0f));
+            float safeH = MathF.Max(0f, FiniteOr(h, 0f));
+            float maxX = Math.Max(DefaultScreenEdgeMargin, sw - safeW - DefaultScreenEdgeMargin);
+            float maxY = Math.Max(DefaultScreenEdgeMargin, sh - safeH - DefaultScreenEdgeMargin);
 
-            float x = Math.Clamp(rawX, DefaultScreenEdgeMargin, maxX);
-            float y = Math.Clamp(rawY, DefaultScreenEdgeMargin, maxY);
+            float x = Math.Clamp(FiniteOr(rawX, DefaultScreenEdgeMargin), DefaultScreenEdgeMargin, maxX);
+            float y = Math.Clamp(FiniteOr(rawY, DefaultScreenEdgeMargin), DefaultScreenEdgeMargin, maxY);
 
             if (!enableSnap)
             {

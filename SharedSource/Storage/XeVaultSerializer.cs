@@ -48,6 +48,14 @@ namespace XenoEnergistics.Storage
         private static readonly Assembly XeAssembly = typeof(XeVaultSerializer).Assembly;
         private static readonly Dictionary<Type, bool> ThirdPartySaveableComponentCache = new();
         private static readonly object ThirdPartyCompCacheLock = new();
+
+        public static void ClearStaticCaches()
+        {
+            lock (ThirdPartyCompCacheLock)
+            {
+                ThirdPartySaveableComponentCache.Clear();
+            }
+        }
         private static readonly PropertyInfo? MemoryValueProp =
             typeof(ItemComponent).Assembly.GetType("Barotrauma.Items.Components.MemoryComponent")
                 ?.GetProperty("Value", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
@@ -529,6 +537,11 @@ namespace XenoEnergistics.Storage
 
         public static bool HasSaveableThirdPartyComponent(Item? item)
         {
+            return HasSaveableThirdPartyComponent(item, excludeAdaptedHostComponents: false);
+        }
+
+        public static bool HasSaveableThirdPartyComponent(Item? item, bool excludeAdaptedHostComponents)
+        {
             var comps = item?.Components;
             if (comps == null) { return false; }
             for (int i = 0; i < comps.Count; i++)
@@ -538,6 +551,11 @@ namespace XenoEnergistics.Storage
                 var compType = comp.GetType();
                 var asm = compType.Assembly;
                 if (asm == BarotraumaAssembly || asm == XeAssembly)
+                {
+                    continue;
+                }
+                if (excludeAdaptedHostComponents &&
+                    XenoEnergistics.Compat.XeExternalStorageRegistry.IsAdaptedHostComponent(compType))
                 {
                     continue;
                 }
@@ -612,9 +630,11 @@ namespace XenoEnergistics.Storage
 
         private static bool ValidateSubItemsRecursive(Inventory inv, int depth, ref int totalSubItems)
         {
-            foreach (var child in inv.AllItems)
+            using var childSnap = XeInventorySnapshot.SnapshotAll(inv);
+            for (int ci = 0; ci < childSnap.Count; ci++)
             {
-                if (child == null || child.Removed) { continue; }
+                var child = childSnap[ci];
+                if (child.Removed) { continue; }
                 if (IsHardForbiddenRootOrChild(child, isRoot: false)) { return false; }
 
                 totalSubItems++;
@@ -808,9 +828,11 @@ namespace XenoEnergistics.Storage
             {
                 for (int slot = 0; slot < own.Capacity; slot++)
                 {
-                    foreach (var child in own.GetItemsAt(slot))
+                    using var slotSnap = XeInventorySnapshot.SnapshotSlot(own, slot);
+                    for (int si = 0; si < slotSnap.Count; si++)
                     {
-                        if (child == null || child.Removed) { continue; }
+                        var child = slotSnap[si];
+                        if (child.Removed) { continue; }
                         subCount++;
                         var subWrapper = new XElement("Sub",
                             new XAttribute("slot", slot.ToString(CultureInfo.InvariantCulture)),
@@ -1026,9 +1048,11 @@ namespace XenoEnergistics.Storage
 
         private static void CollectRecursive(Inventory inv, List<Item> outSubItems)
         {
-            foreach (var child in inv.AllItems)
+            using var childSnap = XeInventorySnapshot.SnapshotAll(inv);
+            for (int ci = 0; ci < childSnap.Count; ci++)
             {
-                if (child == null || child.Removed) { continue; }
+                var child = childSnap[ci];
+                if (child.Removed) { continue; }
                 if (child.OwnInventory is { } childOwn && !childOwn.IsEmpty())
                 {
                     CollectRecursive(childOwn, outSubItems);

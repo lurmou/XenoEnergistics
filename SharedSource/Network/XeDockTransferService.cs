@@ -79,6 +79,10 @@ namespace XenoEnergistics.Network
             {
                 return result;
             }
+            if (!XeDebugMode.Enabled && !SubmarineBoundaryGuard.IsPlayerManagedSubmarine(termSub, actor?.TeamID ?? CharacterTeamType.None))
+            {
+                return result;
+            }
 
             result.PartnerCount = FindDockedPartnerSubs(termSub, null, out string partnerName);
             result.PartnerName = partnerName;
@@ -126,6 +130,10 @@ namespace XenoEnergistics.Network
             if (termSub == null)
             {
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+            }
+            if (!XeDebugMode.Enabled && !SubmarineBoundaryGuard.IsPlayerManagedSubmarine(termSub, actor!.TeamID))
+            {
+                return XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.linkfail.outpostprotected");
             }
 
             var grid = XeServices.Network.ResolveGridForTerminal(terminalId, actor);

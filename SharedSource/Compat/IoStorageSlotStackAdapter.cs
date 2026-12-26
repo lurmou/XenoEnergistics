@@ -128,6 +128,15 @@ namespace XenoEnergistics.Compat
         private static readonly Dictionary<Type, SnapshotAccessors> SnapshotCache = new();
         private static readonly object CacheLock = new();
 
+        public static void ClearStaticCaches()
+        {
+            lock (CacheLock)
+            {
+                ManagerCache.Clear();
+                SnapshotCache.Clear();
+            }
+        }
+
         private IoStorageSlotStackAdapter()
         {
         }
@@ -210,6 +219,19 @@ namespace XenoEnergistics.Compat
         public bool IsExternalStorageItem(Item item)
         {
             return FindSlotStackManagerComponent(item) != null;
+        }
+
+        public bool IsAdaptedHostComponent(Type componentType)
+        {
+            if (componentType == null) { return false; }
+            for (Type? cur = componentType; cur != null && cur != typeof(ItemComponent) && cur != typeof(object); cur = cur.BaseType)
+            {
+                if (string.Equals(cur.Name, SlotStackManagerName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public static bool TryReadManagerMetadata(
@@ -642,7 +664,9 @@ namespace XenoEnergistics.Compat
                 return false;
             }
 
-            if (slot.HostItem.GetComponent<ItemContainer>() is not { } hostCont || !hostCont.CanBeContained(incomingItem))
+            var targetInv = XeConditionStorageBridge.ResolveTargetInventoryForSlot(slot.HostItem, slot.PhysicalSlotIndex);
+            var targetCont = (targetInv?.Container as ItemContainer) ?? slot.HostItem.GetComponent<ItemContainer>();
+            if (targetCont == null || !targetCont.CanBeContained(incomingItem))
             {
                 return false;
             }

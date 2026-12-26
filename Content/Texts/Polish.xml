@@ -440,6 +440,7 @@
   <xe.relocator.pack.ready>LPM: Spakuj %1</xe.relocator.pack.ready>
   <xe.relocator.notempty>Opróżnij pojemnik przed spakowaniem</xe.relocator.notempty>
   <xe.relocator.haswires>Odłącz wszystkie przewody przed spakowaniem</xe.relocator.haswires>
+  <xe.relocator.linkedmachine>Nie można spakować: wbudowane połączenie z inną maszyną statku</xe.relocator.linkedmachine>
   <xe.relocator.outsidehull>Musi znajdować się wewnątrz kadłuba twojego okrętu</xe.relocator.outsidehull>
   <xe.relocator.blockedwall>Zablokowane przez ścianę lub pokład kadłuba</xe.relocator.blockedwall>
   <xe.relocator.blockeditem>Nachodzi na istniejące urządzenie lub szafkę</xe.relocator.blockeditem>
@@ -448,13 +449,16 @@
   <xe.relocator.deploy.invalid>%1 (Wejdź do swojego okrętu i podejdź bliżej)</xe.relocator.deploy.invalid>
   <xe.relocator.msg.packed>Spakowano 1 element wyposażenia do skrzyni</xe.relocator.msg.packed>
   <xe.relocator.msg.deployed>Zamontowano wyposażenie na ścianie</xe.relocator.msg.deployed>
+  <xe.relocator.msg.deployedlinks>Zamontowano wyposażenie na ścianie (przywrócono powiązania: %1)</xe.relocator.msg.deployedlinks>
+  <xe.relocator.msg.deployedlinkscleared>Zamontowano wyposażenie na ścianie (pierwotna maszyna nie jest na tym okręcie; powiązanie usunięto)</xe.relocator.msg.deployedlinkscleared>
+  <xe.packed.tooltip.links>Zachowuje powiązanie: %1</xe.packed.tooltip.links>
 
   <xe.wpower.profile.normal>Normalny</xe.wpower.profile.normal>
   <xe.wpower.profile.silent>Cichy</xe.wpower.profile.silent>
   <xe.wpower.profile.combat>Bojowy</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>Awaryjny</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>Zaktualizowano profil zasilania bezprzewodowego</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1kW  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>Rezerwa</xe.powerhub.reserve>
   <xe.powerhub.chargecap>Limit ład.</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>Wył</xe.powerhub.chargeoff>

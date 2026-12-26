@@ -687,7 +687,7 @@ namespace XenoEnergistics.Core
                                 wpCtrl.AdminIdTags = "id_xe_selftest_nonexistent_role";
                                 net.MarkTopologyDirty(_stCtrlId);
                                 net.FlushTopologyIfDirty();
-                                var deniedRes = XeWirelessPowerGridService.ExecuteSetProfile(actor, 0, XePowerGridProfile.SilentRunning);
+                                var deniedRes = XeWirelessPowerGridService.ExecuteSetProfile(actor, _stCtrlId, XePowerGridProfile.SilentRunning);
                                 if (deniedRes.Success || deniedRes.Code != XeResultCode.PermissionDenied)
                                 {
                                     reply($"[XE_SELFTEST] FAIL WirelessPower admin guard did not deny unauthorized actor (ok={deniedRes.Success}, code={deniedRes.Code})", Color.OrangeRed);
@@ -1129,8 +1129,63 @@ namespace XenoEnergistics.Core
                     }
                 }
 
+                // AshnakAGQ Report B E2E: Self-healing link rehydration after dropped linkedTo + explicit unlink persistence.
+                string rehydrateTag = "skip";
+                if (net is XeNetworkService xeNet &&
+                    _stCtrlId != 0 &&
+                    _stCabId != 0 &&
+                    Entity.FindEntityByID(_stCtrlId) is Item stCtrlItem &&
+                    !stCtrlItem.Removed &&
+                    stCtrlItem.GetComponent<XeControllerComponent>() is { } stHostCtrl &&
+                    Entity.FindEntityByID(_stCabId) is Item stCabItem &&
+                    !stCabItem.Removed)
+                {
+                    var prevCabCfg = stHostCtrl.GetCabinetConfig(_stCabId);
+                    var probeCfg = new XeBusConfig
+                    {
+                        Priority = 3,
+                        AllowTags = "medical",
+                        KeepList = "bandage:2"
+                    };
+                    stHostCtrl.SetCabinetConfig(_stCabId, probeCfg);
+
+                    // Simulate vanilla SaveLinkedEntities or another mod dropping native linkedTo while rules remain saved.
+                    stCtrlItem.RemoveLinked(stCabItem);
+                    xeNet.Reset();
+                    xeNet.FlushTopologyIfDirty();
+
+                    var restoredCfg = stHostCtrl.GetCabinetConfig(_stCabId);
+                    bool rehydratedOk =
+                        stCtrlItem.linkedTo.Contains(stCabItem) &&
+                        xeNet.IsContainerManaged(_stCabId) &&
+                        restoredCfg.Priority == 3 &&
+                        restoredCfg.AllowTags == "medical" &&
+                        restoredCfg.KeepList == "bandage:2";
+                    if (!rehydratedOk)
+                    {
+                        reply($"[XE_SELFTEST] FAIL AshnakAGQ rehydration failed (linked={stCtrlItem.linkedTo.Contains(stCabItem)}, managed={xeNet.IsContainerManaged(_stCabId)}, pri={restoredCfg.Priority}, allow='{restoredCfg.AllowTags}', keep='{restoredCfg.KeepList}')", Color.OrangeRed);
+                        return;
+                    }
+
+                    // Explicit user unlink must NEVER be falsely auto-relinked on next reset/hydration.
+                    bool unlinked = xeNet.TryUnlinkBusFromContainer(_stCtrlId, _stCabId);
+                    xeNet.Reset();
+                    xeNet.FlushTopologyIfDirty();
+                    if (!unlinked || xeNet.IsContainerManaged(_stCabId) || stCtrlItem.linkedTo.Contains(stCabItem))
+                    {
+                        reply($"[XE_SELFTEST] FAIL Explicit unlink did not stick (unlinked={unlinked}, managed={xeNet.IsContainerManaged(_stCabId)}, linked={stCtrlItem.linkedTo.Contains(stCabItem)})", Color.OrangeRed);
+                        return;
+                    }
+
+                    // Restore link & original config cleanly.
+                    _ = xeNet.TryLinkBusToContainer(_stCtrlId, _stCabId, out _);
+                    stHostCtrl.SetCabinetConfig(_stCabId, prevCabCfg);
+                    xeNet.FlushTopologyIfDirty();
+                    rehydrateTag = "ok";
+                }
+
                 var wpSnap = XeWirelessPowerGridService.GetSnapshot(subId);
-                reply($"[XE_SELFTEST] ALL_PASSED target={SelfTestCraftTarget} before={_stBeforeCraftCount} after={afterCount} decon={_stDeconQueued} cluster=2x1 vanillaDisp={(_stVanillaDispId != 0)} reloc={(_stRelocCabId != 0)} energyCapWMin={energy.CapacityWMin:0} wpEnrolled={wpSnap.EnrolledCount}", Color.LimeGreen);
+                reply($"[XE_SELFTEST] ALL_PASSED target={SelfTestCraftTarget} before={_stBeforeCraftCount} after={afterCount} decon={_stDeconQueued} cluster=2x1 vanillaDisp={(_stVanillaDispId != 0)} reloc={(_stRelocCabId != 0)} energyCapWMin={energy.CapacityWMin:0} wpEnrolled={wpSnap.EnrolledCount} hh={XenoEnergistics.Compat.HomeAndHarborCompat.IsActive} rehydrate={rehydrateTag}", Color.LimeGreen);
                 return;
             }
 

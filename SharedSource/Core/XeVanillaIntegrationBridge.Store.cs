@@ -147,7 +147,14 @@ namespace XenoEnergistics.Core
                         item.Drop(null);
                     }
 
-                    CargoItemSpawnedMethod?.Invoke(null, new object?[] { pi, item, cargoManager });
+                    try
+                    {
+                        CargoItemSpawnedMethod?.Invoke(null, new object?[] { pi, item, cargoManager });
+                    }
+                    catch
+                    {
+                        // Ignore optional vanilla post-spawn hook mismatch safely
+                    }
 
                     bool deposited = false;
                     for (int g = 0; g < gridIds.Count; g++)
@@ -175,10 +182,11 @@ namespace XenoEnergistics.Core
                         if (!item.Removed)
                         {
                             item.SetTransform(character.SimPosition, 0f, findNewHull: true, setPrevTransform: true, forceSubmarine: character.Submarine);
-                            PlaceOverflowItemOnCharacter(item, character);
 #if SERVER
+                            // Emit SpawnEntity before TryPutItem(..., createNetworkEvent: true) so clients know the entity ID.
                             EmitServerSpawnTree(item);
 #endif
+                            PlaceOverflowItemOnCharacter(item, character);
                         }
                     }
                 }
@@ -523,11 +531,19 @@ namespace XenoEnergistics.Core
             prompt.Buttons[0].OnClicked = (btn, ud) =>
             {
                 ClearDeliverToXeIntent(0);
+                if (Authority.IsClientOnly)
+                {
+                    XeCommandBus.RequestStoreDeliverToXeIntent(Identifier.Empty);
+                }
                 return origDeliverNow?.Invoke(btn, ud) ?? true;
             };
             prompt.Buttons[1].OnClicked = (btn, ud) =>
             {
                 ClearDeliverToXeIntent(0);
+                if (Authority.IsClientOnly)
+                {
+                    XeCommandBus.RequestStoreDeliverToXeIntent(Identifier.Empty);
+                }
                 return origDeliverSub?.Invoke(btn, ud) ?? true;
             };
 
@@ -695,6 +711,7 @@ namespace XenoEnergistics.Core
             var subCrate = __instance.GetSubCrateItems(storeIdentifier, false);
             byte sellerId = GameMain.IsSingleplayer ? (byte)0 : (GameMain.Client?.SessionId ?? (byte)0);
 
+            int remainingBalance = store.Balance;
             for (int i = itemsToSell.Count - 1; i >= 0; i--)
             {
                 var p = itemsToSell[i];
@@ -703,7 +720,8 @@ namespace XenoEnergistics.Core
                 if (!sellValues.TryGetValue(p.ItemPrefab, out int unitPrice) || unitPrice <= 0) { continue; }
 
                 physicalCounts.TryGetValue(p.ItemPrefab, out int physAvail);
-                ComputeSellFromSubSplit(p.Quantity, physAvail, virtAvail, unitPrice, store.Balance, out int physToSell, out int virtToSell);
+                ComputeSellFromSubSplit(p.Quantity, physAvail, virtAvail, unitPrice, remainingBalance, out int physToSell, out int virtToSell);
+                remainingBalance = Math.Max(0, remainingBalance - physToSell * unitPrice);
                 if (virtToSell <= 0) { continue; }
 
                 int soldVirt = 0;
@@ -720,6 +738,7 @@ namespace XenoEnergistics.Core
                         soldList?.Add(new SoldItem(p.ItemPrefab, 0, true, sellerId, SoldItem.SellOrigin.Submarine));
                     }
                     int payout = soldVirt * unitPrice;
+                    remainingBalance = Math.Max(0, remainingBalance - payout);
                     store.Balance = Math.Max(0, store.Balance - payout);
                     campaign.Bank.Give(payout);
                 }

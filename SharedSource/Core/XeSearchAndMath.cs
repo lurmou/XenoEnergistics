@@ -485,4 +485,13 @@ namespace XenoEnergistics.Core
                 out value);
         }
     }
+
+    public static class XeMath
+    {
+        public static int SafeClamp(int value, int min, int max) =>
+            max <= min ? min : Math.Clamp(value, min, max);
+
+        public static float SafeClamp(float value, float min, float max) =>
+            !float.IsFinite(value) ? min : (max <= min ? min : Math.Clamp(value, min, max));
+    }
 }

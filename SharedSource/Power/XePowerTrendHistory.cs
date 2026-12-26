@@ -146,7 +146,7 @@ namespace XenoEnergistics.Power
 
         public static void OnItemRemoved(Item? item)
         {
-            if (item == null || ReactorCacheBySub.Count == 0)
+            if (item == null || !XeRuntime.IsMainThread || Submarine.Unloading || GameMain.GameSession?.RoundEnding == true || ReactorCacheBySub.Count == 0)
             {
                 return;
             }
@@ -286,6 +286,7 @@ namespace XenoEnergistics.Power
 
         public static void Tick(float deltaTime)
         {
+            if (!XeRuntime.IsActiveGameplayContext()) { return; }
             _sampleAccum += Math.Max(0f, deltaTime);
             if (_sampleAccum < SampleIntervalSeconds)
             {
@@ -300,8 +301,10 @@ namespace XenoEnergistics.Power
                 return;
             }
 
-            foreach (var sub in Submarine.Loaded)
+            var loadedSnapshot = new List<Submarine>(Submarine.Loaded);
+            for (int si = 0; si < loadedSnapshot.Count; si++)
             {
+                var sub = loadedSnapshot[si];
                 if (sub == null) { continue; }
                 int subId = sub.ID;
                 var pool = XeEnergyPoolService.GetSnapshot(subId);

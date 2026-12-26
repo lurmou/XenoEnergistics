@@ -406,9 +406,9 @@ namespace XenoEnergistics.HudOverlay
             var cardRect = XeHudLayoutCore.ResolveScreenRect(card, _lastScreenW, _lastScreenH);
             _inspectorOnLeft = cardRect.CenterX >= _lastScreenW * 0.5f;
 
-            int inspW = Math.Clamp(GUI.IntScale(344f), 300, Math.Max(300, _lastScreenW - 32));
+            int inspW = XeUiKit.SafeClamp(GUI.IntScale(344f), 300, _lastScreenW - 32);
             int inspH = card.Kind == XeHudCardKind.StockList
-                ? Math.Clamp(GUI.IntScale(436f), 416, Math.Max(416, _lastScreenH - 96))
+                ? XeUiKit.SafeClamp(GUI.IntScale(436f), 416, _lastScreenH - 96)
                 : (card.Kind == XeHudCardKind.TextNote ? Math.Max(226, GUI.IntScale(236f)) : Math.Max(196, GUI.IntScale(204f)));
             _inspectorFrame = new GUIFrame(new RectTransform(new Point(inspW, inspH), _rootFrame.RectTransform, _inspectorOnLeft ? Anchor.BottomLeft : Anchor.BottomRight)
             {
@@ -424,8 +424,12 @@ namespace XenoEnergistics.HudOverlay
                 AbsoluteSpacing = Math.Max(6, GUI.IntScale(7f))
             };
 
+            int rw = Math.Max(220, (int)MathF.Round(inspW * 0.93f));
+            int row1H = Math.Max(26, GUI.IntScale(28f));
+            int row2H = Math.Max(24, GUI.IntScale(26f));
+
             // Row 1: Title + Delete
-            var row1 = new GUILayoutGroup(new RectTransform(new Point(col.Rect.Width > 0 ? col.Rect.Width : 316, 28), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var row1 = new GUILayoutGroup(new RectTransform(new Point(rw, row1H), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.02f
@@ -446,8 +450,7 @@ namespace XenoEnergistics.HudOverlay
             delBtn.TextBlock.AutoScaleHorizontal = true;
 
             // Row 2: Opacity + Size
-            int rw = col.Rect.Width > 0 ? col.Rect.Width : 316;
-            var row2 = new GUILayoutGroup(new RectTransform(new Point(rw, 26), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var row2 = new GUILayoutGroup(new RectTransform(new Point(rw, row2H), col.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.015f
@@ -695,10 +698,11 @@ namespace XenoEnergistics.HudOverlay
             }
 
             int rw = Math.Max(140, _itemPickList.Rect.Width - 18);
+            int pickRowH = Math.Max(20, GUI.IntScale(22f));
             for (int i = 0; i < results.Count; i++)
             {
                 var (id, name) = results[i];
-                new GUITextBlock(new RectTransform(new Point(rw, 22), _itemPickList.Content.RectTransform), $"+ {name}", GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
+                new GUITextBlock(new RectTransform(new Point(rw, pickRowH), _itemPickList.Content.RectTransform), $"+ {name}", GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
                 {
                     UserData = id,
                     AutoScaleHorizontal = true
@@ -866,8 +870,10 @@ namespace XenoEnergistics.HudOverlay
                         rawW = MathF.Round(rawW / step) * step;
                         rawH = MathF.Round(rawH / step) * step;
                     }
-                    float nw = Math.Clamp(rawW, minW, Math.Min(maxW, sw - _dragStartRect.X - 6f));
-                    float nh = Math.Clamp(rawH, minH, Math.Min(maxH, sh - _dragStartRect.Y - 6f));
+                    float maxAllowedW = MathF.Max(minW, MathF.Min(maxW, sw - _dragStartRect.X - 6f));
+                    float maxAllowedH = MathF.Max(minH, MathF.Min(maxH, sh - _dragStartRect.Y - 6f));
+                    float nw = Math.Clamp(rawW, minW, maxAllowedW);
+                    float nh = Math.Clamp(rawH, minH, maxAllowedH);
                     _dragLiveRect = new XeHudRect(_dragStartRect.X, _dragStartRect.Y, MathF.Round(nw), MathF.Round(nh));
                     _activeGuides.Clear();
                 }

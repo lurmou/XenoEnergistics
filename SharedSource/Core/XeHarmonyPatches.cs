@@ -87,6 +87,10 @@ namespace XenoEnergistics.Core
             var updateGridsPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnPoweredUpdateGridsPostfix));
             TryPatch(harmony, updateGrids, postfix: updateGridsPostfix);
 
+            var switchSubs = AccessTools.Method(typeof(CampaignMode), nameof(CampaignMode.SwitchSubs), Type.EmptyTypes);
+            var switchSubsPrefix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnCampaignSwitchSubsPrefix));
+            TryPatch(harmony, switchSubs, prefix: switchSubsPrefix);
+
             var getAttachPos = AccessTools.Method(typeof(Holdable), "GetAttachPosition", new[] { typeof(Character), typeof(bool) });
             var getAttachPosPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnHoldableGetAttachPositionPostfix));
             if (getAttachPos != null)
@@ -263,9 +267,15 @@ namespace XenoEnergistics.Core
                    connection.Name.StartsWith("xe_data", StringComparison.OrdinalIgnoreCase);
         }
 
+        private static void OnCampaignSwitchSubsPrefix()
+        {
+            if (!XeRuntime.IsMainThread || Submarine.Unloading) { return; }
+            (XeServices.Storage as XenoEnergistics.Storage.XeStorageService)?.FlushDirtyCellPayloads();
+        }
+
         private static void OnWireConnectedPostfix(Connection newConnection, bool __result)
         {
-            if (!__result || !Authority.IsServerAuthority) { return; }
+            if (!__result || !Authority.IsServerAuthority || !XeRuntime.IsMainThread || Submarine.Unloading) { return; }
             if (IsXeDataConnection(newConnection))
             {
                 XeServices.Network?.MarkTopologyDirty(newConnection.Item?.ID ?? 0);
@@ -274,13 +284,13 @@ namespace XenoEnergistics.Core
 
         private static void OnWireRemovedByItemPostfix(Item item)
         {
-            if (!Authority.IsServerAuthority || item == null) { return; }
+            if (!Authority.IsServerAuthority || item == null || !XeRuntime.IsMainThread || Submarine.Unloading) { return; }
             XeServices.Network?.MarkTopologyDirty(item.ID);
         }
 
         private static void OnWireRemovedByConnPostfix(Connection connection)
         {
-            if (!Authority.IsServerAuthority) { return; }
+            if (!Authority.IsServerAuthority || !XeRuntime.IsMainThread || Submarine.Unloading) { return; }
             if (IsXeDataConnection(connection))
             {
                 XeServices.Network?.MarkTopologyDirty(connection.Item?.ID ?? 0);
@@ -289,32 +299,39 @@ namespace XenoEnergistics.Core
 
         private static void OnItemRemovedPostfix(Item __instance)
         {
-            if (__instance == null) { return; }
+            if (__instance == null || !XeRuntime.IsMainThread) { return; }
+            bool unloading = XeRuntime.IsItemRemovalBlocked();
             bool wasDisplayPanel = XenoEnergistics.Network.XeNodeRegistry.IsDisplayPanel(__instance.ID);
             XenoEnergistics.Network.XeNodeRegistry.Unregister(__instance.ID);
-            XenoEnergistics.Display.XeVanillaDisplayService.OnItemRemoved(__instance);
-            XenoEnergistics.Display.XeDisplayTelemetryService.OnItemRemoved(__instance);
-            XenoEnergistics.Power.XeWirelessPowerGridService.OnItemRemoved(__instance);
-            XenoEnergistics.Power.XePowerTrendHistory.OnItemRemoved(__instance);
-            if (wasDisplayPanel)
+            if (!unloading)
             {
-                XenoEnergistics.Display.XeDisplayClusterManager.MarkDirty();
-            }
-            XeServices.Automation?.OnItemRemoved(__instance);
-            XeServices.Storage?.OnItemRemoved(__instance);
-            if (Authority.IsServerAuthority)
-            {
-                XeServices.Network?.MarkTopologyDirty(__instance.ID);
+                XenoEnergistics.Display.XeVanillaDisplayService.OnItemRemoved(__instance);
+                XenoEnergistics.Display.XeDisplayTelemetryService.OnItemRemoved(__instance);
+                XenoEnergistics.Power.XeWirelessPowerGridService.OnItemRemoved(__instance);
+                XenoEnergistics.Power.XePowerTrendHistory.OnItemRemoved(__instance);
+                if (wasDisplayPanel)
+                {
+                    XenoEnergistics.Display.XeDisplayClusterManager.MarkDirty();
+                }
+                XeServices.Automation?.OnItemRemoved(__instance);
+                XeServices.Storage?.OnItemRemoved(__instance);
+                XeSessionLifecycle.NotifyGameplayItemRemoved(__instance);
+                if (Authority.IsServerAuthority)
+                {
+                    XeServices.Network?.MarkTopologyDirty(__instance.ID);
+                }
             }
         }
 
         private static void OnPoweredUpdatePowerPostfix(float deltaTime)
         {
+            if (!XeRuntime.IsMainThread || Submarine.Unloading) { return; }
             XenoEnergistics.Power.XeWirelessPowerGridService.ApplyPostUpdatePower(deltaTime);
         }
 
         private static bool OnValidPowerConnectionPrefix(Connection conn1, Connection conn2, ref bool __result)
         {
+            if (!XeRuntime.IsMainThread || Submarine.Unloading) { return true; }
             if (XenoEnergistics.Power.XeWirelessPowerGridService.ShouldIsolatePowerIn(conn1) ||
                 XenoEnergistics.Power.XeWirelessPowerGridService.ShouldIsolatePowerIn(conn2))
             {
@@ -326,6 +343,7 @@ namespace XenoEnergistics.Core
 
         private static void OnPoweredUpdateGridsPostfix()
         {
+            if (!XeRuntime.IsMainThread || Submarine.Unloading) { return; }
             XenoEnergistics.Power.XeWirelessPowerGridService.StripIsolatedOrphanGrids();
         }
 

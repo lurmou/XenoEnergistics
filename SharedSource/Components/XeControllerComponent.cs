@@ -56,6 +56,8 @@ namespace Barotrauma.Items.Components
         private int _bridgeChannel = 1;
         private string _cabinetRulesBlob = string.Empty;
         private Dictionary<ushort, XeBusConfig>? _cabinetRules;
+        private Dictionary<ushort, XeCabinetRuleAnchor>? _cabinetAnchors;
+        private List<XeCabinetRuleEntry>? _pendingExternalRules;
         private string _aiLockedKeysBlob = string.Empty;
         private HashSet<XeItemKey>? _aiLockedKeys;
         private int _installedCoreTier = 1;
@@ -66,57 +68,57 @@ namespace Barotrauma.Items.Components
         private PowerContainer? _cachedAutoCoupledPc;
         private double _lastAutoCoupleScanTime = double.NegativeInfinity;
         private ItemContainer? _cachedHostBayContainer;
-        private bool _modulesDirty = true;
+        private volatile bool _modulesDirty = true;
         private double _lastModuleRefreshTime = double.NegativeInfinity;
 
-        [Serialize(16, IsPropertySaveable.Yes, description: "Maximum number of XE nodes supported by this controller."), Editable(1, 256)]
+        [Serialize(16, IsPropertySaveable.Yes, description: "Maximum number of XE nodes supported by this controller.", alwaysUseInstanceValues: true), Editable(1, 256)]
         public int MaxBandwidth { get; set; } = 16;
 
-        [Serialize(3000f, IsPropertySaveable.Yes, description: "Maximum wireless ship-power wattage supported by this controller tier."), Editable(500f, 100000f)]
+        [Serialize(3000f, IsPropertySaveable.Yes, description: "Maximum wireless ship-power wattage supported by this controller tier.", alwaysUseInstanceValues: true), Editable(500f, 100000f)]
         public float MaxWirelessWatts { get; set; } = 3000f;
 
         [Serialize(140f, IsPropertySaveable.No, description: "Automatic coupling radius in pixels to nearby Supercapacitors or Batteries.")]
         public float AutoCoupleRadius { get; set; } = 140f;
 
-        [Serialize(0.15f, IsPropertySaveable.Yes, description: "Minimum charge fraction reserved on Energy Cells (PeakShave) or coupled Supercapacitor/Battery.")]
+        [Serialize(0.15f, IsPropertySaveable.Yes, description: "Minimum charge fraction reserved on Energy Cells (PeakShave) or coupled Supercapacitor/Battery.", alwaysUseInstanceValues: true)]
         public float ReserveRatio { get; set; } = 0.15f;
 
-        [Serialize(1.0f, IsPropertySaveable.Yes, description: "Max charge rate fraction (0.00-1.00, 0.00 = grid charging paused) of Energy Cell transfer limit when charging from ship grid.")]
+        [Serialize(1.0f, IsPropertySaveable.Yes, description: "Max charge rate fraction (0.00-1.00, 0.00 = grid charging paused) of Energy Cell transfer limit when charging from ship grid.", alwaysUseInstanceValues: true)]
         public float ChargeRateLimitRatio { get; set; } = 1.0f;
 
         public bool AllowGridCharge => ChargeRateLimitRatio > 0.001f;
 
-        [Serialize(0, IsPropertySaveable.Yes, description: "Explicitly linked PowerContainer entity ID (0 = auto-couple nearest within AutoCoupleRadius).")]
+        [Serialize(0, IsPropertySaveable.Yes, description: "Explicitly linked PowerContainer entity ID (0 = auto-couple nearest within AutoCoupleRadius).", alwaysUseInstanceValues: true)]
         public int LinkedPowerContainerId { get; set; }
 
-        [Serialize(XePowerHubMode.PeakShave, IsPropertySaveable.Yes, description: "Energy cell dispatch mode: XeOnly (0), PeakShave (1), FullEmergency (2)."), Editable]
+        [Serialize(XePowerHubMode.PeakShave, IsPropertySaveable.Yes, description: "Energy cell dispatch mode: XeOnly (0), PeakShave (1), FullEmergency (2).", alwaysUseInstanceValues: true), Editable]
         public XePowerHubMode HubMode { get; set; } = XePowerHubMode.PeakShave;
 
-        [Serialize("", IsPropertySaveable.Yes, description: "Comma-separated ID card or crew permission tokens allowed to access XE terminal storage (empty = all crew)."), Editable]
+        [Serialize("", IsPropertySaveable.Yes, description: "Comma-separated ID card or crew permission tokens allowed to access XE terminal storage (empty = all crew).", alwaysUseInstanceValues: true), Editable]
         public string StorageIdTags { get; set; } = string.Empty;
 
-        [Serialize("", IsPropertySaveable.Yes, description: "Comma-separated ID card or crew permission tokens allowed to edit XE settings (empty = all crew)."), Editable]
+        [Serialize("", IsPropertySaveable.Yes, description: "Comma-separated ID card or crew permission tokens allowed to edit XE settings (empty = all crew).", alwaysUseInstanceValues: true), Editable]
         public string AdminIdTags { get; set; } = string.Empty;
 
-        [Serialize("", IsPropertySaveable.Yes, description: "Comma-separated ID card or crew permission tokens allowed to queue XE craft orders (empty = all crew)."), Editable]
+        [Serialize("", IsPropertySaveable.Yes, description: "Comma-separated ID card or crew permission tokens allowed to queue XE craft orders (empty = all crew).", alwaysUseInstanceValues: true), Editable]
         public string CraftIdTags { get; set; } = string.Empty;
 
-        [Serialize("", IsPropertySaveable.Yes, description: "Serialized XE automated stock-maintenance, refill, and deconstruction rules.")]
+        [Serialize("", IsPropertySaveable.Yes, description: "Serialized XE automated stock-maintenance, refill, and deconstruction rules.", alwaysUseInstanceValues: true)]
         public string AutoRulesBlob { get; set; } = string.Empty;
 
-        [Serialize("", IsPropertySaveable.Yes, description: "Serialized XE wireless bindings for vanilla textdisplay/numberdisplay items.")]
+        [Serialize("", IsPropertySaveable.Yes, description: "Serialized XE wireless bindings for vanilla textdisplay/numberdisplay items.", alwaysUseInstanceValues: true)]
         public string VanillaDisplayBindingsBlob { get; set; } = string.Empty;
 
-        [Serialize("", IsPropertySaveable.Yes, description: "Serialized XE wireless ship power device enrollments.")]
+        [Serialize("", IsPropertySaveable.Yes, description: "Serialized XE wireless ship power device enrollments.", alwaysUseInstanceValues: true)]
         public string WirelessPowerDevicesBlob { get; set; } = string.Empty;
 
-        [Serialize(0, IsPropertySaveable.Yes, description: "Active XE wireless power distribution profile (0=Normal, 1=SilentRunning, 2=Combat, 3=EmergencyBattery).")]
+        [Serialize(0, IsPropertySaveable.Yes, description: "Active XE wireless power distribution profile (0=Normal, 1=SilentRunning, 2=Combat, 3=EmergencyBattery).", alwaysUseInstanceValues: true)]
         public int WirelessPowerProfile { get; set; } = 0;
 
-        [Serialize(true, IsPropertySaveable.Yes, description: "Automatically refill any depletable item below the configured threshold in the grid.")]
+        [Serialize(true, IsPropertySaveable.Yes, description: "Automatically refill any depletable item below the configured threshold in the grid.", alwaysUseInstanceValues: true)]
         public bool AutoRefillEmpty { get; set; } = true;
 
-        [Serialize(99, IsPropertySaveable.Yes, description: "Condition percentage threshold (0-99) below which auto-refill/recharge triggers (fabricator recycle recipes remain capped by vanilla maxcondition)."), Editable(0, 99)]
+        [Serialize(99, IsPropertySaveable.Yes, description: "Condition percentage threshold (0-99) below which auto-refill/recharge triggers (fabricator recycle recipes remain capped by vanilla maxcondition).", alwaysUseInstanceValues: true), Editable(0, 99)]
         public int AutoRefillThresholdPct
         {
             get => _autoRefillThresholdPct;
@@ -124,10 +126,10 @@ namespace Barotrauma.Items.Components
         }
         private int _autoRefillThresholdPct = 99;
 
-        [Serialize(5f, IsPropertySaveable.Yes, description: "Delay (0-30s) before heavy XE nodes resume after power loss recovery (core stays 0s)."), Editable(0f, 30f)]
+        [Serialize(5f, IsPropertySaveable.Yes, description: "Delay (0-30s) before heavy XE nodes resume after power loss recovery (core stays 0s).", alwaysUseInstanceValues: true), Editable(0f, 30f)]
         public float RestartDelaySeconds { get; set; } = 5f;
 
-        [Serialize(1, IsPropertySaveable.Yes, description: "Wireless bridge channel (1-99) when Wireless Bridge module is installed."), Editable(1, 99)]
+        [Serialize(1, IsPropertySaveable.Yes, description: "Wireless bridge channel (1-99) when Wireless Bridge module is installed.", alwaysUseInstanceValues: true), Editable(1, 99)]
         public int BridgeChannel
         {
             get => _bridgeChannel;
@@ -145,7 +147,7 @@ namespace Barotrauma.Items.Components
             }
         }
 
-        [Serialize("", IsPropertySaveable.Yes, description: "Serialized per-cabinet XE routing rules.")]
+        [Serialize("", IsPropertySaveable.Yes, description: "Serialized per-cabinet XE routing rules.", alwaysUseInstanceValues: true)]
         public string CabinetRulesBlob
         {
             get => _cabinetRulesBlob;
@@ -156,11 +158,14 @@ namespace Barotrauma.Items.Components
                 {
                     _cabinetRulesBlob = normalized;
                     _cabinetRules = null;
+                    _cabinetAnchors = null;
+                    _pendingExternalRules = null;
+                    _preserveCorruptCabinetRulesRaw = false;
                 }
             }
         }
 
-        [Serialize("", IsPropertySaveable.Yes, description: "Serialized item keys locked from AI bot requisition and automated crafting/deconstruction.")]
+        [Serialize("", IsPropertySaveable.Yes, description: "Serialized item keys locked from AI bot requisition and automated crafting/deconstruction.", alwaysUseInstanceValues: true)]
         public string AiLockedKeysBlob
         {
             get => _aiLockedKeysBlob;
@@ -184,14 +189,21 @@ namespace Barotrauma.Items.Components
             {
                 var parts = entries[i].Split('|');
                 if (parts.Length < 2) { continue; }
-                string idRaw = Uri.UnescapeDataString(parts[0]).Trim();
-                if (string.IsNullOrEmpty(idRaw)) { continue; }
-                if (!int.TryParse(parts[1], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int q))
+                try
+                {
+                    string idRaw = Uri.UnescapeDataString(parts[0]).Trim();
+                    if (string.IsNullOrEmpty(idRaw)) { continue; }
+                    if (!int.TryParse(parts[1], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int q))
+                    {
+                        continue;
+                    }
+                    string variant = parts.Length >= 3 ? Uri.UnescapeDataString(parts[2]) : string.Empty;
+                    result.Add(new XeItemKey(idRaw.ToIdentifier(), q, variant));
+                }
+                catch (UriFormatException)
                 {
                     continue;
                 }
-                string variant = parts.Length >= 3 ? Uri.UnescapeDataString(parts[2]) : string.Empty;
-                result.Add(new XeItemKey(idRaw.ToIdentifier(), q, variant));
             }
             return result;
         }
@@ -376,6 +388,8 @@ namespace Barotrauma.Items.Components
         {
             base.Load(componentElement, usePrefabValues, idRemap, isItemSwap);
             _cabinetRules = null;
+            _cabinetAnchors = null;
+            _pendingExternalRules = null;
             if (idRemap == null || ReferenceEquals(idRemap, IdRemap.DiscardId))
             {
                 return;
@@ -398,10 +412,26 @@ namespace Barotrauma.Items.Components
             }
             if (!string.IsNullOrWhiteSpace(_cabinetRulesBlob))
             {
-                _cabinetRulesBlob = XeCabinetRuleCodec.RemapSerializedRules(
-                    _cabinetRulesBlob,
-                    id => idRemap.GetOffsetId(id));
-                _cabinetRules = null;
+                if (XeCabinetRuleCodec.TryDeserializeEntries(_cabinetRulesBlob, out _))
+                {
+                    _preserveCorruptCabinetRulesRaw = false;
+                    _cabinetRulesBlob = XeCabinetRuleCodec.RemapSerializedRulesWithAnchors(
+                        _cabinetRulesBlob,
+                        id => idRemap.GetOffsetId(id),
+                        out var remappedRules,
+                        out var remappedAnchors,
+                        out var pendingExternal);
+                    _cabinetRules = remappedRules;
+                    _cabinetAnchors = remappedAnchors;
+                    _pendingExternalRules = pendingExternal;
+                }
+                else
+                {
+                    _preserveCorruptCabinetRulesRaw = true;
+                    _cabinetRules = new Dictionary<ushort, XeBusConfig>();
+                    _cabinetAnchors = new Dictionary<ushort, XeCabinetRuleAnchor>();
+                    _pendingExternalRules = new List<XeCabinetRuleEntry>();
+                }
             }
         }
 
@@ -459,6 +489,8 @@ namespace Barotrauma.Items.Components
             {
                 XeWirelessPowerGridService.MarkSubmarineEnrolledConnectionsDirty(subId);
                 if (Authority.IsServerAuthority &&
+                    XeRuntime.IsMainThread &&
+                    !Submarine.Unloading &&
                     item?.Submarine != null &&
                     !item.Submarine.Removed &&
                     GameMain.GameSession?.RoundEnding != true)
@@ -496,6 +528,11 @@ namespace Barotrauma.Items.Components
 
         public void RefreshInstalledModules()
         {
+            if (!XeRuntime.IsMainThread)
+            {
+                _modulesDirty = true;
+                return;
+            }
             int tier = 1;
             bool wp = false;
             bool ap = false;
@@ -508,8 +545,10 @@ namespace Barotrauma.Items.Components
             {
                 for (int slot = 0; slot < inv.Capacity; slot++)
                 {
-                    foreach (var it in inv.GetItemsAt(slot))
+                    using var slotSnap = XeInventorySnapshot.SnapshotSlot(inv, slot);
+                    for (int idx = 0; idx < slotSnap.Count; idx++)
                     {
+                        var it = slotSnap[idx];
                         if (it == null || it.Removed) { continue; }
                         Identifier id = it.Prefab.Identifier;
                         if (id == CoreModule3Id)
@@ -552,6 +591,11 @@ namespace Barotrauma.Items.Components
         private void OnHostBayChanged(ItemContainer container)
         {
             _modulesDirty = true;
+            if (!XeRuntime.IsMainThread)
+            {
+                XeServices.Network?.MarkTopologyDirty();
+                return;
+            }
             RefreshInstalledModules();
             if (item?.Submarine != null)
             {
@@ -563,9 +607,198 @@ namespace Barotrauma.Items.Components
             }
         }
 
+        private bool _preserveCorruptCabinetRulesRaw;
+
         private Dictionary<ushort, XeBusConfig> EnsureCabinetRules()
         {
-            return _cabinetRules ??= XeCabinetRuleCodec.Deserialize(_cabinetRulesBlob);
+            if (_cabinetRules != null && _cabinetAnchors != null && _pendingExternalRules != null)
+            {
+                return _cabinetRules;
+            }
+
+            var rules = new Dictionary<ushort, XeBusConfig>();
+            var anchors = new Dictionary<ushort, XeCabinetRuleAnchor>();
+            var pending = new List<XeCabinetRuleEntry>();
+            if (!XeCabinetRuleCodec.TryDeserializeEntries(_cabinetRulesBlob, out var entries))
+            {
+                _preserveCorruptCabinetRulesRaw = true;
+                _cabinetRules = rules;
+                _cabinetAnchors = anchors;
+                _pendingExternalRules = pending;
+                return rules;
+            }
+            _preserveCorruptCabinetRulesRaw = false;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var entry = entries[i];
+                if (entry.Config == null || XeCabinetRuleCodec.IsDefaultConfig(entry.Config)) { continue; }
+                if (entry.CabinetId != 0)
+                {
+                    rules[entry.CabinetId] = entry.Config.Clone();
+                    if (!string.IsNullOrWhiteSpace(entry.PrefabId))
+                    {
+                        anchors[entry.CabinetId] = new XeCabinetRuleAnchor(
+                            entry.PrefabId,
+                            entry.SubName ?? string.Empty,
+                            entry.LocalX ?? 0f,
+                            entry.LocalY ?? 0f);
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(entry.PrefabId))
+                {
+                    pending.Add(new XeCabinetRuleEntry
+                    {
+                        CabinetId = 0,
+                        Config = entry.Config.Clone(),
+                        PrefabId = entry.PrefabId,
+                        SubName = string.IsNullOrWhiteSpace(entry.SubName) ? null : entry.SubName,
+                        LocalX = entry.LocalX,
+                        LocalY = entry.LocalY
+                    });
+                }
+            }
+
+            _cabinetRules = rules;
+            _cabinetAnchors = anchors;
+            _pendingExternalRules = pending;
+            return rules;
+        }
+
+        public bool HasPendingExternalRules
+        {
+            get
+            {
+                EnsureCabinetRules();
+                return _pendingExternalRules != null && _pendingExternalRules.Count > 0;
+            }
+        }
+
+        public IReadOnlyCollection<ushort> GetConfiguredCabinetIds()
+        {
+            return EnsureCabinetRules().Keys;
+        }
+
+        public bool MatchesSavedAnchorOrLegacy(ushort cabinetId, Item? targetItem)
+        {
+            if (cabinetId == 0 || targetItem == null || targetItem.Removed || targetItem.Prefab == null)
+            {
+                return false;
+            }
+            EnsureCabinetRules();
+            if (_cabinetAnchors == null ||
+                !_cabinetAnchors.TryGetValue(cabinetId, out var anchor) ||
+                string.IsNullOrWhiteSpace(anchor.PrefabId))
+            {
+                return true;
+            }
+
+            if (!string.Equals(anchor.PrefabId, targetItem.Prefab.Identifier.Value, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            Vector2 pos = targetItem.Position;
+            float dy = pos.Y - anchor.LocalY;
+            float dx1 = pos.X - anchor.LocalX;
+            float dx2 = pos.X + anchor.LocalX;
+            float dSq = MathF.Min(dx1 * dx1 + dy * dy, dx2 * dx2 + dy * dy);
+            return dSq <= 16f * 16f;
+        }
+
+        private int FindMatchingPendingExternalRuleIndex(Item? containerItem)
+        {
+            if (containerItem == null || containerItem.Removed || containerItem.Prefab == null) { return -1; }
+            EnsureCabinetRules();
+            if (_pendingExternalRules == null || _pendingExternalRules.Count == 0)
+            {
+                return -1;
+            }
+
+            string prefabId = containerItem.Prefab.Identifier.Value;
+            string subName = containerItem.Submarine?.Info?.Name ?? string.Empty;
+            Vector2 pos = containerItem.Position;
+
+            int matchIdx = -1;
+            float bestDistSq = 16f * 16f;
+            int fallbackMatches = 0;
+            int fallbackIdx = -1;
+            float fallbackBestDistSq = 16f * 16f;
+            for (int i = 0; i < _pendingExternalRules.Count; i++)
+            {
+                var p = _pendingExternalRules[i];
+                if (p?.Config == null || string.IsNullOrWhiteSpace(p.PrefabId)) { continue; }
+                if (!string.Equals(p.PrefabId, prefabId, StringComparison.OrdinalIgnoreCase)) { continue; }
+                if (!p.LocalX.HasValue || !p.LocalY.HasValue) { continue; }
+
+                float dy = pos.Y - p.LocalY.Value;
+                float dx1 = pos.X - p.LocalX.Value;
+                float dx2 = pos.X + p.LocalX.Value;
+                float dSq = MathF.Min(dx1 * dx1 + dy * dy, dx2 * dx2 + dy * dy);
+                if (dSq > 16f * 16f) { continue; }
+
+                bool subMatches = string.IsNullOrWhiteSpace(p.SubName) ||
+                                  string.IsNullOrWhiteSpace(subName) ||
+                                  string.Equals(p.SubName, subName, StringComparison.OrdinalIgnoreCase);
+                if (subMatches)
+                {
+                    if (dSq <= bestDistSq)
+                    {
+                        bestDistSq = dSq;
+                        matchIdx = i;
+                    }
+                }
+                else
+                {
+                    fallbackMatches++;
+                    if (dSq <= fallbackBestDistSq)
+                    {
+                        fallbackBestDistSq = dSq;
+                        fallbackIdx = i;
+                    }
+                }
+            }
+            if (matchIdx < 0 && fallbackMatches == 1)
+            {
+                matchIdx = fallbackIdx;
+            }
+            return matchIdx;
+        }
+
+        public bool RemovePendingExternalRuleForItem(Item? containerItem)
+        {
+            if (containerItem == null) { return false; }
+            var rules = EnsureCabinetRules();
+            if (_preserveCorruptCabinetRulesRaw) { return false; }
+            int matchIdx = FindMatchingPendingExternalRuleIndex(containerItem);
+            if (matchIdx < 0) { return false; }
+            _pendingExternalRules!.RemoveAt(matchIdx);
+            _cabinetRulesBlob = XeCabinetRuleCodec.SerializeWithAnchors(rules, _cabinetAnchors, _pendingExternalRules);
+            return true;
+        }
+
+        public bool TryClaimPendingExternalRule(Item? containerItem)
+        {
+            if (containerItem == null || containerItem.Removed || containerItem.Prefab == null) { return false; }
+            var rules = EnsureCabinetRules();
+            if (_pendingExternalRules == null || _pendingExternalRules.Count == 0 || rules.ContainsKey(containerItem.ID))
+            {
+                return false;
+            }
+
+            int matchIdx = FindMatchingPendingExternalRuleIndex(containerItem);
+            if (matchIdx < 0) { return false; }
+
+            string prefabId = containerItem.Prefab.Identifier.Value;
+            string subName = containerItem.Submarine?.Info?.Name ?? string.Empty;
+            Vector2 pos = containerItem.Position;
+
+            var matched = _pendingExternalRules[matchIdx];
+            _pendingExternalRules.RemoveAt(matchIdx);
+            rules[containerItem.ID] = matched.Config.Clone();
+            _cabinetAnchors![containerItem.ID] = new XeCabinetRuleAnchor(prefabId, subName, pos.X, pos.Y);
+            _preserveCorruptCabinetRulesRaw = false;
+            _cabinetRulesBlob = XeCabinetRuleCodec.SerializeWithAnchors(rules, _cabinetAnchors, _pendingExternalRules);
+            return true;
         }
 
         public bool HasCabinetConfig(ushort cabinetId)
@@ -589,19 +822,36 @@ namespace Barotrauma.Items.Components
             if (XeCabinetRuleCodec.IsDefaultConfig(config))
             {
                 rules.Remove(cabinetId);
+                _cabinetAnchors?.Remove(cabinetId);
             }
             else
             {
                 var safe = config.Clone();
                 if (!Enum.IsDefined(typeof(XeBusRole), safe.Role)) { safe.Role = XeBusRole.Storage; }
                 if (!Enum.IsDefined(typeof(XeAccessMode), safe.AccessMode)) { safe.AccessMode = XeAccessMode.ReadWrite; }
+                safe.Priority = Math.Clamp(safe.Priority, -999, 999);
                 safe.AllowTags = ClampRuleString(safe.AllowTags);
                 safe.DenyTags = ClampRuleString(safe.DenyTags);
                 safe.StockQuota = ClampRuleString(safe.StockQuota);
                 safe.KeepList = ClampRuleString(safe.KeepList);
                 rules[cabinetId] = safe;
+
+                if (Entity.FindEntityByID(cabinetId) is Item cab && !cab.Removed && cab.Prefab != null)
+                {
+                    var captured = XeEntityAnchor.Capture(cab);
+                    if (captured.IsValid)
+                    {
+                        _cabinetAnchors![cabinetId] = new XeCabinetRuleAnchor(
+                            captured.PrefabId,
+                            captured.SubName,
+                            captured.LocalX,
+                            captured.LocalY);
+                    }
+                }
+                // Preserve existing anchor when entity is currently unloaded/not found
             }
-            _cabinetRulesBlob = XeCabinetRuleCodec.Serialize(rules);
+            _preserveCorruptCabinetRulesRaw = false;
+            _cabinetRulesBlob = XeCabinetRuleCodec.SerializeWithAnchors(rules, _cabinetAnchors, _pendingExternalRules);
             if (Authority.IsServerAuthority && item != null && !item.Removed)
             {
                 XeServices.Network?.MarkTopologyDirty(item.ID);
@@ -619,8 +869,22 @@ namespace Barotrauma.Items.Components
         {
             if (cabinetId == 0) { return false; }
             var rules = EnsureCabinetRules();
-            if (!rules.Remove(cabinetId)) { return false; }
-            _cabinetRulesBlob = XeCabinetRuleCodec.Serialize(rules);
+            if (_preserveCorruptCabinetRulesRaw) { return false; }
+            bool removedRule = rules.Remove(cabinetId);
+            bool removedAnchor = _cabinetAnchors?.Remove(cabinetId) ?? false;
+            bool removedPending = false;
+            if (_pendingExternalRules != null && _pendingExternalRules.Count > 0 &&
+                Entity.FindEntityByID(cabinetId) is Item targetItem)
+            {
+                int idx = FindMatchingPendingExternalRuleIndex(targetItem);
+                if (idx >= 0)
+                {
+                    _pendingExternalRules.RemoveAt(idx);
+                    removedPending = true;
+                }
+            }
+            if (!removedRule && !removedAnchor && !removedPending) { return false; }
+            _cabinetRulesBlob = XeCabinetRuleCodec.SerializeWithAnchors(rules, _cabinetAnchors, _pendingExternalRules);
             if (Authority.IsServerAuthority && item != null && !item.Removed)
             {
                 XeServices.Network?.MarkTopologyDirty(item.ID);
@@ -652,8 +916,9 @@ namespace Barotrauma.Items.Components
             for (int i = 0; i < toRemove.Count; i++)
             {
                 rules.Remove(toRemove[i]);
+                _cabinetAnchors?.Remove(toRemove[i]);
             }
-            _cabinetRulesBlob = XeCabinetRuleCodec.Serialize(rules);
+            _cabinetRulesBlob = XeCabinetRuleCodec.SerializeWithAnchors(rules, _cabinetAnchors, _pendingExternalRules);
         }
 
         public float GetExternalGridInputWatts()
@@ -1254,8 +1519,10 @@ namespace Barotrauma.Items.Components
             if (inv == null) { return null; }
             for (int i = 0; i < inv.Capacity; i++)
             {
-                foreach (var it in inv.GetItemsAt(i))
+                using var slotSnap = XeInventorySnapshot.SnapshotSlot(inv, i);
+                for (int idx = 0; idx < slotSnap.Count; idx++)
                 {
+                    var it = slotSnap[idx];
                     if (it != null && !it.Removed && !it.IsInRemoveQueue &&
                         (it.HasTag(MobileBatteryTag) ||
                          XeLinkerComponent.MatchesPrefabOrVariant(it.Prefab, "batterycell".ToIdentifier()) ||

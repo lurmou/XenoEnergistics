@@ -395,10 +395,22 @@ namespace XenoEnergistics.Storage
             return UsedBytes + neededBytes <= MaxBytes;
         }
 
+        private const long MaxEstimatedV3PayloadBytes = 56L * 1024 * 1024;
+        private readonly Dictionary<string, int> _vaultTemplateRefCounts = new(StringComparer.Ordinal);
+        private long _estimatedVaultPayloadBytes;
+
+        public bool CanFitEstimatedV3Payload(string? payloadBase64)
+        {
+            if (string.IsNullOrEmpty(payloadBase64)) { return true; }
+            if (_vaultTemplateRefCounts.ContainsKey(payloadBase64)) { return true; }
+            return _estimatedVaultPayloadBytes + payloadBase64.Length + 128L <= MaxEstimatedV3PayloadBytes;
+        }
+
         public bool TryInsertVault(XeVaultRecord record)
         {
             if (string.IsNullOrEmpty(record.PayloadBase64) ||
                 !XeVaultSerializer.IsWithinPayloadSizeLimit(record.PayloadBase64) ||
+                !CanFitEstimatedV3Payload(record.PayloadBase64) ||
                 !CanInsertVault(record.Key, record.SubItemCount))
             {
                 return false;
@@ -455,6 +467,17 @@ namespace XenoEnergistics.Storage
                 }
                 group.Buckets.Insert(idx, bucket);
                 group.ByDedupe[dedupeKey] = bucket;
+
+                string tpl = record.PayloadBase64;
+                if (_vaultTemplateRefCounts.TryGetValue(tpl, out int tplRefs))
+                {
+                    _vaultTemplateRefCounts[tpl] = tplRefs + 1;
+                }
+                else
+                {
+                    _vaultTemplateRefCounts[tpl] = 1;
+                    _estimatedVaultPayloadBytes += tpl.Length + 128L;
+                }
             }
 
             group.TotalCount += count;
@@ -463,7 +486,7 @@ namespace XenoEnergistics.Storage
             VaultBytes += ComputeVaultRecordBytes(record.SubItemCount, IsArmoryCell) * count;
         }
 
-        private static void DecrementVaultBucket(VaultKeyGroup group, int bucketIndex, int take, int unitBytes)
+        private void DecrementVaultBucket(VaultKeyGroup group, int bucketIndex, int take, int unitBytes)
         {
             var bucket = group.Buckets[bucketIndex];
             bucket.Count -= take;
@@ -471,9 +494,23 @@ namespace XenoEnergistics.Storage
             group.AdjustBandCount(bucket.Cond10, -take);
             if (bucket.Count <= 0)
             {
-                var dedupeKey = new VaultDedupeKey(bucket.Cond10, bucket.Template.SubItemCount, bucket.Template.IsIgnoredByAi, bucket.Template.PayloadBase64);
+                string tpl = bucket.Template.PayloadBase64;
+                var dedupeKey = new VaultDedupeKey(bucket.Cond10, bucket.Template.SubItemCount, bucket.Template.IsIgnoredByAi, tpl);
                 group.ByDedupe.Remove(dedupeKey);
                 group.Buckets.RemoveAt(bucketIndex);
+
+                if (_vaultTemplateRefCounts.TryGetValue(tpl, out int tplRefs))
+                {
+                    if (tplRefs <= 1)
+                    {
+                        _vaultTemplateRefCounts.Remove(tpl);
+                        _estimatedVaultPayloadBytes = Math.Max(0L, _estimatedVaultPayloadBytes - (tpl.Length + 128L));
+                    }
+                    else
+                    {
+                        _vaultTemplateRefCounts[tpl] = tplRefs - 1;
+                    }
+                }
             }
         }
 
@@ -716,7 +753,10 @@ namespace XenoEnergistics.Storage
             return totalExtracted;
         }
 
-        public int CountTotalItemsForIdentifier(Identifier itemIdentifier, bool includeNestedVault = true)
+        public int CountTotalItemsForIdentifier(
+            Identifier itemIdentifier,
+            bool includeNestedVault = true,
+            Func<XeItemKey, bool>? isKeyAllowed = null)
         {
             if (itemIdentifier.IsEmpty) { return 0; }
 
@@ -724,6 +764,7 @@ namespace XenoEnergistics.Storage
             foreach (var kvp in _entries)
             {
                 if (!kvp.Key.Identifier.Equals(itemIdentifier)) { continue; }
+                if (isKeyAllowed != null && !isKeyAllowed(kvp.Key)) { continue; }
                 foreach (int bucketCount in kvp.Value.Values)
                 {
                     total += bucketCount;
@@ -734,7 +775,7 @@ namespace XenoEnergistics.Storage
             {
                 var group = kvp.Value;
                 if (group == null || group.TotalCount == 0) { continue; }
-                if (kvp.Key.Identifier.Equals(itemIdentifier))
+                if (kvp.Key.Identifier.Equals(itemIdentifier) && (isKeyAllowed == null || isKeyAllowed(kvp.Key)))
                 {
                     total += group.TotalCount;
                 }
@@ -759,7 +800,10 @@ namespace XenoEnergistics.Storage
             return total;
         }
 
-        public int TryConsumeForMission(Identifier itemIdentifier, int requestedCount)
+        public int TryConsumeForMission(
+            Identifier itemIdentifier,
+            int requestedCount,
+            Func<XeItemKey, bool>? isKeyAllowed = null)
         {
             if (itemIdentifier.IsEmpty || requestedCount <= 0) { return 0; }
 
@@ -767,7 +811,7 @@ namespace XenoEnergistics.Storage
             var l1Keys = new List<XeItemKey>();
             foreach (var key in _entries.Keys)
             {
-                if (key.Identifier.Equals(itemIdentifier))
+                if (key.Identifier.Equals(itemIdentifier) && (isKeyAllowed == null || isKeyAllowed(key)))
                 {
                     l1Keys.Add(key);
                 }
@@ -785,7 +829,7 @@ namespace XenoEnergistics.Storage
                 var vaultKeys = new List<XeItemKey>();
                 foreach (var key in _vaultEntries.Keys)
                 {
-                    if (key.Identifier.Equals(itemIdentifier))
+                    if (key.Identifier.Equals(itemIdentifier) && (isKeyAllowed == null || isKeyAllowed(key)))
                     {
                         vaultKeys.Add(key);
                     }
@@ -793,7 +837,12 @@ namespace XenoEnergistics.Storage
 
                 for (int i = 0; i < vaultKeys.Count && remaining > 0; i++)
                 {
-                    while (remaining > 0 && TryExtractVault(vaultKeys[i], out _))
+                    while (remaining > 0 &&
+                           TryExtractVaultMatching(
+                               vaultKeys[i],
+                               static r => r.SubItemCount == 0 && !r.IsIgnoredByAi,
+                               out _,
+                               skipIgnoredByAi: true))
                     {
                         remaining--;
                     }
@@ -1457,6 +1506,7 @@ namespace XenoEnergistics.Storage
             bool isV2 = !isV1 && raw.StartsWith(PayloadV2Prefix, StringComparison.Ordinal);
             if (!isV1 && !isV2)
             {
+                MarkCorruptPreserveRaw(raw, "Unknown virtual cell payload prefix");
                 return;
             }
 
@@ -1539,8 +1589,9 @@ namespace XenoEnergistics.Storage
             {
                 compressed = Convert.FromBase64String(base64);
             }
-            catch
+            catch (Exception ex)
             {
+                MarkCorruptPreserveRaw(PayloadV3Prefix + base64, $"Invalid v3 Base64 payload: {ex.Message}");
                 return;
             }
 
@@ -1554,7 +1605,11 @@ namespace XenoEnergistics.Storage
 
                 using var reader = new BinaryReader(rawMs, Encoding.UTF8, leaveOpen: true);
                 byte version = reader.ReadByte();
-                if (version != BinaryFormatV3) { return; }
+                if (version != BinaryFormatV3)
+                {
+                    MarkCorruptPreserveRaw(PayloadV3Prefix + base64, $"Unsupported v3 format byte: {version}");
+                    return;
+                }
 
                 // L1 section
                 int l1KeyCount = reader.ReadInt32();
@@ -1740,6 +1795,8 @@ namespace XenoEnergistics.Storage
         {
             _entries.Clear();
             _vaultEntries.Clear();
+            _vaultTemplateRefCounts.Clear();
+            _estimatedVaultPayloadBytes = 0;
             _l1ItemCount = 0;
             VaultItemCount = 0;
             VaultBytes = 0;

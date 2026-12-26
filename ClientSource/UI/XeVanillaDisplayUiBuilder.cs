@@ -417,7 +417,7 @@ namespace XenoEnergistics.UI
             _thresholdBox.OnTextChanged += (_, txt) =>
             {
                 if (_updatingThresholdBox) { return true; }
-                if (int.TryParse((txt ?? string.Empty).Trim(), out int val))
+                if (int.TryParse((txt ?? string.Empty).Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int val))
                 {
                     _working.LowThreshold = Math.Clamp(val, 0, 999999);
                     RefreshPreview();

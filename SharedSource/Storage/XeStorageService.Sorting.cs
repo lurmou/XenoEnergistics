@@ -686,9 +686,11 @@ namespace XenoEnergistics.Storage
                 float minPct = Math.Clamp(req.MinCondition * 100f, 0f, 100f);
                 float maxPct = Math.Clamp(req.MaxCondition * 100f, 0f, 100f);
 
-                foreach (var it in inputInv.AllItems)
+                using var inputSnap = XeInventorySnapshot.SnapshotAll(inputInv);
+                for (int ii = 0; ii < inputSnap.Count; ii++)
                 {
-                    if (it == null || it.Removed || consumedItemIds.Contains(it.ID)) { continue; }
+                    var it = inputSnap[ii];
+                    if (it.Removed || consumedItemIds.Contains(it.ID)) { continue; }
                     bool idMatch = false;
                     for (int a = 0; a < accepted.Count; a++)
                     {
@@ -715,9 +717,11 @@ namespace XenoEnergistics.Storage
                 if (req.UseCondition)
                 {
                     float existingCondSum = 0f;
-                    foreach (var it in inputInv.AllItems)
+                    using var inputSnapCond = XeInventorySnapshot.SnapshotAll(inputInv);
+                    for (int ii = 0; ii < inputSnapCond.Count; ii++)
                     {
-                        if (it == null || it.Removed) { continue; }
+                        var it = inputSnapCond[ii];
+                        if (it.Removed) { continue; }
                         bool match = false;
                         for (int a = 0; a < accepted.Count; a++)
                         {

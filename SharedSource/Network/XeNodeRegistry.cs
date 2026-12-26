@@ -21,7 +21,7 @@ namespace XenoEnergistics.Network
         private static readonly Dictionary<ushort, (XeControllerComponent? Controller, Powered? Powered)> NodeComponentsById = new();
         private static readonly Dictionary<ushort, XeDisplayPanelComponent?> DisplayPanelCompById = new();
 
-        private static bool _seededFromItemList;
+        private static volatile bool _seededFromItemList;
 
         public static bool IsDisplayPanel(ushort itemId) => itemId != 0 && DisplayPanelIds.Contains(itemId);
 
@@ -62,6 +62,11 @@ namespace XenoEnergistics.Network
 
         public static void Register(Item? item)
         {
+            if (!XenoEnergistics.Core.XeRuntime.IsMainThread)
+            {
+                _seededFromItemList = false;
+                return;
+            }
             if (item == null || item.Removed || item.ID == 0)
             {
                 return;
@@ -106,6 +111,11 @@ namespace XenoEnergistics.Network
 
         public static void Unregister(ushort itemId)
         {
+            if (!XenoEnergistics.Core.XeRuntime.IsMainThread)
+            {
+                _seededFromItemList = false;
+                return;
+            }
             if (itemId == 0 || !NodesById.Remove(itemId, out var removed))
             {
                 return;

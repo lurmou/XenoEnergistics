@@ -146,22 +146,41 @@ namespace XenoEnergistics.Display
 
         public const int MaxSerializedLength = 32 * 1024;
 
-        public static XeDisplayConfig Deserialize(string? json)
+        public static bool TryDeserialize(string? json, out XeDisplayConfig config)
         {
-            if (string.IsNullOrWhiteSpace(json) || json.Length > MaxSerializedLength)
+            if (string.IsNullOrWhiteSpace(json))
             {
-                return new XeDisplayConfig();
+                config = new XeDisplayConfig();
+                return true;
+            }
+            if (json.Length > MaxSerializedLength)
+            {
+                config = new XeDisplayConfig();
+                return false;
             }
 
             try
             {
                 var parsed = JsonSerializer.Deserialize<XeDisplayConfig>(json, JsonOptions);
-                return Normalize(parsed);
+                if (parsed == null)
+                {
+                    config = new XeDisplayConfig();
+                    return false;
+                }
+                config = Normalize(parsed);
+                return true;
             }
             catch
             {
-                return new XeDisplayConfig();
+                config = new XeDisplayConfig();
+                return false;
             }
+        }
+
+        public static XeDisplayConfig Deserialize(string? json)
+        {
+            TryDeserialize(json, out var cfg);
+            return cfg;
         }
 
         public static XeDisplayConfig Normalize(XeDisplayConfig? config)
@@ -452,6 +471,14 @@ namespace XenoEnergistics.Display
         public bool OnlyCountUsable { get; set; } = true;
         public int LowThreshold { get; set; } = 4;
         public string CustomLabel { get; set; } = string.Empty;
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? PrefabId { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? SubName { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public float? LocalX { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public float? LocalY { get; set; }
 
         public XeVanillaDisplayBinding Clone()
         {
@@ -462,7 +489,11 @@ namespace XenoEnergistics.Display
                 Format = Format,
                 OnlyCountUsable = OnlyCountUsable,
                 LowThreshold = Math.Clamp(LowThreshold, 0, 999999),
-                CustomLabel = CustomLabel ?? string.Empty
+                CustomLabel = CustomLabel ?? string.Empty,
+                PrefabId = PrefabId,
+                SubName = SubName,
+                LocalX = LocalX.HasValue && float.IsFinite(LocalX.Value) ? LocalX : null,
+                LocalY = LocalY.HasValue && float.IsFinite(LocalY.Value) ? LocalY : null
             };
         }
     }
@@ -499,13 +530,16 @@ namespace XenoEnergistics.Display
             }
         }
 
+        public const int MaxListSerializedLength = 32 * 1024;
+
         public static string SerializeList(IReadOnlyCollection<XeVanillaDisplayBinding>? bindings)
         {
             if (bindings == null || bindings.Count == 0) { return string.Empty; }
             var list = new List<XeVanillaDisplayBinding>(bindings.Count);
             foreach (var b in bindings)
             {
-                if (b != null && b.DisplayItemId != 0 && !string.IsNullOrWhiteSpace(b.TargetItemId))
+                if (b != null && !string.IsNullOrWhiteSpace(b.TargetItemId) &&
+                    (b.DisplayItemId != 0 || !string.IsNullOrWhiteSpace(b.PrefabId)))
                 {
                     list.Add(Normalize(b));
                 }
@@ -519,7 +553,11 @@ namespace XenoEnergistics.Display
             {
                 return string.Empty;
             }
-            var parsed = DeserializeList(json);
+            if (!TryDeserializeList(json, out var parsed))
+            {
+                // Preserve corrupt or oversized raw blob verbatim rather than wiping on next save
+                return json;
+            }
             if (parsed.Count == 0)
             {
                 return string.Empty;
@@ -529,43 +567,51 @@ namespace XenoEnergistics.Display
             for (int i = 0; i < parsed.Count; i++)
             {
                 var b = parsed[i];
-                if (b == null || b.DisplayItemId == 0 || string.IsNullOrWhiteSpace(b.TargetItemId))
+                if (b == null || string.IsNullOrWhiteSpace(b.TargetItemId))
                 {
                     continue;
                 }
-                ushort mapped = remapId(b.DisplayItemId);
+                ushort mapped = b.DisplayItemId != 0 ? remapId(b.DisplayItemId) : (ushort)0;
                 if (mapped != 0 && seen.Add(mapped))
                 {
                     var clone = b.Clone();
                     clone.DisplayItemId = mapped;
                     remapped.Add(clone);
                 }
+                else if (mapped == 0 && !string.IsNullOrWhiteSpace(b.PrefabId))
+                {
+                    var pending = b.Clone();
+                    pending.DisplayItemId = 0;
+                    remapped.Add(pending);
+                }
             }
             return remapped.Count == 0 ? string.Empty : SerializeList(remapped);
         }
 
+        public static bool TryDeserializeList(string? json, out List<XeVanillaDisplayBinding> bindings)
+        {
+            var rawOk = XenoEnergistics.Core.XePersistentJson.TryDeserializeArray(
+                json,
+                MaxListSerializedLength,
+                out List<XeVanillaDisplayBinding> raw,
+                options: JsonOptions);
+            bindings = new List<XeVanillaDisplayBinding>(raw.Count);
+            for (int i = 0; i < raw.Count; i++)
+            {
+                var b = Normalize(raw[i]);
+                if (!string.IsNullOrWhiteSpace(b.TargetItemId) &&
+                    (b.DisplayItemId != 0 || !string.IsNullOrWhiteSpace(b.PrefabId)))
+                {
+                    bindings.Add(b);
+                }
+            }
+            return rawOk && (raw.Count == 0 || bindings.Count > 0);
+        }
+
         public static List<XeVanillaDisplayBinding> DeserializeList(string? json)
         {
-            if (string.IsNullOrWhiteSpace(json)) { return new List<XeVanillaDisplayBinding>(); }
-            try
-            {
-                var parsed = JsonSerializer.Deserialize<List<XeVanillaDisplayBinding>>(json, JsonOptions);
-                if (parsed == null) { return new List<XeVanillaDisplayBinding>(); }
-                var outList = new List<XeVanillaDisplayBinding>(parsed.Count);
-                for (int i = 0; i < parsed.Count; i++)
-                {
-                    var b = Normalize(parsed[i]);
-                    if (b.DisplayItemId != 0 && !string.IsNullOrWhiteSpace(b.TargetItemId))
-                    {
-                        outList.Add(b);
-                    }
-                }
-                return outList;
-            }
-            catch
-            {
-                return new List<XeVanillaDisplayBinding>();
-            }
+            TryDeserializeList(json, out var outList);
+            return outList;
         }
 
         public static XeVanillaDisplayBinding Normalize(XeVanillaDisplayBinding? b)
@@ -580,7 +626,11 @@ namespace XenoEnergistics.Display
                 Format = Enum.IsDefined(typeof(XeVanillaDisplayFormat), b.Format) ? b.Format : XeVanillaDisplayFormat.NameAndCount,
                 OnlyCountUsable = b.OnlyCountUsable,
                 LowThreshold = Math.Clamp(b.LowThreshold, 0, 999999),
-                CustomLabel = label
+                CustomLabel = label,
+                PrefabId = string.IsNullOrWhiteSpace(b.PrefabId) ? null : b.PrefabId.Trim(),
+                SubName = string.IsNullOrWhiteSpace(b.SubName) ? null : b.SubName.Trim(),
+                LocalX = b.LocalX.HasValue && float.IsFinite(b.LocalX.Value) ? b.LocalX : null,
+                LocalY = b.LocalY.HasValue && float.IsFinite(b.LocalY.Value) ? b.LocalY : null
             };
         }
 

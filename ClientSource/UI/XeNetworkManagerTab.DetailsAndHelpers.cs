@@ -82,6 +82,7 @@ namespace XenoEnergistics.UI
             }
 
             var rowModels = new List<(bool IsEnergy, int SlotNum, ushort CellId, string Name, ItemPrefab? Prefab, XeNetCellSummary Summary, float ChargeRatio, float StoredWMin, float CapWMin)>();
+            var emptySlotNumbers = new List<int>();
             int emptySlots = 0;
 
             var sigSb = new StringBuilder(128);
@@ -97,6 +98,7 @@ namespace XenoEnergistics.UI
                     if (item == null || item.Removed)
                     {
                         emptySlots++;
+                        emptySlotNumbers.Add(s + 1);
                         sigSb.Append("E;");
                         structSb.Append("E;");
                         continue;
@@ -269,8 +271,21 @@ namespace XenoEnergistics.UI
 
             if (emptySlots > 0)
             {
-                int firstEmpty = Math.Max(1, totalSlots - emptySlots + 1);
-                string rangeText = emptySlots == 1 ? $"{firstEmpty}" : $"{firstEmpty}–{totalSlots} (×{emptySlots})";
+                string rangeText;
+                if (emptySlotNumbers.Count == emptySlots)
+                {
+                    bool contiguous = emptySlots > 1 && emptySlotNumbers[^1] - emptySlotNumbers[0] == emptySlots - 1;
+                    rangeText = emptySlots == 1
+                        ? $"{emptySlotNumbers[0]}"
+                        : (contiguous
+                            ? $"{emptySlotNumbers[0]}–{emptySlotNumbers[^1]} (×{emptySlots})"
+                            : $"{string.Join(", ", emptySlotNumbers)}");
+                }
+                else
+                {
+                    int firstEmpty = Math.Max(1, totalSlots - emptySlots + 1);
+                    rangeText = emptySlots == 1 ? $"{firstEmpty}" : $"{firstEmpty}–{totalSlots} (×{emptySlots})";
+                }
                 new GUITextBlock(
                     new RectTransform(new Point(width, 26), detailsListBox.Content.RectTransform, isFixedSize: true),
                     TextManager.GetWithVariable("xe.net.cell.emptyname", "%1", rangeText)

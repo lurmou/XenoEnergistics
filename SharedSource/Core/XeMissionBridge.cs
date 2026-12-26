@@ -389,6 +389,8 @@ namespace XenoEnergistics.Core
                     ledger.ReclaimedPhysicalItems[id] = set;
                 }
                 set.Add(item);
+                // Single-ledger credit: 1 extracted ore maps back to 1 mission ledger only.
+                break;
             }
 
             if (item.OwnInventory is { } own && !own.IsEmpty())

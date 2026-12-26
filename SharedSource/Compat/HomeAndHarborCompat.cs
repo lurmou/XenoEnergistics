@@ -22,12 +22,19 @@ namespace XenoEnergistics.Compat
 
         private static readonly object PatchedMarker = new();
         private static readonly ConditionalWeakTable<Assembly, object> PatchedAssemblies = new();
+        private static int _savingOutpostDepth;
         private static bool _isActive;
         private static MethodInfo? _getPersistentOutpostDataMethod;
+        private static PropertyInfo? _isPlayerOwnedProp;
         private static PropertyInfo? _resourceManagerProp;
         private static PropertyInfo? _resourcesProp;
         private static Type? _itemResourceType;
         private static MethodInfo? _itemResourceBelongsInMethod;
+
+        /// <summary>
+        /// True while Home &amp; Harbor is executing PersistentOutpostData.SaveCurrentOutpost.
+        /// </summary>
+        public static bool IsSavingOutpost => System.Threading.Volatile.Read(ref _savingOutpostDepth) > 0;
 
         /// <summary>
         /// True only when the Home &amp; Harbor DLC assembly was detected by the most recent probe
@@ -72,7 +79,8 @@ namespace XenoEnergistics.Compat
                 if (saveMethod == null) { continue; }
 
                 var prefix = new HarmonyMethod(typeof(HomeAndHarborCompat), nameof(OnBeforeSaveCurrentOutpost));
-                if (XeHarmonyPatchRunner.TryPatch(harmony, saveMethod, prefix: prefix))
+                var postfix = new HarmonyMethod(typeof(HomeAndHarborCompat), nameof(OnAfterSaveCurrentOutpost));
+                if (XeHarmonyPatchRunner.TryPatch(harmony, saveMethod, prefix: prefix, postfix: postfix))
                 {
                     PatchedAssemblies.AddOrUpdate(asm, PatchedMarker);
                 }
@@ -87,6 +95,7 @@ namespace XenoEnergistics.Compat
                 persistentOutpostType,
                 "GetPersistentOutpostData",
                 new[] { typeof(Location) });
+            _isPlayerOwnedProp = persistentOutpostType.GetProperty("IsPlayerOwned", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             _resourceManagerProp = persistentOutpostType.GetProperty("ResourceManager", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             _resourcesProp = _resourceManagerProp?.PropertyType.GetProperty("Resources", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             _itemResourceType = asm.GetType(ItemResourceTypeName, throwOnError: false);
@@ -123,6 +132,10 @@ namespace XenoEnergistics.Compat
             {
                 object? outpostData = _getPersistentOutpostDataMethod.Invoke(null, new object[] { location });
                 if (outpostData == null) { return false; }
+                if (_isPlayerOwnedProp != null && _isPlayerOwnedProp.GetValue(outpostData) is not true)
+                {
+                    return false;
+                }
                 object? resMgr = _resourceManagerProp.GetValue(outpostData);
                 if (resMgr == null) { return false; }
                 if (_resourcesProp.GetValue(resMgr) is not System.Collections.IEnumerable resources)
@@ -150,8 +163,10 @@ namespace XenoEnergistics.Compat
         public static void Reset()
         {
             _isActive = false;
+            System.Threading.Interlocked.Exchange(ref _savingOutpostDepth, 0);
             PatchedAssemblies.Clear();
             _getPersistentOutpostDataMethod = null;
+            _isPlayerOwnedProp = null;
             _resourceManagerProp = null;
             _resourcesProp = null;
             _itemResourceType = null;
@@ -162,12 +177,32 @@ namespace XenoEnergistics.Compat
         /// Ensures dirty virtual ME cell payloads are flushed into entity fields before
         /// Home &amp; Harbor snapshots a player-owned colony into XML mid-campaign.
         /// </summary>
+        private static bool _flushingOutpostPayload;
+
         private static void OnBeforeSaveCurrentOutpost(Submarine? outpost)
         {
             _ = outpost;
-            if (XeServices.Storage is XeStorageService storage)
+            System.Threading.Interlocked.Increment(ref _savingOutpostDepth);
+            if (_flushingOutpostPayload || !XeRuntime.IsMainThread || Submarine.Unloading) { return; }
+            _flushingOutpostPayload = true;
+            try
             {
-                storage.FlushDirtyCellPayloads();
+                if (XeServices.Storage is XeStorageService storage)
+                {
+                    storage.FlushDirtyCellPayloads();
+                }
+            }
+            finally
+            {
+                _flushingOutpostPayload = false;
+            }
+        }
+
+        private static void OnAfterSaveCurrentOutpost()
+        {
+            if (System.Threading.Interlocked.Decrement(ref _savingOutpostDepth) < 0)
+            {
+                System.Threading.Interlocked.Exchange(ref _savingOutpostDepth, 0);
             }
         }
 
@@ -178,7 +213,25 @@ namespace XenoEnergistics.Compat
         public static bool IsActiveForSubmarine(Submarine? sub)
         {
             if (!IsActive || sub?.Info == null) { return false; }
-            return sub.Info.Type == SubmarineType.Outpost || sub.Info.Type == SubmarineType.OutpostModule;
+            if (sub.Info.Type != SubmarineType.Outpost && sub.Info.Type != SubmarineType.OutpostModule) { return false; }
+            if (_getPersistentOutpostDataMethod != null &&
+                _isPlayerOwnedProp != null &&
+                GameMain.GameSession?.Campaign?.CurrentLocation is { } location)
+            {
+                try
+                {
+                    object? outpostData = _getPersistentOutpostDataMethod.Invoke(null, new object[] { location });
+                    if (outpostData == null || _isPlayerOwnedProp.GetValue(outpostData) is not true)
+                    {
+                        return false;
+                    }
+                }
+                catch
+                {
+                    return false;
+                }
+            }
+            return true;
         }
     }
 }

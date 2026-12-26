@@ -176,9 +176,11 @@ namespace XenoEnergistics.Storage
                 var containedSamples = new List<AutoZoneItemSample>();
                 if (container.Inventory != null)
                 {
-                    foreach (var contained in container.Inventory.AllItems)
+                    using var containedSnap = XeInventorySnapshot.SnapshotAll(container.Inventory);
+                    for (int ci = 0; ci < containedSnap.Count; ci++)
                     {
-                        if (contained == null || contained.Removed) { continue; }
+                        var contained = containedSnap[ci];
+                        if (contained.Removed) { continue; }
                         var itemTags = new List<string>();
                         foreach (var t in contained.GetTags())
                         {

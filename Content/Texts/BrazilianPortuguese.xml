@@ -440,6 +440,7 @@
   <xe.relocator.pack.ready>BE: Empacotar %1</xe.relocator.pack.ready>
   <xe.relocator.notempty>Esvazie o contêiner antes de empacotar</xe.relocator.notempty>
   <xe.relocator.haswires>Desconecte todos os fios antes de empacotar</xe.relocator.haswires>
+  <xe.relocator.linkedmachine>Não é possível empacotar: vínculo integrado com outra máquina do submarino</xe.relocator.linkedmachine>
   <xe.relocator.outsidehull>Deve ser colocado dentro do casco do seu submarino</xe.relocator.outsidehull>
   <xe.relocator.blockedwall>Bloqueado pela parede ou plataforma do casco</xe.relocator.blockedwall>
   <xe.relocator.blockeditem>Sobrepõe estrutura ou armário existente</xe.relocator.blockeditem>
@@ -448,13 +449,16 @@
   <xe.relocator.deploy.invalid>%1 (Entre no seu submarino e chegue mais perto)</xe.relocator.deploy.invalid>
   <xe.relocator.msg.packed>1 estrutura do navio empacotada em caixa</xe.relocator.msg.packed>
   <xe.relocator.msg.deployed>Estrutura instalada na parede</xe.relocator.msg.deployed>
+  <xe.relocator.msg.deployedlinks>Estrutura instalada na parede (%1 vínculo(s) restaurado(s))</xe.relocator.msg.deployedlinks>
+  <xe.relocator.msg.deployedlinkscleared>Estrutura instalada na parede (máquina vinculada ausente neste submarino; vínculo removido)</xe.relocator.msg.deployedlinkscleared>
+  <xe.packed.tooltip.links>Mantém vínculo: %1</xe.packed.tooltip.links>
 
   <xe.wpower.profile.normal>Normal</xe.wpower.profile.normal>
   <xe.wpower.profile.silent>Silencioso</xe.wpower.profile.silent>
   <xe.wpower.profile.combat>Combate</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>Emergência</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>Perfil de distribuição sem fio atualizado</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1kW  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>Reserva</xe.powerhub.reserve>
   <xe.powerhub.chargecap>Lim. Carga</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>Desl</xe.powerhub.chargeoff>

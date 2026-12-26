@@ -19,13 +19,13 @@ namespace Barotrauma.Items.Components
         private string[]? _parsedAllowTags;
         private string[]? _parsedDenyTags;
 
-        [Serialize(0, IsPropertySaveable.Yes, description: "Routing priority. Higher priority receives inserts first; lower priority is extracted first.")]
+        [Serialize(0, IsPropertySaveable.Yes, description: "Routing priority. Higher priority receives inserts first; lower priority is extracted first.", alwaysUseInstanceValues: true)]
         public int Priority { get; set; }
 
-        [Serialize(XeAccessMode.ReadWrite, IsPropertySaveable.Yes, description: "Access mode: ReadWrite, ReadOnly, or WriteOnly.")]
+        [Serialize(XeAccessMode.ReadWrite, IsPropertySaveable.Yes, description: "Access mode: ReadWrite, ReadOnly, or WriteOnly.", alwaysUseInstanceValues: true)]
         public XeAccessMode AccessMode { get; set; } = XeAccessMode.ReadWrite;
 
-        [Serialize("", IsPropertySaveable.Yes, description: "Comma-separated allowed item identifiers, tags, or categories.")]
+        [Serialize("", IsPropertySaveable.Yes, description: "Comma-separated allowed item identifiers, tags, or categories.", alwaysUseInstanceValues: true)]
         public string AllowTags
         {
             get => _allowTags;
@@ -40,7 +40,7 @@ namespace Barotrauma.Items.Components
             }
         }
 
-        [Serialize("", IsPropertySaveable.Yes, description: "Comma-separated denied item identifiers, tags, or categories.")]
+        [Serialize("", IsPropertySaveable.Yes, description: "Comma-separated denied item identifiers, tags, or categories.", alwaysUseInstanceValues: true)]
         public string DenyTags
         {
             get => _denyTags;
@@ -184,8 +184,10 @@ namespace Barotrauma.Items.Components
 
             for (int slot = 0; slot < inv.Capacity; slot++)
             {
-                foreach (var it in inv.GetItemsAt(slot))
+                using var slotSnap = XenoEnergistics.Storage.XeInventorySnapshot.SnapshotSlot(inv, slot);
+                for (int idx = 0; idx < slotSnap.Count; idx++)
                 {
+                    var it = slotSnap[idx];
                     if (it == null || it.Removed) { continue; }
                     if (it.GetComponent<XeStorageCellComponent>() != null)
                     {
@@ -204,8 +206,10 @@ namespace Barotrauma.Items.Components
 
             for (int slot = 0; slot < inv.Capacity; slot++)
             {
-                foreach (var it in inv.GetItemsAt(slot))
+                using var slotSnap = XenoEnergistics.Storage.XeInventorySnapshot.SnapshotSlot(inv, slot);
+                for (int idx = 0; idx < slotSnap.Count; idx++)
                 {
+                    var it = slotSnap[idx];
                     if (it == null || it.Removed) { continue; }
                     if (it.GetComponent<XeEnergyCellComponent>() != null)
                     {
@@ -220,6 +224,11 @@ namespace Barotrauma.Items.Components
         {
             XenoEnergistics.Power.XeEnergyPoolService.MarkDirty();
             if (!Authority.IsServerAuthority || item == null || item.Removed) { return; }
+            if (!XeRuntime.IsMainThread)
+            {
+                XeServices.Network?.MarkTopologyDirty();
+                return;
+            }
             // AE2 AppEngCellInventory pattern: immediately persist & unmount any storage cell that left this drive bay
             // so the cell item carries up-to-date SerializedPayload the instant it enters a player's hands.
             XeServices.Storage?.OnDriveBayInventoryChanged(item.ID);

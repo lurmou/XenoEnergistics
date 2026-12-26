@@ -1226,6 +1226,21 @@ namespace XenoEnergistics.UI
 
         private XeControllerComponent? FindPrimaryController()
         {
+            if (currentDirectory.HasValue && currentDirectory.Value.Controllers != null)
+            {
+                var ctrls = currentDirectory.Value.Controllers;
+                for (int i = 0; i < ctrls.Length; i++)
+                {
+                    if (ctrls[i].ControllerId != 0 &&
+                        Entity.FindEntityByID(ctrls[i].ControllerId) is Item dirCtrlItem &&
+                        !dirCtrlItem.Removed &&
+                        dirCtrlItem.GetComponent<XeControllerComponent>() is { } dirCtrl)
+                    {
+                        return dirCtrl;
+                    }
+                }
+            }
+
             if (terminalId != 0 &&
                 XeServices.Network?.ResolveGridForTerminal(terminalId, Character.Controlled) is { ControllerId: > 0 } termGrid &&
                 Entity.FindEntityByID(termGrid.ControllerId) is Item gridCtrlItem &&

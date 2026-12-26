@@ -707,6 +707,47 @@ namespace XenoEnergistics.UI
             catch { return null; }
         }
 
+        public static int SafeClamp(int value, int min, int max) =>
+            XenoEnergistics.Core.XeMath.SafeClamp(value, min, max);
+
+        public static float SafeClamp(float value, float min, float max) =>
+            XenoEnergistics.Core.XeMath.SafeClamp(value, min, max);
+
+        /// <summary>
+        /// Single source of truth for resetting child RelativeSize fractions inside a
+        /// <see cref="GUILayoutGroup"/> whose Stretch=true mutates children in place.
+        /// Preserves exact proportional weights within <paramref name="availableFraction"/>
+        /// so repeated toggles/collapses never accumulate drift.
+        /// </summary>
+        public static void NormalizeStretchWeights(
+            GUILayoutGroup? group,
+            float availableFraction,
+            params (GUIComponent? Child, float Weight)[] entries)
+        {
+            if (group == null || entries == null || entries.Length == 0) { return; }
+            float total = 0f;
+            for (int i = 0; i < entries.Length; i++)
+            {
+                var (child, weight) = entries[i];
+                if (child == null || child.IgnoreLayoutGroups || !child.Visible || weight <= 0f) { continue; }
+                total += weight;
+            }
+            if (total <= 0.0001f) { return; }
+
+            float scale = SafeClamp(availableFraction, 0.05f, 1.0f) / total;
+            bool horizontal = group.IsHorizontal;
+            for (int i = 0; i < entries.Length; i++)
+            {
+                var (child, weight) = entries[i];
+                if (child == null || child.IgnoreLayoutGroups || !child.Visible || weight <= 0f) { continue; }
+                float frac = weight * scale;
+                var cur = child.RectTransform.RelativeSize;
+                child.RectTransform.RelativeSize = horizontal
+                    ? new Vector2(frac, cur.Y)
+                    : new Vector2(cur.X, frac);
+            }
+        }
+
         public static void CommitVisibleNow(GUIComponent? root)
         {
             if (root == null || !root.Visible) { return; }

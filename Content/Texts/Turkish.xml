@@ -440,6 +440,7 @@
   <xe.relocator.pack.ready>Sol: %1 Paketle</xe.relocator.pack.ready>
   <xe.relocator.notempty>Paketlemeden önce kabı boşaltın</xe.relocator.notempty>
   <xe.relocator.haswires>Paketlemeden önce tüm kabloları sökün</xe.relocator.haswires>
+  <xe.relocator.linkedmachine>Paketlenemiyor: başka bir gemi makinesiyle yerleşik bağlantısı var</xe.relocator.linkedmachine>
   <xe.relocator.outsidehull>Kendi denizaltı gövdenizin içine yerleştirilmelidir</xe.relocator.outsidehull>
   <xe.relocator.blockedwall>Denizaltı duvarı veya platformu tarafından engellendi</xe.relocator.blockedwall>
   <xe.relocator.blockeditem>Mevcut donanım veya dolapla çakışıyor</xe.relocator.blockeditem>
@@ -448,13 +449,16 @@
   <xe.relocator.deploy.invalid>%1 (Kendi denizaltınızın içine girin ve yaklaşın)</xe.relocator.deploy.invalid>
   <xe.relocator.msg.packed>1 gemi donanımı kasaya paketlendi</xe.relocator.msg.packed>
   <xe.relocator.msg.deployed>Gemi donanımı duvara kuruldu</xe.relocator.msg.deployed>
+  <xe.relocator.msg.deployedlinks>Gemi donanımı duvara kuruldu (%1 makine bağlantısı geri yüklendi)</xe.relocator.msg.deployedlinks>
+  <xe.relocator.msg.deployedlinkscleared>Gemi donanımı duvara kuruldu (orijinal bağlı makine bu denizaltıda yok; bağlantı temizlendi)</xe.relocator.msg.deployedlinkscleared>
+  <xe.packed.tooltip.links>Bağlantıyı korur: %1</xe.packed.tooltip.links>
 
   <xe.wpower.profile.normal>Normal</xe.wpower.profile.normal>
   <xe.wpower.profile.silent>Sessiz</xe.wpower.profile.silent>
   <xe.wpower.profile.combat>Savaş</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>Acil</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>Kablosuz güç dağıtım profili güncellendi</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1kW  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>Rezerv</xe.powerhub.reserve>
   <xe.powerhub.chargecap>Şarj Sın.</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>Kapalı</xe.powerhub.chargeoff>

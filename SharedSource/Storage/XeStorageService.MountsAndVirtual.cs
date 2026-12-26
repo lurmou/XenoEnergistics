@@ -568,6 +568,7 @@ namespace XenoEnergistics.Storage
         private void OnMountedContainerChanged(ItemContainer container)
         {
             if (!Authority.IsServerAuthority) { return; }
+            if (!XeRuntime.IsMainThread || !XeRuntime.IsActiveGameplayContext()) { return; }
             if (container?.Item == null || container.Item.Removed) { return; }
             ushort id = container.Item.ID;
             if (_mountedContainers.ContainsKey(id))
@@ -643,7 +644,7 @@ namespace XenoEnergistics.Storage
             for (int i = 0; i < _dirtyDrainBuffer.Count; i++)
             {
                 ushort containerId = _dirtyDrainBuffer[i];
-                if (!_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed)
+                if (!_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item == null || mc.Item.Removed)
                 {
                     UnmountContainerInternal(containerId);
                     continue;
@@ -671,8 +672,11 @@ namespace XenoEnergistics.Storage
             bool hasIo = false;
             var items = new List<ItemSnapshot>();
 
-            var extSlotsBuf = new List<XeExternalStorageSlot>();
-            XeExternalStorageRegistry.CollectSlots(mc.Item, extSlotsBuf);
+            using var extSlotsLease = XeInventorySnapshot.SnapshotExternalSlots(mc.Item);
+            var extSlotsBuf = extSlotsLease.Slots;
+            var seenInnerSlots = RentIntSet();
+            try
+            {
             if (extSlotsBuf.Count > 0 || XeExternalStorageRegistry.IsExternalStorageItem(mc.Item))
             {
                 hasIo = true;
@@ -690,13 +694,17 @@ namespace XenoEnergistics.Storage
                 }
             }
 
-            var seenInnerSlots = new HashSet<int>();
             for (int slot = 0; slot < inv.Capacity; slot++)
             {
                 bool slotOccupied = false;
-                foreach (var it in inv.GetItemsAt(slot))
+                // Snapshot live List<Item> via pooled re-entrancy-safe lease before invoking external mod adapters
+                // (Material IO / IO Storage) so recursive or re-entrant mutations never throw or clobber state.
+                using var slotItemsSnapshot = XeInventorySnapshot.SnapshotSlot(inv, slot);
+
+                for (int idx = 0; idx < slotItemsSnapshot.Count; idx++)
                 {
-                    if (it == null || it.Removed) { continue; }
+                    var it = slotItemsSnapshot[idx];
+                    if (it.Removed) { continue; }
                     slotOccupied = true;
 
                     XeExternalStorageRegistry.CollectSlots(it, extSlotsBuf);
@@ -712,9 +720,11 @@ namespace XenoEnergistics.Storage
                                 nestedIo.PhysicalSlotIndex < ioInv.Capacity &&
                                 seenInnerSlots.Add(nestedIo.PhysicalSlotIndex))
                             {
-                                foreach (var inner in ioInv.GetItemsAt(nestedIo.PhysicalSlotIndex))
+                                using var innerItemsSnapshot = XeInventorySnapshot.SnapshotSlot(ioInv, nestedIo.PhysicalSlotIndex);
+                                for (int ii = 0; ii < innerItemsSnapshot.Count; ii++)
                                 {
-                                    if (inner == null || inner.Removed) { continue; }
+                                    var inner = innerItemsSnapshot[ii];
+                                    if (inner.Removed) { continue; }
                                     int innerMaxStack = Math.Min(inner.Prefab.GetMaxStackSize(ioInv), nestedIo.MaxCount);
                                     items.Add(new ItemSnapshot(
                                         XeItemVariantHelper.BuildItemKey(inner, out _),
@@ -753,7 +763,11 @@ namespace XenoEnergistics.Storage
                     usedSlots++;
                 }
             }
-
+            }
+            finally
+            {
+                ReturnIntSet(seenInnerSlots);
+            }
             mc.HasConditionStorage = hasIo;
 
             _accounting.UpdateContainer(new ContainerSnapshot(
@@ -776,9 +790,11 @@ namespace XenoEnergistics.Storage
             var inv = mc.Container.Inventory;
             if (inv != null && (mc.HasPoweredHost || mc.Container.IsActive))
             {
-                foreach (var it in inv.AllItems)
+                using var rechargingSnapshot = XeInventorySnapshot.SnapshotAll(inv);
+                for (int i = 0; i < rechargingSnapshot.Count; i++)
                 {
-                    if (it == null || it.Removed) { continue; }
+                    var it = rechargingSnapshot[i];
+                    if (it.Removed) { continue; }
                     if (it.Condition < it.MaxCondition)
                     {
                         hasRecharging = true;
@@ -908,8 +924,11 @@ namespace XenoEnergistics.Storage
                         var inv = mc.Container.Inventory;
                         for (int slot = 0; slot < inv.Capacity; slot++)
                         {
-                            foreach (var nested in inv.GetItemsAt(slot))
+                            using var slotSnap = XeInventorySnapshot.SnapshotSlot(inv, slot);
+                            for (int ni = 0; ni < slotSnap.Count; ni++)
                             {
+                                var nested = slotSnap[ni];
+                                if (nested.Removed) { continue; }
                                 XeExternalStorageRegistry.CollectSlots(nested, insertExtSlots);
                                 for (int s = 0; s < insertExtSlots.Count; s++)
                                 {
@@ -973,8 +992,11 @@ namespace XenoEnergistics.Storage
                         var inv = mc.Container.Inventory;
                         for (int slot = 0; slot < inv.Capacity; slot++)
                         {
-                            foreach (var nested in inv.GetItemsAt(slot))
+                            using var slotSnap = XeInventorySnapshot.SnapshotSlot(inv, slot);
+                            for (int ni = 0; ni < slotSnap.Count; ni++)
                             {
+                                var nested = slotSnap[ni];
+                                if (nested.Removed) { continue; }
                                 XeExternalStorageRegistry.CollectSlots(nested, insertExtSlotsV);
                                 for (int s = 0; s < insertExtSlotsV.Count; s++)
                                 {

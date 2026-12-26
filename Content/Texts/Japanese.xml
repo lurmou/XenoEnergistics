@@ -440,6 +440,7 @@
   <xe.relocator.pack.ready>左クリック: %1 を梱包</xe.relocator.pack.ready>
   <xe.relocator.notempty>梱包する前にコンテナを空にしてください</xe.relocator.notempty>
   <xe.relocator.haswires>梱包する前にすべての配線を外してください</xe.relocator.haswires>
+  <xe.relocator.linkedmachine>他の艦載設備と組み込みリンクがあるため梱包できません</xe.relocator.linkedmachine>
   <xe.relocator.outsidehull>自艦の船体内壁にのみ設置できます</xe.relocator.outsidehull>
   <xe.relocator.blockedwall>船体の壁・甲板に干渉しています</xe.relocator.blockedwall>
   <xe.relocator.blockeditem>既存の設備やキャビネットと重なっています</xe.relocator.blockeditem>
@@ -448,13 +449,16 @@
   <xe.relocator.deploy.invalid>%1（自艦の船内に近づいて照準してください）</xe.relocator.deploy.invalid>
   <xe.relocator.msg.packed>艦内設備 1 件をクレートに梱包しました</xe.relocator.msg.packed>
   <xe.relocator.msg.deployed>艦内設備を壁に設置しました</xe.relocator.msg.deployed>
+  <xe.relocator.msg.deployedlinks>艦内設備を壁に設置しました（設備リンク %1 件を復元）</xe.relocator.msg.deployedlinks>
+  <xe.relocator.msg.deployedlinkscleared>艦内設備を壁に設置しました（元のリンク先設備が本艦にないためリンクを解除）</xe.relocator.msg.deployedlinkscleared>
+  <xe.packed.tooltip.links>リンク保持: %1</xe.packed.tooltip.links>
 
   <xe.wpower.profile.normal>通常</xe.wpower.profile.normal>
   <xe.wpower.profile.silent>静音</xe.wpower.profile.silent>
   <xe.wpower.profile.combat>戦闘</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>緊急</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>無線配電プロファイルを切り替えました</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1kW  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>予備残量</xe.powerhub.reserve>
   <xe.powerhub.chargecap>充電上限</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>停止</xe.powerhub.chargeoff>

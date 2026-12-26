@@ -440,6 +440,7 @@
   <xe.relocator.pack.ready>左鍵：打包拆下 %1</xe.relocator.pack.ready>
   <xe.relocator.notempty>請先清空容器內所有物品後再打包</xe.relocator.notempty>
   <xe.relocator.haswires>請先拔除該設備面板上的所有電線/訊號線</xe.relocator.haswires>
+  <xe.relocator.linkedmachine>該設施與原版加工台等船載設備存在內建聯動，無法打包</xe.relocator.linkedmachine>
   <xe.relocator.outsidehull>必須在所屬玩家潛艇的艙室牆面範圍內安裝</xe.relocator.outsidehull>
   <xe.relocator.blockedwall>不可嵌入船體承重牆/甲板</xe.relocator.blockedwall>
   <xe.relocator.blockeditem>與現有功能設備或儲物櫃重疊</xe.relocator.blockeditem>
@@ -448,13 +449,16 @@
   <xe.relocator.deploy.invalid>%1（請走近並瞄準己方潛艇艙室內）</xe.relocator.deploy.invalid>
   <xe.relocator.msg.packed>已打包 1 件艦載設施為便攜箱</xe.relocator.msg.packed>
   <xe.relocator.msg.deployed>已在牆面重新安裝該艦載設施</xe.relocator.msg.deployed>
+  <xe.relocator.msg.deployedlinks>已在牆面重新安裝該艦載設施（已恢復 %1 處設備聯動）</xe.relocator.msg.deployedlinks>
+  <xe.relocator.msg.deployedlinkscleared>已在牆面重新安裝該艦載設施（原聯動設備不在本船，聯動已清除）</xe.relocator.msg.deployedlinkscleared>
+  <xe.packed.tooltip.links>保留聯動：%1</xe.packed.tooltip.links>
 
   <xe.wpower.profile.normal>常規</xe.wpower.profile.normal>
   <xe.wpower.profile.silent>靜默</xe.wpower.profile.silent>
   <xe.wpower.profile.combat>戰備</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>應急</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>已切換全船無線配電情景模式</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1kW  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>保留</xe.powerhub.reserve>
   <xe.powerhub.chargecap>充限</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>暫停</xe.powerhub.chargeoff>

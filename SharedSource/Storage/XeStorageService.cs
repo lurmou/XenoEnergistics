@@ -241,6 +241,37 @@ namespace XenoEnergistics.Storage
             }
         }
 
+        private readonly Stack<HashSet<int>> _intSetPool = new();
+
+        public static Func<ulong, ushort, ushort, bool>? ServerValidateViewer;
+
+        private HashSet<int> RentIntSet()
+        {
+            if (_intSetPool.Count > 0)
+            {
+                var set = _intSetPool.Pop();
+                set.Clear();
+                return set;
+            }
+            return new HashSet<int>();
+        }
+
+        private void ReturnIntSet(HashSet<int> set)
+        {
+            set.Clear();
+            if (_intSetPool.Count < 16)
+            {
+                _intSetPool.Push(set);
+            }
+        }
+
+        public static void ClearStaticCaches()
+        {
+            PrefabVirtualCellCache.Clear();
+        }
+
+        public const int MaxExtractBatch = 128;
+
         private readonly DirtyContainerQueue _dirtyQueue = new();
         private readonly ContainerAccounting _accounting = new();
         private readonly TerminalInterestTracker _interestTracker = new();
@@ -405,11 +436,9 @@ namespace XenoEnergistics.Storage
                     {
                         _pendingUnmountCellIds.Add(cellId);
                         _reconcileQueued = true;
+                        continue;
                     }
-                    else
-                    {
-                        UnmountCellInternal(cellId);
-                    }
+                    UnmountCellInternal(cellId);
                 }
                 mountedIds.RemoveAt(i);
             }
@@ -473,7 +502,8 @@ namespace XenoEnergistics.Storage
                 ResolveGridForTerminal,
                 _accounting,
                 EmitSnapshot,
-                EmitDelta);
+                EmitDelta,
+                ServerValidateViewer);
         }
 
         public IReadOnlyList<XeAggregatedEntry> GetAggregatedEntries(ushort gridId)
@@ -549,9 +579,11 @@ namespace XenoEnergistics.Storage
                     if (!_mountedContainers.TryGetValue(cabinetIds[c], out var mc) || mc.Item.Removed) { continue; }
                     var inv = mc.Container.Inventory;
                     if (inv == null) { continue; }
-                    foreach (var it in inv.AllItems)
+                    using var allSnap = XeInventorySnapshot.SnapshotAll(inv);
+                    for (int ai = 0; ai < allSnap.Count; ai++)
                     {
-                        if (it == null || it.Removed || it.IsInRemoveQueue) { continue; }
+                        var it = allSnap[ai];
+                        if (it.Removed || it.IsInRemoveQueue) { continue; }
                         if (it.Prefab.Identifier == key.Identifier &&
                             it.Quality == key.Quality &&
                             XeItemVariantHelper.BuildItemKey(it, out _) == key)
@@ -771,6 +803,7 @@ namespace XenoEnergistics.Storage
             {
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
             }
+            count = Math.Min(count, MaxExtractBatch);
 
             if (actor?.Inventory == null)
             {
@@ -827,9 +860,11 @@ namespace XenoEnergistics.Storage
 
                     for (int slot = 0; slot < inv.Capacity; slot++)
                     {
-                        foreach (var candidate in inv.GetItemsAt(slot))
+                        using var slotItems = XeInventorySnapshot.SnapshotSlot(inv, slot);
+                        for (int ci = 0; ci < slotItems.Count; ci++)
                         {
-                            if (candidate == null || candidate.Removed || candidate.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(candidate.ID)) { continue; }
+                            var candidate = slotItems[ci];
+                            if (candidate.Removed || candidate.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(candidate.ID)) { continue; }
 
                             XeExternalStorageRegistry.CollectSlots(candidate, extSlotsBuf);
                             if (extSlotsBuf.Count > 0)
@@ -860,9 +895,11 @@ namespace XenoEnergistics.Storage
                                         nestedIo.PhysicalSlotIndex < ioInv.Capacity &&
                                         seenNestedPhysicalSlots.Add(nestedIo.PhysicalSlotIndex))
                                     {
-                                        foreach (var inner in ioInv.GetItemsAt(nestedIo.PhysicalSlotIndex))
+                                        using var innerItems = XeInventorySnapshot.SnapshotSlot(ioInv, nestedIo.PhysicalSlotIndex);
+                                        for (int ii = 0; ii < innerItems.Count; ii++)
                                         {
-                                            if (inner == null || inner.Removed || inner.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(inner.ID)) { continue; }
+                                            var inner = innerItems[ii];
+                                            if (inner.Removed || inner.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(inner.ID)) { continue; }
                                             if (inner.Prefab.Identifier != key.Identifier || inner.Quality != key.Quality) { continue; }
                                             if (XeItemVariantHelper.BuildItemKey(inner, out _) != key) { continue; }
                                             candidates.Add(new ExtractCandidate<ExtractSource>(
@@ -1467,9 +1504,11 @@ namespace XenoEnergistics.Storage
                 for (int i = 0; i < charInv.Capacity; i++)
                 {
                     if (charInv.SlotTypes[i] != InvSlotType.Any) { continue; }
-                    foreach (var it in charInv.GetItemsAt(i))
+                    using var charSlotSnap = XeInventorySnapshot.SnapshotSlot(charInv, i);
+                    for (int si = 0; si < charSlotSnap.Count; si++)
                     {
-                        if (it == null || it.Removed || IsProtectedQuickDepositItem(it)) { continue; }
+                        var it = charSlotSnap[si];
+                        if (it.Removed || IsProtectedQuickDepositItem(it)) { continue; }
                         candidateItems.Add(it);
                     }
                 }

@@ -45,7 +45,7 @@ namespace XenoEnergistics.Network
         private List<XeGridSnapshot> _allGrids = new();
         private HashSet<ushort> _managedFabricatorIds = new();
 
-        private bool _topologyDirty;
+        private volatile bool _topologyDirty;
         private bool _hydratedInitialLinks;
         private bool _lastDebugMode;
         private int _lastDebugItemListCount = -1;
@@ -76,18 +76,32 @@ namespace XenoEnergistics.Network
         public void MarkTopologyDirty(ushort entityId)
         {
             _topologyDirty = true;
+            if (!XeRuntime.IsMainThread)
+            {
+                return;
+            }
             if (entityId != 0)
             {
-                if (Entity.FindEntityByID(entityId) is not Item item || item.Removed)
+                var item = Entity.FindEntityByID(entityId) as Item;
+                if (item == null || item.Removed)
                 {
+                    bool permanentlyRemoved = item is { Removed: true } &&
+                                              !XeRuntime.IsItemRemovalBlocked();
                     var removed = _linkJournal.RemoveEntity(entityId);
                     foreach (var (busId, containerId) in removed)
                     {
                         var busItem = Entity.FindEntityByID(busId) as Item;
                         var containerItem = Entity.FindEntityByID(containerId) as Item;
-                        if (busItem != null && containerItem != null)
+                        if (permanentlyRemoved)
                         {
-                            busItem.RemoveLinked(containerItem);
+                            if (busItem != null && !busItem.Removed)
+                            {
+                                busItem.GetComponent<XeControllerComponent>()?.RemoveCabinetConfig(containerId);
+                            }
+                            if (busItem != null && containerItem != null)
+                            {
+                                busItem.RemoveLinked(containerItem);
+                            }
                         }
                         if (Authority.IsServerAuthority)
                         {
@@ -839,9 +853,12 @@ namespace XenoEnergistics.Network
                 {
                     if (hosts[h].Submarine is { } hs)
                     {
+                        bool hostIsOutpost = hs.Info?.IsOutpost ?? false;
                         foreach (var cs in hs.GetConnectedSubs())
                         {
-                            if (cs != null && SubmarineBoundaryGuard.IsPlayerManagedSubmarine(cs, grid.TeamId))
+                            if (cs?.Info != null &&
+                                cs.Info.IsOutpost == hostIsOutpost &&
+                                SubmarineBoundaryGuard.IsPlayerManagedSubmarine(cs, grid.TeamId))
                             {
                                 allowedSubs.Add(cs);
                             }
@@ -1406,11 +1423,31 @@ namespace XenoEnergistics.Network
             return false;
         }
 
+        public static bool IsHardLinkSecurityViolation(
+            CharacterTeamType busTeam,
+            CharacterTeamType targetTeam,
+            XeLinkFailReason reason)
+        {
+            if (busTeam == CharacterTeamType.None || targetTeam == CharacterTeamType.None)
+            {
+                return false;
+            }
+            if (reason == XeLinkFailReason.OutpostProtected)
+            {
+                return busTeam != targetTeam;
+            }
+            return busTeam != targetTeam;
+        }
+
         private void HydrateAndPruneNativeLinks()
         {
             _hydratedInitialLinks = true;
+            bool allowPermanentCleanup = !XeRuntime.IsItemRemovalBlocked();
 
             var xeNodes = XeNodeRegistry.GetNodes();
+            List<ushort>? configuredIdsBuf = null;
+            HashSet<Submarine>? allowedPendingSubs = null;
+
             for (int i = 0; i < xeNodes.Count; i++)
             {
                 var item = xeNodes[i];
@@ -1419,49 +1456,127 @@ namespace XenoEnergistics.Network
                     continue;
                 }
 
-                if (item.linkedTo == null || item.linkedTo.Count == 0)
+                var hostCtrl = item.GetComponent<XeControllerComponent>();
+                if (item.linkedTo != null && item.linkedTo.Count > 0)
                 {
-                    continue;
+                    for (int j = item.linkedTo.Count - 1; j >= 0; j--)
+                    {
+                        if (item.linkedTo[j] is not Item targetItem ||
+                            targetItem.Removed ||
+                            !XeLinkerComponent.IsLinkableContainer(targetItem))
+                        {
+                            continue;
+                        }
+
+                        if (_boundaryGuard.CanLink(item, targetItem, out var failReason))
+                        {
+                            // Re-bind anchored cross-sub/shuttle rules before activating the mounted route.
+                            if (hostCtrl != null && hostCtrl.HasPendingExternalRules && !hostCtrl.HasCabinetConfig(targetItem.ID))
+                            {
+                                hostCtrl.TryClaimPendingExternalRule(targetItem);
+                            }
+                            if (!_linkJournal.IsLinked(item.ID, targetItem.ID))
+                            {
+                                _linkJournal.TryAddLink(item.ID, targetItem.ID, out _, ignoreLimits: true);
+                            }
+                        }
+                        else if (allowPermanentCleanup &&
+                                 IsHardLinkSecurityViolation(
+                                     item.Submarine?.TeamID ?? CharacterTeamType.None,
+                                     targetItem.Submarine?.TeamID ?? CharacterTeamType.None,
+                                     failReason))
+                        {
+                            // Strictly strip cross-team / NPC-outpost links immediately.
+                            // Transient disconnects (undocked same-team shuttle, TeamID==None before
+                            // SetOutpostTeam, unloaded Home & Harbor modules) preserve linkedTo & rules.
+                            hostCtrl?.RemoveCabinetConfig(targetItem.ID);
+                            item.RemoveLinked(targetItem);
+                        }
+                    }
                 }
 
-                for (int j = item.linkedTo.Count - 1; j >= 0; j--)
+                if (hostCtrl != null)
                 {
-                    if (item.linkedTo[j] is not Item targetItem ||
-                        targetItem.Removed ||
-                        !XeLinkerComponent.IsLinkableContainer(targetItem))
+                    // Pass A: Rehydrate configured cabinet IDs whose native linkedTo edge was dropped
+                    // (e.g., cross-IsOutpost SaveLinkedEntities or third-party mod interference).
+                    var configuredIds = hostCtrl.GetConfiguredCabinetIds();
+                    if (configuredIds.Count > 0)
                     {
-                        continue;
+                        configuredIdsBuf ??= new List<ushort>();
+                        configuredIdsBuf.Clear();
+                        foreach (ushort cabId in configuredIds)
+                        {
+                            configuredIdsBuf.Add(cabId);
+                        }
+                        for (int c = 0; c < configuredIdsBuf.Count; c++)
+                        {
+                            ushort cabId = configuredIdsBuf[c];
+                            if (_linkJournal.IsLinked(item.ID, cabId)) { continue; }
+                            if (Entity.FindEntityByID(cabId) is not Item targetItem ||
+                                targetItem.Removed ||
+                                !XeLinkerComponent.IsLinkableContainer(targetItem))
+                            {
+                                continue;
+                            }
+                            if (!_boundaryGuard.CanLink(item, targetItem, out _) ||
+                                !hostCtrl.MatchesSavedAnchorOrLegacy(cabId, targetItem))
+                            {
+                                continue;
+                            }
+                            if (item.linkedTo != null && !item.linkedTo.Contains(targetItem))
+                            {
+                                item.linkedTo.Add(targetItem);
+                            }
+                            _linkJournal.TryAddLink(item.ID, targetItem.ID, out _, ignoreLimits: true);
+                        }
                     }
 
-                    if (_linkJournal.IsLinked(item.ID, targetItem.ID))
+                    // Pass B: Rehydrate pending external anchor rules (e.g., MainSub <-> Player Outpost
+                    // or docked shuttle after vanilla SaveLinkedEntities dropped cross-IsOutpost links).
+                    if (hostCtrl.HasPendingExternalRules && item.Submarine != null && Item.ItemList != null)
                     {
-                        continue;
-                    }
+                        allowedPendingSubs ??= new HashSet<Submarine>();
+                        allowedPendingSubs.Clear();
+                        CharacterTeamType busTeam = item.Submarine.TeamID;
+                        foreach (var cs in item.Submarine.GetConnectedSubs())
+                        {
+                            if (cs != null && SubmarineBoundaryGuard.IsPlayerManagedSubmarine(cs, busTeam))
+                            {
+                                allowedPendingSubs.Add(cs);
+                            }
+                        }
 
-                    if (_boundaryGuard.CanLink(item, targetItem, out _))
-                    {
-                        _linkJournal.TryAddLink(item.ID, targetItem.ID, out _);
-                    }
-                    else
-                    {
-                        item.RemoveLinked(targetItem);
+                        if (allowedPendingSubs.Count > 0)
+                        {
+                            for (int idx = 0; idx < Item.ItemList.Count; idx++)
+                            {
+                                var cand = Item.ItemList[idx];
+                                if (cand == null || cand.Removed || !XeLinkerComponent.IsLinkableContainer(cand)) { continue; }
+                                if (cand.Submarine == null || !allowedPendingSubs.Contains(cand.Submarine)) { continue; }
+                                if (_linkJournal.IsLinked(item.ID, cand.ID) || hostCtrl.HasCabinetConfig(cand.ID)) { continue; }
+                                if (!_boundaryGuard.CanLink(item, cand, out _)) { continue; }
+
+                                if (hostCtrl.TryClaimPendingExternalRule(cand))
+                                {
+                                    if (item.linkedTo != null && !item.linkedTo.Contains(cand))
+                                    {
+                                        item.linkedTo.Add(cand);
+                                    }
+                                    _linkJournal.TryAddLink(item.ID, cand.ID, out _, ignoreLimits: true);
+                                    if (!hostCtrl.HasPendingExternalRules) { break; }
+                                }
+                            }
+                        }
                     }
                 }
             }
 
             StripInvalidLinks(emitDeltaEvents: Authority.IsServerAuthority);
-
-            var ctrls = XeNodeRegistry.GetControllers();
-            for (int i = 0; i < ctrls.Count; i++)
-            {
-                var cItem = ctrls[i];
-                if (cItem == null || cItem.Removed) { continue; }
-                cItem.GetComponent<XeControllerComponent>()?.PruneCabinetConfigs(_linkJournal.GetLinkedContainers(cItem.ID));
-            }
         }
 
         private void StripInvalidLinks(bool emitDeltaEvents)
         {
+            bool allowPermanentCleanup = !XeRuntime.IsItemRemovalBlocked();
             var snapshot = _linkJournal.GetAllLinks();
             for (int i = 0; i < snapshot.Count; i++)
             {
@@ -1469,24 +1584,39 @@ namespace XenoEnergistics.Network
                 var busItem = Entity.FindEntityByID(busId) as Item;
                 var containerItem = Entity.FindEntityByID(containerId) as Item;
 
+                XeLinkFailReason failReason = XeLinkFailReason.None;
                 bool valid = busItem != null &&
                     !busItem.Removed &&
                     containerItem != null &&
                     !containerItem.Removed &&
                     XeLinkerComponent.IsController(busItem) &&
                     XeLinkerComponent.IsLinkableContainer(containerItem) &&
-                    _boundaryGuard.CanLink(busItem, containerItem, out _);
+                    _boundaryGuard.CanLink(busItem, containerItem, out failReason);
 
                 if (valid) { continue; }
 
+                // Always evict invalid edges from the live runtime journal immediately so zero
+                // items or power ever traverse an undocked, unloaded, or cross-team link.
                 _linkJournal.TryRemoveLink(busId, containerId);
-                if (busItem != null && !busItem.Removed)
+
+                bool hardViolation = busItem != null &&
+                    containerItem != null &&
+                    IsHardLinkSecurityViolation(
+                        busItem.Submarine?.TeamID ?? CharacterTeamType.None,
+                        containerItem.Submarine?.TeamID ?? CharacterTeamType.None,
+                        failReason);
+                bool containerDeleted = containerItem is { Removed: true };
+
+                if (allowPermanentCleanup && (hardViolation || containerDeleted))
                 {
-                    busItem.GetComponent<XeControllerComponent>()?.RemoveCabinetConfig(containerId);
-                }
-                if (busItem != null && containerItem != null)
-                {
-                    busItem.RemoveLinked(containerItem);
+                    if (busItem != null && !busItem.Removed)
+                    {
+                        busItem.GetComponent<XeControllerComponent>()?.RemoveCabinetConfig(containerId);
+                    }
+                    if (busItem != null && containerItem != null)
+                    {
+                        busItem.RemoveLinked(containerItem);
+                    }
                 }
 
                 if (emitDeltaEvents)

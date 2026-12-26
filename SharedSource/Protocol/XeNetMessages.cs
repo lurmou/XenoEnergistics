@@ -70,7 +70,32 @@ namespace XenoEnergistics.Protocol
         StatusMonitorSearchRequest = 63,
         StatusMonitorSearchResult = 64,
         ProtocolVersionSync = 65,
-        DriveConfigSync = 66
+        DriveConfigSync = 66,
+        VanillaLinkSync = 67
+    }
+
+    public static class XeNetLimits
+    {
+        public const int MaxTerminalActionItemIds = 128;
+        public const int MaxTerminalEntries = 4096;
+        public const int MaxDirectoryEntries = 512;
+        public const int MaxMediumEntries = 256;
+        public const int MaxSmallEntries = 128;
+
+        public static T[] ClampArray<T>(T[]? source, int maxLen)
+        {
+            if (source == null || source.Length == 0 || maxLen <= 0)
+            {
+                return Array.Empty<T>();
+            }
+            if (source.Length <= maxLen)
+            {
+                return source;
+            }
+            var trimmed = new T[maxLen];
+            Array.Copy(source, trimmed, maxLen);
+            return trimmed;
+        }
     }
 
     public static class XeNetProtocol
@@ -82,18 +107,80 @@ namespace XenoEnergistics.Protocol
             const uint FnvOffset = 2166136261u;
             const uint FnvPrime = 16777619u;
             uint hash = FnvOffset;
+
+            static uint MixString(uint h, string? s)
+            {
+                if (!string.IsNullOrEmpty(s))
+                {
+                    for (int c = 0; c < s.Length; c++)
+                    {
+                        h ^= s[c];
+                        h *= FnvPrime;
+                    }
+                }
+                h ^= 0u;
+                return h * FnvPrime;
+            }
+
+            static uint MixInt(uint h, int v)
+            {
+                h ^= unchecked((uint)v);
+                return h * FnvPrime;
+            }
+
             var names = Enum.GetNames(typeof(XeNetHeader));
             var values = (XeNetHeader[])Enum.GetValues(typeof(XeNetHeader));
             for (int i = 0; i < names.Length && i < values.Length; i++)
             {
-                string s = names[i];
-                for (int c = 0; c < s.Length; c++)
+                hash = MixString(hash, names[i]);
+                hash = MixInt(hash, (int)values[i]);
+            }
+
+            var asm = typeof(XeNetProtocol).Assembly;
+            var structs = new System.Collections.Generic.List<Type>();
+            foreach (var t in asm.GetTypes())
+            {
+                if (t.IsValueType && t.IsPublic &&
+                    string.Equals(t.Namespace, "XenoEnergistics.Protocol", StringComparison.Ordinal) &&
+                    typeof(INetSerializableStruct).IsAssignableFrom(t))
                 {
-                    hash ^= s[c];
-                    hash *= FnvPrime;
+                    structs.Add(t);
                 }
-                hash ^= (uint)(int)values[i];
-                hash *= FnvPrime;
+            }
+            structs.Sort(static (a, b) => string.Compare(a.FullName, b.FullName, StringComparison.Ordinal));
+
+            for (int s = 0; s < structs.Count; s++)
+            {
+                var st = structs[s];
+                hash = MixString(hash, st.FullName);
+
+                var fields = st.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+                var serFields = new System.Collections.Generic.List<(System.Reflection.FieldInfo Field, NetworkSerialize Attr)>(fields.Length);
+                for (int f = 0; f < fields.Length; f++)
+                {
+                    var attr = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<NetworkSerialize>(fields[f]);
+                    if (attr != null)
+                    {
+                        serFields.Add((fields[f], attr));
+                    }
+                }
+                serFields.Sort(static (a, b) =>
+                {
+                    int ord = a.Attr.OrderKey.CompareTo(b.Attr.OrderKey);
+                    return ord != 0 ? ord : string.Compare(a.Field.Name, b.Field.Name, StringComparison.Ordinal);
+                });
+
+                for (int f = 0; f < serFields.Count; f++)
+                {
+                    var (field, attr) = serFields[f];
+                    hash = MixString(hash, field.Name);
+                    hash = MixString(hash, field.FieldType.FullName);
+                    hash = MixInt(hash, attr.OrderKey);
+                    hash = MixInt(hash, attr.ArrayMaxSize);
+                    hash = MixInt(hash, attr.MinValueInt);
+                    hash = MixInt(hash, attr.MaxValueInt);
+                    hash = MixInt(hash, attr.NumberOfBits);
+                }
             }
             return hash;
         }
@@ -143,7 +230,7 @@ namespace XenoEnergistics.Protocol
         [NetworkSerialize]
         public int Count;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxTerminalActionItemIds)]
         public ushort[] ItemIds;
     }
 
@@ -389,7 +476,7 @@ namespace XenoEnergistics.Protocol
         [NetworkSerialize]
         public XeNetGridHeader Header;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxTerminalEntries)]
         public XeNetItemEntry[] Entries;
     }
 
@@ -402,10 +489,10 @@ namespace XenoEnergistics.Protocol
         [NetworkSerialize]
         public XeNetGridHeader Header;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxTerminalEntries)]
         public XeNetItemEntry[] Upserted;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxTerminalEntries)]
         public XeItemKey[] Removed;
     }
 
@@ -437,7 +524,7 @@ namespace XenoEnergistics.Protocol
         [NetworkSerialize]
         public XeNetBusRulePayload Rule;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxDirectoryEntries)]
         public ushort[] LinkedContainerIds;
     }
 
@@ -467,7 +554,7 @@ namespace XenoEnergistics.Protocol
     [NetworkSerialize]
     public struct XeLinkFullSyncPacket : INetSerializableStruct
     {
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxTerminalEntries)]
         public XeNetLinkEntry[] ActiveLinks;
     }
 
@@ -531,7 +618,7 @@ namespace XenoEnergistics.Protocol
         [NetworkSerialize]
         public XeNetBusRulePayload Rule;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxDirectoryEntries)]
         public ushort[] LinkedContainerIds;
 
         [NetworkSerialize]
@@ -543,7 +630,7 @@ namespace XenoEnergistics.Protocol
         [NetworkSerialize]
         public int ExtraItemTypeCount;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxSmallEntries)]
         public XeNetBusItemSummary[] PreviewItems;
     }
 
@@ -631,7 +718,7 @@ namespace XenoEnergistics.Protocol
         [NetworkSerialize]
         public string DenyTags;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxSmallEntries)]
         public XeNetCellSummary[] Cells;
     }
 
@@ -752,25 +839,25 @@ namespace XenoEnergistics.Protocol
         [NetworkSerialize]
         public bool IsDebugMode;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxSmallEntries)]
         public XeNetControllerDirectoryEntry[] Controllers;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxDirectoryEntries)]
         public XeNetBusDirectoryEntry[] Buses;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxMediumEntries)]
         public XeNetDriveDirectoryEntry[] Drives;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxDirectoryEntries)]
         public ushort[] VirtualContainerIds;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxSmallEntries)]
         public ushort[] WirelessApIds;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxSmallEntries)]
         public ushort[] WirelessBridgeIds;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxSmallEntries)]
         public XeNetWirelessBridgeEntry[] WirelessBridges;
     }
 
@@ -780,7 +867,7 @@ namespace XenoEnergistics.Protocol
         [NetworkSerialize]
         public ushort TerminalId;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxDirectoryEntries)]
         public ushort[] TargetEntityIds;
 
         [NetworkSerialize]
@@ -1028,19 +1115,19 @@ namespace XenoEnergistics.Protocol
         [NetworkSerialize]
         public ushort GridId;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxDirectoryEntries)]
         public XeNetMachineSummary[] Machines;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxDirectoryEntries)]
         public XeNetJobSummary[] Jobs;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxDirectoryEntries)]
         public XeNetConditionStockEntry[] ConditionStocks;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxDirectoryEntries)]
         public XeNetAutoRuleEntry[] AutoRules;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxDirectoryEntries)]
         public XeNetMissingMaterialSummary[] DeficitSummary;
 
         [NetworkSerialize]
@@ -1323,6 +1410,34 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public string SavedColorRgba;
+
+        [NetworkSerialize]
+        public string SavedOverrideName;
+
+        [NetworkSerialize]
+        public string SavedDescription;
+
+        [NetworkSerialize]
+        public bool SavedDisplaySideBySide;
+
+        [NetworkSerialize]
+        public string SavedVanillaLinksJson;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetVanillaLinkSync : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort ItemId;
+
+        [NetworkSerialize]
+        public bool DisplaySideBySide;
+
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxSmallEntries)]
+        public ushort[] PartnerIds;
+
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxSmallEntries)]
+        public byte[] DirectionMasks;
     }
 
     [NetworkSerialize]
@@ -1412,7 +1527,7 @@ namespace XenoEnergistics.Protocol
         [NetworkSerialize]
         public float EstimatedCostKj;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxMediumEntries)]
         public XeNetFloorCollectorEntry[] Entries;
     }
 
@@ -1555,13 +1670,13 @@ namespace XenoEnergistics.Protocol
     [NetworkSerialize]
     public struct XeNetStoreVirtualStockSync : INetSerializableStruct
     {
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxTerminalEntries)]
         public XeNetStoreOwnedEntry[] OwnedEntries;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxTerminalEntries)]
         public XeNetItemCountEntry[] SellableEntries;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxTerminalEntries)]
         public XeNetItemCountEntry[] UpgradeL1Entries;
     }
 
@@ -1603,10 +1718,10 @@ namespace XenoEnergistics.Protocol
         [NetworkSerialize]
         public Identifier ItemIdentifier;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxDirectoryEntries)]
         public ushort[] DriveEntityIds;
 
-        [NetworkSerialize]
+        [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxDirectoryEntries)]
         public Identifier[] CatalogItemIds;
     }
 
@@ -1615,5 +1730,8 @@ namespace XenoEnergistics.Protocol
     {
         [NetworkSerialize]
         public uint SchemaVersion;
+
+        [NetworkSerialize]
+        public uint RoundEpoch;
     }
 }

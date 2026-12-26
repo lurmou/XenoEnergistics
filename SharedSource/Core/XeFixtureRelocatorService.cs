@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Barotrauma;
 using Barotrauma.Items.Components;
 using XenoEnergistics.Display;
@@ -15,17 +16,237 @@ namespace XenoEnergistics.Core
     /// Packs empty, unwired vanilla wall cabinets, storage racks, and junction boxes/relays
     /// into portable crates (xe_packed_fixture), and deploys them back onto player submarine walls.
     /// </summary>
+    public sealed class XePackedVanillaLink
+    {
+        public ushort EntityId { get; set; }
+        public bool Outgoing { get; set; }
+        public bool Incoming { get; set; }
+        public string? PrefabId { get; set; }
+        public string? SubName { get; set; }
+        public float? LocalX { get; set; }
+        public float? LocalY { get; set; }
+        public string? DisplayName { get; set; }
+    }
+
     public static class XeFixtureRelocatorService
     {
         public const float MaxPackDistance = 220f;
         public const float MaxDeployDistance = 260f;
+        public const int MaxSavedVanillaLinks = 32;
+        public const int MaxSavedVanillaLinksJsonLength = 4096;
+
+        public const byte LinkDirOutgoing = 1;
+        public const byte LinkDirIncoming = 2;
 
         public static event Action<ushort, XePackedFixtureComponent>? OnPackedFixtureSynced;
+        public static event Action<ushort, ushort[], byte[], bool>? OnVanillaLinksRestored;
 
         public static void NotifyPackedFixtureSynced(ushort itemId, XePackedFixtureComponent comp)
         {
             if (itemId == 0 || comp == null) { return; }
             OnPackedFixtureSynced?.Invoke(itemId, comp);
+        }
+
+        public static string SerializeVanillaLinks(IReadOnlyList<XePackedVanillaLink>? links)
+        {
+            if (links == null || links.Count == 0) { return string.Empty; }
+            int take = Math.Min(links.Count, MaxSavedVanillaLinks);
+            var sanitized = new List<XePackedVanillaLink>(take);
+            for (int i = 0; i < take; i++)
+            {
+                var l = links[i];
+                if (l == null || (!l.Outgoing && !l.Incoming)) { continue; }
+                if (l.EntityId == 0 && string.IsNullOrWhiteSpace(l.PrefabId)) { continue; }
+                sanitized.Add(new XePackedVanillaLink
+                {
+                    EntityId = l.EntityId,
+                    Outgoing = l.Outgoing,
+                    Incoming = l.Incoming,
+                    PrefabId = string.IsNullOrWhiteSpace(l.PrefabId) ? null : l.PrefabId.Trim(),
+                    SubName = string.IsNullOrWhiteSpace(l.SubName) ? null : l.SubName.Trim(),
+                    LocalX = l.LocalX.HasValue && float.IsFinite(l.LocalX.Value) ? l.LocalX : null,
+                    LocalY = l.LocalY.HasValue && float.IsFinite(l.LocalY.Value) ? l.LocalY : null,
+                    DisplayName = string.IsNullOrWhiteSpace(l.DisplayName) ? null : l.DisplayName.Trim()
+                });
+            }
+            if (sanitized.Count == 0) { return string.Empty; }
+            string json = XePersistentJson.SerializeArray(sanitized);
+            return json.Length <= MaxSavedVanillaLinksJsonLength ? json : string.Empty;
+        }
+
+        public static bool TryDeserializeVanillaLinks(string? json, out List<XePackedVanillaLink> links)
+        {
+            return XePersistentJson.TryDeserializeArray(
+                json,
+                MaxSavedVanillaLinksJsonLength,
+                out links,
+                validateAndNormalize: l =>
+                {
+                    if (!l.Outgoing && !l.Incoming) { return false; }
+                    if (l.LocalX.HasValue && !float.IsFinite(l.LocalX.Value)) { l.LocalX = null; }
+                    if (l.LocalY.HasValue && !float.IsFinite(l.LocalY.Value)) { l.LocalY = null; }
+                    return l.EntityId != 0 || !string.IsNullOrWhiteSpace(l.PrefabId);
+                });
+        }
+
+        public static string RemapSerializedVanillaLinks(string? json, Func<int, ushort> remapId)
+        {
+            if (string.IsNullOrWhiteSpace(json) || remapId == null) { return string.Empty; }
+            if (!TryDeserializeVanillaLinks(json, out var parsed))
+            {
+                // Preserve corrupt/oversized raw blob verbatim read-only
+                return json;
+            }
+            if (parsed.Count == 0) { return string.Empty; }
+            var remapped = new List<XePackedVanillaLink>(parsed.Count);
+            for (int i = 0; i < parsed.Count && remapped.Count < MaxSavedVanillaLinks; i++)
+            {
+                var l = parsed[i];
+                ushort mapped = l.EntityId != 0 ? remapId(l.EntityId) : (ushort)0;
+                if (mapped != 0 || !string.IsNullOrWhiteSpace(l.PrefabId))
+                {
+                    remapped.Add(new XePackedVanillaLink
+                    {
+                        EntityId = mapped,
+                        Outgoing = l.Outgoing,
+                        Incoming = l.Incoming,
+                        PrefabId = string.IsNullOrWhiteSpace(l.PrefabId) ? null : l.PrefabId.Trim(),
+                        SubName = string.IsNullOrWhiteSpace(l.SubName) ? null : l.SubName.Trim(),
+                        LocalX = l.LocalX.HasValue && float.IsFinite(l.LocalX.Value) ? l.LocalX : null,
+                        LocalY = l.LocalY.HasValue && float.IsFinite(l.LocalY.Value) ? l.LocalY : null,
+                        DisplayName = string.IsNullOrWhiteSpace(l.DisplayName) ? null : l.DisplayName.Trim()
+                    });
+                }
+            }
+            return SerializeVanillaLinks(remapped);
+        }
+
+        public static bool IsUnsafeStructuralLinkPartner(MapEntity? partner)
+        {
+            if (partner == null || partner.Removed) { return false; }
+            if (partner is not Item pItem) { return true; }
+            if (XeNodeRegistry.IsXeNodeItem(pItem)) { return false; }
+            return pItem.HasTag(TurretAmmoSourceTag) ||
+                   pItem.GetComponent<Turret>() != null ||
+                   pItem.GetComponent<DockingPort>() != null ||
+                   pItem.GetComponent<Door>() != null ||
+                   pItem.GetComponent<Reactor>() != null ||
+                   pItem.GetComponent<Engine>() != null ||
+                   pItem.GetComponent<Pump>() != null ||
+                   pItem.GetComponent<Vent>() != null ||
+                   pItem.GetComponent<Steering>() != null ||
+                   pItem.GetComponentByName(OxygenGeneratorComp) != null;
+        }
+
+        private static List<XePackedVanillaLink> CaptureSafeVanillaLinks(Item target)
+        {
+            var byId = new Dictionary<ushort, XePackedVanillaLink>();
+            var sub = target.Submarine;
+            if (sub == null) { return new List<XePackedVanillaLink>(); }
+
+            XePackedVanillaLink GetOrAdd(Item partner)
+            {
+                if (!byId.TryGetValue(partner.ID, out var entry))
+                {
+                    var anchor = XeEntityAnchor.Capture(partner);
+                    entry = new XePackedVanillaLink
+                    {
+                        EntityId = partner.ID,
+                        PrefabId = anchor.IsValid ? anchor.PrefabId : null,
+                        SubName = string.IsNullOrEmpty(anchor.SubName) ? null : anchor.SubName,
+                        LocalX = anchor.IsValid ? anchor.LocalX : null,
+                        LocalY = anchor.IsValid ? anchor.LocalY : null,
+                        DisplayName = partner.Name ?? partner.Prefab?.Name?.Value ?? partner.Prefab?.Identifier.Value
+                    };
+                    byId[partner.ID] = entry;
+                }
+                return entry;
+            }
+
+            if (target.linkedTo != null)
+            {
+                for (int i = 0; i < target.linkedTo.Count; i++)
+                {
+                    if (target.linkedTo[i] is Item p && !p.Removed && p.ID != target.ID &&
+                        p.Submarine == sub && !XeNodeRegistry.IsXeNodeItem(p) && !IsUnsafeStructuralLinkPartner(p))
+                    {
+                        GetOrAdd(p).Outgoing = true;
+                    }
+                }
+            }
+
+            var subItems = sub.GetItems(alsoFromConnectedSubs: false);
+            for (int i = 0; i < subItems.Count; i++)
+            {
+                var p = subItems[i];
+                if (p == null || p.Removed || p.ID == target.ID || p.linkedTo == null || p.linkedTo.Count == 0) { continue; }
+                if (XeNodeRegistry.IsXeNodeItem(p) || IsUnsafeStructuralLinkPartner(p)) { continue; }
+                if (p.linkedTo.Contains(target))
+                {
+                    GetOrAdd(p).Incoming = true;
+                }
+            }
+
+            var list = new List<XePackedVanillaLink>(byId.Values);
+            list.Sort((a, b) => a.EntityId.CompareTo(b.EntityId));
+            if (list.Count > MaxSavedVanillaLinks)
+            {
+                list.RemoveRange(MaxSavedVanillaLinks, list.Count - MaxSavedVanillaLinks);
+            }
+            return list;
+        }
+
+        private static Item? ResolveSavedLinkPartnerOnSub(Submarine sub, XePackedVanillaLink link, ushort ignoreId)
+        {
+            if (link.EntityId != 0 &&
+                Entity.FindEntityByID(link.EntityId) is Item byId &&
+                !byId.Removed &&
+                byId.ID != ignoreId &&
+                byId.Submarine == sub &&
+                !XeNodeRegistry.IsXeNodeItem(byId) &&
+                !IsUnsafeStructuralLinkPartner(byId) &&
+                (string.IsNullOrWhiteSpace(link.PrefabId) ||
+                 string.Equals(byId.Prefab?.Identifier.Value, link.PrefabId, StringComparison.OrdinalIgnoreCase)))
+            {
+                return byId;
+            }
+
+            if (XeEntityAnchor.TryFromNullable(link.PrefabId, link.SubName, link.LocalX, link.LocalY, out var anchor))
+            {
+                return anchor.ResolveBestMatch(
+                    sub,
+                    cand => cand.Submarine == sub &&
+                            cand.ID != ignoreId &&
+                            !XeNodeRegistry.IsXeNodeItem(cand) &&
+                            !IsUnsafeStructuralLinkPartner(cand));
+            }
+            return null;
+        }
+
+        public static void ApplySyncedVanillaLinks(Item spawned, ushort[]? partnerIds, byte[]? directionMasks, bool displaySideBySide)
+        {
+            if (spawned == null || spawned.Removed) { return; }
+            spawned.DisplaySideBySideWhenLinked = displaySideBySide;
+            if (partnerIds == null || directionMasks == null || spawned.Submarine == null) { return; }
+            int count = Math.Min(partnerIds.Length, directionMasks.Length);
+            for (int i = 0; i < count; i++)
+            {
+                ushort pid = partnerIds[i];
+                byte mask = directionMasks[i];
+                if (pid == 0 || pid == spawned.ID || mask == 0) { continue; }
+                if (Entity.FindEntityByID(pid) is not Item partner || partner.Removed || partner.Submarine != spawned.Submarine)
+                {
+                    continue;
+                }
+                if ((mask & LinkDirOutgoing) != 0 && spawned.linkedTo != null && !spawned.linkedTo.Contains(partner))
+                {
+                    spawned.linkedTo.Add(partner);
+                }
+                if ((mask & LinkDirIncoming) != 0 && partner.linkedTo != null && !partner.linkedTo.Contains(spawned))
+                {
+                    partner.linkedTo.Add(spawned);
+                }
+            }
         }
 
         private static readonly Identifier PackedFixturePrefabId = new("xe_packed_fixture");
@@ -310,6 +531,10 @@ namespace XenoEnergistics.Core
             {
                 return false;
             }
+            if (!XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(target))
+            {
+                return false;
+            }
             if (XeNodeRegistry.IsXeNodeItem(target))
             {
                 return false;
@@ -318,8 +543,16 @@ namespace XenoEnergistics.Core
             {
                 return false;
             }
+            if (target.DisallowSelling ||
+                target.StolenDuringRound ||
+                target.IsSalvageMissionItem ||
+                (target.SpawnedInNonPlayerOutpostOrSubmarine && !target.AllowStealing) ||
+                target.GetComponent<ConnectionPanel>()?.Locked == true)
+            {
+                return false;
+            }
             if (IsProtectedThirdPartyVirtualMachine(target) ||
-                XenoEnergistics.Storage.XeVaultSerializer.HasSaveableThirdPartyComponent(target))
+                XenoEnergistics.Storage.XeVaultSerializer.HasSaveableThirdPartyComponent(target, excludeAdaptedHostComponents: true))
             {
                 return false;
             }
@@ -427,8 +660,7 @@ namespace XenoEnergistics.Core
 
                     if (XeServices.Network != null)
                     {
-                        var grid = ResolvePrimarySubmarineGrid(sub);
-                        if (grid != null && !XeServices.Network.HasAdminPermission(actor, grid.GridId))
+                        if (!HasAdminPermissionAcrossConnectedSubs(actor, sub))
                         {
                             failReasonKey = "xe.result.permissiondenied";
                             return false;
@@ -470,6 +702,32 @@ namespace XenoEnergistics.Core
                     if (!hasOnlineOrCtrl)
                     {
                         failReasonKey = "xe.relocator.nogridforvacuum";
+                        return false;
+                    }
+                }
+            }
+
+            if (target!.linkedTo != null)
+            {
+                for (int i = 0; i < target.linkedTo.Count; i++)
+                {
+                    if (IsUnsafeStructuralLinkPartner(target.linkedTo[i]))
+                    {
+                        failReasonKey = "xe.relocator.linkedmachine";
+                        return false;
+                    }
+                }
+            }
+            if (target.Submarine != null)
+            {
+                var subItems = target.Submarine.GetItems(alsoFromConnectedSubs: false);
+                for (int i = 0; i < subItems.Count; i++)
+                {
+                    var p = subItems[i];
+                    if (p == null || p.Removed || p.ID == target.ID || p.linkedTo == null || !p.linkedTo.Contains(target)) { continue; }
+                    if (IsUnsafeStructuralLinkPartner(p))
+                    {
+                        failReasonKey = "xe.relocator.linkedmachine";
                         return false;
                     }
                 }
@@ -552,13 +810,20 @@ namespace XenoEnergistics.Core
             // Capture metadata before removing target
             string prefabId = target.Prefab.Identifier.Value;
             string displayName = target.Name ?? target.Prefab.Name?.Value ?? prefabId;
-            float condPct = target.MaxCondition <= 0f ? 100f : Math.Clamp(target.ConditionPercentage, 1f, 100f);
+            float condPct = target.MaxCondition <= 0f ? 100f : Math.Clamp(target.ConditionPercentage, 0f, 100f);
             int quality = target.Quality;
             float scale = target.Scale;
             bool flippedX = target.FlippedX;
             string tagsCsv = JoinTags(target.GetTags());
             Color clr = target.SpriteColor;
             string colorRgba = $"{clr.R},{clr.G},{clr.B},{clr.A}";
+            string savedOverrideName = target.OverrideName?.Value ?? string.Empty;
+            string defaultDesc = target.Prefab.Description?.Value ?? string.Empty;
+            string savedDesc = !string.IsNullOrEmpty(target.Description) && !string.Equals(target.Description, defaultDesc, StringComparison.Ordinal)
+                ? target.Description
+                : string.Empty;
+            bool savedDisplaySideBySide = target.DisplaySideBySideWhenLinked;
+            string savedLinksJson = SerializeVanillaLinks(CaptureSafeVanillaLinks(target));
             Vector2 dropPos = actor?.WorldPosition ?? target.WorldPosition;
             Submarine? sub = target.Submarine;
 
@@ -591,6 +856,10 @@ namespace XenoEnergistics.Core
                     comp.SavedFlippedX = flippedX;
                     comp.SavedTags = tagsCsv;
                     comp.SavedColorRgba = colorRgba;
+                    comp.SavedOverrideName = savedOverrideName;
+                    comp.SavedDescription = savedDesc;
+                    comp.SavedDisplaySideBySide = savedDisplaySideBySide;
+                    comp.SavedVanillaLinksJson = savedLinksJson;
                     NotifyPackedFixtureSynced(spawned.ID, comp);
                 }
             }
@@ -659,7 +928,8 @@ namespace XenoEnergistics.Core
 
             if (string.IsNullOrWhiteSpace(comp.TargetPrefabId) ||
                 !ItemPrefab.Prefabs.TryGet(new Identifier(comp.TargetPrefabId), out ItemPrefab? targetPrefab) ||
-                targetPrefab == null)
+                targetPrefab == null ||
+                !IsDeployableFixturePrefab(targetPrefab))
             {
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
             }
@@ -683,8 +953,7 @@ namespace XenoEnergistics.Core
 
             if (!XeDebugMode.Enabled && XeServices.Network != null)
             {
-                var grid = ResolvePrimarySubmarineGrid(sub);
-                if (grid != null && !XeServices.Network.HasAdminPermission(actor, grid.GridId))
+                if (!HasAdminPermissionAcrossConnectedSubs(actor, sub))
                 {
                     return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
                 }
@@ -694,8 +963,21 @@ namespace XenoEnergistics.Core
             float savedCondPct = comp.SavedConditionPct;
             string savedTags = comp.SavedTags;
             string savedColor = comp.SavedColorRgba;
+            string savedOverrideName = comp.SavedOverrideName ?? string.Empty;
+            string savedDesc = comp.SavedDescription ?? string.Empty;
+            bool savedDisplaySideBySide = comp.SavedDisplaySideBySide;
+            string savedLinksJson = comp.SavedVanillaLinksJson ?? string.Empty;
+            TryDeserializeVanillaLinks(savedLinksJson, out var savedLinks);
+            int expectedRestoredLinks = 0;
+            for (int li = 0; li < savedLinks.Count; li++)
+            {
+                if (ResolveSavedLinkPartnerOnSub(sub, savedLinks[li], ignoreId: 0) != null)
+                {
+                    expectedRestoredLinks++;
+                }
+            }
             float? spawnCond = targetPrefab.Health > 0f
-                ? targetPrefab.Health * (Math.Clamp(savedCondPct, 1f, 100f) / 100f)
+                ? targetPrefab.Health * (Math.Clamp(savedCondPct, 0f, 100f) / 100f)
                 : null;
 
             Entity.Spawner.AddItemToSpawnQueue(
@@ -731,6 +1013,61 @@ namespace XenoEnergistics.Core
                     {
                         spawned.SpriteColor = parsedColor;
                     }
+                    if (!string.IsNullOrEmpty(savedOverrideName))
+                    {
+                        spawned.OverrideName = new RawLString(savedOverrideName);
+                    }
+                    if (!string.IsNullOrEmpty(savedDesc))
+                    {
+                        spawned.Description = savedDesc;
+                    }
+                    spawned.DisplaySideBySideWhenLinked = savedDisplaySideBySide;
+                    if (savedLinks.Count > 0 && spawned.Submarine != null)
+                    {
+                        var restoredPartnerIds = new List<ushort>(savedLinks.Count);
+                        var restoredMasks = new List<byte>(savedLinks.Count);
+                        var seenPartners = new HashSet<ushort>();
+                        for (int li = 0; li < savedLinks.Count; li++)
+                        {
+                            var sl = savedLinks[li];
+                            var partner = ResolveSavedLinkPartnerOnSub(spawned.Submarine, sl, spawned.ID);
+                            if (partner == null || !seenPartners.Add(partner.ID)) { continue; }
+                            byte mask = 0;
+                            if (sl.Outgoing)
+                            {
+                                mask |= LinkDirOutgoing;
+                                if (spawned.linkedTo != null && !spawned.linkedTo.Contains(partner))
+                                {
+                                    spawned.linkedTo.Add(partner);
+                                }
+                            }
+                            if (sl.Incoming)
+                            {
+                                mask |= LinkDirIncoming;
+                                if (partner.linkedTo != null && !partner.linkedTo.Contains(spawned))
+                                {
+                                    partner.linkedTo.Add(spawned);
+                                }
+                            }
+                            if (mask != 0)
+                            {
+                                restoredPartnerIds.Add(partner.ID);
+                                restoredMasks.Add(mask);
+                            }
+                        }
+                        if (restoredPartnerIds.Count > 0 || savedDisplaySideBySide)
+                        {
+                            OnVanillaLinksRestored?.Invoke(
+                                spawned.ID,
+                                restoredPartnerIds.ToArray(),
+                                restoredMasks.ToArray(),
+                                savedDisplaySideBySide);
+                        }
+                    }
+                    else if (savedDisplaySideBySide)
+                    {
+                        OnVanillaLinksRestored?.Invoke(spawned.ID, Array.Empty<ushort>(), Array.Empty<byte>(), true);
+                    }
                     spawned.CurrentHull = Hull.FindHull(spawned.WorldPosition, targetHull);
                     if (spawned.GetComponent<Holdable>() is { } h && h.Attachable)
                     {
@@ -751,6 +1088,12 @@ namespace XenoEnergistics.Core
                 });
 
             Entity.Spawner.AddEntityToRemoveQueue(packedItem);
+            if (savedLinks.Count > 0)
+            {
+                return expectedRestoredLinks > 0
+                    ? XeCommandResult.Ok(expectedRestoredLinks, "xe.relocator.msg.deployedlinks")
+                    : XeCommandResult.Ok(1, "xe.relocator.msg.deployedlinkscleared");
+            }
             return XeCommandResult.Ok(1, "xe.relocator.msg.deployed");
         }
 
@@ -807,6 +1150,73 @@ namespace XenoEnergistics.Core
         }
 #endif
 
+        private static bool IsDeployableFixturePrefab(ItemPrefab prefab)
+        {
+            if (prefab == null || prefab.Identifier.IsEmpty) { return false; }
+            if (prefab.Identifier.Value.StartsWith("xe_", StringComparison.OrdinalIgnoreCase)) { return false; }
+            if (prefab.Tags.Contains(DontTakeTag) || prefab.Tags.Contains(HiddenTag) || prefab.Tags.Contains(TurretAmmoSourceTag))
+            {
+                return false;
+            }
+            for (int i = 0; i < UnpackableExternalStorageTags.Length; i++)
+            {
+                if (prefab.Tags.Contains(UnpackableExternalStorageTags[i])) { return false; }
+            }
+            if (prefab.ConfigElement == null) { return false; }
+
+            bool hasContainer = false;
+            bool hasPowerTransfer = false;
+            bool hasRelay = false;
+            foreach (var child in prefab.ConfigElement.Elements())
+            {
+                string name = child.Name.LocalName;
+                if (name.Equals("Reactor", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("Engine", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("Pump", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("OxygenGenerator", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("Steering", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("Sonar", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("MiniMap", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("Turret", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("Door", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("DockingPort", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("Fabricator", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("Deconstructor", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("PowerContainer", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("Vent", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("Ladder", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("Controller", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("MedicalFabricator", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("ResearchStation", StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+                if (name.Equals("ItemContainer", StringComparison.OrdinalIgnoreCase)) { hasContainer = true; }
+                if (name.Equals("PowerTransfer", StringComparison.OrdinalIgnoreCase)) { hasPowerTransfer = true; }
+                if (name.Equals("RelayComponent", StringComparison.OrdinalIgnoreCase)) { hasRelay = true; }
+            }
+            return hasContainer || hasRelay || (hasPowerTransfer && prefab.Tags.Contains(JunctionBoxTag));
+        }
+
+        private static bool HasAdminPermissionAcrossConnectedSubs(Character? actor, Submarine sub)
+        {
+            if (actor == null || XeServices.Network == null || XeDebugMode.Enabled) { return true; }
+            var allowedSubs = new HashSet<Submarine>(sub.GetConnectedSubs());
+            var grids = XeServices.Network.GetAllGrids();
+            for (int i = 0; i < grids.Count; i++)
+            {
+                var g = grids[i];
+                if (g.ControllerId == 0 || Entity.FindEntityByID(g.ControllerId) is not Item cItem || cItem.Submarine == null) { continue; }
+                if (!allowedSubs.Contains(cItem.Submarine)) { continue; }
+                if (!SubmarineBoundaryGuard.IsPlayerManagedSubmarine(cItem.Submarine, actor.TeamID)) { continue; }
+                if (!XeServices.Network.HasAdminPermission(actor, g.GridId))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         private static XeGridSnapshot? ResolvePrimarySubmarineGrid(Submarine sub)
         {
             if (XeServices.Network == null) { return null; }
@@ -846,6 +1256,7 @@ namespace XenoEnergistics.Core
             "xe.linkfail.notsameteam" => XeResultCode.Unauthorized,
             "xe.linkfail.outpostprotected" => XeResultCode.Unauthorized,
             "xe.relocator.vacuumpartial" => XeResultCode.ContainerFull,
+            "xe.relocator.linkedmachine" => XeResultCode.InvalidTarget,
             _ => XeResultCode.InvalidTarget
         };
 

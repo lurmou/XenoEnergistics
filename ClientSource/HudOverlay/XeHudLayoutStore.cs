@@ -37,7 +37,14 @@ namespace XenoEnergistics.HudOverlay
             }
 
             string fallbackDir = Path.Combine(Path.GetTempPath(), "XenoEnergistics");
-            Directory.CreateDirectory(fallbackDir);
+            try
+            {
+                Directory.CreateDirectory(fallbackDir);
+            }
+            catch
+            {
+                // Ignore temp directory creation failures safely
+            }
             _resolvedPath = Path.Combine(fallbackDir, "XenoEnergistics_HudLayout.json");
             return _resolvedPath;
         }
@@ -49,6 +56,11 @@ namespace XenoEnergistics.HudOverlay
                 string path = GetStoragePath();
                 if (File.Exists(path))
                 {
+                    var fi = new FileInfo(path);
+                    if (fi.Length > XeHudLayoutCore.MaxSerializedLength)
+                    {
+                        return XeHudLayoutCore.CreateDefault();
+                    }
                     string json = File.ReadAllText(path);
                     return XeHudLayoutCore.Deserialize(json);
                 }

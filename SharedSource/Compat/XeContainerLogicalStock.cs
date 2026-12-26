@@ -121,8 +121,10 @@ namespace XenoEnergistics.Compat
         {
             if (inv != null)
             {
-                foreach (var it in inv.AllItems)
+                using var invSnap = XenoEnergistics.Storage.XeInventorySnapshot.SnapshotAll(inv);
+                for (int i = 0; i < invSnap.Count; i++)
                 {
+                    var it = invSnap[i];
                     if (it == null || it.Removed || it.IsInRemoveQueue || it.Prefab == null) { continue; }
                     if (XeExternalStorageRegistry.IsExternalStorageItem(it)) { continue; }
 

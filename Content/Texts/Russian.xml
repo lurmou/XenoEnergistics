@@ -440,6 +440,7 @@
   <xe.relocator.pack.ready>ЛКМ: Упаковать %1</xe.relocator.pack.ready>
   <xe.relocator.notempty>Опустошите контейнер перед упаковкой</xe.relocator.notempty>
   <xe.relocator.haswires>Отключите все провода перед упаковкой</xe.relocator.haswires>
+  <xe.relocator.linkedmachine>Нельзя упаковать: встроенная связь с другим корабельным оборудованием</xe.relocator.linkedmachine>
   <xe.relocator.outsidehull>Размещать можно только внутри корпуса вашей подлодки</xe.relocator.outsidehull>
   <xe.relocator.blockedwall>Заблокировано стеной или палубой корпуса</xe.relocator.blockedwall>
   <xe.relocator.blockeditem>Пересекается с существующим устройством или шкафом</xe.relocator.blockeditem>
@@ -448,13 +449,16 @@
   <xe.relocator.deploy.invalid>%1 (Войдите в свою подлодку и подойдите ближе)</xe.relocator.deploy.invalid>
   <xe.relocator.msg.packed>Упакован 1 объект подлодки в ящик</xe.relocator.msg.packed>
   <xe.relocator.msg.deployed>Объект подлодки установлен на стену</xe.relocator.msg.deployed>
+  <xe.relocator.msg.deployedlinks>Объект подлодки установлен на стену (восстановлено связей: %1)</xe.relocator.msg.deployedlinks>
+  <xe.relocator.msg.deployedlinkscleared>Объект подлодки установлен на стену (связанная машина отсутствует на подлодке, связь сброшена)</xe.relocator.msg.deployedlinkscleared>
+  <xe.packed.tooltip.links>Сохраняет связь: %1</xe.packed.tooltip.links>
 
   <xe.wpower.profile.normal>Обычный</xe.wpower.profile.normal>
   <xe.wpower.profile.silent>Тихий</xe.wpower.profile.silent>
   <xe.wpower.profile.combat>Боевой</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>Аварийный</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>Профиль беспроводного питания обновлён</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1kW  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>Резерв</xe.powerhub.reserve>
   <xe.powerhub.chargecap>Лимит зар.</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>Выкл</xe.powerhub.chargeoff>

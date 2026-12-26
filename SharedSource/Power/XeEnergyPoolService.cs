@@ -343,6 +343,10 @@ namespace XenoEnergistics.Power
 
         public static float ComputeEtaSeconds(float storedWMin, float capacityWMin, float netFlowWatts)
         {
+            if (!float.IsFinite(storedWMin) || !float.IsFinite(capacityWMin) || !float.IsFinite(netFlowWatts))
+            {
+                return 0f;
+            }
             if (capacityWMin <= 0.01f) { return 0f; }
             if (netFlowWatts > 15f)
             {
@@ -460,7 +464,7 @@ namespace XenoEnergistics.Power
 
         public static void ApplyEnergyDeltaWatts(int submarineId, float netChargeWatts, float deltaTimeSeconds)
         {
-            if (submarineId == 0 || deltaTimeSeconds <= 0f) { return; }
+            if (submarineId == 0 || deltaTimeSeconds <= 0f || !float.IsFinite(netChargeWatts) || !float.IsFinite(deltaTimeSeconds)) { return; }
             EnsureFresh();
             if (!PoolsBySub.TryGetValue(submarineId, out var pool) || pool.TotalCapacityWMin <= 0.01f)
             {
@@ -587,7 +591,7 @@ namespace XenoEnergistics.Power
 
         public static void Tick(float deltaTime)
         {
-            if (!Authority.IsServerAuthority) { return; }
+            if (!Authority.IsServerAuthority || !XeRuntime.IsActiveGameplayContext()) { return; }
             EnsureFresh();
 
             _writebackAccum += Math.Max(0f, deltaTime);
@@ -708,6 +712,7 @@ namespace XenoEnergistics.Power
 
         private static void FlushDirtyPoolsToItems()
         {
+            if (!Authority.IsServerAuthority || !XeRuntime.IsMainThread || Submarine.Unloading) { return; }
             foreach (var pool in PoolsBySub.Values)
             {
                 if (!pool.ConditionDirty || pool.TotalCapacityWMin <= 0.01f) { continue; }

@@ -1476,7 +1476,7 @@ namespace XenoEnergistics.Core
                         UsedSlots = usedSlots,
                         TotalSlots = totalSlots,
                         ExtraItemTypeCount = extraTypes,
-                        PreviewItems = preview
+                        PreviewItems = XeNetLimits.ClampArray(preview, XeNetLimits.MaxSmallEntries)
                     });
                 }
             }
@@ -1519,7 +1519,7 @@ namespace XenoEnergistics.Core
                     AccessMode = dCfg.AccessMode,
                     AllowTags = dCfg.AllowTags ?? string.Empty,
                     DenyTags = dCfg.DenyTags ?? string.Empty,
-                    Cells = cellSummaries.ToArray()
+                    Cells = XeNetLimits.ClampArray(cellSummaries.ToArray(), XeNetLimits.MaxSmallEntries)
                 });
             }
 
@@ -1544,13 +1544,13 @@ namespace XenoEnergistics.Core
                 TerminalId = terminalId,
                 GridId = grid.GridId,
                 IsDebugMode = grid.IsDebugGrid || XeDebugMode.Enabled,
-                Controllers = controllerList.ToArray(),
-                Buses = busList.ToArray(),
-                Drives = driveList.ToArray(),
-                VirtualContainerIds = virtualArr,
-                WirelessApIds = apArr,
-                WirelessBridgeIds = bridgeArr,
-                WirelessBridges = bridgeEntryList.ToArray()
+                Controllers = XeNetLimits.ClampArray(controllerList.ToArray(), XeNetLimits.MaxSmallEntries),
+                Buses = XeNetLimits.ClampArray(busList.ToArray(), XeNetLimits.MaxDirectoryEntries),
+                Drives = XeNetLimits.ClampArray(driveList.ToArray(), XeNetLimits.MaxMediumEntries),
+                VirtualContainerIds = XeNetLimits.ClampArray(virtualArr, XeNetLimits.MaxDirectoryEntries),
+                WirelessApIds = XeNetLimits.ClampArray(apArr, XeNetLimits.MaxSmallEntries),
+                WirelessBridgeIds = XeNetLimits.ClampArray(bridgeArr, XeNetLimits.MaxSmallEntries),
+                WirelessBridges = XeNetLimits.ClampArray(bridgeEntryList.ToArray(), XeNetLimits.MaxSmallEntries)
             };
         }
 
@@ -1885,8 +1885,17 @@ namespace XenoEnergistics.Core
                 for (int s = 0; s < inv.Capacity; s++)
                 {
                     bool slotOccupied = false;
-                    foreach (var it in inv.GetItemsAt(s))
+                    var slotItems = new List<Item>();
+                    foreach (var rawIt in inv.GetItemsAt(s))
                     {
+                        if (rawIt != null && !rawIt.Removed)
+                        {
+                            slotItems.Add(rawIt);
+                        }
+                    }
+                    for (int si = 0; si < slotItems.Count; si++)
+                    {
+                        var it = slotItems[si];
                         if (it == null || it.Removed) { continue; }
                         slotOccupied = true;
 
@@ -1910,8 +1919,17 @@ namespace XenoEnergistics.Core
                             if (subInv == null) { continue; }
                             for (int ss = 0; ss < subInv.Capacity; ss++)
                             {
-                                foreach (var inner in subInv.GetItemsAt(ss))
+                                var innerItems = new List<Item>();
+                                foreach (var rawInner in subInv.GetItemsAt(ss))
                                 {
+                                    if (rawInner != null && !rawInner.Removed)
+                                    {
+                                        innerItems.Add(rawInner);
+                                    }
+                                }
+                                for (int ii = 0; ii < innerItems.Count; ii++)
+                                {
+                                    var inner = innerItems[ii];
                                     if (inner == null || inner.Removed) { continue; }
                                     bool innerDegraded = inner.MaxCondition > 0f && inner.ConditionPercentage < 99f;
                                     byte innerFlags = (byte)(XeNetBusItemFlags.Nested | (innerDegraded ? XeNetBusItemFlags.Degraded : XeNetBusItemFlags.None));

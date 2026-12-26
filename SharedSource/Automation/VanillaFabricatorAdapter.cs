@@ -188,7 +188,14 @@ namespace XenoEnergistics.Automation
                 return;
             }
 
-            CancelFabricatingMethod?.Invoke(fab, new object?[] { null });
+            try
+            {
+                CancelFabricatingMethod?.Invoke(fab, new object?[] { null });
+            }
+            catch
+            {
+                // Ignore optional reflection signature mismatch cleanly
+            }
 #if SERVER
             if (Authority.IsMultiplayerServer)
             {

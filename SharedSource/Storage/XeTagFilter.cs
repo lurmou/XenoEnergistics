@@ -8,10 +8,20 @@ using XenoEnergistics.Core;
 
 namespace XenoEnergistics.Storage
 {
+    public readonly record struct XeCabinetRuleAnchor(
+        string PrefabId,
+        string SubName,
+        float LocalX,
+        float LocalY);
+
     public sealed class XeCabinetRuleEntry
     {
         public ushort CabinetId { get; set; }
         public XeBusConfig Config { get; set; } = new XeBusConfig();
+        public string? PrefabId { get; set; }
+        public string? SubName { get; set; }
+        public float? LocalX { get; set; }
+        public float? LocalY { get; set; }
     }
 
     public static class XeCabinetRuleCodec
@@ -25,89 +35,173 @@ namespace XenoEnergistics.Storage
 
         public static string Serialize(IReadOnlyDictionary<ushort, XeBusConfig>? rules)
         {
-            if (rules == null || rules.Count == 0)
+            return SerializeWithAnchors(rules, null, null);
+        }
+
+        public static string SerializeWithAnchors(
+            IReadOnlyDictionary<ushort, XeBusConfig>? rules,
+            IReadOnlyDictionary<ushort, XeCabinetRuleAnchor>? anchors,
+            IReadOnlyList<XeCabinetRuleEntry>? pendingExternal)
+        {
+            bool hasRules = rules != null && rules.Count > 0;
+            bool hasPending = pendingExternal != null && pendingExternal.Count > 0;
+            if (!hasRules && !hasPending)
             {
                 return string.Empty;
             }
 
-            var orderedIds = new List<ushort>(rules.Keys);
-            orderedIds.Sort();
-
-            var list = new List<XeCabinetRuleEntry>(orderedIds.Count);
-            for (int i = 0; i < orderedIds.Count; i++)
+            var list = new List<XeCabinetRuleEntry>((rules?.Count ?? 0) + (pendingExternal?.Count ?? 0));
+            if (rules != null && rules.Count > 0)
             {
-                ushort cabId = orderedIds[i];
-                if (cabId == 0) { continue; }
-                var cfg = rules[cabId];
-                if (cfg == null || IsDefaultConfig(cfg)) { continue; }
-                list.Add(new XeCabinetRuleEntry
+                var orderedIds = new List<ushort>(rules.Keys);
+                orderedIds.Sort();
+                for (int i = 0; i < orderedIds.Count; i++)
                 {
-                    CabinetId = cabId,
-                    Config = cfg.Clone()
-                });
+                    ushort cabId = orderedIds[i];
+                    if (cabId == 0) { continue; }
+                    var cfg = rules[cabId];
+                    if (cfg == null || IsDefaultConfig(cfg)) { continue; }
+                    var entry = new XeCabinetRuleEntry
+                    {
+                        CabinetId = cabId,
+                        Config = cfg.Clone()
+                    };
+                    if (anchors != null && anchors.TryGetValue(cabId, out var a) && !string.IsNullOrEmpty(a.PrefabId))
+                    {
+                        entry.PrefabId = a.PrefabId;
+                        entry.SubName = string.IsNullOrEmpty(a.SubName) ? null : a.SubName;
+                        entry.LocalX = a.LocalX;
+                        entry.LocalY = a.LocalY;
+                    }
+                    list.Add(entry);
+                }
+            }
+
+            if (pendingExternal != null)
+            {
+                for (int i = 0; i < pendingExternal.Count; i++)
+                {
+                    var p = pendingExternal[i];
+                    if (p?.Config == null || IsDefaultConfig(p.Config) || string.IsNullOrEmpty(p.PrefabId)) { continue; }
+                    list.Add(new XeCabinetRuleEntry
+                    {
+                        CabinetId = 0,
+                        Config = p.Config.Clone(),
+                        PrefabId = p.PrefabId,
+                        SubName = string.IsNullOrEmpty(p.SubName) ? null : p.SubName,
+                        LocalX = p.LocalX,
+                        LocalY = p.LocalY
+                    });
+                }
             }
 
             return list.Count == 0 ? string.Empty : JsonSerializer.Serialize(list, JsonOptions);
         }
 
+        public const int MaxSerializedLength = 64 * 1024;
+
+        public static bool TryDeserializeEntries(string? json, out List<XeCabinetRuleEntry> entries)
+        {
+            return XePersistentJson.TryDeserializeArray(
+                json,
+                MaxSerializedLength,
+                out entries,
+                validateAndNormalize: entry =>
+                {
+                    if (entry.Config == null) { return false; }
+                    if (entry.LocalX.HasValue && !float.IsFinite(entry.LocalX.Value)) { entry.LocalX = null; }
+                    if (entry.LocalY.HasValue && !float.IsFinite(entry.LocalY.Value)) { entry.LocalY = null; }
+                    if (entry.CabinetId == 0 && string.IsNullOrWhiteSpace(entry.PrefabId)) { return false; }
+                    entry.Config.Priority = Math.Clamp(entry.Config.Priority, -999, 999);
+                    return true;
+                },
+                options: JsonOptions);
+        }
+
+        public static List<XeCabinetRuleEntry> DeserializeEntries(string? json)
+        {
+            TryDeserializeEntries(json, out var result);
+            return result;
+        }
+
         public static Dictionary<ushort, XeBusConfig> Deserialize(string? json)
         {
             var result = new Dictionary<ushort, XeBusConfig>();
-            if (string.IsNullOrWhiteSpace(json))
+            var entries = DeserializeEntries(json);
+            for (int i = 0; i < entries.Count; i++)
             {
-                return result;
-            }
-
-            try
-            {
-                var parsed = JsonSerializer.Deserialize<List<XeCabinetRuleEntry>>(json, JsonOptions);
-                if (parsed == null)
+                var entry = entries[i];
+                if (entry.CabinetId != 0)
                 {
-                    return result;
-                }
-
-                for (int i = 0; i < parsed.Count; i++)
-                {
-                    var entry = parsed[i];
-                    if (entry == null || entry.CabinetId == 0 || entry.Config == null)
-                    {
-                        continue;
-                    }
                     result[entry.CabinetId] = entry.Config.Clone();
                 }
             }
-            catch
-            {
-                // Ignore corrupt/legacy JSON fragments cleanly
-            }
-
             return result;
         }
 
         public static string RemapSerializedRules(string? json, Func<int, ushort> remapId)
         {
+            return RemapSerializedRulesWithAnchors(json, remapId, out _, out _, out _);
+        }
+
+        public static string RemapSerializedRulesWithAnchors(
+            string? json,
+            Func<int, ushort> remapId,
+            out Dictionary<ushort, XeBusConfig> remappedRules,
+            out Dictionary<ushort, XeCabinetRuleAnchor> remappedAnchors,
+            out List<XeCabinetRuleEntry> pendingExternal)
+        {
+            remappedRules = new Dictionary<ushort, XeBusConfig>();
+            remappedAnchors = new Dictionary<ushort, XeCabinetRuleAnchor>();
+            pendingExternal = new List<XeCabinetRuleEntry>();
+
             if (string.IsNullOrWhiteSpace(json) || remapId == null)
             {
                 return string.Empty;
             }
 
-            var parsed = Deserialize(json);
-            if (parsed.Count == 0)
+            var entries = DeserializeEntries(json);
+            if (entries.Count == 0)
             {
                 return string.Empty;
             }
 
-            var remapped = new Dictionary<ushort, XeBusConfig>(parsed.Count);
-            foreach (var kvp in parsed)
+            for (int i = 0; i < entries.Count; i++)
             {
-                ushort mapped = remapId(kvp.Key);
+                var entry = entries[i];
+                if (entry.Config == null || IsDefaultConfig(entry.Config)) { continue; }
+
+                ushort mapped = entry.CabinetId != 0 ? remapId(entry.CabinetId) : (ushort)0;
                 if (mapped != 0)
                 {
-                    remapped[mapped] = kvp.Value.Clone();
+                    remappedRules[mapped] = entry.Config.Clone();
+                    if (!string.IsNullOrWhiteSpace(entry.PrefabId))
+                    {
+                        remappedAnchors[mapped] = new XeCabinetRuleAnchor(
+                            entry.PrefabId,
+                            entry.SubName ?? string.Empty,
+                            entry.LocalX ?? 0f,
+                            entry.LocalY ?? 0f);
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(entry.PrefabId))
+                {
+                    // Cross-sub container (e.g., docked shuttle or unloaded outpost module) whose ID
+                    // was absent from this submarine's IdRemap. Preserve strictly by spatial anchor so
+                    // it can never collide with a recycled ushort ID, and re-bind once linkedTo resolves.
+                    pendingExternal.Add(new XeCabinetRuleEntry
+                    {
+                        CabinetId = 0,
+                        Config = entry.Config.Clone(),
+                        PrefabId = entry.PrefabId,
+                        SubName = string.IsNullOrWhiteSpace(entry.SubName) ? null : entry.SubName,
+                        LocalX = entry.LocalX,
+                        LocalY = entry.LocalY
+                    });
                 }
             }
 
-            return Serialize(remapped);
+            return SerializeWithAnchors(remappedRules, remappedAnchors, pendingExternal);
         }
 
         public static bool IsDefaultConfig(XeBusConfig? cfg)
@@ -159,7 +253,7 @@ namespace XenoEnergistics.Storage
 
                 string idRaw = part.Substring(0, sep).Trim();
                 string countRaw = part.Substring(sep + 1).Trim();
-                if (string.IsNullOrEmpty(idRaw) || !int.TryParse(countRaw, out int count) || count <= 0)
+                if (string.IsNullOrEmpty(idRaw) || !int.TryParse(countRaw, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int count) || count <= 0)
                 {
                     continue;
                 }
@@ -566,7 +660,7 @@ namespace XenoEnergistics.Storage
                 {
                     string tokenRaw = part.Substring(0, sep).Trim();
                     string countRaw = part.Substring(sep + 1).Trim();
-                    if (!string.IsNullOrEmpty(tokenRaw) && int.TryParse(countRaw, out int count) && count > 0)
+                    if (!string.IsNullOrEmpty(tokenRaw) && int.TryParse(countRaw, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int count) && count > 0)
                     {
                         list.Add(new XeKeepRule(tokenRaw, count));
                         continue;

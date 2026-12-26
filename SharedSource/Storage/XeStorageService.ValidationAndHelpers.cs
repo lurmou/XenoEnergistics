@@ -411,9 +411,10 @@ namespace XenoEnergistics.Storage
                         if (usedSlots.Contains(i)) { continue; }
                         if (!inv.SlotTypes[i].HasFlag(flag) || inv.SlotTypes[i] == InvSlotType.HealthInterface) { continue; }
                         bool empty = true;
-                        foreach (var ex in inv.GetItemsAt(i))
+                        using var emptySnap = XeInventorySnapshot.SnapshotSlot(inv, i);
+                        for (int ei = 0; ei < emptySnap.Count; ei++)
                         {
-                            if (ex != null && !ex.Removed) { empty = false; break; }
+                            if (!emptySnap[ei].Removed) { empty = false; break; }
                         }
                         if (empty)
                         {
@@ -726,9 +727,11 @@ namespace XenoEnergistics.Storage
                 if (cur.ID == targetId) { return true; }
                 var own = cur.OwnInventory;
                 if (own == null) { continue; }
-                foreach (var child in own.AllItems)
+                using var childSnap = XeInventorySnapshot.SnapshotAll(own);
+                for (int ci = 0; ci < childSnap.Count; ci++)
                 {
-                    if (child != null && !child.Removed && !seen.Contains(child.ID))
+                    var child = childSnap[ci];
+                    if (!child.Removed && !seen.Contains(child.ID))
                     {
                         stack.Push(child);
                     }
@@ -753,9 +756,11 @@ namespace XenoEnergistics.Storage
                 }
             }
 
-            foreach (var item in inv.AllItems)
+            using var allSnap = XeInventorySnapshot.SnapshotAll(inv);
+            for (int ai = 0; ai < allSnap.Count; ai++)
             {
-                if (item == null || item.Removed) { continue; }
+                var item = allSnap[ai];
+                if (item.Removed) { continue; }
                 XeExternalStorageRegistry.CollectSlots(item, extSlots);
                 if (extSlots.Count > 0)
                 {
@@ -770,9 +775,11 @@ namespace XenoEnergistics.Storage
                             slot.PhysicalSlotIndex >= 0 &&
                             slot.PhysicalSlotIndex < ioInv.Capacity)
                         {
-                            foreach (var inner in ioInv.GetItemsAt(slot.PhysicalSlotIndex))
+                            using var innerSnap = XeInventorySnapshot.SnapshotSlot(ioInv, slot.PhysicalSlotIndex);
+                            for (int ii = 0; ii < innerSnap.Count; ii++)
                             {
-                                if (inner != null && !inner.Removed &&
+                                var inner = innerSnap[ii];
+                                if (!inner.Removed &&
                                     inner.Prefab.Identifier == key.Identifier &&
                                     inner.Quality == key.Quality &&
                                     XeItemVariantHelper.BuildItemKey(inner, out _) == key)
@@ -797,10 +804,12 @@ namespace XenoEnergistics.Storage
 
         private static List<Item> SnapshotInventoryItems(Inventory inv)
         {
-            var list = new List<Item>();
-            foreach (var item in inv.AllItems)
+            using var snap = XeInventorySnapshot.SnapshotAll(inv);
+            var list = new List<Item>(snap.Count);
+            for (int i = 0; i < snap.Count; i++)
             {
-                if (item != null && !item.Removed)
+                var item = snap[i];
+                if (!item.Removed)
                 {
                     list.Add(item);
                 }

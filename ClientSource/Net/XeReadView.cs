@@ -24,8 +24,9 @@ namespace XenoEnergistics.Net
             if (cabinetId == 0) { return false; }
             if (Authority.IsClientOnly)
             {
-                return ClientMessenger.IsCachedBus(cabinetId) ||
-                       (XeServices.Network?.IsContainerManaged(cabinetId) ?? false);
+                return XeServices.Network != null
+                    ? XeServices.Network.IsContainerManaged(cabinetId)
+                    : ClientMessenger.IsCachedBus(cabinetId);
             }
             return XeServices.Network?.IsContainerManaged(cabinetId) ?? false;
         }

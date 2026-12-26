@@ -27,6 +27,10 @@ namespace Barotrauma.Items.Components
                 SavedFlippedX = pending.SavedFlippedX;
                 SavedTags = pending.SavedTags ?? string.Empty;
                 SavedColorRgba = pending.SavedColorRgba ?? string.Empty;
+                SavedOverrideName = pending.SavedOverrideName ?? string.Empty;
+                SavedDescription = pending.SavedDescription ?? string.Empty;
+                SavedDisplaySideBySide = pending.SavedDisplaySideBySide;
+                SavedVanillaLinksJson = pending.SavedVanillaLinksJson ?? string.Empty;
                 _flipInitialized = false;
             }
         }

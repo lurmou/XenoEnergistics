@@ -440,6 +440,7 @@
   <xe.relocator.pack.ready>LMB: Pack %1</xe.relocator.pack.ready>
   <xe.relocator.notempty>Empty the container before packing</xe.relocator.notempty>
   <xe.relocator.haswires>Disconnect all wires before packing</xe.relocator.haswires>
+  <xe.relocator.linkedmachine>Cannot pack: fixture has a built-in link to another ship machine</xe.relocator.linkedmachine>
   <xe.relocator.outsidehull>Must be placed inside your player submarine hull</xe.relocator.outsidehull>
   <xe.relocator.blockedwall>Blocked by submarine hull wall/platform</xe.relocator.blockedwall>
   <xe.relocator.blockeditem>Overlaps existing functional fixture</xe.relocator.blockeditem>
@@ -448,13 +449,16 @@
   <xe.relocator.deploy.invalid>%1 (Move inside player sub &amp; within reach)</xe.relocator.deploy.invalid>
   <xe.relocator.msg.packed>Packed 1 ship fixture into crate</xe.relocator.msg.packed>
   <xe.relocator.msg.deployed>Deployed ship fixture onto wall</xe.relocator.msg.deployed>
+  <xe.relocator.msg.deployedlinks>Deployed ship fixture onto wall (restored %1 machine link(s))</xe.relocator.msg.deployedlinks>
+  <xe.relocator.msg.deployedlinkscleared>Deployed ship fixture onto wall (original linked machine not on this sub; link cleared)</xe.relocator.msg.deployedlinkscleared>
+  <xe.packed.tooltip.links>Preserves link: %1</xe.packed.tooltip.links>
 
   <xe.wpower.profile.normal>Normal</xe.wpower.profile.normal>
   <xe.wpower.profile.silent>Silent</xe.wpower.profile.silent>
   <xe.wpower.profile.combat>Combat</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>Eco</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>Updated wireless power distribution profile</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1kW  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>Reserve</xe.powerhub.reserve>
   <xe.powerhub.chargecap>Chg Cap</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>Off</xe.powerhub.chargeoff>

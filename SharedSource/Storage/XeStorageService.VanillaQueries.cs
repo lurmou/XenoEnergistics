@@ -26,6 +26,10 @@ namespace XenoEnergistics.Storage
             {
                 return false;
             }
+            if (excludeOutposts && Submarine.MainSub != null && sub != Submarine.MainSub && !sub!.IsConnectedTo(Submarine.MainSub))
+            {
+                return false;
+            }
             if (actor != null && _boundNetwork != null && !_boundNetwork.HasStoragePermission(actor, cellMc.GridId))
             {
                 return false;
@@ -47,8 +51,11 @@ namespace XenoEnergistics.Storage
                 foreach (var cellMc in _mountedCells.Values)
                 {
                     if (!IsCellEligibleForVanillaQuery(cellMc, playerTeam, excludeOutposts, actor: null)) { continue; }
-                    if (IsKeyAiLocked(cellMc.GridId, new XeItemKey(itemIdentifier, 0))) { continue; }
-                    total += cellMc.Cell.Store.CountTotalItemsForIdentifier(itemIdentifier, includeNestedVault: false);
+                    ushort gid = cellMc.GridId;
+                    total += cellMc.Cell.Store.CountTotalItemsForIdentifier(
+                        itemIdentifier,
+                        includeNestedVault: false,
+                        isKeyAllowed: k => !IsKeyAiLocked(gid, k));
                 }
                 return total;
             }
@@ -75,9 +82,12 @@ namespace XenoEnergistics.Storage
                 {
                     if (remaining <= 0) { break; }
                     if (!IsCellEligibleForVanillaQuery(cellMc, playerTeam, excludeOutposts, actor: null)) { continue; }
-                    if (IsKeyAiLocked(cellMc.GridId, new XeItemKey(itemIdentifier, 0))) { continue; }
+                    ushort gid = cellMc.GridId;
 
-                    int took = cellMc.Cell.Store.TryConsumeForMission(itemIdentifier, remaining);
+                    int took = cellMc.Cell.Store.TryConsumeForMission(
+                        itemIdentifier,
+                        remaining,
+                        isKeyAllowed: k => !IsKeyAiLocked(gid, k));
                     if (took > 0)
                     {
                         remaining -= took;
@@ -340,7 +350,7 @@ namespace XenoEnergistics.Storage
             }
         }
 
-        public bool HasNeedyConfiguredCabinetForItem(ushort gridId, Item? item)
+        public bool HasNeedyConfiguredCabinetForItem(ushort gridId, Item? item, Character? actor = null)
         {
             if (gridId == 0 || item == null || item.Removed || item.Prefab == null) { return false; }
             EnsureNetworkBound();
@@ -358,6 +368,7 @@ namespace XenoEnergistics.Storage
                 if (!_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
                 var inv = mc.Container.Inventory;
                 if (inv == null || !mc.Container.CanBeContained(item) || !inv.CanBePut(item)) { continue; }
+                if (actor != null && !XeDebugMode.Enabled && !mc.Container.HasRequiredItems(actor, addMessage: false)) { continue; }
 
                 if (cfg.Role == XeBusRole.PickupOut)
                 {
@@ -414,9 +425,11 @@ namespace XenoEnergistics.Storage
         private static int CountItemsByPrefab(Inventory inv, Identifier itemId)
         {
             int count = 0;
-            foreach (var it in inv.AllItems)
+            using var snap = XeInventorySnapshot.SnapshotAll(inv);
+            for (int i = 0; i < snap.Count; i++)
             {
-                if (it != null && !it.Removed && !it.IsInRemoveQueue && it.Prefab.Identifier == itemId)
+                var it = snap[i];
+                if (!it.Removed && !it.IsInRemoveQueue && it.Prefab.Identifier == itemId)
                 {
                     count++;
                 }
@@ -482,16 +495,14 @@ namespace XenoEnergistics.Storage
         {
             if (_dirtyPayloadCells.Count == 0) { return; }
 
-            _payloadFlushBuffer.Clear();
-            foreach (var cell in _dirtyPayloadCells)
-            {
-                _payloadFlushBuffer.Add(cell);
-            }
+            // Use a local snapshot so re-entrant event listeners (e.g., OnCellProtectStateChanged)
+            // can never clear the buffer currently being iterated.
+            var snapshot = new List<XeStorageCellComponent>(_dirtyPayloadCells);
             _dirtyPayloadCells.Clear();
 
-            for (int i = 0; i < _payloadFlushBuffer.Count; i++)
+            for (int i = 0; i < snapshot.Count; i++)
             {
-                var cell = _payloadFlushBuffer[i];
+                var cell = snapshot[i];
                 if (cell.Item != null && !cell.Item.Removed)
                 {
                     cell.SyncPayloadFromStore(force: false);

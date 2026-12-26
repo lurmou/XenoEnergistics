@@ -149,8 +149,11 @@ namespace XenoEnergistics.Rendering
                 return;
             }
 
-            // Refresh SP telemetry lazily once per second
-            if (Authority.IsServerAuthority && (Timing.TotalTime - _lastTelemetryRefreshTime) >= 1.0)
+            // Refresh SP telemetry lazily once per second — never mutate pools/clusters in SubEditorScreen or teardown.
+            if (Authority.IsServerAuthority &&
+                XeRuntime.IsActiveGameplayContext() &&
+                Screen.Selected != GameMain.SubEditorScreen &&
+                (Timing.TotalTime - _lastTelemetryRefreshTime) >= 1.0)
             {
                 _lastTelemetryRefreshTime = Timing.TotalTime;
                 var allClusters = XeDisplayClusterManager.GetAllClusters();

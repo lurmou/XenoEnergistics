@@ -239,9 +239,11 @@ namespace XenoEnergistics.Storage
 
                     for (int slot = 0; slot < inv.Capacity; slot++)
                     {
-                        foreach (var item in inv.GetItemsAt(slot))
+                        using var slotSnap = XeInventorySnapshot.SnapshotSlot(inv, slot);
+                        for (int si = 0; si < slotSnap.Count; si++)
                         {
-                            if (item == null || item.Removed) { continue; }
+                            var item = slotSnap[si];
+                            if (item.Removed) { continue; }
 
                             XeExternalStorageRegistry.CollectSlots(item, extSlots);
                             if (extSlots.Count > 0)
@@ -262,9 +264,11 @@ namespace XenoEnergistics.Storage
                                             nestedIo.PhysicalSlotIndex < ioInv.Capacity &&
                                             seenInnerSlots.Add(nestedIo.PhysicalSlotIndex))
                                         {
-                                            foreach (var inner in ioInv.GetItemsAt(nestedIo.PhysicalSlotIndex))
+                                            using var innerSnap = XeInventorySnapshot.SnapshotSlot(ioInv, nestedIo.PhysicalSlotIndex);
+                                            for (int ii = 0; ii < innerSnap.Count; ii++)
                                             {
-                                                if (inner == null || inner.Removed || !byId.ContainsKey(inner.Prefab.Identifier)) { continue; }
+                                                var inner = innerSnap[ii];
+                                                if (inner.Removed || !byId.ContainsKey(inner.Prefab.Identifier)) { continue; }
                                                 if (!IsSafeForMachineConsumption(inner)) { continue; }
                                                 if (excludeAiLocked && IsKeyAiLocked(gridId, XeItemVariantHelper.BuildItemKey(inner, out _))) { continue; }
                                                 if (countedIds.Add(inner.ID))
@@ -395,9 +399,11 @@ namespace XenoEnergistics.Storage
 
             for (int slot = 0; slot < inv.Capacity; slot++)
             {
-                foreach (var item in inv.GetItemsAt(slot))
+                using var slotSnap2 = XeInventorySnapshot.SnapshotSlot(inv, slot);
+                for (int si = 0; si < slotSnap2.Count; si++)
                 {
-                    if (item == null || item.Removed) { continue; }
+                    var item = slotSnap2[si];
+                    if (item.Removed) { continue; }
 
                     XeExternalStorageRegistry.CollectSlots(item, extSlots);
                     if (extSlots.Count > 0)
@@ -421,9 +427,11 @@ namespace XenoEnergistics.Storage
                                     nestedIo.PhysicalSlotIndex < ioInv.Capacity &&
                                     seenInnerSlots.Add(nestedIo.PhysicalSlotIndex))
                                 {
-                                    foreach (var inner in ioInv.GetItemsAt(nestedIo.PhysicalSlotIndex))
+                                    using var innerSnap2 = XeInventorySnapshot.SnapshotSlot(ioInv, nestedIo.PhysicalSlotIndex);
+                                    for (int ii = 0; ii < innerSnap2.Count; ii++)
                                     {
-                                        if (inner == null || inner.Removed || inner.Prefab.Identifier != identifier) { continue; }
+                                        var inner = innerSnap2[ii];
+                                        if (inner.Removed || inner.Prefab.Identifier != identifier) { continue; }
                                         if (!IsSafeForMachineConsumption(inner)) { continue; }
                                         if (excludeAiLocked && IsKeyAiLocked(gridId, XeItemVariantHelper.BuildItemKey(inner, out _))) { continue; }
                                         float innerPct = GetSafeConditionPercentage(inner);
@@ -469,9 +477,11 @@ namespace XenoEnergistics.Storage
                 var inv = mc.Container.Inventory;
                 if (inv != null && !inv.IsEmpty())
                 {
-                    foreach (var it in inv.AllItems)
+                    using var deconSnap = XeInventorySnapshot.SnapshotAll(inv);
+                    for (int di = 0; di < deconSnap.Count; di++)
                     {
-                        if (it == null || it.Removed) { continue; }
+                        var it = deconSnap[di];
+                        if (it.Removed) { continue; }
                         if (it.Prefab.Identifier == key.Identifier &&
                             it.Quality == key.Quality &&
                             IsSafeForMachineConsumption(it) &&
@@ -1335,9 +1345,11 @@ namespace XenoEnergistics.Storage
 
                         // xe-physical-only: benchmark helper removes a single physical entity from a linked cabinet.
                         Item? matched = null;
-                        foreach (var candidate in inv.AllItems)
+                        using var candSnap = XeInventorySnapshot.SnapshotAll(inv);
+                        for (int ci = 0; ci < candSnap.Count; ci++)
                         {
-                            if (candidate == null || candidate.Removed) { continue; }
+                            var candidate = candSnap[ci];
+                            if (candidate.Removed) { continue; }
                             if (candidate.Prefab.Identifier == key.Identifier && candidate.Quality == key.Quality)
                             {
                                 matched = candidate;
@@ -1506,9 +1518,10 @@ namespace XenoEnergistics.Storage
             for (int s = 0; s < inv.Capacity; s++)
             {
                 bool hasItem = false;
-                foreach (var it in inv.GetItemsAt(s))
+                using var emptyCheckSnap = XeInventorySnapshot.SnapshotSlot(inv, s);
+                for (int ei = 0; ei < emptyCheckSnap.Count; ei++)
                 {
-                    if (it != null && !it.Removed)
+                    if (!emptyCheckSnap[ei].Removed)
                     {
                         hasItem = true;
                         break;
@@ -1736,9 +1749,11 @@ namespace XenoEnergistics.Storage
 
             for (int slot = 0; slot < inv.Capacity; slot++)
             {
-                foreach (var item in inv.GetItemsAt(slot))
+                using var slotSnap3 = XeInventorySnapshot.SnapshotSlot(inv, slot);
+                for (int si = 0; si < slotSnap3.Count; si++)
                 {
-                    if (item == null || item.Removed) { continue; }
+                    var item = slotSnap3[si];
+                    if (item.Removed) { continue; }
 
                     XeExternalStorageRegistry.CollectSlots(item, extSlots);
                     if (extSlots.Count > 0)
@@ -1753,9 +1768,10 @@ namespace XenoEnergistics.Storage
                                 nestedIo.PhysicalSlotIndex < ioInv.Capacity &&
                                 seenInnerSlots.Add(nestedIo.PhysicalSlotIndex))
                             {
-                                foreach (var inner in ioInv.GetItemsAt(nestedIo.PhysicalSlotIndex))
+                                using var innerSnap3 = XeInventorySnapshot.SnapshotSlot(ioInv, nestedIo.PhysicalSlotIndex);
+                                for (int ii = 0; ii < innerSnap3.Count; ii++)
                                 {
-                                    TryCollectPhysical(inner, nestedIo.PhysicalSlotIndex, ref diagMatchedId, ref diagRejectedUnsafe, ref diagRejectedCond, ref diagSampleRejectedCond);
+                                    TryCollectPhysical(innerSnap3[ii], nestedIo.PhysicalSlotIndex, ref diagMatchedId, ref diagRejectedUnsafe, ref diagRejectedCond, ref diagSampleRejectedCond);
                                 }
                             }
                         }
@@ -1920,9 +1936,11 @@ namespace XenoEnergistics.Storage
 
                 for (int slot = 0; slot < inv.Capacity; slot++)
                 {
-                    foreach (var candidate in inv.GetItemsAt(slot))
+                    using var coldSlotSnap = XeInventorySnapshot.SnapshotSlot(inv, slot);
+                    for (int ci = 0; ci < coldSlotSnap.Count; ci++)
                     {
-                        if (candidate == null || candidate.Removed) { continue; }
+                        var candidate = coldSlotSnap[ci];
+                        if (candidate.Removed) { continue; }
                         XeExternalStorageRegistry.CollectSlots(candidate, coldIoSlots);
                         if (coldIoSlots.Count > 0)
                         {
@@ -2045,9 +2063,11 @@ namespace XenoEnergistics.Storage
 
                 for (int slot = 0; slot < inv.Capacity; slot++)
                 {
-                    foreach (var candidate in inv.GetItemsAt(slot))
+                    using var coldExtSnap = XeInventorySnapshot.SnapshotSlot(inv, slot);
+                    for (int ci = 0; ci < coldExtSnap.Count; ci++)
                     {
-                        if (candidate == null || candidate.Removed) { continue; }
+                        var candidate = coldExtSnap[ci];
+                        if (candidate.Removed) { continue; }
                         XeExternalStorageRegistry.CollectSlots(candidate, coldIoSlots);
                         if (coldIoSlots.Count > 0)
                         {

@@ -253,7 +253,14 @@ namespace XenoEnergistics.Automation
 
                 if (assembler.IsReadyToComplete)
                 {
-                    CompleteAssemblerCycle(job, worker, assembler, chamberInv);
+                    if (!CompleteAssemblerCycle(job, worker, assembler, chamberInv))
+                    {
+                        DepositAllFromInventory(job.GridId, chamberInv);
+                        assembler.EndJob();
+                        OnAssemblerActiveChanged?.Invoke(machineItem.ID, false);
+                        _retryCooldowns[job.JobId] = 0.75f;
+                        removeWorker = true;
+                    }
                 }
                 return;
             }
@@ -294,63 +301,83 @@ namespace XenoEnergistics.Automation
                    (itemConditionPercentage - minCondition * 100f) > 0.01f;
         }
 
-        private void CompleteAssemblerCycle(XeAutomationJob job, XeMachineWorker worker, XeAutoAssemblerComponent assembler, Inventory chamberInv)
+        private bool CompleteAssemblerCycle(XeAutomationJob job, XeMachineWorker worker, XeAutoAssemblerComponent assembler, Inventory chamberInv)
         {
             if (XeRecipeCatalog.TryGetVanillaRecipe(job.RecipeHash, out var vanillaRecipe) &&
                 vanillaRecipe.TargetItem != null)
             {
                 var used = new HashSet<ushort>();
-                bool ingredientsStolen = false;
-                bool ingredientsAllowStealing = true;
+                var planned = new List<(Item Item, bool Partial, float MinCondition)>();
+                bool foundAll = true;
                 foreach (var req in vanillaRecipe.RequiredItems)
                 {
                     for (int n = 0; n < req.Amount; n++)
                     {
+                        Item? matched = null;
                         foreach (var candidate in chamberInv.AllItemsMod)
                         {
                             if (candidate == null || candidate.Removed || used.Contains(candidate.ID)) { continue; }
                             if (!req.MatchesItem(candidate)) { continue; }
-
-                            // Match vanilla Fabricator.cs:1800-1804 — propagate theft flags from consumed ingredients
-                            ingredientsStolen |= candidate.StolenDuringRound;
-                            if (!candidate.AllowStealing)
-                            {
-                                ingredientsAllowStealing = false;
-                            }
-
-                            if (ShouldConsumePartialCondition(req.UseCondition, req.MinCondition, candidate.ConditionPercentage))
-                            {
-                                float maxCond = candidate.MaxCondition > 0f ? candidate.MaxCondition : candidate.Prefab.Health;
-                                if (maxCond > 0f)
-                                {
-                                    candidate.Condition = Math.Max(0.01f, candidate.Condition - maxCond * req.MinCondition);
-                                }
-                                used.Add(candidate.ID);
-                                break;
-                            }
-
-                            used.Add(candidate.ID);
-                            if (candidate.OwnInventory != null)
-                            {
-                                bool removeContained = candidate.GetComponent<ItemContainer>()?.RemoveContainedItemsOnDeconstruct == true;
-                                foreach (var subItem in candidate.OwnInventory.AllItemsMod)
-                                {
-                                    if (subItem == null || subItem.Removed) { continue; }
-                                    if (removeContained)
-                                    {
-                                        Entity.Spawner?.AddItemToRemoveQueue(subItem);
-                                    }
-                                    else
-                                    {
-                                        subItem.Drop(dropper: null);
-                                    }
-                                }
-                            }
-                            chamberInv.RemoveItem(candidate);
-                            Entity.Spawner?.AddItemToRemoveQueue(candidate);
+                            matched = candidate;
                             break;
                         }
+                        if (matched == null)
+                        {
+                            foundAll = false;
+                            break;
+                        }
+                        used.Add(matched.ID);
+                        bool partial = ShouldConsumePartialCondition(req.UseCondition, req.MinCondition, matched.ConditionPercentage);
+                        planned.Add((matched, partial, req.MinCondition));
                     }
+                    if (!foundAll) { break; }
+                }
+
+                if (!foundAll)
+                {
+                    return false;
+                }
+
+                bool ingredientsStolen = false;
+                bool ingredientsAllowStealing = true;
+                for (int p = 0; p < planned.Count; p++)
+                {
+                    var (candidate, partial, minCond) = planned[p];
+                    // Match vanilla Fabricator.cs:1800-1804 — propagate theft flags from consumed ingredients
+                    ingredientsStolen |= candidate.StolenDuringRound;
+                    if (!candidate.AllowStealing)
+                    {
+                        ingredientsAllowStealing = false;
+                    }
+
+                    if (partial)
+                    {
+                        float maxCond = candidate.MaxCondition > 0f ? candidate.MaxCondition : candidate.Prefab.Health;
+                        if (maxCond > 0f)
+                        {
+                            candidate.Condition = Math.Max(0.01f, candidate.Condition - maxCond * minCond);
+                        }
+                        continue;
+                    }
+
+                    if (candidate.OwnInventory != null)
+                    {
+                        bool removeContained = candidate.GetComponent<ItemContainer>()?.RemoveContainedItemsOnDeconstruct == true;
+                        foreach (var subItem in candidate.OwnInventory.AllItemsMod)
+                        {
+                            if (subItem == null || subItem.Removed) { continue; }
+                            if (removeContained)
+                            {
+                                Entity.Spawner?.AddItemToRemoveQueue(subItem);
+                            }
+                            else
+                            {
+                                subItem.Drop(dropper: null);
+                            }
+                        }
+                    }
+                    chamberInv.RemoveItem(candidate);
+                    Entity.Spawner?.AddItemToRemoveQueue(candidate);
                 }
 
                 float outCondRatio = Math.Clamp(vanillaRecipe.OutCondition, 0f, 1f);
@@ -405,6 +432,7 @@ namespace XenoEnergistics.Automation
             worker.Progress = 1f;
             worker.CollectGraceTimer = 0.25f;
             worker.StatusKey = "xe.job.collecting";
+            return true;
         }
 
         private void UpdateVanillaFabricatorWorker(
@@ -563,6 +591,7 @@ namespace XenoEnergistics.Automation
                 job.LastDiagnostic = string.Empty;
                 worker.State = XeJobState.Running;
                 worker.Progress = 0f;
+                worker.PeakProgress = 0f;
                 worker.StatusKey = "xe.job.running";
                 return;
             }
@@ -587,13 +616,25 @@ namespace XenoEnergistics.Automation
                 worker.State = XeJobState.Running;
                 worker.StatusKey = "xe.job.running";
                 worker.Progress = GetDeconstructorProgress(decon);
+                if (worker.Progress > worker.PeakProgress)
+                {
+                    worker.PeakProgress = worker.Progress;
+                }
 
                 if (inputInv.IsEmpty() && !decon.IsActive)
                 {
-                    worker.State = XeJobState.Collecting;
-                    worker.Progress = 1f;
-                    worker.CollectGraceTimer = 0.35f;
-                    worker.StatusKey = "xe.job.collecting";
+                    if (!outputInv.IsEmpty() || worker.PeakProgress >= 0.85f)
+                    {
+                        worker.State = XeJobState.Collecting;
+                        worker.Progress = 1f;
+                        worker.CollectGraceTimer = 0.35f;
+                        worker.StatusKey = "xe.job.collecting";
+                    }
+                    else
+                    {
+                        // Input was pulled out prematurely before finishing; do not credit CompletedCycles.
+                        removeWorker = true;
+                    }
                 }
                 return;
             }

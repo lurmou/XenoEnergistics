@@ -396,6 +396,7 @@ namespace XenoEnergistics.Core
             if (prefab.Tags.Contains(XeCellTag)) { return false; }
             if (prefab.Identifier.Value.StartsWith("xe_energy_cell", StringComparison.OrdinalIgnoreCase)) { return false; }
             if (prefab.Tags.Contains(Tags.CargoMissionItem)) { return false; }
+            if (!prefab.CanBeSold) { return false; }
             return true;
         }
 

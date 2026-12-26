@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
+using System.Globalization;
 using System.Text;
 using Barotrauma;
 using Barotrauma.Items.Components;
@@ -54,7 +54,7 @@ namespace XenoEnergistics.Power
             _finishReply = reply;
             Buffer.Clear();
 
-            string ts = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+            string ts = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
             Buffer.AppendLine($"=== XE POWER TRACE START [{ts}] sub={submarineId} duration={_durationSeconds:0.0}s ===");
             Buffer.AppendLine("t_sec | GridV | GridP_W | GridL_W | GenW | ShipBatW | WirelessW | AssistW | ReqChgW | ActChgW | DisW | PoolPct | JbOverloads");
 
@@ -74,7 +74,7 @@ namespace XenoEnergistics.Power
 
         public static void Tick(float deltaTime)
         {
-            if (!_active) { return; }
+            if (!_active || !XeRuntime.IsActiveGameplayContext()) { return; }
 
             float dt = Math.Max(0f, deltaTime);
             _elapsedSeconds += dt;

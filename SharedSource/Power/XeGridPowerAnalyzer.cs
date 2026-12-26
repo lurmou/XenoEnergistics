@@ -86,7 +86,7 @@ namespace XenoEnergistics.Power
 
         public static XeGridPowerBreakdown AnalyzeGrid(GridInfo? rootGrid)
         {
-            if (rootGrid == null)
+            if (rootGrid == null || !XenoEnergistics.Core.XeRuntime.IsMainThread || Submarine.Unloading)
             {
                 return default;
             }

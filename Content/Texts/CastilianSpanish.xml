@@ -440,6 +440,7 @@
   <xe.relocator.pack.ready>BI: Empaquetar %1</xe.relocator.pack.ready>
   <xe.relocator.notempty>Vacía el contenedor antes de empaquetar</xe.relocator.notempty>
   <xe.relocator.haswires>Desconecta todos los cables antes de empaquetar</xe.relocator.haswires>
+  <xe.relocator.linkedmachine>No se puede empaquetar: enlace integrado con otra máquina del submarino</xe.relocator.linkedmachine>
   <xe.relocator.outsidehull>Debe colocarse dentro del casco de tu submarino</xe.relocator.outsidehull>
   <xe.relocator.blockedwall>Bloqueado por pared o plataforma del casco</xe.relocator.blockedwall>
   <xe.relocator.blockeditem>Se superpone con una instalación o armario existente</xe.relocator.blockeditem>
@@ -448,13 +449,16 @@
   <xe.relocator.deploy.invalid>%1 (Entra en tu submarino y acércate más)</xe.relocator.deploy.invalid>
   <xe.relocator.msg.packed>Se empaquetó 1 instalación en una caja</xe.relocator.msg.packed>
   <xe.relocator.msg.deployed>Instalación montada en la pared</xe.relocator.msg.deployed>
+  <xe.relocator.msg.deployedlinks>Instalación montada en la pared (%1 enlace(s) de máquina restaurado(s))</xe.relocator.msg.deployedlinks>
+  <xe.relocator.msg.deployedlinkscleared>Instalación montada en la pared (la máquina original no está en este submarino; enlace borrado)</xe.relocator.msg.deployedlinkscleared>
+  <xe.packed.tooltip.links>Conserva enlace: %1</xe.packed.tooltip.links>
 
   <xe.wpower.profile.normal>Normal</xe.wpower.profile.normal>
   <xe.wpower.profile.silent>Silencioso</xe.wpower.profile.silent>
   <xe.wpower.profile.combat>Combate</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>Emergencia</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>Perfil de distribución inalámbrica actualizado</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1kW  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>Reserva</xe.powerhub.reserve>
   <xe.powerhub.chargecap>Lím. carga</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>Off</xe.powerhub.chargeoff>

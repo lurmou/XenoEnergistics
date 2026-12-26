@@ -9,6 +9,7 @@ namespace XenoEnergistics.Automation
     /// </summary>
     public static class XeRecipeCatalog
     {
+        private static readonly object CatalogLock = new();
         private static bool _built;
         private static readonly List<XeRecipeSpec> _allSpecs = new();
         private static readonly Dictionary<uint, XeRecipeSpec> _specsByHash = new();
@@ -18,7 +19,10 @@ namespace XenoEnergistics.Automation
 
         public static void Invalidate()
         {
-            _built = false;
+            lock (CatalogLock)
+            {
+                _built = false;
+            }
         }
 
         public static void WarmUp()
@@ -64,23 +68,25 @@ namespace XenoEnergistics.Automation
 
         private static void EnsureBuilt()
         {
-            if (_built && _allSpecs.Count > 0)
+            lock (CatalogLock)
             {
-                return;
-            }
+                if (_built && _allSpecs.Count > 0)
+                {
+                    return;
+                }
 
-            _built = true;
-            _allSpecs.Clear();
-            _specsByHash.Clear();
-            _vanillaByHash.Clear();
-            _specsByTarget.Clear();
-            _conditionalQueries.Clear();
+                _built = true;
+                _allSpecs.Clear();
+                _specsByHash.Clear();
+                _vanillaByHash.Clear();
+                _specsByTarget.Clear();
+                _conditionalQueries.Clear();
 
-            if (ItemPrefab.Prefabs == null)
-            {
-                _built = false;
-                return;
-            }
+                if (ItemPrefab.Prefabs == null)
+                {
+                    _built = false;
+                    return;
+                }
 
             var grouped = new Dictionary<Identifier, List<XeRecipeSpec>>();
             var seenCondQueries = new HashSet<(Identifier Id, int MinCondPermille, int MaxCondPermille)>();
@@ -184,6 +190,7 @@ namespace XenoEnergistics.Automation
             foreach (var kvp in grouped)
             {
                 _specsByTarget[kvp.Key] = kvp.Value;
+            }
             }
         }
     }

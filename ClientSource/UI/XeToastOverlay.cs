@@ -136,7 +136,8 @@ namespace XenoEnergistics.UI
             int sw = Math.Max(320, GameMain.GraphicsWidth);
             int sh = Math.Max(240, GameMain.GraphicsHeight);
             XeHudLayoutCore.ComputeToastPreviewSize(GUI.Scale, out float minToastW, out float minToastH);
-            int cardW = Math.Clamp(innerW + padX * 2, (int)minToastW, Math.Min(GUI.IntScale(440f), sw - 16));
+            int maxToastW = Math.Max((int)minToastW, Math.Min(GUI.IntScale(440f), sw - 16));
+            int cardW = XeUiKit.SafeClamp(innerW + padX * 2, (int)minToastW, maxToastW);
             int cardH = Math.Max((int)minToastH, hasDetail ? rowH + GUI.IntScale(18f) + padY * 2 + 4 : rowH + padY * 2 + 2);
 
             XeHudOverlayController.GetToastAnchorPlacement(out XeHudAnchor hudAnchor, out float offsetX, out float offsetY);

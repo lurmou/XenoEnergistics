@@ -440,6 +440,7 @@
   <xe.relocator.pack.ready>CLG : Emballer %1</xe.relocator.pack.ready>
   <xe.relocator.notempty>Videz le conteneur avant de l'emballer</xe.relocator.notempty>
   <xe.relocator.haswires>Débranchez tous les câbles avant d'emballer</xe.relocator.haswires>
+  <xe.relocator.linkedmachine>Impossible d'emballer : liaison intégrée vers une autre machine du navire</xe.relocator.linkedmachine>
   <xe.relocator.outsidehull>Doit être placé à l'intérieur de votre sous-marin</xe.relocator.outsidehull>
   <xe.relocator.blockedwall>Bloqué par une paroi ou plateforme de coque</xe.relocator.blockedwall>
   <xe.relocator.blockeditem>Chevauche un équipement ou une armoire existante</xe.relocator.blockeditem>
@@ -448,13 +449,16 @@
   <xe.relocator.deploy.invalid>%1 (Entrez dans votre sous-marin et approchez-vous)</xe.relocator.deploy.invalid>
   <xe.relocator.msg.packed>1 équipement de bord emballé en caisse</xe.relocator.msg.packed>
   <xe.relocator.msg.deployed>Équipement de bord installé au mur</xe.relocator.msg.deployed>
+  <xe.relocator.msg.deployedlinks>Équipement de bord installé au mur (%1 liaison(s) restaurée(s))</xe.relocator.msg.deployedlinks>
+  <xe.relocator.msg.deployedlinkscleared>Équipement de bord installé au mur (machine liée absente de ce sous-marin ; liaison effacée)</xe.relocator.msg.deployedlinkscleared>
+  <xe.packed.tooltip.links>Liaison conservée : %1</xe.packed.tooltip.links>
 
   <xe.wpower.profile.normal>Normal</xe.wpower.profile.normal>
   <xe.wpower.profile.silent>Silencieux</xe.wpower.profile.silent>
   <xe.wpower.profile.combat>Combat</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>Urgence</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>Profil de distribution sans fil mis à jour</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1kW  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>Réserve</xe.powerhub.reserve>
   <xe.powerhub.chargecap>Plafond</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>Off</xe.powerhub.chargeoff>

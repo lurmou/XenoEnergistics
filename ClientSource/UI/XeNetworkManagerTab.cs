@@ -990,9 +990,9 @@ namespace XenoEnergistics.UI
             };
 
             // Row 1: Compact AE2-style icon policy presets | Access icons | Priority stepper
-            int r1Btn = XeUiKit.BtnMd;
+            int r1Btn = Math.Max(26, GUI.IntScale(36f));
             int r1Gap = XeUiKit.GapXs;
-            var row1 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.21f), driveConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var row1 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.19f), driveConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = false,
                 AbsoluteSpacing = r1Gap
@@ -1063,20 +1063,20 @@ namespace XenoEnergistics.UI
 
             XeUiKit.VDivider(row1.RectTransform);
 
-            XeUiKit.Stepper(row1.RectTransform, FormatPriorityBadge(0), XeUiKit.BtnSm, Math.Max(46, GUI.IntScale(56f)),
+            XeUiKit.Stepper(row1.RectTransform, FormatPriorityBadge(0), r1Btn, Math.Max(68, GUI.IntScale(88f)),
                 () => AdjustDrivePriority(-1),
                 () => AdjustDrivePriority(1),
                 out drivePriorityLabel);
 
             // Row 2: 3-state native icon category bar + pencil raw-expr toggle + clear
-            driveRawToggleBtn = BuildCategoryChipsRow(driveConfigGroup, 0.28f, driveChips, isBus: false);
+            driveRawToggleBtn = BuildCategoryChipsRow(driveConfigGroup, 0.22f, driveChips, isBus: false);
 
             // Row 3: Visual icon chip strip & exact-item drag-drop zone
-            driveGhostZone = BuildVisualFilterStrip(driveConfigGroup, 0.40f, out driveChipStrip, out driveDropHintLabel);
+            driveGhostZone = BuildVisualFilterStrip(driveConfigGroup, 0.32f, out driveChipStrip, out driveDropHintLabel);
             AttachDropZoneHighlight(driveGhostZone, ChipAllowColor);
 
             // Row 4: Collapsed raw boolean expression editors (toggled via pencil icon)
-            driveRawExprRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.18f), driveConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            driveRawExprRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.15f), driveConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.008f,
@@ -1116,7 +1116,7 @@ namespace XenoEnergistics.UI
             };
 
             // Row 1: Unified AE2-style icon segmented row — Role icons | Access icons | Priority stepper
-            int b1Btn = XeUiKit.BtnMd;
+            int b1Btn = Math.Max(26, GUI.IntScale(36f));
             int b1Gap = XeUiKit.GapXs;
             busRoleRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.17f), busConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
@@ -1149,7 +1149,7 @@ namespace XenoEnergistics.UI
 
             busAccessDivider = XeUiKit.VDivider(row1.RectTransform);
 
-            busAccessLabel = XeUiKit.FixedRowLabel(row1, Math.Max(46, GUI.IntScale(56f)), b1Btn, "xe.bus.access", "Access");
+            busAccessLabel = XeUiKit.FixedRowLabel(row1, Math.Max(50, GUI.IntScale(60f)), b1Btn, "xe.bus.access", "Access");
             busRwBtn = XeUiKit.SquareIconButton(row1.RectTransform, b1Btn,
                 XeRuleIconHelper.GetUiIconSprite(XeUiIcon.AccessReadWrite),
                 TextManager.Get("xe.bus.access.rw").Fallback("Read/Write"),
@@ -1174,7 +1174,7 @@ namespace XenoEnergistics.UI
 
             XeUiKit.VDivider(row1.RectTransform);
 
-            XeUiKit.Stepper(row1.RectTransform, FormatPriorityBadge(0), XeUiKit.BtnSm, Math.Max(46, GUI.IntScale(56f)),
+            XeUiKit.Stepper(row1.RectTransform, FormatPriorityBadge(0), b1Btn, Math.Max(68, GUI.IntScale(88f)),
                 () => AdjustBusPriority(-1),
                 () => AdjustBusPriority(1),
                 out busPriorityLabel);
@@ -1334,12 +1334,12 @@ namespace XenoEnergistics.UI
                 IgnoreLayoutGroups = false
             };
             XeUiKit.FixedRowLabel(busNonPickupHintRow, XeUiKit.LabelColPx, rowActionSz, "xe.bus.keeplist", "Keep List");
-            busKeepDropHost = new GUIFrame(new RectTransform(new Vector2(0.75f, 0.96f), busNonPickupHintRow.RectTransform), "InnerFrameDark")
+            busKeepDropHost = new GUIFrame(new RectTransform(new Vector2(0.73f, 0.96f), busNonPickupHintRow.RectTransform), "InnerFrameDark")
             {
                 OutlineColor = new Color(185, 155, 80, 160),
                 CanBeFocused = false
             };
-            busKeepChipStrip = new GUIListBox(new RectTransform(new Vector2(0.98f, 0.92f), busKeepDropHost.RectTransform, Anchor.Center), isHorizontal: true);
+            busKeepChipStrip = new GUIListBox(new RectTransform(new Vector2(0.98f, 0.94f), busKeepDropHost.RectTransform, Anchor.Center), isHorizontal: true);
             XeRuleChipStrip.ConfigureHorizontalChipStrip(busKeepChipStrip, spacing: 5);
             busKeepHintLabel = new GUITextBlock(
                 new RectTransform(new Vector2(0.94f, 0.90f), busKeepDropHost.RectTransform, Anchor.Center),
@@ -1367,7 +1367,7 @@ namespace XenoEnergistics.UI
                 iconScale: 0.72f);
 
             busInvertKeepTick = new GUITickBox(
-                new RectTransform(new Point(Math.Max(64, GUI.IntScale(74f)), XeUiKit.BtnSm), busNonPickupHintRow.RectTransform, Anchor.CenterLeft, isFixedSize: true),
+                new RectTransform(new Point(Math.Max(74, GUI.IntScale(86f)), XeUiKit.BtnSm), busNonPickupHintRow.RectTransform, Anchor.CenterLeft, isFixedSize: true),
                 TextManager.Get("xe.bus.invertkeep").Fallback("Invert"),
                 GUIStyle.SmallFont)
             {
@@ -1458,7 +1458,7 @@ namespace XenoEnergistics.UI
         private GUIButton BuildCategoryChipsRow(GUILayoutGroup parent, float heightRatio, List<ChipControl> chipList, bool isBus)
         {
             chipList.Clear();
-            int chipSz = XeUiKit.ChipSize;
+            int chipSz = Math.Max(26, GUI.IntScale(36f));
             var row = new GUILayoutGroup(new RectTransform(new Vector2(1f, heightRatio), parent.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = false,
@@ -1507,6 +1507,7 @@ namespace XenoEnergistics.UI
                     }
                     if (driveRawToggleBtn != null) { driveRawToggleBtn.Selected = rawExprExpanded; }
                     if (busRawToggleBtn != null) { busRawToggleBtn.Selected = rawExprExpanded; }
+                    NormalizeConfigGroupRowSizes(selectedKind == SourceKind.Bus && workingBus.Role == XeBusRole.PickupOut);
                     SyncConfigDrawerLayout();
                     lastDriveChipSig = string.Empty;
                     lastBusChipSig = string.Empty;
@@ -1542,6 +1543,85 @@ namespace XenoEnergistics.UI
                 });
 
             return pencilBtn;
+        }
+
+        private void NormalizeConfigGroupRowSizes(bool isPickup)
+        {
+            if (driveConfigGroup != null && driveConfigGroup.CountChildren >= 4)
+            {
+                if (rawExprExpanded)
+                {
+                    XeUiKit.NormalizeStretchWeights(
+                        driveConfigGroup,
+                        0.88f,
+                        (driveConfigGroup.GetChild(0), 0.19f),
+                        (driveConfigGroup.GetChild(1), 0.22f),
+                        (driveConfigGroup.GetChild(2), 0.32f),
+                        (driveConfigGroup.GetChild(3), 0.15f));
+                }
+                else
+                {
+                    XeUiKit.NormalizeStretchWeights(
+                        driveConfigGroup,
+                        0.96f,
+                        (driveConfigGroup.GetChild(0), 0.20f),
+                        (driveConfigGroup.GetChild(1), 0.26f),
+                        (driveConfigGroup.GetChild(2), 0.46f),
+                        (driveConfigGroup.GetChild(3), 0.15f));
+                }
+            }
+
+            if (busConfigGroup != null && busConfigGroup.CountChildren >= 6)
+            {
+                if (isPickup && rawExprExpanded)
+                {
+                    XeUiKit.NormalizeStretchWeights(
+                        busConfigGroup,
+                        0.90f,
+                        (busConfigGroup.GetChild(0), 0.13f),
+                        (busConfigGroup.GetChild(1), 0.09f),
+                        (busConfigGroup.GetChild(2), 0.14f),
+                        (busConfigGroup.GetChild(3), 0.20f),
+                        (busConfigGroup.GetChild(4), 0.20f),
+                        (busConfigGroup.GetChild(5), 0.14f));
+                }
+                else if (isPickup)
+                {
+                    XeUiKit.NormalizeStretchWeights(
+                        busConfigGroup,
+                        0.96f,
+                        (busConfigGroup.GetChild(0), 0.14f),
+                        (busConfigGroup.GetChild(1), 0.10f),
+                        (busConfigGroup.GetChild(2), 0.16f),
+                        (busConfigGroup.GetChild(3), 0.26f),
+                        (busConfigGroup.GetChild(4), 0.26f),
+                        (busConfigGroup.GetChild(5), 0.14f));
+                }
+                else if (rawExprExpanded)
+                {
+                    XeUiKit.NormalizeStretchWeights(
+                        busConfigGroup,
+                        0.92f,
+                        (busConfigGroup.GetChild(0), 0.14f),
+                        (busConfigGroup.GetChild(1), 0.10f),
+                        (busConfigGroup.GetChild(2), 0.15f),
+                        (busConfigGroup.GetChild(3), 0.25f),
+                        (busConfigGroup.GetChild(4), 0.25f),
+                        (busConfigGroup.GetChild(5), 0.13f));
+                }
+                else
+                {
+                    XeUiKit.NormalizeStretchWeights(
+                        busConfigGroup,
+                        0.96f,
+                        (busConfigGroup.GetChild(0), 0.14f),
+                        (busConfigGroup.GetChild(1), 0.10f),
+                        (busConfigGroup.GetChild(2), 0.16f),
+                        (busConfigGroup.GetChild(3), 0.31f),
+                        (busConfigGroup.GetChild(4), 0.33f),
+                        (busConfigGroup.GetChild(5), 0.14f));
+                }
+            }
         }
 
 

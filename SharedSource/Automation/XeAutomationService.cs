@@ -869,13 +869,13 @@ namespace XenoEnergistics.Automation
             {
                 TerminalId = terminalId,
                 GridId = grid.GridId,
-                Machines = machines.ToArray(),
-                Jobs = jobSummaries.ToArray(),
+                Machines = XeNetLimits.ClampArray(machines.ToArray(), XeNetLimits.MaxDirectoryEntries),
+                Jobs = XeNetLimits.ClampArray(jobSummaries.ToArray(), XeNetLimits.MaxDirectoryEntries),
                 ConditionStocks = wireConditionEntries != null && wireConditionEntries.Count > 0
-                    ? wireConditionEntries.ToArray()
+                    ? XeNetLimits.ClampArray(wireConditionEntries.ToArray(), XeNetLimits.MaxDirectoryEntries)
                     : Array.Empty<XeNetConditionStockEntry>(),
-                AutoRules = autoRuleEntries,
-                DeficitSummary = deficitSummary,
+                AutoRules = XeNetLimits.ClampArray(autoRuleEntries, XeNetLimits.MaxDirectoryEntries),
+                DeficitSummary = XeNetLimits.ClampArray(deficitSummary, XeNetLimits.MaxDirectoryEntries),
                 AutoRefillEmptyEnabled = GetAutoRefillEmptyEnabled(grid),
                 AutoRefillThresholdPct = GetAutoRefillThresholdPct(grid)
             };

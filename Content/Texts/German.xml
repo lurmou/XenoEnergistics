@@ -440,6 +440,7 @@
   <xe.relocator.pack.ready>LMB: %1 verpacken</xe.relocator.pack.ready>
   <xe.relocator.notempty>Behälter vor dem Verpacken leeren</xe.relocator.notempty>
   <xe.relocator.haswires>Vor dem Verpacken alle Kabel entfernen</xe.relocator.haswires>
+  <xe.relocator.linkedmachine>Verpacken nicht möglich: integrierte Verknüpfung zu einer anderen Schiffsmaschine</xe.relocator.linkedmachine>
   <xe.relocator.outsidehull>Muss innerhalb des Spieler-U-Boots platziert werden</xe.relocator.outsidehull>
   <xe.relocator.blockedwall>Durch Schiffswand oder Plattform blockiert</xe.relocator.blockedwall>
   <xe.relocator.blockeditem>Überschneidet sich mit vorhandenem Gerät oder Schrank</xe.relocator.blockeditem>
@@ -448,13 +449,16 @@
   <xe.relocator.deploy.invalid>%1 (Im eigenen U-Boot und in Reichweite bleiben)</xe.relocator.deploy.invalid>
   <xe.relocator.msg.packed>1 Schiffsausrüstung in Kiste verpackt</xe.relocator.msg.packed>
   <xe.relocator.msg.deployed>Schiffsausrüstung an der Wand montiert</xe.relocator.msg.deployed>
+  <xe.relocator.msg.deployedlinks>Schiffsausrüstung an der Wand montiert (%1 Maschinenverbindung(en) wiederhergestellt)</xe.relocator.msg.deployedlinks>
+  <xe.relocator.msg.deployedlinkscleared>Schiffsausrüstung an der Wand montiert (ursprüngliche Maschine nicht auf diesem U-Boot; Verbindung entfernt)</xe.relocator.msg.deployedlinkscleared>
+  <xe.packed.tooltip.links>Verknüpfung erhalten: %1</xe.packed.tooltip.links>
 
   <xe.wpower.profile.normal>Normal</xe.wpower.profile.normal>
   <xe.wpower.profile.silent>Schleichfahrt</xe.wpower.profile.silent>
   <xe.wpower.profile.combat>Gefecht</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>Notfall</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>Funkstrom-Verteilungsprofil aktualisiert</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1kW  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>Reserve</xe.powerhub.reserve>
   <xe.powerhub.chargecap>Ladelimit</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>Aus</xe.powerhub.chargeoff>

@@ -151,6 +151,14 @@ namespace XenoEnergistics.Storage
         private static readonly Dictionary<Type, MemberAccessors> AccessorCache = new();
         private static readonly object CacheLock = new();
 
+        public static void ClearStaticCaches()
+        {
+            lock (CacheLock)
+            {
+                AccessorCache.Clear();
+            }
+        }
+
         private static MemberAccessors GetAccessors(Type type)
         {
             lock (CacheLock)
@@ -410,7 +418,7 @@ namespace XenoEnergistics.Storage
             }
         }
 
-        private static ItemInventory? ResolveTargetInventoryForSlot(Item ioItem, int slotIndex)
+        internal static ItemInventory? ResolveTargetInventoryForSlot(Item ioItem, int slotIndex)
         {
             if (slotIndex < 0)
             {
@@ -442,9 +450,11 @@ namespace XenoEnergistics.Storage
 
             if (ioItem.OwnInventory is { } primary && slotIndex < primary.Capacity)
             {
-                foreach (var slotItem in primary.GetItemsAt(slotIndex))
+                using var primarySnap = XeInventorySnapshot.SnapshotSlot(primary, slotIndex);
+                for (int i = 0; i < primarySnap.Count; i++)
                 {
-                    if (slotItem != null && !slotItem.Removed)
+                    var slotItem = primarySnap[i];
+                    if (!slotItem.Removed)
                     {
                         return slotItem;
                     }
@@ -458,9 +468,11 @@ namespace XenoEnergistics.Storage
                 {
                     continue;
                 }
-                foreach (var slotItem in inv.GetItemsAt(slotIndex))
+                using var invSnap = XeInventorySnapshot.SnapshotSlot(inv, slotIndex);
+                for (int i = 0; i < invSnap.Count; i++)
                 {
-                    if (slotItem != null && !slotItem.Removed)
+                    var slotItem = invSnap[i];
+                    if (!slotItem.Removed)
                     {
                         return slotItem;
                     }
@@ -582,13 +594,20 @@ namespace XenoEnergistics.Storage
             }
 
             if (XeVaultSerializer.IsExternalVirtualStorageItem(incomingItem) ||
-                XeVaultSerializer.RequiresVaultStorage(incomingItem))
+                XeVaultSerializer.RequiresVaultStorage(incomingItem) ||
+                XeMissionBridge.IsProtectedMissionItem(incomingItem))
             {
                 return false;
             }
 
-            if (incomingItem.Prefab.Identifier != info.Key.Identifier ||
+            if (incomingItem.Prefab == null ||
+                incomingItem.Prefab.Identifier != info.Key.Identifier ||
                 incomingItem.Quality != info.Key.Quality)
+            {
+                return false;
+            }
+
+            if (info.IoItem.GetComponent<ItemContainer>() is not { } hostCont || !hostCont.CanBeContained(incomingItem))
             {
                 return false;
             }
@@ -607,6 +626,15 @@ namespace XenoEnergistics.Storage
         public static bool TryDepositItem(in XeConditionStorageInfo info, Item incomingItem)
         {
             if (!CanAcceptDeposit(info, incomingItem))
+            {
+                return false;
+            }
+
+            if (!TryInspectComponent(info.IoItem, info.Component, out var liveInfo) ||
+                !liveInfo.IsValid ||
+                liveInfo.Key != info.Key ||
+                liveInfo.CurrentItemCount >= liveInfo.MaxItemCount ||
+                !CanAcceptDeposit(liveInfo, incomingItem))
             {
                 return false;
             }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Barotrauma;
 using Barotrauma.Items.Components;
+using XenoEnergistics.Core;
 using XenoEnergistics.Network;
 using Microsoft.Xna.Framework;
 
@@ -94,6 +95,7 @@ namespace XenoEnergistics.Display
 
         public static void Tick(float deltaTime)
         {
+            if (!XeRuntime.IsMainThread || Submarine.Unloading) { return; }
             _pollAccum += Math.Max(0f, deltaTime);
             if (_dirty || _pollAccum >= PollIntervalSeconds)
             {
@@ -163,6 +165,7 @@ namespace XenoEnergistics.Display
 
         private static void Rebuild()
         {
+            if (!XeRuntime.IsMainThread || Submarine.Unloading) { return; }
             _dirty = false;
             PrevClustersBuffer.Clear();
             PrevMasterByMember.Clear();
@@ -230,7 +233,7 @@ namespace XenoEnergistics.Display
                 }
             }
 
-            if (Authority.IsServerAuthority && PrevConfigByMaster.Count > 0)
+            if (Authority.IsServerAuthority && XeRuntime.IsActiveGameplayContext() && PrevConfigByMaster.Count > 0)
             {
                 MigrateClusterMasterConfigs();
             }

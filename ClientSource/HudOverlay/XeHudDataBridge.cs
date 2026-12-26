@@ -38,6 +38,7 @@ namespace XenoEnergistics.HudOverlay
         {
             if (Authority.IsServerAuthority)
             {
+                if (!XeRuntime.IsActiveGameplayContext()) { return _spSnapshot; }
                 Submarine? sub = character?.Submarine;
                 string csv = CollectWatchedItemsCsv(layout, _watchedScratch, _watchedSeen);
                 int subId = sub?.ID ?? 0;
@@ -105,6 +106,7 @@ namespace XenoEnergistics.HudOverlay
 
         public void ResetRound()
         {
+            _itemNameCache.Clear();
             _spSnapshot = null;
             _nextSpRefreshTime = 0;
             _lastSpSubId = 0;

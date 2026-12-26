@@ -33,10 +33,10 @@ namespace Barotrauma.Items.Components
         [Serialize(false, IsPropertySaveable.No, description: "If true, this terminal is a compact wall-mounted access panel without host management tabs.")]
         public bool IsAccessPanel { get; set; }
 
-        [Serialize("", IsPropertySaveable.Yes, description: "Default filter applied whenever this terminal is opened (empty=remember, all, whitelist, or category name)."), Editable]
+        [Serialize("", IsPropertySaveable.Yes, description: "Default filter applied whenever this terminal is opened (empty=remember, all, whitelist, or category name).", alwaysUseInstanceValues: true), Editable]
         public string DefaultOpenFilter { get; set; } = string.Empty;
 
-        [Serialize("", IsPropertySaveable.Yes, description: "Comma-separated item identifiers pinned to this terminal's personal whitelist."), Editable]
+        [Serialize("", IsPropertySaveable.Yes, description: "Comma-separated item identifiers pinned to this terminal's personal whitelist.", alwaysUseInstanceValues: true), Editable]
         public string PinnedFilterIds { get; set; } = string.Empty;
 
         public XeTerminalComponent(Item item, ContentXElement element)

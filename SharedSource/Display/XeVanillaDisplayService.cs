@@ -142,6 +142,14 @@ namespace XenoEnergistics.Display
 
             var norm = XeVanillaDisplayCodec.Normalize(binding);
             norm.DisplayItemId = displayItemId;
+            var dispAnchor = XeEntityAnchor.Capture(displayItem);
+            if (dispAnchor.IsValid)
+            {
+                norm.PrefabId = dispAnchor.PrefabId;
+                norm.SubName = string.IsNullOrEmpty(dispAnchor.SubName) ? null : dispAnchor.SubName;
+                norm.LocalX = dispAnchor.LocalX;
+                norm.LocalY = dispAnchor.LocalY;
+            }
             Bindings[displayItemId] = norm;
             EvalCaches.Remove(displayItemId);
             PersistSubmarineBindings(displayItem.Submarine);
@@ -166,27 +174,64 @@ namespace XenoEnergistics.Display
                     continue;
                 }
 
-                var list = XeVanillaDisplayCodec.DeserializeList(ctrl.VanillaDisplayBindingsBlob);
+                if (!XeVanillaDisplayCodec.TryDeserializeList(ctrl.VanillaDisplayBindingsBlob, out var list))
+                {
+                    // Preserve corrupt/oversized raw blob read-only instead of wiping on save
+                    continue;
+                }
+                bool anyRebound = false;
                 for (int b = 0; b < list.Count; b++)
                 {
                     var binding = list[b];
-                    if (Entity.FindEntityByID(binding.DisplayItemId) is Item disp &&
+                    if (binding.DisplayItemId != 0 &&
+                        Entity.FindEntityByID(binding.DisplayItemId) is Item disp &&
                         disp.Submarine == item.Submarine &&
                         IsVanillaDisplay(disp))
                     {
+                        if (string.IsNullOrWhiteSpace(binding.PrefabId) && disp.Prefab != null)
+                        {
+                            binding.PrefabId = disp.Prefab.Identifier.Value;
+                            binding.SubName = disp.Submarine?.Info?.Name;
+                            binding.LocalX = disp.Position.X;
+                            binding.LocalY = disp.Position.Y;
+                            anyRebound = true;
+                        }
                         Bindings[binding.DisplayItemId] = binding;
                     }
+                    else if (binding.DisplayItemId == 0 &&
+                             XeEntityAnchor.TryFromNullable(binding.PrefabId, binding.SubName, binding.LocalX, binding.LocalY, out var anchor) &&
+                             item.Submarine != null)
+                    {
+                        Item? matched = anchor.ResolveBestMatch(
+                            item.Submarine,
+                            cand => IsVanillaDisplay(cand) && !Bindings.ContainsKey(cand.ID));
+                        if (matched != null)
+                        {
+                            binding.DisplayItemId = matched.ID;
+                            binding.SubName = matched.Submarine?.Info?.Name;
+                            binding.LocalX = matched.Position.X;
+                            binding.LocalY = matched.Position.Y;
+                            Bindings[matched.ID] = binding;
+                            anyRebound = true;
+                        }
+                    }
+                }
+                if (anyRebound && Authority.IsServerAuthority)
+                {
+                    PersistSubmarineBindings(item.Submarine);
                 }
             }
         }
 
         public static void OnItemRemoved(Item? item)
         {
-            if (item == null || item.ID == 0) { return; }
+            if (item == null || item.ID == 0 || !XeRuntime.IsMainThread) { return; }
             if (Bindings.Remove(item.ID))
             {
                 EvalCaches.Remove(item.ID);
-                if (Authority.IsServerAuthority)
+                if (Authority.IsServerAuthority &&
+                    !Submarine.Unloading &&
+                    GameMain.GameSession?.RoundEnding != true)
                 {
                     PersistSubmarineBindings(item.Submarine);
                     OnVanillaDisplayBindSynced?.Invoke(item.ID, false, null);
@@ -333,6 +378,12 @@ namespace XenoEnergistics.Display
 
             if (primaryController?.GetComponent<XeControllerComponent>() is { } ctrlComp)
             {
+                if (subBindings.Count == 0 &&
+                    !string.IsNullOrWhiteSpace(ctrlComp.VanillaDisplayBindingsBlob) &&
+                    !XeVanillaDisplayCodec.TryDeserializeList(ctrlComp.VanillaDisplayBindingsBlob, out _))
+                {
+                    return;
+                }
                 ctrlComp.VanillaDisplayBindingsBlob = blob;
             }
         }

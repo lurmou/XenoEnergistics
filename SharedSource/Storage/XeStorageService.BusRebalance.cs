@@ -363,6 +363,10 @@ namespace XenoEnergistics.Storage
             int maxMoves,
             bool respectSelection)
         {
+            if (container.Item != null && container.Item.HasTag(Tags.DontSellItems))
+            {
+                return 0;
+            }
             int moved = 0;
             var dirtyCells = new HashSet<MountedCell>();
             bool isSelected = respectSelection && container.Item != null && IsContainerSelectedByAnyCharacter(container.Item);
@@ -499,9 +503,12 @@ namespace XenoEnergistics.Storage
                 var destVirtBySlot = BuildVirtualCountBySlot(destExtSlots);
 
                 var toEvict = new List<Item>();
-                foreach (var it in destInv.AllItems)
+                using var destSnap = XeInventorySnapshot.SnapshotAll(destInv);
+                for (int di = 0; di < destSnap.Count; di++)
                 {
+                    var it = destSnap[di];
                     if (IsEmptyDepletableItem(it) &&
+                        !(IsDivingSuitLocker(destContainer.Item) && IsDivingSuitItem(it)) &&
                         !HasRemainingVirtualAtSlot(destVirtBySlot, destInv.FindIndex(it)) &&
                         !it.HasTag(DontTakeTag) &&
                         !it.OrderedToBeIgnored &&
@@ -545,6 +552,7 @@ namespace XenoEnergistics.Storage
                     if (it == null || it.Removed || it.IsInRemoveQueue || it.Prefab == null) { continue; }
                     if (it.MaxCondition <= 0f || it.ConditionPercentage >= refillCutoffPct) { continue; }
                     if (!quotaIds.Contains(it.Prefab.Identifier)) { continue; }
+                    if (IsDivingSuitLocker(destContainer.Item) && IsDivingSuitItem(it)) { continue; }
                     if (HasRemainingVirtualAtSlot(destVirtBySlot, destInv.FindIndex(it))) { continue; }
                     if (it.HasTag(DontTakeTag) || it.OrderedToBeIgnored || it.HasTag(Tags.IgnoredByAI) ||
                         _pendingVirtualRemoveIds.Contains(it.ID) || XeMissionBridge.IsProtectedMissionItem(it) ||
@@ -1030,6 +1038,7 @@ namespace XenoEnergistics.Storage
             {
                 var it = items[i];
                 if (it == null || it.Removed || it.IsInRemoveQueue || it.Prefab == null) { continue; }
+                if (IsDivingSuitLocker(hostItem) && IsDivingSuitItem(it)) { continue; }
                 if (it.HasTag(DontTakeTag) || it.OrderedToBeIgnored || it.HasTag(Tags.IgnoredByAI) || _pendingVirtualRemoveIds.Contains(it.ID) || XeMissionBridge.IsProtectedMissionItem(it) || XeExternalStorageRegistry.IsExternalStorageItem(it))
                 {
                     continue;
@@ -1207,11 +1216,15 @@ namespace XenoEnergistics.Storage
                         if (inv.IsSlotEmpty(slot) || HasRemainingVirtualAtSlot(remainingVirtualBySlot, slot)) { continue; }
 
                         var stackItems = new List<Item>();
-                        foreach (var it in inv.GetItemsAt(slot))
+                        using (var slotSnap = XeInventorySnapshot.SnapshotSlot(inv, slot))
                         {
-                            if (it != null && !it.Removed && !it.IsInRemoveQueue && !it.HasTag(DontTakeTag) && !it.OrderedToBeIgnored && !it.HasTag(Tags.IgnoredByAI) && !XeMissionBridge.IsProtectedMissionItem(it) && !XeVaultSerializer.IsExternalVirtualStorageItem(it) && CabinetMatchesItem(cfg, it))
+                            for (int si = 0; si < slotSnap.Count; si++)
                             {
-                                stackItems.Add(it);
+                                var it = slotSnap[si];
+                                if (!it.Removed && !it.IsInRemoveQueue && !it.HasTag(DontTakeTag) && !it.OrderedToBeIgnored && !it.HasTag(Tags.IgnoredByAI) && !XeMissionBridge.IsProtectedMissionItem(it) && !XeVaultSerializer.IsExternalVirtualStorageItem(it) && CabinetMatchesItem(cfg, it))
+                                {
+                                    stackItems.Add(it);
+                                }
                             }
                         }
 
@@ -1495,8 +1508,10 @@ namespace XenoEnergistics.Storage
                     for (int slot = 0; slot < srcInv.Capacity; slot++)
                     {
                         if (HasRemainingVirtualAtSlot(srcVirtBySlot, slot)) { continue; }
-                        foreach (var item in srcInv.GetItemsAt(slot))
+                        using var srcSlotSnap = XeInventorySnapshot.SnapshotSlot(srcInv, slot);
+                        for (int si = 0; si < srcSlotSnap.Count; si++)
                         {
+                            var item = srcSlotSnap[si];
                             if (!XeItemPolicy.CanMoveAutomatedItem(
                                     item,
                                     _pendingVirtualRemoveIds,
@@ -1593,8 +1608,10 @@ namespace XenoEnergistics.Storage
                     for (int slot = 0; slot < srcInv.Capacity; slot++)
                     {
                         if (HasRemainingVirtualAtSlot(srcVirtBySlot, slot)) { continue; }
-                        foreach (var item in srcInv.GetItemsAt(slot))
+                        using var srcSlotSnap = XeInventorySnapshot.SnapshotSlot(srcInv, slot);
+                        for (int si = 0; si < srcSlotSnap.Count; si++)
                         {
+                            var item = srcSlotSnap[si];
                             if (!XeItemPolicy.CanMoveAutomatedItem(
                                     item,
                                     _pendingVirtualRemoveIds,
@@ -1869,9 +1886,11 @@ namespace XenoEnergistics.Storage
 
                 for (int slot = 0; slot < inv.Capacity; slot++)
                 {
-                    foreach (var it in inv.GetItemsAt(slot))
+                    using var refillSlotSnap = XeInventorySnapshot.SnapshotSlot(inv, slot);
+                    for (int rsi = 0; rsi < refillSlotSnap.Count; rsi++)
                     {
-                        if (it == null || it.MaxCondition <= 0f || it.ConditionPercentage >= refillCutoffPct) { continue; }
+                        var it = refillSlotSnap[rsi];
+                        if (it.MaxCondition <= 0f || it.ConditionPercentage >= refillCutoffPct) { continue; }
                         if (!it.HasTag(itemTag)) { continue; }
                         if (!XeItemPolicy.CanMoveAutomatedItem(
                                 it,
@@ -1994,9 +2013,11 @@ namespace XenoEnergistics.Storage
                 if (!CanAnyCandidateFitNow())
                 {
                     Item? fullItem = null;
-                    foreach (var it in destInv.AllItems)
+                    using var evictSnap = XeInventorySnapshot.SnapshotAll(destInv);
+                    for (int ei = 0; ei < evictSnap.Count; ei++)
                     {
-                        if (it != null && it.HasTag(itemTag) && it.MaxCondition > 0f && it.ConditionPercentage >= 99.9f &&
+                        var it = evictSnap[ei];
+                        if (it.HasTag(itemTag) && it.MaxCondition > 0f && it.ConditionPercentage >= 99.9f &&
                             XeItemPolicy.CanMoveAutomatedItem(
                                 it,
                                 _pendingVirtualRemoveIds,

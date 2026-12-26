@@ -13,6 +13,7 @@ namespace XenoEnergistics.Storage
         public bool NeedsFullSnapshot { get; set; } = true;
         public ulong LastSentRevision { get; set; }
         public double LastSentTime { get; set; } = -1.0;
+        public double LastValidatedTime { get; set; } = -1.0;
 
         public TerminalViewerState(ulong clientKey, ushort terminalId)
         {
@@ -28,8 +29,10 @@ namespace XenoEnergistics.Storage
     public sealed class TerminalInterestTracker
     {
         public const double ThrottleIntervalSeconds = 0.1;
+        public const double ViewerRevalidateIntervalSeconds = 0.75;
 
         private readonly Dictionary<ulong, TerminalViewerState> _viewers = new();
+        private readonly List<ulong> _evictBuffer = new();
         private double _elapsedSeconds;
 
         public int ViewerCount => _viewers.Count;
@@ -85,15 +88,28 @@ namespace XenoEnergistics.Storage
             Func<ushort, XeGridSnapshot?> resolveGridForTerminal,
             ContainerAccounting accounting,
             Action<ulong, XeNetTerminalSnapshot> emitSnapshot,
-            Action<ulong, XeNetTerminalDelta> emitDelta)
+            Action<ulong, XeNetTerminalDelta> emitDelta,
+            Func<ulong, ushort, ushort, bool>? validateViewer = null)
         {
             _elapsedSeconds += Math.Max(0.0, deltaTime);
             if (_viewers.Count == 0) { return; }
 
+            _evictBuffer.Clear();
             foreach (var viewer in _viewers.Values)
             {
                 var grid = resolveGridForTerminal(viewer.TerminalId);
                 ushort currentGridId = grid?.GridId ?? 0;
+
+                if (validateViewer != null &&
+                    (viewer.LastValidatedTime < 0.0 || (_elapsedSeconds - viewer.LastValidatedTime) >= ViewerRevalidateIntervalSeconds))
+                {
+                    viewer.LastValidatedTime = _elapsedSeconds;
+                    if (!validateViewer(viewer.ClientKey, viewer.TerminalId, currentGridId))
+                    {
+                        _evictBuffer.Add(viewer.ClientKey);
+                        continue;
+                    }
+                }
 
                 if (viewer.NeedsFullSnapshot || viewer.LastGridId != currentGridId)
                 {
@@ -155,12 +171,21 @@ namespace XenoEnergistics.Storage
                 {
                     TerminalId = viewer.TerminalId,
                     Header = BuildHeader(viewer.TerminalId, grid, accounting.GetGridCapacity(currentGridId)),
-                    Upserted = upsertedNet,
-                    Removed = removedNet
+                    Upserted = XeNetLimits.ClampArray(upsertedNet, XeNetLimits.MaxTerminalEntries),
+                    Removed = XeNetLimits.ClampArray(removedNet, XeNetLimits.MaxTerminalEntries)
                 });
 
                 viewer.LastSentRevision = delta.Revision;
                 viewer.LastSentTime = _elapsedSeconds;
+            }
+
+            if (_evictBuffer.Count > 0)
+            {
+                for (int i = 0; i < _evictBuffer.Count; i++)
+                {
+                    _viewers.Remove(_evictBuffer[i]);
+                }
+                _evictBuffer.Clear();
             }
         }
 
@@ -178,6 +203,7 @@ namespace XenoEnergistics.Storage
         public void Clear()
         {
             _viewers.Clear();
+            _evictBuffer.Clear();
             _elapsedSeconds = 0.0;
         }
 
@@ -232,7 +258,7 @@ namespace XenoEnergistics.Storage
             {
                 TerminalId = viewer.TerminalId,
                 Header = header,
-                Entries = netEntries
+                Entries = XeNetLimits.ClampArray(netEntries, XeNetLimits.MaxTerminalEntries)
             });
 
             viewer.LastGridId = currentGridId;

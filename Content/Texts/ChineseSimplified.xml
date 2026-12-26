@@ -440,6 +440,7 @@
   <xe.relocator.pack.ready>左键：打包拆下 %1</xe.relocator.pack.ready>
   <xe.relocator.notempty>请先清空容器内所有物品后再打包</xe.relocator.notempty>
   <xe.relocator.haswires>请先拔除该设备面板上的所有电线/信号线</xe.relocator.haswires>
+  <xe.relocator.linkedmachine>该设施与原版加工台等船载设备存在内置联动，无法打包</xe.relocator.linkedmachine>
   <xe.relocator.outsidehull>必须在所属玩家潜艇的舱室墙面范围内安装</xe.relocator.outsidehull>
   <xe.relocator.blockedwall>不可嵌入船体承重墙/甲板</xe.relocator.blockedwall>
   <xe.relocator.blockeditem>与现有功能设备或储物柜重叠</xe.relocator.blockeditem>
@@ -448,13 +449,16 @@
   <xe.relocator.deploy.invalid>%1（请走近并瞄准己方潜艇舱室内）</xe.relocator.deploy.invalid>
   <xe.relocator.msg.packed>已打包 1 件舰载设施为便携箱</xe.relocator.msg.packed>
   <xe.relocator.msg.deployed>已在墙面重新安装该舰载设施</xe.relocator.msg.deployed>
+  <xe.relocator.msg.deployedlinks>已在墙面重新安装该舰载设施（已恢复 %1 处设备联动）</xe.relocator.msg.deployedlinks>
+  <xe.relocator.msg.deployedlinkscleared>已在墙面重新安装该舰载设施（原联动设备不在本船，联动已清除）</xe.relocator.msg.deployedlinkscleared>
+  <xe.packed.tooltip.links>保留联动：%1</xe.packed.tooltip.links>
 
   <xe.wpower.profile.normal>常规</xe.wpower.profile.normal>
   <xe.wpower.profile.silent>静默</xe.wpower.profile.silent>
   <xe.wpower.profile.combat>战备</xe.wpower.profile.combat>
   <xe.wpower.profile.eco>应急</xe.wpower.profile.eco>
   <xe.wpower.msg.profileupdated>已切换全船无线配电情景模式</xe.wpower.msg.profileupdated>
-  <xe.wpower.ema>5s %1  30s %2kW</xe.wpower.ema>
+  <xe.wpower.ema>5s %1kW  30s %2kW</xe.wpower.ema>
   <xe.powerhub.reserve>保留</xe.powerhub.reserve>
   <xe.powerhub.chargecap>充限</xe.powerhub.chargecap>
   <xe.powerhub.chargeoff>暂停</xe.powerhub.chargeoff>
