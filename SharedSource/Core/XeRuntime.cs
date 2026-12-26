@@ -17,7 +17,18 @@ namespace XenoEnergistics.Core
         private static volatile bool pendingRoundStartInit;
         private static bool initialized;
 
-        public static bool IsMainThread => mainThreadId == 0 || Environment.CurrentManagedThreadId == mainThreadId;
+        public static bool IsMainThread
+        {
+            get
+            {
+                var engineMain = GameMain.MainThread;
+                if (engineMain != null)
+                {
+                    return ReferenceEquals(System.Threading.Thread.CurrentThread, engineMain);
+                }
+                return mainThreadId == 0 || Environment.CurrentManagedThreadId == mainThreadId;
+            }
+        }
 
         public static bool IsItemRemovalBlocked() =>
             !IsMainThread ||
@@ -45,7 +56,9 @@ namespace XenoEnergistics.Core
         {
             if (initialized) { return; }
             initialized = true;
-            mainThreadId = Environment.CurrentManagedThreadId;
+            // On Client, ContentPackageManager.Init() runs Plugin.Init() on a background loader thread.
+            // Never capture Environment.CurrentManagedThreadId here; always bind to GameMain.MainThread.
+            mainThreadId = GameMain.MainThread?.ManagedThreadId ?? 0;
             hookService = hooks;
 
             RegisterCoreStaticCacheResets();
@@ -239,6 +252,7 @@ namespace XenoEnergistics.Core
         {
             if (!initialized) { return; }
             initialized = false;
+            mainThreadId = 0;
 
             if (hookService != null)
             {

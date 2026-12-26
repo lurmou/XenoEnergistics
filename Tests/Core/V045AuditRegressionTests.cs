@@ -381,6 +381,31 @@ namespace XenoEnergistics.Tests.Core
         }
 
         [Fact]
+        public async System.Threading.Tasks.Task Hotfix046_XeRuntime_IsMainThread_UsesEngineMainThreadNotLoaderThread()
+        {
+            var mainThreadProp = typeof(GameMain).GetProperty("MainThread", BindingFlags.Public | BindingFlags.Static)!;
+            var mainThreadIdField = typeof(XeRuntime).GetField("mainThreadId", BindingFlags.NonPublic | BindingFlags.Static)!;
+
+            object? prevEngineMain = mainThreadProp.GetValue(null);
+            int prevCapturedId = (int)mainThreadIdField.GetValue(null)!;
+            try
+            {
+                mainThreadProp.SetValue(null, System.Threading.Thread.CurrentThread);
+                // Simulate Client ContentPackageManager.Init() capturing a background loader thread ID.
+                mainThreadIdField.SetValue(null, System.Threading.Thread.CurrentThread.ManagedThreadId + 9999);
+
+                Assert.True(XeRuntime.IsMainThread);
+                bool workerIsMain = await System.Threading.Tasks.Task.Run(() => XeRuntime.IsMainThread);
+                Assert.False(workerIsMain);
+            }
+            finally
+            {
+                mainThreadIdField.SetValue(null, prevCapturedId);
+                mainThreadProp.SetValue(null, prevEngineMain);
+            }
+        }
+
+        [Fact]
         public void AshnakReportB_HardSecurityViolation_PreservesTransientNoneTeamOutpostLinks()
         {
             // Transient uninitialized team states (before SetOutpostTeam finishes) must NEVER trigger permanent rule wipe.
