@@ -1000,4 +1000,7 @@ Click to configure Keep Only / Stock Quota</xe.ui.cabxe.tip>
   <xe.power.breakdown.charge.short>Matrix Charge</xe.power.breakdown.charge.short>
   <xe.power.card.top>Top Consumers</xe.power.card.top>
   <xe.power.card.topmore>+%1 more active devices</xe.power.card.topmore>
+  <xe.hud.outofrange>Out of range</xe.hud.outofrange>
+  <xe.net.cabcontents.protected>Protected</xe.net.cabcontents.protected>
+  <xe.net.cabcontents.protected.tip>Mission or protected item (restricted origin / do-not-take): excluded from automatic extraction.</xe.net.cabcontents.protected.tip>
 </infotexts>

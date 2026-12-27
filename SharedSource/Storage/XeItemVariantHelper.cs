@@ -134,8 +134,7 @@ namespace XenoEnergistics.Storage
         public static bool IsHiddenSyntheticContainer(Item? item)
         {
             if (item == null || item.Removed || item.Prefab == null) { return false; }
-            if (IsHiddenSyntheticContainerPrefab(item.Prefab.Identifier)) { return true; }
-            return item.Prefab.ConfigElement != null && IsHiddenSyntheticContainerXml(item.Prefab.ConfigElement);
+            return IsHiddenSyntheticContainerPrefab(item.Prefab.Identifier);
         }
 
         private static bool ReadBoolAttribute(XElement element, string name, bool defaultValue)

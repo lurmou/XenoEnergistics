@@ -2240,11 +2240,11 @@ namespace XenoEnergistics.UI
         {
             if (selectedKind != SourceKind.Bus || selectedEntityId == 0) { return; }
             ushort hostId = 0;
-            if (XeServices.Network != null && XeServices.Network.TryGetPrimaryHostForContainer(selectedEntityId, out ushort primaryHost))
+            if (Authority.IsServerAuthority && XeServices.Network != null && XeServices.Network.TryGetPrimaryHostForContainer(selectedEntityId, out ushort primaryHost))
             {
                 hostId = primaryHost;
             }
-            if (hostId == 0)
+            if (hostId == 0 && Authority.IsServerAuthority)
             {
                 var hosts = XeServices.Network?.GetBusesForContainer(selectedEntityId);
                 if (hosts != null && hosts.Count > 0) { hostId = hosts[0]; }

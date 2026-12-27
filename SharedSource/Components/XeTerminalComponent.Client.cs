@@ -89,12 +89,16 @@ namespace Barotrauma.Items.Components
                 return;
             }
 
-            if (resolutionEventId.IsEmpty)
+            if (resolutionEventId.IsEmpty && item.ID != 0)
             {
                 resolutionEventId = $"xe_terminal_res_{item.ID}".ToIdentifier();
             }
+            else if (resolutionEventId.IsEmpty)
+            {
+                resolutionEventId = $"xe_terminal_res_tmp_{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this)}".ToIdentifier();
+            }
 
-            uiBuilder ??= new XeTerminalUiBuilder(item.ID, TerminalViewModel.GetOrCreate(item.ID));
+            uiBuilder ??= new XeTerminalUiBuilder(item.ID, TerminalViewModel.GetOrCreate(item.ID), isAccessPanel: IsAccessPanel);
             uiBuilder.Build(GuiFrame);
 
             if (!eventsSubscribed)

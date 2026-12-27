@@ -30,6 +30,9 @@ namespace XenoEnergistics.Network
             return new SubBoundaryInfo(sub.ID, sub.TeamID, sub.Info?.IsOutpost ?? false);
         }
 
+        public static bool IsOutpostSub(Submarine? sub) =>
+            sub?.Info != null && (sub.Info.Type == SubmarineType.Outpost || sub.Info.Type == SubmarineType.OutpostModule);
+
         /// <summary>
         /// Returns true for player submarines/shuttles and player-team-owned outposts/modules
         /// (e.g., Home &amp; Harbor or custom player bases), while strictly excluding NPC outposts,
@@ -53,14 +56,34 @@ namespace XenoEnergistics.Network
             return false;
         }
 
+        /// <summary>
+        /// Single source of truth for resolving the effective player team across SP, MP, and PvP.
+        /// Explicitly falls back to <see cref="CharacterTeamType.Team1"/> when <see cref="Submarine.MainSub"/>
+        /// is absent or has <see cref="CharacterTeamType.None"/> (avoids returning None unexpectedly).
+        /// </summary>
+        public static CharacterTeamType ResolveEffectivePlayerTeam(Character? actor = null, Submarine? anchorSub = null)
+        {
+            if (actor != null && actor.TeamID != CharacterTeamType.None && actor.TeamID != CharacterTeamType.FriendlyNPC)
+            {
+                return actor.TeamID;
+            }
+            if (anchorSub != null && anchorSub.TeamID != CharacterTeamType.None && anchorSub.TeamID != CharacterTeamType.FriendlyNPC)
+            {
+                return anchorSub.TeamID;
+            }
+            if (Submarine.MainSub != null && Submarine.MainSub.TeamID != CharacterTeamType.None && Submarine.MainSub.TeamID != CharacterTeamType.FriendlyNPC)
+            {
+                return Submarine.MainSub.TeamID;
+            }
+            return CharacterTeamType.Team1;
+        }
+
         public static bool IsPlayerManagedSubmarine(Submarine? sub, CharacterTeamType playerTeam = CharacterTeamType.None)
         {
             if (sub?.Info == null) { return false; }
             CharacterTeamType effectiveTeam = playerTeam != CharacterTeamType.None
                 ? playerTeam
-                : (Submarine.MainSub?.TeamID is { } mainTeam && mainTeam != CharacterTeamType.None
-                    ? mainTeam
-                    : CharacterTeamType.Team1);
+                : ResolveEffectivePlayerTeam();
             return IsPlayerManagedTypeAndTeam(sub.Info.Type, sub.TeamID, effectiveTeam);
         }
 
@@ -196,7 +219,8 @@ namespace XenoEnergistics.Network
             }
 
             float maxDist = Math.Max(MaxInteractionDistance, item.InteractDistance);
-            if (Vector2.DistanceSquared(character!.WorldPosition, item.WorldPosition) > maxDist * maxDist)
+            float distSq = Vector2.DistanceSquared(character!.WorldPosition, item.WorldPosition);
+            if (!float.IsFinite(distSq) || distSq > maxDist * maxDist)
             {
                 return false;
             }

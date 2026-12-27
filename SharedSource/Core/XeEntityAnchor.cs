@@ -162,6 +162,13 @@ namespace XenoEnergistics.Core
             WriteIndented = false
         };
 
+        public static readonly JsonSerializerOptions IndentedDefaultOptions = new()
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+            WriteIndented = true
+        };
+
         public static string SerializeArray<T>(IReadOnlyList<T>? items, JsonSerializerOptions? options = null)
         {
             if (items == null || items.Count == 0)

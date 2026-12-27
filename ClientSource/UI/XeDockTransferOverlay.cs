@@ -235,7 +235,7 @@ namespace XenoEnergistics.UI
         {
             if (!IsOpen) { return; }
 
-            if (GameMain.GameSession == null ||
+            if (!XeRuntime.IsActiveGameplayContext() ||
                 GUI.PauseMenuOpen ||
                 GameMain.Instance?.Paused == true ||
                 GUI.DisableHUD ||

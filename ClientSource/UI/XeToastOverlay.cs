@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Barotrauma;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using XenoEnergistics.Core;
 using XenoEnergistics.Display;
 using XenoEnergistics.HudOverlay;
 
@@ -89,7 +90,8 @@ namespace XenoEnergistics.UI
                     var existing = ActiveCards[i];
                     if (existing.UndoAction == null &&
                         existing.Tone == tone &&
-                        string.Equals(existing.Title, title, StringComparison.Ordinal))
+                        string.Equals(existing.Title, title, StringComparison.Ordinal) &&
+                        string.Equals(existing.Detail ?? string.Empty, detail ?? string.Empty, StringComparison.Ordinal))
                     {
                         existing.TotalDurationSeconds = duration;
                         existing.RemainingSeconds = duration;
@@ -140,7 +142,7 @@ namespace XenoEnergistics.UI
                 totalDuration: duration,
                 remainingDuration: duration,
                 insertAtOldestSlot: false);
-            LayoutStack();
+            LayoutStack(force: true);
         }
 
         private static void PushPending(PendingToast pending)
@@ -385,12 +387,28 @@ namespace XenoEnergistics.UI
             cardFrame.AddToGUIUpdateList(order: 12);
         }
 
-        private static void LayoutStack()
+        private static readonly XeHudLayoutConfig ReusableAnchorConfig = new();
+        private static (int Sw, int Sh, XeHudAnchor Anchor, float Ox, float Oy, int Count, int Sig) lastLayoutKey;
+
+        private static void LayoutStack(bool force = false)
         {
             if (ActiveCards.Count == 0) { return; }
             int sw = Math.Max(320, GameMain.GraphicsWidth);
             int sh = Math.Max(240, GameMain.GraphicsHeight);
             XeHudOverlayController.GetToastAnchorPlacement(out XeHudAnchor hudAnchor, out float offsetX, out float offsetY);
+            int sig = 17;
+            for (int i = 0; i < ActiveCards.Count; i++)
+            {
+                sig = sig * 31 + ActiveCards[i].Height;
+                sig = sig * 31 + ActiveCards[i].Width;
+            }
+            var key = (sw, sh, hudAnchor, offsetX, offsetY, ActiveCards.Count, sig);
+            if (!force && key == lastLayoutKey)
+            {
+                return;
+            }
+            lastLayoutKey = key;
+
             Anchor guiAnchor = hudAnchor switch
             {
                 XeHudAnchor.TopLeft => Anchor.TopLeft,
@@ -398,6 +416,10 @@ namespace XenoEnergistics.UI
                 XeHudAnchor.BottomLeft => Anchor.BottomLeft,
                 _ => Anchor.BottomRight
             };
+            ReusableAnchorConfig.ToastAnchor = hudAnchor;
+            ReusableAnchorConfig.ToastOffsetX = offsetX;
+            ReusableAnchorConfig.ToastOffsetY = offsetY;
+
             int stackGap = Math.Max(5, GUI.IntScale(6f));
             int accumOffsetY = 0;
 
@@ -406,7 +428,7 @@ namespace XenoEnergistics.UI
             {
                 var card = ActiveCards[i];
                 var placed = XeHudLayoutCore.ResolveToastRect(
-                    new XeHudLayoutConfig { ToastAnchor = hudAnchor, ToastOffsetX = offsetX, ToastOffsetY = offsetY },
+                    ReusableAnchorConfig,
                     card.Width,
                     card.Height,
                     sw,
@@ -428,7 +450,7 @@ namespace XenoEnergistics.UI
         public static void HandleUpdate(float deltaTime)
         {
             if (ActiveCards.Count == 0) { return; }
-            if (GameMain.GameSession == null || GUI.DisableHUD)
+            if (!XeRuntime.IsActiveGameplayContext() || GUI.DisableHUD)
             {
                 Reset();
                 return;
@@ -468,7 +490,7 @@ namespace XenoEnergistics.UI
             if (anyRemoved)
             {
                 PromotePendingIfAvailable();
-                LayoutStack();
+                LayoutStack(force: true);
             }
         }
 
@@ -503,7 +525,7 @@ namespace XenoEnergistics.UI
             {
                 DisposeCardAt(idx);
                 PromotePendingIfAvailable();
-                LayoutStack();
+                LayoutStack(force: true);
             }
         }
 
@@ -523,7 +545,7 @@ namespace XenoEnergistics.UI
             {
                 DisposeCardAt(ActiveCards.Count - 1);
                 PromotePendingIfAvailable();
-                LayoutStack();
+                LayoutStack(force: true);
             }
         }
 
@@ -534,6 +556,7 @@ namespace XenoEnergistics.UI
                 DisposeCardAt(i);
             }
             PendingOverflow.Clear();
+            lastLayoutKey = default;
             suppressServerOkEchoUntil = double.NegativeInfinity;
         }
     }

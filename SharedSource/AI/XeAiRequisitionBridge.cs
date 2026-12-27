@@ -20,6 +20,7 @@ namespace XenoEnergistics.AI
         private sealed class RequisitionState
         {
             public bool PendingSpawn;
+            public double PendingSpawnSince;
             public AIObjectiveGoTo? GoToTerminal;
             public Item? TargetTerminal;
             public ushort TargetGridId;
@@ -87,8 +88,15 @@ namespace XenoEnergistics.AI
 
             if (state.PendingSpawn)
             {
-                KeepObjectiveAlive(__instance);
-                return false;
+                if ((Timing.TotalTime - state.PendingSpawnSince) < 5.0)
+                {
+                    KeepObjectiveAlive(__instance);
+                    return false;
+                }
+                state.PendingSpawn = false;
+                state.Attempts++;
+                ClearTarget(state);
+                state.NextQueryTime = Timing.TotalTime + 1.0;
             }
 
             if (state.GoToTerminal != null && !state.GoToTerminal.Abandon && !state.GoToTerminal.IsCompleted)
@@ -187,6 +195,7 @@ namespace XenoEnergistics.AI
             ushort targetTerminalId = terminal.ID;
 
             state.PendingSpawn = true;
+            state.PendingSpawnSince = Timing.TotalTime;
             bool dispatched = XeServices.Storage.TryExtractVirtualForAi(
                 targetGridId,
                 targetTerminalId,

@@ -46,6 +46,33 @@ namespace XenoEnergistics.Core
         private static readonly Identifier SelfTestCraftTarget = new("xe_module_wireless_ap");
         private static readonly Identifier DeconTestTarget = new("wrench");
 
+        public static void ResetSelfTestState()
+        {
+            _stGridId = 0;
+            _stCtrlId = 0;
+            _stTermId = 0;
+            _stDriveId = 0;
+            _stAssemblerId = 0;
+            _stDeconId = 0;
+            _stBridgeId = 0;
+            _stCabId = 0;
+            _stRelocCabId = 0;
+            _stPackedSyncFired = false;
+            _stPackedCrateId = 0;
+            _stRedeployedCabId = 0;
+            _stDispId = 0;
+            _stDisp2Id = 0;
+            _stVanillaDispId = 0;
+            _stBeforeCraftCount = 0;
+            _stBeforeScrapCount = 0;
+            _stAutoRuleId = 0;
+            _stDeconQueued = false;
+            _stStressTermId = 0;
+            _stStressDrive1Id = 0;
+            _stStressDrive2Id = 0;
+            _stStressCabIds.Clear();
+        }
+
         private static void CmdSelfTest(string[] args, Character? actor, Vector2 spawnPos, Action<string, Color> reply)
         {
             string step = (args != null && args.Length > 0 && !string.IsNullOrWhiteSpace(args[0]))
@@ -632,7 +659,7 @@ namespace XenoEnergistics.Core
                         }
 
 #if SERVER
-                        if (Entity.Spawner != null && GameMain.Server != null)
+                        if (Entity.Spawner != null && Authority.IsMultiplayerServer)
                         {
                             var spawnParentEvt = new EntitySpawner.SpawnEntity(restoredSmg);
                             var spawnChildEvt = new EntitySpawner.SpawnEntity(restoredMag);

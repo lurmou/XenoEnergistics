@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Barotrauma;
 using Barotrauma.Items.Components;
 using HarmonyLib;
@@ -25,6 +26,39 @@ namespace XenoEnergistics.AI
             AccessTools.Field(typeof(AIObjective), "subObjectives");
         private static readonly MethodInfo? IsCompletedSetter =
             AccessTools.PropertySetter(typeof(AIObjective), "IsCompleted");
+        private sealed class BatchScoopState
+        {
+            public Item? SourceCrate;
+            public readonly List<ushort> ExtraItemIds = new();
+        }
+        private static readonly ConditionalWeakTable<AIObjectiveCleanupItem, BatchScoopState> BatchStates = new();
+        private const int MaxExtraBatchItems = 8;
+        private const int ReservedAnySlotsForAiEmergency = 2;
+
+        public static void DropExtraBatchItems(AIObjectiveCleanupItem? instance)
+        {
+            if (instance == null || !BatchStates.TryGetValue(instance, out var state)) { return; }
+            Character? actor = instance.character;
+            if (actor != null && !actor.Removed && state.ExtraItemIds.Count > 0)
+            {
+                for (int i = 0; i < state.ExtraItemIds.Count; i++)
+                {
+                    if (Entity.FindEntityByID(state.ExtraItemIds[i]) is Item extra &&
+                        !extra.Removed &&
+                        actor.HasItem(extra))
+                    {
+                        extra.Drop(actor, createNetworkEvent: Authority.IsMultiplayerServer);
+                    }
+                }
+            }
+            BatchStates.Remove(instance);
+        }
+
+        public static void ClearExtraBatchItems(AIObjectiveCleanupItem? instance)
+        {
+            if (instance == null) { return; }
+            BatchStates.Remove(instance);
+        }
 
         public static IReadOnlyList<string> ValidateReflectionBindings()
         {
@@ -111,6 +145,13 @@ namespace XenoEnergistics.AI
             // Phase 1: Pick up the item using vanilla AIObjectiveGetItem (identical equip/whole-stack rules to AIObjectiveCleanupItem).
             if (!actor.HasItem(targetItem))
             {
+                // Remember the portable allowcleanup crate (e.g. mediccrate/metalcrate) so we can scoop extra siblings
+                // into free Any slots on the same trip instead of running back and forth one item at a time.
+                if (targetItem.Container != null && targetItem.Container.HasTag(Tags.AllowCleanup))
+                {
+                    var state = BatchStates.GetOrCreateValue(instance);
+                    state.SourceCrate = targetItem.Container;
+                }
                 bool equip = ShouldEquipForHaul(targetItem);
                 var getItemObj = new AIObjectiveGetItem(actor, targetItem, instance.objectiveManager, equip: equip, priorityModifier: instance.PriorityModifier)
                 {
@@ -123,20 +164,55 @@ namespace XenoEnergistics.AI
                     {
                         (actor.AIController as HumanAIController)?.ReequipUnequipped();
                     }
+                    BatchStates.Remove(instance);
                     instance.Abandon = true;
                 };
                 instance.AddSubObjective(getItemObj);
                 return false;
             }
 
-            // Phase 2: Actor already holds the item -> deposit whole stack at the terminal, or walk to it first.
+            // Right after picking up targetItem from an allowcleanup crate, scoop additional eligible small items
+            // from that same crate into free Any slots before walking to the terminal.
+            BatchScoopState? batchState = null;
+            if (BatchStates.TryGetValue(instance, out batchState) && batchState.SourceCrate != null && batchState.ExtraItemIds.Count == 0)
+            {
+                var crate = batchState.SourceCrate;
+                batchState.SourceCrate = null;
+                var grid = XeServices.Network.ResolveGridForTerminal(terminal.ID);
+                if (grid is { IsOnline: true } &&
+                    !crate.Removed &&
+                    crate.OwnInventory != null &&
+                    crate.HasTag(Tags.AllowCleanup) &&
+                    actor.CanInteractWith(crate, checkLinked: false))
+                {
+                    ScoopExtraItemsFromCrate(actor, crate, grid.GridId, storage, ignoredContainers, batchState.ExtraItemIds);
+                }
+            }
+
+            // Phase 2: Actor already holds the item -> deposit whole stack (+ batch siblings) at the terminal, or walk to it first.
             if (actor.CanInteractWith(terminal, checkLinked: false))
             {
                 var idsToDeposit = CollectHeldStackIds(actor, targetItem);
-                var res = storage.ExecuteDepositItems(actor, terminal.ID, idsToDeposit);
-                (actor.AIController as HumanAIController)?.ReequipUnequipped();
-                if (res.Success && res.MovedCount > 0)
+                if (batchState != null && batchState.ExtraItemIds.Count > 0)
                 {
+                    for (int i = 0; i < batchState.ExtraItemIds.Count; i++)
+                    {
+                        ushort extraId = batchState.ExtraItemIds[i];
+                        if (Entity.FindEntityByID(extraId) is Item extraIt &&
+                            !extraIt.Removed &&
+                            actor.HasItem(extraIt) &&
+                            !idsToDeposit.Contains(extraId))
+                        {
+                            idsToDeposit.Add(extraId);
+                        }
+                    }
+                }
+                var res = storage.ExecuteCleanupDepositItems(actor, terminal.ID, idsToDeposit);
+                (actor.AIController as HumanAIController)?.ReequipUnequipped();
+                bool targetMoved = !actor.HasItem(targetItem) || targetItem.Removed;
+                if (res.Success && res.MovedCount > 0 && targetMoved)
+                {
+                    BatchStates.Remove(instance);
                     IsCompletedSetter?.Invoke(instance, new object[] { true });
                 }
                 else
@@ -167,12 +243,11 @@ namespace XenoEnergistics.AI
 
         private static bool IsEligibleForXeCleanupDeposit(Item item)
         {
-            if (item.OrderedToBeIgnored || item.HasTag(Tags.IgnoredByAI)) { return false; }
+            if (!XenoEnergistics.Storage.XeItemPolicy.CanMoveAutomatedItem(item, respectAiLock: true, allowExternalStorage: false)) { return false; }
+            if (XenoEnergistics.Storage.XeVaultSerializer.HasRestrictedOriginOrStealingFlags(item)) { return false; }
             if (XenoEnergistics.Storage.XeItemPolicy.IsProtectedQuickDepositItem(item)) { return false; }
-            if (XeMissionBridge.IsProtectedMissionItem(item)) { return false; }
             if (XenoEnergistics.Compat.HomeAndHarborCompat.IsTrackedColonyResourceItem(item)) { return false; }
-            if (XenoEnergistics.Compat.XeExternalStorageRegistry.IsExternalStorageItem(item)) { return false; }
-            if (item.HasTag("divingsuit".ToIdentifier())) { return false; }
+            if (item.HasTag(XeTags.DivingSuit)) { return false; }
             if (XeLinkerComponent.IsController(item) ||
                 XeLinkerComponent.IsDrive(item) ||
                 XeLinkerComponent.IsAutoAssembler(item) ||
@@ -181,6 +256,10 @@ namespace XenoEnergistics.AI
                 item.GetComponent<XeEnergyCellComponent>() != null ||
                 item.GetComponent<XeRelocatorComponent>() != null ||
                 item.GetComponent<XePackedFixtureComponent>() != null)
+            {
+                return false;
+            }
+            if (item.OwnInventory != null && XenoEnergistics.Storage.XeItemPolicy.ContainsProtectedNestedItem(item))
             {
                 return false;
             }
@@ -212,14 +291,20 @@ namespace XenoEnergistics.AI
 
         private static bool HasStrictVanillaContainer(Character actor, Item containableItem, List<Item>? ignoredContainers)
         {
-            Submarine? itemSub = containableItem.Submarine;
+            Submarine? itemSub = containableItem.Submarine ?? actor.Submarine;
             if (itemSub == null) { return false; }
 
             foreach (var containerItem in Item.ContainerItems)
             {
                 if (!XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(containerItem) || containerItem!.Condition <= 0f) { continue; }
+                if (containerItem.HasTag(Tags.AllowCleanup)) { continue; }
                 if (ignoredContainers != null && ignoredContainers.Contains(containerItem)) { continue; }
-                if (containerItem.Submarine == null || !itemSub.IsEntityFoundOnThisSub(containerItem, includingConnectedSubs: true, allowDifferentType: true)) { continue; }
+                if (containerItem.Submarine == null ||
+                    !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(containerItem.Submarine, actor.TeamID) ||
+                    !itemSub.IsEntityFoundOnThisSub(containerItem, includingConnectedSubs: true, allowDifferentType: true))
+                {
+                    continue;
+                }
                 if (!containerItem.HasAccess(actor)) { continue; }
 
                 var ic = containerItem.GetComponent<ItemContainer>();
@@ -298,6 +383,44 @@ namespace XenoEnergistics.AI
             }
 
             return bestTerminal;
+        }
+
+        private static void ScoopExtraItemsFromCrate(
+            Character actor,
+            Item crate,
+            ushort gridId,
+            XenoEnergistics.Storage.XeStorageService storage,
+            List<Item>? ignoredContainers,
+            List<ushort> outIds)
+        {
+            if (actor.Inventory == null || crate.OwnInventory == null) { return; }
+            int freeAnySlots = 0;
+            for (int s = 0; s < actor.Inventory.Capacity; s++)
+            {
+                if (actor.Inventory.SlotTypes[s] == InvSlotType.Any && actor.Inventory.GetItemAt(s) == null)
+                {
+                    freeAnySlots++;
+                }
+            }
+            int allowedExtras = Math.Min(MaxExtraBatchItems, freeAnySlots - ReservedAnySlotsForAiEmergency);
+            if (allowedExtras <= 0) { return; }
+
+            var anyOnly = new[] { InvSlotType.Any };
+            using var crateSnap = XenoEnergistics.Storage.XeInventorySnapshot.SnapshotAll(crate.OwnInventory);
+            for (int i = 0; i < crateSnap.Count && outIds.Count < allowedExtras; i++)
+            {
+                var sibling = crateSnap[i];
+                if (sibling == null || sibling.Removed || sibling.Illegitimate) { continue; }
+                if (!sibling.AllowedSlots.Contains(InvSlotType.Any)) { continue; }
+                if (!IsEligibleForXeCleanupDeposit(sibling)) { continue; }
+                if (HasStrictVanillaContainer(actor, sibling, ignoredContainers)) { continue; }
+                if (!AIObjectiveCleanupItems.IsValidTarget(sibling, actor, checkInventory: false)) { continue; }
+                if (!storage.CanAcceptCleanupItem(gridId, sibling)) { continue; }
+                if (actor.Inventory.TryPutItem(sibling, actor, anyOnly, createNetworkEvent: true))
+                {
+                    outIds.Add(sibling.ID);
+                }
+            }
         }
 
         private static List<ushort> CollectHeldStackIds(Character actor, Item primaryItem)

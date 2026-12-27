@@ -391,7 +391,7 @@ namespace XenoEnergistics.Storage
                 int clamped = Math.Clamp(newCount, 0, maxCount);
                 acc.CurrentItemCount.SetValue(comp, clamped);
 #if SERVER
-                if (GameMain.NetworkMember is { IsServer: true })
+                if (Authority.IsMultiplayerServer)
                 {
                     if (!TryInvokeSyncItemCount(comp) &&
                         acc.CreateServerEventMethod != null &&
@@ -583,7 +583,13 @@ namespace XenoEnergistics.Storage
 
         public static bool CanAcceptDeposit(in XeConditionStorageInfo info, Item? incomingItem)
         {
-            if (!info.IsValid || info.ItemPrefab == null || incomingItem == null || incomingItem.Removed)
+            if (!info.IsValid || info.ItemPrefab == null || incomingItem == null || incomingItem.Removed || incomingItem.IsInRemoveQueue)
+            {
+                return false;
+            }
+            if (!XeItemPolicy.CanMoveAutomatedItem(incomingItem, respectAiLock: false, allowExternalStorage: false) ||
+                XeVaultSerializer.HasRestrictedOriginOrStealingFlags(incomingItem) ||
+                XenoEnergistics.Compat.HomeAndHarborCompat.IsTrackedColonyResourceItem(incomingItem))
             {
                 return false;
             }
@@ -665,13 +671,13 @@ namespace XenoEnergistics.Storage
             }
 
             var sourceInv = incomingItem.ParentInventory;
-            if (!TrySetComponentCount(info.Component, liveCount + 1))
+            if (Entity.Spawner == null || !TrySetComponentCount(info.Component, liveCount + 1))
             {
                 return false;
             }
 
             sourceInv?.RemoveItem(incomingItem);
-            if (GameMain.NetworkMember is { IsServer: true } && sourceInv != null)
+            if (Authority.IsMultiplayerServer && sourceInv != null)
             {
                 sourceInv.CreateNetworkEvent();
             }

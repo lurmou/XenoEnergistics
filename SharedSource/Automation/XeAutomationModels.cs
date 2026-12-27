@@ -18,6 +18,7 @@ namespace XenoEnergistics.Automation
         public float StageTimer { get; set; }
         public int PendingVirtualSpawns { get; set; }
         public int PendingOutputSpawns { get; set; }
+        public float PendingOutputSpawnTimer { get; set; }
         public string StatusKey { get; set; } = "xe.job.staging";
     }
 

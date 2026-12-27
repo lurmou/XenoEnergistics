@@ -68,7 +68,7 @@ namespace XenoEnergistics.UI
             {
                 return false;
             }
-            if (XeServices.Network?.IsFabricatorManaged(item.ID) == true)
+            if (Authority.IsServerAuthority && XeServices.Network?.IsFabricatorManaged(item.ID) == true)
             {
                 return true;
             }

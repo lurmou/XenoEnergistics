@@ -35,7 +35,6 @@ namespace XenoEnergistics.Storage
         public const float BaseEnergyCostKj = 1.0f;
         public const float EnergyCostPerItemKj = 0.2f;
 
-        private static readonly Identifier DontTakeTag = new("donttakeitems");
         private static readonly Identifier MaterialTag = new("material");
         private static readonly Identifier OreTag = new("ore");
         private static readonly Identifier ScrapTag = new("scrap");
@@ -97,16 +96,11 @@ namespace XenoEnergistics.Storage
             {
                 return false;
             }
-            if (item.HasTag(DontTakeTag) || item.OrderedToBeIgnored || item.HasTag(Tags.IgnoredByAI))
+            if (!XeItemPolicy.CanMoveAutomatedItem(item, respectAiLock: true, allowExternalStorage: false))
             {
                 return false;
             }
-            if (XeVaultSerializer.HasRestrictedOriginOrStealingFlags(item))
-            {
-                return false;
-            }
-            if (XeMissionBridge.IsProtectedMissionItem(item) ||
-                XeExternalStorageRegistry.IsExternalStorageItem(item) ||
+            if (XeVaultSerializer.HasRestrictedOriginOrStealingFlags(item) ||
                 XenoEnergistics.Compat.HomeAndHarborCompat.IsTrackedColonyResourceItem(item))
             {
                 return false;
@@ -115,7 +109,7 @@ namespace XenoEnergistics.Storage
             {
                 return false;
             }
-            if (item.OwnInventory != null && ContainsProtectedNestedItem(item, depth: 0))
+            if (item.OwnInventory != null && XeItemPolicy.ContainsProtectedNestedItem(item))
             {
                 return false;
             }
@@ -138,7 +132,11 @@ namespace XenoEnergistics.Storage
                 item.GetComponent<XeTerminalComponent>() != null ||
                 item.GetComponent<XeDriveComponent>() != null ||
                 item.GetComponent<XeAutoAssemblerComponent>() != null ||
-                item.GetComponent<XeDisplayPanelComponent>() != null)
+                item.GetComponent<XeDisplayPanelComponent>() != null ||
+                item.GetComponent<XeStorageCellComponent>() != null ||
+                item.GetComponent<XeEnergyCellComponent>() != null ||
+                item.GetComponent<XeRelocatorComponent>() != null ||
+                item.GetComponent<XePackedFixtureComponent>() != null)
             {
                 return false;
             }
@@ -182,32 +180,6 @@ namespace XenoEnergistics.Storage
                             return true;
                         }
                     }
-                }
-            }
-            return false;
-        }
-
-        private static bool ContainsProtectedNestedItem(Item root, int depth)
-        {
-            if (depth >= 4 || root?.OwnInventory == null || root.OwnInventory.IsEmpty()) { return false; }
-            using var childrenSnap = XeInventorySnapshot.SnapshotAll(root.OwnInventory);
-            for (int i = 0; i < childrenSnap.Count; i++)
-            {
-                var child = childrenSnap[i];
-                if (child.Removed) { continue; }
-                if (child.HasTag(DontTakeTag) ||
-                    child.OrderedToBeIgnored ||
-                    child.HasTag(Tags.IgnoredByAI) ||
-                    (child.SpawnedInNonPlayerOutpostOrSubmarine && !child.AllowStealing) ||
-                    XeMissionBridge.IsProtectedMissionItem(child) ||
-                    XeExternalStorageRegistry.IsExternalStorageItem(child) ||
-                    HomeAndHarborCompat.IsTrackedColonyResourceItem(child))
-                {
-                    return true;
-                }
-                if (child.OwnInventory != null && ContainsProtectedNestedItem(child, depth + 1))
-                {
-                    return true;
                 }
             }
             return false;

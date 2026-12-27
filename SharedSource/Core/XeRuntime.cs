@@ -47,6 +47,9 @@ namespace XenoEnergistics.Core
             XeSessionLifecycle.RegisterStaticCacheReset("StorageService", XenoEnergistics.Storage.XeStorageService.ClearStaticCaches);
             XeSessionLifecycle.RegisterStaticCacheReset("ItemVariantHelper", XenoEnergistics.Storage.XeItemVariantHelper.ClearStaticCaches);
             XeSessionLifecycle.RegisterStaticCacheReset("InventorySnapshotPool", XenoEnergistics.Storage.XeInventorySnapshot.ClearPool);
+            XeSessionLifecycle.RegisterStaticCacheReset("XeItemPolicy", XenoEnergistics.Storage.XeItemPolicy.ClearCaches);
+            XeSessionLifecycle.RegisterRoundReset("XeItemPolicy", XenoEnergistics.Storage.XeItemPolicy.ClearCaches);
+            XeSessionLifecycle.RegisterStaticCacheReset("RecipeCatalog", XenoEnergistics.Automation.XeRecipeCatalog.Invalidate);
 #if CLIENT
             XeSessionLifecycle.RegisterStaticCacheReset("RuleIconHelper", XenoEnergistics.UI.XeRuleIconHelper.DisposeCachedSprites);
 #endif
@@ -83,34 +86,9 @@ namespace XenoEnergistics.Core
 
         public static void EnsureServicesCreated()
         {
-            var asm = typeof(XeRuntime).Assembly;
-
-            if (XeServices.Network == null)
-            {
-                var netType = asm.GetType("XenoEnergistics.Network.XeNetworkService");
-                if (netType != null && typeof(INetworkService).IsAssignableFrom(netType))
-                {
-                    XeServices.Network = Activator.CreateInstance(netType) as INetworkService;
-                }
-            }
-
-            if (XeServices.Storage == null)
-            {
-                var storageType = asm.GetType("XenoEnergistics.Storage.XeStorageService");
-                if (storageType != null && typeof(IStorageService).IsAssignableFrom(storageType))
-                {
-                    XeServices.Storage = Activator.CreateInstance(storageType) as IStorageService;
-                }
-            }
-
-            if (XeServices.Automation == null)
-            {
-                var autoType = asm.GetType("XenoEnergistics.Automation.XeAutomationService");
-                if (autoType != null && typeof(IAutomationService).IsAssignableFrom(autoType))
-                {
-                    XeServices.Automation = Activator.CreateInstance(autoType) as IAutomationService;
-                }
-            }
+            XeServices.Network ??= new XenoEnergistics.Network.XeNetworkService();
+            XeServices.Storage ??= new XenoEnergistics.Storage.XeStorageService();
+            XeServices.Automation ??= new XenoEnergistics.Automation.XeAutomationService();
 
 #if SERVER
             XenoEnergistics.Net.ServerMessenger.BindServices();
@@ -138,20 +116,22 @@ namespace XenoEnergistics.Core
             XeHarmonyPatches.RetryOptionalCompatPatches();
             if (Authority.IsMultiplayer && XeDebugMode.Enabled)
             {
-                try
-                {
-                    PluginServiceProvider.GetService<IDebugConsole>()?.ThrowError(
-                        "[XenoEnergistics] WARNING: XeDebugMode is ENABLED in Multiplayer! All permission, team, range, and power guards are bypassed.");
-                }
-                catch { }
+                XeLog.Error("WARNING: XeDebugMode is ENABLED in Multiplayer! All permission, team, range, and power guards are bypassed.");
             }
             XenoEnergistics.Automation.XeRecipeCatalog.WarmUp();
             if (Authority.IsServerAuthority)
             {
+                XenoEnergistics.Network.XeNodeRegistry.ForceReseed();
+                XenoEnergistics.Power.XeEnergyPoolService.MarkDirty();
                 XeServices.Network?.MarkTopologyDirty();
                 XenoEnergistics.Display.XeDisplayClusterManager.MarkDirty();
                 XenoEnergistics.Display.XeVanillaDisplayService.HydrateFromControllers();
                 XenoEnergistics.Power.XeWirelessPowerGridService.HydrateFromControllers();
+            }
+            else if (Authority.IsClientOnly)
+            {
+                XenoEnergistics.Network.XeNodeRegistry.ForceReseed();
+                XenoEnergistics.Power.XeEnergyPoolService.MarkDirty();
             }
         }
 
@@ -172,7 +152,9 @@ namespace XenoEnergistics.Core
             XeServices.Automation?.Reset();
             XeServices.Storage?.Reset();
             XeServices.Network?.Reset();
+            XenoEnergistics.Network.SubmarineEntityIndex.Reset();
             XenoEnergistics.Network.XeNodeRegistry.Clear();
+            XeConsoleCommands.ResetSelfTestState();
             XeSessionLifecycle.RunRoundResets();
         }
 
@@ -185,16 +167,9 @@ namespace XenoEnergistics.Core
             XenoEnergistics.Net.ServerMessenger.ClearRoundCaches();
 #endif
 #if CLIENT
-            XenoEnergistics.UI.XeFabricatorBridge.Reset();
-            XenoEnergistics.UI.XeWirelessHotkeyController.Reset();
-            XenoEnergistics.UI.XeVanillaDisplayUiBuilder.ClosePopup();
-            XenoEnergistics.UI.XeCabinetQuickRuleOverlay.Reset();
-            XenoEnergistics.UI.XeFloorCollectorOverlay.Reset();
-            XenoEnergistics.UI.XeDockTransferOverlay.Reset();
-            XenoEnergistics.UI.XeDragDropBridge.Clear();
-            XenoEnergistics.Rendering.XeCabinetLocatorOverlay.Clear();
-            XenoEnergistics.Rendering.XeDisplayChrome.Reset();
+            // Single owner for client overlay/UI/render cache resets (avoids double-resetting overlays).
             XenoEnergistics.Net.ClientMessenger.ClearCaches();
+            XenoEnergistics.Rendering.XeRenderLabels.Invalidate();
 #endif
         }
 
@@ -213,17 +188,19 @@ namespace XenoEnergistics.Core
             // Never tick simulation/accounting while on RoundSummaryScreen, main menu, unloading, or
             // during CampaignMode.SelectSummaryScreen's background Task.Run(StartRound) transition.
             if (!IsActiveGameplayContext()) { return; }
+            // Run deferred round-start initialization even if singleplayer starts paused so
+            // controllers, energy pools, wireless power, and optional compat patches initialize immediately.
+            if (pendingRoundStartInit)
+            {
+                RunRoundStartInitOnMainThread();
+            }
+
 #if CLIENT
             // Singleplayer Pause / Map tab / Settings / Console / Focus-Lost / Slideshow freezes
             // Screen.Selected.Update and Entity.Spawner.Update while still firing PluginOnPostUpdateDelegate at 60Hz.
             // Keep IsActiveGameplayContext() true for read-only HUD/display rendering, but pause all simulation ticks.
             if (GameMain.Instance?.Paused == true) { return; }
 #endif
-
-            if (pendingRoundStartInit)
-            {
-                RunRoundStartInitOnMainThread();
-            }
 
             if (Authority.IsClientOnly)
             {
@@ -274,6 +251,8 @@ namespace XenoEnergistics.Core
             hookService = null;
 
             RunAllRoundResets();
+            XenoEnergistics.Display.XeDisplayClusterManager.ClearEventHandlers();
+            XenoEnergistics.Display.XeVanillaDisplayService.ClearEventHandlers();
             XenoEnergistics.Compat.HomeAndHarborCompat.ClearTransientSaveGuard();
             XenoEnergistics.Compat.HomeAndHarborCompat.Reset();
             XeSessionLifecycle.RunStaticCacheResets();

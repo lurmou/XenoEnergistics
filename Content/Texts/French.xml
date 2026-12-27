@@ -1000,4 +1000,7 @@ Cliquer pour configurer Conserver / Quota de stock</xe.ui.cabxe.tip>
   <xe.power.breakdown.charge.short>Charge Matrice</xe.power.breakdown.charge.short>
   <xe.power.card.top>Principaux Consommateurs</xe.power.card.top>
   <xe.power.card.topmore>+%1 appareils actifs</xe.power.card.topmore>
+  <xe.hud.outofrange>Hors de portée</xe.hud.outofrange>
+  <xe.net.cabcontents.protected>Protégé</xe.net.cabcontents.protected>
+  <xe.net.cabcontents.protected.tip>Objet de mission ou protégé : exclu de l'extraction automatique.</xe.net.cabcontents.protected.tip>
 </infotexts>

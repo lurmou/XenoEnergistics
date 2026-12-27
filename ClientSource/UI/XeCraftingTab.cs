@@ -828,6 +828,7 @@ namespace XenoEnergistics.UI
         }
 
         private static readonly Dictionary<string, string> MachineTagDisplayNameCache = new(StringComparer.OrdinalIgnoreCase);
+        private static LanguageIdentifier _cachedMachineNameLang;
 
         public static void ResetStaticCache()
         {
@@ -951,9 +952,14 @@ namespace XenoEnergistics.UI
             {
                 return prefab.Name.Value;
             }
-            if (MachineTagDisplayNameCache.TryGetValue(filterId, out var cachedName))
+            if (MachineTagDisplayNameCache.TryGetValue(filterId, out var cachedName) && _cachedMachineNameLang == GameSettings.CurrentConfig.Language)
             {
                 return cachedName;
+            }
+            if (_cachedMachineNameLang != GameSettings.CurrentConfig.Language)
+            {
+                _cachedMachineNameLang = GameSettings.CurrentConfig.Language;
+                MachineTagDisplayNameCache.Clear();
             }
             var tagId = filterId.ToIdentifier();
             foreach (var p in ItemPrefab.Prefabs)

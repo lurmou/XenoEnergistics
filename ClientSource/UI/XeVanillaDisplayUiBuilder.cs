@@ -66,7 +66,7 @@ namespace XenoEnergistics.UI
             if (_rootFrame != null)
             {
                 _rootFrame.Visible = false;
-                _rootFrame.RectTransform.Parent = null;
+                _rootFrame.Parent?.RemoveChild(_rootFrame);
                 _rootFrame = null;
             }
             _cloneOverlay = null;
@@ -93,7 +93,7 @@ namespace XenoEnergistics.UI
         {
             if (!IsOpen) { return; }
 
-            if (GameMain.GameSession == null ||
+            if (!XeRuntime.IsActiveGameplayContext() ||
                 GUI.PauseMenuOpen ||
                 GUI.DisableHUD ||
                 character == null ||
@@ -249,7 +249,7 @@ namespace XenoEnergistics.UI
             if (_rootFrame != null)
             {
                 _rootFrame.Visible = false;
-                _rootFrame.RectTransform.Parent = null;
+                _rootFrame.Parent?.RemoveChild(_rootFrame);
                 _rootFrame = null;
             }
             _lastGraphicsW = GameMain.GraphicsWidth;

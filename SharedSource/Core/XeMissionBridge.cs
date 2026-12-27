@@ -523,9 +523,7 @@ namespace XenoEnergistics.Core
                 return true;
             }
 
-            CharacterTeamType playerTeam = Submarine.MainSub?.TeamID is { } mainTeam && mainTeam != CharacterTeamType.None
-                ? mainTeam
-                : CharacterTeamType.Team1;
+            CharacterTeamType playerTeam = XenoEnergistics.Network.SubmarineBoundaryGuard.ResolveEffectivePlayerTeam(actor, targetSub ?? spawnedItem.Submarine ?? Submarine.MainSub);
 
             if (actor?.TeamID == playerTeam)
             {

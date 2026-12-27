@@ -1930,10 +1930,21 @@ namespace XenoEnergistics.Core
                             continue;
                         }
 
+                        if (it.Prefab == null || (it.Prefab.HideInMenus && string.IsNullOrWhiteSpace(it.Prefab.Name?.Value)))
+                        {
+                            continue;
+                        }
                         bool degraded = it.MaxCondition > 0f && it.ConditionPercentage < 99f;
-                        AddCount(it.Prefab.Identifier, degraded ? XeNetBusItemFlags.Degraded : XeNetBusItemFlags.None, 1);
+                        bool protectedItem = XenoEnergistics.Storage.XeVaultSerializer.HasRestrictedOriginOrStealingFlags(it) ||
+                                             XeMissionBridge.IsProtectedMissionItem(it) ||
+                                             XenoEnergistics.Compat.HomeAndHarborCompat.IsTrackedColonyResourceItem(it) ||
+                                             it.HasTag(Tags.DontTakeItems);
+                        byte outerFlags = (byte)((degraded ? XeNetBusItemFlags.Degraded : XeNetBusItemFlags.None) |
+                                                 (protectedItem ? XeNetBusItemFlags.Protected : XeNetBusItemFlags.None));
+                        AddCount(it.Prefab.Identifier, outerFlags, 1);
 
-                        // Also preview 1-level nested items inside sub-containers (e.g. oxygen tank inside diving suit, tools inside toolbox)
+                        // Also preview 1-level nested items inside sub-containers (e.g. oxygen tank inside diving suit, tools inside toolbox).
+                        // Skip internal hidden projectile/charge prefabs with no display name (e.g. plasmabolt inside modded ammo boxes).
                         foreach (var subIc in it.GetComponents<Barotrauma.Items.Components.ItemContainer>())
                         {
                             var subInv = subIc?.Inventory;
@@ -1951,9 +1962,19 @@ namespace XenoEnergistics.Core
                                 for (int ii = 0; ii < innerItems.Count; ii++)
                                 {
                                     var inner = innerItems[ii];
-                                    if (inner == null || inner.Removed) { continue; }
+                                    if (inner == null || inner.Removed || inner.Prefab == null) { continue; }
+                                    if (inner.Prefab.HideInMenus && string.IsNullOrWhiteSpace(inner.Prefab.Name?.Value))
+                                    {
+                                        continue;
+                                    }
                                     bool innerDegraded = inner.MaxCondition > 0f && inner.ConditionPercentage < 99f;
-                                    byte innerFlags = (byte)(XeNetBusItemFlags.Nested | (innerDegraded ? XeNetBusItemFlags.Degraded : XeNetBusItemFlags.None));
+                                    bool innerProtected = XenoEnergistics.Storage.XeVaultSerializer.HasRestrictedOriginOrStealingFlags(inner) ||
+                                                          XeMissionBridge.IsProtectedMissionItem(inner) ||
+                                                          XenoEnergistics.Compat.HomeAndHarborCompat.IsTrackedColonyResourceItem(inner) ||
+                                                          inner.HasTag(Tags.DontTakeItems);
+                                    byte innerFlags = (byte)(XeNetBusItemFlags.Nested |
+                                                             (innerDegraded ? XeNetBusItemFlags.Degraded : XeNetBusItemFlags.None) |
+                                                             (innerProtected ? XeNetBusItemFlags.Protected : XeNetBusItemFlags.None));
                                     AddCount(inner.Prefab.Identifier, innerFlags, 1);
                                 }
                             }

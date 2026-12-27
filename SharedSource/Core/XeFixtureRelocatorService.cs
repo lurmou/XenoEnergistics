@@ -272,11 +272,11 @@ namespace XenoEnergistics.Core
             }
         }
 
-        private static readonly Identifier PackedFixturePrefabId = new("xe_packed_fixture");
+        private static readonly Identifier PackedFixturePrefabId = XeIds.PackedFixture;
         private static readonly Identifier JunctionBoxTag = new("junctionbox");
-        private static readonly Identifier DontTakeTag = new("donttakeitems");
-        private static readonly Identifier HiddenTag = new("hidden");
-        private static readonly Identifier TurretAmmoSourceTag = new("turretammosource");
+        private static readonly Identifier DontTakeTag = XeTags.DontTakeItems;
+        private static readonly Identifier HiddenTag = XeTags.Hidden;
+        private static readonly Identifier TurretAmmoSourceTag = XeTags.TurretAmmoSource;
         private static readonly Identifier OxygenGeneratorComp = new("OxygenGenerator");
         private static readonly Identifier SonarComp = new("Sonar");
         private static readonly Identifier MiniMapComp = new("MiniMap");
@@ -567,9 +567,9 @@ namespace XenoEnergistics.Core
                 return false;
             }
             if (target.DisallowSelling ||
-                target.StolenDuringRound ||
-                target.IsSalvageMissionItem ||
-                (target.SpawnedInNonPlayerOutpostOrSubmarine && !target.AllowStealing) ||
+                XenoEnergistics.Storage.XeVaultSerializer.HasRestrictedOriginOrStealingFlags(target) ||
+                XenoEnergistics.Core.XeMissionBridge.IsProtectedMissionItem(target) ||
+                XenoEnergistics.Compat.HomeAndHarborCompat.IsTrackedColonyResourceItem(target) ||
                 target.GetComponent<ConnectionPanel>()?.Locked == true)
             {
                 return false;
@@ -830,6 +830,11 @@ namespace XenoEnergistics.Core
                 }
             }
 
+            if (Entity.Spawner == null)
+            {
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+            }
+
             if (!ItemPrefab.Prefabs.TryGet(PackedFixturePrefabId, out ItemPrefab? packedPrefab) || packedPrefab == null)
             {
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
@@ -868,8 +873,7 @@ namespace XenoEnergistics.Core
                     }
                 }
             }
-            XeVanillaDisplayService.OnItemRemoved(target);
-            XeWirelessPowerGridService.OnItemRemoved(target);
+            XeSessionLifecycle.NotifyItemRemovedFromWorld(target);
 
             void PopulatePacked(Item spawned)
             {
@@ -987,6 +991,11 @@ namespace XenoEnergistics.Core
                 }
             }
 
+            if (Entity.Spawner == null)
+            {
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+            }
+
             float savedScale = comp.SavedScale;
             float savedCondPct = comp.SavedConditionPct;
             string savedTags = comp.SavedTags;
@@ -1028,13 +1037,16 @@ namespace XenoEnergistics.Core
                     if (!string.IsNullOrWhiteSpace(savedTags))
                     {
                         var parts = savedTags.Split(',', StringSplitOptions.RemoveEmptyEntries);
-                        for (int i = 0; i < parts.Length; i++)
+                        int appliedTags = 0;
+                        for (int i = 0; i < parts.Length && appliedTags < 32; i++)
                         {
                             string t = parts[i].Trim();
-                            if (!string.IsNullOrEmpty(t))
+                            if (string.IsNullOrEmpty(t) || IsRestrictedDeployTag(t))
                             {
-                                spawned.AddTag(t.ToIdentifier());
+                                continue;
                             }
+                            spawned.AddTag(t.ToIdentifier());
+                            appliedTags++;
                         }
                     }
                     if (TryParseColorRgba(savedColor, out var parsedColor))
@@ -1109,14 +1121,14 @@ namespace XenoEnergistics.Core
                     {
                         h.AttachToWall();
 #if SERVER
-                        if (GameMain.NetworkMember is { IsServer: true })
+                        if (Authority.IsMultiplayerServer)
                         {
                             spawned.CreateServerEvent(h);
                         }
 #endif
                     }
 #if SERVER
-                    if (GameMain.NetworkMember is { IsServer: true })
+                    if (Authority.IsMultiplayerServer)
                     {
                         SyncDeployedEditableProperties(spawned);
                     }
@@ -1154,7 +1166,7 @@ namespace XenoEnergistics.Core
 
         private static void SyncDeployedEditableProperties(Item spawned)
         {
-            if (GameMain.Server == null || spawned == null || spawned.Removed)
+            if (!Authority.IsMultiplayerServer || spawned == null || spawned.Removed)
             {
                 return;
             }
@@ -1295,6 +1307,22 @@ namespace XenoEnergistics.Core
             "xe.relocator.linkedmachine" => XeResultCode.InvalidTarget,
             _ => XeResultCode.InvalidTarget
         };
+
+        private static readonly HashSet<string> RestrictedDeployTags = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "donttakeitems",
+            "dontsellitems",
+            "ignoredbyai",
+            "missionitem",
+            "stolen",
+            "allowstealing",
+            "allowcleanup"
+        };
+
+        private static bool IsRestrictedDeployTag(string tag)
+        {
+            return tag.Length > 48 || RestrictedDeployTags.Contains(tag);
+        }
 
         private static string JoinTags(IReadOnlyCollection<Identifier>? tags)
         {

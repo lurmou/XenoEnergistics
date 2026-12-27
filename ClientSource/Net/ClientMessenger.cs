@@ -46,6 +46,8 @@ namespace XenoEnergistics.Net
         private static readonly PendingEntityBuffer<XeNetDisplayConfigSync> PendingDisplayConfigSyncs = new(maxEntries: 128, ttlSeconds: 15.0);
         private static readonly PendingEntityBuffer<XeNetPowerHubModeSync> PendingPowerHubModeSyncs = new(maxEntries: 128, ttlSeconds: 15.0);
         private static readonly PendingEntityBuffer<XeNetVanillaDisplayVisualSync> PendingVanillaDisplayVisualSyncs = new(maxEntries: 128, ttlSeconds: 15.0);
+        private static readonly PendingEntityBuffer<XeNetControllerConfigSync> PendingControllerConfigSyncs = new(maxEntries: 128, ttlSeconds: 15.0);
+        private static readonly PendingEntityBuffer<XeNetTerminalPresetSync> PendingTerminalPresetSyncs = new(maxEntries: 128, ttlSeconds: 15.0);
 
         public static int ProjectionVersion { get; private set; }
 
@@ -56,7 +58,7 @@ namespace XenoEnergistics.Net
         private static bool initialized;
 
         private static bool ShouldDropIncomingPacket() =>
-            Submarine.Unloading || GameMain.GameSession?.RoundEnding == true;
+            XeSessionLifecycle.IsUnloadingOrRoundEnding;
 
         public static event Action<ushort, XeBusConfig, ushort[]>? OnBusConfigSynced;
         public static event Action<XeNetGridHeader>? OnGridStatusSynced;
@@ -152,8 +154,9 @@ namespace XenoEnergistics.Net
                 postUpdateHook = OnClientPostUpdate;
                 hookService.RegisterHook(postUpdateHook);
             }
-            catch
+            catch (Exception ex)
             {
+                XeLog.Error($"ClientMessenger failed to register post-update hook: {ex.Message}");
                 hookService = null;
                 postUpdateHook = null;
             }
@@ -223,6 +226,8 @@ namespace XenoEnergistics.Net
             if (PendingDisplayConfigSyncs.Count > 0) { PendingDisplayConfigSyncs.FlushReady(now, static (_, pkt) => TryApplyDisplayConfigSync(pkt)); }
             if (PendingPowerHubModeSyncs.Count > 0) { PendingPowerHubModeSyncs.FlushReady(now, static (_, pkt) => TryApplyPowerHubModeSync(pkt)); }
             if (PendingVanillaDisplayVisualSyncs.Count > 0) { PendingVanillaDisplayVisualSyncs.FlushReady(now, static (_, pkt) => TryApplyVanillaDisplayVisualSync(pkt)); }
+            if (PendingControllerConfigSyncs.Count > 0) { PendingControllerConfigSyncs.FlushReady(now, static (_, pkt) => TryApplyControllerConfigSync(pkt)); }
+            if (PendingTerminalPresetSyncs.Count > 0) { PendingTerminalPresetSyncs.FlushReady(now, static (_, pkt) => TryApplyTerminalPresetSync(pkt)); }
             ushort activeId = TerminalViewModel.CurrentActiveTerminalId;
             if (activeId == 0)
             {
@@ -276,7 +281,9 @@ namespace XenoEnergistics.Net
             PendingDisplayConfigSyncs.Clear();
             PendingPowerHubModeSyncs.Clear();
             PendingVanillaDisplayVisualSyncs.Clear();
-            ProjectionVersion = 0;
+            PendingControllerConfigSyncs.Clear();
+            PendingTerminalPresetSyncs.Clear();
+            ProjectionVersion++;
             TerminalViewModel.ResetAllSessions();
             XeDragDropBridge.Clear();
             XeCabinetLocatorOverlay.Clear();
@@ -708,6 +715,7 @@ namespace XenoEnergistics.Net
                 }
             }
 
+            ProjectionVersion++;
             XeCommandBus.NotifyGridDirectory(packet);
         }
 
@@ -741,7 +749,7 @@ namespace XenoEnergistics.Net
 
         private static void OnWirelessBridgeConfigSync(XeNetWirelessBridgeConfigSync packet)
         {
-            if (packet.BridgeId == 0) { return; }
+            if (ShouldDropIncomingPacket() || packet.BridgeId == 0) { return; }
             if (!TryApplyWirelessBridgeConfigSync(packet))
             {
                 PendingWirelessBridgeConfigSyncs.Store(packet.BridgeId, packet, Timing.TotalTime);
@@ -762,7 +770,7 @@ namespace XenoEnergistics.Net
 
         private static void OnAssemblerStateSync(XeNetAssemblerStateSync packet)
         {
-            if (packet.EntityId == 0) { return; }
+            if (ShouldDropIncomingPacket() || packet.EntityId == 0) { return; }
             if (!TryApplyAssemblerStateSync(packet))
             {
                 PendingAssemblerStateSyncs.Store(packet.EntityId, packet, Timing.TotalTime);
@@ -784,8 +792,9 @@ namespace XenoEnergistics.Net
 
         private static void OnDisplayConfigSync(XeNetDisplayConfigSync packet)
         {
-            if (packet.PanelId == 0) { return; }
+            if (ShouldDropIncomingPacket() || packet.PanelId == 0) { return; }
             DisplayConfigVersions[packet.PanelId] = DisplayConfigVersions.TryGetValue(packet.PanelId, out int ver) ? ver + 1 : 1;
+            ProjectionVersion++;
             if (!TryApplyDisplayConfigSync(packet))
             {
                 PendingDisplayConfigSyncs.Store(packet.PanelId, packet, Timing.TotalTime);
@@ -794,6 +803,15 @@ namespace XenoEnergistics.Net
 
         private static void OnDisplayTelemetrySync(XeNetDisplayTelemetrySync packet)
         {
+            if (ShouldDropIncomingPacket()) { return; }
+            if (string.IsNullOrEmpty(packet.TelemetryJson))
+            {
+                if (packet.MasterPanelId == 0)
+                {
+                    XeDisplayTelemetryService.ClearClientHudTelemetry();
+                }
+                return;
+            }
             var snap = XeDisplayTelemetryService.DeserializeTelemetry(packet.TelemetryJson);
             if (snap != null)
             {
@@ -804,8 +822,10 @@ namespace XenoEnergistics.Net
 
         private static void OnVanillaDisplayBindSync(XeNetVanillaDisplayBindSync packet)
         {
+            if (ShouldDropIncomingPacket()) { return; }
             var binding = packet.Bound ? XeVanillaDisplayCodec.DeserializeBinding(packet.BindingJson) : null;
             XeVanillaDisplayService.ApplySyncedBinding(packet.DisplayItemId, packet.Bound, binding);
+            ProjectionVersion++;
         }
 
         private static void OnDisplayDirectorySync(XeNetDisplayDirectorySync packet)
@@ -823,7 +843,7 @@ namespace XenoEnergistics.Net
                 {
                     var parsed = System.Text.Json.JsonSerializer.Deserialize<List<XeDisplayDirectoryEntry>>(
                         packet.DirectoryJson,
-                        new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase });
+                        XePersistentJson.DefaultOptions);
                     if (parsed != null) { entries = parsed; }
                 }
                 catch
@@ -873,7 +893,8 @@ namespace XenoEnergistics.Net
 
         private static void OnPowerHubModeSync(XeNetPowerHubModeSync packet)
         {
-            if (packet.HubId == 0) { return; }
+            if (ShouldDropIncomingPacket() || packet.HubId == 0) { return; }
+            ProjectionVersion++;
             if (!TryApplyPowerHubModeSync(packet))
             {
                 PendingPowerHubModeSyncs.Store(packet.HubId, packet, Timing.TotalTime);
@@ -882,6 +903,7 @@ namespace XenoEnergistics.Net
 
         private static void OnWirelessPowerStateSync(XeNetWirelessPowerStateSync packet)
         {
+            if (ShouldDropIncomingPacket()) { return; }
             var profile = Enum.IsDefined(typeof(XenoEnergistics.Power.XePowerGridProfile), packet.ActiveProfile)
                 ? (XenoEnergistics.Power.XePowerGridProfile)packet.ActiveProfile
                 : XenoEnergistics.Power.XePowerGridProfile.Normal;
@@ -901,6 +923,7 @@ namespace XenoEnergistics.Net
                 packet.Ema30sDemandWatts,
                 packet.WirelessCapacityWatts,
                 packet.IncludeEntries);
+            ProjectionVersion++;
         }
 
         public static bool TryTakePendingPackedFixtureSync(ushort itemId, out XeNetPackedFixtureSync packet)
@@ -974,15 +997,15 @@ namespace XenoEnergistics.Net
 
         private static void OnProtocolVersionSync(XeNetProtocolVersionSync packet)
         {
-            if (Submarine.Unloading) { return; }
+            if (XeSessionLifecycle.IsUnloading) { return; }
             if (packet.RoundEpoch != 0 && packet.RoundEpoch != lastServerRoundEpoch)
             {
                 ClearCaches();
                 lastServerRoundEpoch = packet.RoundEpoch;
             }
             if (packet.SchemaVersion == XeNetProtocol.SchemaVersion) { return; }
-            string msg = $"[XenoEnergistics] Network protocol mismatch (server={packet.SchemaVersion:X8}, client={XeNetProtocol.SchemaVersion:X8}). Update both client and server to the same mod version.";
-            try { PluginServiceProvider.GetService<IDebugConsole>()?.ThrowError(msg); } catch { }
+            string msg = $"Network protocol mismatch (server={packet.SchemaVersion:X8}, client={XeNetProtocol.SchemaVersion:X8}). Update both client and server to the same mod version.";
+            XeLog.Error(msg);
             XeToastOverlay.Show(
                 TextManager.Get("xe.result.protocolmismatch").Fallback($"XE protocol mismatch (S:{packet.SchemaVersion:X4} / C:{XeNetProtocol.SchemaVersion:X4})").Value,
                 XeToastTone.Error);
@@ -1009,7 +1032,7 @@ namespace XenoEnergistics.Net
 
         private static void OnDriveConfigSync(XeNetDriveConfigSync packet)
         {
-            if (packet.DriveId == 0) { return; }
+            if (ShouldDropIncomingPacket() || packet.DriveId == 0) { return; }
             ProjectionVersion++;
             if (!TryApplyDriveConfigSync(packet))
             {
@@ -1017,9 +1040,28 @@ namespace XenoEnergistics.Net
             }
         }
 
+        private static bool TryApplyControllerConfigSync(XeNetControllerConfigSync packet)
+        {
+            var cfg = new XeControllerConfig
+            {
+                StorageIdTags = packet.StorageIdTags ?? string.Empty,
+                AdminIdTags = packet.AdminIdTags ?? string.Empty,
+                CraftIdTags = packet.CraftIdTags ?? string.Empty,
+                RestartDelaySeconds = Math.Clamp(packet.RestartDelaySeconds, 0f, 30f)
+            };
+            if (Entity.FindEntityByID(packet.ControllerId) is Item item &&
+                !item.Removed &&
+                item.GetComponent<Barotrauma.Items.Components.XeControllerComponent>() is { } ctrl)
+            {
+                ctrl.ApplyConfig(cfg);
+                return true;
+            }
+            return false;
+        }
+
         private static void OnControllerConfigSync(XeNetControllerConfigSync packet)
         {
-            if (packet.ControllerId == 0) { return; }
+            if (ShouldDropIncomingPacket() || packet.ControllerId == 0) { return; }
             var cfg = new XeControllerConfig
             {
                 StorageIdTags = packet.StorageIdTags ?? string.Empty,
@@ -1029,11 +1071,9 @@ namespace XenoEnergistics.Net
             };
             ControllerConfigCache[packet.ControllerId] = cfg.Clone();
             ProjectionVersion++;
-            if (Entity.FindEntityByID(packet.ControllerId) is Item item &&
-                !item.Removed &&
-                item.GetComponent<Barotrauma.Items.Components.XeControllerComponent>() is { } ctrl)
+            if (!TryApplyControllerConfigSync(packet))
             {
-                ctrl.ApplyConfig(cfg);
+                PendingControllerConfigSyncs.Store(packet.ControllerId, packet, Timing.TotalTime);
             }
             OnControllerConfigSynced?.Invoke(packet.ControllerId, cfg);
         }
@@ -1058,7 +1098,7 @@ namespace XenoEnergistics.Net
 
         private static void OnCellSellProtectSync(XeNetCellSellProtectSync packet)
         {
-            if (packet.CellItemId == 0) { return; }
+            if (ShouldDropIncomingPacket() || packet.CellItemId == 0) { return; }
             if (!TryApplyCellSellProtectSync(packet))
             {
                 PendingCellSellProtectSyncs.Store(packet.CellItemId, packet, Timing.TotalTime);
@@ -1076,6 +1116,7 @@ namespace XenoEnergistics.Net
 
         private static void OnStoreVirtualStockSync(XeNetStoreVirtualStockSync packet)
         {
+            if (ShouldDropIncomingPacket()) { return; }
             XeVanillaIntegrationBridge.ApplyClientVirtualStockSync(packet);
         }
 
@@ -1094,7 +1135,7 @@ namespace XenoEnergistics.Net
 
         private static void OnVanillaDisplayVisualSync(XeNetVanillaDisplayVisualSync packet)
         {
-            if (packet.DisplayItemId == 0) { return; }
+            if (ShouldDropIncomingPacket() || packet.DisplayItemId == 0) { return; }
             if (!TryApplyVanillaDisplayVisualSync(packet))
             {
                 PendingVanillaDisplayVisualSyncs.Store(packet.DisplayItemId, packet, Timing.TotalTime);
@@ -1113,6 +1154,7 @@ namespace XenoEnergistics.Net
 
         private static void OnStatusMonitorSearchResult(XeNetStatusMonitorSearchResult packet)
         {
+            if (ShouldDropIncomingPacket()) { return; }
             XeCommandBus.NotifyStatusMonitorSearchReady(packet);
         }
 
@@ -1122,19 +1164,31 @@ namespace XenoEnergistics.Net
             gameNetwork?.Send(XeNetHeader.TerminalPresetUpdate, req);
         }
 
-        private static void OnTerminalPresetSync(XeNetTerminalPresetSync packet)
+        private static bool TryApplyTerminalPresetSync(XeNetTerminalPresetSync packet)
         {
-            if (packet.TerminalId == 0) { return; }
             string normFilter = packet.DefaultOpenFilter ?? string.Empty;
             string normPinned = packet.PinnedFilterIds ?? string.Empty;
-            TerminalPresetCache[packet.TerminalId] = (normFilter, normPinned);
-            ProjectionVersion++;
             if (Entity.FindEntityByID(packet.TerminalId) is Item item &&
                 !item.Removed &&
                 item.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>() is { } term)
             {
                 term.DefaultOpenFilter = normFilter;
                 term.PinnedFilterIds = normPinned;
+                return true;
+            }
+            return false;
+        }
+
+        private static void OnTerminalPresetSync(XeNetTerminalPresetSync packet)
+        {
+            if (ShouldDropIncomingPacket() || packet.TerminalId == 0) { return; }
+            string normFilter = packet.DefaultOpenFilter ?? string.Empty;
+            string normPinned = packet.PinnedFilterIds ?? string.Empty;
+            TerminalPresetCache[packet.TerminalId] = (normFilter, normPinned);
+            ProjectionVersion++;
+            if (!TryApplyTerminalPresetSync(packet))
+            {
+                PendingTerminalPresetSyncs.Store(packet.TerminalId, packet, Timing.TotalTime);
             }
             XeCommandBus.NotifyTerminalPresetSynced(packet.TerminalId, normFilter, normPinned);
         }
@@ -1153,6 +1207,7 @@ namespace XenoEnergistics.Net
 
         private static void OnStoreDeliverToXeResult(XeNetStoreDeliverToXeResult packet)
         {
+            if (ShouldDropIncomingPacket()) { return; }
             XeVanillaIntegrationBridge.ShowStoreDeliverNotification(packet.DepositedCount, packet.OverflowCount);
         }
 
@@ -1170,6 +1225,7 @@ namespace XenoEnergistics.Net
 
         private static void OnFloorCollectorScanResult(XeNetFloorCollectorScanResult packet)
         {
+            if (ShouldDropIncomingPacket()) { return; }
             XeCommandBus.NotifyFloorCollectorScanReady(packet);
         }
 
@@ -1187,6 +1243,7 @@ namespace XenoEnergistics.Net
 
         private static void OnDockTransferStatusResult(XeNetDockTransferStatus packet)
         {
+            if (ShouldDropIncomingPacket()) { return; }
             XeCommandBus.NotifyDockTransferStatusReady(packet);
         }
     }

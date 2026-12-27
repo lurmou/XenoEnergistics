@@ -190,12 +190,7 @@ namespace Barotrauma.Items.Components
                 : $"{detailLine}\n{description}";
         }
 
-        private static string GetQualityHex(int quality) => quality switch
-        {
-            1 => "#78E08F",
-            2 => "#64B5F6",
-            _ => "#FFD54F"
-        };
+        private static string GetQualityHex(int quality) => XeMath.GetQualityHex(quality);
 #endif
     }
 }

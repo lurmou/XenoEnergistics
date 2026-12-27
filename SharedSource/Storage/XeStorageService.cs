@@ -64,9 +64,6 @@ namespace XenoEnergistics.Storage
             "ConditionStorage",
             "SlotStackManager"
         };
-        private static readonly System.Reflection.PropertyInfo? MemoryValueProp =
-            typeof(ItemComponent).Assembly.GetType("Barotrauma.Items.Components.MemoryComponent")
-                ?.GetProperty("Value", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
 
         private enum MountOpKind
         {
@@ -89,7 +86,7 @@ namespace XenoEnergistics.Storage
         private static readonly Identifier CellTag = new("xe_storage_cell");
         private static readonly Identifier ArtifactTag = new("alienartifact");
         private static readonly Identifier GeneticTag = new("geneticmaterial");
-        private static readonly Identifier DontTakeTag = new("donttakeitems");
+        private static readonly Identifier DontTakeTag = XeTags.DontTakeItems;
 
         private sealed class MountedContainer
         {
@@ -265,7 +262,10 @@ namespace XenoEnergistics.Storage
 
         public static void ClearStaticCaches()
         {
-            PrefabVirtualCellCache.Clear();
+            lock (PrefabVirtualCellCache)
+            {
+                PrefabVirtualCellCache.Clear();
+            }
         }
 
         public const int MaxExtractBatch = 128;
@@ -280,6 +280,7 @@ namespace XenoEnergistics.Storage
         private readonly Dictionary<ushort, List<ushort>> _gridToLinkedCabinets = new();
         private readonly Dictionary<ushort, List<ushort>> _debugVirtualContainersByGrid = new();
         private readonly Dictionary<ushort, ushort> _driveToGrid = new();
+        private readonly Dictionary<ushort, List<ushort>> _gridToDrives = new();
         private readonly Dictionary<ushort, List<ushort>> _driveToCells = new();
         private readonly Dictionary<ushort, MountedCell> _mountedCells = new();
         private readonly HashSet<ushort> _pendingVirtualRemoveIds = new();
@@ -705,7 +706,7 @@ namespace XenoEnergistics.Storage
                 {
                     var it = Item.ItemList[i];
                     if (it == null || it.Removed || seenCellIds.Contains(it.ID)) { continue; }
-                    if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(it.Submarine)) { continue; }
+                    if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(it.Submarine, team)) { continue; }
                     if (allowedSubs != null && !allowedSubs.Contains(it.Submarine)) { continue; }
                     if (it.GetComponent<XeStorageCellComponent>() is not { } cellComp) { continue; }
                     int removed = cellComp.Store.PurgeMissingPrefabs(id => ItemPrefab.Prefabs.ContainsKey(id));
@@ -1219,12 +1220,15 @@ namespace XenoEnergistics.Storage
                                 }
                                 catch (System.IO.InvalidDataException ex)
                                 {
-                                    try { Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError($"[XenoEnergistics] Vault extract restore rejected: {ex.Message}", ex); } catch { }
+                                    XeLog.InvalidData("Vault extract restore", ex);
                                     restored = null;
                                 }
                                 if (restored == null || restored.Removed)
                                 {
-                                    cellMc.Cell.Store.TryInsertVault(vaultRecord);
+                                    if (!cellMc.Cell.Store.TryInsertVault(vaultRecord))
+                                    {
+                                        XeLog.Error($"Vault rollback failed after restore error (cell={cellMc.CellId}, key={vaultRecord.Key.Identifier}).");
+                                    }
                                     continue;
                                 }
 
@@ -1252,7 +1256,10 @@ namespace XenoEnergistics.Storage
                                         break;
                                     }
 
-                                    cellMc.Cell.Store.TryInsertVault(vaultRecord);
+                                    if (!cellMc.Cell.Store.TryInsertVault(vaultRecord))
+                                    {
+                                        XeLog.Error($"Vault rollback failed after actor inventory full (cell={cellMc.CellId}, key={vaultRecord.Key.Identifier}).");
+                                    }
                                     RemoveItemTree(restored);
                                     sawFullActorInventory = true;
                                     stopActorFull = true;
@@ -1453,7 +1460,17 @@ namespace XenoEnergistics.Storage
                 {
                     Item h = heldItems[i];
                     if (h.Removed) { continue; }
-                    if (TryInsertItemIntoGrid(grid!.GridId, h, actor, excludeContainerId: 0, out var code))
+                    if (ItemTreeContainsEntityId(h, terminalId))
+                    {
+                        lastFailCode = XeResultCode.InvalidTarget;
+                        continue;
+                    }
+                    if (!IsActorAllowedToDepositItem(actor!, h))
+                    {
+                        lastFailCode = XeResultCode.Unauthorized;
+                        continue;
+                    }
+                    if (TryInsertItemIntoGrid(grid!.GridId, h, actor, excludeContainerId: terminalId, out var code))
                     {
                         moved++;
                     }
@@ -1515,7 +1532,17 @@ namespace XenoEnergistics.Storage
                 {
                     var it = candidateItems[i];
                     if (it.Removed) { continue; }
-                    if (TryInsertItemIntoGrid(grid!.GridId, it, actor, excludeContainerId: 0, out var code))
+                    if (ItemTreeContainsEntityId(it, terminalId))
+                    {
+                        lastFail = XeResultCode.InvalidTarget;
+                        continue;
+                    }
+                    if (!IsActorAllowedToDepositItem(actor!, it))
+                    {
+                        lastFail = XeResultCode.Unauthorized;
+                        continue;
+                    }
+                    if (TryInsertItemIntoGrid(grid!.GridId, it, actor, excludeContainerId: terminalId, out var code))
                     {
                         moved++;
                     }
@@ -1540,6 +1567,20 @@ namespace XenoEnergistics.Storage
         }
 
         public XeCommandResult ExecuteDepositItems(Character? actor, ushort terminalId, IReadOnlyList<ushort> itemIds)
+            => ExecuteDepositItemsCore(actor, terminalId, itemIds, excludeAllowCleanupCrates: false);
+
+        /// <summary>
+        /// Deposit path used by AI cleanup: never routes cleaned items back into portable
+        /// <c>allowcleanup</c> crates (e.g. mediccrate / metalcrate), preventing crate &lt;-&gt; terminal loops.
+        /// </summary>
+        public XeCommandResult ExecuteCleanupDepositItems(Character? actor, ushort terminalId, IReadOnlyList<ushort> itemIds)
+            => ExecuteDepositItemsCore(actor, terminalId, itemIds, excludeAllowCleanupCrates: true);
+
+        private XeCommandResult ExecuteDepositItemsCore(
+            Character? actor,
+            ushort terminalId,
+            IReadOnlyList<ushort> itemIds,
+            bool excludeAllowCleanupCrates)
         {
             EnsureNetworkBound();
             if (!ValidateTerminalInteraction(actor, terminalId, out _, out var grid, out var fail))
@@ -1583,7 +1624,7 @@ namespace XenoEnergistics.Storage
                         continue;
                     }
 
-                    if (TryInsertItemIntoGrid(grid!.GridId, item, actor, excludeContainerId: terminalId, out var code))
+                    if (TryInsertItemIntoGrid(grid!.GridId, item, actor, excludeContainerId: terminalId, out var code, excludeAllowCleanupCrates: excludeAllowCleanupCrates))
                     {
                         moved++;
                     }
@@ -1845,6 +1886,10 @@ namespace XenoEnergistics.Storage
             {
                 return false;
             }
+            if (terminalId != 0 && _boundNetwork.GetGridForEntity(terminalId)?.GridId != gridId)
+            {
+                return false;
+            }
             if (!XePermissionGuard.IsCharacterInteractionEligible(actor) || !_boundNetwork.HasStoragePermission(actor, gridId))
             {
                 return false;
@@ -1905,12 +1950,15 @@ namespace XenoEnergistics.Storage
                             }
                             catch (System.IO.InvalidDataException ex)
                             {
-                                try { Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError($"[XenoEnergistics] Vault AI extract restore rejected: {ex.Message}", ex); } catch { }
+                                XeLog.InvalidData("Vault AI extract restore", ex);
                                 restored = null;
                             }
                             if (restored == null || restored.Removed)
                             {
-                                mc.Cell.Store.TryInsertVault(vaultRecord);
+                                if (!mc.Cell.Store.TryInsertVault(vaultRecord))
+                                {
+                                    XeLog.Error($"Vault AI rollback failed after restore error (cell={mc.CellId}, key={vaultRecord.Key.Identifier}).");
+                                }
                                 continue;
                             }
 

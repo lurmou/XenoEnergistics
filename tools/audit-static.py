@@ -136,7 +136,7 @@ def audit_texts_and_code_keys() -> list[str]:
     scanned_files = 0
     referenced_keys: set[str] = set()
 
-    for sub in ("ClientSource", "SharedSource"):
+    for sub in ("ClientSource", "SharedSource", "ServerSource"):
         for cs_path in (MOD_DIR / sub).rglob("*.cs"):
             scanned_files += 1
             src = cs_path.read_text(encoding="utf-8", errors="replace")
@@ -148,6 +148,15 @@ def audit_texts_and_code_keys() -> list[str]:
                 if key not in cn or key not in en:
                     rel = cs_path.relative_to(MOD_DIR)
                     missing.append(f"{rel}: {key}")
+
+    widget_reg = MOD_DIR / "SharedSource" / "Display" / "XeDisplayWidgetRegistry.cs"
+    if widget_reg.exists():
+        wsrc = widget_reg.read_text(encoding="utf-8", errors="replace")
+        for m in re.finditer(r'"(xe\.display\.w\.[a-zA-Z0-9_.]+)"', wsrc):
+            key = m.group(1)
+            referenced_keys.add(key)
+            if key not in cn or key not in en:
+                missing.append(f"SharedSource/Display/XeDisplayWidgetRegistry.cs: {key}")
 
     if missing:
         fail("Missing localization keys referenced in code:\n  " + "\n  ".join(sorted(set(missing))))
@@ -238,7 +247,7 @@ for h in md.TypeReferences do
     let tr = md.GetTypeReference(h)
     let ns = md.GetString(tr.Namespace)
     let name = md.GetString(tr.Name)
-    if ns.StartsWith("XenoEnergistics.UI") || ns.StartsWith("XenoEnergistics.Rendering") || ns.StartsWith("Microsoft.Xna.Framework.Graphics") || name.StartsWith("GUI") then
+    if ns.StartsWith("XenoEnergistics.UI") || ns.StartsWith("XenoEnergistics.Rendering") || ns.StartsWith("XenoEnergistics.HudOverlay") || ns.StartsWith("Microsoft.Xna.Framework.Graphics") || ns.StartsWith("Microsoft.Xna.Framework.Input") || name.StartsWith("GUI") || name = "PlayerInput" || name = "SoundPlayer" then
         bad.Add(sprintf "%s.%s" ns name)
 if bad.Count > 0 then
     eprintfn "BAD_SERVER_REFS=%A" (bad |> Seq.toList)
@@ -475,8 +484,8 @@ def audit_safe_sprite_slice() -> list[str]:
             src = path.read_text(encoding="utf-8", errors="replace")
             for m in new_sprite_re.finditer(src):
                 hits += 1
-                line_end = src.find("\n", m.start())
-                snippet = src[m.start() : (line_end if line_end != -1 else len(src))]
+                stmt_end = src.find(";", m.start())
+                snippet = src[m.start() : (stmt_end if stmt_end != -1 else len(src))]
                 if "path:" not in snippet:
                     line_no = src.count("\n", 0, m.start()) + 1
                     rel = path.relative_to(MOD_DIR).as_posix()
@@ -786,7 +795,11 @@ def audit_safe_item_removed_guards() -> list[str]:
         if "OnItemRemoved" not in methods:
             continue
         line_no, body = methods["OnItemRemoved"]
-        has_block_helper = "XeRuntime.IsItemRemovalBlocked()" in body or "IsItemRemovalBlocked()" in body
+        has_block_helper = (
+            "XeRuntime.IsItemRemovalBlocked()" in body
+            or "IsItemRemovalBlocked()" in body
+            or "XeSessionLifecycle.CanTouchWorldEntities" in body
+        )
         if not has_block_helper and ("Submarine.Unloading" not in body or "IsMainThread" not in body):
             rel = path.relative_to(MOD_DIR).as_posix()
             violations.append(f"{rel}:{line_no} OnItemRemoved missing IsMainThread/Submarine.Unloading guard")
@@ -907,6 +920,194 @@ def audit_no_friendly_team_check() -> list[str]:
     return ["NO_FRIENDLY_TEAM_CHECK OK"]
 
 
+def audit_no_raw_authority_checks() -> list[str]:
+    pat = re.compile(r"\bGameMain\.(?:NetworkMember|IsSingleplayer)\b|\bGameMain\.(?:Server|Client)\s*[!=]=\s*null\b")
+    violations: list[str] = []
+    for root_name in ("SharedSource", "ClientSource", "ServerSource"):
+        root = MOD_DIR / root_name
+        if not root.exists():
+            continue
+        for cs_path in sorted(root.rglob("*.cs")):
+            rel = cs_path.relative_to(MOD_DIR).as_posix()
+            if rel == "SharedSource/Authority.cs":
+                continue
+            for idx, line in enumerate(cs_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                stripped = line.strip()
+                if stripped.startswith("//"):
+                    continue
+                if pat.search(line):
+                    violations.append(f"{rel}:{idx} -> {stripped}")
+    if violations:
+        fail("Raw GameMain.NetworkMember / IsSingleplayer / Server!=null / Client!=null check outside Authority.cs:\n  " + "\n  ".join(violations))
+    return ["NO_RAW_AUTHORITY_CHECKS OK"]
+
+
+def audit_no_raw_dont_take_literal() -> list[str]:
+    pat = re.compile(r'(?:new\s*\(\s*"donttakeitems"\s*\)|"donttakeitems"\s*\.\s*ToIdentifier\s*\(\s*\))', re.IGNORECASE)
+    violations: list[str] = []
+    for root_name in ("SharedSource", "ClientSource", "ServerSource"):
+        root = MOD_DIR / root_name
+        if not root.exists():
+            continue
+        for cs_path in sorted(root.rglob("*.cs")):
+            rel = cs_path.relative_to(MOD_DIR).as_posix()
+            for idx, line in enumerate(cs_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                stripped = line.strip()
+                if stripped.startswith("//"):
+                    continue
+                if pat.search(line):
+                    violations.append(f"{rel}:{idx} -> {stripped}")
+    if violations:
+        fail("Raw 'donttakeitems' Identifier literal (use XeTags.DontTakeItems / Tags.DontTakeItems):\n  " + "\n  ".join(violations))
+    return ["NO_RAW_DONT_TAKE_LITERAL OK"]
+
+
+def audit_no_render_hot_localization() -> list[str]:
+    targets = [
+        p for p in sorted((MOD_DIR / "ClientSource" / "Rendering").glob("*.cs"))
+        if p.name != "XeRenderLabels.cs"
+    ]
+    hud_renderer = MOD_DIR / "ClientSource" / "HudOverlay" / "XeHudOverlayRenderer.cs"
+    if hud_renderer.exists():
+        targets.append(hud_renderer)
+    pat = re.compile(r"\bTextManager\.Get\w*\s*\(")
+    violations: list[str] = []
+    for path in targets:
+        rel = path.relative_to(MOD_DIR).as_posix()
+        for idx, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            stripped = line.strip()
+            if stripped.startswith("//"):
+                continue
+            if pat.search(line):
+                violations.append(f"{rel}:{idx} -> {stripped}")
+    if violations:
+        fail("Per-frame TextManager.Get* in hot renderer (use XeRenderLabels):\n  " + "\n  ".join(violations))
+    return [f"NO_RENDER_HOT_LOCALIZATION OK (files={len(targets)})"]
+
+
+def audit_no_raw_stolen_guard() -> list[str]:
+    pat = re.compile(r"\b(?:if\s*\([^)]*\.StolenDuringRound\b|\|\|\s*\w+\.StolenDuringRound\b|\w+\.StolenDuringRound\s*\|\|)")
+    violations: list[str] = []
+    for root_name in ("SharedSource", "ClientSource", "ServerSource"):
+        root = MOD_DIR / root_name
+        if not root.exists():
+            continue
+        for cs_path in sorted(root.rglob("*.cs")):
+            rel = cs_path.relative_to(MOD_DIR).as_posix()
+            if rel in ("SharedSource/Storage/XeVaultSerializer.cs", "SharedSource/Storage/XeItemPolicy.cs"):
+                continue
+            for idx, line in enumerate(cs_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                stripped = line.strip()
+                if stripped.startswith("//") or "xe-stolen-ok:" in line:
+                    continue
+                if pat.search(line):
+                    violations.append(f"{rel}:{idx} -> {stripped}")
+    if violations:
+        fail("Direct StolenDuringRound guard (use XeVaultSerializer.HasRestrictedOriginOrStealingFlags):\n  " + "\n  ".join(violations))
+    return ["NO_RAW_STOLEN_GUARD OK"]
+
+
+def audit_no_bare_invalid_data_throwerror() -> list[str]:
+    pat = re.compile(r"\.ThrowError\s*\(")
+    violations: list[str] = []
+    for root_name in ("SharedSource", "ClientSource", "ServerSource"):
+        root = MOD_DIR / root_name
+        if not root.exists():
+            continue
+        for cs_path in sorted(root.rglob("*.cs")):
+            rel = cs_path.relative_to(MOD_DIR).as_posix()
+            if rel == "SharedSource/Core/XeLog.cs":
+                continue
+            for idx, line in enumerate(cs_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                if line.strip().startswith("//"):
+                    continue
+                if pat.search(line):
+                    violations.append(f"{rel}:{idx} -> {line.strip()}")
+    if violations:
+        fail("Direct IDebugConsole.ThrowError outside XeLog.cs (use XeLog.Error / XeLog.InvalidData):\n  " + "\n  ".join(violations))
+    return ["NO_RAW_THROWERROR OK"]
+
+
+def audit_no_raw_unloading_check() -> list[str]:
+    pat = re.compile(r"\b(?:Submarine\.Unloading|RoundEnding)\b")
+    allowlist = {
+        "SharedSource/Core/XeSessionLifecycle.cs",
+        "SharedSource/Core/XeRuntime.cs",
+    }
+    violations: list[str] = []
+    for root_name in ("SharedSource", "ClientSource", "ServerSource"):
+        root = MOD_DIR / root_name
+        if not root.exists():
+            continue
+        for cs_path in sorted(root.rglob("*.cs")):
+            rel = cs_path.relative_to(MOD_DIR).as_posix()
+            if rel in allowlist or "/Diagnostics/" in rel:
+                continue
+            for idx, line in enumerate(cs_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                code = line.split("//", 1)[0]
+                if pat.search(code):
+                    violations.append(f"{rel}:{idx} -> {line.strip()}")
+    if violations:
+        fail("Raw Submarine.Unloading/RoundEnding check (use XeSessionLifecycle.IsUnloading / IsUnloadingOrRoundEnding):\n  " + "\n  ".join(violations))
+    return ["NO_RAW_UNLOADING_CHECK OK"]
+
+
+def audit_client_s2c_drop_guard() -> list[str]:
+    path = MOD_DIR / "ClientSource" / "Net" / "ClientMessenger.cs"
+    src = path.read_text(encoding="utf-8", errors="replace")
+    reg_re = re.compile(r"RegisterHandler<[^>]+>\s*\([^,]+,\s*(\w+)\s*\)")
+    handlers = sorted(set(reg_re.findall(src)))
+    methods = {name: (line_no, body) for name, line_no, body in _iter_csharp_methods(src)}
+    violations: list[str] = []
+    for h in handlers:
+        if h not in methods:
+            violations.append(f"ClientMessenger.cs: registered handler '{h}' not found")
+            continue
+        line_no, body = methods[h]
+        if "ShouldDropIncomingPacket()" not in body and "XeSessionLifecycle.IsUnloading" not in body:
+            violations.append(f"ClientMessenger.cs:{line_no} {h}() missing ShouldDropIncomingPacket() guard")
+    if violations:
+        fail("ClientMessenger S2C handler(s) missing unload/round-end drop guard:\n  " + "\n  ".join(violations))
+    return [f"CLIENT_S2C_DROP_GUARD OK (handlers={len(handlers)})"]
+
+
+def audit_no_raw_json_options() -> list[str]:
+    pat = re.compile(r"\bnew\s+(?:System\.Text\.Json\.)?JsonSerializerOptions\b")
+    violations: list[str] = []
+    for root_name in ("SharedSource", "ClientSource", "ServerSource"):
+        root = MOD_DIR / root_name
+        if not root.exists():
+            continue
+        for cs_path in sorted(root.rglob("*.cs")):
+            rel = cs_path.relative_to(MOD_DIR).as_posix()
+            if rel == "SharedSource/Core/XeEntityAnchor.cs":
+                continue
+            for idx, line in enumerate(cs_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                code = line.split("//", 1)[0]
+                if pat.search(code):
+                    violations.append(f"{rel}:{idx} -> {line.strip()}")
+    if violations:
+        fail("Raw new JsonSerializerOptions outside XeEntityAnchor.cs (use XePersistentJson.DefaultOptions):\n  " + "\n  ".join(violations))
+    return ["NO_RAW_JSON_OPTIONS OK"]
+
+
+def audit_ssot_primitives_present() -> list[str]:
+    required = (
+        "SharedSource/Core/XeIds.cs",
+        "SharedSource/Core/XeLog.cs",
+        "SharedSource/Core/XeTickCadence.cs",
+        "SharedSource/Core/XeModuleCatalog.cs",
+        "SharedSource/Core/XeControllerBlobStore.cs",
+        "SharedSource/Network/SubmarineEntityIndex.cs",
+        "SharedSource/Display/XeDisplayWidgetRegistry.cs",
+        "ClientSource/Rendering/XeRenderLabels.cs",
+    )
+    missing = [r for r in required if not (MOD_DIR / r).exists()]
+    if missing:
+        fail("Missing required SSOT foundation files:\n  " + "\n  ".join(missing))
+    return [f"SSOT_PRIMITIVES_PRESENT OK ({len(required)}/{len(required)})"]
+
+
 def main() -> None:
     lines: list[str] = []
     lines.extend(audit_items_xml())
@@ -942,6 +1143,15 @@ def main() -> None:
     lines.extend(audit_no_ui_raw_power_consumption())
     lines.extend(audit_no_world_overlay_worldrect())
     lines.extend(audit_no_friendly_team_check())
+    lines.extend(audit_no_raw_authority_checks())
+    lines.extend(audit_no_raw_dont_take_literal())
+    lines.extend(audit_no_render_hot_localization())
+    lines.extend(audit_no_raw_stolen_guard())
+    lines.extend(audit_no_bare_invalid_data_throwerror())
+    lines.extend(audit_no_raw_unloading_check())
+    lines.extend(audit_client_s2c_drop_guard())
+    lines.extend(audit_no_raw_json_options())
+    lines.extend(audit_ssot_primitives_present())
     for l in lines:
         print(f"[PASS] {l}")
 

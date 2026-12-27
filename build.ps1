@@ -1,7 +1,8 @@
 param(
     [string]$Configuration = "Release",
     [string]$BarotraumaDir = "",
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [switch]$SkipAudit
 )
 
 $ErrorActionPreference = "Stop"
@@ -22,6 +23,12 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if (-not $SkipTests) {
     Write-Host "=== Running XenoEnergistics.Tests ($Configuration) ===" -ForegroundColor Cyan
     dotnet test (Join-Path $root "Tests\XenoEnergistics.Tests.csproj") @msbuildArgs
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+
+if (-not $SkipAudit -and (Get-Command python -ErrorAction SilentlyContinue)) {
+    Write-Host "=== Running tools/audit-static.py ===" -ForegroundColor Cyan
+    & python (Join-Path $root "tools\audit-static.py")
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 

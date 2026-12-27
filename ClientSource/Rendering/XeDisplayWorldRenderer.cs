@@ -44,6 +44,7 @@ namespace XenoEnergistics.Rendering
         private static double _lastTelemetryRefreshTime;
         private static readonly Dictionary<ushort, XeDisplayTelemetrySnapshot> SpTelemetryCache = new();
         private static readonly Dictionary<string, string> ItemDisplayNameCache = new(StringComparer.OrdinalIgnoreCase);
+        private static LanguageIdentifier _cachedNameLang;
 
         public static void ClearCaches()
         {
@@ -132,6 +133,9 @@ namespace XenoEnergistics.Rendering
             }
         }
 
+        private static readonly HashSet<ushort> AliveMastersScratch = new();
+        private static readonly List<ushort> StaleIdsScratch = new();
+
         public static void DrawPanel(
             SpriteBatch spriteBatch,
             XeDisplayPanelComponent panelComp,
@@ -142,6 +146,7 @@ namespace XenoEnergistics.Rendering
             {
                 return;
             }
+            XeRenderLabels.EnsureFresh();
 
             var cluster = XeDisplayClusterManager.GetClusterForPanel(panelItem.ID);
             if (cluster != null && cluster.MasterEntityId != panelItem.ID)
@@ -157,25 +162,25 @@ namespace XenoEnergistics.Rendering
             {
                 _lastTelemetryRefreshTime = Timing.TotalTime;
                 var allClusters = XeDisplayClusterManager.GetAllClusters();
-                var aliveMasters = new HashSet<ushort>();
+                AliveMastersScratch.Clear();
                 for (int i = 0; i < allClusters.Count; i++)
                 {
                     if (Entity.FindEntityByID(allClusters[i].MasterEntityId) is Item m && !m.Removed)
                     {
-                        aliveMasters.Add(m.ID);
+                        AliveMastersScratch.Add(m.ID);
                         SpTelemetryCache[m.ID] = XeDisplayTelemetryService.BuildSnapshotForMasterPanel(m);
                     }
                 }
-                if (SpTelemetryCache.Count > aliveMasters.Count)
+                if (SpTelemetryCache.Count > AliveMastersScratch.Count)
                 {
-                    var staleIds = new List<ushort>();
+                    StaleIdsScratch.Clear();
                     foreach (var mid in SpTelemetryCache.Keys)
                     {
-                        if (!aliveMasters.Contains(mid)) { staleIds.Add(mid); }
+                        if (!AliveMastersScratch.Contains(mid)) { StaleIdsScratch.Add(mid); }
                     }
-                    for (int i = 0; i < staleIds.Count; i++)
+                    for (int i = 0; i < StaleIdsScratch.Count; i++)
                     {
-                        SpTelemetryCache.Remove(staleIds[i]);
+                        SpTelemetryCache.Remove(StaleIdsScratch[i]);
                     }
                 }
             }
@@ -206,7 +211,7 @@ namespace XenoEnergistics.Rendering
 
             var cfg = panelComp.CachedConfig;
             var snap = GetTelemetry(panelItem.ID);
-            bool online = snap?.GridOnline ?? (XeDisplayTelemetryService.ResolveGridForPanel(panelItem)?.IsOnline ?? false);
+            bool online = snap?.GridOnline ?? (Authority.IsServerAuthority && (XeDisplayTelemetryService.ResolveGridForPanel(panelItem)?.IsOnline ?? false));
             int tilesWide = cluster?.TilesWide ?? 1;
             int tilesHigh = cluster?.TilesHigh ?? 1;
             int cols = cluster?.LogicalCols ?? 1;
@@ -239,6 +244,7 @@ namespace XenoEnergistics.Rendering
             bool recordSwitchHits = false)
         {
             if (spriteBatch == null || cfg == null) { return; }
+            XeRenderLabels.EnsureFresh();
             GetThemeColors(cfg.Theme, out _, out _, out Color borderClr, out Color accentClr);
 
             string title = (cfg.DisplayName ?? string.Empty).Trim();
@@ -444,6 +450,7 @@ namespace XenoEnergistics.Rendering
             XeDisplayTheme theme,
             float depth = 0.05f)
         {
+            XeRenderLabels.EnsureFresh();
             GetThemeColors(theme, out _, out _, out Color borderClr, out Color accentClr);
             float uiScale = Math.Clamp(MathF.Min(size.X / 72f, size.Y / 56f), 1.0f, 1.85f);
             DrawWidget(sb, masterId, w, pos, size, snap, online, accentClr, borderClr, depth, uiScale);
@@ -561,7 +568,7 @@ namespace XenoEnergistics.Rendering
                         float topH = Math.Clamp(innerSize.Y * 0.105f, 20f, 26f);
                         XeDisplayChrome.DrawHeaderBand(sb, innerPos, innerSize.X, topH, subHdrBg, borderClr * 0.50f, depth + 0.0012f);
 
-                        string warnLbl = TextManager.Get("xe.display.mode.warn").Fallback("Warn").Value;
+                        string warnLbl = XeRenderLabels.Warn;
                         float rightHdrW = hasSignal
                             ? Math.Clamp(innerSize.X * 0.26f, 44f, 66f)
                             : (w.Threshold > 0 ? Math.Clamp(innerSize.X * 0.34f, 44f, 80f) : 0f);
@@ -597,8 +604,8 @@ namespace XenoEnergistics.Rendering
                         if (subH >= 10f)
                         {
                             string scopeLbl = w.OnlyCountUsable
-                                ? TextManager.Get("xe.emitter.usableonly").Fallback("Usable").Value
-                                : TextManager.Get("xe.display.allitems").Fallback("All").Value;
+                                ? XeRenderLabels.UsableOnly
+                                : XeRenderLabels.AllItems;
                             string subLine;
                             Color subClr;
                             if (hasSignal)
@@ -703,7 +710,7 @@ namespace XenoEnergistics.Rendering
                 {
                     var m = FindMachineSummary(snap, w.TargetMachineId);
                     Color stClr = m == null ? TextMuted : (m.IsHealthy ? StatusGreen : StatusYellow);
-                    string title = m?.Name ?? TextManager.Get("xe.display.machine.autoreactor").Fallback("Reactor").Value;
+                    string title = m?.Name ?? XeRenderLabels.AutoReactor;
                     string detail = m?.Detail ?? (online ? "..." : "OFF");
 
                     float hdrH = isExpanded ? Math.Clamp(innerSize.Y * 0.12f, 20f, 26f) : MathF.Min(innerSize.Y * 0.42f, 18f);
@@ -735,7 +742,7 @@ namespace XenoEnergistics.Rendering
                     {
                         float hdrH = Math.Clamp(innerSize.Y * 0.105f, 20f, 26f);
                         XeDisplayChrome.DrawHeaderBand(sb, innerPos, innerSize.X, hdrH, subHdrBg, borderClr * 0.50f, depth + 0.0012f);
-                        string hdrTitle = TextManager.Get("xe.display.w.faults").Fallback("Faults").Value;
+                        string hdrTitle = XeRenderLabels.FaultsTitle;
                         float countW = 42f;
                         DrawFittedText(sb, hdrTitle, innerPos + new Vector2(4f, 0f), new Vector2(MathF.Max(12f, innerSize.X - countW - 8f), hdrH - 1f), TextPrimary, depth, maxScale: 0.86f);
                         string countStr = hasFaults ? faults!.Count.ToString("D2") : "OK";
@@ -747,7 +754,7 @@ namespace XenoEnergistics.Rendering
                         if (!hasFaults)
                         {
                             XeDisplayChrome.DrawIndicatorDot(sb, listPos + new Vector2(listSize.X * 0.5f, listSize.Y * 0.36f), 6f, StatusGreen, depth + 0.0005f);
-                            DrawFittedText(sb, TextManager.Get("xe.display.faults.none").Fallback("OK").Value, new Vector2(listPos.X + 8f, listPos.Y + listSize.Y * 0.52f), new Vector2(MathF.Max(12f, listSize.X - 16f), 24f), StatusGreen, depth, maxScale: 0.84f, Alignment.Center);
+                            DrawFittedText(sb, XeRenderLabels.FaultsOk, new Vector2(listPos.X + 8f, listPos.Y + listSize.Y * 0.52f), new Vector2(MathF.Max(12f, listSize.X - 16f), 24f), StatusGreen, depth, maxScale: 0.84f, Alignment.Center);
                         }
                         else
                         {
@@ -794,7 +801,7 @@ namespace XenoEnergistics.Rendering
 
                                 const float lblW = 30f;
                                 const float pctW = 38f;
-                                string minLbl = TextManager.Get("xe.display.faults.min").Fallback("MIN").Value;
+                                string minLbl = XeRenderLabels.FaultsMin;
                                 DrawFittedText(sb, minLbl, sumPos + new Vector2(4f, 2f), new Vector2(lblW, sumSize.Y - 2f), TextMuted, depth, maxScale: 0.74f, Alignment.CenterLeft);
                                 float meterX = sumPos.X + lblW + 6f;
                                 float meterW = MathF.Max(16f, sumSize.X - lblW - pctW - 14f);
@@ -892,7 +899,7 @@ namespace XenoEnergistics.Rendering
                 }
                 case XeDisplayWidgetType.NetworkPerf:
                 {
-                    double us = snap?.AvgTickMicros ?? (XeServices.Network?.AverageTickMicros ?? 0.0);
+                    double us = snap?.AvgTickMicros ?? (Authority.IsServerAuthority ? (XeServices.Network?.AverageTickMicros ?? 0.0) : 0.0);
                     int bwUsed = snap?.BandwidthUsed ?? 0;
                     int bwMax = snap?.BandwidthMax ?? 0;
                     int jobs = snap?.ActiveCraftJobs ?? 0;
@@ -924,20 +931,20 @@ namespace XenoEnergistics.Rendering
 
                     string modeTag = modeIdx switch
                     {
-                        0 => TextManager.Get("xe.powerhub.mode.xeonly").Fallback("XE").Value,
-                        2 => TextManager.Get("xe.powerhub.mode.fullemergency").Fallback("FULL").Value,
-                        _ => TextManager.Get("xe.display.energy.peak").Fallback("PEAK").Value
+                        0 => XeRenderLabels.PowerModeXe,
+                        2 => XeRenderLabels.PowerModeFull,
+                        _ => XeRenderLabels.PowerModePeak
                     };
                     string profileBadge = wpShed
-                        ? $" | {TextManager.Get("xe.wpower.shedding").Fallback("SHED").Value}"
+                        ? XeRenderLabels.SheddingPipe
                         : wpProfile switch
                         {
-                            1 => $" | {TextManager.Get("xe.wpower.profile.silent").Fallback("SIL").Value}",
-                            2 => $" | {TextManager.Get("xe.wpower.profile.combat").Fallback("CMB").Value}",
-                            3 => $" | {TextManager.Get("xe.wpower.profile.eco").Fallback("ECO").Value}",
+                            1 => XeRenderLabels.ProfileSilentPipe,
+                            2 => XeRenderLabels.ProfileCombatPipe,
+                            3 => XeRenderLabels.ProfileEcoPipe,
                             _ => string.Empty
                         };
-                    string ePrefix = TextManager.Get("xe.display.energy.label").Fallback("Matrix").Value;
+                    string ePrefix = XeRenderLabels.EnergyLabel;
                     bool atReserve = reserveRatio > 0.005f && ratio <= reserveRatio;
                     Color barClr = wpShed || ratio <= 0.005f
                         ? StatusRed
@@ -953,9 +960,11 @@ namespace XenoEnergistics.Rendering
                     float hdrH = isExpanded ? Math.Clamp(innerSize.Y * 0.12f, 20f, 26f) : Math.Clamp(innerSize.Y * 0.28f, 11f, 16f);
                     XeDisplayChrome.DrawHeaderBand(sb, innerPos, innerSize.X, hdrH, subHdrBg, borderClr * 0.50f, depth + 0.0012f);
 
-                    string hdrLeft = cells > 0
-                        ? $"{ePrefix} {ratio * 100f:0}%"
-                        : TextManager.Get("xe.header.energyempty").Fallback("No Cells").Value;
+                    string hdrLeft = snap == null
+                        ? XeRenderLabels.Offline
+                        : (cells > 0
+                            ? $"{ePrefix} {ratio * 100f:0}%"
+                            : XeRenderLabels.EnergyEmpty);
                     string hdrRight = $"{modeTag}{profileBadge}";
                     float rightW = MathF.Min(innerSize.X * 0.48f, isExpanded ? 110f : 68f);
                     DrawFittedText(sb, hdrLeft, innerPos + new Vector2(4f, 0f), new Vector2(MathF.Max(10f, innerSize.X - rightW - 8f), hdrH - 1f), wpShed ? StatusRed : TextPrimary, depth, maxScale: isExpanded ? 0.84f : 0.76f);
@@ -1021,12 +1030,12 @@ namespace XenoEnergistics.Rendering
             switch (w.ProgressMode)
             {
                 case XeProgressMode.GridSlotUsage:
-                    label = TextManager.Get("xe.ui.slots").Fallback("SLOTS").Value;
+                    label = XeRenderLabels.SlotsUpper;
                     cur = snap?.UsedSlots ?? 0;
                     max = Math.Max(1, snap?.TotalSlots ?? 1);
                     break;
                 case XeProgressMode.VirtualDriveUsage:
-                    label = TextManager.Get("xe.ui.cells").Fallback("CELLS").Value;
+                    label = XeRenderLabels.CellsUpper;
                     cur = snap?.VirtualUsedBytes ?? 0;
                     max = Math.Max(1, snap?.VirtualMaxBytes ?? 1);
                     break;
@@ -1052,6 +1061,12 @@ namespace XenoEnergistics.Rendering
         private static string ResolveItemDisplayName(string itemId)
         {
             if (string.IsNullOrWhiteSpace(itemId)) { return "-"; }
+            var lang = GameSettings.CurrentConfig.Language;
+            if (_cachedNameLang != lang)
+            {
+                _cachedNameLang = lang;
+                ItemDisplayNameCache.Clear();
+            }
             string trimmed = itemId.Trim();
             if (ItemDisplayNameCache.TryGetValue(trimmed, out var cached))
             {

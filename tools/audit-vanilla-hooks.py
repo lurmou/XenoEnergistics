@@ -11,14 +11,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 MOD_DIR = Path(__file__).resolve().parent.parent
-VANILLA_CLIENT = Path(r"D:\Project\BarotraumaSource\Client")
-VANILLA_SERVER = Path(r"D:\Project\BarotraumaSource\Server")
+_VANILLA_ROOT = Path(os.environ.get("BAROTRAUMA_SOURCE_DIR", r"D:\Project\BarotraumaSource"))
+VANILLA_CLIENT = _VANILLA_ROOT / "Client"
+VANILLA_SERVER = _VANILLA_ROOT / "Server"
 
 DOMAINS: dict[str, list[tuple[str, str]]] = {
     "Store & Economy": [

@@ -78,7 +78,7 @@ namespace Barotrauma.Items.Components
         public override void Load(ContentXElement componentElement, bool usePrefabValues, IdRemap idRemap, bool isItemSwap)
         {
             base.Load(componentElement, usePrefabValues, idRemap, isItemSwap);
-            if (idRemap != null && !ReferenceEquals(idRemap, IdRemap.DiscardId) && !string.IsNullOrWhiteSpace(DisplayConfigJson))
+            if (!isItemSwap && idRemap != null && !ReferenceEquals(idRemap, IdRemap.DiscardId) && !string.IsNullOrWhiteSpace(DisplayConfigJson))
             {
                 EnsureConfigParsed();
                 if (!_preserveCorruptRawConfig)

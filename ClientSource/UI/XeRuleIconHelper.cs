@@ -165,16 +165,22 @@ namespace XenoEnergistics.UI
         {
             if (cachedXeHeaderIcon != null && !IsSpriteDrawable(cachedXeHeaderIcon))
             {
+                SafeRemoveCachedSprite(cachedXeHeaderIcon);
                 cachedXeHeaderIcon = null;
                 cachedXeHeaderTex = null;
             }
             if (cachedClockSprite != null && !IsSpriteDrawable(cachedClockSprite))
             {
+                SafeRemoveCachedSprite(cachedClockSprite);
                 cachedClockSprite = null;
                 cachedClockTex = null;
             }
             if (cachedUiIconTex == null || cachedUiIconTex.IsDisposed)
             {
+                foreach (var sprite in CachedUiIcons.Values)
+                {
+                    SafeRemoveCachedSprite(sprite);
+                }
                 cachedUiIconTex = null;
                 CachedUiIcons.Clear();
             }

@@ -325,6 +325,7 @@ namespace XenoEnergistics.Storage
                 {
                     return 0;
                 }
+                if (!XeDebugMode.Enabled && !fbCont.HasRequiredItems(null, addMessage: false)) { return 0; }
                 return RebalanceCabinetCore(gridId, busId, fbCont, fbCont.Inventory, cfg, maxMoves, respectSelection);
             }
             var container = destMc.Container;
@@ -490,7 +491,7 @@ namespace XenoEnergistics.Storage
         {
             if (maxMoves <= 0) { return 0; }
             int moved = 0;
-            var parsedQuota = XeTagFilter.ParseStockQuota(cfg.StockQuota);
+            var parsedQuota = GetCachedParsedQuotas(cfg.StockQuota);
             bool hasAllow = !string.IsNullOrWhiteSpace(cfg.AllowTags);
             bool hasQuota = parsedQuota.Length > 0;
 
@@ -717,14 +718,17 @@ namespace XenoEnergistics.Storage
                                 }
                                 catch (System.IO.InvalidDataException ex)
                                 {
-                                    try { Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError($"[XenoEnergistics] Vault restock restore rejected: {ex.Message}", ex); } catch { }
+                                    XeLog.InvalidData("Vault restock restore", ex);
                                     restored = null;
                                 }
 
                                 if (restored == null || restored.Removed ||
                                     !destInv.TryPutItem(restored, user: null, allowedSlots: null, createNetworkEvent: true))
                                 {
-                                    vaultCellMc.Cell.Store.TryInsertVault(vaultRecord);
+                                    if (!vaultCellMc.Cell.Store.TryInsertVault(vaultRecord))
+                                    {
+                                        XeLog.Error($"Vault restock rollback failed (cell={vaultCellMc.CellId}, key={vaultRecord.Key.Identifier}).");
+                                    }
                                     if (restored != null) { RemoveItemTree(restored); }
                                     continue;
                                 }
@@ -892,7 +896,7 @@ namespace XenoEnergistics.Storage
 
                     if (!cellMc.Cell.Store.TryInsert(liveSlot.Key, condPct, consumed))
                     {
-                        try { Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError($"[XenoEnergistics] External storage transfer failed after consume: {liveSlot.Key.Identifier} x{consumed} (cell={cellMc.CellId})"); } catch { }
+                        XeLog.Error($"External storage transfer failed after consume: {liveSlot.Key.Identifier} x{consumed} (cell={cellMc.CellId})");
                         break;
                     }
 
@@ -1145,11 +1149,36 @@ namespace XenoEnergistics.Storage
             return moved;
         }
 
+        private readonly List<(int Priority, ushort CabinetId, ushort GridId, XeBusConfig Config)> _bufferCabinetsScratch = new();
+        private readonly List<XeExternalStorageSlot> _bufferExtSlotsScratch = new();
+        private readonly List<Item> _bufferStackItemsScratch = new();
+        private readonly List<(int Priority, ushort CabinetId, ushort GridId, XeBusConfig Config)> _pickupCabinetsScratch = new();
+        private readonly HashSet<MountedCell> _pickupDirtyCellsScratch = new();
+        private readonly Dictionary<ushort, (int FreeSlots, Dictionary<(Identifier Id, int Quality, int Cond10), int> StackSpace)> _pickupDestSlotTrackersScratch = new();
+        private readonly Dictionary<string, (Identifier Identifier, int TargetCount)[]> _parsedQuotaCache = new(StringComparer.Ordinal);
+
+        private (Identifier Identifier, int TargetCount)[] GetCachedParsedQuotas(string? rawQuota)
+        {
+            if (string.IsNullOrWhiteSpace(rawQuota)) { return Array.Empty<(Identifier Identifier, int TargetCount)>(); }
+            if (_parsedQuotaCache.TryGetValue(rawQuota, out var cached))
+            {
+                return cached;
+            }
+            if (_parsedQuotaCache.Count > 256)
+            {
+                _parsedQuotaCache.Clear();
+            }
+            var parsed = XeTagFilter.ParseStockQuota(rawQuota);
+            _parsedQuotaCache[rawQuota] = parsed;
+            return parsed;
+        }
+
         private void ProcessBufferInTick()
         {
             if (_cachedBufferInCabinets.Count == 0) { return; }
 
-            var bufferCabinets = new List<(int Priority, ushort CabinetId, ushort GridId, XeBusConfig Config)>(_cachedBufferInCabinets.Count);
+            var bufferCabinets = _bufferCabinetsScratch;
+            bufferCabinets.Clear();
             for (int i = 0; i < _cachedBufferInCabinets.Count; i++)
             {
                 var (gridId, cabinetId) = _cachedBufferInCabinets[i];
@@ -1185,7 +1214,8 @@ namespace XenoEnergistics.Storage
                     if (inv == null) { continue; }
 
                     if (XeExternalStorageRegistry.HasLockedOrUncertainStorage(mc.Item)) { continue; }
-                    var extSlots = new List<XeExternalStorageSlot>();
+                    var extSlots = _bufferExtSlotsScratch;
+                    extSlots.Clear();
                     XeExternalStorageRegistry.CollectSlots(mc.Item, extSlots);
                     if (inv.IsEmpty() && extSlots.Count == 0) { continue; }
                     var remainingVirtualBySlot = BuildVirtualCountBySlot(extSlots);
@@ -1208,7 +1238,8 @@ namespace XenoEnergistics.Storage
                     {
                         if (inv.IsSlotEmpty(slot) || !XeExternalStorageRegistry.CanMutatePhysicalSlot(mc.Item, slot, remainingVirtualBySlot)) { continue; }
 
-                        var stackItems = new List<Item>();
+                        var stackItems = _bufferStackItemsScratch;
+                        stackItems.Clear();
                         using (var slotSnap = XeInventorySnapshot.SnapshotSlot(inv, slot))
                         {
                             for (int si = 0; si < slotSnap.Count; si++)
@@ -1275,7 +1306,8 @@ namespace XenoEnergistics.Storage
         {
             if (_cachedPickupOutCabinets.Count == 0) { return; }
 
-            var pickupCabinets = new List<(int Priority, ushort CabinetId, ushort GridId, XeBusConfig Config)>(_cachedPickupOutCabinets.Count);
+            var pickupCabinets = _pickupCabinetsScratch;
+            pickupCabinets.Clear();
             for (int i = 0; i < _cachedPickupOutCabinets.Count; i++)
             {
                 var (gridId, cabinetId) = _cachedPickupOutCabinets[i];
@@ -1301,8 +1333,10 @@ namespace XenoEnergistics.Storage
             });
 
             int moved = 0;
-            var dirtyCells = new HashSet<MountedCell>();
-            var destSlotTrackers = new Dictionary<ushort, (int FreeSlots, Dictionary<(Identifier Id, int Quality, int Cond10), int> StackSpace)>();
+            var dirtyCells = _pickupDirtyCellsScratch;
+            dirtyCells.Clear();
+            var destSlotTrackers = _pickupDestSlotTrackersScratch;
+            destSlotTrackers.Clear();
 
             EnterMountsScope();
             try
@@ -1378,7 +1412,7 @@ namespace XenoEnergistics.Storage
                         continue;
                     }
 
-                    var quotas = XeTagFilter.ParseStockQuota(cfg.StockQuota);
+                    var quotas = GetCachedParsedQuotas(cfg.StockQuota);
                     if (quotas.Length == 0) { continue; }
 
                     if (!_mountedContainers.TryGetValue(cabinetId, out var destMc) || destMc.Item.Removed) { continue; }
@@ -1488,8 +1522,8 @@ namespace XenoEnergistics.Storage
                         {
                             candidates.Add(new ExtractCandidate<RestockSource>(
                                 new RestockSource(in ext, srcContId),
-                                busPriority: 0,
-                                busId: 0,
+                                srcCfg.Priority,
+                                srcContId,
                                 srcContId,
                                 ext.PhysicalSlotIndex,
                                 srcMc.Item.ID,

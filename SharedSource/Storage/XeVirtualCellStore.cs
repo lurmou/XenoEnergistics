@@ -187,6 +187,7 @@ namespace XenoEnergistics.Storage
                 {
                     var b = group.Buckets[i];
                     vaultBytesRemoved += ComputeVaultRecordBytes(b.Template.SubItemCount, IsArmoryCell) * b.Count;
+                    ReleaseTemplateRef(b.Template.PayloadBase64);
                 }
                 _vaultEntries.Remove(key);
                 removed += vaultRemoved;
@@ -326,7 +327,7 @@ namespace XenoEnergistics.Storage
 
         public int GetMaxInsertableCount(XeItemKey key)
         {
-            if (IsArmoryCell || key.Identifier.IsEmpty)
+            if (IsCorruptReadOnly || IsArmoryCell || key.Identifier.IsEmpty)
             {
                 return 0;
             }
@@ -399,11 +400,31 @@ namespace XenoEnergistics.Storage
         private readonly Dictionary<string, int> _vaultTemplateRefCounts = new(StringComparer.Ordinal);
         private long _estimatedVaultPayloadBytes;
 
+        private static long EstimateTemplateUtf8Bytes(string? payloadBase64) =>
+            string.IsNullOrEmpty(payloadBase64) ? 0L : Encoding.UTF8.GetByteCount(payloadBase64) + 128L;
+
+        private void ReleaseTemplateRef(string? tpl)
+        {
+            if (string.IsNullOrEmpty(tpl)) { return; }
+            if (_vaultTemplateRefCounts.TryGetValue(tpl, out int tplRefs))
+            {
+                if (tplRefs <= 1)
+                {
+                    _vaultTemplateRefCounts.Remove(tpl);
+                    _estimatedVaultPayloadBytes = Math.Max(0L, _estimatedVaultPayloadBytes - EstimateTemplateUtf8Bytes(tpl));
+                }
+                else
+                {
+                    _vaultTemplateRefCounts[tpl] = tplRefs - 1;
+                }
+            }
+        }
+
         public bool CanFitEstimatedV3Payload(string? payloadBase64)
         {
             if (string.IsNullOrEmpty(payloadBase64)) { return true; }
             if (_vaultTemplateRefCounts.ContainsKey(payloadBase64)) { return true; }
-            return _estimatedVaultPayloadBytes + payloadBase64.Length + 128L <= MaxEstimatedV3PayloadBytes;
+            return _estimatedVaultPayloadBytes + EstimateTemplateUtf8Bytes(payloadBase64) <= MaxEstimatedV3PayloadBytes;
         }
 
         public bool TryInsertVault(XeVaultRecord record)
@@ -476,7 +497,7 @@ namespace XenoEnergistics.Storage
                 else
                 {
                     _vaultTemplateRefCounts[tpl] = 1;
-                    _estimatedVaultPayloadBytes += tpl.Length + 128L;
+                    _estimatedVaultPayloadBytes += EstimateTemplateUtf8Bytes(tpl);
                 }
             }
 
@@ -498,19 +519,7 @@ namespace XenoEnergistics.Storage
                 var dedupeKey = new VaultDedupeKey(bucket.Cond10, bucket.Template.SubItemCount, bucket.Template.IsIgnoredByAi, tpl);
                 group.ByDedupe.Remove(dedupeKey);
                 group.Buckets.RemoveAt(bucketIndex);
-
-                if (_vaultTemplateRefCounts.TryGetValue(tpl, out int tplRefs))
-                {
-                    if (tplRefs <= 1)
-                    {
-                        _vaultTemplateRefCounts.Remove(tpl);
-                        _estimatedVaultPayloadBytes = Math.Max(0L, _estimatedVaultPayloadBytes - (tpl.Length + 128L));
-                    }
-                    else
-                    {
-                        _vaultTemplateRefCounts[tpl] = tplRefs - 1;
-                    }
-                }
+                ReleaseTemplateRef(tpl);
             }
         }
 
@@ -1496,6 +1505,12 @@ namespace XenoEnergistics.Storage
                 }
             }
 
+            if (rawMs.Length > MaxDecompressedV3Bytes)
+            {
+                XeLog.Error($"Virtual cell v3 payload exceeded {MaxDecompressedV3Bytes} bytes ({rawMs.Length}); refusing to emit unloadable payload.");
+                return _preservedRawPayload ?? string.Empty;
+            }
+
             using var compMs = new MemoryStream(Math.Max(128, (int)(rawMs.Length / 2)));
             using (var deflate = new DeflateStream(compMs, CompressionLevel.Fastest, leaveOpen: true))
             {
@@ -1548,7 +1563,12 @@ namespace XenoEnergistics.Storage
                         if (!int.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int cond10)) { continue; }
                         if (!int.TryParse(parts[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out int subCount) || subCount < 0) { continue; }
                         string b64 = parts[5].Trim();
-                        if (string.IsNullOrEmpty(b64)) { continue; }
+                        if (string.IsNullOrEmpty(b64) ||
+                            !XeVaultSerializer.IsWithinPayloadSizeLimit(b64) ||
+                            !CanFitEstimatedV3Payload(b64))
+                        {
+                            continue;
+                        }
 
                         cond10 = Math.Clamp(cond10, 0, 1000);
                         Identifier rootId = idStr.ToIdentifier();
@@ -1680,7 +1700,13 @@ namespace XenoEnergistics.Storage
                 var templates = new string[templateCount];
                 for (int i = 0; i < templateCount; i++)
                 {
-                    templates[i] = reader.ReadString();
+                    string tpl = reader.ReadString();
+                    if (!XeVaultSerializer.IsWithinPayloadSizeLimit(tpl))
+                    {
+                        MarkCorruptPreserveRaw(PayloadV3Prefix + base64, $"Oversized v3 template at index {i}");
+                        return;
+                    }
+                    templates[i] = tpl;
                 }
 
                 // L2 buckets (ZERO XML parsing!)
@@ -1761,13 +1787,14 @@ namespace XenoEnergistics.Storage
             IsCorruptReadOnly = true;
             LastDeserializeError = reason;
             _preservedRawPayload = rawPayload;
-            try
+            if (ex != null)
             {
-                Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError(
-                    $"[XenoEnergistics] Failed to deserialize virtual cell v3 payload (preserving raw data read-only instead of clearing): {reason}",
-                    ex);
+                XeLog.Error($"Failed to deserialize virtual cell v3 payload (preserving raw data read-only instead of clearing): {reason}", ex);
             }
-            catch { }
+            else
+            {
+                XeLog.Error($"Failed to deserialize virtual cell v3 payload (preserving raw data read-only instead of clearing): {reason}");
+            }
         }
 
         private void DeserializeL1Segment(string idToken, string qualityToken, string condToken, string countToken)

@@ -47,10 +47,15 @@ namespace Barotrauma.Items.Components
 
         public void SetStoredWMin(float wMin)
         {
-            if (item == null || item.Removed || item.MaxCondition <= 0f) { return; }
-            float cap = Math.Max(1f, CapacityWMin);
-            float ratio = Math.Clamp(wMin / cap, 0f, 1f);
+            if (item == null || item.Removed || item.MaxCondition <= 0f || CapacityWMin <= 0.001f || !float.IsFinite(wMin)) { return; }
+            float ratio = Math.Clamp(wMin / CapacityWMin, 0f, 1f);
             item.Condition = ratio * item.MaxCondition;
+        }
+
+        public override void Load(ContentXElement componentElement, bool usePrefabValues, IdRemap idRemap, bool isItemSwap)
+        {
+            base.Load(componentElement, usePrefabValues, idRemap, isItemSwap);
+            XeEnergyPoolService.MarkDirty();
         }
 
         public override void OnItemLoaded()

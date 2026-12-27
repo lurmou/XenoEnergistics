@@ -51,6 +51,9 @@ namespace XenoEnergistics.UI
             }
         }
 
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GUITextBox, object> HookedSearchBars = new();
+        private static readonly object HookedMarker = new();
+
         public static void OnCreateGuiPostfix(MiniMap __instance)
         {
             if (__instance == null || __instance.Item == null || __instance.Item.Removed)
@@ -59,8 +62,9 @@ namespace XenoEnergistics.UI
             }
 
             EnsureSubscribed();
-            if (SearchBarField?.GetValue(__instance) is GUITextBox searchBar)
+            if (SearchBarField?.GetValue(__instance) is GUITextBox searchBar && !HookedSearchBars.TryGetValue(searchBar, out _))
             {
+                HookedSearchBars.AddOrUpdate(searchBar, HookedMarker);
                 searchBar.OnSelected += delegate
                 {
                     lastMiniMapRef = new WeakReference<MiniMap>(__instance);

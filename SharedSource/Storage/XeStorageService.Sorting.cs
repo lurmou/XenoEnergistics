@@ -403,6 +403,7 @@ namespace XenoEnergistics.Storage
         public static bool IsSafeAutoUnpackCrate(Item? item)
         {
             if (item == null || item.Removed || item.IsInRemoveQueue) { return false; }
+            if (XeVaultSerializer.HasRestrictedOriginOrStealingFlags(item)) { return false; }
             return IsSafeAutoUnpackCrateFlags(
                 hasCrateOrCargoTag: item.HasTag(CrateTag) || item.HasTag(CargoContainerTag),
                 hasDontTakeTag: item.HasTag(DontTakeTag),
@@ -466,6 +467,8 @@ namespace XenoEnergistics.Storage
                     {
                         var child = childItems[c];
                         if (!XeItemPolicy.CanMoveAutomatedItem(child, _pendingVirtualRemoveIds, respectAiLock: true, allowExternalStorage: false) ||
+                            !IsActorAllowedToDepositItem(actor!, child) ||
+                            XeItemPolicy.IsProtectedQuickDepositItem(child) ||
                             child.ID == terminalId || ItemTreeContainsEntityId(child, terminalId) ||
                             child.HasTag(IdCardTag) || child.GetComponent<IdCard>() != null || child.GetComponent<XeTerminalComponent>() != null)
                         {
@@ -480,6 +483,8 @@ namespace XenoEnergistics.Storage
                             {
                                 var inner = nestedItems[n];
                                 if (!XeItemPolicy.CanMoveAutomatedItem(inner, _pendingVirtualRemoveIds, respectAiLock: true, allowExternalStorage: false) ||
+                                    !IsActorAllowedToDepositItem(actor!, inner) ||
+                                    XeItemPolicy.IsProtectedQuickDepositItem(inner) ||
                                     inner.ID == terminalId || ItemTreeContainsEntityId(inner, terminalId) ||
                                     inner.HasTag(IdCardTag) || inner.GetComponent<IdCard>() != null || inner.GetComponent<XeTerminalComponent>() != null)
                                 {

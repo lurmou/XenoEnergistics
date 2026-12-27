@@ -594,6 +594,7 @@ namespace XenoEnergistics.Protocol
         public const byte Degraded = 1 << 0;
         public const byte IoOverflow = 1 << 1;
         public const byte Nested = 1 << 2;
+        public const byte Protected = 1 << 3;
     }
 
     [NetworkSerialize]

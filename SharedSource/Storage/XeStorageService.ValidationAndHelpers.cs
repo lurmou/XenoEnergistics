@@ -653,7 +653,7 @@ namespace XenoEnergistics.Storage
             {
                 return false;
             }
-            if (item.SpawnedInNonPlayerOutpostOrSubmarine && !item.AllowStealing)
+            if (XeVaultSerializer.HasRestrictedOriginOrStealingFlags(item))
             {
                 return false;
             }
@@ -695,7 +695,7 @@ namespace XenoEnergistics.Storage
                             return false;
                         }
                     }
-                    if (ownerItem.SpawnedInNonPlayerOutpostOrSubmarine && !ownerItem.AllowStealing)
+                    if (XeVaultSerializer.HasRestrictedOriginOrStealingFlags(ownerItem))
                     {
                         return false;
                     }

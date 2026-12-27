@@ -70,8 +70,8 @@ namespace XenoEnergistics
 #if CLIENT
             XenoEnergistics.Net.ClientMessenger.Dispose();
 #endif
-            XeRuntime.Dispose();
             XeHarmonyPatches.Unpatch();
+            XeRuntime.Dispose();
             XeCommandBus.ClearTransports();
             XeDebugMode.Dispose();
             XeServices.Clear();

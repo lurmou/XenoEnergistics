@@ -229,11 +229,12 @@ namespace XenoEnergistics.UI
             }
 
             // 3. Any live player-team crew job (even if marked hidden by a custom mod), excluding outpost/NPC jobs
+            CharacterTeamType effectiveTeam = SubmarineBoundaryGuard.ResolveEffectivePlayerTeam(Character.Controlled);
             if (Character.CharacterList != null)
             {
                 foreach (var c in Character.CharacterList)
                 {
-                    if (c == null || c.Removed || !c.IsOnPlayerTeam || c.TeamID == CharacterTeamType.FriendlyNPC) { continue; }
+                    if (c == null || c.Removed || !c.IsOnPlayerTeam || !XePermissionGuard.IsSameTeamForGridAccess(c.TeamID, effectiveTeam)) { continue; }
                     var jp = c.Info?.Job?.Prefab;
                     if (jp == null || jp.Identifier.IsEmpty) { continue; }
                     if (seen.Add(jp.Identifier.Value))
@@ -398,7 +399,7 @@ namespace XenoEnergistics.UI
                 foreach (var c in Character.CharacterList)
                 {
                     if (c == null || c.Removed || c.IsDead || c.IsIncapacitated || !c.IsHuman) { continue; }
-                    if (c.TeamID != CharacterTeamType.None && team != CharacterTeamType.None && c.TeamID != team) { continue; }
+                    if (c.TeamID == CharacterTeamType.None || (team != CharacterTeamType.None && c.TeamID != team)) { continue; }
                     if (subId != 0 && c.Submarine != null && c.Submarine.ID != subId && c.TeamID != team) { continue; }
                     if (string.IsNullOrWhiteSpace(c.Name)) { continue; }
                     crew.Add(c);
@@ -574,7 +575,7 @@ namespace XenoEnergistics.UI
 
             XePowerTelemetry.ComputeSubFixedXeNodeBreakdown(subId, out float cW, out float dW, out float mW, out float dpW, out float apW, out int xeNodeCount);
             float xeTotalW = cW + dW + mW + dpW + apW;
-            sigSb.Append("|XN:").Append(xeNodesExpanded ? '1' : '0').Append(':').Append((int)xeTotalW);
+            sigSb.Append("|XN:").Append(xeNodesExpanded ? '1' : '0').Append(':').Append(xeNodeCount).Append(':').Append((int)xeTotalW);
             structSb.Append("|XN:").Append(xeNodesExpanded ? '1' : '0').Append(':').Append(xeNodeCount > 0 ? '1' : '0');
             string sig = sigSb.ToString();
             if (string.Equals(sig, lastDeviceListSignature, StringComparison.Ordinal)) { return; }
@@ -802,7 +803,7 @@ namespace XenoEnergistics.UI
                 if (!XePowerTelemetry.IsFixedPoweredXeNode(node)) { continue; }
                 float w = XePowerTelemetry.GetActiveXeNodeWatts(node, out _, out _);
                 totalW += w;
-                xeNodes.Add((node, node.CurrentHull?.DisplayName?.Value ?? "-", w));
+                xeNodes.Add((node, XeSubmarineMinimapWidget.ResolveHullRoomName(node.CurrentHull), w));
             }
             if (xeNodes.Count == 0) { return; }
 
@@ -1551,7 +1552,8 @@ namespace XenoEnergistics.UI
             {
                 return primary;
             }
-            if (terminalId != 0 &&
+            if (Authority.IsServerAuthority &&
+                terminalId != 0 &&
                 XeServices.Network?.ResolveGridForTerminal(terminalId, Character.Controlled) is { ControllerId: > 0 } termGrid &&
                 Entity.FindEntityByID(termGrid.ControllerId) is Item gridCtrlItem &&
                 !gridCtrlItem.Removed &&

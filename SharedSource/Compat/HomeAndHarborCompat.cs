@@ -20,16 +20,21 @@ namespace XenoEnergistics.Compat
         private const string ServerAssemblyName = "HomeAndHarborServer";
         private const string ClientAssemblyName = "HomeAndHarborClient";
 
-        private static readonly object PatchedMarker = new();
-        private static readonly ConditionalWeakTable<Assembly, object> PatchedAssemblies = new();
+        private sealed class DlcReflectionCache
+        {
+            public bool IsPatched;
+            public MethodInfo? GetPersistentOutpostDataMethod;
+            public PropertyInfo? IsPlayerOwnedProp;
+            public PropertyInfo? ResourceManagerProp;
+            public PropertyInfo? ResourcesProp;
+            public Type? ItemResourceType;
+            public MethodInfo? ItemResourceBelongsInMethod;
+        }
+
+        private static readonly ConditionalWeakTable<Assembly, DlcReflectionCache> DlcCaches = new();
+        private static WeakReference<Assembly>? _activeAssemblyRef;
         private static int _savingOutpostDepth;
         private static bool _isActive;
-        private static MethodInfo? _getPersistentOutpostDataMethod;
-        private static PropertyInfo? _isPlayerOwnedProp;
-        private static PropertyInfo? _resourceManagerProp;
-        private static PropertyInfo? _resourcesProp;
-        private static Type? _itemResourceType;
-        private static MethodInfo? _itemResourceBelongsInMethod;
 
         /// <summary>
         /// True while Home &amp; Harbor is executing PersistentOutpostData.SaveCurrentOutpost.
@@ -62,7 +67,12 @@ namespace XenoEnergistics.Compat
                 }
 
                 foundAny = true;
-                if (harmony == null || PatchedAssemblies.TryGetValue(asm, out _))
+                _activeAssemblyRef = new WeakReference<Assembly>(asm);
+                if (harmony == null)
+                {
+                    continue;
+                }
+                if (DlcCaches.TryGetValue(asm, out var existingCache) && existingCache.IsPatched)
                 {
                     continue;
                 }
@@ -70,7 +80,8 @@ namespace XenoEnergistics.Compat
                 Type? persistentOutpostType = asm.GetType(PersistentOutpostDataTypeName, throwOnError: false);
                 if (persistentOutpostType == null) { continue; }
 
-                CacheResourceReflection(asm, persistentOutpostType);
+                var cache = existingCache ?? BuildResourceReflection(asm, persistentOutpostType);
+                DlcCaches.AddOrUpdate(asm, cache);
 
                 MethodInfo? saveMethod = AccessTools.Method(
                     persistentOutpostType,
@@ -82,26 +93,40 @@ namespace XenoEnergistics.Compat
                 var finalizer = new HarmonyMethod(typeof(HomeAndHarborCompat), nameof(OnAfterSaveCurrentOutpostFinalizer));
                 if (XeHarmonyPatchRunner.TryPatch(harmony, saveMethod, prefix: prefix, finalizer: finalizer))
                 {
-                    PatchedAssemblies.AddOrUpdate(asm, PatchedMarker);
+                    cache.IsPatched = true;
                 }
             }
 
             _isActive = foundAny;
         }
 
-        private static void CacheResourceReflection(Assembly asm, Type persistentOutpostType)
+        private static DlcReflectionCache BuildResourceReflection(Assembly asm, Type persistentOutpostType)
         {
-            _getPersistentOutpostDataMethod = AccessTools.Method(
-                persistentOutpostType,
-                "GetPersistentOutpostData",
-                new[] { typeof(Location) });
-            _isPlayerOwnedProp = persistentOutpostType.GetProperty("IsPlayerOwned", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-            _resourceManagerProp = persistentOutpostType.GetProperty("ResourceManager", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-            _resourcesProp = _resourceManagerProp?.PropertyType.GetProperty("Resources", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-            _itemResourceType = asm.GetType(ItemResourceTypeName, throwOnError: false);
-            _itemResourceBelongsInMethod = _itemResourceType != null
-                ? AccessTools.Method(_itemResourceType, "BelongsIn", new[] { typeof(ItemPrefab) })
-                : null;
+            var resourceManagerProp = persistentOutpostType.GetProperty("ResourceManager", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            var itemResourceType = asm.GetType(ItemResourceTypeName, throwOnError: false);
+            return new DlcReflectionCache
+            {
+                GetPersistentOutpostDataMethod = AccessTools.Method(
+                    persistentOutpostType,
+                    "GetPersistentOutpostData",
+                    new[] { typeof(Location) }),
+                IsPlayerOwnedProp = persistentOutpostType.GetProperty("IsPlayerOwned", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance),
+                ResourceManagerProp = resourceManagerProp,
+                ResourcesProp = resourceManagerProp?.PropertyType.GetProperty("Resources", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance),
+                ItemResourceType = itemResourceType,
+                ItemResourceBelongsInMethod = itemResourceType != null
+                    ? AccessTools.Method(itemResourceType, "BelongsIn", new[] { typeof(ItemPrefab) })
+                    : null
+            };
+        }
+
+        private static DlcReflectionCache? TryGetActiveCache()
+        {
+            if (!_isActive || _activeAssemblyRef == null || !_activeAssemblyRef.TryGetTarget(out var asm))
+            {
+                return null;
+            }
+            return DlcCaches.TryGetValue(asm, out var cache) ? cache : null;
         }
 
         /// <summary>
@@ -109,12 +134,13 @@ namespace XenoEnergistics.Compat
         /// ItemResource on the current player-owned colony so automatic floor collection will not
         /// zero out the colony's physical resource ledger.
         /// </summary>
-        private static bool TryResolveOwnedOutpostData(Submarine? sub, out object? outpostData)
+        private static bool TryResolveOwnedOutpostData(Submarine? sub, out object? outpostData, out DlcReflectionCache? cache)
         {
             outpostData = null;
-            if (!_isActive || sub?.Info == null) { return false; }
+            cache = TryGetActiveCache();
+            if (cache == null || sub?.Info == null) { return false; }
             if (sub.Info.Type != SubmarineType.Outpost && sub.Info.Type != SubmarineType.OutpostModule) { return false; }
-            if (_getPersistentOutpostDataMethod == null || _isPlayerOwnedProp == null) { return false; }
+            if (cache.GetPersistentOutpostDataMethod == null || cache.IsPlayerOwnedProp == null) { return false; }
             if (GameMain.GameSession?.Campaign == null || Level.Loaded is not { } level)
             {
                 return false;
@@ -141,8 +167,8 @@ namespace XenoEnergistics.Compat
 
             try
             {
-                object? data = _getPersistentOutpostDataMethod.Invoke(null, new object[] { matchedLocation });
-                if (data == null || _isPlayerOwnedProp.GetValue(data) is not true)
+                object? data = cache.GetPersistentOutpostDataMethod.Invoke(null, new object[] { matchedLocation });
+                if (data == null || cache.IsPlayerOwnedProp.GetValue(data) is not true)
                 {
                     return false;
                 }
@@ -157,23 +183,23 @@ namespace XenoEnergistics.Compat
 
         public static bool IsTrackedColonyResourceItem(Item? item)
         {
-            if (!_isActive || item?.Prefab == null || !TryResolveOwnedOutpostData(item.Submarine, out object? outpostData) || outpostData == null)
+            if (!_isActive || item?.Prefab == null || !TryResolveOwnedOutpostData(item.Submarine, out object? outpostData, out var cache) || outpostData == null || cache == null)
             {
                 return false;
             }
-            if (_resourceManagerProp == null ||
-                _resourcesProp == null ||
-                _itemResourceType == null ||
-                _itemResourceBelongsInMethod == null)
+            if (cache.ResourceManagerProp == null ||
+                cache.ResourcesProp == null ||
+                cache.ItemResourceType == null ||
+                cache.ItemResourceBelongsInMethod == null)
             {
                 return false;
             }
 
             try
             {
-                object? resMgr = _resourceManagerProp.GetValue(outpostData);
+                object? resMgr = cache.ResourceManagerProp.GetValue(outpostData);
                 if (resMgr == null) { return false; }
-                if (_resourcesProp.GetValue(resMgr) is not System.Collections.IEnumerable resources)
+                if (cache.ResourcesProp.GetValue(resMgr) is not System.Collections.IEnumerable resources)
                 {
                     return false;
                 }
@@ -181,8 +207,8 @@ namespace XenoEnergistics.Compat
                 var args = new object[] { item.Prefab };
                 foreach (var res in resources)
                 {
-                    if (res != null && _itemResourceType.IsInstanceOfType(res) &&
-                        _itemResourceBelongsInMethod.Invoke(res, args) is true)
+                    if (res != null && cache.ItemResourceType.IsInstanceOfType(res) &&
+                        cache.ItemResourceBelongsInMethod.Invoke(res, args) is true)
                     {
                         return true;
                     }
@@ -203,14 +229,9 @@ namespace XenoEnergistics.Compat
         public static void Reset()
         {
             _isActive = false;
+            _activeAssemblyRef = null;
             ClearTransientSaveGuard();
-            PatchedAssemblies.Clear();
-            _getPersistentOutpostDataMethod = null;
-            _isPlayerOwnedProp = null;
-            _resourceManagerProp = null;
-            _resourcesProp = null;
-            _itemResourceType = null;
-            _itemResourceBelongsInMethod = null;
+            DlcCaches.Clear();
         }
 
         /// <summary>
@@ -223,7 +244,7 @@ namespace XenoEnergistics.Compat
         {
             _ = outpost;
             System.Threading.Interlocked.Increment(ref _savingOutpostDepth);
-            if (_flushingOutpostPayload || !XeRuntime.IsMainThread || Submarine.Unloading) { return; }
+            if (_flushingOutpostPayload || !XeSessionLifecycle.CanTouchWorldEntities) { return; }
             _flushingOutpostPayload = true;
             try
             {
@@ -250,7 +271,7 @@ namespace XenoEnergistics.Compat
         /// </summary>
         public static bool IsActiveForSubmarine(Submarine? sub)
         {
-            return TryResolveOwnedOutpostData(sub, out _);
+            return TryResolveOwnedOutpostData(sub, out _, out _);
         }
     }
 }

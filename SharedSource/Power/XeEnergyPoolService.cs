@@ -117,6 +117,7 @@ namespace XenoEnergistics.Power
         {
             public int SubmarineId;
             public readonly List<XeEnergyCellComponent> Cells = new();
+            public readonly List<float> CellStoredWMin = new();
             public float TotalStoredWMin;
             public float TotalCapacityWMin;
             public float MaxChargeWatts;
@@ -129,9 +130,84 @@ namespace XenoEnergistics.Power
             public float ClientLastStoredWMin;
         }
 
+        private static bool IsCellStillPluggedOnSub(XeEnergyCellComponent? cell, int subId)
+        {
+            return cell?.Item is { Removed: false } ci &&
+                   ci.ParentInventory?.Owner is Item owner &&
+                   !owner.Removed &&
+                   owner.Submarine?.ID == subId &&
+                   owner.GetComponent<XeDriveComponent>() != null;
+        }
+
+        private static void ApplyDeltaToPoolCells(SubEnergyPool pool, float deltaWMin)
+        {
+            int count = Math.Min(pool.Cells.Count, pool.CellStoredWMin.Count);
+            if (count == 0 || Math.Abs(deltaWMin) <= 0.00001f || !float.IsFinite(deltaWMin))
+            {
+                return;
+            }
+
+            if (deltaWMin > 0f)
+            {
+                float totalHeadroom = 0f;
+                for (int i = 0; i < count; i++)
+                {
+                    if (!IsCellStillPluggedOnSub(pool.Cells[i], pool.SubmarineId)) { continue; }
+                    float cap = Math.Max(0f, pool.Cells[i].CapacityWMin);
+                    totalHeadroom += Math.Max(0f, cap - pool.CellStoredWMin[i]);
+                }
+                if (totalHeadroom > 0.00001f)
+                {
+                    float toAdd = Math.Min(deltaWMin, totalHeadroom);
+                    for (int i = 0; i < count; i++)
+                    {
+                        if (!IsCellStillPluggedOnSub(pool.Cells[i], pool.SubmarineId)) { continue; }
+                        float cap = Math.Max(0f, pool.Cells[i].CapacityWMin);
+                        float headroom = Math.Max(0f, cap - pool.CellStoredWMin[i]);
+                        if (headroom > 0f)
+                        {
+                            pool.CellStoredWMin[i] = Math.Clamp(pool.CellStoredWMin[i] + toAdd * (headroom / totalHeadroom), 0f, cap);
+                        }
+                    }
+                }
+            }
+            else
+            {
+                float totalAvail = 0f;
+                for (int i = 0; i < count; i++)
+                {
+                    if (!IsCellStillPluggedOnSub(pool.Cells[i], pool.SubmarineId)) { continue; }
+                    totalAvail += Math.Max(0f, pool.CellStoredWMin[i]);
+                }
+                if (totalAvail > 0.00001f)
+                {
+                    float toDrain = Math.Min(-deltaWMin, totalAvail);
+                    for (int i = 0; i < count; i++)
+                    {
+                        if (!IsCellStillPluggedOnSub(pool.Cells[i], pool.SubmarineId)) { continue; }
+                        float stored = Math.Max(0f, pool.CellStoredWMin[i]);
+                        if (stored > 0f)
+                        {
+                            float cap = Math.Max(0f, pool.Cells[i].CapacityWMin);
+                            pool.CellStoredWMin[i] = Math.Clamp(stored - toDrain * (stored / totalAvail), 0f, cap);
+                        }
+                    }
+                }
+            }
+
+            float newTotal = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                if (!IsCellStillPluggedOnSub(pool.Cells[i], pool.SubmarineId)) { continue; }
+                newTotal += pool.CellStoredWMin[i];
+            }
+            pool.TotalStoredWMin = Math.Clamp(newTotal, 0f, pool.TotalCapacityWMin);
+        }
+
         private static readonly Dictionary<int, SubEnergyPool> PoolsBySub = new();
         private static bool _dirty = true;
         private static float _writebackAccum;
+        private static float _emptyRescanAccum;
 
         public static void MarkDirty()
         {
@@ -329,17 +405,8 @@ namespace XenoEnergistics.Power
             return next < 1f ? 0f : next;
         }
 
-        public static float UpdateEma(float current, float sample, float deltaTimeSeconds, float tauSeconds, bool seeded)
-        {
-            if (!seeded || tauSeconds <= 0.01f)
-            {
-                return sample;
-            }
-            float dt = Math.Max(0f, deltaTimeSeconds);
-            if (dt <= 0f) { return current; }
-            float alpha = 1f - MathF.Exp(-dt / tauSeconds);
-            return current + (sample - current) * Math.Clamp(alpha, 0f, 1f);
-        }
+        public static float UpdateEma(float current, float sample, float deltaTimeSeconds, float tauSeconds, bool seeded) =>
+            XeMath.UpdateEma(current, sample, deltaTimeSeconds, tauSeconds, seeded);
 
         public static float ComputeEtaSeconds(float storedWMin, float capacityWMin, float netFlowWatts)
         {
@@ -403,20 +470,30 @@ namespace XenoEnergistics.Power
             }
 
             float liveStoredWMin = pool.TotalStoredWMin;
+            int mountedCount = pool.Cells.Count;
             if (!Authority.IsServerAuthority)
             {
                 float sumStored = 0f;
                 float sumCap = 0f;
+                float sumMaxChg = 0f;
+                float sumMaxDis = 0f;
+                int liveCount = 0;
                 for (int i = 0; i < pool.Cells.Count; i++)
                 {
                     var cell = pool.Cells[i];
-                    if (cell?.Item == null || cell.Item.Removed) { continue; }
+                    if (!IsCellStillPluggedOnSub(cell, submarineId)) { continue; }
                     sumStored += cell.StoredWMin;
                     sumCap += Math.Max(0f, cell.CapacityWMin);
+                    sumMaxChg += cell.EffectiveMaxChargeWatts;
+                    sumMaxDis += cell.EffectiveMaxDischargeWatts;
+                    liveCount++;
                 }
                 liveStoredWMin = sumStored;
                 pool.TotalStoredWMin = sumStored;
-                if (sumCap > 0.01f) { pool.TotalCapacityWMin = sumCap; }
+                pool.TotalCapacityWMin = sumCap;
+                pool.MaxChargeWatts = sumMaxChg;
+                pool.MaxTransferWatts = sumMaxDis;
+                mountedCount = liveCount;
 
                 double now = Timing.TotalTime;
                 if (pool.ClientLastSampleTime <= 0.0)
@@ -457,7 +534,7 @@ namespace XenoEnergistics.Power
                 EtaSeconds = eta,
                 ReserveRatio = reserveRatio,
                 ChargeRateLimitRatio = chargeLimitRatio,
-                MountedEnergyCellCount = pool.Cells.Count,
+                MountedEnergyCellCount = mountedCount,
                 Mode = hubMode
             };
         }
@@ -477,16 +554,17 @@ namespace XenoEnergistics.Power
             if (Math.Abs(netChargeWatts) <= 0.01f) { return; }
 
             float deltaWMin = netChargeWatts * (deltaTimeSeconds / 60f);
-            float next = Math.Clamp(pool.TotalStoredWMin + deltaWMin, 0f, pool.TotalCapacityWMin);
-            if (Math.Abs(next - pool.TotalStoredWMin) > 0.0001f)
+            float prev = pool.TotalStoredWMin;
+            ApplyDeltaToPoolCells(pool, deltaWMin);
+            if (Math.Abs(pool.TotalStoredWMin - prev) > 0.0001f)
             {
-                pool.TotalStoredWMin = next;
                 pool.ConditionDirty = true;
             }
         }
 
         public static bool TryConsumeKilojoules(int submarineId, float kilojoules)
         {
+            if (!float.IsFinite(kilojoules)) { return false; }
             if (kilojoules <= 0f) { return true; }
             if (submarineId == 0) { return false; }
             EnsureFresh();
@@ -501,7 +579,7 @@ namespace XenoEnergistics.Power
                 return false;
             }
 
-            pool.TotalStoredWMin = Math.Max(0f, pool.TotalStoredWMin - needWMin);
+            ApplyDeltaToPoolCells(pool, -needWMin);
             pool.ConditionDirty = true;
             return true;
         }
@@ -566,7 +644,12 @@ namespace XenoEnergistics.Power
 
         public static bool TryDrawWattsAboveFloor(int submarineId, float watts, float deltaTimeSeconds, float floorWMin)
         {
-            if (submarineId == 0 || watts <= 0f || deltaTimeSeconds <= 0f) { return false; }
+            if (submarineId == 0 ||
+                !float.IsFinite(watts) || !float.IsFinite(deltaTimeSeconds) || !float.IsFinite(floorWMin) ||
+                watts <= 0f || deltaTimeSeconds <= 0f)
+            {
+                return false;
+            }
             EnsureFresh();
             if (!PoolsBySub.TryGetValue(submarineId, out var pool) || pool.TotalCapacityWMin <= 0.01f)
             {
@@ -581,7 +664,8 @@ namespace XenoEnergistics.Power
                 return false;
             }
 
-            pool.TotalStoredWMin = Math.Max(safeFloor, pool.TotalStoredWMin - drainWMin);
+            float actualDrain = Math.Min(drainWMin, avail);
+            ApplyDeltaToPoolCells(pool, -actualDrain);
             pool.LastNetFlowWatts = -watts;
             pool.EmaNetFlowWatts = UpdateEma(pool.EmaNetFlowWatts, -watts, deltaTimeSeconds, EmaFlowTauSeconds, pool.EmaSeeded);
             pool.EmaSeeded = true;
@@ -594,6 +678,17 @@ namespace XenoEnergistics.Power
             if (!Authority.IsServerAuthority || !XeRuntime.IsActiveGameplayContext()) { return; }
             EnsureFresh();
 
+            // Lightweight multi-sub/outpost late-load detector: rebuild if a loaded drive on an untracked sub holds energy cells.
+            _emptyRescanAccum += Math.Max(0f, deltaTime);
+            if (_emptyRescanAccum >= (PoolsBySub.Count == 0 ? 1.0f : 2.0f))
+            {
+                _emptyRescanAccum = 0f;
+                if (HasUntrackedSubmarineWithEnergyCells())
+                {
+                    RebuildPools();
+                }
+            }
+
             _writebackAccum += Math.Max(0f, deltaTime);
             if (_writebackAccum < SyncBatchIntervalSeconds)
             {
@@ -601,6 +696,27 @@ namespace XenoEnergistics.Power
             }
             _writebackAccum = 0f;
             FlushDirtyPoolsToItems();
+        }
+
+        private static bool HasUntrackedSubmarineWithEnergyCells()
+        {
+            var nodes = XeNodeRegistry.GetNodes();
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                var driveItem = nodes[i];
+                if (driveItem == null || driveItem.Removed || driveItem.ParentInventory != null || driveItem.Submarine == null)
+                {
+                    continue;
+                }
+                if (PoolsBySub.ContainsKey(driveItem.Submarine.ID)) { continue; }
+                if (driveItem.ConditionPercentage < XeGridBuilder.MinConditionPercentage) { continue; }
+                var driveComp = driveItem.GetComponent<XeDriveComponent>();
+                if (driveComp != null && driveComp.GetPluggedEnergyCellItems().Count > 0)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public static void FlushAllCellsToItems()
@@ -672,6 +788,11 @@ namespace XenoEnergistics.Power
 
         private static void RebuildPools()
         {
+            if (!XeSessionLifecycle.CanCommitCacheFresh)
+            {
+                _dirty = true;
+                return;
+            }
             // Persist any pending charge before rebuilding cell list
             FlushDirtyPoolsToItems();
             _dirty = false;
@@ -707,9 +828,12 @@ namespace XenoEnergistics.Power
                 {
                     var cellComp = energyCells[c].GetComponent<XeEnergyCellComponent>();
                     if (cellComp == null) { continue; }
+                    float cap = Math.Max(0f, cellComp.CapacityWMin);
+                    float stored = Math.Clamp(cellComp.StoredWMin, 0f, cap);
                     pool.Cells.Add(cellComp);
-                    pool.TotalCapacityWMin += Math.Max(0f, cellComp.CapacityWMin);
-                    pool.TotalStoredWMin += cellComp.StoredWMin;
+                    pool.CellStoredWMin.Add(stored);
+                    pool.TotalCapacityWMin += cap;
+                    pool.TotalStoredWMin += stored;
                     pool.MaxChargeWatts += cellComp.EffectiveMaxChargeWatts;
                     pool.MaxTransferWatts += cellComp.EffectiveMaxDischargeWatts;
                 }
@@ -720,27 +844,27 @@ namespace XenoEnergistics.Power
 
         private static void FlushDirtyPoolsToItems()
         {
-            if (!Authority.IsServerAuthority || !XeRuntime.IsMainThread || Submarine.Unloading) { return; }
+            if (!Authority.IsServerAuthority || !XeSessionLifecycle.CanTouchWorldEntities) { return; }
             foreach (var pool in PoolsBySub.Values)
             {
                 if (!pool.ConditionDirty || pool.TotalCapacityWMin <= 0.01f) { continue; }
                 pool.ConditionDirty = false;
-                float ratio = Math.Clamp(pool.TotalStoredWMin / pool.TotalCapacityWMin, 0f, 1f);
-                for (int i = 0; i < pool.Cells.Count; i++)
+                int count = Math.Min(pool.Cells.Count, pool.CellStoredWMin.Count);
+                for (int i = 0; i < count; i++)
                 {
                     var cell = pool.Cells[i];
-                    if (cell.Item == null || cell.Item.Removed) { continue; }
-                    cell.SetStoredWMin(cell.CapacityWMin * ratio);
+                    if (!IsCellStillPluggedOnSub(cell, pool.SubmarineId)) { continue; }
+                    cell.SetStoredWMin(pool.CellStoredWMin[i]);
                 }
             }
         }
 
         public static void Reset()
         {
-            FlushDirtyPoolsToItems();
             PoolsBySub.Clear();
             _dirty = true;
             _writebackAccum = 0f;
+            _emptyRescanAccum = 0f;
         }
     }
 }

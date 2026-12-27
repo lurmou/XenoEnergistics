@@ -1000,4 +1000,7 @@
   <xe.power.breakdown.charge.short>매트릭스 충전</xe.power.breakdown.charge.short>
   <xe.power.card.top>전력 소비 상위</xe.power.card.top>
   <xe.power.card.topmore>외 %1개 장치 작동 중</xe.power.card.topmore>
+  <xe.hud.outofrange>신호 범위 밖</xe.hud.outofrange>
+  <xe.net.cabcontents.protected>보호됨</xe.net.cabcontents.protected>
+  <xe.net.cabcontents.protected.tip>임무 또는 보호된 아이템: 자동 추출에서 제외됩니다.</xe.net.cabcontents.protected.tip>
 </infotexts>

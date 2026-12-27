@@ -11,6 +11,7 @@
 Locked by automated contract tests (`Tests/Core/XePublicApiContractTests.cs`):
 - **`XenoEnergistics.Api.XeApi`** (`ApiVersion = 1`) & **`XeItemStockSummary`**
   - Shared (Client & Server): `IsReady`, `TryGetGridIdForTerminal`, `GetItemCount`, `GetAllItemCounts`, `TryRequestCraft`
+  - Shared additive helpers (v1-compatible, server-authority): `TryGetPlayerAccessibleItemCount`, `GetPlayerAccessibleItemCounts`, `TryExtractAccessibleItemToInventory` *(use these instead of reflecting internal `_mountedCells`, `_mountedContainers`, or `TryPullItemsForMachine`!)*
   - Client-only (`XenoEnergistics.Client.dll`): `ActiveTerminalId`, `TryGetActiveTerminalItemCount`, `SearchInActiveTerminal`, `OpenCraftingForItem`
 - **`XenoEnergistics.Compat.XeExternalStorageRegistry`** (`Register`, `Unregister`, `GetAdapters`) & **`IXeExternalStorageAdapter`**
 - **`XenoEnergistics.UI.XeUiKit.XeUiToolbarRegistry`** (`Register`, `Unregister`, `Get`) & **`XeUiToolbarButtonSpec`** (slot `"terminal.header.actions"`)

@@ -77,9 +77,13 @@ namespace Barotrauma.Items.Components
         {
             if (GuiFrame == null || item == null) { return; }
 
-            if (resolutionEventId.IsEmpty)
+            if (resolutionEventId.IsEmpty && item.ID != 0)
             {
                 resolutionEventId = $"xe_display_res_{item.ID}".ToIdentifier();
+            }
+            else if (resolutionEventId.IsEmpty)
+            {
+                resolutionEventId = $"xe_display_res_tmp_{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this)}".ToIdentifier();
             }
 
             ushort masterId = XeDisplayClusterManager.ResolveMasterPanelId(item.ID);
@@ -132,6 +136,7 @@ namespace Barotrauma.Items.Components
         partial void OnClientRemoved()
         {
             uiBuilder?.Cleanup();
+            uiBuilder = null;
             if (feedbackSubscribed)
             {
                 XeCommandBus.OnCommandFeedback -= OnDisplayFeedback;

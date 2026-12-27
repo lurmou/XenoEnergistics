@@ -50,7 +50,9 @@ namespace XenoEnergistics.HudOverlay
             bool isHovered)
         {
             if (sb == null || card == null || rect.Width < 20f || rect.Height < 16f) { return; }
+            XenoEnergistics.Rendering.XeRenderLabels.EnsureFresh();
 
+            bool outOfRange = snap == null;
             bool online = snap?.GridOnline ?? false;
             float alpha = isEditMode ? Math.Max(0.45f, card.BgAlpha) : card.BgAlpha;
             Color bg = BaseBg * alpha;
@@ -72,7 +74,8 @@ namespace XenoEnergistics.HudOverlay
                 float hdrH = card.Compact ? 17f : 21f;
                 XeDisplayChrome.DrawHeaderBand(sb, new Vector2(pos.X + 1f, pos.Y + 1f), Math.Max(4f, sz.X - 2f), hdrH, hdrBg, BorderColor * 0.55f, 0.082f);
 
-                XeDisplayChrome.DrawIndicatorDot(sb, new Vector2(pos.X + 10f, pos.Y + 1f + hdrH * 0.5f), 2.8f, online ? StatusGreen : StatusRed, 0.078f);
+                Color lampClr = outOfRange ? StatusYellow : (online ? StatusGreen : StatusRed);
+                XeDisplayChrome.DrawIndicatorDot(sb, new Vector2(pos.X + 10f, pos.Y + 1f + hdrH * 0.5f), 2.8f, lampClr, 0.078f);
 
                 string title = !string.IsNullOrWhiteSpace(card.Title) ? card.Title : GetDefaultCardTitle(card.Kind);
                 float rightReserve = (card.Locked && isEditMode ? 18f : 0f) + (isEditMode && card.AutoHideWhenEmpty ? 52f : 4f);
@@ -80,7 +83,7 @@ namespace XenoEnergistics.HudOverlay
 
                 if (isEditMode && card.AutoHideWhenEmpty)
                 {
-                    string autoTag = TextManager.Get("xe.hud.autohide.tag").Fallback("AUTO").Value;
+                    string autoTag = XenoEnergistics.Rendering.XeRenderLabels.HudAutoTag;
                     DrawSingleLine(sb, autoTag, new Vector2(pos.X + sz.X - rightReserve, pos.Y + 1f), new Vector2(46f, hdrH), StatusYellow * 0.85f, 0.076f, Alignment.CenterRight, 0.65f);
                 }
 
@@ -116,7 +119,7 @@ namespace XenoEnergistics.HudOverlay
             {
                 if (card.Locked)
                 {
-                    string lockTxt = TextManager.Get("xe.hud.locked.tag").Fallback("LOCK").Value;
+                    string lockTxt = XenoEnergistics.Rendering.XeRenderLabels.HudLockedTag;
                     DrawSingleLine(sb, lockTxt, new Vector2(pos.X + sz.X - 42f, pos.Y + 2f), new Vector2(36f, 14f), StatusYellow, 0.072f, Alignment.CenterRight, 0.62f);
                 }
 
@@ -140,11 +143,15 @@ namespace XenoEnergistics.HudOverlay
             bool online,
             IXeHudDataProvider data)
         {
+            if (snap == null)
+            {
+                DrawSingleLine(sb, XenoEnergistics.Rendering.XeRenderLabels.HudOutOfRange, pos, size, StatusYellow, 0.075f, Alignment.Center, 0.76f);
+                return;
+            }
             var rules = card.StockItems;
             if (rules == null || rules.Count == 0)
             {
-                string empty = TextManager.Get("xe.hud.stock.empty").Fallback("Add items in editor").Value;
-                DrawSingleLine(sb, empty, pos, size, TextMuted, 0.076f, Alignment.Center, 0.72f);
+                DrawSingleLine(sb, XenoEnergistics.Rendering.XeRenderLabels.HudStockEmpty, pos, size, TextMuted, 0.076f, Alignment.Center, 0.72f);
                 return;
             }
 
@@ -198,7 +205,12 @@ namespace XenoEnergistics.HudOverlay
 
         private static void DrawEnergyBody(SpriteBatch sb, XeHudCardConfig card, Vector2 pos, Vector2 size, XeDisplayTelemetrySnapshot? snap)
         {
-            float stored = snap?.EnergyStoredWMin ?? 0f;
+            if (snap == null)
+            {
+                DrawSingleLine(sb, XenoEnergistics.Rendering.XeRenderLabels.HudOutOfRange, pos, size, StatusYellow, 0.075f, Alignment.Center, 0.78f);
+                return;
+            }
+            float stored = snap.EnergyStoredWMin;
             float cap = snap?.EnergyCapacityWMin ?? 0f;
             float flowW = snap?.EnergyNetFlowWatts ?? 0f;
             float etaSec = snap?.EnergyEtaSeconds ?? 0f;
@@ -217,7 +229,7 @@ namespace XenoEnergistics.HudOverlay
 
             string barText = cells > 0
                 ? $"{ratio * 100f:0}%  ({stored * 0.06f:0}/{cap * 0.06f:0} kJ)"
-                : TextManager.Get("xe.header.energyempty").Fallback("No Cells").Value;
+                : XenoEnergistics.Rendering.XeRenderLabels.EnergyEmpty;
             DrawSingleLine(sb, barText, pos, new Vector2(size.X, barH), Color.White, 0.074f, Alignment.Center, 0.72f, crispShadow: true);
 
             float botH = MathF.Max(12f, size.Y - barH - 4f);
@@ -228,18 +240,22 @@ namespace XenoEnergistics.HudOverlay
             string eta = XenoEnergistics.Power.XeEnergyPoolService.FormatEtaLabel(etaSec);
             Color rateClr = wpShed ? StatusRed : (flowW > 5f ? StatusGreen : (flowW < -5f ? StatusYellow : AccentCyan));
             string botText = wpShed
-                ? $"{rateStr}  {TextManager.Get("xe.wpower.shedding").Fallback("SHED").Value}"
+                ? $"{rateStr}  {XenoEnergistics.Rendering.XeRenderLabels.Shedding}"
                 : $"{rateStr}  {eta}";
             DrawSingleLine(sb, botText, new Vector2(pos.X, botY), new Vector2(size.X, botH), rateClr, 0.075f, Alignment.CenterLeft, 0.76f);
         }
 
         private static void DrawFaultsBody(SpriteBatch sb, XeHudCardConfig card, Vector2 pos, Vector2 size, XeDisplayTelemetrySnapshot? snap, bool isEditMode)
         {
-            var faults = snap?.Faults;
+            if (snap == null)
+            {
+                DrawSingleLine(sb, XenoEnergistics.Rendering.XeRenderLabels.HudOutOfRange, pos, size, StatusYellow, 0.075f, Alignment.Center, 0.76f);
+                return;
+            }
+            var faults = snap.Faults;
             if (faults == null || faults.Count == 0)
             {
-                string okTxt = TextManager.Get("xe.display.faults.none").Fallback("All submarine systems healthy").Value;
-                DrawSingleLine(sb, okTxt, pos, size, StatusGreen * (isEditMode ? 0.85f : 1f), 0.076f, Alignment.Center, 0.74f);
+                DrawSingleLine(sb, XenoEnergistics.Rendering.XeRenderLabels.FaultsOk, pos, size, StatusGreen * (isEditMode ? 0.85f : 1f), 0.076f, Alignment.Center, 0.74f);
                 return;
             }
 
@@ -262,11 +278,15 @@ namespace XenoEnergistics.HudOverlay
 
         private static void DrawCraftJobsBody(SpriteBatch sb, XeHudCardConfig card, Vector2 pos, Vector2 size, XeDisplayTelemetrySnapshot? snap, bool isEditMode)
         {
-            var summaries = snap?.CraftSummaries;
+            if (snap == null)
+            {
+                DrawSingleLine(sb, XenoEnergistics.Rendering.XeRenderLabels.HudOutOfRange, pos, size, StatusYellow, 0.075f, Alignment.Center, 0.76f);
+                return;
+            }
+            var summaries = snap.CraftSummaries;
             if (summaries == null || summaries.Count == 0)
             {
-                string idle = TextManager.Get("xe.hud.craft.idle").Fallback("No active craft jobs").Value;
-                DrawSingleLine(sb, idle, pos, size, TextMuted, 0.076f, Alignment.Center, 0.74f);
+                DrawSingleLine(sb, XenoEnergistics.Rendering.XeRenderLabels.HudCraftIdle, pos, size, TextMuted, 0.076f, Alignment.Center, 0.74f);
                 return;
             }
 
@@ -284,13 +304,13 @@ namespace XenoEnergistics.HudOverlay
         {
             if (snap == null)
             {
-                DrawSingleLine(sb, "XE OFFLINE", pos, size, StatusRed, 0.075f, Alignment.Center, 0.76f);
+                DrawSingleLine(sb, XenoEnergistics.Rendering.XeRenderLabels.HudOutOfRange, pos, size, StatusYellow, 0.075f, Alignment.Center, 0.76f);
                 return;
             }
 
             string st = online
-                ? TextManager.Get("xe.status.online").Fallback("Online").Value
-                : TextManager.Get("xe.status.offline").Fallback("Offline").Value;
+                ? XenoEnergistics.Rendering.XeRenderLabels.Online
+                : XenoEnergistics.Rendering.XeRenderLabels.Offline;
             string line = $"{st}  BW {snap.BandwidthUsed}/{snap.BandwidthMax}  Slots {snap.UsedSlots}/{snap.TotalSlots}";
             DrawSingleLine(sb, line, pos, size, online ? AccentCyan : StatusRed, 0.075f, Alignment.Center, 0.76f);
         }
@@ -301,16 +321,20 @@ namespace XenoEnergistics.HudOverlay
             DrawSingleLine(sb, txt, pos, size, TextPrimary, 0.075f, Alignment.Center, 0.85f, crispShadow: true);
         }
 
-        public static string GetDefaultCardTitle(XeHudCardKind kind) => kind switch
+        public static string GetDefaultCardTitle(XeHudCardKind kind)
         {
-            XeHudCardKind.StockList => TextManager.Get("xe.hud.card.stock").Fallback("Item Stock").Value,
-            XeHudCardKind.EnergyPool => TextManager.Get("xe.hud.card.energy").Fallback("XE Energy").Value,
-            XeHudCardKind.FaultAlerts => TextManager.Get("xe.hud.card.faults").Fallback("Submarine Faults").Value,
-            XeHudCardKind.CraftJobs => TextManager.Get("xe.hud.card.craft").Fallback("Auto Craft").Value,
-            XeHudCardKind.NetworkSummary => TextManager.Get("xe.hud.card.network").Fallback("XE Network").Value,
-            XeHudCardKind.TextNote => TextManager.Get("xe.hud.card.note").Fallback("Text Note").Value,
-            _ => kind.ToString()
-        };
+            XenoEnergistics.Rendering.XeRenderLabels.EnsureFresh();
+            return kind switch
+            {
+                XeHudCardKind.StockList => XenoEnergistics.Rendering.XeRenderLabels.HudCardStock,
+                XeHudCardKind.EnergyPool => XenoEnergistics.Rendering.XeRenderLabels.HudCardEnergy,
+                XeHudCardKind.FaultAlerts => XenoEnergistics.Rendering.XeRenderLabels.HudCardFaults,
+                XeHudCardKind.CraftJobs => XenoEnergistics.Rendering.XeRenderLabels.HudCardCraft,
+                XeHudCardKind.NetworkSummary => XenoEnergistics.Rendering.XeRenderLabels.HudCardNetwork,
+                XeHudCardKind.TextNote => XenoEnergistics.Rendering.XeRenderLabels.HudCardNote,
+                _ => kind.ToString()
+            };
+        }
 
         private static Color ResolveStockNumberColor(bool online, int count, int threshold)
         {

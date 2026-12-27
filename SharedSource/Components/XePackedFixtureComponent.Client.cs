@@ -58,6 +58,11 @@ namespace Barotrauma.Items.Components
             }
         }
 
+        private double _nextDeployEvalTime;
+        private Vector2 _lastDeployCursorWorld;
+        private bool _hasCachedDeployEval;
+        private XeFixtureRelocatorService.XeDeployValidationResult _cachedDeployEval;
+
         public override void DrawHUD(SpriteBatch spriteBatch, Character character)
         {
             base.DrawHUD(spriteBatch, character);
@@ -83,10 +88,21 @@ namespace Barotrauma.Items.Components
             if (GUI.KeyboardDispatcher.Subscriber == null && PlayerInput.KeyHit(Keys.R))
             {
                 TogglePreviewFlip();
+                _hasCachedDeployEval = false;
             }
 
             Vector2 cursorWorld = character.CursorWorldPosition;
-            var eval = XeFixtureRelocatorService.EvaluateDeployPlacement(character, prefab, SavedScale, cursorWorld, item?.ID ?? 0);
+            double now = Timing.TotalTime;
+            if (!_hasCachedDeployEval ||
+                now >= _nextDeployEvalTime ||
+                Vector2.DistanceSquared(cursorWorld, _lastDeployCursorWorld) > 16f)
+            {
+                _nextDeployEvalTime = now + 0.08;
+                _lastDeployCursorWorld = cursorWorld;
+                _cachedDeployEval = XeFixtureRelocatorService.EvaluateDeployPlacement(character, prefab, SavedScale, cursorWorld, item?.ID ?? 0);
+                _hasCachedDeployEval = true;
+            }
+            var eval = _cachedDeployEval;
             Vector2 snappedWorld = eval.SnappedWorldPosition;
             bool validPlacement = eval.IsValid;
 

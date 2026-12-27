@@ -83,10 +83,9 @@ namespace XenoEnergistics.Network
             if (entityId != 0)
             {
                 var item = Entity.FindEntityByID(entityId) as Item;
-                if (item == null || item.Removed)
+                if (item is { Removed: true })
                 {
-                    bool permanentlyRemoved = item is { Removed: true } &&
-                                              !XeRuntime.IsItemRemovalBlocked();
+                    bool permanentlyRemoved = !XeRuntime.IsItemRemovalBlocked();
                     var removed = _linkJournal.RemoveEntity(entityId);
                     foreach (var (busId, containerId) in removed)
                     {
@@ -178,6 +177,7 @@ namespace XenoEnergistics.Network
 
         public void FlushTopologyIfDirty()
         {
+            if (!XeSessionLifecycle.CanCommitCacheFresh) { return; }
             XeNodeRegistry.EnsureSeeded();
             _boundaryGuard.EnsureDockingSubscriptions(OnDockingChanged);
             TickWirelessPower(0f);
@@ -622,6 +622,19 @@ namespace XenoEnergistics.Network
             }
 
             OnPowerHubModeSynced?.Invoke(hubId, (int)mode, nextReserve, nextChargeCap);
+            if (hubItem.Submarine != null)
+            {
+                var allHubs = XeNodeRegistry.GetControllers();
+                for (int i = 0; i < allHubs.Count; i++)
+                {
+                    var other = allHubs[i];
+                    if (other != null && !other.Removed && other.ID != hubId && other.Submarine == hubItem.Submarine &&
+                        other.GetComponent<XeControllerComponent>() != null)
+                    {
+                        OnPowerHubModeSynced?.Invoke(other.ID, (int)mode, nextReserve, nextChargeCap);
+                    }
+                }
+            }
             return XeCommandResult.Ok(1, "xe.powerhub.msg.modeupdated");
         }
 
@@ -863,24 +876,42 @@ namespace XenoEnergistics.Network
                         }
                     }
                 }
-                for (int i = 0; i < Item.ItemList.Count; i++)
+                for (int i = 0; i < Item.ItemList.Count; i++) // xe-scan-ok: explicit user-triggered bulk-link action
                 {
                     var cont = Item.ItemList[i];
                     if (!IsDebugAutoMountContainer(cont)) { continue; }
                     if (allowedSubs.Count > 0 && (cont.Submarine == null || !allowedSubs.Contains(cont.Submarine))) { continue; }
                     if (GetBusesForContainer(cont.ID).Count > 0) { continue; }
 
-                    // Pick nearest controller host with spare target capacity
-                    if (hosts.Count > 1)
+                    // Pick nearest controller host with spare capacity in O(H) without sorting every container.
+                    var contPos = cont.WorldPosition;
+                    if (hosts.Count == 1)
                     {
-                        var contPos = cont.WorldPosition;
-                        hosts.Sort((a, b) =>
-                            Microsoft.Xna.Framework.Vector2.DistanceSquared(a.WorldPosition, contPos)
-                                .CompareTo(Microsoft.Xna.Framework.Vector2.DistanceSquared(b.WorldPosition, contPos)));
+                        if (TryLinkBusToContainer(hosts[0].ID, cont.ID, out _)) { changed++; }
+                        continue;
+                    }
+
+                    int bestIdx = -1;
+                    float bestDistSq = float.MaxValue;
+                    for (int h = 0; h < hosts.Count; h++)
+                    {
+                        float dSq = Microsoft.Xna.Framework.Vector2.DistanceSquared(hosts[h].WorldPosition, contPos);
+                        if (dSq < bestDistSq)
+                        {
+                            bestDistSq = dSq;
+                            bestIdx = h;
+                        }
+                    }
+
+                    if (bestIdx >= 0 && TryLinkBusToContainer(hosts[bestIdx].ID, cont.ID, out _))
+                    {
+                        changed++;
+                        continue;
                     }
 
                     for (int h = 0; h < hosts.Count; h++)
                     {
+                        if (h == bestIdx) { continue; }
                         if (TryLinkBusToContainer(hosts[h].ID, cont.ID, out _))
                         {
                             changed++;
@@ -1081,6 +1112,8 @@ namespace XenoEnergistics.Network
         private void OnDockingChanged()
         {
             StripInvalidLinks(emitDeltaEvents: Authority.IsServerAuthority);
+            XenoEnergistics.Power.XeEnergyPoolService.MarkDirty();
+            XenoEnergistics.Display.XeDisplayClusterManager.MarkDirty();
             _topologyDirty = true;
         }
 
@@ -1195,6 +1228,7 @@ namespace XenoEnergistics.Network
         {
             _subIdsWithWirelessPower.Clear();
             _subIdsWithHeavyNodesBlocked.Clear();
+            _subIdsWithHealthyHeavyController.Clear();
             _subIdsOnControllerUps.Clear();
             _wirelessVoltageBySub.Clear();
             _controllersBuffer.Clear();
@@ -1280,7 +1314,7 @@ namespace XenoEnergistics.Network
                     var h = hubs[i];
                     if (!h.IsHealthy) { continue; }
                     h.EnsureModulesFresh();
-                    if (h.IsWirelessPowerUnlocked && XenoEnergistics.Power.XeWirelessPowerGridService.HasWiredPowerInputLink(h))
+                    if (h.IsWirelessPowerUnlocked && h.HasPower && XenoEnergistics.Power.XeWirelessPowerGridService.HasWiredPowerInputLink(h))
                     {
                         wiredShipCount++;
                     }
@@ -1298,7 +1332,7 @@ namespace XenoEnergistics.Network
                 for (int i = 0; i < hubs.Count; i++)
                 {
                     var h = hubs[i];
-                    bool receivesShipShare = !preferWiredForShip || (h.IsWirelessPowerUnlocked && XenoEnergistics.Power.XeWirelessPowerGridService.HasWiredPowerInputLink(h));
+                    bool receivesShipShare = !preferWiredForShip || (h.IsWirelessPowerUnlocked && h.HasPower && XenoEnergistics.Power.XeWirelessPowerGridService.HasWiredPowerInputLink(h));
                     float assignedShipW = receivesShipShare ? shipWirelessWatts / shipDivider : 0f;
                     int assignedShipCount = receivesShipShare ? shipConsumerCount : 0;
                     h.UpdateWirelessSupply(deltaTime, xeNodeWatts / xeDivider, xeNodeCount, assignedShipW, assignedShipCount, 1);
@@ -1428,6 +1462,7 @@ namespace XenoEnergistics.Network
 
         private void HydrateAndPruneNativeLinks()
         {
+            if (!XeSessionLifecycle.CanCommitCacheFresh) { return; }
             bool wasHydratedBefore = _hydratedInitialLinks;
             _hydratedInitialLinks = true;
             bool allowPermanentCleanup = !XeRuntime.IsItemRemovalBlocked();
@@ -1731,18 +1766,52 @@ namespace XenoEnergistics.Network
             double now = Timing.TotalTime;
             bool refreshMachines = debugMode || (now - _lastNormalMachineScanTime) >= NormalMachineCacheRefreshSeconds;
 
-            if (debugMode || refreshMachines)
+            if (!debugMode && refreshMachines)
             {
                 _cachedNormalFabricators.Clear();
                 _cachedNormalDeconstructors.Clear();
-                if (Item.ItemList != null)
+                if (Submarine.Loaded != null)
+                {
+                    foreach (var sub in Submarine.Loaded)
+                    {
+                        if (sub == null) { continue; }
+                        var idx = SubmarineEntityIndex.GetSnapshot(sub);
+                        for (int i = 0; i < idx.Fabricators.Count; i++)
+                        {
+                            var item = idx.Fabricators[i];
+                            if (IsDebugAutoMountMachine(item, isFabricator: true))
+                            {
+                                _cachedNormalFabricators.Add(item);
+                                normalFabricators.Add(item);
+                                subById[sub.ID] = sub;
+                            }
+                        }
+                        for (int i = 0; i < idx.Deconstructors.Count; i++)
+                        {
+                            var item = idx.Deconstructors[i];
+                            if (IsDebugAutoMountMachine(item, isFabricator: false))
+                            {
+                                _cachedNormalDeconstructors.Add(item);
+                                normalDeconstructors.Add(item);
+                                subById[sub.ID] = sub;
+                            }
+                        }
+                    }
+                }
+                _lastNormalMachineScanTime = now;
+            }
+            else if (debugMode)
+            {
+                _cachedNormalFabricators.Clear();
+                _cachedNormalDeconstructors.Clear();
+                if (Item.ItemList != null) // xe-scan-ok: debug-mode auto-mount scans all containers including non-machine ones
                 {
                     for (int i = 0; i < Item.ItemList.Count; i++)
                     {
                         var item = Item.ItemList[i];
                         if (item == null || item.Removed) { continue; }
 
-                        if (debugMode && IsDebugAutoMountContainer(item))
+                        if (IsDebugAutoMountContainer(item))
                         {
                             autoContainers.Add(item);
                             if (item.Submarine != null)
@@ -1769,10 +1838,7 @@ namespace XenoEnergistics.Network
                             }
                         }
 
-                        if (debugMode)
-                        {
-                            ProcessTopologyItem(item, fromNodeRegistry: false);
-                        }
+                        ProcessTopologyItem(item, fromNodeRegistry: false);
                     }
                 }
                 _lastNormalMachineScanTime = now;
@@ -1947,7 +2013,7 @@ namespace XenoEnergistics.Network
         private static readonly Identifier OxygenTankRefillerTag = "oxygentankrefiller".ToIdentifier();
         private static readonly Identifier BatteryRechargerTag = "batterycellrecharger".ToIdentifier();
         private static readonly Identifier ChargingDockTag = "chargingdock".ToIdentifier();
-        private static readonly Identifier DontTakeItemsTag = "donttakeitems".ToIdentifier();
+        private static readonly Identifier DontTakeItemsTag = XeTags.DontTakeItems;
         private static readonly Identifier TurretAmmoSourceTag = "turretammosource".ToIdentifier();
         private static readonly Identifier HiddenTag = "hidden".ToIdentifier();
 
@@ -2074,7 +2140,6 @@ namespace XenoEnergistics.Network
         }
 
         private static readonly Identifier TerminalPrefabId = "xe_terminal".ToIdentifier();
-        private static readonly Identifier TerminalComponentName = "XeTerminalComponent".ToIdentifier();
 
         private static bool IsTerminal(Item item)
         {

@@ -22,18 +22,7 @@ namespace XenoEnergistics.UI
     /// </summary>
     public sealed class XeDisplayEditorUiBuilder
     {
-        private static readonly XeDisplayWidgetType[] PaletteOrder =
-        {
-            XeDisplayWidgetType.ItemStock,
-            XeDisplayWidgetType.ProgressBar,
-            XeDisplayWidgetType.StockChart,
-            XeDisplayWidgetType.EnergyPool,
-            XeDisplayWidgetType.FaultList,
-            XeDisplayWidgetType.MachineStatus,
-            XeDisplayWidgetType.RemoteSwitch,
-            XeDisplayWidgetType.NetworkPerf,
-            XeDisplayWidgetType.TextLabel
-        };
+        private static IReadOnlyList<XeDisplayWidgetType> PaletteOrder => XeDisplayWidgetRegistry.PaletteOrder;
 
         public ushort PanelId { get; }
 
@@ -174,8 +163,8 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.006f
             };
-            float palBtnW = 1f / PaletteOrder.Length;
-            for (int i = 0; i < PaletteOrder.Length; i++)
+            float palBtnW = 1f / PaletteOrder.Count;
+            for (int i = 0; i < PaletteOrder.Count; i++)
             {
                 XeDisplayWidgetType pType = PaletteOrder[i];
                 var btn = new GUIButton(new RectTransform(new Vector2(palBtnW, 1f), _paletteRow.RectTransform), GetWidgetPaletteShortName(pType), Alignment.Center, "GUIButtonSmall")
@@ -1359,33 +1348,17 @@ namespace XenoEnergistics.UI
             }
         }
 
-        private static string GetWidgetPaletteShortName(XeDisplayWidgetType type) => type switch
+        private static string GetWidgetPaletteShortName(XeDisplayWidgetType type)
         {
-            XeDisplayWidgetType.ItemStock => TextManager.Get("xe.display.w.stock.short").Fallback("Stock").Value,
-            XeDisplayWidgetType.ProgressBar => TextManager.Get("xe.display.w.bar.short").Fallback("Bar").Value,
-            XeDisplayWidgetType.StockChart => TextManager.Get("xe.display.w.chart.short").Fallback("Chart").Value,
-            XeDisplayWidgetType.EnergyPool => TextManager.Get("xe.display.w.energy.short").Fallback("Energy").Value,
-            XeDisplayWidgetType.FaultList => TextManager.Get("xe.display.w.faults.short").Fallback("Fault").Value,
-            XeDisplayWidgetType.MachineStatus => TextManager.Get("xe.display.w.machine.short").Fallback("Mach").Value,
-            XeDisplayWidgetType.RemoteSwitch => TextManager.Get("xe.display.w.switch.short").Fallback("Switch").Value,
-            XeDisplayWidgetType.NetworkPerf => TextManager.Get("xe.display.w.perf.short").Fallback("Diag").Value,
-            XeDisplayWidgetType.TextLabel => TextManager.Get("xe.display.w.text.short").Fallback("Text").Value,
-            _ => type.ToString()
-        };
+            var d = XeDisplayWidgetRegistry.Get(type);
+            return TextManager.Get(d.ShortLabelKey).Fallback(d.FallbackShortLabel).Value;
+        }
 
-        private static string GetWidgetTypeDisplayName(XeDisplayWidgetType type) => type switch
+        private static string GetWidgetTypeDisplayName(XeDisplayWidgetType type)
         {
-            XeDisplayWidgetType.ItemStock => TextManager.Get("xe.display.w.stock").Fallback("Stock").Value,
-            XeDisplayWidgetType.ProgressBar => TextManager.Get("xe.display.w.bar").Fallback("Bar").Value,
-            XeDisplayWidgetType.StockChart => TextManager.Get("xe.display.w.chart").Fallback("Chart").Value,
-            XeDisplayWidgetType.MachineStatus => TextManager.Get("xe.display.w.machine").Fallback("Machine").Value,
-            XeDisplayWidgetType.FaultList => TextManager.Get("xe.display.w.faults").Fallback("Faults").Value,
-            XeDisplayWidgetType.RemoteSwitch => TextManager.Get("xe.display.w.switch").Fallback("Switch").Value,
-            XeDisplayWidgetType.TextLabel => TextManager.Get("xe.display.w.text").Fallback("Text").Value,
-            XeDisplayWidgetType.NetworkPerf => TextManager.Get("xe.display.w.perf").Fallback("Diag").Value,
-            XeDisplayWidgetType.EnergyPool => TextManager.Get("xe.display.w.energy").Fallback("Energy").Value,
-            _ => type.ToString()
-        };
+            var d = XeDisplayWidgetRegistry.Get(type);
+            return TextManager.Get(d.LabelKey).Fallback(d.FallbackLabel).Value;
+        }
 
         private void OnEmptyCellClicked(int col, int row)
         {
@@ -1418,10 +1391,11 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.012f
             };
-            var typeDrop = XeUiKit.CreateDropDown(new RectTransform(new Vector2(0.50f, 1f), hdrRow.RectTransform), elementCount: 9);
-            foreach (XeDisplayWidgetType t in Enum.GetValues<XeDisplayWidgetType>())
+            var typeDrop = XeUiKit.CreateDropDown(new RectTransform(new Vector2(0.50f, 1f), hdrRow.RectTransform), elementCount: XeDisplayWidgetRegistry.All.Count);
+            for (int i = 0; i < XeDisplayWidgetRegistry.All.Count; i++)
             {
-                typeDrop.AddItem(GetWidgetTypeDisplayName(t), t);
+                var d = XeDisplayWidgetRegistry.All[i];
+                typeDrop.AddItem(TextManager.Get(d.LabelKey).Fallback(d.FallbackLabel).Value, d.Type);
             }
             typeDrop.SelectItem(w.Type);
             typeDrop.OnSelected = (_, userData) =>
@@ -1707,18 +1681,20 @@ namespace XenoEnergistics.UI
 
                     var panelItem = Entity.FindEntityByID(PanelId) as Item;
                     var sub = panelItem?.Submarine;
-                    if (Item.ItemList != null)
+                    if (sub != null)
                     {
-                        for (int i = 0; i < Item.ItemList.Count; i++)
+                        var subSnap = XenoEnergistics.Network.SubmarineEntityIndex.GetSnapshot(sub);
+                        var seenMachines = new HashSet<ushort>();
+                        void AddMachineCandidate(Item? cand)
                         {
-                            var cand = Item.ItemList[i];
-                            if (!XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(cand) || cand!.Submarine != sub) { continue; }
+                            if (cand == null || !seenMachines.Add(cand.ID)) { return; }
+                            if (!XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(cand) || cand.Submarine != sub) { return; }
                             if (cand.GetComponent<Reactor>() == null &&
                                 cand.GetComponent<Fabricator>() == null &&
                                 !Barotrauma.Items.Components.XeLinkerComponent.IsVanillaDeconstructor(cand) &&
                                 cand.GetComponent<Pump>() == null)
                             {
-                                continue;
+                                return;
                             }
                             string room = XeSubmarineMinimapWidget.ResolveHullRoomName(cand.CurrentHull);
                             bool isSel = w.TargetMachineId == cand.ID;
@@ -1735,6 +1711,10 @@ namespace XenoEnergistics.UI
                                 selected: isSel);
                             mRow.Color = XeUiPalette.BorderSubtle;
                         }
+                        for (int i = 0; i < subSnap.Reactors.Count; i++) { AddMachineCandidate(subSnap.Reactors[i].Item); }
+                        for (int i = 0; i < subSnap.Fabricators.Count; i++) { AddMachineCandidate(subSnap.Fabricators[i]); }
+                        for (int i = 0; i < subSnap.Deconstructors.Count; i++) { AddMachineCandidate(subSnap.Deconstructors[i]); }
+                        for (int i = 0; i < subSnap.NonXeMachines.Count; i++) { AddMachineCandidate(subSnap.NonXeMachines[i]); }
                         XeUiKit.FlushListBox(mList, 0f);
                     }
                     break;
@@ -1758,7 +1738,9 @@ namespace XenoEnergistics.UI
                     };
                     var panelItem = Entity.FindEntityByID(PanelId) as Item;
                     var snap = ResolveSnapshot();
-                    var faults = snap?.Faults ?? XeDisplayTelemetryService.ScanSubmarineFaults(panelItem?.Submarine, 8);
+                    var faults = snap?.Faults ?? (Authority.IsServerAuthority
+                        ? XeDisplayTelemetryService.ScanSubmarineFaults(panelItem?.Submarine, 8)
+                        : new List<XeDisplayFaultEntry>());
                     int rw = Math.Max(160, fList.Content.Rect.Width - 2);
                     if (faults.Count == 0)
                     {
@@ -1961,7 +1943,10 @@ namespace XenoEnergistics.UI
                     Color barClr = lowWarn ? GUIStyle.Red : (ratio < 0.35f || flowW < -5f ? GUIStyle.Orange : GUIStyle.ColorInventoryFull);
 
                     var bar = new GUIProgressBar(new RectTransform(new Vector2(1f, 0.10f), _inspectorHost.RectTransform), ratio, barClr);
-                    new GUITextBlock(new RectTransform(Vector2.One, bar.RectTransform, Anchor.Center), cap > 0.01f ? $"{stored * 0.06f:0}/{cap * 0.06f:0} kJ ({pct:0}%)" : TextManager.Get("xe.header.energyempty").Fallback("Energy: No Cells").Value, Color.White, GUIStyle.SmallFont, Alignment.Center)
+                    string barText = snap == null
+                        ? TextManager.Get("xe.status.offline").Fallback("Offline").Value
+                        : (cap > 0.01f ? $"{stored * 0.06f:0}/{cap * 0.06f:0} kJ ({pct:0}%)" : TextManager.Get("xe.header.energyempty").Fallback("Energy: No Cells").Value);
+                    new GUITextBlock(new RectTransform(Vector2.One, bar.RectTransform, Anchor.Center), barText, Color.White, GUIStyle.SmallFont, Alignment.Center)
                     {
                         AutoScaleHorizontal = true,
                         CanBeFocused = false

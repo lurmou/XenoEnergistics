@@ -19,11 +19,20 @@ namespace XenoEnergistics.Tests.Core
             Assert.True(errors.Count == 0, string.Join(Environment.NewLine, errors));
         }
 
+        private static string ResolveBarotraumaDir()
+        {
+            string? envDir = Environment.GetEnvironmentVariable("BAROTRAUMA_DIR");
+            if (!string.IsNullOrWhiteSpace(envDir))
+            {
+                return envDir;
+            }
+            return Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", ".."));
+        }
+
         [Fact]
         public void ClientBarotraumaDll_StoreAndCargoSignatures_Exist()
         {
-            string baseDir = AppContext.BaseDirectory;
-            string clientDll = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "..", "..", "Barotrauma.dll"));
+            string clientDll = Path.Combine(ResolveBarotraumaDir(), "Barotrauma.dll");
             if (!File.Exists(clientDll))
             {
                 return;
@@ -101,13 +110,68 @@ namespace XenoEnergistics.Tests.Core
         }
 
         [Fact]
+        public void ClientSource_ReflectionTargets_ExistInBarotraumaDll()
+        {
+            string clientDll = Path.Combine(ResolveBarotraumaDir(), "Barotrauma.dll");
+            if (!File.Exists(clientDll))
+            {
+                return;
+            }
+
+            using var fs = File.OpenRead(clientDll);
+            using var pe = new PEReader(fs);
+            var mr = pe.GetMetadataReader();
+
+            static TypeDefinition? FindType(MetadataReader reader, string ns, string name)
+            {
+                foreach (var handle in reader.TypeDefinitions)
+                {
+                    var td = reader.GetTypeDefinition(handle);
+                    if (reader.GetString(td.Namespace) == ns && reader.GetString(td.Name) == name)
+                    {
+                        return td;
+                    }
+                }
+                return null;
+            }
+
+            static bool HasField(MetadataReader reader, TypeDefinition td, string fieldName) =>
+                td.GetFields().Any(fh => reader.GetString(reader.GetFieldDefinition(fh).Name) == fieldName);
+
+            static bool HasMethod(MetadataReader reader, TypeDefinition td, string methodName) =>
+                td.GetMethods().Any(mh => reader.GetString(reader.GetMethodDefinition(mh).Name) == methodName);
+
+            var holdable = FindType(mr, "Barotrauma.Items.Components", "Holdable");
+            Assert.True(holdable.HasValue && HasMethod(mr, holdable.Value, "GetAttachPosition"), "Missing Holdable.GetAttachPosition");
+
+            var miniMap = FindType(mr, "Barotrauma.Items.Components", "MiniMap");
+            Assert.True(miniMap.HasValue, "Missing MiniMap");
+            foreach (var f in new[] { "searchBar", "searchedPrefab", "itemsFoundOnSub", "miniMapFrame", "MiniMapBlips" })
+            {
+                Assert.True(HasField(mr, miniMap!.Value, f), $"Missing MiniMap.{f}");
+            }
+
+            var guiImage = FindType(mr, "Barotrauma", "GUIImage");
+            Assert.True(guiImage.HasValue, "Missing GUIImage");
+            Assert.True(HasField(mr, guiImage!.Value, "scaleToFit"), "Missing GUIImage.scaleToFit");
+            Assert.True(HasMethod(mr, guiImage.Value, "RecalculateScale"), "Missing GUIImage.RecalculateScale");
+
+            var gui = FindType(mr, "Barotrauma", "GUI");
+            Assert.True(gui.HasValue && HasMethod(mr, gui!.Value, "RefreshUpdateList"), "Missing GUI.RefreshUpdateList");
+
+            var fabricator = FindType(mr, "Barotrauma.Items.Components", "Fabricator");
+            Assert.True(fabricator.HasValue && HasField(mr, fabricator!.Value, "selectedItem"), "Missing Fabricator.selectedItem");
+        }
+
+        [Fact]
         public void ClientAndServerHarmonyPatchParameters_MatchBarotraumaDll_AndRegistryIsComplete()
         {
             string baseDir = AppContext.BaseDirectory;
             string clientXeDll = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "bin", "Client", "XenoEnergistics.Client.dll"));
             string serverXeDll = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "bin", "Server", "XenoEnergistics.Server.dll"));
-            string clientBaroDll = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "..", "..", "Barotrauma.dll"));
-            string serverBaroDll = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "..", "..", "DedicatedServer.dll"));
+            string baroDir = ResolveBarotraumaDir();
+            string clientBaroDll = Path.Combine(baroDir, "Barotrauma.dll");
+            string serverBaroDll = Path.Combine(baroDir, "DedicatedServer.dll");
             if (!File.Exists(clientXeDll) || !File.Exists(clientBaroDll))
             {
                 return;

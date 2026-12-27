@@ -73,9 +73,7 @@ namespace XenoEnergistics.Core
             var virtualCounts = new Dictionary<Identifier, int>();
             if (Authority.IsServerAuthority && XeServices.Storage is XeStorageService storage)
             {
-                CharacterTeamType team = character?.TeamID is { } t && t != CharacterTeamType.None
-                    ? t
-                    : (Submarine.MainSub?.TeamID ?? CharacterTeamType.Team1);
+                CharacterTeamType team = XenoEnergistics.Network.SubmarineBoundaryGuard.ResolveEffectivePlayerTeam(character);
                 storage.CollectPlayerSubUpgradeEligibleCounts(virtualCounts, playerTeam: team, actor: character);
             }
             else if (Authority.IsClientOnly)
@@ -116,10 +114,10 @@ namespace XenoEnergistics.Core
         }
 #endif
 
-        private static bool HasVirtualUsableWithTag(Identifier tag)
+        private static bool HasVirtualUsableWithTag(Identifier tag, CharacterTeamType? overrideTeam = null)
         {
             if (XeServices.Storage is not XeStorageService storage) { return false; }
-            CharacterTeamType team = Submarine.MainSub?.TeamID ?? CharacterTeamType.Team1;
+            CharacterTeamType team = overrideTeam ?? XenoEnergistics.Network.SubmarineBoundaryGuard.ResolveEffectivePlayerTeam();
             return storage.CountPlayerSubVirtualL1Matching(pf => pf.Tags.Contains(tag), excludeAiLocked: true, usableOnly: true, playerTeam: team) > 0;
         }
 
@@ -127,7 +125,8 @@ namespace XenoEnergistics.Core
         {
             if (__result || __instance == null || !XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(__instance)) { return; }
             if (!Authority.IsServerAuthority) { return; }
-            if (HasVirtualUsableWithTag(ReactorFuelTag))
+            CharacterTeamType team = XenoEnergistics.Network.SubmarineBoundaryGuard.ResolveEffectivePlayerTeam(anchorSub: __instance);
+            if (HasVirtualUsableWithTag(ReactorFuelTag, team))
             {
                 __result = true;
             }
@@ -136,7 +135,7 @@ namespace XenoEnergistics.Core
         private static bool OnReportOxygenTankCountPrefix(ref int __result)
         {
             if (!Authority.IsServerAuthority || XeServices.Storage is not XeStorageService storage) { return true; }
-            CharacterTeamType team = Submarine.MainSub?.TeamID ?? CharacterTeamType.Team1;
+            CharacterTeamType team = XenoEnergistics.Network.SubmarineBoundaryGuard.ResolveEffectivePlayerTeam();
             int count = storage.CountPlayerSubVirtualL1Matching(pf => pf.Tags.Contains(OxygenSourceTag), excludeAiLocked: true, usableOnly: true, playerTeam: team);
             if (count > 0)
             {
@@ -162,10 +161,14 @@ namespace XenoEnergistics.Core
         {
             if (!Authority.IsServerAuthority) { return true; }
             Identifier ammoTag = AmmoBoxTag;
+            CharacterTeamType? overrideTeam = null;
             if (__instance != null)
             {
-                var containerField = __instance.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                    .FirstOrDefault(f => typeof(ItemContainer).IsAssignableFrom(f.FieldType));
+                if (__instance is ItemComponent ic && ic.Item?.Submarine?.TeamID is { } t && t != CharacterTeamType.None)
+                {
+                    overrideTeam = t;
+                }
+                var containerField = GetContainerField(__instance.GetType());
                 if (containerField?.GetValue(__instance) is ItemContainer cont &&
                     cont.ContainableItemIdentifiers != null)
                 {
@@ -176,7 +179,32 @@ namespace XenoEnergistics.Core
                     }
                 }
             }
-            return !HasVirtualUsableWithTag(ammoTag);
+            return !HasVirtualUsableWithTagOrIdentifier(ammoTag, overrideTeam);
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Type, FieldInfo?> TurretContainerFieldCache = new();
+
+        private static FieldInfo? GetContainerField(Type type)
+        {
+            if (TurretContainerFieldCache.TryGetValue(type, out var cached))
+            {
+                return cached;
+            }
+            var found = type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                .FirstOrDefault(f => typeof(ItemContainer).IsAssignableFrom(f.FieldType));
+            TurretContainerFieldCache.AddOrUpdate(type, found);
+            return found;
+        }
+
+        private static bool HasVirtualUsableWithTagOrIdentifier(Identifier tagOrId, CharacterTeamType? overrideTeam = null)
+        {
+            if (XeServices.Storage is not XeStorageService storage) { return false; }
+            CharacterTeamType team = overrideTeam ?? XenoEnergistics.Network.SubmarineBoundaryGuard.ResolveEffectivePlayerTeam(null, Submarine.MainSub);
+            return storage.CountPlayerSubVirtualL1Matching(
+                pf => pf.Identifier == tagOrId || pf.Tags.Contains(tagOrId),
+                excludeAiLocked: true,
+                usableOnly: true,
+                playerTeam: team) > 0;
         }
 
         private static void OnUpgradeHasResourcesPostfix(
@@ -213,9 +241,7 @@ namespace XenoEnergistics.Core
             var virtualCounts = new Dictionary<Identifier, int>();
             if (Authority.IsServerAuthority && XeServices.Storage is XeStorageService storage)
             {
-                CharacterTeamType team = character?.TeamID is { } t && t != CharacterTeamType.None
-                    ? t
-                    : (Submarine.MainSub?.TeamID ?? CharacterTeamType.Team1);
+                CharacterTeamType team = XenoEnergistics.Network.SubmarineBoundaryGuard.ResolveEffectivePlayerTeam(character);
                 storage.CollectPlayerSubUpgradeEligibleCounts(virtualCounts, playerTeam: team, actor: character);
             }
             else if (Authority.IsClientOnly)
@@ -332,9 +358,7 @@ namespace XenoEnergistics.Core
             }
 
             // Verify physical + virtual L1 covers every cost atomically before consuming anything.
-            CharacterTeamType team = character?.TeamID is { } t && t != CharacterTeamType.None
-                ? t
-                : (Submarine.MainSub?.TeamID ?? CharacterTeamType.Team1);
+            CharacterTeamType team = XenoEnergistics.Network.SubmarineBoundaryGuard.ResolveEffectivePlayerTeam(character);
             var virtualCounts = new Dictionary<Identifier, int>();
             storage.CollectPlayerSubUpgradeEligibleCounts(virtualCounts, playerTeam: team, actor: character);
             if (virtualCounts.Count == 0 && !physicalCoversAll) { return true; }
@@ -408,7 +432,14 @@ namespace XenoEnergistics.Core
                 }
                 if (consumed < cnt)
                 {
-                    // Mid-call stock drift prevented full virtual fulfillment; abort before removing physical items.
+                    // Mid-call stock drift prevented full virtual fulfillment; never fall through to vanilla
+                    // after partial virtual consumption (prevents silent double-deduction).
+                    if (takenPrefabs.Count > 0)
+                    {
+                        resourcesTaken = takenPrefabs;
+                        __result = false;
+                        return false;
+                    }
                     return true;
                 }
             }
@@ -427,7 +458,7 @@ namespace XenoEnergistics.Core
                 }
             }
 #if SERVER
-            if (GameMain.NetworkMember is { IsServer: true })
+            if (Authority.IsMultiplayerServer)
             {
                 character?.Inventory?.CreateNetworkEvent();
             }

@@ -50,6 +50,7 @@ namespace XenoEnergistics.UI
         private bool rebuildRequested = true;
         private int blueprintDrawFailures;
         private readonly Dictionary<(string Room, int Count), (string Label, string Tooltip)> roomTextCache = new();
+        private LanguageIdentifier cachedRoomTextLang;
 
         private ushort selectedEntityId;
         private ushort pressedEntityId;
@@ -266,21 +267,15 @@ namespace XenoEnergistics.UI
             miniMapFrame = null;
             miniMapElements = null;
 
-            // Collect vanilla status-monitor doors for authentic submarine bulkhead landmarks
+            // Collect vanilla status-monitor doors via shared SubmarineEntityIndex
             var doorItems = new List<MapEntity>();
-            if (Item.ItemList != null)
+            var subSnap = XenoEnergistics.Network.SubmarineEntityIndex.GetSnapshot(sub);
+            for (int i = 0; i < subSnap.Doors.Count; i++)
             {
-                for (int i = 0; i < Item.ItemList.Count; i++)
-                {
-                    var it = Item.ItemList[i];
-                    if (!XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(it)) { continue; }
-                    if (it.Prefab == null || !it.Prefab.ShowInStatusMonitor) { continue; }
-                    if (!sub.IsEntityFoundOnThisSub(it, includingConnectedSubs: true, allowDifferentType: true)) { continue; }
-                    if (it.GetComponent<Door>() != null)
-                    {
-                        doorItems.Add(it);
-                    }
-                }
+                var it = subSnap.Doors[i];
+                if (!XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(it)) { continue; }
+                if (it.Prefab == null || !it.Prefab.ShowInStatusMonitor) { continue; }
+                doorItems.Add(it);
             }
 
             try
@@ -526,6 +521,12 @@ namespace XenoEnergistics.UI
 
         private (string Label, string Tooltip) GetCachedRoomText(string roomName, int count)
         {
+            var lang = GameSettings.CurrentConfig.Language;
+            if (cachedRoomTextLang != lang)
+            {
+                cachedRoomTextLang = lang;
+                roomTextCache.Clear();
+            }
             var key = (roomName, count);
             if (!roomTextCache.TryGetValue(key, out var cached))
             {
@@ -686,7 +687,7 @@ namespace XenoEnergistics.UI
                     innerEnded = true;
                     blueprintDrawFailures = 0;
                 }
-                catch (InvalidOperationException)
+                catch (Exception)
                 {
                     if (!innerEnded)
                     {

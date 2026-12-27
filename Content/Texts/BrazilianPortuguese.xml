@@ -1000,4 +1000,7 @@ Clique para configurar Apenas manter / Cota de estoque</xe.ui.cabxe.tip>
   <xe.power.breakdown.charge.short>Carga Matriz</xe.power.breakdown.charge.short>
   <xe.power.card.top>Maiores Consumidores</xe.power.card.top>
   <xe.power.card.topmore>+%1 dispositivos ativos</xe.power.card.topmore>
+  <xe.hud.outofrange>Fora de alcance</xe.hud.outofrange>
+  <xe.net.cabcontents.protected>Protegido</xe.net.cabcontents.protected>
+  <xe.net.cabcontents.protected.tip>Item de missão ou protegido: excluído da extração automática.</xe.net.cabcontents.protected.tip>
 </infotexts>

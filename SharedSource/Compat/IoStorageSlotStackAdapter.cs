@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Barotrauma;
 using Barotrauma.Items.Components;
 using XenoEnergistics.Core;
@@ -124,8 +125,8 @@ namespace XenoEnergistics.Compat
             }
         }
 
-        private static readonly Dictionary<Type, ManagerAccessors> ManagerCache = new();
-        private static readonly Dictionary<Type, SnapshotAccessors> SnapshotCache = new();
+        private static readonly ConditionalWeakTable<Type, ManagerAccessors> ManagerCache = new();
+        private static readonly ConditionalWeakTable<Type, SnapshotAccessors> SnapshotCache = new();
         private static readonly object CacheLock = new();
 
         public static void ClearStaticCaches()
@@ -161,7 +162,7 @@ namespace XenoEnergistics.Compat
                 if (!ManagerCache.TryGetValue(type, out var acc))
                 {
                     acc = new ManagerAccessors(type);
-                    ManagerCache[type] = acc;
+                    ManagerCache.AddOrUpdate(type, acc);
                 }
                 return acc;
             }
@@ -174,7 +175,7 @@ namespace XenoEnergistics.Compat
                 if (!SnapshotCache.TryGetValue(type, out var acc))
                 {
                     acc = new SnapshotAccessors(type);
-                    SnapshotCache[type] = acc;
+                    SnapshotCache.AddOrUpdate(type, acc);
                 }
                 return acc;
             }
@@ -748,6 +749,11 @@ namespace XenoEnergistics.Compat
 
         public bool TryDeposit(in XeExternalStorageSlot slot, Item incomingItem)
         {
+            if (incomingItem == null || incomingItem.Removed || incomingItem.IsInRemoveQueue)
+            {
+                return false;
+            }
+
             if (!TryRefreshSlot(in slot, out var liveSlot) || !CanAcceptDeposit(in liveSlot, incomingItem))
             {
                 return false;
@@ -755,7 +761,7 @@ namespace XenoEnergistics.Compat
 
             // 1. Prefer putting directly into the matching slot only after CanBePutInSlot passes,
             // so vanilla Inventory.TryPutItem never flashes the slot border red on rejection.
-            if (ResolveTargetInventoryForSlot(liveSlot.HostItem, liveSlot.PhysicalSlotIndex) is { } ioInv &&
+            if (XeConditionStorageBridge.ResolveTargetInventoryForSlot(liveSlot.HostItem, liveSlot.PhysicalSlotIndex) is { } ioInv &&
                 ioInv.CanBePutInSlot(incomingItem, liveSlot.PhysicalSlotIndex) &&
                 ioInv.TryPutItem(incomingItem, liveSlot.PhysicalSlotIndex, allowSwapping: false, allowCombine: true, user: null, createNetworkEvent: true))
             {
@@ -781,9 +787,13 @@ namespace XenoEnergistics.Compat
             }
 
             sourceInv?.RemoveItem(incomingItem);
-            if (GameMain.NetworkMember is { IsServer: true } && sourceInv != null)
+            if (Authority.IsMultiplayerServer && sourceInv != null)
             {
                 sourceInv.CreateNetworkEvent();
+            }
+            if (incomingItem.body != null)
+            {
+                incomingItem.body.Enabled = false;
             }
             Entity.Spawner.AddItemToRemoveQueue(incomingItem);
             return true;
@@ -808,29 +818,6 @@ namespace XenoEnergistics.Compat
             }
 
             return take;
-        }
-
-        private static ItemInventory? ResolveTargetInventoryForSlot(Item hostItem, int slotIndex)
-        {
-            if (slotIndex < 0)
-            {
-                return null;
-            }
-
-            if (hostItem.OwnInventory is { } primary && slotIndex < primary.Capacity)
-            {
-                return primary;
-            }
-
-            foreach (var ic in hostItem.GetComponents<ItemContainer>())
-            {
-                if (ic?.Inventory is { } inv && slotIndex < inv.Capacity)
-                {
-                    return inv;
-                }
-            }
-
-            return null;
         }
     }
 }

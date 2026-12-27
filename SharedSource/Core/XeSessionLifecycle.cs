@@ -21,6 +21,53 @@ namespace XenoEnergistics.Core
         private static readonly List<ItemRemovedEntry> GameplayItemRemovedHandlers = new();
         private static readonly HashSet<string> RegisteredItemRemovedNames = new(StringComparer.Ordinal);
 
+        public static bool IsUnloading => Submarine.Unloading;
+
+        public static bool IsUnloadingOrRoundEnding =>
+            Submarine.Unloading || GameMain.GameSession?.RoundEnding == true;
+
+        public static bool CanTouchWorldEntities =>
+            XeRuntime.IsMainThread && !IsUnloading;
+
+        public static bool CanCommitCacheFresh =>
+            XeRuntime.IsActiveGameplayContext();
+
+        public static bool CanMutatePersistentState =>
+            XeRuntime.IsMainThread &&
+            !IsUnloading &&
+            XeRuntime.IsActiveGameplayContext() &&
+            !XenoEnergistics.Compat.HomeAndHarborCompat.IsSavingOutpost;
+
+        /// <summary>
+        /// Single canonical fan-out when an item leaves the world during active gameplay
+        /// (both vanilla <c>Item.Remove</c> postfix and Relocator fixture packing route here).
+        /// </summary>
+        public static void NotifyItemRemovedFromWorld(Item? item)
+        {
+            if (item == null || !XeRuntime.IsMainThread) { return; }
+            bool unloading = XeRuntime.IsItemRemovalBlocked();
+            bool wasDisplayPanel = XenoEnergistics.Network.XeNodeRegistry.IsDisplayPanel(item.ID);
+            XenoEnergistics.Network.XeNodeRegistry.Unregister(item.ID);
+            if (unloading) { return; }
+
+            XenoEnergistics.Network.SubmarineEntityIndex.OnItemRemoved(item);
+            XenoEnergistics.Display.XeVanillaDisplayService.OnItemRemoved(item);
+            XenoEnergistics.Display.XeDisplayTelemetryService.OnItemRemoved(item);
+            XenoEnergistics.Power.XeWirelessPowerGridService.OnItemRemoved(item);
+            XenoEnergistics.Power.XePowerTrendHistory.OnItemRemoved(item);
+            if (wasDisplayPanel)
+            {
+                XenoEnergistics.Display.XeDisplayClusterManager.MarkDirty();
+            }
+            XeServices.Automation?.OnItemRemoved(item);
+            XeServices.Storage?.OnItemRemoved(item);
+            NotifyGameplayItemRemoved(item);
+            if (Authority.IsServerAuthority)
+            {
+                XeServices.Network?.MarkTopologyDirty(item.ID);
+            }
+        }
+
         public static void RegisterRoundReset(string name, Action callback)
         {
             if (string.IsNullOrWhiteSpace(name) || callback == null) { return; }
@@ -53,7 +100,7 @@ namespace XenoEnergistics.Core
                 }
                 catch (Exception ex)
                 {
-                    Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError($"[XE] ItemRemoved handler '{GameplayItemRemovedHandlers[i].Name}' failed: {ex.Message}");
+                    XeLog.Error($"ItemRemoved handler '{GameplayItemRemovedHandlers[i].Name}' failed: {ex.Message}");
                 }
             }
         }
@@ -68,7 +115,7 @@ namespace XenoEnergistics.Core
                 }
                 catch (Exception ex)
                 {
-                    Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError($"[XE] Round reset '{RoundResets[i].Name}' failed: {ex.Message}");
+                    XeLog.Error($"Round reset '{RoundResets[i].Name}' failed: {ex.Message}");
                 }
             }
         }
@@ -83,7 +130,7 @@ namespace XenoEnergistics.Core
                 }
                 catch (Exception ex)
                 {
-                    Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError($"[XE] Static cache reset '{StaticCacheResets[i].Name}' failed: {ex.Message}");
+                    XeLog.Error($"Static cache reset '{StaticCacheResets[i].Name}' failed: {ex.Message}");
                 }
             }
         }
@@ -94,7 +141,7 @@ namespace XenoEnergistics.Core
         /// </summary>
         public static void FlushAllPersistentItemState()
         {
-            if (!XeRuntime.IsMainThread || Submarine.Unloading) { return; }
+            if (!XeRuntime.IsMainThread || IsUnloading) { return; }
             (XeServices.Storage as XenoEnergistics.Storage.XeStorageService)?.FlushDirtyCellPayloads();
             XenoEnergistics.Power.XeEnergyPoolService.FlushDirtyPools();
         }

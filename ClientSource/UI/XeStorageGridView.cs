@@ -1088,6 +1088,13 @@ namespace XenoEnergistics.UI
                 DrawAiLockBadge(spriteBatch, new Vector2(lockX, bottomIconY), 14f);
             }
 
+            if (XenoEnergistics.Storage.XeItemVariantHelper.ParseVariantKey(entry.Key.NormalizedVariantKey).IsIllicit)
+            {
+                // Subtle coral-red outline + dot matching vanilla's restricted/illicit hand warning.
+                GUI.DrawRectangle(spriteBatch, cellRect, new Color(238, 92, 78, 220), isFilled: false);
+                GUI.DrawRectangle(spriteBatch, new Rectangle(cellRect.X + 3, cellRect.Y + 3, 6, 6), new Color(238, 92, 78, 240), isFilled: true);
+            }
+
             string countStr = entry.TotalCount > 0
                 ? XeGridLayoutMath.FormatCompactCount(entry.TotalCount)
                 : (item.IsCraftable ? TextManager.Get("xe.ui.badge.craft").Fallback("Craft").Value : "0");

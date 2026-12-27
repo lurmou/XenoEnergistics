@@ -32,7 +32,7 @@ namespace XenoEnergistics.UI
 
         public static void HandleUpdate(float deltaTime, Character? character, Camera? cam)
         {
-            if (GameMain.GameSession == null ||
+            if (!XeRuntime.IsActiveGameplayContext() ||
                 GUI.PauseMenuOpen ||
                 GUI.DisableHUD ||
                 character == null ||

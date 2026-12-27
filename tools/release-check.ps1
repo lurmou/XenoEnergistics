@@ -1,6 +1,7 @@
 param(
     [switch]$SkipUiPreview,
-    [switch]$SkipServerE2E
+    [switch]$SkipServerE2E,
+    [switch]$SkipHarmonyAudit
 )
 
 $ErrorActionPreference = "Stop"
@@ -45,7 +46,7 @@ function Run-Stage {
 Run-Stage "Stage 0: Build (Client+Server) + xUnit Tests" {
     Push-Location $repoRoot
     try {
-        & (Join-Path $repoRoot "build.ps1")
+        & (Join-Path $repoRoot "build.ps1") -SkipAudit
     }
     finally {
         Pop-Location
@@ -69,6 +70,13 @@ $e2eScript = Join-Path $baroRoot "ModTools\XeQaSuite\run-server-e2e.ps1"
 if (-not $SkipServerE2E -and (Test-Path $e2eScript)) {
     Run-Stage "Stage 3: Headless DedicatedServer E2E" {
         & $e2eScript
+    }
+}
+
+$harmonyAuditProj = Join-Path $baroRoot "ModTools\XeQaSuite\HarmonyOverlapAudit\HarmonyOverlapAudit.csproj"
+if (-not $SkipHarmonyAudit -and (Test-Path $harmonyAuditProj)) {
+    Run-Stage "Stage 4: Multi-Mod HarmonyX Overlap Audit" {
+        & dotnet run --project $harmonyAuditProj -c Release -- --fail-on-critical
     }
 }
 

@@ -69,12 +69,6 @@ namespace XenoEnergistics.Storage
 
         public IReadOnlyCollection<TerminalViewerState> GetViewers() => _viewers.Values;
 
-        public void MarkGridDirty(ushort gridId)
-        {
-            // No-op if gridId == 0; actual revision comparison happens in Flush.
-            // If a viewer's terminal moved grids, Flush detects LastGridId != currentGridId and forces a snapshot.
-        }
-
         public void MarkAllViewersNeedSnapshot()
         {
             foreach (var viewer in _viewers.Values)

@@ -22,6 +22,7 @@ namespace XenoEnergistics.HudOverlay
     public sealed class XeDefaultHudDataProvider : IXeHudDataProvider
     {
         private readonly Dictionary<string, string> _itemNameCache = new(StringComparer.OrdinalIgnoreCase);
+        private LanguageIdentifier _cachedNameLang;
         private readonly List<string> _watchedScratch = new();
         private readonly HashSet<string> _watchedSeen = new(StringComparer.OrdinalIgnoreCase);
 
@@ -34,12 +35,55 @@ namespace XenoEnergistics.HudOverlay
         private string _lastMpWatchedCsv = string.Empty;
         private double _nextMpResyncTime;
 
+        private const float MaxEvaTelemetryRange = 2400f;
+
+        private static Submarine? ResolveTelemetrySubmarine(Character? character, out bool outOfRange)
+        {
+            outOfRange = false;
+            if (character == null || character.Removed)
+            {
+                return null;
+            }
+            if (character.Submarine != null)
+            {
+                return character.Submarine;
+            }
+            var mainSub = Submarine.MainSub;
+            if (mainSub != null && !mainSub.Removed)
+            {
+                var borders = mainSub.GetDockedBorders(allowDifferentTeam: false);
+                var minX = mainSub.WorldPosition.X + borders.X;
+                var maxX = minX + borders.Width;
+                var maxY = mainSub.WorldPosition.Y + borders.Y;
+                var minY = maxY - borders.Height;
+                float cx = Math.Clamp(character.WorldPosition.X, minX, maxX);
+                float cy = Math.Clamp(character.WorldPosition.Y, minY, maxY);
+                float dx = character.WorldPosition.X - cx;
+                float dy = character.WorldPosition.Y - cy;
+                if (dx * dx + dy * dy <= MaxEvaTelemetryRange * MaxEvaTelemetryRange)
+                {
+                    return mainSub;
+                }
+            }
+            outOfRange = true;
+            return null;
+        }
+
         public XeDisplayTelemetrySnapshot? GetSnapshot(Character? character, XeHudLayoutConfig layout, bool forceRefresh = false)
         {
+            if (character == null || character.Removed)
+            {
+                return null;
+            }
+            Submarine? sub = ResolveTelemetrySubmarine(character, out bool outOfRange);
+            if (outOfRange)
+            {
+                return null;
+            }
+
             if (Authority.IsServerAuthority)
             {
                 if (!XeRuntime.IsActiveGameplayContext()) { return _spSnapshot; }
-                Submarine? sub = character?.Submarine;
                 string csv = CollectWatchedItemsCsv(layout, _watchedScratch, _watchedSeen);
                 int subId = sub?.ID ?? 0;
                 double now = Timing.TotalTime;
@@ -85,6 +129,12 @@ namespace XenoEnergistics.HudOverlay
         public string ResolveItemName(string itemId)
         {
             if (string.IsNullOrWhiteSpace(itemId)) { return "-"; }
+            var lang = GameSettings.CurrentConfig.Language;
+            if (_cachedNameLang != lang)
+            {
+                _cachedNameLang = lang;
+                _itemNameCache.Clear();
+            }
             string key = itemId.Trim();
             if (_itemNameCache.TryGetValue(key, out string? cached))
             {

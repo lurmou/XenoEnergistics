@@ -32,7 +32,7 @@ namespace XenoEnergistics.Display
         private static readonly Dictionary<ushort, EvalCache> EvalCaches = new();
         private static readonly List<ushort> PruneBuffer = new();
         private static float _accum;
-        private static bool _hydratedFromControllers;
+        private static readonly HashSet<int> HydratedSubIds = new();
 
         public static event Action<ushort, bool, XeVanillaDisplayBinding?>? OnVanillaDisplayBindSynced;
 #if SERVER
@@ -160,16 +160,24 @@ namespace XenoEnergistics.Display
 
         public static void HydrateFromControllers()
         {
-            if (_hydratedFromControllers) { return; }
-            _hydratedFromControllers = true;
+            if (!XeSessionLifecycle.CanCommitCacheFresh) { return; }
 
             XeNodeRegistry.EnsureSeeded();
             var nodes = XeNodeRegistry.GetNodes();
+            HashSet<Submarine>? reboundSubs = null;
+            HashSet<int>? newlyHydratedSubs = null;
             for (int i = 0; i < nodes.Count; i++)
             {
                 var item = nodes[i];
                 var ctrl = item.GetComponent<XeControllerComponent>();
-                if (ctrl == null || string.IsNullOrWhiteSpace(ctrl.VanillaDisplayBindingsBlob))
+                if (ctrl == null || item.Submarine == null) { continue; }
+                int subId = item.Submarine.ID;
+                if (HydratedSubIds.Contains(subId)) { continue; }
+
+                newlyHydratedSubs ??= new HashSet<int>();
+                newlyHydratedSubs.Add(subId);
+
+                if (string.IsNullOrWhiteSpace(ctrl.VanillaDisplayBindingsBlob))
                 {
                     continue;
                 }
@@ -183,9 +191,7 @@ namespace XenoEnergistics.Display
                 for (int b = 0; b < list.Count; b++)
                 {
                     var binding = list[b];
-                    bool subNameMismatch = !string.IsNullOrWhiteSpace(binding.SubName) &&
-                                           !string.IsNullOrWhiteSpace(item.Submarine?.Info?.Name) &&
-                                           !string.Equals(binding.SubName.Trim(), item.Submarine.Info.Name.Trim(), StringComparison.OrdinalIgnoreCase);
+                    bool subNameMismatch = XeControllerBlobStore.HasSubNameMismatch(binding.SubName, item.Submarine);
                     if (!subNameMismatch &&
                         binding.DisplayItemId != 0 &&
                         Entity.FindEntityByID(binding.DisplayItemId) is Item disp &&
@@ -224,9 +230,24 @@ namespace XenoEnergistics.Display
                         }
                     }
                 }
-                if (anyRebound && Authority.IsServerAuthority)
+                if (anyRebound && Authority.IsServerAuthority && item.Submarine != null)
                 {
-                    PersistSubmarineBindings(item.Submarine);
+                    reboundSubs ??= new HashSet<Submarine>();
+                    reboundSubs.Add(item.Submarine);
+                }
+            }
+            if (newlyHydratedSubs != null)
+            {
+                foreach (int subId in newlyHydratedSubs)
+                {
+                    HydratedSubIds.Add(subId);
+                }
+            }
+            if (reboundSubs != null && Authority.IsServerAuthority)
+            {
+                foreach (var sub in reboundSubs)
+                {
+                    PersistSubmarineBindings(sub);
                 }
             }
         }
@@ -237,9 +258,7 @@ namespace XenoEnergistics.Display
             if (Bindings.Remove(item.ID))
             {
                 EvalCaches.Remove(item.ID);
-                if (Authority.IsServerAuthority &&
-                    !Submarine.Unloading &&
-                    GameMain.GameSession?.RoundEnding != true)
+                if (Authority.IsServerAuthority && !XeRuntime.IsItemRemovalBlocked())
                 {
                     PersistSubmarineBindings(item.Submarine);
                     OnVanillaDisplayBindSynced?.Invoke(item.ID, false, null);
@@ -251,10 +270,7 @@ namespace XenoEnergistics.Display
         {
             if (!Authority.IsServerAuthority) { return; }
 
-            if (!_hydratedFromControllers)
-            {
-                HydrateFromControllers();
-            }
+            HydrateFromControllers();
 
             if (Bindings.Count == 0) { return; }
 
@@ -339,7 +355,7 @@ namespace XenoEnergistics.Display
                 label.TextColor = targetColor;
                 label.Text = formatted;
 #if SERVER
-                if (GameMain.Server != null)
+                if (Authority.IsMultiplayerServer)
                 {
                     disp.CreateServerEvent(label);
                     OnVanillaDisplayVisualSynced?.Invoke(disp.ID, targetColor, true);
@@ -358,7 +374,16 @@ namespace XenoEnergistics.Display
 
         public static void PersistSubmarineBindings(Submarine? sub)
         {
-            if (sub == null) { return; }
+            if (sub == null || !XeSessionLifecycle.CanMutatePersistentState) { return; }
+            if (!HydratedSubIds.Contains(sub.ID))
+            {
+                HydrateFromControllers();
+                if (!HydratedSubIds.Contains(sub.ID))
+                {
+                    if (!XeControllerBlobStore.TrySelectControllers(sub, out _, out _)) { return; }
+                    HydratedSubIds.Add(sub.ID);
+                }
+            }
 
             var subBindings = new List<XeVanillaDisplayBinding>();
             foreach (var kv in Bindings)
@@ -370,38 +395,22 @@ namespace XenoEnergistics.Display
             }
 
             string blob = XeVanillaDisplayCodec.SerializeList(subBindings);
-            var nodes = XeNodeRegistry.GetNodes();
-            Item? primaryController = null;
-            for (int i = 0; i < nodes.Count; i++)
-            {
-                var it = nodes[i];
-                if (it.Submarine == sub && it.GetComponent<XeControllerComponent>() != null)
-                {
-                    if (primaryController == null || it.ID < primaryController.ID)
-                    {
-                        primaryController = it;
-                    }
-                }
-            }
-
-            if (primaryController?.GetComponent<XeControllerComponent>() is { } ctrlComp)
-            {
-                if (subBindings.Count == 0 &&
-                    !string.IsNullOrWhiteSpace(ctrlComp.VanillaDisplayBindingsBlob) &&
-                    !XeVanillaDisplayCodec.TryDeserializeList(ctrlComp.VanillaDisplayBindingsBlob, out _))
-                {
-                    return;
-                }
-                ctrlComp.VanillaDisplayBindingsBlob = blob;
-            }
+            XeControllerBlobStore.TryPersistBlob(
+                sub,
+                isEmptyPayload: subBindings.Count == 0,
+                newBlob: blob,
+                getter: static c => c.VanillaDisplayBindingsBlob,
+                setter: static (c, val) => c.VanillaDisplayBindingsBlob = val,
+                canParseExisting: static raw => XeVanillaDisplayCodec.TryDeserializeList(raw, out _));
         }
 
         public static void Reset()
         {
             Bindings.Clear();
             EvalCaches.Clear();
+            PruneBuffer.Clear();
             _accum = 0f;
-            _hydratedFromControllers = false;
+            HydratedSubIds.Clear();
         }
 
         public static void ClearEventHandlers()

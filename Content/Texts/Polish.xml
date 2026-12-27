@@ -1000,4 +1000,7 @@ Kliknij, aby skonfigurować Tylko zachowaj / Limit zapasu</xe.ui.cabxe.tip>
   <xe.power.breakdown.charge.short>Ład. Matrycy</xe.power.breakdown.charge.short>
   <xe.power.card.top>Najwięksi Odbiorcy</xe.power.card.top>
   <xe.power.card.topmore>+%1 aktywnych urządzeń</xe.power.card.topmore>
+  <xe.hud.outofrange>Poza zasięgiem</xe.hud.outofrange>
+  <xe.net.cabcontents.protected>Chroniony</xe.net.cabcontents.protected>
+  <xe.net.cabcontents.protected.tip>Przedmiot misji lub chroniony: wykluczony z automatycznego pobierania.</xe.net.cabcontents.protected.tip>
 </infotexts>

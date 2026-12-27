@@ -75,10 +75,11 @@ namespace XenoEnergistics.UI
         {
             activeCabinetId = 0;
             activeContainer = null;
+            lastCommittedConfig = null;
             if (popoverFrame != null)
             {
                 popoverFrame.Visible = false;
-                popoverFrame.RectTransform.Parent = null;
+                popoverFrame.Parent?.RemoveChild(popoverFrame);
                 popoverFrame = null;
             }
             ruleChipList = null;
@@ -103,6 +104,7 @@ namespace XenoEnergistics.UI
 
         public static void OnUpdateHudPostfix(ItemContainer __instance, Character character, float deltaTime, Camera cam)
         {
+            if (character != Character.Controlled) { return; }
             if (__instance == null || __instance.Item == null || __instance.Item.Removed) { return; }
             EnsureOrUpdateHeaderButton(__instance);
         }
@@ -738,7 +740,9 @@ namespace XenoEnergistics.UI
         {
             if (!IsOpen || popoverFrame == null) { return; }
 
-            if (character == null || character.Removed || character.IsDead ||
+            if (!XeRuntime.IsActiveGameplayContext() ||
+                character == null || character != Character.Controlled ||
+                character.Removed || character.IsDead ||
                 activeContainer?.Item == null || activeContainer.Item.Removed ||
                 character.SelectedItem != activeContainer.Item ||
                 PlayerInput.KeyHit(Keys.Escape))
@@ -764,9 +768,9 @@ namespace XenoEnergistics.UI
                 XeDragDropBridge.SetActiveGhostDropZone(popoverFrame.Rect, OnItemDropped);
             }
 
-            // MouseWheel ±1 over any rule icon chip
+            // MouseWheel ±1 over any rule icon chip (only scan child buttons when scrolling)
             hoveredRuleToken = string.Empty;
-            if (ruleChipList != null)
+            if (ruleChipList != null && PlayerInput.ScrollWheelSpeed != 0)
             {
                 foreach (var btn in ruleChipList.Content.GetAllChildren<GUIButton>())
                 {
@@ -776,11 +780,11 @@ namespace XenoEnergistics.UI
                         break;
                     }
                 }
-            }
-            if (!string.IsNullOrEmpty(hoveredRuleToken) && PlayerInput.ScrollWheelSpeed != 0)
-            {
-                int wheelDelta = PlayerInput.ScrollWheelSpeed > 0 ? 1 : -1;
-                AdjustRuleCount(hoveredRuleToken, wheelDelta, workingConfig.Role == XeBusRole.PickupOut, remove: false);
+                if (!string.IsNullOrEmpty(hoveredRuleToken))
+                {
+                    int wheelDelta = PlayerInput.ScrollWheelSpeed > 0 ? 1 : -1;
+                    AdjustRuleCount(hoveredRuleToken, wheelDelta, workingConfig.Role == XeBusRole.PickupOut, remove: false);
+                }
             }
 
             if (feedbackLabel != null && feedbackUntil > 0 && Timing.TotalTime >= feedbackUntil)

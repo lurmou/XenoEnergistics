@@ -383,9 +383,10 @@ namespace XenoEnergistics.Core
 
         private static bool HasPendingRemovedPlayerOwnedItem()
         {
-            if (Submarine.MainSub != null)
+            Submarine? anchorSub = Character.Controlled?.Submarine ?? Submarine.MainSub;
+            if (anchorSub != null)
             {
-                var subItems = Submarine.MainSub.GetItems(alsoFromConnectedSubs: true);
+                var subItems = anchorSub.GetItems(alsoFromConnectedSubs: true);
                 for (int i = 0; i < subItems.Count; i++)
                 {
                     var it = subItems[i];
@@ -452,7 +453,7 @@ namespace XenoEnergistics.Core
                 }
             }
 
-            if (GameMain.IsSingleplayer && StoreOwnedItemsUpdateTimerField != null && HasPendingRemovedPlayerOwnedItem())
+            if (Authority.IsSingleplayer && StoreOwnedItemsUpdateTimerField != null && HasPendingRemovedPlayerOwnedItem())
             {
                 // Vanilla Store.Update() triggers UpdateOwnedItems() once ownedItemsUpdateTimer >= 1.5f.
                 // Physical items sold via CargoManager are queued for removal and remain visible during the
@@ -709,7 +710,7 @@ namespace XenoEnergistics.Core
                 itemsToSell.Where(p => p?.ItemPrefab != null).Select(p => p.ItemPrefab));
             var soldList = __instance.GetSoldItems(storeIdentifier, true);
             var subCrate = __instance.GetSubCrateItems(storeIdentifier, false);
-            byte sellerId = GameMain.IsSingleplayer ? (byte)0 : (GameMain.Client?.SessionId ?? (byte)0);
+            byte sellerId = Authority.IsSingleplayer ? (byte)0 : (GameMain.Client?.SessionId ?? (byte)0);
 
             int remainingBalance = store.Balance;
             for (int i = itemsToSell.Count - 1; i >= 0; i--)
@@ -725,7 +726,7 @@ namespace XenoEnergistics.Core
                 if (virtToSell <= 0) { continue; }
 
                 int soldVirt = 0;
-                if (GameMain.IsSingleplayer)
+                if (Authority.IsSingleplayer)
                 {
                     if (campaign.Bank == null || XeServices.Storage is not XeStorageService storage) { continue; }
                     soldVirt = storage.TryConsumePlayerSubVirtualSellableMatching(
@@ -757,6 +758,7 @@ namespace XenoEnergistics.Core
                         }
                     }
                     int payout = soldVirt * unitPrice;
+                    remainingBalance = Math.Max(0, remainingBalance - payout);
                     store.Balance = Math.Max(0, store.Balance - payout);
                 }
 

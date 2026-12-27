@@ -70,6 +70,7 @@ namespace XenoEnergistics.Net
         }
 
         private static readonly Dictionary<ushort, (string Json, double LastSentTime)> LastDisplayTelemetryByMaster = new();
+        private static readonly Dictionary<ushort, string> VanillaDisplayBindJsonCache = new();
         private static readonly Dictionary<ulong, HudSubEntry> HudSubscribers = new();
         private static readonly List<ulong> PruneHudClientsBuffer = new();
         private static readonly HashSet<ushort> ActiveDisplayMasterIdsBuffer = new();
@@ -79,11 +80,41 @@ namespace XenoEnergistics.Net
         private const double HudSubscriberTtlSeconds = 15.0;
         private const int MaxRuleStringLength = 512;
 
-        private static string ClampRuleString(string? s)
+        private static readonly Dictionary<(int SubId, string Csv), string> HudSnapshotCacheBuffer = new();
+
+        private static bool IsPvPGameMode()
         {
-            if (string.IsNullOrEmpty(s)) { return string.Empty; }
-            return s.Length <= MaxRuleStringLength ? s : s.Substring(0, MaxRuleStringLength);
+            string? gmName = GameMain.GameSession?.GameMode?.GetType().Name;
+            return gmName != null && gmName.Contains("PvP", StringComparison.OrdinalIgnoreCase);
         }
+
+        private static bool HasAnyConnectedClientOnTeam(CharacterTeamType team)
+        {
+            var clients = GameMain.Server?.ConnectedClients;
+            if (clients == null || clients.Count == 0) { return false; }
+            if (team == CharacterTeamType.None) { return !IsPvPGameMode(); }
+            for (int i = 0; i < clients.Count; i++)
+            {
+                var c = clients[i];
+                if (c == null) { continue; }
+                CharacterTeamType cTeam = c.Character?.TeamID ?? c.TeamID;
+                if (cTeam != CharacterTeamType.None && cTeam == team)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static void OnGameplayItemRemoved(Item item)
+        {
+            if (item == null) { return; }
+            RestoredVanillaLinksThisRound.Remove(item.ID);
+            VanillaDisplayBindJsonCache.Remove(item.ID);
+            LastDisplayTelemetryByMaster.Remove(item.ID);
+        }
+
+        private static string ClampRuleString(string? s) => ClampLength(s, MaxRuleStringLength);
         private const int MaxControllerTagsLength = 512;
 
         private static IGameNetwork? gameNetwork;
@@ -167,6 +198,7 @@ namespace XenoEnergistics.Net
             XeFixtureRelocatorService.OnPackedFixtureSynced += OnPackedFixtureSyncedHandler;
             XeFixtureRelocatorService.OnVanillaLinksRestored += OnVanillaLinksRestoredHandler;
             XeStorageCellComponent.OnCellProtectStateChanged += OnCellProtectStateChangedHandler;
+            XeSessionLifecycle.RegisterGameplayItemRemoved("ServerMessenger", OnGameplayItemRemoved);
             XeVanillaIntegrationBridge.ServerNotifyStoreDeliverResult = SendStoreDeliverToXeResult;
             XenoEnergistics.Storage.XeStorageService.ServerValidateViewer = ValidateTerminalViewer;
 
@@ -287,7 +319,9 @@ namespace XenoEnergistics.Net
             if (currentRoundEpoch == 0) { currentRoundEpoch = 1; }
             telemetryBroadcastAccum = 0f;
             LastDisplayTelemetryByMaster.Clear();
+            VanillaDisplayBindJsonCache.Clear();
             HudSubscribers.Clear();
+            PruneHudClientsBuffer.Clear();
             ActiveDisplayMasterIdsBuffer.Clear();
             PruneMasterIdsBuffer.Clear();
             LastClientActionTime.Clear();
@@ -303,8 +337,9 @@ namespace XenoEnergistics.Net
                 RoundEpoch = currentRoundEpoch
             });
             CharacterTeamType clientTeam = client.Character?.TeamID ?? client.TeamID;
+            bool isPvp = IsPvPGameMode();
             bool CanSendTeam(CharacterTeamType targetTeam) =>
-                targetTeam == CharacterTeamType.None ||
+                (targetTeam == CharacterTeamType.None && !isPvp) ||
                 (clientTeam != CharacterTeamType.None && clientTeam == targetTeam);
 
             var filteredLinks = new List<XeNetLinkEntry>();
@@ -405,10 +440,13 @@ namespace XenoEnergistics.Net
                 var displayPanel = XenoEnergistics.Network.XeNodeRegistry.GetCachedDisplayPanel(item);
                 if (displayPanel != null)
                 {
+                    string cfgJson = !string.IsNullOrEmpty(displayPanel.DisplayConfigJson)
+                        ? displayPanel.DisplayConfigJson
+                        : XeDisplayConfigCodec.Serialize(displayPanel.GetConfigSnapshot());
                     gameNetwork.SendToClient(client, XeNetHeader.DisplayConfigSync, new XeNetDisplayConfigSync
                     {
                         PanelId = item.ID,
-                        ConfigJson = XeDisplayConfigCodec.Serialize(displayPanel.GetConfigSnapshot())
+                        ConfigJson = cfgJson
                     });
                 }
             }
@@ -443,11 +481,16 @@ namespace XenoEnergistics.Net
             {
                 var vb = vanillaBindings[i];
                 if (!CanSendTeam(ResolveEntityTeam(vb.DisplayItemId))) { continue; }
+                if (!VanillaDisplayBindJsonCache.TryGetValue(vb.DisplayItemId, out string? bindJson))
+                {
+                    bindJson = XeVanillaDisplayCodec.SerializeBinding(vb);
+                    VanillaDisplayBindJsonCache[vb.DisplayItemId] = bindJson;
+                }
                 gameNetwork.SendToClient(client, XeNetHeader.VanillaDisplayBindSync, new XeNetVanillaDisplayBindSync
                 {
                     DisplayItemId = vb.DisplayItemId,
                     Bound = true,
-                    BindingJson = XeVanillaDisplayCodec.SerializeBinding(vb)
+                    BindingJson = bindJson
                 });
                 if (Entity.FindEntityByID(vb.DisplayItemId) is Item dispItem &&
                     !dispItem.Removed &&
@@ -785,6 +828,13 @@ namespace XenoEnergistics.Net
             if (!TryValidateActor(client, data.TerminalId, out var actor, out var fail))
             {
                 SendFeedback(client, data.TerminalId, sourceTerminalId: 0, fail);
+                return;
+            }
+            if (!XeDebugMode.Enabled &&
+                XeServices.Network?.ResolveGridForTerminal(data.TerminalId, actor) is { } termGrid &&
+                !XeServices.Network.HasStoragePermission(actor, termGrid.GridId))
+            {
+                SendFeedback(client, data.TerminalId, sourceTerminalId: 0, XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied"));
                 return;
             }
 
@@ -1186,6 +1236,15 @@ namespace XenoEnergistics.Net
                     SendAuthoritativeDirectoryResync(client, data.SourceTerminalId, data.BusId);
                     return;
                 }
+                if (!XeDebugMode.Enabled &&
+                    Entity.FindEntityByID(data.ContainerItemId) is Item linkedCont &&
+                    !linkedCont.Removed &&
+                    !XePermissionGuard.IsSameTeamForSubmarineAccess(actor, linkedCont.Submarine))
+                {
+                    SendFeedback(client, data.BusId, data.SourceTerminalId, XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.linkfail.notsameteam"));
+                    SendAuthoritativeDirectoryResync(client, data.SourceTerminalId, data.BusId);
+                    return;
+                }
             }
             else if (!XeDebugMode.Enabled)
             {
@@ -1263,8 +1322,7 @@ namespace XenoEnergistics.Net
             }
             if (team == CharacterTeamType.None)
             {
-                string? gmName = GameMain.GameSession?.GameMode?.GetType().Name;
-                if (gmName != null && gmName.Contains("PvP", StringComparison.OrdinalIgnoreCase)) { return; }
+                if (IsPvPGameMode()) { return; }
                 gameNetwork.Broadcast(header, packet);
                 return;
             }
@@ -1438,9 +1496,12 @@ namespace XenoEnergistics.Net
                 return;
             }
             var entries = XeCommandBus.BuildDisplayDirectory(data.RequestEntityId);
-            string json = System.Text.Json.JsonSerializer.Serialize(
-                entries,
-                new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase });
+            string json = System.Text.Json.JsonSerializer.Serialize(entries, XePersistentJson.DefaultOptions);
+            while (json.Length > 64 * 1024 && entries.Count > 0)
+            {
+                entries.RemoveAt(entries.Count - 1);
+                json = System.Text.Json.JsonSerializer.Serialize(entries, XePersistentJson.DefaultOptions);
+            }
             gameNetwork.SendToClient(client, XeNetHeader.DisplayDirectorySync, new XeNetDisplayDirectorySync
             {
                 RequestEntityId = data.RequestEntityId,
@@ -1615,10 +1676,13 @@ namespace XenoEnergistics.Net
             {
                 return;
             }
+            string cfgJson = !string.IsNullOrEmpty(panel.DisplayConfigJson)
+                ? panel.DisplayConfigJson
+                : XeDisplayConfigCodec.Serialize(panel.GetConfigSnapshot());
             gameNetwork.SendToClient(client, XeNetHeader.DisplayConfigSync, new XeNetDisplayConfigSync
             {
                 PanelId = masterId,
-                ConfigJson = XeDisplayConfigCodec.Serialize(panel.GetConfigSnapshot())
+                ConfigJson = cfgJson
             });
         }
 
@@ -1626,11 +1690,21 @@ namespace XenoEnergistics.Net
         {
             if (gameNetwork == null || displayItemId == 0 || !CanClientReceiveEntityConfigResync(client, displayItemId)) { return; }
             bool bound = XeVanillaDisplayService.TryGetBinding(displayItemId, out var binding);
+            string bindJson = string.Empty;
+            if (bound && binding != null)
+            {
+                if (!VanillaDisplayBindJsonCache.TryGetValue(displayItemId, out string? cachedBind))
+                {
+                    cachedBind = XeVanillaDisplayCodec.SerializeBinding(binding);
+                    VanillaDisplayBindJsonCache[displayItemId] = cachedBind;
+                }
+                bindJson = cachedBind;
+            }
             gameNetwork.SendToClient(client, XeNetHeader.VanillaDisplayBindSync, new XeNetVanillaDisplayBindSync
             {
                 DisplayItemId = displayItemId,
                 Bound = bound,
-                BindingJson = bound && binding != null ? XeVanillaDisplayCodec.SerializeBinding(binding) : string.Empty
+                BindingJson = bindJson
             });
         }
 
@@ -1879,11 +1953,21 @@ namespace XenoEnergistics.Net
 
         private static void OnVanillaDisplayBindSyncedHandler(ushort displayItemId, bool bound, XeVanillaDisplayBinding? binding)
         {
+            string bindJson = string.Empty;
+            if (bound && binding != null)
+            {
+                bindJson = XeVanillaDisplayCodec.SerializeBinding(binding);
+                VanillaDisplayBindJsonCache[displayItemId] = bindJson;
+            }
+            else
+            {
+                VanillaDisplayBindJsonCache.Remove(displayItemId);
+            }
             SendToTeam(ResolveEntityTeam(displayItemId), XeNetHeader.VanillaDisplayBindSync, new XeNetVanillaDisplayBindSync
             {
                 DisplayItemId = displayItemId,
                 Bound = bound,
-                BindingJson = bound && binding != null ? XeVanillaDisplayCodec.SerializeBinding(binding) : string.Empty
+                BindingJson = bindJson
             });
         }
 
@@ -1930,6 +2014,8 @@ namespace XenoEnergistics.Net
                 var c = clusters[i];
                 if (Entity.FindEntityByID(c.MasterEntityId) is not Item masterItem || masterItem.Removed) { continue; }
                 ActiveDisplayMasterIdsBuffer.Add(c.MasterEntityId);
+                CharacterTeamType panelTeam = ResolveEntityTeam(c.MasterEntityId);
+                if (!HasAnyConnectedClientOnTeam(panelTeam)) { continue; }
                 var snap = XeDisplayTelemetryService.BuildSnapshotForMasterPanel(masterItem);
                 string json = XeDisplayTelemetryService.SerializeTelemetry(snap);
 
@@ -1941,7 +2027,7 @@ namespace XenoEnergistics.Net
                 }
 
                 LastDisplayTelemetryByMaster[c.MasterEntityId] = (json, now);
-                SendToTeam(ResolveEntityTeam(c.MasterEntityId), XeNetHeader.DisplayTelemetrySync, new XeNetDisplayTelemetrySync
+                SendToTeam(panelTeam, XeNetHeader.DisplayTelemetrySync, new XeNetDisplayTelemetrySync
                 {
                     MasterPanelId = c.MasterEntityId,
                     TelemetryJson = json
@@ -1968,7 +2054,7 @@ namespace XenoEnergistics.Net
             if (HudSubscribers.Count > 0)
             {
                 PruneHudClientsBuffer.Clear();
-                Dictionary<(int SubId, string Csv), string>? subSnapshotCache = null;
+                HudSnapshotCacheBuffer.Clear();
                 foreach (var kv in HudSubscribers)
                 {
                     Client? client = FindClient(kv.Key);
@@ -1977,11 +2063,30 @@ namespace XenoEnergistics.Net
                         PruneHudClientsBuffer.Add(kv.Key);
                         continue;
                     }
-                    var sub = client.Character?.Submarine;
+                    var actor = client.Character;
+                    var sub = actor?.Submarine;
+                    CharacterTeamType actorTeam = actor != null ? XenoEnergistics.Network.SubmarineBoundaryGuard.ResolveEffectivePlayerTeam(actor) : CharacterTeamType.None;
+                    if (sub == null && actor != null && !actor.Removed && Submarine.Loaded != null)
+                    {
+                        const float MaxEvaTelemetryDistSq = 2400f * 2400f;
+                        float bestDistSq = MaxEvaTelemetryDistSq;
+                        for (int s = 0; s < Submarine.Loaded.Count; s++)
+                        {
+                            var cand = Submarine.Loaded[s];
+                            if (cand == null || cand.Removed) { continue; }
+                            if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(cand, actorTeam)) { continue; }
+                            float dSq = Microsoft.Xna.Framework.Vector2.DistanceSquared(cand.WorldPosition, actor.WorldPosition);
+                            if (float.IsFinite(dSq) && dSq <= bestDistSq)
+                            {
+                                bestDistSq = dSq;
+                                sub = cand;
+                            }
+                        }
+                    }
                     bool allowedSub = client != null &&
                                       sub != null &&
-                                      client.Character != null &&
-                                      XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(sub, client.Character.TeamID);
+                                      actor != null &&
+                                      XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(sub, actorTeam);
                     if (!allowedSub)
                     {
                         if (client != null && !string.IsNullOrEmpty(kv.Value.LastJson))
@@ -1998,12 +2103,11 @@ namespace XenoEnergistics.Net
                     }
 
                     var subKey = (sub!.ID, kv.Value.WatchedCsv);
-                    subSnapshotCache ??= new Dictionary<(int SubId, string Csv), string>();
-                    if (!subSnapshotCache.TryGetValue(subKey, out string? hudJson))
+                    if (!HudSnapshotCacheBuffer.TryGetValue(subKey, out string? hudJson))
                     {
                         var hudSnap = XeDisplayTelemetryService.BuildSnapshotForSubmarine(sub, kv.Value.Items);
                         hudJson = XeDisplayTelemetryService.SerializeTelemetry(hudSnap);
-                        subSnapshotCache[subKey] = hudJson;
+                        HudSnapshotCacheBuffer[subKey] = hudJson;
                     }
 
                     if (string.Equals(kv.Value.LastJson, hudJson, StringComparison.Ordinal) &&
@@ -2191,7 +2295,7 @@ namespace XenoEnergistics.Net
         {
             if (XeServices.Storage is not XenoEnergistics.Storage.XeStorageService storage) { return; }
             if (!TryBeginCharacterCommand(client, RateLimitBucket.StoreVirtualStock, 0.35, out var actor, requireGameNetwork: true)) { return; }
-            CharacterTeamType team = actor.TeamID;
+            CharacterTeamType team = XenoEnergistics.Network.SubmarineBoundaryGuard.ResolveEffectivePlayerTeam(actor);
 
             var owned = new Dictionary<Identifier, (int NonEmpty, int Total)>();
             storage.AccumulatePlayerSubVirtualOwnedCounts(owned, playerTeam: team, excludeOutposts: true, actor: actor);

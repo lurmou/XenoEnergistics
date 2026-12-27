@@ -1000,4 +1000,7 @@
   <xe.power.breakdown.charge.short>矩陣充電</xe.power.breakdown.charge.short>
   <xe.power.card.top>耗電排行</xe.power.card.top>
   <xe.power.card.topmore>另有 %1 台設備運行中</xe.power.card.topmore>
+  <xe.hud.outofrange>超出訊號範圍</xe.hud.outofrange>
+  <xe.net.cabcontents.protected>任務/禁取</xe.net.cabcontents.protected>
+  <xe.net.cabcontents.protected.tip>任務或受保護物品（原版禁取/非己方歸屬）：禁止自動抽取與搬移。</xe.net.cabcontents.protected.tip>
 </infotexts>

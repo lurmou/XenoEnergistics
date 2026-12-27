@@ -13,11 +13,11 @@ namespace XenoEnergistics.Storage
     /// </summary>
     public static class XeItemPolicy
     {
-        private static readonly Identifier DontTakeTag = new("donttakeitems");
-        private static readonly Identifier IdCardTag = new("idcard");
-        private static readonly Identifier XeLinkerTag = new("xe_linker");
-        private static readonly Identifier CellTag = new("xe_storage_cell");
-        private static readonly Identifier WirelessTerminalTag = new("xe_wireless_terminal");
+        private static readonly Identifier DontTakeTag = XeTags.DontTakeItems;
+        private static readonly Identifier IdCardTag = XeTags.IdCard;
+        private static readonly Identifier XeLinkerTag = XeTags.XeLinker;
+        private static readonly Identifier CellTag = XeTags.XeStorageCell;
+        private static readonly Identifier WirelessTerminalTag = XeTags.XeWirelessTerminal;
 
         private static readonly HashSet<Identifier> DepletableSupplyTags = new()
         {
@@ -63,12 +63,9 @@ namespace XenoEnergistics.Storage
 
         private static readonly Dictionary<Identifier, (bool AllowsAny, bool IsDivingSuit)> PrefabSlotProfileCache = new();
         private static readonly Dictionary<Identifier, InvSlotType[]> PrefabAllowedSlotsCache = new();
-        private static bool _resetRegistered;
 
         private static void EnsureResetRegistered()
         {
-            if (_resetRegistered) { return; }
-            _resetRegistered = true;
             XeSessionLifecycle.RegisterRoundReset("XeItemPolicy", ClearCaches);
         }
 
@@ -319,6 +316,41 @@ namespace XenoEnergistics.Storage
                    item.HasTag(CellTag) ||
                    item.HasTag(WirelessTerminalTag) ||
                    XeVaultSerializer.IsExternalVirtualStorageItem(item);
+        }
+
+        /// <summary>
+        /// Single source of truth for recursive nested-item protection (used by Floor Collector,
+        /// AI Cleanup, and container movers). Fail-closed at <paramref name="maxDepth"/>.
+        /// </summary>
+        public static bool ContainsProtectedNestedItem(Item? root, int maxDepth = 4, int depth = 0)
+        {
+            if (depth >= maxDepth) { return true; }
+            if (root?.OwnInventory == null || root.OwnInventory.IsEmpty()) { return false; }
+            using var childrenSnap = XeInventorySnapshot.SnapshotAll(root.OwnInventory);
+            for (int i = 0; i < childrenSnap.Count; i++)
+            {
+                var child = childrenSnap[i];
+                if (child == null || child.Removed || child.IsInRemoveQueue) { continue; }
+                if (child.HasTag(XeTags.DontTakeItems) ||
+                    child.OrderedToBeIgnored ||
+                    child.HasTag(XeTags.IgnoredByAI) ||
+                    XeVaultSerializer.HasRestrictedOriginOrStealingFlags(child) ||
+                    IsProtectedQuickDepositItem(child) ||
+                    XeMissionBridge.IsProtectedMissionItem(child) ||
+                    HomeAndHarborCompat.IsTrackedColonyResourceItem(child) ||
+                    XeExternalStorageRegistry.IsExternalStorageItem(child) ||
+                    child.GetComponent<XeEnergyCellComponent>() != null ||
+                    child.GetComponent<XeRelocatorComponent>() != null ||
+                    child.GetComponent<XePackedFixtureComponent>() != null)
+                {
+                    return true;
+                }
+                if (child.OwnInventory != null && ContainsProtectedNestedItem(child, maxDepth, depth + 1))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }

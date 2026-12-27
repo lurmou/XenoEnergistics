@@ -137,6 +137,7 @@ namespace XenoEnergistics.Rendering
             string? label = null;
             Color labelClr = SlotHintColor;
 
+            XeRenderLabels.EnsureFresh();
             if (!shiftBypass && eval.Status == XeDisplaySnapStatus.WillMerge)
             {
                 Vector2 worldCenter = (new Vector2(eval.PreviewMinLocalX + eval.PreviewMaxLocalX, eval.PreviewMinLocalY + eval.PreviewMaxLocalY) * 0.5f);
@@ -147,8 +148,7 @@ namespace XenoEnergistics.Rendering
                 DrawLocalBox(sb, cam, character.Submarine, eval.SnappedLocalPos, tileW, tileH, MergeColor * 0.85f, dashed: false, thickness: 1.5f, fillAlpha: 0.14f);
 
                 string sizeText = $"{eval.ResultTilesWide}x{eval.ResultTilesHigh}";
-                label = TextManager.GetWithVariable("xe.display.snap.merge", "%1", sizeText)
-                    .Fallback($"Auto-Merge -> {sizeText}").Value;
+                label = XeRenderLabels.FormatSnapMerge(sizeText);
                 labelClr = MergeColor;
             }
             else if (!shiftBypass && eval.Status == XeDisplaySnapStatus.NeedsRectCompletion)
@@ -159,37 +159,29 @@ namespace XenoEnergistics.Rendering
                     DrawLocalBox(sb, cam, character.Submarine, eval.MissingCornerSlots[i], tileW, tileH, RectHintColor * 0.90f, dashed: true, thickness: 2.0f, fillAlpha: 0.08f);
                 }
 
-                label = TextManager.Get("xe.display.snap.rect")
-                    .Fallback("Fill dashed corner to complete rectangle").Value;
+                label = XeRenderLabels.SnapRect;
                 labelClr = RectHintColor;
             }
             else if (eval.Status == XeDisplaySnapStatus.BlockedStandalone)
             {
                 DrawLocalBox(sb, cam, character.Submarine, attachLocal, tileW, tileH, BlockedColor, dashed: false, thickness: 2.0f, fillAlpha: 0.12f);
-                label = TextManager.Get("xe.display.snap.standalone")
-                    .Fallback("Standalone mode blocks merging").Value;
+                label = XeRenderLabels.SnapStandalone;
                 labelClr = BlockedColor;
             }
             else if (eval.Status == XeDisplaySnapStatus.BlockedGroupMismatch)
             {
                 DrawLocalBox(sb, cam, character.Submarine, attachLocal, tileW, tileH, BlockedColor, dashed: false, thickness: 2.0f, fillAlpha: 0.12f);
-                label = TextManager.GetWithVariables(
-                        "xe.display.snap.groupmismatch",
-                        ("%1", panelComp.MergeGroup.ToString()),
-                        ("%2", eval.BlockingNeighborGroup.ToString()))
-                    .Fallback($"Group mismatch ({panelComp.MergeGroup} vs {eval.BlockingNeighborGroup})").Value;
+                label = XeRenderLabels.FormatSnapGroupMismatch(panelComp.MergeGroup, eval.BlockingNeighborGroup);
                 labelClr = BlockedColor;
             }
             else if (shiftBypass)
             {
-                label = TextManager.Get("xe.display.snap.shiftfree")
-                    .Fallback("Shift held: snap disabled").Value;
+                label = XeRenderLabels.SnapShiftFree;
                 labelClr = RectHintColor;
             }
             else
             {
-                label = TextManager.Get("xe.display.snap.hint")
-                    .Fallback("Snap near dashed slot to merge (Hold Shift for free)").Value;
+                label = XeRenderLabels.SnapHint;
                 labelClr = SlotHintColor * 1.25f;
             }
 

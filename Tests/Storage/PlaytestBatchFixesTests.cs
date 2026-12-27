@@ -335,6 +335,110 @@ namespace XenoEnergistics.Tests.Storage
         }
 
         [Fact]
+        public void StoreAndSellHarmonyPriorities_PreservePartnerCooperationContract()
+        {
+            // Server SellItems prefix must run at Priority.Last so partner prefixes (e.g. IO Storage)
+            // snapshot pre-sold counts first and compute virtualMissing accurately.
+            var serverSell = typeof(XeVanillaIntegrationBridge).GetMethod(
+                "OnServerSellItemsPrefix",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.NotNull(serverSell);
+            var serverPrio = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<HarmonyLib.HarmonyPriority>(serverSell!);
+            Assert.NotNull(serverPrio);
+            Assert.Equal(HarmonyLib.Priority.Last, serverPrio!.info.priority);
+
+            // Client SellItems prefix and Store RefreshItemsToSellFromSub prefix/postfix priorities are
+            // checked via source contract because ClientOnly members are excluded from the Server test assembly.
+            string repoRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(System.AppContext.BaseDirectory, "..", "..", "..", ".."));
+            string bridgeSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Core", "XeVanillaIntegrationBridge.cs"));
+            string storeSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Core", "XeVanillaIntegrationBridge.Store.cs"));
+
+            Assert.Contains("[HarmonyPriority(Priority.Last)]\n        private static void OnClientSellItemsPrefix(", storeSrc.Replace("\r\n", "\n"));
+            Assert.Contains("[HarmonyPriority(Priority.First)]\n        private static void OnStoreRefreshItemsToSellFromSubPrefix(", storeSrc.Replace("\r\n", "\n"));
+            Assert.Contains("nameof(OnStoreRefreshItemsToSellFromSubPrefix)) { priority = Priority.First }", bridgeSrc);
+            Assert.Contains("nameof(OnStoreRefreshItemsToSellFromSubPostfix)) { priority = Priority.Last }", bridgeSrc);
+        }
+
+        [Fact]
+        public void NetBusItemFlags_ProtectedBitIsDistinct()
+        {
+            byte combined = (byte)(
+                XenoEnergistics.Protocol.XeNetBusItemFlags.Degraded |
+                XenoEnergistics.Protocol.XeNetBusItemFlags.IoOverflow |
+                XenoEnergistics.Protocol.XeNetBusItemFlags.Nested |
+                XenoEnergistics.Protocol.XeNetBusItemFlags.Protected);
+            Assert.Equal(0x0F, combined);
+            Assert.Equal(0, XenoEnergistics.Protocol.XeNetBusItemFlags.Protected & XenoEnergistics.Protocol.XeNetBusItemFlags.Degraded);
+            Assert.Equal(0, XenoEnergistics.Protocol.XeNetBusItemFlags.Protected & XenoEnergistics.Protocol.XeNetBusItemFlags.IoOverflow);
+            Assert.Equal(0, XenoEnergistics.Protocol.XeNetBusItemFlags.Protected & XenoEnergistics.Protocol.XeNetBusItemFlags.Nested);
+        }
+
+        [Fact]
+        public void RoundLoadAndPlaytestBatchContracts_AreIntact()
+        {
+            string repoRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(System.AppContext.BaseDirectory, "..", "..", "..", ".."));
+
+            string runtimeSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Core", "XeRuntime.cs"));
+            Assert.Contains("XeNodeRegistry.ForceReseed();", runtimeSrc);
+            Assert.Contains("XeEnergyPoolService.MarkDirty();", runtimeSrc);
+
+            string energySrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Power", "XeEnergyPoolService.cs"));
+            Assert.Contains("if (!XeSessionLifecycle.CanCommitCacheFresh)", energySrc);
+
+            string nodeRegSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Network", "XeNodeRegistry.cs"));
+            Assert.Contains("public static void ForceReseed()", nodeRegSrc);
+
+            string cleanupSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "AI", "XeCleanupOrder.cs"));
+            Assert.Contains("ExecuteCleanupDepositItems(", cleanupSrc);
+
+            string mountsSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Storage", "XeStorageService.MountsAndVirtual.cs"));
+            Assert.Contains("excludeAllowCleanupCrates && mc.Item.HasTag(Tags.AllowCleanup)", mountsSrc);
+
+            string contractsSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Core", "XeContracts.cs"));
+            Assert.Contains("inner.Prefab.HideInMenus && string.IsNullOrWhiteSpace(inner.Prefab.Name?.Value)", contractsSrc);
+            Assert.Contains("XeNetBusItemFlags.Protected", contractsSrc);
+
+            string termClientSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Components", "XeTerminalComponent.Client.cs"));
+            Assert.Contains("isAccessPanel: IsAccessPanel", termClientSrc);
+
+            // Full-audit lifecycle & hydration regression contracts (C1-C4, H1-H5)
+            string lifecycleSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Core", "XeSessionLifecycle.cs"));
+            Assert.Contains("CanCommitCacheFresh", lifecycleSrc);
+            Assert.Contains("CanMutatePersistentState", lifecycleSrc);
+
+            string wpSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Power", "XeWirelessPowerGridService.cs"));
+            Assert.Contains("HydratedSubIds", wpSrc);
+            Assert.Contains("reboundSubs", wpSrc);
+            Assert.Contains("if (found.Removed)", wpSrc);
+
+            string vdSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Display", "XeVanillaDisplayService.cs"));
+            Assert.Contains("HydratedSubIds", vdSrc);
+            Assert.Contains("if (!XeSessionLifecycle.CanCommitCacheFresh)", vdSrc);
+            Assert.Contains("reboundSubs", vdSrc);
+
+            string netSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Network", "XeNetworkService.cs"));
+            Assert.Contains("_subIdsWithHealthyHeavyController.Clear();", netSrc);
+            Assert.Contains("if (!XeSessionLifecycle.CanCommitCacheFresh) { return; }", netSrc);
+
+            string aaSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Components", "XeAutoAssemblerComponent.cs"));
+            Assert.Contains("!XeRuntime.IsItemRemovalBlocked()", aaSrc);
+
+            string fcSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Storage", "XeFloorCollectorService.cs"));
+            Assert.Contains("XeStorageCellComponent", fcSrc);
+            Assert.Contains("XeEnergyCellComponent", fcSrc);
+            Assert.Contains("XeItemPolicy.ContainsProtectedNestedItem(item)", fcSrc);
+            string policySrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Storage", "XeItemPolicy.cs"));
+            Assert.Contains("if (depth >= maxDepth) { return true; }", policySrc);
+
+            string clientMsgSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "ClientSource", "Net", "ClientMessenger.cs"));
+            Assert.Contains("ClearClientHudTelemetry()", clientMsgSrc);
+
+            string upgSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Core", "XeVanillaIntegrationBridge.UpgradesAndStatus.cs"));
+            Assert.Contains("HasVirtualUsableWithTagOrIdentifier", upgSrc);
+            Assert.Contains("if (takenPrefabs.Count > 0)", upgSrc);
+        }
+
+        [Fact]
         public void MixedSellSubtraction_PreservesThirdPartyVirtualRemainder()
         {
             // Requested 8 = 2 physical + 3 XE virtual + 3 third-party virtual (e.g. IO Storage).

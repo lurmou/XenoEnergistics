@@ -86,7 +86,9 @@ namespace XenoEnergistics.HudOverlay
                 }
 
                 string json = XeHudLayoutCore.Serialize(config);
-                File.WriteAllText(path, json);
+                string tmpPath = path + ".tmp";
+                File.WriteAllText(tmpPath, json);
+                File.Move(tmpPath, path, overwrite: true);
             }
             catch
             {

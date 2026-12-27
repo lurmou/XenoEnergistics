@@ -61,7 +61,16 @@ namespace XenoEnergistics.UI
                 Tooltip = TextManager.Get("xe.floor.btn.tip").Fallback("Floor Collector"),
                 Order = 50,
                 NormalTint = Color.White,
-                IsVisibleForTerminal = termId => termId != 0 && XeFloorCollectorService.HasCollectorCardOnConnectedSubs(termId),
+                IsVisibleForTerminal = termId =>
+                {
+                    if (termId == 0) { return false; }
+                    if (Authority.IsServerAuthority && XeServices.Network != null)
+                    {
+                        var grid = XeServices.Network.ResolveGridForTerminal(termId, Character.Controlled);
+                        return grid != null && XeFloorCollectorService.HasCollectorModuleOnGrid(grid.GridId);
+                    }
+                    return XeFloorCollectorService.HasCollectorCardOnConnectedSubs(termId);
+                },
                 OnClickWithTerminal = Toggle
             });
         }
@@ -371,7 +380,7 @@ namespace XenoEnergistics.UI
         {
             if (!IsOpen) { return; }
 
-            if (GameMain.GameSession == null ||
+            if (!XeRuntime.IsActiveGameplayContext() ||
                 GUI.PauseMenuOpen ||
                 GameMain.Instance?.Paused == true ||
                 GUI.DisableHUD ||

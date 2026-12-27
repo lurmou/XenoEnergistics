@@ -19,7 +19,6 @@ namespace XenoEnergistics.Display
         public const int MaxHistorySamples = 30;
         private const float SampleIntervalSeconds = 2.0f;
         private const float FaultScanIntervalSeconds = 1.5f;
-        private const double MachineIndexRefreshIntervalSeconds = 15.0;
 
         private sealed class ItemSeriesBuffer
         {
@@ -67,148 +66,16 @@ namespace XenoEnergistics.Display
             public List<XeDisplayFaultEntry> Faults = new();
         }
 
-        private readonly struct CachedMachine
-        {
-            public readonly Item Item;
-            public readonly Reactor? Reactor;
-            public readonly Pump? Pump;
-            public readonly PowerTransfer? Junction;
-
-            public CachedMachine(Item item, Reactor? reactor, Pump? pump, PowerTransfer? junction)
-            {
-                Item = item;
-                Reactor = reactor;
-                Pump = pump;
-                Junction = junction;
-            }
-        }
-
-        private sealed class SubMachineIndex
-        {
-            public double LastScanTime = double.NegativeInfinity;
-            public readonly List<CachedMachine> Machines = new();
-            public readonly List<Item> Reactors = new();
-        }
-
         private static readonly Dictionary<(ushort GridId, string ItemId, bool UsableOnly), ItemSeriesBuffer> SeriesBuffers = new();
         private static readonly Dictionary<int, FaultCacheEntry> FaultCacheBySub = new();
-        private static readonly Dictionary<int, SubMachineIndex> MachineIndexBySub = new();
         private static readonly Dictionary<ushort, XeDisplayTelemetrySnapshot> ClientTelemetryCache = new();
         private static XeDisplayTelemetrySnapshot? _clientHudTelemetryCache;
         private static float _sampleAccum;
 
-        private static SubMachineIndex GetOrBuildMachineIndex(Submarine sub)
-        {
-            double now = Timing.TotalTime;
-            if (!MachineIndexBySub.TryGetValue(sub.ID, out var index))
-            {
-                index = new SubMachineIndex();
-                MachineIndexBySub[sub.ID] = index;
-            }
-
-            if ((now - index.LastScanTime) >= MachineIndexRefreshIntervalSeconds)
-            {
-                index.Machines.Clear();
-                index.Reactors.Clear();
-                if (Item.ItemList != null)
-                {
-                    for (int i = 0; i < Item.ItemList.Count; i++)
-                    {
-                        var item = Item.ItemList[i];
-                        if (!XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(item) || item!.ParentInventory != null || item.Submarine != sub)
-                        {
-                            continue;
-                        }
-
-                        var reactor = item.GetComponent<Reactor>();
-                        if (reactor != null)
-                        {
-                            index.Reactors.Add(item);
-                        }
-
-                        // XE nodes are tracked in O(1) via XeNodeRegistry and appended separately in ScanSubmarineFaults.
-                        if (XeNodeRegistry.IsXeNodeItem(item))
-                        {
-                            continue;
-                        }
-
-                        var pump = item.GetComponent<Pump>();
-                        var junction = item.GetComponent<PowerTransfer>();
-                        var fabricator = item.GetComponent<Fabricator>();
-                        bool isDeconstructor = Barotrauma.Items.Components.XeLinkerComponent.IsVanillaDeconstructor(item);
-
-                        if (reactor == null && pump == null && junction == null && fabricator == null && !isDeconstructor)
-                        {
-                            continue;
-                        }
-
-                        index.Machines.Add(new CachedMachine(item, reactor, pump, junction));
-                    }
-                }
-                index.LastScanTime = now;
-            }
-            else
-            {
-                for (int i = index.Machines.Count - 1; i >= 0; i--)
-                {
-                    var it = index.Machines[i].Item;
-                    if (it == null || it.Removed || it.ParentInventory != null || it.Submarine != sub)
-                    {
-                        index.Machines.RemoveAt(i);
-                    }
-                }
-                for (int i = index.Reactors.Count - 1; i >= 0; i--)
-                {
-                    var it = index.Reactors[i];
-                    if (it == null || it.Removed || it.ParentInventory != null || it.Submarine != sub)
-                    {
-                        index.Reactors.RemoveAt(i);
-                    }
-                }
-            }
-
-            return index;
-        }
-
         public static void OnItemRemoved(Item? item)
         {
-            if (item == null || !XeRuntime.IsMainThread || Submarine.Unloading || GameMain.GameSession?.RoundEnding == true || MachineIndexBySub.Count == 0)
-            {
-                return;
-            }
-
-            int subId = item.Submarine?.ID ?? 0;
-            if (subId != 0)
-            {
-                if (MachineIndexBySub.TryGetValue(subId, out var index))
-                {
-                    RemoveItemFromIndex(index, item);
-                }
-                return;
-            }
-
-            foreach (var kv in MachineIndexBySub)
-            {
-                RemoveItemFromIndex(kv.Value, item);
-            }
-        }
-
-        private static void RemoveItemFromIndex(SubMachineIndex index, Item item)
-        {
-            for (int i = index.Machines.Count - 1; i >= 0; i--)
-            {
-                if (ReferenceEquals(index.Machines[i].Item, item) || index.Machines[i].Item.ID == item.ID)
-                {
-                    index.Machines.RemoveAt(i);
-                }
-            }
-            for (int i = index.Reactors.Count - 1; i >= 0; i--)
-            {
-                if (ReferenceEquals(index.Reactors[i], item) || index.Reactors[i].ID == item.ID)
-                {
-                    index.Reactors.RemoveAt(i);
-                }
-            }
+            if (item == null || !XeSessionLifecycle.CanTouchWorldEntities) { return; }
+            SubmarineEntityIndex.OnItemRemoved(item);
         }
 
         private static readonly JsonSerializerOptions JsonOptions = new()
@@ -260,6 +127,8 @@ namespace XenoEnergistics.Display
 
         public static XeDisplayTelemetrySnapshot? GetCachedHudTelemetry() => _clientHudTelemetryCache;
 
+        public static void ClearClientHudTelemetry() => _clientHudTelemetryCache = null;
+
         public static XeGridSnapshot? ResolveGridForSubmarine(Submarine? sub)
         {
             if (sub == null) { return null; }
@@ -276,6 +145,31 @@ namespace XenoEnergistics.Display
                 }
                 if (g.ControllerId != 0 && Entity.FindEntityByID(g.ControllerId) is Item ctrl && ctrl.Submarine == sub)
                 {
+                    if (g.IsOnline) { return g; }
+                    fallback ??= g;
+                }
+            }
+            if (fallback != null) { return fallback; }
+
+            // Docked shuttle / outpost fallback: resolve online grid hosted on a connected player-managed sub.
+            var connected = new HashSet<Submarine>(sub.GetConnectedSubs());
+            if (connected.Count > 1)
+            {
+                for (int i = 0; i < allGrids.Count; i++)
+                {
+                    var g = allGrids[i];
+                    if (g.ControllerId == 0 || Entity.FindEntityByID(g.ControllerId) is not Item ctrl || ctrl.Submarine == null)
+                    {
+                        continue;
+                    }
+                    if (ctrl.Submarine == sub || !connected.Contains(ctrl.Submarine))
+                    {
+                        continue;
+                    }
+                    if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(ctrl.Submarine, sub.TeamID))
+                    {
+                        continue;
+                    }
                     if (g.IsOnline) { return g; }
                     fallback ??= g;
                 }
@@ -488,7 +382,7 @@ namespace XenoEnergistics.Display
 
         public static List<XeDisplayFaultEntry> ScanSubmarineFaults(Submarine? sub, int maxEntries = 8)
         {
-            if (sub == null || Submarine.Unloading)
+            if (sub == null || XenoEnergistics.Core.XeSessionLifecycle.IsUnloading)
             {
                 return new List<XeDisplayFaultEntry>();
             }
@@ -500,7 +394,7 @@ namespace XenoEnergistics.Display
             }
 
             var faults = new List<XeDisplayFaultEntry>();
-            var index = GetOrBuildMachineIndex(sub);
+            var index = SubmarineEntityIndex.GetSnapshot(sub);
 
             static void TryAddFault(
                 List<XeDisplayFaultEntry> targetList,
@@ -555,10 +449,10 @@ namespace XenoEnergistics.Display
                 });
             }
 
-            for (int i = 0; i < index.Machines.Count; i++)
+            for (int i = 0; i < index.NonXeMachines.Count; i++)
             {
-                var m = index.Machines[i];
-                TryAddFault(faults, m.Item, m.Reactor, m.Pump, m.Junction);
+                var mItem = index.NonXeMachines[i];
+                TryAddFault(faults, mItem, mItem.GetComponent<Reactor>(), mItem.GetComponent<Pump>(), mItem.GetComponent<PowerTransfer>());
             }
 
             var xeNodes = XeNodeRegistry.GetNodes();
@@ -611,10 +505,10 @@ namespace XenoEnergistics.Display
             Item? target = targetMachineId != 0 ? Entity.FindEntityByID(targetMachineId) as Item : null;
             if ((target == null || target.Removed) && sub != null)
             {
-                var reactors = GetOrBuildMachineIndex(sub).Reactors;
+                var reactors = SubmarineEntityIndex.GetSnapshot(sub).Reactors;
                 if (reactors.Count > 0)
                 {
-                    target = reactors[0];
+                    target = reactors[0].Item;
                 }
             }
 
@@ -850,7 +744,6 @@ namespace XenoEnergistics.Display
         {
             SeriesBuffers.Clear();
             FaultCacheBySub.Clear();
-            MachineIndexBySub.Clear();
             ClientTelemetryCache.Clear();
             _clientHudTelemetryCache = null;
             _sampleAccum = 0f;

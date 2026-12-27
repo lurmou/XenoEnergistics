@@ -24,18 +24,18 @@ namespace XenoEnergistics.Storage
         public const int MaxDecompressedXmlBytes = 4 * 1024 * 1024;
         private const int MaxRestoreRecursionDepth = MaxContainerNestingDepth + 2;
 
-        private static readonly Identifier CellTag = new("xe_storage_cell");
-        private static readonly Identifier ArtifactTag = new("alienartifact");
-        private static readonly Identifier GeneticTag = new("geneticmaterial");
-        private static readonly Identifier DontTakeTag = new("donttakeitems");
-        private static readonly Identifier IdCardTag = new("idcard");
+        private static readonly Identifier CellTag = XeTags.XeStorageCell;
+        private static readonly Identifier ArtifactTag = XeTags.AlienArtifact;
+        private static readonly Identifier GeneticTag = XeTags.GeneticMaterial;
+        private static readonly Identifier DontTakeTag = XeTags.DontTakeItems;
+        private static readonly Identifier IdCardTag = XeTags.IdCard;
         private static readonly Identifier TerminalCompName = new("Terminal");
         private static readonly Identifier ItemLabelCompName = new("ItemLabel");
         private static readonly Identifier CustomInterfaceCompName = new("CustomInterface");
         private static readonly Identifier GeneticMaterialCompName = new("GeneticMaterial");
         private static readonly Identifier MemoryCompName = new("MemoryComponent");
         private static readonly Identifier ConditionStorageCompName = new("ConditionStorage");
-        private static readonly Identifier AllowCleanupTag = new("allowcleanup");
+        private static readonly Identifier AllowCleanupTag = XeTags.AllowCleanup;
         private static readonly Assembly BarotraumaAssembly = typeof(Item).Assembly;
         private static readonly Assembly XeAssembly = typeof(XeVaultSerializer).Assembly;
         private static readonly Dictionary<Type, bool> ThirdPartySaveableComponentCache = new();
@@ -51,6 +51,14 @@ namespace XenoEnergistics.Storage
         private static readonly PropertyInfo? MemoryValueProp =
             typeof(ItemComponent).Assembly.GetType("Barotrauma.Items.Components.MemoryComponent")
                 ?.GetProperty("Value", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+
+        public static bool HasNonEmptyMemoryValue(Item? item)
+        {
+            if (item == null) { return false; }
+            return item.GetComponentByName(MemoryCompName) is { } memComp &&
+                   MemoryValueProp?.GetValue(memComp) is string memVal &&
+                   !string.IsNullOrEmpty(memVal);
+        }
 
         public static bool HasRestrictedOriginOrStealingFlags(Item? item)
         {
@@ -593,9 +601,7 @@ namespace XenoEnergistics.Storage
             {
                 return true;
             }
-            if (item.GetComponentByName(MemoryCompName) is { } memComp &&
-                MemoryValueProp?.GetValue(memComp) is string memVal &&
-                !string.IsNullOrEmpty(memVal))
+            if (HasNonEmptyMemoryValue(item))
             {
                 return true;
             }
@@ -838,16 +844,7 @@ namespace XenoEnergistics.Storage
             }
             catch (Exception ex)
             {
-                try
-                {
-                    Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError(
-                        $"[XenoEnergistics] Failed to restore vault record '{record.Key.Identifier}': {ex.Message}",
-                        ex);
-                }
-                catch
-                {
-                    // Ignore logging failures outside a live plugin host (e.g. unit tests)
-                }
+                XeLog.Error($"Failed to restore vault record '{record.Key.Identifier}'", ex);
                 return null;
             }
         }
@@ -862,12 +859,7 @@ namespace XenoEnergistics.Storage
         {
             if (depth > MaxRestoreRecursionDepth)
             {
-                try
-                {
-                    Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError(
-                        $"[XenoEnergistics] Vault restore skipped nested child beyond depth {MaxRestoreRecursionDepth}.");
-                }
-                catch { }
+                XeLog.Error($"Vault restore skipped nested child beyond depth {MaxRestoreRecursionDepth}.");
                 return null;
             }
             var itemEl = vaultNode.Element("Item");
@@ -879,7 +871,7 @@ namespace XenoEnergistics.Storage
             var contentEl = new ContentXElement(null, itemEl);
             bool isMpServer = false;
 #if SERVER
-            isMpServer = GameMain.NetworkMember is { IsServer: true };
+            isMpServer = Authority.IsMultiplayerServer;
 #endif
             Item? restored = Item.Load(contentEl, targetSubmarine, IdRemap.DiscardId, deferPropertyEvents: isMpServer);
             if (restored == null || restored.Removed) { return null; }
@@ -954,12 +946,7 @@ namespace XenoEnergistics.Storage
                     bool fallbackPlaced = parentOwnInv.TryPutItem(restored, null, createNetworkEvent: false);
                     if (!fallbackPlaced)
                     {
-                        try
-                        {
-                            Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError(
-                                $"[XenoEnergistics] Vault restore could not re-insert child '{restored.Prefab?.Identifier}' into parent inventory; left at fallback position.");
-                        }
-                        catch { }
+                        XeLog.Error($"Vault restore could not re-insert child '{restored.Prefab?.Identifier}' into parent inventory; left at fallback position.");
                     }
                 }
             }
@@ -982,7 +969,7 @@ namespace XenoEnergistics.Storage
         private static void SyncRestoredItemToClientsIfServer(Item restored)
         {
 #if SERVER
-            if (GameMain.NetworkMember is not { IsServer: true })
+            if (!Authority.IsMultiplayerServer)
             {
                 restored.FlushPendingLoadedPropertyEvents(createNetworkEvent: false);
                 return;
@@ -1030,17 +1017,6 @@ namespace XenoEnergistics.Storage
             }
         }
 
-        private static string CompressToBase64(string text)
-        {
-            byte[] raw = Encoding.UTF8.GetBytes(text);
-            using var ms = new MemoryStream();
-            using (var gzip = new GZipStream(ms, CompressionLevel.Fastest, leaveOpen: true))
-            {
-                gzip.Write(raw, 0, raw.Length);
-            }
-            return Convert.ToBase64String(ms.ToArray());
-        }
-
         private static string? TryDecodePayloadToXml(string? payload)
         {
             if (string.IsNullOrWhiteSpace(payload)) { return null; }
@@ -1048,6 +1024,10 @@ namespace XenoEnergistics.Storage
             if (trimmed.Length == 0) { return null; }
             if (trimmed[0] == '<')
             {
+                if (Encoding.UTF8.GetByteCount(trimmed) > MaxDecompressedXmlBytes)
+                {
+                    throw new InvalidDataException($"Raw vault XML exceeds maximum allowed size of {MaxDecompressedXmlBytes} bytes.");
+                }
                 return trimmed;
             }
             return DecompressFromBase64(payload);

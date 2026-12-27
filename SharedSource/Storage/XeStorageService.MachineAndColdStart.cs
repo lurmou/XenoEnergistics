@@ -1034,14 +1034,17 @@ namespace XenoEnergistics.Storage
                             }
                             catch (System.IO.InvalidDataException ex)
                             {
-                                try { Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError($"[XenoEnergistics] Vault machine pull restore rejected: {ex.Message}", ex); } catch { }
+                                XeLog.InvalidData("Vault machine pull restore", ex);
                                 restored = null;
                             }
 
                             if (restored == null || restored.Removed ||
                                 !targetInventory.TryPutItem(restored, user: null, allowedSlots: null, createNetworkEvent: true))
                             {
-                                vaultCellMc.Cell.Store.TryInsertVault(vaultRecord);
+                                if (!vaultCellMc.Cell.Store.TryInsertVault(vaultRecord))
+                                {
+                                    XeLog.Error($"Vault machine pull rollback failed (cell={vaultCellMc.CellId}, key={vaultRecord.Key.Identifier}).");
+                                }
                                 if (restored != null) { RemoveItemTree(restored); }
                                 virtualExtractFailed++;
                                 continue;
@@ -1353,7 +1356,7 @@ namespace XenoEnergistics.Storage
                                 }
                                 catch (System.IO.InvalidDataException ex)
                                 {
-                                    try { Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError($"[XenoEnergistics] Vault restore rejected (oversized/corrupt): {ex.Message}", ex); } catch { }
+                                    XeLog.InvalidData("Vault restore (oversized/corrupt)", ex);
                                     restored = null;
                                 }
                                 if (restored != null && !restored.Removed)
@@ -1363,7 +1366,10 @@ namespace XenoEnergistics.Storage
                                     fromVault = true;
                                     return true;
                                 }
-                                cellMc.Cell.Store.TryInsertVault(vaultRecord);
+                                if (!cellMc.Cell.Store.TryInsertVault(vaultRecord))
+                                {
+                                    XeLog.Error($"Vault extract rollback failed (cell={cellMc.CellId}, key={vaultRecord.Key.Identifier}).");
+                                }
                             }
 
                             var buckets = cellMc.Cell.Store.PeekExtractOrder(key);
@@ -2261,7 +2267,7 @@ namespace XenoEnergistics.Storage
                         }
                         catch (System.IO.InvalidDataException ex)
                         {
-                            try { Barotrauma.Plugins.PluginServiceProvider.GetService<Barotrauma.Plugins.IDebugConsole>()?.ThrowError($"[XenoEnergistics] Vault cold-start restore rejected: {ex.Message}", ex); } catch { }
+                            XeLog.InvalidData("Vault cold-start restore", ex);
                             restored = null;
                         }
                         if (restored != null && !restored.Removed)
@@ -2274,7 +2280,10 @@ namespace XenoEnergistics.Storage
                                 }
                                 else
                                 {
-                                    cellComp.Store.TryInsertVault(vaultRecord);
+                                    if (!cellComp.Store.TryInsertVault(vaultRecord))
+                                    {
+                                        XeLog.Error($"Vault cold-start rollback failed after inventory full (cell={cellComp.Item?.ID ?? 0}, key={vaultRecord.Key.Identifier}).");
+                                    }
                                     RemoveItemTree(restored);
                                     return XeCommandResult.Fail(XeResultCode.ContainerFull, "xe.result.containerfull");
                                 }
@@ -2287,7 +2296,10 @@ namespace XenoEnergistics.Storage
                             _interestTracker.MarkAllViewersNeedSnapshot();
                             return XeCommandResult.Ok(1, "xe.msg.coldstartextracted");
                         }
-                        cellComp.Store.TryInsertVault(vaultRecord);
+                        if (!cellComp.Store.TryInsertVault(vaultRecord))
+                        {
+                            XeLog.Error($"Vault cold-start rollback failed after restore error (cell={cellComp.Item?.ID ?? 0}, key={vaultRecord.Key.Identifier}).");
+                        }
                     }
 
                     var buckets = cellComp.Store.PeekExtractOrder(key);

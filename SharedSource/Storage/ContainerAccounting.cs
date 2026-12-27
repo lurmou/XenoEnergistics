@@ -137,7 +137,6 @@ namespace XenoEnergistics.Storage
 
         private readonly Dictionary<ushort, ContainerState> _containers = new();
         private readonly Dictionary<ushort, GridState> _grids = new();
-        private readonly Dictionary<XeItemKey, KeyContribution> _scratchNewCounts = new();
 
         public int MountedContainerCount => _containers.Count;
 
@@ -314,7 +313,6 @@ namespace XenoEnergistics.Storage
         {
             _containers.Clear();
             _grids.Clear();
-            _scratchNewCounts.Clear();
         }
 
         private GridState GetOrCreateGrid(ushort gridId)

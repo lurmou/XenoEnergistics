@@ -95,7 +95,7 @@ namespace Barotrauma.Items.Components
             // floor so nothing is ever lost. Skip during round teardown / EndRound.
             if (Authority.IsServerAuthority &&
                 item != null &&
-                GameMain.GameSession is { IsRunning: true, RoundEnding: false } &&
+                !XeRuntime.IsItemRemovalBlocked() &&
                 WorkChamber?.Inventory is { } chamberInv &&
                 !chamberInv.IsEmpty())
             {
@@ -115,7 +115,7 @@ namespace Barotrauma.Items.Components
                 }
             }
             EndJob();
-            if (Authority.IsServerAuthority && item != null && !item.Removed)
+            if (Authority.IsServerAuthority && item != null)
             {
                 XeServices.Network?.MarkTopologyDirty(item.ID);
             }
@@ -222,6 +222,10 @@ namespace Barotrauma.Items.Components
             float effectiveVoltage = hasDirect
                 ? Voltage
                 : (item != null ? (XeServices.Network?.GetWirelessPowerVoltage(item.ID) ?? 1f) : 1f);
+            if (!debugMode && PowerConsumption > 0f && effectiveVoltage <= 0.001f)
+            {
+                return false;
+            }
             float voltageScale = debugMode ? 1f : Math.Min(PowerConsumption <= 0f ? 1f : effectiveVoltage, 2f);
             ProgressTimer += deltaTime * Math.Max(0.1f, voltageScale);
             return true;

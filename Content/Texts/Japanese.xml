@@ -1000,4 +1000,7 @@
   <xe.power.breakdown.charge.short>マトリクス充電</xe.power.breakdown.charge.short>
   <xe.power.card.top>消費電力上位</xe.power.card.top>
   <xe.power.card.topmore>他 %1 台稼働中</xe.power.card.topmore>
+  <xe.hud.outofrange>通信範囲外</xe.hud.outofrange>
+  <xe.net.cabcontents.protected>保護対象</xe.net.cabcontents.protected>
+  <xe.net.cabcontents.protected.tip>ミッションまたは保護されたアイテム：自動取り出し対象外。</xe.net.cabcontents.protected.tip>
 </infotexts>

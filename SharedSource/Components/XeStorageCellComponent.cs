@@ -83,6 +83,7 @@ namespace Barotrauma.Items.Components
             if (item != null)
             {
                 item.DisallowSelling = disallowSelling;
+                item.AllowDeconstruct = !disallowSelling;
             }
         }
 
@@ -168,7 +169,6 @@ namespace Barotrauma.Items.Components
             {
                 _store.Configure(MaxBytes, MaxTypes, BytesPerType, IsArmoryCell);
                 _store.Deserialize(_serializedPayload);
-                UpdateSellProtection();
             }
 
             string dimHex = XMLExtensions.ToStringHex(GUIStyle.TextColorDim);
@@ -312,12 +312,7 @@ namespace Barotrauma.Items.Components
                 : $"{headerBlock}\n{description}";
         }
 
-        private static string GetQualityHex(int quality) => quality switch
-        {
-            1 => "#78E08F",
-            2 => "#64B5F6",
-            _ => "#FFD54F"
-        };
+        private static string GetQualityHex(int quality) => XeMath.GetQualityHex(quality);
 #endif
     }
 }

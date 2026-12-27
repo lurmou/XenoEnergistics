@@ -141,7 +141,7 @@ namespace XenoEnergistics.Network
 
         public static void EnsureSeeded()
         {
-            if (_seededFromItemList || Item.ItemList == null)
+            if (_seededFromItemList || Item.ItemList == null || !XenoEnergistics.Core.XeRuntime.IsMainThread)
             {
                 return;
             }
@@ -155,6 +155,18 @@ namespace XenoEnergistics.Network
                     Register(item);
                 }
             }
+        }
+
+        public static void ForceReseed()
+        {
+            if (!XenoEnergistics.Core.XeRuntime.IsMainThread || Item.ItemList == null)
+            {
+                _seededFromItemList = false;
+                return;
+            }
+            // Clear stale/reused entity IDs before re-seeding from live Item.ItemList.
+            Clear();
+            EnsureSeeded();
         }
 
         public static IReadOnlyList<Item> GetNodes()

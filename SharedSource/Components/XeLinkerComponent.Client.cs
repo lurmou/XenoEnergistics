@@ -11,16 +11,25 @@ namespace Barotrauma.Items.Components
     /// </summary>
     public partial class XeLinkerComponent
     {
+        private double _nextHoverScanTime;
+        private Vector2 _lastHoverCursorWorld;
+        private bool _lastHoverHadCtrl;
+        private Item? _cachedHoveredItem;
+
         public override void OnItemLoaded()
         {
             base.OnItemLoaded();
             DrawHudWhenEquipped = true;
+            _cachedHoveredItem = null;
+            _nextHoverScanTime = 0;
         }
 
         public override void Equip(Character character)
         {
             base.Equip(character);
             DrawHudWhenEquipped = true;
+            _cachedHoveredItem = null;
+            _nextHoverScanTime = 0;
         }
 
         public override void DrawHUD(SpriteBatch spriteBatch, Character character)
@@ -32,16 +41,27 @@ namespace Barotrauma.Items.Components
             }
 
             Vector2 cursorWorld = character.CursorWorldPosition;
-            Item? hovered = FindBestLinkSourceAt(cursorWorld)
-                ?? (HasSelectedController
-                    ? (FindBestContainerAt(cursorWorld)
-                       ?? FindBestPowerContainerAt(cursorWorld)
-                       ?? FindBestWirelessPowerConsumerAt(cursorWorld))
-                    : null)
-                ?? FindBestDisplayTargetAt(cursorWorld)
-                ?? (character.FocusedItem != null && character.FocusedItem != item ? character.FocusedItem : null);
+            bool hasCtrl = HasSelectedController;
+            double now = Timing.TotalTime;
+            if (now >= _nextHoverScanTime ||
+                hasCtrl != _lastHoverHadCtrl ||
+                Vector2.DistanceSquared(cursorWorld, _lastHoverCursorWorld) > 16f ||
+                (_cachedHoveredItem != null && _cachedHoveredItem.Removed))
+            {
+                _nextHoverScanTime = now + 0.08;
+                _lastHoverCursorWorld = cursorWorld;
+                _lastHoverHadCtrl = hasCtrl;
+                _cachedHoveredItem = FindBestLinkSourceAt(cursorWorld)
+                    ?? (hasCtrl
+                        ? (FindBestContainerAt(cursorWorld)
+                           ?? FindBestPowerContainerAt(cursorWorld)
+                           ?? FindBestWirelessPowerConsumerAt(cursorWorld))
+                        : null)
+                    ?? FindBestDisplayTargetAt(cursorWorld)
+                    ?? (character.FocusedItem != null && character.FocusedItem != item ? character.FocusedItem : null);
+            }
 
-            XeLinkerOverlay.Draw(spriteBatch, character, SelectedBusId, hovered, this);
+            XeLinkerOverlay.Draw(spriteBatch, character, SelectedBusId, _cachedHoveredItem, this);
         }
     }
 }

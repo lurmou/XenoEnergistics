@@ -33,16 +33,10 @@ namespace Barotrauma.Items.Components
     public sealed class XeControllerComponent : Powered
     {
         private const float PhysicsTickStep = 1f / 60f;
-        private const double AutoCoupleCacheRefreshSeconds = 5.0;
-        private const double ModuleFallbackRefreshSeconds = 1.0;
-        private static readonly Identifier MobileBatteryTag = new("mobilebattery");
+        private static readonly Identifier MobileBatteryTag = XeTags.MobileBattery;
+        private static readonly Identifier BatteryCellId = new("batterycell");
+        private static readonly Identifier FulguriumBatteryCellId = new("fulguriumbatterycell");
         private static readonly Identifier HostBayChangedListenerId = new("XE_Controller_BayChanged");
-        private static readonly Identifier CoreModule2Id = new("xe_core_module_2");
-        private static readonly Identifier CoreModule3Id = new("xe_core_module_3");
-        private static readonly Identifier WirelessPowerModuleId = new("xe_module_wireless_power");
-        private static readonly Identifier WirelessApModuleId = new("xe_module_wireless_ap");
-        private static readonly Identifier WirelessBridgeModuleId = new("xe_module_wireless_bridge");
-        private static readonly Identifier FloorCollectorModuleId = new("xe_module_floor_collector");
 
         private float _recoveryElapsed;
         private bool _wasMainPowered = true;
@@ -391,7 +385,7 @@ namespace Barotrauma.Items.Components
             _cabinetRules = null;
             _cabinetAnchors = null;
             _pendingExternalRules = null;
-            if (idRemap == null || ReferenceEquals(idRemap, IdRemap.DiscardId))
+            if (isItemSwap || idRemap == null || ReferenceEquals(idRemap, IdRemap.DiscardId))
             {
                 return;
             }
@@ -463,6 +457,11 @@ namespace Barotrauma.Items.Components
             base.OnMapLoaded();
             XeNodeRegistry.Register(item);
             IsActive = true;
+            if (_cachedHostBayContainer == null)
+            {
+                _cachedHostBayContainer = item?.GetComponent<ItemContainer>();
+            }
+            _cachedHostBayContainer?.OnContainedItemsChanged.RegisterOverwriteExisting(HostBayChangedListenerId, OnHostBayChanged);
             RefreshInstalledModules();
             if (item?.Submarine != null)
             {
@@ -490,11 +489,9 @@ namespace Barotrauma.Items.Components
             {
                 XeWirelessPowerGridService.MarkSubmarineEnrolledConnectionsDirty(subId);
                 if (Authority.IsServerAuthority &&
-                    XeRuntime.IsMainThread &&
-                    !Submarine.Unloading &&
+                    !XeRuntime.IsItemRemovalBlocked() &&
                     item?.Submarine != null &&
-                    !item.Submarine.Removed &&
-                    GameMain.GameSession?.RoundEnding != true)
+                    !item.Submarine.Removed)
                 {
                     XenoEnergistics.Display.XeVanillaDisplayService.PersistSubmarineBindings(item.Submarine);
                     XeWirelessPowerGridService.PersistSubmarineEnrollments(item.Submarine);
@@ -512,7 +509,7 @@ namespace Barotrauma.Items.Components
             _dischargeCooldownSeconds = 0f;
             _internalWirelessAssistWatts = 0f;
             _lastGridBreakdown = default;
-            if (Authority.IsServerAuthority && item != null && !item.Removed)
+            if (Authority.IsServerAuthority && item != null)
             {
                 XeServices.Network?.MarkTopologyDirty(item.ID);
             }
@@ -521,7 +518,7 @@ namespace Barotrauma.Items.Components
 
         public void EnsureModulesFresh()
         {
-            if (_modulesDirty || (Timing.TotalTime - _lastModuleRefreshTime) >= ModuleFallbackRefreshSeconds)
+            if (_modulesDirty || (Timing.TotalTime - _lastModuleRefreshTime) >= XeTickCadence.ModuleFallbackRefreshSeconds)
             {
                 RefreshInstalledModules();
             }
@@ -552,29 +549,26 @@ namespace Barotrauma.Items.Components
                         var it = slotSnap[idx];
                         if (it == null || it.Removed) { continue; }
                         Identifier id = it.Prefab.Identifier;
-                        if (id == CoreModule3Id)
+                        if (XeModuleCatalog.TryGet(id, out var modDesc))
                         {
-                            tier = Math.Max(tier, 3);
-                        }
-                        else if (id == CoreModule2Id)
-                        {
-                            tier = Math.Max(tier, 2);
-                        }
-                        else if (id == WirelessPowerModuleId)
-                        {
-                            wp = true;
-                        }
-                        else if (id == WirelessApModuleId)
-                        {
-                            ap = true;
-                        }
-                        else if (id == WirelessBridgeModuleId)
-                        {
-                            bridge = true;
-                        }
-                        else if (id == FloorCollectorModuleId)
-                        {
-                            floorCollector = true;
+                            switch (modDesc.Role)
+                            {
+                                case XeModuleRole.CoreTier:
+                                    tier = Math.Max(tier, modDesc.CoreTier);
+                                    break;
+                                case XeModuleRole.WirelessPower:
+                                    wp = true;
+                                    break;
+                                case XeModuleRole.WirelessAp:
+                                    ap = true;
+                                    break;
+                                case XeModuleRole.WirelessBridge:
+                                    bridge = true;
+                                    break;
+                                case XeModuleRole.FloorCollector:
+                                    floorCollector = true;
+                                    break;
+                            }
                         }
                     }
                 }
@@ -743,7 +737,10 @@ namespace Barotrauma.Items.Components
                 }
             }
 
-            if (Authority.IsServerAuthority && item?.Submarine != null && !item.Submarine.Removed)
+            if (Authority.IsServerAuthority &&
+                XeSessionLifecycle.CanMutatePersistentState &&
+                item?.Submarine != null &&
+                !item.Submarine.Removed)
             {
                 XenoEnergistics.Display.XeVanillaDisplayService.PersistSubmarineBindings(item.Submarine);
                 XeWirelessPowerGridService.PersistSubmarineEnrollments(item.Submarine);
@@ -843,7 +840,11 @@ namespace Barotrauma.Items.Components
             _pendingExternalRules.RemoveAt(matchIdx);
             rules[containerItem.ID] = matched.Config.Clone();
             _cabinetAnchors![containerItem.ID] = new XeCabinetRuleAnchor(prefabId, subName, pos.X, pos.Y);
-            _preserveCorruptCabinetRulesRaw = false;
+            if (_preserveCorruptCabinetRulesRaw)
+            {
+                // Preserve unreadable raw blob read-only instead of silently overwriting it on an unrelated edit.
+                return true;
+            }
             _cabinetRulesBlob = XeCabinetRuleCodec.SerializeWithAnchors(rules, _cabinetAnchors, _pendingExternalRules);
             return true;
         }
@@ -897,7 +898,11 @@ namespace Barotrauma.Items.Components
                 }
                 // Preserve existing anchor when entity is currently unloaded/not found
             }
-            _preserveCorruptCabinetRulesRaw = false;
+            if (_preserveCorruptCabinetRulesRaw)
+            {
+                // Preserve unreadable raw blob read-only instead of silently overwriting it on an unrelated edit.
+                return;
+            }
             _cabinetRulesBlob = XeCabinetRuleCodec.SerializeWithAnchors(rules, _cabinetAnchors, _pendingExternalRules);
             if (Authority.IsServerAuthority && item != null && !item.Removed)
             {
@@ -1215,7 +1220,7 @@ namespace Barotrauma.Items.Components
 
             float maxDistSq = AutoCoupleRadius * AutoCoupleRadius;
             double now = Timing.TotalTime;
-            if ((now - _lastAutoCoupleScanTime) < AutoCoupleCacheRefreshSeconds)
+            if ((now - _lastAutoCoupleScanTime) < XeTickCadence.PowerContainerAutoCoupleSeconds)
             {
                 if (_cachedAutoCoupledPc != null)
                 {
@@ -1233,18 +1238,20 @@ namespace Barotrauma.Items.Components
                 }
             }
 
-            if (Item.ItemList == null)
+            var hostSub = item.Submarine;
+            if (hostSub == null)
             {
                 return null;
             }
 
             float bestDistSq = maxDistSq;
             PowerContainer? best = null;
-            var hostSub = item.Submarine;
             var hostPos = item.WorldPosition;
-            for (int i = 0; i < Item.ItemList.Count; i++)
+            var containers = SubmarineEntityIndex.GetSnapshot(hostSub).PowerContainers;
+            for (int i = 0; i < containers.Count; i++)
             {
-                var candidate = Item.ItemList[i];
+                var pcCand = containers[i];
+                var candidate = pcCand?.Item;
                 if (candidate == null || candidate.Removed || candidate.ParentInventory != null || candidate.Submarine != hostSub)
                 {
                     continue;
@@ -1294,6 +1301,10 @@ namespace Barotrauma.Items.Components
                 !item.linkedTo.Contains(newTarget))
             {
                 item.linkedTo.Add(newTarget);
+            }
+            if (item.Submarine != null)
+            {
+                XeWirelessPowerGridService.MarkSubmarineEnrolledConnectionsDirty(item.Submarine.ID);
             }
         }
 
@@ -1519,7 +1530,8 @@ namespace Barotrauma.Items.Components
                 IsOnEmergencyUps = false;
                 if (upsBattery != null && upsBattery.Condition < upsBattery.MaxCondition)
                 {
-                    upsBattery.Condition = Math.Min(upsBattery.MaxCondition, upsBattery.Condition + 2.5f * dt);
+                    float rechargeRate = 2.5f * (upsBattery.MaxCondition / 100f);
+                    upsBattery.Condition = Math.Min(upsBattery.MaxCondition, upsBattery.Condition + rechargeRate * dt);
                 }
 
                 if (!_wasMainPowered)
@@ -1542,7 +1554,7 @@ namespace Barotrauma.Items.Components
             CanRunHeavyNodes = false;
 
             // Core-only UPS preservation: drain inserted mobilebattery gently (~2.7 min on 100% battery)
-            if (upsBattery != null && upsBattery.Condition > 0.25f)
+            if (upsBattery != null && upsBattery.Condition > 0.05f)
             {
                 upsBattery.Condition = Math.Max(0f, upsBattery.Condition - 0.6f * dt);
                 IsOnEmergencyUps = upsBattery.Condition > 0.05f;
@@ -1572,8 +1584,8 @@ namespace Barotrauma.Items.Components
                     var it = slotSnap[idx];
                     if (it != null && !it.Removed && !it.IsInRemoveQueue &&
                         (it.HasTag(MobileBatteryTag) ||
-                         XeLinkerComponent.MatchesPrefabOrVariant(it.Prefab, "batterycell".ToIdentifier()) ||
-                         XeLinkerComponent.MatchesPrefabOrVariant(it.Prefab, "fulguriumbatterycell".ToIdentifier())))
+                         XeLinkerComponent.MatchesPrefabOrVariant(it.Prefab, BatteryCellId) ||
+                         XeLinkerComponent.MatchesPrefabOrVariant(it.Prefab, FulguriumBatteryCellId)))
                     {
                         return it;
                     }

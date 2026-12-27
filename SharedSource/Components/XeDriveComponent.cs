@@ -84,6 +84,8 @@ namespace Barotrauma.Items.Components
             base.OnMapLoaded();
             XenoEnergistics.Network.XeNodeRegistry.Register(item);
             XenoEnergistics.Power.XeEnergyPoolService.MarkDirty();
+            DriveBay ??= item.GetComponent<ItemContainer>();
+            DriveBay?.OnContainedItemsChanged.RegisterOverwriteExisting(DriveBayChangedListenerId, OnDriveBayChanged);
             if (Authority.IsServerAuthority && !item.Removed)
             {
                 XeServices.Network?.MarkTopologyDirty(item.ID);
@@ -97,10 +99,7 @@ namespace Barotrauma.Items.Components
                 XenoEnergistics.Network.XeNodeRegistry.Unregister(item.ID);
             }
             XenoEnergistics.Power.XeEnergyPoolService.MarkDirty();
-            if (DriveBay != null)
-            {
-                DriveBay.OnContainedItemsChanged.TryDeregister(DriveBayChangedListenerId);
-            }
+            (DriveBay ?? item?.GetComponent<ItemContainer>())?.OnContainedItemsChanged.TryDeregister(DriveBayChangedListenerId);
             if (Authority.IsServerAuthority && item != null)
             {
                 XeServices.Storage?.OnDriveBayInventoryChanged(item.ID);

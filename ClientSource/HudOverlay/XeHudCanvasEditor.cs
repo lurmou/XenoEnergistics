@@ -97,6 +97,7 @@ namespace XenoEnergistics.HudOverlay
             _dragResizing = false;
             _draggingToast = false;
             _activeGuides.Clear();
+            _rootFrame?.Parent?.RemoveChild(_rootFrame);
             _rootFrame = null;
             _toolbarFrame = null;
             _addMenuFrame = null;
@@ -731,14 +732,33 @@ namespace XenoEnergistics.HudOverlay
             }
 
             int rw = Math.Max(140, _itemPickList.Rect.Width - 18);
-            int pickRowH = Math.Max(20, GUI.IntScale(22f));
+            int pickRowH = Math.Max(22, GUI.IntScale(24f));
             for (int i = 0; i < results.Count; i++)
             {
                 var (id, name) = results[i];
-                new GUITextBlock(new RectTransform(new Point(rw, pickRowH), _itemPickList.Content.RectTransform), $"+ {name}", GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
+                var row = new GUILayoutGroup(new RectTransform(new Point(rw, pickRowH), _itemPickList.Content.RectTransform, isFixedSize: true), isHorizontal: true, Anchor.CenterLeft)
                 {
                     UserData = id,
-                    AutoScaleHorizontal = true
+                    Stretch = true,
+                    RelativeSpacing = 0.03f
+                };
+                if (ItemPrefab.Prefabs.TryGet(new Identifier(id), out var pf) && pf != null)
+                {
+                    var rawSp = pf.InventoryIcon ?? pf.Sprite;
+                    if (XenoEnergistics.UI.XeRuleIconHelper.IsSpriteDrawable(rawSp))
+                    {
+                        new GUIImage(new RectTransform(new Point(pickRowH - 4, pickRowH - 4), row.RectTransform, Anchor.CenterLeft, isFixedSize: true), rawSp, scaleToFit: true)
+                        {
+                            Color = pf.InventoryIcon != null ? pf.InventoryIconColor : pf.SpriteColor,
+                            CanBeFocused = false
+                        };
+                    }
+                }
+                new GUITextBlock(new RectTransform(new Vector2(0.84f, 1f), row.RectTransform), $"+ {name}", GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
+                {
+                    UserData = id,
+                    AutoScaleHorizontal = true,
+                    CanBeFocused = false
                 };
             }
             XeUiKit.FlushListBox(_itemPickList, Math.Clamp(preserveScroll, 0f, 1f));

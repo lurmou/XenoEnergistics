@@ -121,22 +121,20 @@ namespace XenoEnergistics.Rendering
             }
             else if (hoveredItem != null && !hoveredItem.Removed)
             {
+                XeRenderLabels.EnsureFresh();
                 bool isPowerHub = XeLinkerComponent.IsController(hoveredItem);
                 bool hasContainer = hoveredItem.GetComponent<ItemContainer>() != null;
                 if (isPowerHub)
                 {
                     DrawWorldBox(spriteBatch, cam, hoveredItem, GUIStyle.Yellow, 2.5f);
-                    string hubHint = TextManager.Get("xe.linker.selectpowerhub").Fallback("Click Host Terminal to link cabinets or wireless devices").Value;
-                    XeWorldOverlayHelper.DrawCursorHintPill(spriteBatch, cursorScreen, hubHint, GUIStyle.Yellow);
+                    XeWorldOverlayHelper.DrawCursorHintPill(spriteBatch, cursorScreen, XeRenderLabels.LinkerSelectPowerHub, GUIStyle.Yellow);
                 }
                 else if (XenoEnergistics.Display.XeVanillaDisplayService.IsVanillaDisplay(hoveredItem))
                 {
                     bool hasClip = linker?.CopiedVanillaBinding != null;
                     Color hintClr = hasClip ? GUIStyle.Green : Color.Cyan;
                     DrawWorldBox(spriteBatch, cam, hoveredItem, hintClr, 2.5f);
-                    string hint = hasClip
-                        ? TextManager.Get("xe.vanilladisplay.hint.paste").Fallback("LMB: Paste Binding / RMB: Copy").Value
-                        : TextManager.Get("xe.vanilladisplay.hint.bind").Fallback("LMB: Wireless XE Config / RMB: Copy").Value;
+                    string hint = hasClip ? XeRenderLabels.VanillaDisplayPaste : XeRenderLabels.VanillaDisplayBind;
                     XeWorldOverlayHelper.DrawCursorHintPill(spriteBatch, cursorScreen, hint, hintClr);
                 }
                 else if (XeLinkerComponent.IsDisplayPanel(hoveredItem))
@@ -144,9 +142,7 @@ namespace XenoEnergistics.Rendering
                     bool hasClip = linker?.CopiedPanelConfig != null;
                     Color hintClr = hasClip ? GUIStyle.Green : Color.Cyan;
                     DrawWorldBox(spriteBatch, cam, hoveredItem, hintClr, 2.5f);
-                    string hint = hasClip
-                        ? TextManager.Get("xe.display.hint.paste").Fallback("LMB: Paste Screen Layout / RMB: Copy").Value
-                        : TextManager.Get("xe.display.hint.copy").Fallback("RMB: Copy Screen Layout (E: Open Editor)").Value;
+                    string hint = hasClip ? XeRenderLabels.DisplayHintPaste : XeRenderLabels.DisplayHintCopy;
                     XeWorldOverlayHelper.DrawCursorHintPill(spriteBatch, cursorScreen, hint, hintClr);
                 }
                 else if (hasContainer || XeLinkerComponent.IsPowerContainer(hoveredItem))
@@ -158,14 +154,15 @@ namespace XenoEnergistics.Rendering
 
         private static (Color Color, string Hint) EvaluateTarget(INetworkService? net, Item selectedSource, Item target)
         {
+            XeRenderLabels.EnsureFresh();
             if (net == null)
             {
-                return (GUIStyle.Red, TextManager.Get("xe.status.offline").Fallback("Offline").Value);
+                return (GUIStyle.Red, XeRenderLabels.Offline);
             }
 
             if (XeLinkerComponent.IsController(target))
             {
-                return (GUIStyle.Yellow, TextManager.Get("xe.linker.selectpowerhub").Fallback("Click Host Terminal to link cabinets or wireless devices").Value);
+                return (GUIStyle.Yellow, XeRenderLabels.LinkerSelectPowerHub);
             }
 
             if (XeLinkerComponent.IsController(selectedSource))
@@ -176,14 +173,13 @@ namespace XenoEnergistics.Rendering
                 {
                     if (hubComp!.LinkedPowerContainerId == target.ID)
                     {
-                        return (GUIStyle.Yellow, TextManager.Get("xe.ui.linker.alreadycoupled").Fallback("Coupled (Click to decouple)").Value);
+                        return (GUIStyle.Yellow, XeRenderLabels.LinkerAlreadyCoupled);
                     }
                     if (net.CanLinkBusToContainer(selectedSource.ID, target.ID, out var hubReason))
                     {
-                        return (GUIStyle.Green, TextManager.Get("xe.ui.linker.cancouple").Fallback("Click to couple power").Value);
+                        return (GUIStyle.Green, XeRenderLabels.LinkerCanCouple);
                     }
-                    string hubReasonKey = $"xe.linkfail.{hubReason.ToString().ToLowerInvariant()}";
-                    return (GUIStyle.Red, TextManager.Get(hubReasonKey).Fallback(hubReason.ToString()).Value);
+                    return (GUIStyle.Red, XeRenderLabels.FormatLinkFail(hubReason));
                 }
 
                 if (XeLinkerComponent.IsLinkableContainer(target))
@@ -200,17 +196,17 @@ namespace XenoEnergistics.Rendering
                     }
 
                     string storageHint = isLinked
-                        ? TextManager.Get("xe.ui.linker.alreadylinked").Fallback("Linked (Click to unlink)").Value
+                        ? XeRenderLabels.LinkerAlreadyLinked
                         : (net.CanLinkBusToContainer(selectedSource.ID, target.ID, out var cabReason)
-                            ? TextManager.Get("xe.ui.linker.canlinkhost").Fallback("Click to link directly to Host").Value
-                            : TextManager.Get($"xe.linkfail.{cabReason.ToString().ToLowerInvariant()}").Fallback(cabReason.ToString()).Value);
+                            ? XeRenderLabels.LinkerCanLinkHost
+                            : XeRenderLabels.FormatLinkFail(cabReason));
                     Color storageColor = isLinked ? GUIStyle.Yellow : (net.CanLinkBusToContainer(selectedSource.ID, target.ID, out _) ? GUIStyle.Green : GUIStyle.Red);
 
                     if (XenoEnergistics.Power.XeWirelessPowerGridService.IsEligibleConsumer(target))
                     {
                         string powerSuffix = XenoEnergistics.Power.XeWirelessPowerGridService.IsEnrolled(target.ID, out var t)
-                            ? $" | RMB: [{TextManager.Get($"xe.wpower.tier.{t.ToString().ToLowerInvariant()}").Fallback(t.ToString()).Value}]"
-                            : $" | RMB: {TextManager.Get("xe.tab.powercore").Fallback("Power").Value}";
+                            ? $" | RMB: [{XeRenderLabels.FormatTier(t)}]"
+                            : $" | RMB: {XeRenderLabels.TabPowerCore}";
                         return (storageColor, storageHint + powerSuffix);
                     }
                     return (storageColor, storageHint);
@@ -220,29 +216,20 @@ namespace XenoEnergistics.Rendering
                 {
                     if (XenoEnergistics.Power.XeWirelessPowerGridService.IsEnrolled(target.ID, out var tier))
                     {
-                        string tierKey = tier switch
-                        {
-                            XenoEnergistics.Power.XePowerPriorityTier.Critical => "xe.wpower.tier.critical",
-                            XenoEnergistics.Power.XePowerPriorityTier.Low => "xe.wpower.tier.low",
-                            _ => "xe.wpower.tier.standard"
-                        };
-                        string tierLbl = TextManager.Get(tierKey).Fallback(tier.ToString()).Value;
-                        return (GUIStyle.Yellow, TextManager.GetWithVariable("xe.wpower.hint.enrolled", "%1", tierLbl)
-                            .Fallback($"Enrolled [{tierLbl}] (LMB: Unenroll | RMB: Tier)").Value);
+                        return (GUIStyle.Yellow, XeRenderLabels.FormatWPowerEnrolled(XeRenderLabels.FormatTier(tier)));
                     }
 
-                    return (GUIStyle.Green, TextManager.Get("xe.wpower.hint.enroll")
-                        .Fallback("LMB: Wireless Power | Shift+LMB: Room").Value);
+                    return (GUIStyle.Green, XeRenderLabels.WPowerHintEnroll);
                 }
 
-                return (GUIStyle.Red, TextManager.Get("xe.wpower.hint.notconsumer").Fallback("Not a Powered Device").Value);
+                return (GUIStyle.Red, XeRenderLabels.WPowerHintNotConsumer);
             }
 
             ushort selectedBusId = selectedSource.ID;
 
             if (!XeLinkerComponent.IsLinkableContainer(target))
             {
-                return (GUIStyle.Red, TextManager.Get("xe.linkfail.noitemcontainer").Fallback("Not a container").Value);
+                return (GUIStyle.Red, XeRenderLabels.LinkerNotContainer);
             }
 
             var linked = net.GetLinkedContainers(selectedBusId);
@@ -250,17 +237,16 @@ namespace XenoEnergistics.Rendering
             {
                 if (linked[i] == target.ID)
                 {
-                    return (GUIStyle.Yellow, TextManager.Get("xe.ui.linker.alreadylinked").Fallback("Linked (Click to unlink)").Value);
+                    return (GUIStyle.Yellow, XeRenderLabels.LinkerAlreadyLinked);
                 }
             }
 
             if (net.CanLinkBusToContainer(selectedBusId, target.ID, out var reason))
             {
-                return (GUIStyle.Green, TextManager.Get("xe.ui.linker.canlink").Fallback("Click to link").Value);
+                return (GUIStyle.Green, XeRenderLabels.LinkerCanLink);
             }
 
-            string reasonKey = $"xe.linkfail.{reason.ToString().ToLowerInvariant()}";
-            return (GUIStyle.Red, TextManager.Get(reasonKey).Fallback(reason.ToString()).Value);
+            return (GUIStyle.Red, XeRenderLabels.FormatLinkFail(reason));
         }
 
         private static void DrawWorldBox(SpriteBatch spriteBatch, Camera cam, Item item, Color color, float thickness)

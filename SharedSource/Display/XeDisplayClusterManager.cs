@@ -95,7 +95,7 @@ namespace XenoEnergistics.Display
 
         public static void Tick(float deltaTime)
         {
-            if (!XeRuntime.IsMainThread || Submarine.Unloading) { return; }
+            if (!XeSessionLifecycle.CanTouchWorldEntities) { return; }
             _pollAccum += Math.Max(0f, deltaTime);
             if (_dirty || _pollAccum >= PollIntervalSeconds)
             {
@@ -158,16 +158,18 @@ namespace XenoEnergistics.Display
             return deployedCount != LastPositions.Count;
         }
 
-        private static readonly List<XeDisplayCluster> PrevClustersBuffer = new();
         private static readonly Dictionary<ushort, ushort> PrevMasterByMember = new();
         private static readonly Dictionary<ushort, XeDisplayConfig> PrevConfigByMaster = new();
         private static readonly HashSet<ushort> ActiveNewMasters = new();
 
         private static void Rebuild()
         {
-            if (!XeRuntime.IsMainThread || Submarine.Unloading) { return; }
+            if (!XeSessionLifecycle.CanCommitCacheFresh)
+            {
+                _dirty = true;
+                return;
+            }
             _dirty = false;
-            PrevClustersBuffer.Clear();
             PrevMasterByMember.Clear();
             PrevConfigByMaster.Clear();
             ActiveNewMasters.Clear();
@@ -175,7 +177,6 @@ namespace XenoEnergistics.Display
             for (int i = 0; i < Clusters.Count; i++)
             {
                 var prev = Clusters[i];
-                PrevClustersBuffer.Add(prev);
                 if (Entity.FindEntityByID(prev.MasterEntityId) is Item prevMaster &&
                     !prevMaster.Removed &&
                     prevMaster.GetComponent<XeDisplayPanelComponent>() is { } prevComp &&
@@ -306,12 +307,15 @@ namespace XenoEnergistics.Display
             Clusters.Clear();
             ClusterByPanelId.Clear();
             LastPositions.Clear();
-            PrevClustersBuffer.Clear();
             PrevMasterByMember.Clear();
             PrevConfigByMaster.Clear();
             ActiveNewMasters.Clear();
             _dirty = true;
             _pollAccum = 0f;
+        }
+
+        public static void ClearEventHandlers()
+        {
             OnClustersRebuilt = null;
         }
     }

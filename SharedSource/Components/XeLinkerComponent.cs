@@ -241,6 +241,7 @@ namespace Barotrauma.Items.Components
                 return false;
             }
 #if CLIENT
+            // ShowOutput exists only in Barotrauma Client (absent in DedicatedServer.dll).
             if (!decon.ShowOutput)
             {
                 return false;

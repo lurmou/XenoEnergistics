@@ -1000,4 +1000,7 @@ Haz clic para configurar Solo mantener / Cuota de stock</xe.ui.cabxe.tip>
   <xe.power.breakdown.charge.short>Carga Matriz</xe.power.breakdown.charge.short>
   <xe.power.card.top>Mayor Consumo</xe.power.card.top>
   <xe.power.card.topmore>+%1 dispositivos activos</xe.power.card.topmore>
+  <xe.hud.outofrange>Fuera de alcance</xe.hud.outofrange>
+  <xe.net.cabcontents.protected>Protegido</xe.net.cabcontents.protected>
+  <xe.net.cabcontents.protected.tip>Objeto de misión o protegido: excluido de la extracción automática.</xe.net.cabcontents.protected.tip>
 </infotexts>

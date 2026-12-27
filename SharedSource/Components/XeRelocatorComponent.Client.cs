@@ -12,16 +12,27 @@ namespace Barotrauma.Items.Components
     /// </summary>
     public partial class XeRelocatorComponent
     {
+        private double _nextPackScanTime;
+        private Vector2 _lastPackCursorWorld;
+        private Item? _cachedPackTarget;
+        private bool _cachedPackOk;
+        private bool _cachedPackVacuumReady;
+        private string _cachedPackReasonKey = string.Empty;
+
         public override void OnItemLoaded()
         {
             base.OnItemLoaded();
             DrawHudWhenEquipped = true;
+            _cachedPackTarget = null;
+            _nextPackScanTime = 0;
         }
 
         public override void Equip(Character character)
         {
             base.Equip(character);
             DrawHudWhenEquipped = true;
+            _cachedPackTarget = null;
+            _nextPackScanTime = 0;
         }
 
         public override void DrawHUD(SpriteBatch spriteBatch, Character character)
@@ -35,17 +46,38 @@ namespace Barotrauma.Items.Components
             Camera? cam = Screen.Selected?.Cam;
             if (cam == null) { return; }
 
-            var hovered = FindBestPackCandidateAt(character.CursorWorldPosition);
+            Vector2 cursorWorld = character.CursorWorldPosition;
+            double now = Timing.TotalTime;
+            if (now >= _nextPackScanTime ||
+                Vector2.DistanceSquared(cursorWorld, _lastPackCursorWorld) > 16f ||
+                (_cachedPackTarget != null && _cachedPackTarget.Removed))
+            {
+                _nextPackScanTime = now + 0.08;
+                _lastPackCursorWorld = cursorWorld;
+                _cachedPackTarget = FindBestPackCandidateAt(cursorWorld);
+                if (_cachedPackTarget != null && !_cachedPackTarget.Removed)
+                {
+                    _cachedPackOk = XeFixtureRelocatorService.EvaluatePackTarget(character, _cachedPackTarget, out _cachedPackReasonKey, allowVacuumToMe: false);
+                    _cachedPackVacuumReady = !_cachedPackOk &&
+                                             _cachedPackReasonKey == "xe.relocator.notempty" &&
+                                             XeFixtureRelocatorService.EvaluatePackTarget(character, _cachedPackTarget, out _, allowVacuumToMe: true);
+                }
+                else
+                {
+                    _cachedPackOk = false;
+                    _cachedPackVacuumReady = false;
+                    _cachedPackReasonKey = string.Empty;
+                }
+            }
+
+            var hovered = _cachedPackTarget;
             if (hovered == null || hovered.Removed) { return; }
 
             bool shiftHeld = PlayerInput.KeyDown(Microsoft.Xna.Framework.Input.Keys.LeftShift) ||
                              PlayerInput.KeyDown(Microsoft.Xna.Framework.Input.Keys.RightShift);
-            bool ok = XeFixtureRelocatorService.EvaluatePackTarget(character, hovered, out string reasonKey, allowVacuumToMe: false);
-            bool vacuumReady = false;
-            if (!ok && reasonKey == "xe.relocator.notempty")
-            {
-                vacuumReady = XeFixtureRelocatorService.EvaluatePackTarget(character, hovered, out _, allowVacuumToMe: true);
-            }
+            bool ok = _cachedPackOk;
+            bool vacuumReady = _cachedPackVacuumReady;
+            string reasonKey = _cachedPackReasonKey;
 
             Color clr = ok ? GUIStyle.Green : (vacuumReady ? (shiftHeld ? GUIStyle.Green : Color.Cyan) : GUIStyle.Orange);
 

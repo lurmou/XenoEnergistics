@@ -28,8 +28,7 @@ namespace XenoEnergistics.Power
     public static class XePowerTrendHistory
     {
         public const int MaxSamples = 90;
-        public const float SampleIntervalSeconds = 1.0f;
-        private const double ReactorCacheRefreshIntervalSeconds = 15.0;
+        public const float SampleIntervalSeconds = XeTickCadence.PowerTrendSampleIntervalSeconds;
 
         private static readonly float[] NicePowerCeilingStepsKw =
         {
@@ -73,59 +72,13 @@ namespace XenoEnergistics.Power
             public bool HasLastStored;
         }
 
-        private sealed class SubReactorCache
-        {
-            public double LastScanTime = double.NegativeInfinity;
-            public readonly List<(Item Item, Reactor Reactor)> Reactors = new();
-        }
-
         private static readonly Dictionary<int, SubTrendBuffer> BuffersBySub = new();
-        private static readonly Dictionary<int, SubReactorCache> ReactorCacheBySub = new();
+        private static readonly List<Submarine> LoadedSubScratch = new();
         private static float _sampleAccum;
 
         private static List<(Item Item, Reactor Reactor)> GetSubReactors(Submarine sub)
         {
-            double now = Timing.TotalTime;
-            if (!ReactorCacheBySub.TryGetValue(sub.ID, out var cache))
-            {
-                cache = new SubReactorCache();
-                ReactorCacheBySub[sub.ID] = cache;
-            }
-
-            if ((now - cache.LastScanTime) >= ReactorCacheRefreshIntervalSeconds)
-            {
-                cache.Reactors.Clear();
-                if (Item.ItemList != null)
-                {
-                    for (int i = 0; i < Item.ItemList.Count; i++)
-                    {
-                        var item = Item.ItemList[i];
-                        if (item == null || item.Removed || item.ParentInventory != null || item.Submarine != sub)
-                        {
-                            continue;
-                        }
-                        var reactor = item.GetComponent<Reactor>();
-                        if (reactor != null)
-                        {
-                            cache.Reactors.Add((item, reactor));
-                        }
-                    }
-                }
-                cache.LastScanTime = now;
-            }
-            else
-            {
-                for (int i = cache.Reactors.Count - 1; i >= 0; i--)
-                {
-                    var it = cache.Reactors[i].Item;
-                    if (it == null || it.Removed || it.ParentInventory != null || it.Submarine != sub)
-                    {
-                        cache.Reactors.RemoveAt(i);
-                    }
-                }
-            }
-
-            return cache.Reactors;
+            return SubmarineEntityIndex.GetSnapshot(sub).Reactors;
         }
 
         private static float SumReactorListOutput(List<(Item Item, Reactor Reactor)> reactors)
@@ -146,38 +99,8 @@ namespace XenoEnergistics.Power
 
         public static void OnItemRemoved(Item? item)
         {
-            if (item == null || !XeRuntime.IsMainThread || Submarine.Unloading || GameMain.GameSession?.RoundEnding == true || ReactorCacheBySub.Count == 0)
-            {
-                return;
-            }
-
-            int subId = item.Submarine?.ID ?? 0;
-            if (subId != 0)
-            {
-                if (ReactorCacheBySub.TryGetValue(subId, out var cache))
-                {
-                    for (int i = cache.Reactors.Count - 1; i >= 0; i--)
-                    {
-                        if (ReferenceEquals(cache.Reactors[i].Item, item) || cache.Reactors[i].Item.ID == item.ID)
-                        {
-                            cache.Reactors.RemoveAt(i);
-                        }
-                    }
-                }
-                return;
-            }
-
-            foreach (var kv in ReactorCacheBySub)
-            {
-                var list = kv.Value.Reactors;
-                for (int i = list.Count - 1; i >= 0; i--)
-                {
-                    if (ReferenceEquals(list[i].Item, item) || list[i].Item.ID == item.ID)
-                    {
-                        list.RemoveAt(i);
-                    }
-                }
-            }
+            if (item == null || !XeSessionLifecycle.CanTouchWorldEntities) { return; }
+            SubmarineEntityIndex.OnItemRemoved(item);
         }
 
         public static float ComputeReactorOutputWatts(Submarine? sub)
@@ -301,10 +224,14 @@ namespace XenoEnergistics.Power
                 return;
             }
 
-            var loadedSnapshot = new List<Submarine>(Submarine.Loaded);
-            for (int si = 0; si < loadedSnapshot.Count; si++)
+            LoadedSubScratch.Clear();
+            foreach (var s in Submarine.Loaded)
             {
-                var sub = loadedSnapshot[si];
+                if (s != null) { LoadedSubScratch.Add(s); }
+            }
+            for (int si = 0; si < LoadedSubScratch.Count; si++)
+            {
+                var sub = LoadedSubScratch[si];
                 if (sub == null) { continue; }
                 int subId = sub.ID;
                 var pool = XeEnergyPoolService.GetSnapshot(subId);
@@ -362,7 +289,7 @@ namespace XenoEnergistics.Power
         public static void Reset()
         {
             BuffersBySub.Clear();
-            ReactorCacheBySub.Clear();
+            LoadedSubScratch.Clear();
             _sampleAccum = 0f;
         }
     }

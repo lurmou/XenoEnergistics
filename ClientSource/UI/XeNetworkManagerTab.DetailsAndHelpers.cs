@@ -165,9 +165,18 @@ namespace XenoEnergistics.UI
                         else
                         {
                             capWMin = ResolveEnergyCellCapacityWMin(sum.PrefabId);
-                            var poolSnap = XeEnergyPoolService.GetSnapshot(GetTerminalSubmarineId());
-                            ratio = poolSnap.CapacityWMin > 0.01f ? Math.Clamp(poolSnap.ChargeRatio, 0f, 1f) : 0f;
-                            storedWMin = capWMin * ratio;
+                            if (Authority.IsClientOnly)
+                            {
+                                // On ClientOnly, an out-of-PVS energy cell cannot be queried from a local pool cache.
+                                ratio = -1f;
+                                storedWMin = 0f;
+                            }
+                            else
+                            {
+                                var poolSnap = XeEnergyPoolService.GetSnapshot(GetTerminalSubmarineId());
+                                ratio = poolSnap.CapacityWMin > 0.01f ? Math.Clamp(poolSnap.ChargeRatio, 0f, 1f) : 0f;
+                                storedWMin = capWMin * ratio;
+                            }
                         }
                         sigSb.Append("P").Append(sum.CellId).Append(':').Append((int)MathF.Round(ratio * 100f)).Append(';');
                         structSb.Append("P").Append(sum.CellId).Append(';');
@@ -214,11 +223,20 @@ namespace XenoEnergistics.UI
                     var rowRef = driveCellRowCache[i];
                     if (rm.IsEnergy)
                     {
-                        Color barColor = rm.ChargeRatio > 0.25f ? GUIStyle.Green : GUIStyle.Orange;
-                        rowRef.Bar.BarSize = Math.Clamp(rm.ChargeRatio, 0f, 1f);
-                        rowRef.Bar.Color = barColor;
-                        int pct = (int)MathF.Round(rm.ChargeRatio * 100f);
-                        rowRef.BarLabel.Text = $"{rm.StoredWMin * 0.06f:0.#} / {rm.CapWMin * 0.06f:0.#} kJ ({pct}%)";
+                        if (rm.ChargeRatio < 0f)
+                        {
+                            rowRef.Bar.BarSize = 0f;
+                            rowRef.Bar.Color = GUIStyle.TextColorDim;
+                            rowRef.BarLabel.Text = rm.CapWMin > 0.01f ? $"{rm.CapWMin * 0.06f:0.#} kJ (--)" : "--";
+                        }
+                        else
+                        {
+                            Color barColor = rm.ChargeRatio > 0.25f ? GUIStyle.Green : GUIStyle.Orange;
+                            rowRef.Bar.BarSize = Math.Clamp(rm.ChargeRatio, 0f, 1f);
+                            rowRef.Bar.Color = barColor;
+                            int pct = (int)MathF.Round(rm.ChargeRatio * 100f);
+                            rowRef.BarLabel.Text = $"{rm.StoredWMin * 0.06f:0.#} / {rm.CapWMin * 0.06f:0.#} kJ ({pct}%)";
+                        }
                     }
                     else
                     {
@@ -454,8 +472,11 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            Color barColor = chargeRatio > 0.25f ? GUIStyle.Green : GUIStyle.Orange;
-            var bar = new GUIProgressBar(new RectTransform(new Vector2(1f, 0.48f), col.RectTransform), chargeRatio, barColor)
+            bool unknownCharge = chargeRatio < 0f;
+            Color barColor = unknownCharge
+                ? GUIStyle.TextColorDim
+                : (chargeRatio > 0.25f ? GUIStyle.Green : GUIStyle.Orange);
+            var bar = new GUIProgressBar(new RectTransform(new Vector2(1f, 0.48f), col.RectTransform), unknownCharge ? 0f : Math.Clamp(chargeRatio, 0f, 1f), barColor)
             {
                 CanBeFocused = false
             };
@@ -464,12 +485,14 @@ namespace XenoEnergistics.UI
                 Color = XeUiPalette.BackdropDim,
                 CanBeFocused = false
             };
-            int pct = (int)MathF.Round(chargeRatio * 100f);
             float storedKj = storedWMin * 0.06f;
             float capKj = capWMin * 0.06f;
+            string barText = unknownCharge
+                ? (capWMin > 0.01f ? $"{capKj:0.#} kJ (--)" : "--")
+                : $"{storedKj:0.#} / {capKj:0.#} kJ ({(int)MathF.Round(chargeRatio * 100f)}%)";
             var barLbl = new GUITextBlock(
                 new RectTransform(Vector2.One, bar.RectTransform, Anchor.Center),
-                $"{storedKj:0.#} / {capKj:0.#} kJ ({pct}%)",
+                barText,
                 XeUiPalette.TextPanelLight,
                 GUIStyle.SmallFont,
                 Alignment.Center)
@@ -682,12 +705,15 @@ namespace XenoEnergistics.UI
             }
 
             string degradedTag = TextManager.Get("xe.ui.degraded").Fallback("Low").Value;
+            string protectedTag = TextManager.Get("xe.net.cabcontents.protected").Fallback("Protected").Value;
+            string protectedTip = TextManager.Get("xe.net.cabcontents.protected.tip").Fallback("Mission or protected item: excluded from automatic extraction.").Value;
 
             void RenderBusContentRow(XeNetBusItemSummary entry, bool isChild, bool hasChildren, bool isExpanded, int childCount, string nodeKey)
             {
                 string itemName = ResolvePrefabDisplayName(entry.PrefabId);
                 bool isIoOverflow = (entry.Flags & XeNetBusItemFlags.IoOverflow) != 0;
                 bool isDegraded = (entry.Flags & XeNetBusItemFlags.Degraded) != 0;
+                bool isProtected = (entry.Flags & XeNetBusItemFlags.Protected) != 0;
 
                 int mergedCount = entry.Count;
                 string rowTooltip = string.Empty;
@@ -699,6 +725,10 @@ namespace XenoEnergistics.UI
                 {
                     mergedCount += ioExtra;
                     rowTooltip = $"{itemName}: {entry.Count} + {ioExtra} (IO)";
+                }
+                if (isProtected)
+                {
+                    rowTooltip = string.IsNullOrEmpty(rowTooltip) ? protectedTip : $"{rowTooltip}\n{protectedTip}";
                 }
 
                 var rowFrame = new GUIFrame(new RectTransform(new Point(width, isChild ? Math.Max(26, rowH - 4) : rowH), detailsListBox.Content.RectTransform, isFixedSize: true), "ListBoxElement")
@@ -774,7 +804,8 @@ namespace XenoEnergistics.UI
                 ItemPrefab? itemPrefab = !entry.PrefabId.IsEmpty && ItemPrefab.Prefabs.TryGet(entry.PrefabId, out var resolvedPrefab)
                     ? resolvedPrefab
                     : null;
-                var itemSprite = itemPrefab?.InventoryIcon ?? itemPrefab?.Sprite;
+                var rawItemSprite = itemPrefab?.InventoryIcon ?? itemPrefab?.Sprite;
+                var itemSprite = XeRuleIconHelper.IsSpriteDrawable(rawItemSprite) ? rawItemSprite : null;
                 if (itemSprite != null)
                 {
                     new GUIImage(new RectTransform(new Vector2(0.062f, 0.90f), rowLayout.RectTransform, Anchor.CenterLeft), itemSprite, scaleToFit: true)
@@ -785,13 +816,19 @@ namespace XenoEnergistics.UI
                 }
 
                 string itemLabel = isDegraded ? $"{itemName} ({degradedTag})" : itemName;
+                if (isProtected)
+                {
+                    itemLabel = $"{itemLabel} [{protectedTag}]";
+                }
                 if (hasChildren && !isExpanded)
                 {
                     itemLabel = $"{itemLabel}  [+{childCount}]";
                 }
-                Color itemColor = isDegraded
-                    ? ChipDenyColor
-                    : (isChild ? new Color(172, 212, 222) : GUIStyle.TextColorNormal);
+                Color itemColor = isProtected
+                    ? new Color(238, 128, 108)
+                    : (isDegraded
+                        ? ChipDenyColor
+                        : (isChild ? new Color(172, 212, 222) : GUIStyle.TextColorNormal));
 
                 bool rowQuickAdd = showQuickAdd && !entry.PrefabId.IsEmpty;
                 float nameRelW = rowQuickAdd

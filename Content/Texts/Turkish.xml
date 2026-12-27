@@ -1000,4 +1000,7 @@ Yalnızca Tut / Stok Kotası yapılandırmak için tıklayın</xe.ui.cabxe.tip>
   <xe.power.breakdown.charge.short>Matris Şarj</xe.power.breakdown.charge.short>
   <xe.power.card.top>En Çok Tüketenler</xe.power.card.top>
   <xe.power.card.topmore>+%1 aktif cihaz daha</xe.power.card.topmore>
+  <xe.hud.outofrange>Menzil dışı</xe.hud.outofrange>
+  <xe.net.cabcontents.protected>Korumalı</xe.net.cabcontents.protected>
+  <xe.net.cabcontents.protected.tip>Görev veya korumalı eşya: otomatik çekmeden hariç tutuldu.</xe.net.cabcontents.protected.tip>
 </infotexts>

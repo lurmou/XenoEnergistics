@@ -1000,4 +1000,7 @@
   <xe.power.breakdown.charge.short>Заряд матрицы</xe.power.breakdown.charge.short>
   <xe.power.card.top>Главные потребители</xe.power.card.top>
   <xe.power.card.topmore>ещё %1 активных устройств</xe.power.card.topmore>
+  <xe.hud.outofrange>Вне зоны сигнала</xe.hud.outofrange>
+  <xe.net.cabcontents.protected>Защищено</xe.net.cabcontents.protected>
+  <xe.net.cabcontents.protected.tip>Предмет задания или защищённый предмет: исключён из автоизвлечения.</xe.net.cabcontents.protected.tip>
 </infotexts>

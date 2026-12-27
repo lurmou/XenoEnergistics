@@ -73,8 +73,7 @@ namespace XenoEnergistics.HudOverlay
 
         public static string PinWidgetFromDisplay(XeDisplayWidgetConfig widget)
         {
-            if (widget.Type == XeDisplayWidgetType.MachineStatus ||
-                widget.Type == XeDisplayWidgetType.RemoteSwitch)
+            if (!XeDisplayWidgetRegistry.Get(widget.Type).SupportsHudPin)
             {
                 ShowToast(TextManager.Get("xe.result.invalidtarget").Fallback("Unsupported HUD card type").Value, XenoEnergistics.UI.XeToastTone.Error);
                 return string.Empty;

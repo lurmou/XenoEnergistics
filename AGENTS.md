@@ -13,6 +13,17 @@ Before designing, modifying, or reviewing any code in this repository:
    - Verify `Content/` contains zero `<Override` tags (`OVERRIDE_COUNT = 0`).
    - Verify `bin/Server/XenoEnergistics.Server.dll` TypeRefs contain zero Client-only UI/Graphics/Input types (only `Barotrauma.Camera` from `ItemComponent.Update`).
    - **Mandatory UX / Aesthetics / Icon-First Gate (Always Review & Remind)**: Before finalizing any player-facing feature or UI change, explicitly evaluate usability, visual polish, and compactness — **prefer native Barotrauma icons (`CategoryButton.<Cat>`, `ItemPrefab.InventoryIcon`, status lamps) over text labels/buttons, move detailed instructions/IDs/rules into hover tooltips, avoid forcing players to memorize or copy-paste raw English identifiers/tags (support direct item icons, pickers, and drag-to-match exact item OR category), and proactively remind the user of any remaining UX friction or rough spots before shipping.**
+5. **Mandatory SSOT Foundation Primitives (Enforced by `tools/audit-static.py` & `XeArchitectureGuardTests`)**:
+   - Prefab IDs & shared tags: **`XeIds` / `XeTags`** (`SharedSource/Core/XeIds.cs`) — never duplicate `new("donttakeitems")` or scatter raw `"xe_*"` IDs.
+   - Logging: **`XeLog`** (`SharedSource/Core/XeLog.cs`) — use `XeLog.InvalidData` / `XeLog.Error` instead of copy-pasting `PluginServiceProvider.GetService<IDebugConsole>()?.ThrowError(...)`.
+   - Authority & team/vessel guards: **`Authority`** (`SharedSource/Authority.cs`) and **`SubmarineBoundaryGuard.ResolveEffectivePlayerTeam`** — never check `GameMain.NetworkMember` / `GameMain.IsSingleplayer` directly outside `Authority.cs`.
+   - Item protection & provenance: **`XeItemPolicy.CanMoveAutomatedItem` / `ContainsProtectedNestedItem` / `ProvenanceAccumulator`** and **`XeVaultSerializer.HasRestrictedOriginOrStealingFlags`** — never gate on standalone `StolenDuringRound`.
+   - World removal & controller blobs: **`XeSessionLifecycle.NotifyItemRemovedFromWorld`** / **`CanTouchWorldEntities`** / **`IsUnloadingOrRoundEnding`** and **`XeControllerBlobStore`**.
+   - JSON options: **`XePersistentJson.DefaultOptions`** / **`IndentedDefaultOptions`** (`SharedSource/Core/XeEntityAnchor.cs`) — never allocate raw `new JsonSerializerOptions`.
+   - Shared submarine entity index & cadence: **`SubmarineEntityIndex`** (`SharedSource/Network/SubmarineEntityIndex.cs`) and **`XeTickCadence`** (`SharedSource/Core/XeTickCadence.cs`) — do not add new 15s `Item.ItemList` scanners.
+   - Hot-path renderer localization: **`XeRenderLabels`** (`ClientSource/Rendering/XeRenderLabels.cs`) — never call `TextManager.Get*` per frame inside `ClientSource/Rendering/*.cs` or `XeHudOverlayRenderer`.
+   - Extensibility catalogs: **`XeModuleCatalog`** (`SharedSource/Core/XeModuleCatalog.cs`) and **`XeDisplayWidgetRegistry`** (`SharedSource/Display/XeDisplayWidgetRegistry.cs`).
+   - Build integration: `./build.ps1` automatically runs `tools/audit-static.py` (pass `-SkipAudit` only when running `tools/release-check.ps1` Stage 0).
 
 ## Code Intelligence Workflow (Serena + rg/ast-grep + Stop Gate)
 

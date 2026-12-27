@@ -22,12 +22,16 @@ namespace XenoEnergistics.Storage
             var sub = cellMc.Item.Submarine;
             if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(sub, playerTeam)) { return false; }
             bool isPlayerSellableOutpost = sub != null && sub.AllowSellingItems;
-            if (excludeOutposts && !isPlayerSellableOutpost && sub?.Info != null &&
-                (sub.Info.Type == SubmarineType.Outpost || sub.Info.Type == SubmarineType.OutpostModule))
+            if (excludeOutposts && sub?.Info != null &&
+                (sub.Info.Type == SubmarineType.Outpost || sub.Info.Type == SubmarineType.OutpostModule) &&
+                !isPlayerSellableOutpost)
             {
                 return false;
             }
-            if (excludeOutposts && !isPlayerSellableOutpost && Submarine.MainSub != null && sub != Submarine.MainSub && !sub!.IsConnectedTo(Submarine.MainSub))
+            Submarine? anchorSub = actor?.Submarine ?? Submarine.MainSub;
+            if (excludeOutposts && !isPlayerSellableOutpost && anchorSub != null && sub != anchorSub &&
+                !sub!.IsConnectedTo(anchorSub) &&
+                (playerTeam == CharacterTeamType.None || sub.TeamID != playerTeam))
             {
                 return false;
             }
@@ -52,7 +56,10 @@ namespace XenoEnergistics.Storage
             {
                 return false;
             }
-            if (!isPlayerSellableOutpost && Submarine.MainSub != null && sub != Submarine.MainSub && !sub!.IsConnectedTo(Submarine.MainSub))
+            Submarine? anchorSub = actor?.Submarine ?? Submarine.MainSub;
+            if (!isPlayerSellableOutpost && anchorSub != null && sub != anchorSub &&
+                !sub!.IsConnectedTo(anchorSub) &&
+                (playerTeam == CharacterTeamType.None || sub.TeamID != playerTeam))
             {
                 return false;
             }
@@ -306,7 +313,11 @@ namespace XenoEnergistics.Storage
                             if (IsKeyAiLocked(gid, slot.Key) || !prefabPredicate(slot.ItemPrefab)) { continue; }
                             if (slot.ItemPrefab.Health > 0f && slot.ConditionPercentage <= 0.01f) { continue; }
                             int consumed = XeExternalStorageRegistry.TryConsume(in slot, remaining);
-                            if (consumed > 0) { remaining -= consumed; }
+                            if (consumed > 0)
+                            {
+                                remaining -= consumed;
+                                _dirtyQueue.Enqueue(mc.ContainerId);
+                            }
                         }
 
                         if (remaining > 0 && mc.Container.Inventory is { } inv && !inv.IsEmpty())
@@ -325,7 +336,12 @@ namespace XenoEnergistics.Storage
                                     if (IsKeyAiLocked(gid, slot.Key) || !prefabPredicate(slot.ItemPrefab)) { continue; }
                                     if (slot.ItemPrefab.Health > 0f && slot.ConditionPercentage <= 0.01f) { continue; }
                                     int consumed = XeExternalStorageRegistry.TryConsume(in slot, remaining);
-                                    if (consumed > 0) { remaining -= consumed; }
+                                    if (consumed > 0)
+                                    {
+                                        remaining -= consumed;
+                                        _dirtyQueue.Enqueue(mc.ContainerId);
+                                        _dirtyQueue.Enqueue(child.ID);
+                                    }
                                 }
                             }
                         }
@@ -642,44 +658,58 @@ namespace XenoEnergistics.Storage
             return false;
         }
 
-        private static int CountItemsByPrefab(Inventory inv, Identifier itemId)
-        {
-            int count = 0;
-            using var snap = XeInventorySnapshot.SnapshotAll(inv);
-            for (int i = 0; i < snap.Count; i++)
-            {
-                var it = snap[i];
-                if (!it.Removed && !it.IsInRemoveQueue && it.Prefab.Identifier == itemId)
-                {
-                    count++;
-                }
-            }
-            return count;
-        }
-
         public bool CanAcceptCleanupItem(ushort gridId, Item? item)
         {
             if (gridId == 0 || item == null || item.Removed || item.Prefab == null) { return false; }
             EnsureNetworkBound();
             var driveIds = _gridDrives(gridId);
-            if (driveIds == null || driveIds.Count == 0) { return false; }
+            var cabinetIds = _gridLinkedCabinets(gridId);
+            bool hasDrives = driveIds != null && driveIds.Count > 0;
+            bool hasCabinets = cabinetIds != null && cabinetIds.Count > 0;
+            if (!hasDrives && !hasCabinets) { return false; }
 
             var key = XeItemVariantHelper.BuildItemKey(item, out _);
             if (IsKeyAiLocked(gridId, key)) { return false; }
 
-            if (!CanStoreInAnyVirtualCell(item, out bool requiresVault, out int vaultSubCount))
-            {
-                return false;
-            }
-            if (!requiresVault)
-            {
-                key = new XeItemKey(item.Prefab.Identifier, item.Quality);
-            }
-
             EnterMountsScope();
             try
             {
-                var writableDrives = new List<(ushort DriveId, XeDriveComponent Drive, List<ushort> CellIds)>(driveIds.Count);
+                // 1) Check writable linked physical Storage cabinets (excluding portable allowcleanup crates).
+                if (hasCabinets)
+                {
+                    for (int c = 0; c < cabinetIds!.Count; c++)
+                    {
+                        ushort containerId = cabinetIds[c];
+                        if (!ResolveCabinetHostAndConfig(containerId, out _, out var cfg) ||
+                            cfg.Role != XeBusRole.Storage ||
+                            cfg.AccessMode == XeAccessMode.ReadOnly)
+                        {
+                            continue;
+                        }
+                        if (!CabinetMatchesItem(cfg, item)) { continue; }
+                        if (!_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
+                        if (mc.Item.HasTag(Tags.AllowCleanup)) { continue; }
+                        if (mc.Container.Inventory == null) { continue; }
+                        if (!XeDebugMode.Enabled && !mc.Container.HasRequiredItems(null, addMessage: false)) { continue; }
+                        if (mc.Container.CanBeContained(item) && mc.Container.Inventory.CanBePut(item))
+                        {
+                            return true;
+                        }
+                    }
+                }
+
+                // 2) Check writable virtual cells.
+                if (!hasDrives) { return false; }
+                if (!CanStoreInAnyVirtualCell(item, out bool requiresVault, out int vaultSubCount))
+                {
+                    return false;
+                }
+                if (!requiresVault)
+                {
+                    key = new XeItemKey(item.Prefab.Identifier, item.Quality);
+                }
+
+                var writableDrives = new List<(ushort DriveId, XeDriveComponent Drive, List<ushort> CellIds)>(driveIds!.Count);
                 for (int d = 0; d < driveIds.Count; d++)
                 {
                     ushort driveId = driveIds[d];

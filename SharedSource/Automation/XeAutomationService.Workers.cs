@@ -268,6 +268,20 @@ namespace XenoEnergistics.Automation
             if (worker.State == XeJobState.Collecting || worker.State == XeJobState.WaitingStorage)
             {
                 worker.CollectGraceTimer = Math.Max(0f, worker.CollectGraceTimer - deltaTime);
+                if (worker.PendingOutputSpawns > 0)
+                {
+                    worker.PendingOutputSpawnTimer += deltaTime;
+                    if (worker.PendingOutputSpawnTimer >= 10f)
+                    {
+                        XeLog.Error($"Auto-assembler output spawn timed out ({worker.PendingOutputSpawns} pending, job={job.JobId}, machine={machineItem.ID}).");
+                        worker.PendingOutputSpawns = 0;
+                        worker.PendingOutputSpawnTimer = 0f;
+                    }
+                }
+                else
+                {
+                    worker.PendingOutputSpawnTimer = 0f;
+                }
                 DepositAllFromInventory(job.GridId, chamberInv);
 
                 if (worker.PendingOutputSpawns > 0 || worker.CollectGraceTimer > 0f)
@@ -333,7 +347,7 @@ namespace XenoEnergistics.Automation
                     if (!foundAll) { break; }
                 }
 
-                if (!foundAll)
+                if (!foundAll || Entity.Spawner == null)
                 {
                     return false;
                 }
@@ -425,6 +439,7 @@ namespace XenoEnergistics.Automation
             worker.State = XeJobState.Collecting;
             worker.Progress = 1f;
             worker.CollectGraceTimer = 0.25f;
+            worker.PendingOutputSpawnTimer = 0f;
             worker.StatusKey = "xe.job.collecting";
             return true;
         }
@@ -745,6 +760,20 @@ namespace XenoEnergistics.Automation
             if (worker.State == XeJobState.Collecting || worker.State == XeJobState.WaitingStorage)
             {
                 worker.CollectGraceTimer = Math.Max(0f, worker.CollectGraceTimer - deltaTime);
+                if (worker.PendingOutputSpawns > 0)
+                {
+                    worker.PendingOutputSpawnTimer += deltaTime;
+                    if (worker.PendingOutputSpawnTimer >= 10f)
+                    {
+                        XeLog.Error($"Auto-assembler output spawn timed out ({worker.PendingOutputSpawns} pending, job={job.JobId}, machine={machineItem.ID}).");
+                        worker.PendingOutputSpawns = 0;
+                        worker.PendingOutputSpawnTimer = 0f;
+                    }
+                }
+                else
+                {
+                    worker.PendingOutputSpawnTimer = 0f;
+                }
                 DepositAllFromInventory(job.GridId, chamberInv);
 
                 if (worker.PendingOutputSpawns > 0 || worker.CollectGraceTimer > 0f)
@@ -787,16 +816,13 @@ namespace XenoEnergistics.Automation
                 }
             }
 
-            if (targetItem != null && targetItem.Prefab != null)
+            if (targetItem != null && targetItem.Prefab != null && Entity.Spawner != null)
             {
                 float condRatio = targetItem.MaxCondition > 0f
                     ? Math.Clamp(targetItem.Condition / targetItem.MaxCondition, 0f, 1f)
                     : 1f;
-                bool targetStolen = targetItem.StolenDuringRound;
-                bool targetAllowStealing = targetItem.AllowStealing;
-                string targetOriginSeed = targetItem.OriginalLocationSeed;
-                bool targetNonPlayerSpawn = targetItem.SpawnedInNonPlayerOutpostOrSubmarine;
-                bool targetAllowSellOutpost = targetItem.AllowSellingIfSpawnedInCurrentOutpost;
+                var provenance = XeItemPolicy.ProvenanceAccumulator.Create();
+                provenance.Include(targetItem);
 
                 var validDeconstructItems = new List<DeconstructItem>();
                 foreach (var deconstructItem in targetItem.Prefab.DeconstructItems)
@@ -913,12 +939,8 @@ namespace XenoEnergistics.Automation
                             {
                                 if (spawned != null && !spawned.Removed)
                                 {
-                                    // Match vanilla Deconstructor.cs:795-799 — preserve provenance & stolen flags
-                                    spawned.StolenDuringRound = targetStolen;
-                                    spawned.AllowStealing = targetAllowStealing;
-                                    spawned.OriginalLocationSeed = targetOriginSeed;
-                                    spawned.SpawnedInNonPlayerOutpostOrSubmarine = targetNonPlayerSpawn;
-                                    spawned.AllowSellingIfSpawnedInCurrentOutpost = targetAllowSellOutpost;
+                                    // Match vanilla Deconstructor.cs:795-799 — preserve provenance & stolen flags via SSOT accumulator
+                                    provenance.ApplyTo(spawned);
                                     if (assembler.Item?.Submarine != null)
                                     {
                                         foreach (var wifi in spawned.GetComponents<WifiComponent>())
@@ -941,6 +963,7 @@ namespace XenoEnergistics.Automation
             worker.State = XeJobState.Collecting;
             worker.Progress = 1f;
             worker.CollectGraceTimer = 0.25f;
+            worker.PendingOutputSpawnTimer = 0f;
             worker.StatusKey = "xe.job.collecting";
         }
 
@@ -1559,7 +1582,11 @@ namespace XenoEnergistics.Automation
                     items[i].ParentInventory == inv)
                 {
                     inv.RemoveItem(items[i]);
-                    items[i].Drop(dropper: null);
+                    if (Authority.IsMultiplayer)
+                    {
+                        inv.CreateNetworkEvent();
+                    }
+                    items[i].Drop(dropper: null, createNetworkEvent: Authority.IsMultiplayer, setTransform: true);
                 }
             }
         }
@@ -1731,7 +1758,7 @@ namespace XenoEnergistics.Automation
 
             if (actor != null)
             {
-                if (actor.Removed || actor.IsDead || actor.IsUnconscious || actor.IsIncapacitated)
+                if (!XePermissionGuard.IsCharacterInteractionEligible(actor))
                 {
                     failResult = XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated");
                     return false;

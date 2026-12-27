@@ -78,8 +78,8 @@ namespace XenoEnergistics.Power
     /// </summary>
     public static class XeWirelessPowerGridService
     {
-        private static readonly Identifier DontTakeTag = new("donttakeitems");
-        private static readonly Identifier HiddenTag = new("hidden");
+        private static readonly Identifier DontTakeTag = XeTags.DontTakeItems;
+        private static readonly Identifier HiddenTag = XeTags.Hidden;
         private static readonly Identifier SupercapacitorTag = new("supercapacitor");
         private static readonly Identifier OxygenGeneratorComp = new("OxygenGenerator");
         private static readonly Identifier SonarComp = new("Sonar");
@@ -143,22 +143,14 @@ namespace XenoEnergistics.Power
         private static readonly List<Connection?> TempConnList = new();
         private static readonly Dictionary<int, bool> LastSubHasWiredHub = new();
         private static bool _rebuildingGridsForUnplug;
+        private static readonly HashSet<int> HydratedSubIds = new();
         private static bool _cacheDirty = true;
         private static float _cacheRefreshAccum;
 
         public static event Action<int, bool>? OnPowerGridStateSynced;
 
-        public static float UpdateEma(float current, float sample, float deltaTimeSeconds, float tauSeconds, bool seeded)
-        {
-            if (!seeded || tauSeconds <= 0.01f)
-            {
-                return sample;
-            }
-            float dt = Math.Max(0f, deltaTimeSeconds);
-            if (dt <= 0f) { return current; }
-            float alpha = 1f - MathF.Exp(-dt / tauSeconds);
-            return current + (sample - current) * Math.Clamp(alpha, 0f, 1f);
-        }
+        public static float UpdateEma(float current, float sample, float deltaTimeSeconds, float tauSeconds, bool seeded) =>
+            XeMath.UpdateEma(current, sample, deltaTimeSeconds, tauSeconds, seeded);
 
         public static XePowerPriorityTier ResolveEffectiveTier(
             XePowerPriorityTier baseTier,
@@ -905,16 +897,28 @@ namespace XenoEnergistics.Power
             _cacheRefreshAccum = 0f;
             CachedConsumers.Clear();
             PruneBuffer.Clear();
+            bool allowPrune = !XeRuntime.IsItemRemovalBlocked();
 
             foreach (var kv in EnrolledDevices)
             {
-                if (Entity.FindEntityByID(kv.Key) is not Item item || item.Removed || !IsEligibleConsumer(item))
+                var found = Entity.FindEntityByID(kv.Key) as Item;
+                if (found == null)
                 {
-                    PruneBuffer.Add(kv.Key);
+                    // Transient miss during loading / PVS / transition: skip caching without deleting saved enrollment.
                     continue;
                 }
-                if (item.ParentInventory != null || item.Submarine == null)
+                if (found.Removed)
                 {
+                    if (allowPrune)
+                    {
+                        PruneBuffer.Add(kv.Key);
+                    }
+                    continue;
+                }
+                var item = found;
+                if (item.ParentInventory != null || item.Submarine == null || !IsEligibleConsumer(item))
+                {
+                    // Keep enrollment intact across transient states (relocation, reflection miss, dock transition).
                     continue;
                 }
 
@@ -1568,6 +1572,8 @@ namespace XenoEnergistics.Power
                         changedCount++;
                     }
                     SnapshotsBySub.Remove(sub.ID);
+                    EmaBySub.Remove(sub.ID);
+                    LastSyncedBySub.Remove(sub.ID);
                     msgKey = "xe.wpower.msg.cleared";
                     break;
                 }
@@ -1583,8 +1589,8 @@ namespace XenoEnergistics.Power
             if (Authority.IsServerAuthority)
             {
                 SyncSubmarineWirelessLoadImmediate(sub.ID);
+                EvaluateServerPowerAllocation(0f);
             }
-            EvaluateServerPowerAllocation(0f);
             OnPowerGridStateSynced?.Invoke(sub.ID, true);
             return XeCommandResult.Ok(changedCount, msgKey);
         }
@@ -1666,8 +1672,8 @@ namespace XenoEnergistics.Power
             if (Authority.IsServerAuthority)
             {
                 SyncSubmarineWirelessLoadImmediate(sub.ID);
+                EvaluateServerPowerAllocation(0f);
             }
-            EvaluateServerPowerAllocation(0f);
             OnPowerGridStateSynced?.Invoke(sub.ID, false);
             return XeCommandResult.Ok(1, "xe.wpower.msg.profileupdated");
         }
@@ -1719,42 +1725,53 @@ namespace XenoEnergistics.Power
             int enrolledCount;
             if (includeEntries)
             {
-                PruneBuffer.Clear();
-                foreach (var kv in EnrolledDevices)
+                List<XeWirelessPowerEntry>? list = null;
+                if (!string.IsNullOrWhiteSpace(entriesJson) && !TryDeserializeEntries(entriesJson, out list))
                 {
-                    if (Entity.FindEntityByID(kv.Key) is not Item it || it.Removed || it.Submarine?.ID == submarineId)
-                    {
-                        PruneBuffer.Add(kv.Key);
-                    }
+                    // Preserve existing enrollments on corrupt/oversized sync JSON instead of wiping them.
+                    enrolledCount = SnapshotsBySub.TryGetValue(submarineId, out var keepSnap)
+                        ? keepSnap.EnrolledCount
+                        : GetEnrolledForSubmarine(submarineId).Count;
                 }
-                for (int i = 0; i < PruneBuffer.Count; i++)
+                else
                 {
-                    ushort oldId = PruneBuffer[i];
-                    EnrolledDevices.Remove(oldId);
-                    if (Entity.FindEntityByID(oldId) is Item oldItem)
+                    list ??= new List<XeWirelessPowerEntry>();
+                    PruneBuffer.Clear();
+                    foreach (var kv in EnrolledDevices)
                     {
-                        MarkItemPowerConnectionsDirty(oldItem);
-                    }
-                }
-
-                var list = DeserializeEntries(entriesJson);
-                enrolledCount = 0;
-                for (int i = 0; i < list.Count; i++)
-                {
-                    var e = list[i];
-                    if (e != null && e.EntityId != 0 && Enum.IsDefined(typeof(XePowerPriorityTier), e.Tier))
-                    {
-                        if (Entity.FindEntityByID(e.EntityId) is Item devItem && !IsEligibleConsumer(devItem))
+                        if (Entity.FindEntityByID(kv.Key) is not Item it || it.Removed || it.Submarine?.ID == submarineId)
                         {
-                            continue;
+                            PruneBuffer.Add(kv.Key);
                         }
-                        EnrolledDevices[e.EntityId] = e.Tier;
-                        enrolledCount++;
                     }
-                }
+                    for (int i = 0; i < PruneBuffer.Count; i++)
+                    {
+                        ushort oldId = PruneBuffer[i];
+                        EnrolledDevices.Remove(oldId);
+                        if (Entity.FindEntityByID(oldId) is Item oldItem)
+                        {
+                            MarkItemPowerConnectionsDirty(oldItem);
+                        }
+                    }
 
-                _cacheDirty = true;
-                MarkSubmarineEnrolledConnectionsDirty(submarineId);
+                    enrolledCount = 0;
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        var e = list[i];
+                        if (e != null && e.EntityId != 0 && Enum.IsDefined(typeof(XePowerPriorityTier), e.Tier))
+                        {
+                            if (Entity.FindEntityByID(e.EntityId) is Item devItem && !IsEligibleConsumer(devItem))
+                            {
+                                continue;
+                            }
+                            EnrolledDevices[e.EntityId] = e.Tier;
+                            enrolledCount++;
+                        }
+                    }
+
+                    _cacheDirty = true;
+                    MarkSubmarineEnrolledConnectionsDirty(submarineId);
+                }
             }
             else
             {
@@ -1786,18 +1803,28 @@ namespace XenoEnergistics.Power
 
         public static void HydrateFromControllers()
         {
+            if (!XeSessionLifecycle.CanCommitCacheFresh) { return; }
             XeNodeRegistry.EnsureSeeded();
             var nodes = XeNodeRegistry.GetNodes();
+            HashSet<Submarine>? reboundSubs = null;
+            Dictionary<int, (Item Item, XeControllerComponent Ctrl)>? primaryBySub = null;
+            HashSet<int>? newlyHydratedSubs = null;
             for (int i = 0; i < nodes.Count; i++)
             {
                 var item = nodes[i];
                 var ctrl = item?.GetComponent<XeControllerComponent>();
-                if (ctrl == null) { continue; }
+                if (ctrl == null || item?.Submarine == null) { continue; }
+                int subId = item.Submarine.ID;
+                if (HydratedSubIds.Contains(subId)) { continue; }
 
-                if (item!.Submarine != null && Enum.IsDefined(typeof(XePowerGridProfile), (byte)ctrl.WirelessPowerProfile))
+                primaryBySub ??= new Dictionary<int, (Item, XeControllerComponent)>();
+                if (!primaryBySub.TryGetValue(subId, out var curPrimary) || item.ID < curPrimary.Item.ID)
                 {
-                    ProfilesBySub[item.Submarine.ID] = (XePowerGridProfile)ctrl.WirelessPowerProfile;
+                    primaryBySub[subId] = (item, ctrl);
                 }
+
+                newlyHydratedSubs ??= new HashSet<int>();
+                newlyHydratedSubs.Add(subId);
 
                 if (string.IsNullOrWhiteSpace(ctrl.WirelessPowerDevicesBlob))
                 {
@@ -1816,9 +1843,7 @@ namespace XenoEnergistics.Power
                     if (e == null || !Enum.IsDefined(typeof(XePowerPriorityTier), e.Tier)) { continue; }
                     if (e.EntityId != 0)
                     {
-                        bool subNameMismatch = !string.IsNullOrWhiteSpace(e.SubName) &&
-                                               !string.IsNullOrWhiteSpace(item.Submarine?.Info?.Name) &&
-                                               !string.Equals(e.SubName.Trim(), item.Submarine.Info.Name.Trim(), StringComparison.OrdinalIgnoreCase);
+                        bool subNameMismatch = XeControllerBlobStore.HasSubNameMismatch(e.SubName, item.Submarine);
                         if (!subNameMismatch &&
                             Entity.FindEntityByID(e.EntityId) is Item devItem &&
                             !devItem.Removed &&
@@ -1859,52 +1884,77 @@ namespace XenoEnergistics.Power
                         }
                     }
                 }
-                if (anyRebound && Authority.IsServerAuthority)
+                if (anyRebound && Authority.IsServerAuthority && item.Submarine != null)
                 {
-                    PersistSubmarineEnrollments(item.Submarine);
+                    reboundSubs ??= new HashSet<Submarine>();
+                    reboundSubs.Add(item.Submarine);
                 }
-                if (item.Submarine != null)
+                MarkSubmarineEnrolledConnectionsDirty(subId);
+            }
+
+            if (primaryBySub != null)
+            {
+                foreach (var kv in primaryBySub)
                 {
-                    MarkSubmarineEnrolledConnectionsDirty(item.Submarine.ID);
+                    int profileVal = kv.Value.Ctrl.WirelessPowerProfile;
+                    if (Enum.IsDefined(typeof(XePowerGridProfile), (byte)profileVal))
+                    {
+                        ProfilesBySub[kv.Key] = (XePowerGridProfile)profileVal;
+                    }
                 }
             }
-            _cacheDirty = true;
-            EnsureConsumerCacheFresh(0f);
-            StripIsolatedOrphanGrids();
+            if (newlyHydratedSubs != null)
+            {
+                foreach (int subId in newlyHydratedSubs)
+                {
+                    HydratedSubIds.Add(subId);
+                }
+            }
+
+            if (reboundSubs != null && Authority.IsServerAuthority)
+            {
+                foreach (var sub in reboundSubs)
+                {
+                    PersistSubmarineEnrollments(sub);
+                }
+            }
+
+            if (newlyHydratedSubs != null)
+            {
+                _cacheDirty = true;
+                EnsureConsumerCacheFresh(0f);
+                StripIsolatedOrphanGrids();
+            }
         }
 
         public static void PersistSubmarineEnrollments(Submarine? sub)
         {
-            if (sub == null) { return; }
-            XeControllerComponent? primaryCtrl = null;
-            var nodes = XeNodeRegistry.GetNodes();
-            for (int i = 0; i < nodes.Count; i++)
+            if (sub == null || !XeSessionLifecycle.CanMutatePersistentState) { return; }
+            if (!HydratedSubIds.Contains(sub.ID))
             {
-                var item = nodes[i];
-                if (item == null || item.Removed || item.Submarine != sub) { continue; }
-                var ctrl = item.GetComponent<XeControllerComponent>();
-                if (ctrl == null) { continue; }
-                if (primaryCtrl == null || item.ID < primaryCtrl.Item.ID)
+                HydrateFromControllers();
+                if (!HydratedSubIds.Contains(sub.ID))
                 {
-                    primaryCtrl = ctrl;
+                    if (!XeControllerBlobStore.TrySelectControllers(sub, out _, out _)) { return; }
+                    HydratedSubIds.Add(sub.ID);
                 }
             }
-            if (primaryCtrl == null) { return; }
-
             var entries = GetEnrolledForSubmarine(sub.ID);
-            if (entries.Count == 0 &&
-                !string.IsNullOrWhiteSpace(primaryCtrl.WirelessPowerDevicesBlob) &&
-                !TryDeserializeEntries(primaryCtrl.WirelessPowerDevicesBlob, out _))
-            {
-                return;
-            }
-            primaryCtrl.WirelessPowerDevicesBlob = entries.Count == 0 ? string.Empty : SerializeEntries(entries);
-            primaryCtrl.WirelessPowerProfile = (int)GetProfile(sub.ID);
+            string newBlob = entries.Count == 0 ? string.Empty : SerializeEntries(entries);
+            int profile = (int)GetProfile(sub.ID);
+            XeControllerBlobStore.TryPersistBlob(
+                sub,
+                isEmptyPayload: entries.Count == 0,
+                newBlob: newBlob,
+                getter: static c => c.WirelessPowerDevicesBlob,
+                setter: static (c, val) => c.WirelessPowerDevicesBlob = val,
+                canParseExisting: static raw => TryDeserializeEntries(raw, out _),
+                onPrimaryWritten: c => c.WirelessPowerProfile = profile);
         }
 
         public static void OnItemRemoved(Item? item)
         {
-            if (item == null || item.ID == 0 || !XeRuntime.IsMainThread) { return; }
+            if (item == null || item.ID == 0 || XeRuntime.IsItemRemovalBlocked()) { return; }
             if (EnrolledDevices.Remove(item.ID))
             {
                 _cacheDirty = true;
@@ -1919,9 +1969,7 @@ namespace XenoEnergistics.Power
                     }
                     _topologySyncPending = true;
                     _pendingSyncSubIds.Add(subId);
-                    if (Authority.IsServerAuthority &&
-                        !Submarine.Unloading &&
-                        GameMain.GameSession?.RoundEnding != true)
+                    if (Authority.IsServerAuthority)
                     {
                         SyncSubmarineWirelessLoadImmediate(subId);
                         PersistSubmarineEnrollments(item.Submarine);
@@ -1947,6 +1995,7 @@ namespace XenoEnergistics.Power
             TempConnList.Clear();
             LastSubHasWiredHub.Clear();
             _rebuildingGridsForUnplug = false;
+            HydratedSubIds.Clear();
             _cacheDirty = true;
             _cacheRefreshAccum = 0f;
             _topologySyncPending = false;

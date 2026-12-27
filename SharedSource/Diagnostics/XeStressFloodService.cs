@@ -980,7 +980,7 @@ namespace XenoEnergistics.Core
         private static void SyncPhysicalCabinetSurvivorInMp(Item item)
         {
 #if SERVER
-            if (GameMain.NetworkMember is not { IsServer: true } || Entity.Spawner == null) { return; }
+            if (!Authority.IsMultiplayerServer || Entity.Spawner == null) { return; }
             if (item == null || item.Removed || item.IsInRemoveQueue || item.ParentInventory == null) { return; }
             Entity.Spawner.CreateNetworkEvent(new EntitySpawner.SpawnEntity(item));
             item.CreateStatusEvent(loadingRound: false);

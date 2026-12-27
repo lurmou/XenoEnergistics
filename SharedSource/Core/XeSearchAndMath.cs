@@ -493,5 +493,24 @@ namespace XenoEnergistics.Core
 
         public static float SafeClamp(float value, float min, float max) =>
             !float.IsFinite(value) ? min : (max <= min ? min : Math.Clamp(value, min, max));
+
+        public static float UpdateEma(float current, float sample, float deltaTimeSeconds, float tauSeconds, bool seeded)
+        {
+            if (!seeded || tauSeconds <= 0.01f)
+            {
+                return sample;
+            }
+            float dt = Math.Max(0f, deltaTimeSeconds);
+            if (dt <= 0f) { return current; }
+            float alpha = 1f - MathF.Exp(-dt / tauSeconds);
+            return current + (sample - current) * Math.Clamp(alpha, 0f, 1f);
+        }
+
+        public static string GetQualityHex(int quality) => quality switch
+        {
+            1 => "#78E08F",
+            2 => "#64B5F6",
+            _ => "#FFD54F"
+        };
     }
 }

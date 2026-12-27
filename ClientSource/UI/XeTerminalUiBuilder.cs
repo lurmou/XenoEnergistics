@@ -34,6 +34,7 @@ namespace XenoEnergistics.UI
 
         private readonly ushort terminalId;
         private readonly TerminalViewModel viewModel;
+        private readonly bool? explicitIsAccessPanel;
         private readonly List<XeTerminalGridItem> filteredGridItems = new List<XeTerminalGridItem>();
         private readonly List<GUIButton> categoryButtons = new List<GUIButton>();
         private readonly XeStorageGridView storageGridView;
@@ -116,7 +117,17 @@ namespace XenoEnergistics.UI
 
         static XeTerminalUiBuilder()
         {
-            XeSessionLifecycle.RegisterRoundReset("XeTerminalUiBuilder.OpenBuilders", static () => OpenBuilders.Clear());
+            XeSessionLifecycle.RegisterRoundReset("XeTerminalUiBuilder.OpenBuilders", static () =>
+            {
+                foreach (var weak in OpenBuilders.Values)
+                {
+                    if (weak.TryGetTarget(out var target))
+                    {
+                        try { target.Cleanup(); } catch { }
+                    }
+                }
+                OpenBuilders.Clear();
+            });
         }
 
         internal static bool TryGetOpenBuilder(ushort terminalId, out XeTerminalUiBuilder builder)
@@ -162,11 +173,13 @@ namespace XenoEnergistics.UI
         }
 
         private bool IsAccessPanelTerminal() =>
-            (Entity.FindEntityByID(terminalId) as Item)?.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>()?.IsAccessPanel == true;
+            explicitIsAccessPanel ??
+            ((Entity.FindEntityByID(terminalId) as Item)?.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>()?.IsAccessPanel == true);
 
-        public XeTerminalUiBuilder(ushort terminalId, TerminalViewModel? viewModel = null)
+        public XeTerminalUiBuilder(ushort terminalId, TerminalViewModel? viewModel = null, bool? isAccessPanel = null)
         {
             this.terminalId = terminalId;
+            this.explicitIsAccessPanel = isAccessPanel;
             this.viewModel = viewModel ?? TerminalViewModel.Instance;
             storageGridView = new XeStorageGridView(terminalId, this.viewModel);
             craftingTab = new XeCraftingTab(terminalId, this.viewModel);
@@ -475,16 +488,33 @@ namespace XenoEnergistics.UI
             dynamicToolbarExtras.Clear();
             dynamicToolbarExtras.AddRange(XeUiKit.PopulateToolbarExtras(tabExtrasHost, "terminal.header.actions", 0.88f, terminalId));
 
-            bool isAccessPanel = (Entity.FindEntityByID(terminalId) as Item)?.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>()?.IsAccessPanel == true;
+            SyncAccessPanelTabVisibility();
+        }
+
+        private void SyncAccessPanelTabVisibility()
+        {
+            bool isAccessPanel = IsAccessPanelTerminal();
             if (isAccessPanel)
             {
-                craftingTabButton.Visible = false;
-                craftingTabButton.IgnoreLayoutGroups = true;
-                networkTabButton.Visible = false;
-                networkTabButton.IgnoreLayoutGroups = true;
-                powerCoreTabButton.Visible = false;
-                powerCoreTabButton.IgnoreLayoutGroups = true;
-                storageTabButton.RectTransform.RelativeSize = new Vector2(0.26f, 1f);
+                if (craftingTabButton != null)
+                {
+                    craftingTabButton.Visible = false;
+                    craftingTabButton.IgnoreLayoutGroups = true;
+                }
+                if (networkTabButton != null)
+                {
+                    networkTabButton.Visible = false;
+                    networkTabButton.IgnoreLayoutGroups = true;
+                }
+                if (powerCoreTabButton != null)
+                {
+                    powerCoreTabButton.Visible = false;
+                    powerCoreTabButton.IgnoreLayoutGroups = true;
+                }
+                if (storageTabButton != null)
+                {
+                    storageTabButton.RectTransform.RelativeSize = new Vector2(0.26f, 1f);
+                }
             }
         }
 
@@ -1001,6 +1031,7 @@ namespace XenoEnergistics.UI
 
         private void SwitchTab(TerminalTab tab)
         {
+            SyncAccessPanelTabVisibility();
             if (IsAccessPanelTerminal())
             {
                 tab = TerminalTab.Storage;
