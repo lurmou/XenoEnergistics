@@ -80,9 +80,8 @@ namespace XenoEnergistics.UI
                 Color = tint,
                 CanBeFocused = false
             };
-            new GUIButton(new RectTransform(Vector2.One, frame.RectTransform), string.Empty, style: null)
+            var clickBtn = new GUIButton(new RectTransform(Vector2.One, frame.RectTransform), string.Empty, style: null)
             {
-                ToolTip = XeRuleIconHelper.FormatFilterChipTooltip(token, isDeny, isExactPrefab),
                 UserData = token,
                 OnClicked = (_, _) =>
                 {
@@ -90,6 +89,7 @@ namespace XenoEnergistics.UI
                     return true;
                 }
             };
+            XeUiKit.SetClippedRowToolTip(clickBtn, strip, XeRuleIconHelper.FormatFilterChipTooltip(token, isDeny, isExactPrefab));
         }
 
         public static void AddCountChip(
@@ -116,9 +116,8 @@ namespace XenoEnergistics.UI
                 Shadow = true,
                 CanBeFocused = false
             };
-            new GUIButton(new RectTransform(Vector2.One, frame.RectTransform), string.Empty, style: null)
+            var clickBtn = new GUIButton(new RectTransform(Vector2.One, frame.RectTransform), string.Empty, style: null)
             {
-                ToolTip = XeRuleIconHelper.FormatCountChipTooltip(token, count, isQuota),
                 UserData = token,
                 OnClicked = (_, _) =>
                 {
@@ -126,6 +125,7 @@ namespace XenoEnergistics.UI
                     return true;
                 }
             };
+            XeUiKit.SetClippedRowToolTip(clickBtn, strip, XeRuleIconHelper.FormatCountChipTooltip(token, count, isQuota));
         }
     }
 }

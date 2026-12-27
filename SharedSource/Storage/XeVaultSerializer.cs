@@ -35,14 +35,6 @@ namespace XenoEnergistics.Storage
         private static readonly Identifier GeneticMaterialCompName = new("GeneticMaterial");
         private static readonly Identifier MemoryCompName = new("MemoryComponent");
         private static readonly Identifier ConditionStorageCompName = new("ConditionStorage");
-        private static readonly Identifier ConditionStorageTag = new("conditionstorage");
-        private static readonly Identifier ItemIoTag = new("itemio");
-        private static readonly Identifier MaterialIoTag = new("materialio");
-        private static readonly Identifier IoStorageTag = new("iostorage");
-        private static readonly Identifier IoBoxTag = new("io_box");
-        private static readonly Identifier DataCardTag = new("data_card");
-        private static readonly Identifier DisposableDataCardTag = new("disposable_data_card");
-        private static readonly Identifier ItemStorageBoxTag = new("item_storage_box");
         private static readonly Identifier AllowCleanupTag = new("allowcleanup");
         private static readonly Assembly BarotraumaAssembly = typeof(Item).Assembly;
         private static readonly Assembly XeAssembly = typeof(XeVaultSerializer).Assembly;
@@ -688,31 +680,8 @@ namespace XenoEnergistics.Storage
 
         public static bool IsExternalVirtualStorageSignature(bool hasConditionStorageComponent, IEnumerable<string>? tags)
         {
-            if (hasConditionStorageComponent)
-            {
-                return true;
-            }
-
-            if (tags != null)
-            {
-                foreach (var tag in tags)
-                {
-                    if (string.IsNullOrWhiteSpace(tag)) { continue; }
-                    if (string.Equals(tag, ConditionStorageTag.Value, StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(tag, ItemIoTag.Value, StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(tag, MaterialIoTag.Value, StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(tag, IoStorageTag.Value, StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(tag, IoBoxTag.Value, StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(tag, DataCardTag.Value, StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(tag, DisposableDataCardTag.Value, StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(tag, ItemStorageBoxTag.Value, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
+            return hasConditionStorageComponent ||
+                   XenoEnergistics.Compat.XeExternalStorageRegistry.HasAnyExternalStorageTag(tags);
         }
 
         public static bool IsExternalVirtualStorageItem(Item? item)

@@ -180,6 +180,7 @@ namespace XenoEnergistics.Core
         {
             pendingRoundStartInit = false;
             RunAllRoundResets();
+            XenoEnergistics.Compat.HomeAndHarborCompat.ClearTransientSaveGuard();
 #if SERVER
             XenoEnergistics.Net.ServerMessenger.ClearRoundCaches();
 #endif
@@ -212,6 +213,12 @@ namespace XenoEnergistics.Core
             // Never tick simulation/accounting while on RoundSummaryScreen, main menu, unloading, or
             // during CampaignMode.SelectSummaryScreen's background Task.Run(StartRound) transition.
             if (!IsActiveGameplayContext()) { return; }
+#if CLIENT
+            // Singleplayer Pause / Map tab / Settings / Console / Focus-Lost / Slideshow freezes
+            // Screen.Selected.Update and Entity.Spawner.Update while still firing PluginOnPostUpdateDelegate at 60Hz.
+            // Keep IsActiveGameplayContext() true for read-only HUD/display rendering, but pause all simulation ticks.
+            if (GameMain.Instance?.Paused == true) { return; }
+#endif
 
             if (pendingRoundStartInit)
             {
@@ -267,6 +274,7 @@ namespace XenoEnergistics.Core
             hookService = null;
 
             RunAllRoundResets();
+            XenoEnergistics.Compat.HomeAndHarborCompat.ClearTransientSaveGuard();
             XenoEnergistics.Compat.HomeAndHarborCompat.Reset();
             XeSessionLifecycle.RunStaticCacheResets();
             XeSessionLifecycle.ClearRegistrations();

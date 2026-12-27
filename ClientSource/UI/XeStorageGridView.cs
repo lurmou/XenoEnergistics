@@ -508,6 +508,13 @@ namespace XenoEnergistics.UI
             {
                 lines.Add(desc);
             }
+            if (ItemPrefab.Prefabs.TryGet(entry.Key.Identifier, out var tipPrefab) &&
+                XenoEnergistics.Compat.XeExternalStorageRegistry.IsOpaqueExternalMediaPrefab(tipPrefab))
+            {
+                string mediaHint = TextManager.Get("xe.compat.iostorage.datacard.tip")
+                    .Fallback("IO Storage item: insert into an IO Storage Fixed Terminal to unpack (not XE Terminal)").Value;
+                lines.Add($"‖color:#f2c44d‖{mediaHint}‖color:end‖");
+            }
 
             currentTooltip = RichString.Rich(string.Join("\n", lines));
             hasTooltip = true;

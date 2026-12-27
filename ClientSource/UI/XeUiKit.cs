@@ -397,6 +397,7 @@ namespace XenoEnergistics.UI
                 string next = text ?? string.Empty;
                 textAtFocus = next;
                 onCommit(next);
+                box.Deselect();
                 return true;
             };
             box.OnTextChanged += (_, text) =>
@@ -558,7 +559,7 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.02f
             };
             var sprite = prefab?.InventoryIcon ?? prefab?.Sprite;
-            if (sprite != null)
+            if (sprite != null && XeRuleIconHelper.IsSpriteDrawable(sprite))
             {
                 new GUIImage(new RectTransform(new Vector2(0.11f, 1f), rowLayout.RectTransform), sprite, scaleToFit: true)
                 {
@@ -771,6 +772,105 @@ namespace XenoEnergistics.UI
             if (commitVisible && root.Visible) { CommitVisibleNow(root); }
         }
 
+        private static double lastScrollWheelTime = double.NegativeInfinity;
+        private const double ScrollToolTipDebounceSeconds = 0.10;
+
+        public static void NotifyScrollWheelActive()
+        {
+            lastScrollWheelTime = Timing.TotalTime;
+        }
+
+        public static void SetDropDownToolTip(GUIDropDown? dropDown, LocalizedString? tooltip)
+        {
+            if (dropDown == null) { return; }
+            dropDown.ToolTip = string.Empty;
+            if (dropDown.ListBox != null)
+            {
+                dropDown.ListBox.ToolTip = string.Empty;
+            }
+            if (dropDown.Button == null) { return; }
+            LocalizedString tip = tooltip ?? string.Empty;
+            dropDown.Button.ToolTip = tip;
+            dropDown.Button.OnDrawToolTip = btn =>
+            {
+                btn.ToolTip = dropDown.Dropped ? string.Empty : tip;
+            };
+        }
+
+        public static GUIDropDown CreateDropDown(
+            RectTransform rectT,
+            int elementCount,
+            LocalizedString? buttonToolTip = null,
+            int minListWidthPx = 0)
+        {
+            var dd = new GUIDropDown(rectT, elementCount: elementCount);
+            if (dd.Button?.TextBlock != null)
+            {
+                dd.Button.TextBlock.AutoScaleHorizontal = true;
+            }
+            if (minListWidthPx > 0 && dd.ListBox != null)
+            {
+                dd.ListBox.RectTransform.MinSize = new Point(minListWidthPx, 0);
+            }
+            SetDropDownToolTip(dd, buttonToolTip);
+            return dd;
+        }
+
+        public static void SetSafeSprite(GUIImage? img, Sprite? sprite, Color? color = null)
+        {
+            if (img == null) { return; }
+            if (sprite != null && XeRuleIconHelper.IsSpriteDrawable(sprite))
+            {
+                img.Sprite = sprite;
+                if (color.HasValue) { img.Color = color.Value; }
+                img.Visible = true;
+            }
+            else
+            {
+                img.Sprite = null;
+                img.Visible = false;
+            }
+        }
+
+        public static GUITextBox CreateSearchBox(
+            RectTransform rectTransform,
+            string initialText = "",
+            LocalizedString? tooltip = null,
+            Action<string>? onTextChanged = null)
+        {
+            var box = new GUITextBox(
+                rectTransform,
+                initialText ?? string.Empty,
+                null,
+                null,
+                Alignment.Left,
+                wrap: false,
+                "",
+                null,
+                createClearButton: true)
+            {
+                OverflowClip = true
+            };
+            if (tooltip != null && !string.IsNullOrEmpty(tooltip.Value))
+            {
+                box.ToolTip = tooltip;
+            }
+            box.OnEnterPressed += (_, _) =>
+            {
+                box.Deselect();
+                return true;
+            };
+            if (onTextChanged != null)
+            {
+                box.OnTextChanged += (_, txt) =>
+                {
+                    onTextChanged(txt ?? string.Empty);
+                    return true;
+                };
+            }
+            return box;
+        }
+
         public static void SetClippedRowToolTip(GUIComponent row, GUIListBox listBox, LocalizedString tooltip)
         {
             if (row == null || listBox == null) { return; }
@@ -780,11 +880,20 @@ namespace XenoEnergistics.UI
             row.OnDrawToolTip = comp =>
             {
                 if (!ClippedToolTips.TryGetValue(comp, out var s)) { return; }
+                if ((Timing.TotalTime - lastScrollWheelTime) < ScrollToolTipDebounceSeconds)
+                {
+                    comp.ToolTip = string.Empty;
+                    return;
+                }
                 var view = listBox.Rect;
                 var rowRect = comp.Rect;
-                bool outOfView = !view.Contains(PlayerInput.MousePosition) ||
+                Vector2 mouse = PlayerInput.MousePosition;
+                bool outOfView = !view.Contains(mouse) ||
+                                 !rowRect.Contains(mouse) ||
                                  rowRect.Top < view.Top - 2 ||
-                                 rowRect.Bottom > view.Bottom + 2;
+                                 rowRect.Bottom > view.Bottom + 2 ||
+                                 rowRect.Left < view.Left - 2 ||
+                                 rowRect.Right > view.Right + 2;
                 comp.ToolTip = outOfView ? string.Empty : s.Text;
             };
         }

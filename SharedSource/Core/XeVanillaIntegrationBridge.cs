@@ -186,7 +186,13 @@ namespace XenoEnergistics.Core
                     typeof(IReadOnlyList<ItemPrefab>).MakeByRefType(),
                     typeof(int?)
                 });
-            TryPatch(harmony, tryTake, prefix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnUpgradeTryTakeResourcesPrefix)));
+            // Run at Priority.Last because HarmonyX (0Harmony 2.16) still invokes lower-priority prefixes
+            // after an earlier prefix returns false; checking (!__runOriginal && __result) avoids double-consume
+            // while still rescuing upgrades when another mod (e.g. IO Storage) sets __result=false on miss.
+            TryPatch(
+                harmony,
+                tryTake,
+                prefix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnUpgradeTryTakeResourcesPrefix)) { priority = Priority.Last });
 
             // Suppress false AI chatter when virtual ME disks hold ample fuel/oxygen/welding fuel/ammo
             PatchAiReportMethod(harmony, "Barotrauma.AIObjectiveFindDivingGear", "ReportOxygenTankCount", nameof(OnReportOxygenTankCountPrefix));
@@ -235,6 +241,12 @@ namespace XenoEnergistics.Core
                 nameof(CargoManager.SellItems),
                 new[] { typeof(Identifier), typeof(List<PurchasedItem>), typeof(Store.StoreTab) });
             TryPatch(harmony, clientSellItems, prefix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnClientSellItemsPrefix)));
+
+            var createMatCosts = AccessTools.Method(
+                typeof(UpgradeStore),
+                nameof(UpgradeStore.CreateMaterialCostsElement),
+                new[] { typeof(GUIListBox), typeof(IEnumerable<UpgradeResourceCost>), typeof(int?), typeof(bool) });
+            TryPatch(harmony, createMatCosts, postfix: new HarmonyMethod(typeof(XeVanillaIntegrationBridge), nameof(OnUpgradeCreateMaterialCostsElementPostfix)));
 #endif
         }
 
@@ -390,13 +402,24 @@ namespace XenoEnergistics.Core
             return restored;
         }
 
-        public static bool IsSafeVirtualL1SaleOrUpgradePrefab(ItemPrefab? prefab)
+        public static bool IsSafeVirtualL1SaleOrUpgradePrefab(ItemPrefab? prefab) => IsSafeVirtualSalePrefab(prefab);
+
+        public static bool IsSafeVirtualSalePrefab(ItemPrefab? prefab)
         {
             if (prefab == null) { return false; }
             if (prefab.Tags.Contains(XeCellTag)) { return false; }
             if (prefab.Identifier.Value.StartsWith("xe_energy_cell", StringComparison.OrdinalIgnoreCase)) { return false; }
             if (prefab.Tags.Contains(Tags.CargoMissionItem)) { return false; }
             if (!prefab.CanBeSold) { return false; }
+            return true;
+        }
+
+        public static bool IsSafeVirtualUpgradePrefab(ItemPrefab? prefab)
+        {
+            if (prefab == null) { return false; }
+            if (prefab.Tags.Contains(XeCellTag)) { return false; }
+            if (prefab.Identifier.Value.StartsWith("xe_energy_cell", StringComparison.OrdinalIgnoreCase)) { return false; }
+            if (prefab.Tags.Contains(Tags.CargoMissionItem)) { return false; }
             return true;
         }
 

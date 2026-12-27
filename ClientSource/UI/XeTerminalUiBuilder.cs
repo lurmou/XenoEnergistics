@@ -86,7 +86,7 @@ namespace XenoEnergistics.UI
         private GUIImage? defaultPresetPinBadge;
         private GUIFrame? terminalRootFrame;
         private GUIFrame? defaultPresetPopover;
-        private readonly List<(string Key, GUIButton Btn, GUITextBlock Check)> defaultPresetRows = new();
+        private readonly List<(string Key, GUIButton Btn, GUITickBox Check)> defaultPresetRows = new();
         private bool presetPopoverJustOpened;
         private GUIButton? freezeLayoutButton;
         private GUIImage? freezeLayoutIcon;
@@ -111,6 +111,55 @@ namespace XenoEnergistics.UI
         private bool lastDebugMode;
         private bool filterDirty = true;
         private TerminalTab lastRenderedTab = TerminalTab.Storage;
+
+        private static readonly Dictionary<ushort, WeakReference<XeTerminalUiBuilder>> OpenBuilders = new();
+
+        static XeTerminalUiBuilder()
+        {
+            XeSessionLifecycle.RegisterRoundReset("XeTerminalUiBuilder.OpenBuilders", static () => OpenBuilders.Clear());
+        }
+
+        internal static bool TryGetOpenBuilder(ushort terminalId, out XeTerminalUiBuilder builder)
+        {
+            builder = null!;
+            if (terminalId == 0 || !OpenBuilders.TryGetValue(terminalId, out var weak))
+            {
+                return false;
+            }
+            if (!weak.TryGetTarget(out var target) || target.terminalRootFrame == null)
+            {
+                OpenBuilders.Remove(terminalId);
+                return false;
+            }
+            builder = target;
+            return true;
+        }
+
+        internal bool ApplyExternalSearch(string query)
+        {
+            if (terminalRootFrame == null) { return false; }
+            string normalized = query ?? string.Empty;
+            SwitchTab(TerminalTab.Storage);
+            viewModel.SearchQuery = normalized;
+            if (searchBox != null && !string.Equals(searchBox.Text, normalized, StringComparison.Ordinal))
+            {
+                searchBox.Text = normalized;
+            }
+            storageGridView.ResetScroll();
+            filterDirty = true;
+            Refresh(force: true);
+            return true;
+        }
+
+        internal bool TryOpenCraftingForItem(Identifier targetId)
+        {
+            if (terminalRootFrame == null || targetId.IsEmpty || IsAccessPanelTerminal())
+            {
+                return false;
+            }
+            OpenCraftForItem(targetId);
+            return true;
+        }
 
         private bool IsAccessPanelTerminal() =>
             (Entity.FindEntityByID(terminalId) as Item)?.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>()?.IsAccessPanel == true;
@@ -164,6 +213,10 @@ namespace XenoEnergistics.UI
                 {
                     storageGridView.DrawHoveredTooltip(spriteBatch);
                 }
+                else if (viewModel.ActiveTab == TerminalTab.PowerCore)
+                {
+                    powerCoreTab.DrawHoveredTooltip(spriteBatch);
+                }
             })
             {
                 CanBeFocused = false
@@ -177,11 +230,21 @@ namespace XenoEnergistics.UI
             SwitchTab(isAccessPanel ? TerminalTab.Storage : viewModel.ActiveTab);
             XeCommandBus.OnTerminalPresetSynced -= HandleTerminalPresetSynced;
             XeCommandBus.OnTerminalPresetSynced += HandleTerminalPresetSynced;
+            if (terminalId != 0)
+            {
+                OpenBuilders[terminalId] = new WeakReference<XeTerminalUiBuilder>(this);
+            }
             Refresh(force: true);
         }
 
         public void Cleanup()
         {
+            if (terminalId != 0 &&
+                OpenBuilders.TryGetValue(terminalId, out var weak) &&
+                (!weak.TryGetTarget(out var existing) || ReferenceEquals(existing, this)))
+            {
+                OpenBuilders.Remove(terminalId);
+            }
             XeCommandBus.OnTerminalPresetSynced -= HandleTerminalPresetSynced;
             CloseDefaultPresetPopover();
             networkManagerTab.Cleanup();
@@ -492,10 +555,10 @@ namespace XenoEnergistics.UI
                 return true;
             };
 
-            contentFilterDropDown = new GUIDropDown(new RectTransform(new Vector2(0.28f, 1f), searchRow.RectTransform), elementCount: 3)
-            {
-                ToolTip = TextManager.Get("xe.tip.contentfilter")
-            };
+            contentFilterDropDown = XeUiKit.CreateDropDown(
+                new RectTransform(new Vector2(0.28f, 1f), searchRow.RectTransform),
+                elementCount: 3,
+                buttonToolTip: TextManager.Get("xe.tip.contentfilter"));
             contentFilterDropDown.AddItem(TextManager.Get("xe.ui.content.stored").Fallback("Stored"), TerminalContentFilter.StoredOnly);
             contentFilterDropDown.AddItem(TextManager.Get("xe.ui.content.all").Fallback("All+Craft"), TerminalContentFilter.StoredAndCraftable);
             contentFilterDropDown.AddItem(TextManager.Get("xe.ui.content.craftable").Fallback("Craftable"), TerminalContentFilter.CraftableOnly);
@@ -511,10 +574,10 @@ namespace XenoEnergistics.UI
                 return true;
             };
 
-            statusFilterDropDown = new GUIDropDown(new RectTransform(new Vector2(0.24f, 1f), searchRow.RectTransform), elementCount: 3)
-            {
-                ToolTip = TextManager.Get("xe.tip.statusfilter")
-            };
+            statusFilterDropDown = XeUiKit.CreateDropDown(
+                new RectTransform(new Vector2(0.24f, 1f), searchRow.RectTransform),
+                elementCount: 3,
+                buttonToolTip: TextManager.Get("xe.tip.statusfilter"));
             statusFilterDropDown.AddItem(TextManager.Get("xe.ui.filter.all").Fallback("All"), TerminalStatusFilter.All);
             statusFilterDropDown.AddItem(TextManager.Get("xe.ui.filter.usable").Fallback("Usable"), TerminalStatusFilter.UsableOnly);
             statusFilterDropDown.AddItem(TextManager.Get("xe.ui.filter.degraded").Fallback("Degraded"), TerminalStatusFilter.DegradedOnly);
@@ -851,12 +914,12 @@ namespace XenoEnergistics.UI
                     CanBeFocused = false
                 };
 
-                var check = new GUITextBlock(new RectTransform(new Vector2(0.14f, 1f), rowLayout.RectTransform), "✓", key == "whitelist" ? XeRuleIconHelper.GoldActive : XeRuleIconHelper.CyanActive, GUIStyle.SmallFont, Alignment.CenterRight)
+                var check = new GUITickBox(new RectTransform(new Vector2(0.56f, 0.56f), rowLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight), string.Empty, GUIStyle.SmallFont, "IndicatorLightGreen")
                 {
-                    Padding = Vector4.Zero,
-                    CanBeFocused = false,
+                    Selected = true,
                     Visible = false
                 };
+                XeUiKit.MakeReadOnlyLamp(check);
 
                 defaultPresetRows.Add((key, rowBtn, check));
             }
@@ -927,15 +990,12 @@ namespace XenoEnergistics.UI
 
         private void ApplyDefaultOpenPreset(string nextKey)
         {
-            if (Entity.FindEntityByID(terminalId) is Item item &&
-                !item.Removed &&
-                item.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>() is { } term)
-            {
-                string norm = Barotrauma.Items.Components.XeTerminalComponent.NormalizeDefaultOpenFilter(nextKey);
-                term.DefaultOpenFilter = norm;
-                XeCommandBus.RequestUpdateTerminalPreset(terminalId, norm, term.PinnedFilterIds, Character.Controlled);
-                UpdateFilterPresetButtons();
-            }
+            string norm = Barotrauma.Items.Components.XeTerminalComponent.NormalizeDefaultOpenFilter(nextKey);
+            string pinned = XenoEnergistics.Net.XeReadView.Current.TryGetTerminalPreset(terminalId, out _, out string p)
+                ? p
+                : string.Empty;
+            XeCommandBus.RequestUpdateTerminalPreset(terminalId, norm, pinned, Character.Controlled);
+            UpdateFilterPresetButtons();
             CloseDefaultPresetPopover();
         }
 
@@ -1548,7 +1608,7 @@ namespace XenoEnergistics.UI
             if (ShouldShowFeedbackBanner() && lastToastFeedbackVersion != viewModel.FeedbackVersion)
             {
                 lastToastFeedbackVersion = viewModel.FeedbackVersion;
-                if (!XeToastOverlay.IsVisible || viewModel.FeedbackIsError)
+                if (viewModel.FeedbackIsError || !XeToastOverlay.ShouldSuppressServerOkEcho)
                 {
                     XeToastOverlay.Show(
                         viewModel.FeedbackText,

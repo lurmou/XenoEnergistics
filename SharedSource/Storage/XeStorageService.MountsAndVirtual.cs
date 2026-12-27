@@ -745,6 +745,10 @@ namespace XenoEnergistics.Storage
                         continue;
                     }
 
+                    if (!XeExternalStorageRegistry.CanTransferPhysicallyInTerminal(it))
+                    {
+                        continue;
+                    }
                     int maxStack = Math.Min(it.Prefab.GetMaxStackSize(inv), mc.Container.GetMaxStackSize(slot));
                     var itemKey = XeItemVariantHelper.BuildItemKey(it, out var variantInfo);
                     items.Add(new ItemSnapshot(
@@ -1279,8 +1283,6 @@ namespace XenoEnergistics.Storage
                 tags.Contains(GeneticTag) ||
                 tags.Contains(DontTakeTag) ||
                 tags.Contains(IdCardTag) ||
-                tags.Contains(IoBoxTag) ||
-                tags.Contains(ItemStorageBoxTag) ||
                 XeVaultSerializer.IsExternalVirtualStorageSignature(false, System.Linq.Enumerable.Select(tags, static t => t.Value)))
             {
                 allowed = false;
@@ -1343,13 +1345,8 @@ namespace XenoEnergistics.Storage
 
         public static bool IsSafeForMachineConsumption(Item? item)
         {
-            if (item == null || item.Removed || item.IsInRemoveQueue) { return false; }
-            if (XeMissionBridge.IsProtectedMissionItem(item)) { return false; }
-            if (item.OrderedToBeIgnored || item.HasTag(Tags.IgnoredByAI))
-            {
-                return false;
-            }
-            if (item.GetComponent<XePackedFixtureComponent>() != null)
+            if (!XeItemPolicy.CanMoveAutomatedItem(item, allowExternalStorage: true)) { return false; }
+            if (item!.GetComponent<XePackedFixtureComponent>() != null)
             {
                 return false;
             }

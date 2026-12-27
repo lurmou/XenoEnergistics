@@ -452,7 +452,14 @@ namespace XenoEnergistics.UI
             {
                 OnClicked = (_, _) =>
                 {
-                    XeCommandBus.RequestVanillaDisplayBind(_activeDisplayId, unbind: true, null, Character.Controlled);
+                    var prev = _working.Clone();
+                    ushort dispId = _activeDisplayId;
+                    XeCommandBus.RequestVanillaDisplayBind(dispId, unbind: true, null, Character.Controlled);
+                    XeToastOverlay.SuppressNextServerOkEcho();
+                    XeToastOverlay.Show(
+                        TextManager.Get("xe.vanilladisplay.unbound.toast").Fallback("Display unbound").Value,
+                        XeToastTone.Undoable,
+                        () => XeCommandBus.RequestVanillaDisplayBind(dispId, unbind: false, prev, Character.Controlled));
                     return true;
                 }
             };

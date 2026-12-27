@@ -447,8 +447,8 @@ namespace XenoEnergistics.UI
             if (lastCatalogViewVersion != viewModel.Version)
             {
                 lastCatalogViewVersion = viewModel.Version;
-                viewModel.GetUsableCountsByIdentifier(stockByIdentifier);
-                viewModel.GetTotalCountsByIdentifier(totalStockByIdentifier);
+                viewModel.GetUsableCountsByIdentifier(stockByIdentifier, excludeAiLocked: true);
+                viewModel.GetTotalCountsByIdentifier(totalStockByIdentifier, excludeAiLocked: true);
                 RefreshDetail(force: false);
                 catalogPendingRebuild = true;
                 double targetTime = now + 0.35;
@@ -475,8 +475,8 @@ namespace XenoEnergistics.UI
             favoritesOnlyFilter = false;
             machineFilterId = string.Empty;
             recipeNavHistory.Clear();
-            viewModel.GetUsableCountsByIdentifier(stockByIdentifier);
-            viewModel.GetTotalCountsByIdentifier(totalStockByIdentifier);
+            viewModel.GetUsableCountsByIdentifier(stockByIdentifier, excludeAiLocked: true);
+            viewModel.GetTotalCountsByIdentifier(totalStockByIdentifier, excludeAiLocked: true);
 
             var specs = XeRecipeCatalog.GetSpecsForTarget(targetId);
             XeRecipeSpec? chosen = null;
@@ -586,32 +586,23 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.012f
             };
             craftSearchBox = CreateModeSearchBox(craftSubRow.RectTransform, 0.39f);
-            machineFilterDropDown = new GUIDropDown(
+            machineFilterDropDown = XeUiKit.CreateDropDown(
                 new RectTransform(new Vector2(0.41f, 0.96f), craftSubRow.RectTransform, Anchor.CenterLeft),
-                elementCount: 10)
+                elementCount: 10,
+                buttonToolTip: TextManager.Get("xe.craft.machinefilter.all").Fallback("All Machines"),
+                minListWidthPx: GUI.IntScale(260f));
+            machineFilterDropDown.OnSelected = (_, obj) =>
             {
-                ToolTip = TextManager.Get("xe.craft.machinefilter.all").Fallback("All Machines"),
-                OnSelected = (_, obj) =>
+                if (syncingMachineDropDown) { return true; }
+                string nextId = obj as string ?? string.Empty;
+                if (!string.Equals(machineFilterId, nextId, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (syncingMachineDropDown) { return true; }
-                    string nextId = obj as string ?? string.Empty;
-                    if (!string.Equals(machineFilterId, nextId, StringComparison.OrdinalIgnoreCase))
-                    {
-                        machineFilterId = nextId;
-                        UpdateFilterAndSortButtons();
-                        RefreshCatalog(force: true);
-                    }
-                    return true;
+                    machineFilterId = nextId;
+                    UpdateFilterAndSortButtons();
+                    RefreshCatalog(force: true);
                 }
+                return true;
             };
-            if (machineFilterDropDown.ListBox != null)
-            {
-                machineFilterDropDown.ListBox.RectTransform.MinSize = new Point(GUI.IntScale(260f), 0);
-            }
-            if (machineFilterDropDown.GetChild<GUIButton>() is { } ddBtn && ddBtn.TextBlock != null)
-            {
-                ddBtn.TextBlock.AutoScaleHorizontal = true;
-            }
             RefreshAvailableMachineFilters();
 
             craftableOnlyBorder = new GUIFrame(
@@ -1065,8 +1056,10 @@ namespace XenoEnergistics.UI
             if (machineFilterDropDown != null)
             {
                 string mfLabel = GetMachineFilterDisplayName(machineFilterId);
-                machineFilterDropDown.ToolTip = TextManager.GetWithVariable("xe.craft.machinefilter.tip", "%1", mfLabel)
-                    .Fallback($"Machine filter: {mfLabel}");
+                XeUiKit.SetDropDownToolTip(
+                    machineFilterDropDown,
+                    TextManager.GetWithVariable("xe.craft.machinefilter.tip", "%1", mfLabel)
+                        .Fallback($"Machine filter: {mfLabel}"));
                 if (!machineFilterDropDown.Dropped && !Equals(machineFilterDropDown.SelectedData, machineFilterId))
                 {
                     syncingMachineDropDown = true;
@@ -1385,13 +1378,37 @@ namespace XenoEnergistics.UI
                 {
                     if (selectedRuleId > 0)
                     {
+                        bool hadRule = TryGetSelectedAutoRule(out var snapshot);
+                        ushort capturedTerminalId = terminalId;
                         XeCommandBus.RequestAutoRuleUpdate(new XeNetAutoRuleUpdateRequest
                         {
-                            TerminalId = terminalId,
+                            TerminalId = capturedTerminalId,
                             Action = XeAutoRuleAction.Remove,
                             RuleId = selectedRuleId
                         }, Character.Controlled);
                         selectedRuleId = 0;
+                        if (hadRule)
+                        {
+                            XeToastOverlay.SuppressNextServerOkEcho();
+                            XeToastOverlay.Show(
+                                TextManager.Get("xe.craft.autorule.deleted").Fallback("Auto rule removed").Value,
+                                XeToastTone.Undoable,
+                                () =>
+                                {
+                                    XeCommandBus.RequestAutoRuleUpdate(new XeNetAutoRuleUpdateRequest
+                                    {
+                                        TerminalId = capturedTerminalId,
+                                        Action = XeAutoRuleAction.Upsert,
+                                        RuleId = 0,
+                                        Kind = snapshot.Kind,
+                                        TargetIdentifier = snapshot.TargetIdentifier,
+                                        RecipeHash = snapshot.RecipeHash,
+                                        TargetCount = snapshot.TargetCount,
+                                        TriggerBelow = snapshot.TriggerBelow,
+                                        Enabled = snapshot.Enabled
+                                    }, Character.Controlled);
+                                });
+                        }
                     }
                     return true;
                 }

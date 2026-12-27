@@ -149,8 +149,14 @@ namespace XenoEnergistics.Core
                 }
             }
 
-            bool termManaged = termItem.Submarine != null &&
-                               SubmarineBoundaryGuard.IsPlayerManagedSubmarine(termItem.Submarine, teamHint);
+            Submarine? termSub = termItem.Submarine;
+            if (termSub == null && termItem.GetRootInventoryOwner() is Entity rootOwner)
+            {
+                termSub = rootOwner.Submarine;
+            }
+
+            bool termManaged = termSub != null &&
+                               SubmarineBoundaryGuard.IsPlayerManagedSubmarine(termSub, teamHint);
             Submarine? fallbackCtrlSub = null;
             if (controllerSub == null && !termManaged)
             {
@@ -168,7 +174,7 @@ namespace XenoEnergistics.Core
                 }
             }
 
-            Submarine? chosen = SelectPreferredSubmarine(controllerSub, termItem.Submarine, termManaged, fallbackCtrlSub);
+            Submarine? chosen = SelectPreferredSubmarine(controllerSub, termSub, termManaged, fallbackCtrlSub);
             CharacterTeamType resolvedTeam = teamHint != CharacterTeamType.None
                 ? teamHint
                 : (chosen?.TeamID ?? CharacterTeamType.None);

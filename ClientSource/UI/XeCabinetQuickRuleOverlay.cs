@@ -703,9 +703,29 @@ namespace XenoEnergistics.UI
         private static void CommitConfig()
         {
             if (activeCabinetId == 0) { return; }
+            ushort cabId = activeCabinetId;
+            var prevConfig = lastCommittedConfig?.Clone();
             lastCommittedConfig = workingConfig.Clone();
-            XeCommandBus.RequestUpdateBusConfig(activeCabinetId, workingConfig.Clone(), Character.Controlled, sourceTerminalId: 0);
+            XeCommandBus.RequestUpdateBusConfig(cabId, workingConfig.Clone(), Character.Controlled, sourceTerminalId: 0);
             SyncPopoverVisuals(forceRebuild: false);
+            if (prevConfig != null)
+            {
+                XeToastOverlay.SuppressNextServerOkEcho();
+                XeToastOverlay.Show(
+                    TextManager.Get("xe.rule.saved").Fallback("Cabinet rule updated").Value,
+                    XeToastTone.Undoable,
+                    () =>
+                    {
+                        if (activeCabinetId == cabId)
+                        {
+                            workingConfig = prevConfig.Clone();
+                            lastCommittedConfig = prevConfig.Clone();
+                            lastRuleSig = string.Empty;
+                            SyncPopoverVisuals(forceRebuild: true);
+                        }
+                        XeCommandBus.RequestUpdateBusConfig(cabId, prevConfig.Clone(), Character.Controlled, sourceTerminalId: 0);
+                    });
+            }
         }
 
         private static void OnItemDropped(Identifier itemId)

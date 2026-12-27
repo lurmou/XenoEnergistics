@@ -39,7 +39,7 @@ namespace XenoEnergistics.Core
         public const byte LinkDirIncoming = 2;
 
         public static event Action<ushort, XePackedFixtureComponent>? OnPackedFixtureSynced;
-        public static event Action<ushort, ushort[], byte[], bool>? OnVanillaLinksRestored;
+        public static event Action<ushort, ushort[], byte[], bool, string, string>? OnVanillaLinksRestored;
 
         public static void NotifyPackedFixtureSynced(ushort itemId, XePackedFixtureComponent comp)
         {
@@ -198,6 +198,13 @@ namespace XenoEnergistics.Core
 
         private static Item? ResolveSavedLinkPartnerOnSub(Submarine sub, XePackedVanillaLink link, ushort ignoreId)
         {
+            if (!string.IsNullOrWhiteSpace(link.SubName) &&
+                !string.IsNullOrWhiteSpace(sub.Info?.Name) &&
+                !string.Equals(link.SubName.Trim(), sub.Info.Name.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
             if (link.EntityId != 0 &&
                 Entity.FindEntityByID(link.EntityId) is Item byId &&
                 !byId.Removed &&
@@ -218,15 +225,31 @@ namespace XenoEnergistics.Core
                     cand => cand.Submarine == sub &&
                             cand.ID != ignoreId &&
                             !XeNodeRegistry.IsXeNodeItem(cand) &&
-                            !IsUnsafeStructuralLinkPartner(cand));
+                            !IsUnsafeStructuralLinkPartner(cand),
+                    alsoFromConnectedSubs: false,
+                    requireSubNameMatch: true);
             }
             return null;
         }
 
-        public static void ApplySyncedVanillaLinks(Item spawned, ushort[]? partnerIds, byte[]? directionMasks, bool displaySideBySide)
+        public static void ApplySyncedVanillaLinks(
+            Item spawned,
+            ushort[]? partnerIds,
+            byte[]? directionMasks,
+            bool displaySideBySide,
+            string? overrideName = null,
+            string? description = null)
         {
             if (spawned == null || spawned.Removed) { return; }
             spawned.DisplaySideBySideWhenLinked = displaySideBySide;
+            if (!string.IsNullOrEmpty(overrideName))
+            {
+                spawned.OverrideName = new RawLString(overrideName);
+            }
+            if (!string.IsNullOrEmpty(description))
+            {
+                spawned.Description = description;
+            }
             if (partnerIds == null || directionMasks == null || spawned.Submarine == null) { return; }
             int count = Math.Min(partnerIds.Length, directionMasks.Length);
             for (int i = 0; i < count; i++)
@@ -624,7 +647,7 @@ namespace XenoEnergistics.Core
 
                 if (!XeDebugMode.Enabled)
                 {
-                    if (sub.TeamID != CharacterTeamType.None && actor.TeamID != CharacterTeamType.None && sub.TeamID != actor.TeamID)
+                    if (!XePermissionGuard.IsSameTeamForSubmarineAccess(actor, sub))
                     {
                         failReasonKey = "xe.linkfail.notsameteam";
                         return false;
@@ -677,6 +700,11 @@ namespace XenoEnergistics.Core
                     hasPhysicalItems = true;
                     break;
                 }
+            }
+            if (XenoEnergistics.Compat.XeExternalStorageRegistry.HasLockedOrUncertainStorage(target))
+            {
+                failReasonKey = "xe.relocator.notempty";
+                return false;
             }
             bool hasExternalOverflow = XenoEnergistics.Compat.XeContainerLogicalStock.HasExternalOverflow(target);
             if (hasPhysicalItems || hasExternalOverflow)
@@ -1055,18 +1083,26 @@ namespace XenoEnergistics.Core
                                 restoredMasks.Add(mask);
                             }
                         }
-                        if (restoredPartnerIds.Count > 0 || savedDisplaySideBySide)
+                        if (restoredPartnerIds.Count > 0 || savedDisplaySideBySide || !string.IsNullOrEmpty(savedOverrideName) || !string.IsNullOrEmpty(savedDesc))
                         {
                             OnVanillaLinksRestored?.Invoke(
                                 spawned.ID,
                                 restoredPartnerIds.ToArray(),
                                 restoredMasks.ToArray(),
-                                savedDisplaySideBySide);
+                                savedDisplaySideBySide,
+                                savedOverrideName,
+                                savedDesc);
                         }
                     }
-                    else if (savedDisplaySideBySide)
+                    else if (savedDisplaySideBySide || !string.IsNullOrEmpty(savedOverrideName) || !string.IsNullOrEmpty(savedDesc))
                     {
-                        OnVanillaLinksRestored?.Invoke(spawned.ID, Array.Empty<ushort>(), Array.Empty<byte>(), true);
+                        OnVanillaLinksRestored?.Invoke(
+                            spawned.ID,
+                            Array.Empty<ushort>(),
+                            Array.Empty<byte>(),
+                            savedDisplaySideBySide,
+                            savedOverrideName,
+                            savedDesc);
                     }
                     spawned.CurrentHull = Hull.FindHull(spawned.WorldPosition, targetHull);
                     if (spawned.GetComponent<Holdable>() is { } h && h.Attachable)

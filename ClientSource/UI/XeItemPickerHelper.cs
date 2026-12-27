@@ -93,25 +93,11 @@ namespace XenoEnergistics.UI
             };
 
             string seedQuery = initialQuery ?? string.Empty;
-            _searchBox = new GUITextBox(
+            _searchBox = XeUiKit.CreateSearchBox(
                 new RectTransform(Vector2.One, searchRow.RectTransform),
                 seedQuery,
-                null,
-                null,
-                Alignment.Left,
-                wrap: false,
-                "",
-                null,
-                createClearButton: true)
-            {
-                OverflowClip = true,
-                ToolTip = TextManager.Get("xe.display.picker.search")
-            };
-            _searchBox.OnTextChanged += (_, text) =>
-            {
-                RefreshResults(text ?? string.Empty, preserveScroll: 0f);
-                return true;
-            };
+                TextManager.Get("xe.display.picker.search"),
+                text => RefreshResults(text, preserveScroll: 0f));
 
             // Row 3: Matching items list reusing Terminal ListBoxElement rows (icon + name + right count/id)
             _resultsList = new GUIListBox(new RectTransform(new Vector2(1f, 0.72f), container.RectTransform), isHorizontal: false)
@@ -200,12 +186,10 @@ namespace XenoEnergistics.UI
             if (_selectedIcon != null)
             {
                 Sprite? sp = prefab?.InventoryIcon ?? prefab?.Sprite;
-                _selectedIcon.Sprite = sp;
-                _selectedIcon.Visible = sp != null;
-                if (prefab != null)
-                {
-                    _selectedIcon.Color = prefab.InventoryIcon != null ? prefab.InventoryIconColor : prefab.SpriteColor;
-                }
+                Color spColor = prefab != null && prefab.InventoryIcon != null
+                    ? prefab.InventoryIconColor
+                    : (prefab?.SpriteColor ?? Color.White);
+                XeUiKit.SetSafeSprite(_selectedIcon, sp, spColor);
             }
 
             if (_selectedStockLabel != null)

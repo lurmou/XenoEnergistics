@@ -269,8 +269,7 @@ namespace XenoEnergistics.Core
 
         private static void OnCampaignSwitchSubsPrefix()
         {
-            if (!XeRuntime.IsMainThread || Submarine.Unloading) { return; }
-            (XeServices.Storage as XenoEnergistics.Storage.XeStorageService)?.FlushDirtyCellPayloads();
+            XeSessionLifecycle.FlushAllPersistentItemState();
         }
 
         private static void OnWireConnectedPostfix(Connection newConnection, bool __result)
@@ -661,6 +660,11 @@ namespace XenoEnergistics.Core
 
         private static void OnGuiUpdatePostfix()
         {
+            if (PlayerInput.ScrollWheelSpeed != 0)
+            {
+                XenoEnergistics.UI.XeUiKit.NotifyScrollWheelActive();
+                GUI.UpdateMouseOn();
+            }
             XenoEnergistics.UI.XeUiKit.FlushPendingUpdateList();
         }
 #endif

@@ -46,10 +46,81 @@ namespace XenoEnergistics.Core
             }
         }
 
+#if CLIENT
+        private static void OnUpgradeCreateMaterialCostsElementPostfix(
+            GUIListBox list,
+            IEnumerable<UpgradeResourceCost> resourceCosts,
+            int? targetLevel,
+            bool clearList)
+        {
+            if (list?.Content == null || resourceCosts == null) { return; }
+            var costs = resourceCosts.Where(c => AppliesForLevel(c, targetLevel)).ToList();
+            if (costs.Count == 0) { return; }
+
+            var character = Character.Controlled;
+            List<Item> physItems;
+            try
+            {
+                physItems = (FindAllAllowedSubItemsMethod?.Invoke(null, new object?[] { character }) as IEnumerable<Item>)
+                    ?.Where(it => it != null && !it.Removed && !it.IsInRemoveQueue).ToList()
+                    ?? new List<Item>();
+            }
+            catch
+            {
+                physItems = new List<Item>();
+            }
+
+            var virtualCounts = new Dictionary<Identifier, int>();
+            if (Authority.IsServerAuthority && XeServices.Storage is XeStorageService storage)
+            {
+                CharacterTeamType team = character?.TeamID is { } t && t != CharacterTeamType.None
+                    ? t
+                    : (Submarine.MainSub?.TeamID ?? CharacterTeamType.Team1);
+                storage.CollectPlayerSubUpgradeEligibleCounts(virtualCounts, playerTeam: team, actor: character);
+            }
+            else if (Authority.IsClientOnly)
+            {
+                RequestClientVirtualStockIfStale(includeSellable: false);
+                foreach (var kv in ClientVirtualUpgradeL1Cache)
+                {
+                    virtualCounts[kv.Key] = kv.Value;
+                }
+            }
+
+            var children = list.Content.Children.ToList();
+            int startIdx = clearList ? 0 : Math.Max(0, children.Count - costs.Count);
+            int ci = 0;
+            for (int i = startIdx; i < children.Count && ci < costs.Count; i++)
+            {
+                var child = children[i];
+                if (child.FindChild("itemcounttext", recursive: true) is not GUITextBlock countText) { continue; }
+                var cost = costs[ci++];
+                int req = GetUpgradeCostAmount(cost);
+                int avail = 0;
+                for (int p = 0; p < physItems.Count; p++)
+                {
+                    if (CostMatchesItem(cost, physItems[p])) { avail++; }
+                }
+                foreach (var kv in virtualCounts)
+                {
+                    if (kv.Value <= 0) { continue; }
+                    if (!ItemPrefab.Prefabs.TryGet(kv.Key, out var pf) || pf == null || !IsSafeVirtualUpgradePrefab(pf)) { continue; }
+                    if (CostMatchesPrefab(cost, pf))
+                    {
+                        avail += kv.Value;
+                    }
+                }
+                bool enough = req <= avail;
+                countText.TextColor = enough ? GUIStyle.TextColorBright : GUIStyle.Red;
+            }
+        }
+#endif
+
         private static bool HasVirtualUsableWithTag(Identifier tag)
         {
             if (XeServices.Storage is not XeStorageService storage) { return false; }
-            return storage.CountPlayerSubVirtualL1Matching(pf => pf.Tags.Contains(tag), excludeAiLocked: false, usableOnly: true) > 0;
+            CharacterTeamType team = Submarine.MainSub?.TeamID ?? CharacterTeamType.Team1;
+            return storage.CountPlayerSubVirtualL1Matching(pf => pf.Tags.Contains(tag), excludeAiLocked: true, usableOnly: true, playerTeam: team) > 0;
         }
 
         private static void OnSubmarineCheckFuelPostfix(Submarine __instance, ref bool __result)
@@ -65,7 +136,8 @@ namespace XenoEnergistics.Core
         private static bool OnReportOxygenTankCountPrefix(ref int __result)
         {
             if (!Authority.IsServerAuthority || XeServices.Storage is not XeStorageService storage) { return true; }
-            int count = storage.CountPlayerSubVirtualL1Matching(pf => pf.Tags.Contains(OxygenSourceTag), excludeAiLocked: false, usableOnly: true);
+            CharacterTeamType team = Submarine.MainSub?.TeamID ?? CharacterTeamType.Team1;
+            int count = storage.CountPlayerSubVirtualL1Matching(pf => pf.Tags.Contains(OxygenSourceTag), excludeAiLocked: true, usableOnly: true, playerTeam: team);
             if (count > 0)
             {
                 __result = count;
@@ -119,7 +191,24 @@ namespace XenoEnergistics.Core
             var costs = resourceCosts.Where(c => AppliesForLevel(c, currentLevel)).ToList();
             if (costs.Count == 0) { return; }
 
-            var physItems = availableResources?.Where(it => it != null && !it.Removed && !it.IsInRemoveQueue).ToList() ?? new List<Item>();
+            List<Item> physItems;
+            if (availableResources != null)
+            {
+                physItems = availableResources.Where(it => it != null && !it.Removed && !it.IsInRemoveQueue).ToList();
+            }
+            else
+            {
+                try
+                {
+                    physItems = (FindAllAllowedSubItemsMethod?.Invoke(null, new object?[] { character }) as IEnumerable<Item>)
+                        ?.Where(it => it != null && !it.Removed && !it.IsInRemoveQueue).ToList()
+                        ?? new List<Item>();
+                }
+                catch
+                {
+                    physItems = new List<Item>();
+                }
+            }
             var usedPhys = new HashSet<ushort>();
             var virtualCounts = new Dictionary<Identifier, int>();
             if (Authority.IsServerAuthority && XeServices.Storage is XeStorageService storage)
@@ -127,7 +216,7 @@ namespace XenoEnergistics.Core
                 CharacterTeamType team = character?.TeamID is { } t && t != CharacterTeamType.None
                     ? t
                     : (Submarine.MainSub?.TeamID ?? CharacterTeamType.Team1);
-                storage.CollectPlayerSubVirtualL1Counts(virtualCounts, excludeAiLocked: true, usableOnly: true, playerTeam: team, excludeOutposts: true, actor: character);
+                storage.CollectPlayerSubUpgradeEligibleCounts(virtualCounts, playerTeam: team, actor: character);
             }
             else if (Authority.IsClientOnly)
             {
@@ -164,7 +253,7 @@ namespace XenoEnergistics.Core
                         if (satisfied >= req) { break; }
                         int avail = virtualCounts[keyId];
                         if (avail <= 0) { continue; }
-                        if (!ItemPrefab.Prefabs.TryGet(keyId, out var pf) || pf == null || !IsSafeVirtualL1SaleOrUpgradePrefab(pf)) { continue; }
+                        if (!ItemPrefab.Prefabs.TryGet(keyId, out var pf) || pf == null || !IsSafeVirtualUpgradePrefab(pf)) { continue; }
                         if (!CostMatchesPrefab(cost, pf)) { continue; }
                         int take = Math.Min(req - satisfied, avail);
                         virtualCounts[keyId] = avail - take;
@@ -189,7 +278,9 @@ namespace XenoEnergistics.Core
             ref bool __result,
             bool __runOriginal)
         {
-            if (!__runOriginal)
+            // If an earlier prefix (e.g. IO Storage) already succeeded and consumed resources, never double-consume.
+            // If an earlier prefix skipped original with __result == false (e.g. its own storage missed), recover below.
+            if (!__runOriginal && __result)
             {
                 return true;
             }
@@ -235,7 +326,7 @@ namespace XenoEnergistics.Core
                     break;
                 }
             }
-            if (physicalCoversAll)
+            if (physicalCoversAll && __runOriginal)
             {
                 return true;
             }
@@ -245,8 +336,8 @@ namespace XenoEnergistics.Core
                 ? t
                 : (Submarine.MainSub?.TeamID ?? CharacterTeamType.Team1);
             var virtualCounts = new Dictionary<Identifier, int>();
-            storage.CollectPlayerSubVirtualL1Counts(virtualCounts, excludeAiLocked: true, usableOnly: true, playerTeam: team, excludeOutposts: true, actor: character);
-            if (virtualCounts.Count == 0) { return true; }
+            storage.CollectPlayerSubUpgradeEligibleCounts(virtualCounts, playerTeam: team, actor: character);
+            if (virtualCounts.Count == 0 && !physicalCoversAll) { return true; }
 
             var physToConsume = new List<Item>();
             var physUsed = new HashSet<ushort>();
@@ -277,7 +368,7 @@ namespace XenoEnergistics.Core
                         if (got >= req) { break; }
                         int avail = virtualCounts[keyId];
                         if (avail <= 0) { continue; }
-                        if (!ItemPrefab.Prefabs.TryGet(keyId, out var pf) || pf == null || !IsSafeVirtualL1SaleOrUpgradePrefab(pf)) { continue; }
+                        if (!ItemPrefab.Prefabs.TryGet(keyId, out var pf) || pf == null || !IsSafeVirtualUpgradePrefab(pf)) { continue; }
                         if (!CostMatchesPrefab(cost, pf)) { continue; }
                         int take = Math.Min(req - got, avail);
                         virtualCounts[keyId] = avail - take;
@@ -302,17 +393,14 @@ namespace XenoEnergistics.Core
             }
 
             var takenPrefabs = new List<ItemPrefab>(physToConsume.Count + resolvedVirtual.Count);
-            // Consume virtual resources first and verify full fulfillment before queueing physical removals.
+            // Consume virtual/external resources first and verify full fulfillment before queueing physical removals.
             for (int i = 0; i < resolvedVirtual.Count; i++)
             {
                 var (id, pf, cnt) = resolvedVirtual[i];
-                int consumed = storage.TryConsumePlayerSubVirtualL1Matching(
+                int consumed = storage.TryConsumePlayerSubUpgradeEligibleMatching(
                     p => p.Identifier.Equals(id),
                     cnt,
-                    excludeAiLocked: true,
-                    usableOnly: true,
                     playerTeam: team,
-                    excludeOutposts: true,
                     actor: character);
                 for (int n = 0; n < consumed; n++)
                 {

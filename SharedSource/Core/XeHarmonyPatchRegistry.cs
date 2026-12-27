@@ -95,6 +95,7 @@ namespace XenoEnergistics.Core
             new("XeVanillaIntegrationBridge", "OnStoreRefreshItemsToSellFromSubPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.Store", "RefreshItemsToSellFromSub", 0, XeHarmonyPatchScope.ClientOnly),
             new("XeVanillaIntegrationBridge", "OnStoreBuyItemsPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.Store", "BuyItems", 0, XeHarmonyPatchScope.ClientOnly),
             new("XeVanillaIntegrationBridge", "OnClientSellItemsPrefix", XeHarmonyPatchKind.Prefix, "Barotrauma.CargoManager", "SellItems", 3, XeHarmonyPatchScope.ClientOnly),
+            new("XeVanillaIntegrationBridge", "OnUpgradeCreateMaterialCostsElementPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.UpgradeStore", "CreateMaterialCostsElement", 4, XeHarmonyPatchScope.ClientOnly),
         };
     }
 

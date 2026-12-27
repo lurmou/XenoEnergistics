@@ -183,10 +183,16 @@ namespace XenoEnergistics.Display
                 for (int b = 0; b < list.Count; b++)
                 {
                     var binding = list[b];
-                    if (binding.DisplayItemId != 0 &&
+                    bool subNameMismatch = !string.IsNullOrWhiteSpace(binding.SubName) &&
+                                           !string.IsNullOrWhiteSpace(item.Submarine?.Info?.Name) &&
+                                           !string.Equals(binding.SubName.Trim(), item.Submarine.Info.Name.Trim(), StringComparison.OrdinalIgnoreCase);
+                    if (!subNameMismatch &&
+                        binding.DisplayItemId != 0 &&
                         Entity.FindEntityByID(binding.DisplayItemId) is Item disp &&
                         disp.Submarine == item.Submarine &&
-                        IsVanillaDisplay(disp))
+                        IsVanillaDisplay(disp) &&
+                        (string.IsNullOrWhiteSpace(binding.PrefabId) ||
+                         string.Equals(disp.Prefab?.Identifier.Value, binding.PrefabId, StringComparison.OrdinalIgnoreCase)))
                     {
                         if (string.IsNullOrWhiteSpace(binding.PrefabId) && disp.Prefab != null)
                         {
@@ -198,13 +204,15 @@ namespace XenoEnergistics.Display
                         }
                         Bindings[binding.DisplayItemId] = binding;
                     }
-                    else if (binding.DisplayItemId == 0 &&
+                    else if (!subNameMismatch &&
                              XeEntityAnchor.TryFromNullable(binding.PrefabId, binding.SubName, binding.LocalX, binding.LocalY, out var anchor) &&
                              item.Submarine != null)
                     {
                         Item? matched = anchor.ResolveBestMatch(
                             item.Submarine,
-                            cand => IsVanillaDisplay(cand) && !Bindings.ContainsKey(cand.ID));
+                            cand => cand.Submarine == item.Submarine && IsVanillaDisplay(cand) && !Bindings.ContainsKey(cand.ID),
+                            alsoFromConnectedSubs: false,
+                            requireSubNameMatch: true);
                         if (matched != null)
                         {
                             binding.DisplayItemId = matched.ID;

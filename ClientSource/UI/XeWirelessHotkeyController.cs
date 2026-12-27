@@ -10,18 +10,13 @@ using Microsoft.Xna.Framework.Input;
 namespace XenoEnergistics.UI
 {
     /// <summary>
-    /// Handles the AE2-style wireless terminal hotkey (V) so a carried wireless terminal
+    /// Handles the AE2-style wireless terminal hotkey (O) so a carried wireless terminal
     /// can be opened/closed directly from hands, hotbar, pockets, or backpack without equipping it.
     /// </summary>
     public static class XeWirelessHotkeyController
     {
-        private const double ToastDurationSeconds = 2.5;
-
         private static bool suppressedWhileEquipped;
         public static ushort ActiveTerminalId { get; private set; }
-
-        private static string? toastText;
-        private static double toastUntil;
 
         public static bool IsSuppressedWhileEquipped => suppressedWhileEquipped;
 
@@ -84,7 +79,9 @@ namespace XenoEnergistics.UI
                     var found = FindCarriedWirelessTerminal(character);
                     if (found == null)
                     {
-                        ShowToast(TextManager.Get("xe.hotkey.nowireless").Fallback("Carry an XE Wireless Terminal in your inventory to open with O").Value);
+                        XeToastOverlay.Show(
+                            TextManager.Get("xe.hotkey.nowireless").Fallback("Carry an XE Wireless Terminal in your inventory to open with O").Value,
+                            XeToastTone.Error);
                     }
                     else if (character.HasEquippedItem(found) && !suppressedWhileEquipped)
                     {
@@ -94,7 +91,6 @@ namespace XenoEnergistics.UI
                     {
                         suppressedWhileEquipped = false;
                         ActiveTerminalId = found.ID;
-                        toastUntil = 0;
                     }
                 }
             }
@@ -155,18 +151,6 @@ namespace XenoEnergistics.UI
             {
                 activeItem.DrawHUD(spriteBatch, cam, character);
             }
-
-            if (!string.IsNullOrEmpty(toastText) && Timing.TotalTime < toastUntil)
-            {
-                Vector2 textSize = GUIStyle.Font.MeasureString(toastText);
-                Vector2 pos = new Vector2(
-                    (GameMain.GraphicsWidth - textSize.X) * 0.5f,
-                    GameMain.GraphicsHeight * 0.78f);
-                var bgRect = new Rectangle((int)pos.X - 10, (int)pos.Y - 4, (int)textSize.X + 20, (int)textSize.Y + 8);
-                GUI.DrawRectangle(spriteBatch, bgRect, Color.Black * 0.72f, isFilled: true);
-                GUIStyle.Font.DrawString(spriteBatch, toastText, pos + new Vector2(1f, 1f), Color.Black * 0.85f);
-                GUIStyle.Font.DrawString(spriteBatch, toastText, pos, Color.Orange);
-            }
         }
 
         public static void Close()
@@ -188,14 +172,6 @@ namespace XenoEnergistics.UI
         {
             ActiveTerminalId = 0;
             suppressedWhileEquipped = false;
-            toastText = null;
-            toastUntil = 0;
-        }
-
-        private static void ShowToast(string message)
-        {
-            toastText = message;
-            toastUntil = Timing.TotalTime + ToastDurationSeconds;
         }
 
         private static bool IsValidCarriedWirelessTerminal(Character character, Item? item, out XeTerminalComponent? termComp)

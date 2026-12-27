@@ -270,7 +270,7 @@ namespace XenoEnergistics.Display
             for (int i = 0; i < allGrids.Count; i++)
             {
                 var g = allGrids[i];
-                if (g.TeamId != CharacterTeamType.None && sub.TeamID != CharacterTeamType.None && !Character.IsOnFriendlyTeam(sub.TeamID, g.TeamId))
+                if (!XenoEnergistics.Core.XePermissionGuard.IsSameTeamForGridAccess(sub.TeamID, g.TeamId))
                 {
                     continue;
                 }
@@ -474,7 +474,7 @@ namespace XenoEnergistics.Display
             {
                 var g = allGrids[i];
                 if (!g.IsOnline) { continue; }
-                if (sub != null && g.TeamId != CharacterTeamType.None && sub.TeamID != CharacterTeamType.None && !Character.IsOnFriendlyTeam(sub.TeamID, g.TeamId))
+                if (sub != null && !XenoEnergistics.Core.XePermissionGuard.IsSameTeamForGridAccess(sub.TeamID, g.TeamId))
                 {
                     continue;
                 }

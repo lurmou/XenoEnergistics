@@ -240,7 +240,6 @@ namespace XenoEnergistics.UI
                         Color = new Color(210, 235, 240, 128),
                         HoverColor = new Color(120, 200, 220, 195),
                         PressedColor = new Color(85, 165, 185, 225),
-                        ToolTip = tipText,
                         OnClicked = (_, _) =>
                         {
                             JumpToCraftRecipe(capturedId);
@@ -257,10 +256,10 @@ namespace XenoEnergistics.UI
                         HoverColor = staticColor,
                         SelectedColor = staticColor,
                         CanBeFocused = true,
-                        ToolTip = tipText,
                         UserData = null
                     };
                 }
+                XeUiKit.SetClippedRowToolTip(tile, detailListBox, tipText);
 
                 var inner = new GUILayoutGroup(new RectTransform(new Vector2(0.92f, 0.82f), tile.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
                 {
@@ -457,8 +456,7 @@ namespace XenoEnergistics.UI
                             {
                                 Color = XeUiPalette.BorderSubtle,
                                 UserData = m.EntityId,
-                                Selected = selectedMachineFilterId == m.EntityId,
-                                ToolTip = $"{titleText}  {subText}"
+                                Selected = selectedMachineFilterId == m.EntityId
                             };
                             var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.95f, 0.80f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
                             {

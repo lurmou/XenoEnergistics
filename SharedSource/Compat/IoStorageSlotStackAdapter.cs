@@ -476,6 +476,48 @@ namespace XenoEnergistics.Compat
             }
         }
 
+        public bool HasLockedOrUncertainStorage(Item hostItem)
+        {
+            if (hostItem == null || hostItem.Removed)
+            {
+                return false;
+            }
+
+            var comp = FindSlotStackManagerComponent(hostItem);
+            if (comp == null)
+            {
+                return false;
+            }
+
+            if (!TryReadManagerMetadata(comp, out int capacity, out int maxPerSlot, out bool isLocked) ||
+                isLocked ||
+                capacity <= 0 ||
+                maxPerSlot <= 0)
+            {
+                return true;
+            }
+
+            var acc = GetManagerAccessors(comp.GetType());
+            if (acc.HasHighRiskInFlightAtSlot != null)
+            {
+                for (int slotIndex = 0; slotIndex < capacity; slotIndex++)
+                {
+                    try
+                    {
+                        if (acc.HasHighRiskInFlightAtSlot.Invoke(comp, new object[] { slotIndex }) is true)
+                        {
+                            return true;
+                        }
+                    }
+                    catch
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         public void CollectSlots(Item hostItem, List<XeExternalStorageSlot> outSlots)
         {
             if (hostItem == null || hostItem.Removed)

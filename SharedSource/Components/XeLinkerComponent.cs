@@ -364,9 +364,7 @@ namespace Barotrauma.Items.Components
                 if (source != null)
                 {
                     if (!XeDebugMode.Enabled &&
-                        (source.Submarine == null ||
-                        (source.Submarine.Info?.IsOutpost == true && source.Submarine.TeamID != character.TeamID) ||
-                        (source.Submarine.TeamID != CharacterTeamType.None && character.TeamID != CharacterTeamType.None && source.Submarine.TeamID != character.TeamID)))
+                        (source.Submarine == null || !XePermissionGuard.IsSameTeamForSubmarineAccess(character, source.Submarine)))
                     {
                         XeCommandBus.NotifyFeedback(source.ID, XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.linkfail.notsameteam"));
                         return true;
@@ -382,9 +380,7 @@ namespace Barotrauma.Items.Components
                 if (dispTarget != null)
                 {
                     if (!XeDebugMode.Enabled &&
-                        (dispTarget.Submarine == null ||
-                        (dispTarget.Submarine.Info?.IsOutpost == true && dispTarget.Submarine.TeamID != character.TeamID) ||
-                        (dispTarget.Submarine.TeamID != CharacterTeamType.None && character.TeamID != CharacterTeamType.None && dispTarget.Submarine.TeamID != character.TeamID)))
+                        (dispTarget.Submarine == null || !XePermissionGuard.IsSameTeamForSubmarineAccess(character, dispTarget.Submarine)))
                     {
                         XeCommandBus.NotifyFeedback(dispTarget.ID, XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.linkfail.notsameteam"));
                         return true;

@@ -20,6 +20,109 @@ namespace XenoEnergistics.Compat
         private static readonly Identifier DisposableDataCardTag = new("disposable_data_card");
         private static readonly Identifier ItemStorageBoxTag = new("item_storage_box");
 
+        private static readonly string[] AllExternalStorageTagValues =
+        {
+            ConditionStorageTag.Value,
+            ItemIoTag.Value,
+            MaterialIoTag.Value,
+            IoStorageTag.Value,
+            IoBoxTag.Value,
+            DataCardTag.Value,
+            DisposableDataCardTag.Value,
+            ItemStorageBoxTag.Value
+        };
+
+        public static bool HasExternalStorageTag(string? tag)
+        {
+            if (string.IsNullOrWhiteSpace(tag)) { return false; }
+            for (int i = 0; i < AllExternalStorageTagValues.Length; i++)
+            {
+                if (string.Equals(tag, AllExternalStorageTagValues[i], StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public static bool HasAnyExternalStorageTag(IEnumerable<string>? tags)
+        {
+            if (tags == null) { return false; }
+            foreach (var tag in tags)
+            {
+                if (HasExternalStorageTag(tag)) { return true; }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// True for portable opaque carrier items (e.g. IO Storage DataCard / DisposableDataCard)
+        /// that hold an external storageId reference without exposing live CollectSlots virtual stacks.
+        /// These must never be serialized into ME virtual cells, but may be physically stored/retrieved
+        /// between linked physical cabinets in the terminal.
+        /// </summary>
+        public static bool IsOpaqueExternalMediaPrefab(ItemPrefab? prefab)
+        {
+            if (prefab == null) { return false; }
+            return prefab.Tags.Contains(DataCardTag) || prefab.Tags.Contains(DisposableDataCardTag);
+        }
+
+        public static bool IsOpaqueExternalMedia(Item? item)
+        {
+            if (item == null || item.Removed) { return false; }
+            return IsOpaqueExternalMediaPrefab(item.Prefab) ||
+                   item.HasTag(DataCardTag) ||
+                   item.HasTag(DisposableDataCardTag);
+        }
+
+        /// <summary>
+        /// True when an item currently exposes live external virtual/overflow slots via a registered adapter.
+        /// </summary>
+        public static bool HasActiveExternalSlots(Item? item)
+        {
+            if (item == null || item.Removed) { return false; }
+            var buf = new List<XeExternalStorageSlot>();
+            CollectSlots(item, buf);
+            return buf.Count > 0;
+        }
+
+        /// <summary>
+        /// Single SSOT gate shared by Terminal Indexing, Extract, and Locate:
+        /// returns true when an item with NO live CollectSlots may be physically handled as a normal item
+        /// between linked physical cabinets (including DataCard / DisposableDataCard / empty ItemStorageBox),
+        /// while still blocking active slot-stack hosts whose contents are exposed as virtual slots.
+        /// Note: ME virtual cells ALWAYS forbid IsExternalStorageItem regardless of this helper.
+        /// </summary>
+        public static bool CanTransferPhysicallyInTerminal(Item? item)
+        {
+            if (item == null || item.Removed) { return false; }
+            if (HasLockedOrUncertainStorage(item)) { return false; }
+            if (IsOpaqueExternalMedia(item)) { return true; }
+            if (!IsExternalStorageItem(item)) { return true; }
+            // Empty external storage box/container with zero live virtual slots and no children may be physically moved.
+            if (item.OwnInventory != null && !item.OwnInventory.IsEmpty()) { return false; }
+            return !HasActiveExternalSlots(item);
+        }
+
+        /// <summary>
+        /// True when an automated mover (Sort, Import, Rebalance, PickupOut, Restock, Vacuum) may safely
+        /// extract or relocate a physical anchor item from <paramref name="hostItem"/> at <paramref name="slotIndex"/>.
+        /// Blocks conversion-locked / uncertain external storage and any slot with remaining virtual overflow.
+        /// </summary>
+        public static bool CanMutatePhysicalSlot(
+            Item? hostItem,
+            int slotIndex,
+            IReadOnlyDictionary<int, int>? virtualCountBySlot = null)
+        {
+            if (hostItem == null || hostItem.Removed) { return false; }
+            if (HasLockedOrUncertainStorage(hostItem)) { return false; }
+            if (virtualCountBySlot != null && virtualCountBySlot.TryGetValue(slotIndex, out int virt) && virt > 0)
+            {
+                return false;
+            }
+            return true;
+        }
+
         private static readonly object RegistryLock = new();
         private static IXeExternalStorageAdapter[] _adapters =
         {
@@ -89,6 +192,23 @@ namespace XenoEnergistics.Compat
             for (int i = 0; i < adapters.Length; i++)
             {
                 if (adapters[i].IsAdaptedHostComponent(componentType))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public static bool HasLockedOrUncertainStorage(Item? hostItem)
+        {
+            if (hostItem == null || hostItem.Removed)
+            {
+                return false;
+            }
+            var adapters = _adapters;
+            for (int i = 0; i < adapters.Length; i++)
+            {
+                if (adapters[i].HasLockedOrUncertainStorage(hostItem))
                 {
                     return true;
                 }

@@ -31,7 +31,8 @@ namespace XenoEnergistics.Storage
         private List<SortableContainerEntry> CollectSortableStorageContainers(
             ushort gridId,
             Character? actor,
-            bool skipSuitLockers)
+            bool skipSuitLockers,
+            bool excludeExternalStorage = true)
         {
             var byContainerId = new Dictionary<ushort, SortableContainerEntry>();
 
@@ -50,7 +51,8 @@ namespace XenoEnergistics.Storage
 
                     if (!_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
                     if (mc.Container.Inventory == null) { continue; }
-                    if (IsAnyRefillStation(mc.Item) || mc.Item.HasTag(DontTakeTag) || mc.Item.HasTag(IoBoxTag) || mc.Item.HasTag(ItemStorageBoxTag)) { continue; }
+                    if (IsAnyRefillStation(mc.Item) || mc.Item.HasTag(DontTakeTag)) { continue; }
+                    if (excludeExternalStorage && XeExternalStorageRegistry.IsExternalStorageItem(mc.Item)) { continue; }
                     if (skipSuitLockers && IsDivingSuitLocker(mc.Item)) { continue; }
                     if (!XeDebugMode.Enabled && actor != null && !mc.Container.HasRequiredItems(actor, addMessage: false)) { continue; }
                     if (IsContainerSelectedByAnyCharacter(mc.Item)) { continue; }
@@ -70,7 +72,8 @@ namespace XenoEnergistics.Storage
                     if (byContainerId.ContainsKey(containerId)) { continue; }
                     if (!_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
                     if (mc.Container.Inventory == null) { continue; }
-                    if (IsAnyRefillStation(mc.Item) || mc.Item.HasTag(DontTakeTag) || mc.Item.HasTag(IoBoxTag) || mc.Item.HasTag(ItemStorageBoxTag)) { continue; }
+                    if (IsAnyRefillStation(mc.Item) || mc.Item.HasTag(DontTakeTag)) { continue; }
+                    if (excludeExternalStorage && XeExternalStorageRegistry.IsExternalStorageItem(mc.Item)) { continue; }
                     if (skipSuitLockers && IsDivingSuitLocker(mc.Item)) { continue; }
                     if (!XeDebugMode.Enabled && actor != null && !mc.Container.HasRequiredItems(actor, addMessage: false)) { continue; }
                     if (IsContainerSelectedByAnyCharacter(mc.Item)) { continue; }
@@ -109,6 +112,7 @@ namespace XenoEnergistics.Storage
                 {
                     var src = containers[s];
                     if (src.Mounted.Item.HasTag(Tags.DontSellItems)) { continue; }
+                    if (XeExternalStorageRegistry.HasLockedOrUncertainStorage(src.Mounted.Item)) { continue; }
                     var srcInv = src.Mounted.Container.Inventory;
                     if (srcInv == null || srcInv.IsEmpty()) { continue; }
 
@@ -119,7 +123,15 @@ namespace XenoEnergistics.Storage
                     for (int i = 0; i < items.Count && moved < maxSortMoves; i++)
                     {
                         var item = items[i];
-                        if (item.Removed || item.HasTag(DontTakeTag) || XeExternalStorageRegistry.IsExternalStorageItem(item)) { continue; }
+                        if (!XeItemPolicy.CanMoveAutomatedItem(
+                                item,
+                                _pendingVirtualRemoveIds,
+                                respectAiLock: true,
+                                allowExternalStorage: false,
+                                isKeyAiLocked: it => IsKeyAiLocked(grid.GridId, XeItemVariantHelper.BuildItemKey(it, out _))))
+                        {
+                            continue;
+                        }
                         if (keepSeen != null && item.Prefab != null &&
                             XeTagFilter.ShouldKeepInCabinet(keepRules, invertKeep, item.Prefab.Identifier, item.Prefab.Category, item.Prefab.Tags, keepSeen))
                         {
@@ -214,7 +226,7 @@ namespace XenoEnergistics.Storage
                 return XeCommandResult.Fail(XeResultCode.NoMatchingBus, "xe.msg.nodrives");
             }
 
-            var containers = CollectSortableStorageContainers(grid.GridId, actor, skipSuitLockers: true);
+            var containers = CollectSortableStorageContainers(grid.GridId, actor, skipSuitLockers: true, excludeExternalStorage: false);
             if (containers.Count == 0)
             {
                 return XeCommandResult.Ok(0, "xe.msg.nothingtoimport");
@@ -231,6 +243,7 @@ namespace XenoEnergistics.Storage
                 {
                     var src = containers[s];
                     if (src.Mounted.Item.HasTag(Tags.DontSellItems)) { continue; }
+                    if (XeExternalStorageRegistry.HasLockedOrUncertainStorage(src.Mounted.Item)) { continue; }
                     var srcInv = src.Mounted.Container.Inventory;
                     if (srcInv == null) { continue; }
 
@@ -248,7 +261,12 @@ namespace XenoEnergistics.Storage
                         for (int i = 0; i < items.Count; i++)
                         {
                             var item = items[i];
-                            if (item.Removed || item.IsInRemoveQueue || item.Prefab == null || item.HasTag(DontTakeTag) || item.OrderedToBeIgnored || item.HasTag(Tags.IgnoredByAI) || _pendingVirtualRemoveIds.Contains(item.ID))
+                            if (!XeItemPolicy.CanMoveAutomatedItem(
+                                    item,
+                                    _pendingVirtualRemoveIds,
+                                    respectAiLock: true,
+                                    allowExternalStorage: false,
+                                    isKeyAiLocked: it => IsKeyAiLocked(grid.GridId, XeItemVariantHelper.BuildItemKey(it, out _))))
                             {
                                 continue;
                             }
@@ -294,11 +312,16 @@ namespace XenoEnergistics.Storage
                     for (int i = 0; i < items.Count && moved < maxImportItems; i++)
                     {
                         var item = items[i];
-                        if (item.Removed || item.IsInRemoveQueue || item.Prefab == null || item.HasTag(DontTakeTag) || item.OrderedToBeIgnored || item.HasTag(Tags.IgnoredByAI) || _pendingVirtualRemoveIds.Contains(item.ID))
+                        if (!XeItemPolicy.CanMoveAutomatedItem(
+                                item,
+                                _pendingVirtualRemoveIds,
+                                respectAiLock: true,
+                                allowExternalStorage: false,
+                                isKeyAiLocked: it => IsKeyAiLocked(grid.GridId, XeItemVariantHelper.BuildItemKey(it, out _))))
                         {
                             continue;
                         }
-                        if (HasRemainingVirtualAtSlot(remainingVirtualBySlot, srcInv.FindIndex(item)))
+                        if (!XeExternalStorageRegistry.CanMutatePhysicalSlot(src.Mounted.Item, srcInv.FindIndex(item), remainingVirtualBySlot))
                         {
                             continue;
                         }
@@ -442,11 +465,9 @@ namespace XenoEnergistics.Storage
                     for (int c = 0; c < childItems.Count; c++)
                     {
                         var child = childItems[c];
-                        if (child.Removed || child.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(child.ID) ||
+                        if (!XeItemPolicy.CanMoveAutomatedItem(child, _pendingVirtualRemoveIds, respectAiLock: true, allowExternalStorage: false) ||
                             child.ID == terminalId || ItemTreeContainsEntityId(child, terminalId) ||
-                            child.HasTag(DontTakeTag) || child.HasTag(IdCardTag) ||
-                            child.GetComponent<IdCard>() != null || child.GetComponent<XeTerminalComponent>() != null ||
-                            XeMissionBridge.IsProtectedMissionItem(child))
+                            child.HasTag(IdCardTag) || child.GetComponent<IdCard>() != null || child.GetComponent<XeTerminalComponent>() != null)
                         {
                             continue;
                         }
@@ -458,11 +479,9 @@ namespace XenoEnergistics.Storage
                             for (int n = 0; n < nestedItems.Count; n++)
                             {
                                 var inner = nestedItems[n];
-                                if (inner.Removed || inner.IsInRemoveQueue || _pendingVirtualRemoveIds.Contains(inner.ID) ||
+                                if (!XeItemPolicy.CanMoveAutomatedItem(inner, _pendingVirtualRemoveIds, respectAiLock: true, allowExternalStorage: false) ||
                                     inner.ID == terminalId || ItemTreeContainsEntityId(inner, terminalId) ||
-                                    inner.HasTag(DontTakeTag) || inner.HasTag(IdCardTag) ||
-                                    inner.GetComponent<IdCard>() != null || inner.GetComponent<XeTerminalComponent>() != null ||
-                                    XeMissionBridge.IsProtectedMissionItem(inner))
+                                    inner.HasTag(IdCardTag) || inner.GetComponent<IdCard>() != null || inner.GetComponent<XeTerminalComponent>() != null)
                                 {
                                     continue;
                                 }

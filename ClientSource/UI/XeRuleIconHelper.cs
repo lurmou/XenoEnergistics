@@ -180,17 +180,25 @@ namespace XenoEnergistics.UI
             }
         }
 
+        private static void SafeRemoveCachedSprite(Sprite? sprite)
+        {
+            if (sprite != null && !string.IsNullOrEmpty(sprite.FullPath))
+            {
+                sprite.Remove();
+            }
+        }
+
         public static void DisposeCachedSprites()
         {
-            cachedXeHeaderIcon?.Remove();
+            SafeRemoveCachedSprite(cachedXeHeaderIcon);
             cachedXeHeaderIcon = null;
             cachedXeHeaderTex = null;
-            cachedClockSprite?.Remove();
+            SafeRemoveCachedSprite(cachedClockSprite);
             cachedClockSprite = null;
             cachedClockTex = null;
             foreach (var sprite in CachedUiIcons.Values)
             {
-                sprite?.Remove();
+                SafeRemoveCachedSprite(sprite);
             }
             CachedUiIcons.Clear();
             cachedUiIconTex = null;

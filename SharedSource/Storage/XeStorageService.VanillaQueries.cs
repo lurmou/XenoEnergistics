@@ -18,19 +18,49 @@ namespace XenoEnergistics.Storage
             bool excludeOutposts,
             Character? actor)
         {
-            if (cellMc.Item == null || cellMc.Item.Removed) { return false; }
+            if (cellMc.Item == null || cellMc.Item.Removed || !cellMc.AccountedInTerminal) { return false; }
             var sub = cellMc.Item.Submarine;
             if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(sub, playerTeam)) { return false; }
-            if (excludeOutposts && sub?.Info != null &&
+            bool isPlayerSellableOutpost = sub != null && sub.AllowSellingItems;
+            if (excludeOutposts && !isPlayerSellableOutpost && sub?.Info != null &&
                 (sub.Info.Type == SubmarineType.Outpost || sub.Info.Type == SubmarineType.OutpostModule))
             {
                 return false;
             }
-            if (excludeOutposts && Submarine.MainSub != null && sub != Submarine.MainSub && !sub!.IsConnectedTo(Submarine.MainSub))
+            if (excludeOutposts && !isPlayerSellableOutpost && Submarine.MainSub != null && sub != Submarine.MainSub && !sub!.IsConnectedTo(Submarine.MainSub))
             {
                 return false;
             }
             if (actor != null && _boundNetwork != null && !_boundNetwork.HasStoragePermission(actor, cellMc.GridId))
+            {
+                return false;
+            }
+            return true;
+        }
+
+        private bool IsContainerEligibleForUpgradeQuery(
+            MountedContainer mc,
+            CharacterTeamType playerTeam,
+            Character? actor)
+        {
+            if (mc.Item == null || mc.Item.Removed || !mc.AccountedInTerminal) { return false; }
+            var sub = mc.Item.Submarine;
+            if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(sub, playerTeam)) { return false; }
+            bool isPlayerSellableOutpost = sub != null && sub.AllowSellingItems;
+            if (!isPlayerSellableOutpost && sub?.Info != null &&
+                (sub.Info.Type == SubmarineType.Outpost || sub.Info.Type == SubmarineType.OutpostModule))
+            {
+                return false;
+            }
+            if (!isPlayerSellableOutpost && Submarine.MainSub != null && sub != Submarine.MainSub && !sub!.IsConnectedTo(Submarine.MainSub))
+            {
+                return false;
+            }
+            if (actor != null && _boundNetwork != null && !_boundNetwork.HasStoragePermission(actor, mc.GridId))
+            {
+                return false;
+            }
+            if (actor != null && !XeDebugMode.Enabled && !mc.Container.HasRequiredItems(actor, addMessage: false))
             {
                 return false;
             }
@@ -55,7 +85,8 @@ namespace XenoEnergistics.Storage
                     total += cellMc.Cell.Store.CountTotalItemsForIdentifier(
                         itemIdentifier,
                         includeNestedVault: false,
-                        isKeyAllowed: k => !IsKeyAiLocked(gid, k));
+                        isKeyAllowed: k => !IsKeyAiLocked(gid, k),
+                        emptyVaultOnly: true);
                 }
                 return total;
             }
@@ -126,6 +157,188 @@ namespace XenoEnergistics.Storage
                     if (!IsCellEligibleForVanillaQuery(cellMc, playerTeam, excludeOutposts, actor)) { continue; }
                     cellMc.Cell.Store.AccumulateOwnedCounts(dest);
                 }
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+        }
+
+        /// <summary>
+        /// Unified upgrade/colony-build stock query covering ME L1, clean stateless Armory Vault items,
+        /// and active external IO Storage / Item IO Framework overflow slots on player subs &amp; player outposts.
+        /// </summary>
+        public void CollectPlayerSubUpgradeEligibleCounts(
+            Dictionary<Identifier, int> dest,
+            CharacterTeamType playerTeam = CharacterTeamType.None,
+            Character? actor = null)
+        {
+            if (dest == null) { return; }
+            EnsureNetworkBound();
+            EnterMountsScope();
+            try
+            {
+                string? currentLevelSeed = GameMain.GameSession?.LevelData?.Seed;
+                foreach (var cellMc in _mountedCells.Values)
+                {
+                    if (!IsCellEligibleForVanillaQuery(cellMc, playerTeam, excludeOutposts: true, actor)) { continue; }
+                    ushort gid = cellMc.GridId;
+                    Func<XeItemKey, bool> predicate = k => !IsKeyAiLocked(gid, k);
+                    cellMc.Cell.Store.CollectL1CountsByIdentifier(dest, predicate, usableOnly: true);
+                    cellMc.Cell.Store.CollectSellableStatelessVaultCounts(dest, predicate, static _ => 0, currentLevelSeed);
+                }
+
+                var extSlots = new List<XeExternalStorageSlot>();
+                foreach (var mc in _mountedContainers.Values)
+                {
+                    if (!IsContainerEligibleForUpgradeQuery(mc, playerTeam, actor)) { continue; }
+                    ushort gid = mc.GridId;
+                    extSlots.Clear();
+                    XeExternalStorageRegistry.CollectSlots(mc.Item, extSlots);
+                    for (int s = 0; s < extSlots.Count; s++)
+                    {
+                        var slot = extSlots[s];
+                        if (!slot.IsValid || slot.CurrentCount <= 0 || slot.ItemPrefab == null) { continue; }
+                        if (IsKeyAiLocked(gid, slot.Key)) { continue; }
+                        if (slot.ItemPrefab.Health > 0f && slot.ConditionPercentage <= 0.01f) { continue; }
+                        var id = slot.ItemPrefab.Identifier;
+                        dest.TryGetValue(id, out int prev);
+                        dest[id] = prev + slot.CurrentCount;
+                    }
+                    if (mc.Container.Inventory is { } inv && !inv.IsEmpty())
+                    {
+                        using var snap = XeInventorySnapshot.SnapshotAll(inv);
+                        for (int i = 0; i < snap.Count; i++)
+                        {
+                            var child = snap[i];
+                            if (child == null || child.Removed || child.IsInRemoveQueue) { continue; }
+                            extSlots.Clear();
+                            XeExternalStorageRegistry.CollectSlots(child, extSlots);
+                            for (int s = 0; s < extSlots.Count; s++)
+                            {
+                                var slot = extSlots[s];
+                                if (!slot.IsValid || slot.CurrentCount <= 0 || slot.ItemPrefab == null) { continue; }
+                                if (IsKeyAiLocked(gid, slot.Key)) { continue; }
+                                if (slot.ItemPrefab.Health > 0f && slot.ConditionPercentage <= 0.01f) { continue; }
+                                var id = slot.ItemPrefab.Identifier;
+                                dest.TryGetValue(id, out int prev);
+                                dest[id] = prev + slot.CurrentCount;
+                            }
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+        }
+
+        public int TryConsumePlayerSubUpgradeEligibleMatching(
+            Func<ItemPrefab, bool> prefabPredicate,
+            int requestedCount,
+            CharacterTeamType playerTeam = CharacterTeamType.None,
+            Character? actor = null)
+        {
+            if (prefabPredicate == null || requestedCount <= 0) { return 0; }
+            EnsureNetworkBound();
+            EnterMountsScope();
+            try
+            {
+                int remaining = requestedCount;
+                var modifiedCells = new HashSet<MountedCell>();
+                string? currentLevelSeed = GameMain.GameSession?.LevelData?.Seed;
+
+                // Pass 1: ME L1
+                foreach (var cellMc in _mountedCells.Values)
+                {
+                    if (remaining <= 0) { break; }
+                    if (!IsCellEligibleForVanillaQuery(cellMc, playerTeam, excludeOutposts: true, actor)) { continue; }
+                    ushort gid = cellMc.GridId;
+                    int took = cellMc.Cell.Store.TryConsumeL1Matching(k =>
+                    {
+                        if (IsKeyAiLocked(gid, k)) { return false; }
+                        return ItemPrefab.Prefabs.TryGet(k.Identifier, out var pf) && pf != null && prefabPredicate(pf);
+                    }, remaining, usableOnly: true);
+                    if (took > 0)
+                    {
+                        remaining -= took;
+                        modifiedCells.Add(cellMc);
+                    }
+                }
+
+                // Pass 2: clean stateless Armory Vault items
+                if (remaining > 0)
+                {
+                    foreach (var cellMc in _mountedCells.Values)
+                    {
+                        if (remaining <= 0) { break; }
+                        if (!IsCellEligibleForVanillaQuery(cellMc, playerTeam, excludeOutposts: true, actor)) { continue; }
+                        ushort gid = cellMc.GridId;
+                        int took = cellMc.Cell.Store.TryConsumeSellableStatelessVaultMatching(k =>
+                        {
+                            if (IsKeyAiLocked(gid, k)) { return false; }
+                            return ItemPrefab.Prefabs.TryGet(k.Identifier, out var pf) && pf != null && prefabPredicate(pf);
+                        }, remaining, static _ => 0, currentLevelSeed);
+                        if (took > 0)
+                        {
+                            remaining -= took;
+                            modifiedCells.Add(cellMc);
+                        }
+                    }
+                }
+
+                // Pass 3: active external IO Storage / Item IO Framework overflow slots on eligible cabinets
+                if (remaining > 0)
+                {
+                    var extSlots = new List<XeExternalStorageSlot>();
+                    foreach (var mc in _mountedContainers.Values)
+                    {
+                        if (remaining <= 0) { break; }
+                        if (!IsContainerEligibleForUpgradeQuery(mc, playerTeam, actor)) { continue; }
+                        ushort gid = mc.GridId;
+                        extSlots.Clear();
+                        XeExternalStorageRegistry.CollectSlots(mc.Item, extSlots);
+                        for (int s = 0; s < extSlots.Count && remaining > 0; s++)
+                        {
+                            var slot = extSlots[s];
+                            if (!slot.IsValid || slot.CurrentCount <= 0 || slot.ItemPrefab == null) { continue; }
+                            if (IsKeyAiLocked(gid, slot.Key) || !prefabPredicate(slot.ItemPrefab)) { continue; }
+                            if (slot.ItemPrefab.Health > 0f && slot.ConditionPercentage <= 0.01f) { continue; }
+                            int consumed = XeExternalStorageRegistry.TryConsume(in slot, remaining);
+                            if (consumed > 0) { remaining -= consumed; }
+                        }
+
+                        if (remaining > 0 && mc.Container.Inventory is { } inv && !inv.IsEmpty())
+                        {
+                            using var snap = XeInventorySnapshot.SnapshotAll(inv);
+                            for (int i = 0; i < snap.Count && remaining > 0; i++)
+                            {
+                                var child = snap[i];
+                                if (child == null || child.Removed || child.IsInRemoveQueue) { continue; }
+                                extSlots.Clear();
+                                XeExternalStorageRegistry.CollectSlots(child, extSlots);
+                                for (int s = 0; s < extSlots.Count && remaining > 0; s++)
+                                {
+                                    var slot = extSlots[s];
+                                    if (!slot.IsValid || slot.CurrentCount <= 0 || slot.ItemPrefab == null) { continue; }
+                                    if (IsKeyAiLocked(gid, slot.Key) || !prefabPredicate(slot.ItemPrefab)) { continue; }
+                                    if (slot.ItemPrefab.Health > 0f && slot.ConditionPercentage <= 0.01f) { continue; }
+                                    int consumed = XeExternalStorageRegistry.TryConsume(in slot, remaining);
+                                    if (consumed > 0) { remaining -= consumed; }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                foreach (var cellMc in modifiedCells)
+                {
+                    MarkCellDirtyForSync(cellMc);
+                    cellMc.Cell.SyncPayloadFromStore(force: true);
+                }
+
+                return requestedCount - remaining;
             }
             finally
             {
@@ -375,10 +588,13 @@ namespace XenoEnergistics.Storage
                     if (!string.IsNullOrWhiteSpace(cfg.StockQuota))
                     {
                         var quotas = XeTagFilter.ParseStockQuota(cfg.StockQuota);
+                        var allLogical = new Dictionary<Identifier, int>();
+                        var usableLogical = new Dictionary<Identifier, int>();
+                        XeContainerLogicalStock.AccumulateLogicalCounts(mc.Item, inv, usableLogical, allLogical);
                         for (int q = 0; q < quotas.Length; q++)
                         {
                             if (quotas[q].Identifier != itemId || quotas[q].TargetCount <= 0) { continue; }
-                            int current = CountItemsByPrefab(inv, itemId);
+                            allLogical.TryGetValue(itemId, out int current);
                             if (current < quotas[q].TargetCount)
                             {
                                 return true;
@@ -405,11 +621,15 @@ namespace XenoEnergistics.Storage
                     if (!string.IsNullOrWhiteSpace(cfg.KeepList))
                     {
                         var keeps = XeTagFilter.ParseKeepList(cfg.KeepList);
+                        var allLogical = new Dictionary<Identifier, int>();
+                        var usableLogical = new Dictionary<Identifier, int>();
+                        XeContainerLogicalStock.AccumulateLogicalCounts(mc.Item, inv, usableLogical, allLogical);
                         for (int k = 0; k < keeps.Length; k++)
                         {
                             if (string.Equals(keeps[k].Token, itemIdStr, StringComparison.OrdinalIgnoreCase))
                             {
-                                if (keeps[k].MaxCount == int.MaxValue || CountItemsByPrefab(inv, itemId) < keeps[k].MaxCount)
+                                allLogical.TryGetValue(itemId, out int curKeep);
+                                if (keeps[k].MaxCount == int.MaxValue || curKeep < keeps[k].MaxCount)
                                 {
                                     return true;
                                 }

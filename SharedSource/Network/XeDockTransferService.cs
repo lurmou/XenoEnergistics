@@ -144,7 +144,7 @@ namespace XenoEnergistics.Network
             if (!XeDebugMode.Enabled)
             {
                 if (!XePermissionGuard.IsSameTeamForSubmarineAccess(actor, termSub) ||
-                    (actor!.TeamID != CharacterTeamType.None && grid.TeamId != CharacterTeamType.None && actor.TeamID != grid.TeamId))
+                    !XePermissionGuard.IsSameTeamForGridAccess(actor!.TeamID, grid.TeamId))
                 {
                     return XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.linkfail.notsameteam");
                 }

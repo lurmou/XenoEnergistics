@@ -487,7 +487,7 @@
   <xe.power.health.criticalonly>重要機器のみ</xe.power.health.criticalonly>
   <xe.power.health.tip>優先度別のリアルタイム給電率:\n‖color:#f2c44d‖重要: %1%‖color:end‖   ‖color:#c8d6dc‖標準: %2%‖color:end‖   ‖color:#8da2ad‖低: %3%‖color:end‖</xe.power.health.tip>
   <xe.power.trend.title>90秒 電力・エネルギー推移</xe.power.trend.title>
-  <xe.power.trend.legend>‖color:#4ce69e‖左軸(緑): マトリクス残量%‖color:end‖   ‖color:#f2c44d‖右軸(金): 総発電量kW‖color:end‖   ‖color:#4cd4f0‖右軸(水): 無線負荷kW‖color:end‖   ‖color:#ff6e6e‖赤帯: 負荷遮断‖color:end‖</xe.power.trend.legend>
+  <xe.power.trend.legend>‖color:#4ce69e‖緑：電力%‖color:end‖  ‖color:#f2c44d‖金：総発電‖color:end‖  ‖color:#4cd4f0‖青：無線負荷‖color:end‖  ‖color:#ff6e6e‖赤：制限‖color:end‖</xe.power.trend.legend>
   <xe.power.trend.empty>電力テレメトリを収集中...</xe.power.trend.empty>
   <xe.power.nocontroller>この潜水艦にオンラインの XE ホストターミナルがありません</xe.power.nocontroller>
   <xe.power.ups.active>UPS 稼働中 (%1%)</xe.power.ups.active>
@@ -576,7 +576,7 @@
   <xe.msg.bulkautozoned>%1 個の未設定収納を自動区分しました</xe.msg.bulkautozoned>
   <xe.power.nodes.header>XE 内蔵ノード電力（自動給電）</xe.power.nodes.header>
   <xe.power.breakdown.discharge>マトリクス放電: %1 kW</xe.power.breakdown.discharge>
-  <xe.power.breakdown.deficit>不足 / 電圧低下: %1 kW</xe.power.breakdown.deficit>
+  <xe.power.breakdown.deficit>電力不足：%1 kW</xe.power.breakdown.deficit>
   <xe.power.breakdown.xebreak>ホスト %1 / ドライブ %2 / 自動機 %3 / 画面 %4 kW</xe.power.breakdown.xebreak>
   <xe.power.breakdown.totaldemand>総需要負荷: %1 kW</xe.power.breakdown.totaldemand>
   <xe.power.breakdown.supply>原子炉出力: %1 kW</xe.power.breakdown.supply>
@@ -952,4 +952,52 @@
   <xe.dock.msg.nothing>Nothing to unload or restock right now.</xe.dock.msg.nothing>
   <xe.dock.msg.notdocked>Not docked to a player-owned base or submarine.</xe.dock.msg.notdocked>
   <xe.dock.msg.cooldown>Cooling down (%1s)</xe.dock.msg.cooldown>
+  <xe.power.breakdown.shore>Shore Power: %1 kW</xe.power.breakdown.shore>
+  <xe.power.breakdown.shipbat>Ship Battery Discharge: %1 kW</xe.power.breakdown.shipbat>
+  <xe.wpower.tier.critical.tip>Critical: Last to shed on overload or low power</xe.wpower.tier.critical.tip>
+  <xe.wpower.tier.standard.tip>Standard: Shed second on overload or low power</xe.wpower.tier.standard.tip>
+  <xe.wpower.tier.low.tip>Low: First to shed to conserve power</xe.wpower.tier.low.tip>
+  <xe.power.dev.unenroll.tip>Remove device from wireless power</xe.power.dev.unenroll.tip>
+  <xe.power.dev.unenrolled.toast>Removed from wireless power: %1</xe.power.dev.unenrolled.toast>
+  <xe.wpower.unenrollall.toast>Removed %1 wireless power devices</xe.wpower.unenrollall.toast>
+  <xe.net.unlinkall.toast>Unlinked %1 containers</xe.net.unlinkall.toast>
+  <xe.vanilladisplay.unbound.toast>Display unbound</xe.vanilladisplay.unbound.toast>
+  <xe.hud.card.deleted>HUD card removed</xe.hud.card.deleted>
+  <xe.craft.autorule.deleted>自動ルールを削除しました</xe.craft.autorule.deleted>
+  <xe.hud.preset.applied>HUD レイアウトを更新しました</xe.hud.preset.applied>
+  <xe.rule.saved>ロッカールールを更新しました</xe.rule.saved>
+  <xe.display.state.on>状態：オン</xe.display.state.on>
+  <xe.display.state.off>状態：オフ</xe.display.state.off>
+  <xe.display.color.fmt>色：%1</xe.display.color.fmt>
+  <xe.display.color.cyan>シアン</xe.display.color.cyan>
+  <xe.display.color.white>白</xe.display.color.white>
+  <xe.display.color.green>緑</xe.display.color.green>
+  <xe.display.color.amber>アンバー</xe.display.color.amber>
+  <xe.display.color.red>赤</xe.display.color.red>
+  <xe.display.size.fmt>サイズ：%1</xe.display.size.fmt>
+  <xe.display.size.small>小</xe.display.size.small>
+  <xe.display.size.normal>標準</xe.display.size.normal>
+  <xe.display.size.large>大</xe.display.size.large>
+  <xe.compat.iostorage.datacard.tip>IO Storage アイテム：IO Storage 固定式ストレージ端末に入れて展開（XE 端末不可）</xe.compat.iostorage.datacard.tip>
+  <xe.power.breakdown.wireless>無線負荷：%1 kW（%2、%3、%4）</xe.power.breakdown.wireless>
+  <xe.power.breakdown.xeheader>XE 機器：%1 kW</xe.power.breakdown.xeheader>
+  <xe.power.breakdown.margin>電力余裕：%1 kW</xe.power.breakdown.margin>
+  <xe.power.node.host>ホスト</xe.power.node.host>
+  <xe.power.node.drive>ドライブ</xe.power.node.drive>
+  <xe.power.node.machine>自動機</xe.power.node.machine>
+  <xe.power.node.display>モニター</xe.power.node.display>
+  <xe.power.card.title>電力内訳</xe.power.card.title>
+  <xe.power.card.supplytotal>供給合計</xe.power.card.supplytotal>
+  <xe.power.card.loadtotal>負荷合計</xe.power.card.loadtotal>
+  <xe.power.card.margin>電力余裕</xe.power.card.margin>
+  <xe.power.card.deficit>電力不足</xe.power.card.deficit>
+  <xe.power.card.shed>制限</xe.power.card.shed>
+  <xe.power.shore>陸電出力</xe.power.shore>
+  <xe.power.reactor>原子炉出力</xe.power.reactor>
+  <xe.power.breakdown.shipbat.short>艦載電池</xe.power.breakdown.shipbat.short>
+  <xe.power.breakdown.discharge.short>マトリクス放電</xe.power.breakdown.discharge.short>
+  <xe.power.breakdown.xeheader.short>XE 機器</xe.power.breakdown.xeheader.short>
+  <xe.power.breakdown.charge.short>マトリクス充電</xe.power.breakdown.charge.short>
+  <xe.power.card.top>消費電力上位</xe.power.card.top>
+  <xe.power.card.topmore>他 %1 台稼働中</xe.power.card.topmore>
 </infotexts>

@@ -487,7 +487,7 @@
   <xe.power.health.criticalonly>Só Críticos</xe.power.health.criticalonly>
   <xe.power.health.tip>Fornecimento ao Vivo por Prioridade:\n‖color:#f2c44d‖Crítico: %1%‖color:end‖   ‖color:#c8d6dc‖Padrão: %2%‖color:end‖   ‖color:#8da2ad‖Baixo: %3%‖color:end‖</xe.power.health.tip>
   <xe.power.trend.title>Tendência de Energia e Potência (90s)</xe.power.trend.title>
-  <xe.power.trend.legend>‖color:#4ce69e‖Esq(Verde): Matriz %‖color:end‖   ‖color:#f2c44d‖Dir(Ouro): Geração Total kW‖color:end‖   ‖color:#4cd4f0‖Dir(Ciano): Carga Sem Fio kW‖color:end‖   ‖color:#ff6e6e‖Vermelho: Corte‖color:end‖</xe.power.trend.legend>
+  <xe.power.trend.legend>‖color:#4ce69e‖Verde: Matriz %‖color:end‖  ‖color:#f2c44d‖Ouro: Geração kW‖color:end‖  ‖color:#4cd4f0‖Ciano: Sem fio kW‖color:end‖  ‖color:#ff6e6e‖Verm.: Corte‖color:end‖</xe.power.trend.legend>
   <xe.power.trend.empty>Coletando telemetria de energia...</xe.power.trend.empty>
   <xe.power.nocontroller>Nenhum Terminal Host XE online encontrado neste submarino</xe.power.nocontroller>
   <xe.power.ups.active>NOBREAK ATIVO (%1%)</xe.power.ups.active>
@@ -576,7 +576,7 @@
   <xe.msg.bulkautozoned>%1 armários vazios auto-zoneados</xe.msg.bulkautozoned>
   <xe.power.nodes.header>Nós XE Integrados (Autoalimentados)</xe.power.nodes.header>
   <xe.power.breakdown.discharge>Descarga da Matriz: %1 kW</xe.power.breakdown.discharge>
-  <xe.power.breakdown.deficit>Déficit / Subtensão: %1 kW</xe.power.breakdown.deficit>
+  <xe.power.breakdown.deficit>Déficit: %1 kW</xe.power.breakdown.deficit>
   <xe.power.breakdown.xebreak>Host %1 / Drive %2 / Máq %3 / Tela %4 kW</xe.power.breakdown.xebreak>
   <xe.power.breakdown.totaldemand>Demanda total: %1 kW</xe.power.breakdown.totaldemand>
   <xe.power.breakdown.supply>Saída do Reator: %1 kW</xe.power.breakdown.supply>
@@ -952,4 +952,52 @@ Clique para configurar Apenas manter / Cota de estoque</xe.ui.cabxe.tip>
   <xe.dock.msg.nothing>Nothing to unload or restock right now.</xe.dock.msg.nothing>
   <xe.dock.msg.notdocked>Not docked to a player-owned base or submarine.</xe.dock.msg.notdocked>
   <xe.dock.msg.cooldown>Cooling down (%1s)</xe.dock.msg.cooldown>
+  <xe.power.breakdown.shore>Shore Power: %1 kW</xe.power.breakdown.shore>
+  <xe.power.breakdown.shipbat>Ship Battery Discharge: %1 kW</xe.power.breakdown.shipbat>
+  <xe.wpower.tier.critical.tip>Critical: Last to shed on overload or low power</xe.wpower.tier.critical.tip>
+  <xe.wpower.tier.standard.tip>Standard: Shed second on overload or low power</xe.wpower.tier.standard.tip>
+  <xe.wpower.tier.low.tip>Low: First to shed to conserve power</xe.wpower.tier.low.tip>
+  <xe.power.dev.unenroll.tip>Remove device from wireless power</xe.power.dev.unenroll.tip>
+  <xe.power.dev.unenrolled.toast>Removed from wireless power: %1</xe.power.dev.unenrolled.toast>
+  <xe.wpower.unenrollall.toast>Removed %1 wireless power devices</xe.wpower.unenrollall.toast>
+  <xe.net.unlinkall.toast>Unlinked %1 containers</xe.net.unlinkall.toast>
+  <xe.vanilladisplay.unbound.toast>Display unbound</xe.vanilladisplay.unbound.toast>
+  <xe.hud.card.deleted>HUD card removed</xe.hud.card.deleted>
+  <xe.craft.autorule.deleted>Regra automática removida</xe.craft.autorule.deleted>
+  <xe.hud.preset.applied>Layout do HUD atualizado</xe.hud.preset.applied>
+  <xe.rule.saved>Regra do armário atualizada</xe.rule.saved>
+  <xe.display.state.on>ESTADO: LIGADO</xe.display.state.on>
+  <xe.display.state.off>ESTADO: DESLIGADO</xe.display.state.off>
+  <xe.display.color.fmt>Cor: %1</xe.display.color.fmt>
+  <xe.display.color.cyan>Ciano</xe.display.color.cyan>
+  <xe.display.color.white>Branco</xe.display.color.white>
+  <xe.display.color.green>Verde</xe.display.color.green>
+  <xe.display.color.amber>Âmbar</xe.display.color.amber>
+  <xe.display.color.red>Vermelho</xe.display.color.red>
+  <xe.display.size.fmt>Tamanho: %1</xe.display.size.fmt>
+  <xe.display.size.small>Pequeno</xe.display.size.small>
+  <xe.display.size.normal>Normal</xe.display.size.normal>
+  <xe.display.size.large>Grande</xe.display.size.large>
+  <xe.compat.iostorage.datacard.tip>Item do IO Storage: insira no Terminal Fixo do IO Storage para extrair (não no Terminal XE)</xe.compat.iostorage.datacard.tip>
+  <xe.power.breakdown.wireless>Carga sem fio: %1 kW (%2, %3, %4)</xe.power.breakdown.wireless>
+  <xe.power.breakdown.xeheader>Dispositivos XE: %1 kW</xe.power.breakdown.xeheader>
+  <xe.power.breakdown.margin>Margem de energia: %1 kW</xe.power.breakdown.margin>
+  <xe.power.node.host>Núcleo</xe.power.node.host>
+  <xe.power.node.drive>Unidades</xe.power.node.drive>
+  <xe.power.node.machine>Máquinas</xe.power.node.machine>
+  <xe.power.node.display>Telas</xe.power.node.display>
+  <xe.power.card.title>Resumo de Energia</xe.power.card.title>
+  <xe.power.card.supplytotal>Geração Total</xe.power.card.supplytotal>
+  <xe.power.card.loadtotal>Carga Total</xe.power.card.loadtotal>
+  <xe.power.card.margin>Margem</xe.power.card.margin>
+  <xe.power.card.deficit>Déficit</xe.power.card.deficit>
+  <xe.power.card.shed>Corte</xe.power.card.shed>
+  <xe.power.shore>Energia do Cais</xe.power.shore>
+  <xe.power.reactor>Saída do Reator</xe.power.reactor>
+  <xe.power.breakdown.shipbat.short>Bateria</xe.power.breakdown.shipbat.short>
+  <xe.power.breakdown.discharge.short>Descarga Matriz</xe.power.breakdown.discharge.short>
+  <xe.power.breakdown.xeheader.short>Disp. XE</xe.power.breakdown.xeheader.short>
+  <xe.power.breakdown.charge.short>Carga Matriz</xe.power.breakdown.charge.short>
+  <xe.power.card.top>Maiores Consumidores</xe.power.card.top>
+  <xe.power.card.topmore>+%1 dispositivos ativos</xe.power.card.topmore>
 </infotexts>

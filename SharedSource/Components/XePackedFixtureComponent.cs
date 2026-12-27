@@ -58,7 +58,7 @@ namespace Barotrauma.Items.Components
         public override void Load(ContentXElement componentElement, bool usePrefabValues, IdRemap idRemap, bool isNetworkMessage)
         {
             base.Load(componentElement, usePrefabValues, idRemap, isNetworkMessage);
-            if (!isNetworkMessage && idRemap != null && !string.IsNullOrWhiteSpace(SavedVanillaLinksJson))
+            if (!isNetworkMessage && idRemap != null && !ReferenceEquals(idRemap, IdRemap.DiscardId) && !string.IsNullOrWhiteSpace(SavedVanillaLinksJson))
             {
                 SavedVanillaLinksJson = XeFixtureRelocatorService.RemapSerializedVanillaLinks(
                     SavedVanillaLinksJson,

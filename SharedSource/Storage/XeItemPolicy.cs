@@ -262,6 +262,51 @@ namespace XenoEnergistics.Storage
             return true;
         }
 
+        public static bool CanAccessContainer(Barotrauma.Items.Components.ItemContainer? cont, Character? actor)
+        {
+            if (cont == null || cont.Inventory == null) { return false; }
+            if (cont.Inventory.Locked) { return false; }
+            if (!XeDebugMode.Enabled && actor != null && !cont.HasRequiredItems(actor, addMessage: false)) { return false; }
+            return true;
+        }
+
+        public struct ProvenanceAccumulator
+        {
+            public bool StolenDuringRound;
+            public bool AllowStealing;
+            public bool SpawnedInNonPlayerOutpost;
+            public bool AllowSellingIfSpawnedInCurrentOutpost;
+            public string? OriginalLocationSeed;
+
+            public static ProvenanceAccumulator Create() => new() { AllowStealing = true };
+
+            public void Include(Item? candidate)
+            {
+                if (candidate == null) { return; }
+                StolenDuringRound |= candidate.StolenDuringRound;
+                if (!candidate.AllowStealing) { AllowStealing = false; }
+                if (candidate.SpawnedInNonPlayerOutpostOrSubmarine) { SpawnedInNonPlayerOutpost = true; }
+                if (candidate.AllowSellingIfSpawnedInCurrentOutpost) { AllowSellingIfSpawnedInCurrentOutpost = true; }
+                if (string.IsNullOrEmpty(OriginalLocationSeed) && !string.IsNullOrEmpty(candidate.OriginalLocationSeed))
+                {
+                    OriginalLocationSeed = candidate.OriginalLocationSeed;
+                }
+            }
+
+            public readonly void ApplyTo(Item? dest)
+            {
+                if (dest == null || dest.Removed) { return; }
+                dest.StolenDuringRound = StolenDuringRound;
+                dest.AllowStealing = AllowStealing;
+                dest.SpawnedInNonPlayerOutpostOrSubmarine = SpawnedInNonPlayerOutpost;
+                dest.AllowSellingIfSpawnedInCurrentOutpost = AllowSellingIfSpawnedInCurrentOutpost;
+                if (!string.IsNullOrEmpty(OriginalLocationSeed))
+                {
+                    dest.OriginalLocationSeed = OriginalLocationSeed;
+                }
+            }
+        }
+
         public static bool IsProtectedQuickDepositItem(Item? item)
         {
             if (item == null || item.Removed) { return true; }

@@ -202,6 +202,20 @@ namespace XenoEnergistics.UI
                 return;
             }
 
+            if (dir.WirelessApIds != null && dir.WirelessApIds.Length > 0)
+            {
+                var driveIds = BuildDriveIdSet(dir.Drives);
+                for (int i = 0; i < dir.WirelessApIds.Length; i++)
+                {
+                    if (!driveIds.Contains(dir.WirelessApIds[i]))
+                    {
+                        selectedKind = SourceKind.WirelessAp;
+                        selectedEntityId = dir.WirelessApIds[i];
+                        return;
+                    }
+                }
+            }
+
             if (dir.WirelessBridges != null && dir.WirelessBridges.Length > 0)
             {
                 selectedKind = SourceKind.WirelessBridge;
@@ -619,9 +633,11 @@ namespace XenoEnergistics.UI
                 bool showVirt = virt.Length > 0 &&
                                 MatchesVirtualRoomFilter(virt) &&
                                 MatchesTextQuery(TextManager.Get("xe.ui.virtualcabs").Fallback("Auto-Mounted").Value, string.Empty, null, null);
+                var driveIdsForOther = BuildDriveIdSet(drives);
                 var matchedAps = new List<ushort>(aps.Length);
                 for (int i = 0; i < aps.Length; i++)
                 {
+                    if (driveIdsForOther.Contains(aps[i])) { continue; }
                     if (MatchesLeftQuery(GetEntityName(aps[i], "Wireless AP"), GetRoomName(aps[i]), null, null))
                     {
                         matchedAps.Add(aps[i]);
@@ -856,6 +872,19 @@ namespace XenoEnergistics.UI
             return MatchesRoomFilter(room) && MatchesTextQuery(name, room, allowTags, denyTags);
         }
 
+        private static HashSet<ushort> BuildDriveIdSet(XeNetDriveDirectoryEntry[]? drives)
+        {
+            var set = new HashSet<ushort>();
+            if (drives != null)
+            {
+                for (int i = 0; i < drives.Length; i++)
+                {
+                    set.Add(drives[i].DriveId);
+                }
+            }
+            return set;
+        }
+
         private void CountNodesInActiveRoom(XeNetGridDirectorySync dir, out int driveCount, out int busCount, out int otherCount)
         {
             var drives = dir.Drives ?? Array.Empty<XeNetDriveDirectoryEntry>();
@@ -863,12 +892,18 @@ namespace XenoEnergistics.UI
             var virt = dir.VirtualContainerIds ?? Array.Empty<ushort>();
             var aps = dir.WirelessApIds ?? Array.Empty<ushort>();
             var bridges = dir.WirelessBridges ?? Array.Empty<XeNetWirelessBridgeEntry>();
+            var driveIds = BuildDriveIdSet(drives);
 
             if (string.IsNullOrEmpty(leftRoomFilter))
             {
                 driveCount = drives.Length;
                 busCount = buses.Length;
-                otherCount = (virt.Length > 0 ? 1 : 0) + aps.Length + bridges.Length;
+                int uniqueAps = 0;
+                for (int i = 0; i < aps.Length; i++)
+                {
+                    if (!driveIds.Contains(aps[i])) { uniqueAps++; }
+                }
+                otherCount = (virt.Length > 0 ? 1 : 0) + uniqueAps + bridges.Length;
                 return;
             }
 
@@ -885,6 +920,7 @@ namespace XenoEnergistics.UI
             otherCount = (virt.Length > 0 && MatchesVirtualRoomFilter(virt)) ? 1 : 0;
             for (int i = 0; i < aps.Length; i++)
             {
+                if (driveIds.Contains(aps[i])) { continue; }
                 if (MatchesRoomFilter(GetRoomName(aps[i]))) { otherCount++; }
             }
             for (int i = 0; i < bridges.Length; i++)
@@ -1036,9 +1072,9 @@ namespace XenoEnergistics.UI
             {
                 Color = new Color(210, 235, 240, 125),
                 UserData = sel,
-                Selected = isSelected,
-                ToolTip = tooltip
+                Selected = isSelected
             };
+            XeUiKit.SetClippedRowToolTip(rowFrame, sourceListBox, tooltip);
 
             var outer = new GUILayoutGroup(new RectTransform(new Vector2(0.94f, 0.78f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
             {

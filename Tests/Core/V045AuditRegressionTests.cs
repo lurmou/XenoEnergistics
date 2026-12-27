@@ -381,7 +381,7 @@ namespace XenoEnergistics.Tests.Core
         }
 
         [Fact]
-        public async System.Threading.Tasks.Task Hotfix046_XeRuntime_IsMainThread_UsesEngineMainThreadNotLoaderThread()
+        public void Hotfix046_XeRuntime_IsMainThread_UsesEngineMainThreadNotLoaderThread()
         {
             var mainThreadProp = typeof(GameMain).GetProperty("MainThread", BindingFlags.Public | BindingFlags.Static)!;
             var mainThreadIdField = typeof(XeRuntime).GetField("mainThreadId", BindingFlags.NonPublic | BindingFlags.Static)!;
@@ -395,7 +395,10 @@ namespace XenoEnergistics.Tests.Core
                 mainThreadIdField.SetValue(null, System.Threading.Thread.CurrentThread.ManagedThreadId + 9999);
 
                 Assert.True(XeRuntime.IsMainThread);
-                bool workerIsMain = await System.Threading.Tasks.Task.Run(() => XeRuntime.IsMainThread);
+                bool workerIsMain = true;
+                var worker = new System.Threading.Thread(() => workerIsMain = XeRuntime.IsMainThread);
+                worker.Start();
+                worker.Join();
                 Assert.False(workerIsMain);
             }
             finally
@@ -493,6 +496,90 @@ namespace XenoEnergistics.Tests.Core
             Assert.Equal("steelcabinet", hop2Pending[0].PrefabId);
             Assert.Equal("MyColony", hop2Pending[0].SubName);
             Assert.Equal("weldingfueltank:4", hop2Pending[0].Config.StockQuota);
+        }
+
+        [Fact]
+        public void Audit047_HomeAndHarbor_FinalizerAndClearTransientSaveGuardResetDepth()
+        {
+            var depthField = typeof(HomeAndHarborCompat).GetField("_savingOutpostDepth", BindingFlags.NonPublic | BindingFlags.Static)!;
+            var finalizerMethod = typeof(HomeAndHarborCompat).GetMethod("OnAfterSaveCurrentOutpostFinalizer", BindingFlags.NonPublic | BindingFlags.Static)!;
+            try
+            {
+                depthField.SetValue(null, 1);
+                Assert.True(HomeAndHarborCompat.IsSavingOutpost);
+
+                var boom = new InvalidOperationException("simulated dlc save failure");
+                var returned = finalizerMethod.Invoke(null, new object?[] { boom });
+                Assert.Same(boom, returned);
+                Assert.False(HomeAndHarborCompat.IsSavingOutpost);
+
+                depthField.SetValue(null, 3);
+                Assert.True(HomeAndHarborCompat.IsSavingOutpost);
+                HomeAndHarborCompat.ClearTransientSaveGuard();
+                Assert.False(HomeAndHarborCompat.IsSavingOutpost);
+            }
+            finally
+            {
+                HomeAndHarborCompat.ClearTransientSaveGuard();
+            }
+        }
+
+        [Fact]
+        public void Audit047_EntityAnchor_ResolveBestMatchDefaultsToSameSubOnly()
+        {
+            var method = typeof(XeEntityAnchor).GetMethod(nameof(XeEntityAnchor.ResolveBestMatch))!;
+            var parms = method.GetParameters();
+            var alsoConnected = Array.Find(parms, p => p.Name == "alsoFromConnectedSubs");
+            var requireSubName = Array.Find(parms, p => p.Name == "requireSubNameMatch");
+            Assert.NotNull(alsoConnected);
+            Assert.Equal(false, alsoConnected!.DefaultValue);
+            Assert.NotNull(requireSubName);
+            Assert.Equal(true, requireSubName!.DefaultValue);
+        }
+
+        [Fact]
+        public void Audit047_ExternalStorageRegistry_ExposesLockedOrUncertainStorageGuard()
+        {
+            var adapter = new LockedTestAdapter();
+            XeExternalStorageRegistry.Register(adapter);
+            try
+            {
+                Assert.False(XeExternalStorageRegistry.HasLockedOrUncertainStorage(null));
+                Assert.True(adapter.HasLockedOrUncertainStorage(null!));
+                Assert.NotNull(typeof(IoStorageSlotStackAdapter).GetMethod(nameof(IXeExternalStorageAdapter.HasLockedOrUncertainStorage)));
+            }
+            finally
+            {
+                XeExternalStorageRegistry.Unregister(adapter.ModKey);
+            }
+        }
+
+        [Fact]
+        public void Audit047_VanillaLinkSync_IncludesOverrideNameAndDescription()
+        {
+            var type = typeof(XeNetVanillaLinkSync);
+            Assert.NotNull(type.GetField(nameof(XeNetVanillaLinkSync.OverrideName)));
+            Assert.NotNull(type.GetField(nameof(XeNetVanillaLinkSync.Description)));
+        }
+
+        [Fact]
+        public void Audit047_ControllerComponent_OverridesSaveToRefreshLiveAnchors()
+        {
+            var saveMethod = typeof(XeControllerComponent).GetMethod("Save", BindingFlags.Public | BindingFlags.Instance);
+            Assert.NotNull(saveMethod);
+            Assert.Equal(typeof(XeControllerComponent), saveMethod!.DeclaringType);
+        }
+
+        private sealed class LockedTestAdapter : IXeExternalStorageAdapter
+        {
+            public string ModKey => "audit_locked_test";
+            public bool IsExternalStorageItem(Item item) => false;
+            public void CollectSlots(Item hostItem, List<XeExternalStorageSlot> outSlots) { }
+            public bool TryRefreshSlot(in XeExternalStorageSlot slot, out XeExternalStorageSlot liveSlot) { liveSlot = default; return false; }
+            public bool CanAcceptDeposit(in XeExternalStorageSlot slot, Item incomingItem) => false;
+            public bool TryDeposit(in XeExternalStorageSlot slot, Item incomingItem) => false;
+            public int TryConsume(in XeExternalStorageSlot slot, int requestedCount) => 0;
+            public bool HasLockedOrUncertainStorage(Item hostItem) => true;
         }
     }
 }

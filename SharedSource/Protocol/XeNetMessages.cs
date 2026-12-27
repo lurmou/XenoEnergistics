@@ -1438,6 +1438,12 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize(ArrayMaxSize = XeNetLimits.MaxSmallEntries)]
         public byte[] DirectionMasks;
+
+        [NetworkSerialize]
+        public string OverrideName;
+
+        [NetworkSerialize]
+        public string Description;
     }
 
     [NetworkSerialize]

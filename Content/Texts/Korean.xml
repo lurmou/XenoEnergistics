@@ -487,7 +487,7 @@
   <xe.power.health.criticalonly>핵심 장치만</xe.power.health.criticalonly>
   <xe.power.health.tip>우선순위별 실시간 전력 공급률:\n‖color:#f2c44d‖핵심: %1%‖color:end‖   ‖color:#c8d6dc‖표준: %2%‖color:end‖   ‖color:#8da2ad‖낮음: %3%‖color:end‖</xe.power.health.tip>
   <xe.power.trend.title>90초 전력 및 에너지 추이</xe.power.trend.title>
-  <xe.power.trend.legend>‖color:#4ce69e‖좌축(초록): 매트릭스 잔량%‖color:end‖   ‖color:#f2c44d‖우축(금): 총 발전량 kW‖color:end‖   ‖color:#4cd4f0‖우축(청록): 무선 부하 kW‖color:end‖   ‖color:#ff6e6e‖빨강: 부하 차단‖color:end‖</xe.power.trend.legend>
+  <xe.power.trend.legend>‖color:#4ce69e‖초록: 전력%‖color:end‖  ‖color:#f2c44d‖금색: 발전 kW‖color:end‖  ‖color:#4cd4f0‖청록: 무선 kW‖color:end‖  ‖color:#ff6e6e‖빨강: 제한‖color:end‖</xe.power.trend.legend>
   <xe.power.trend.empty>전력 데이터 수집 중...</xe.power.trend.empty>
   <xe.power.nocontroller>이 잠수함에 온라인 XE 호스트 터미널이 없습니다</xe.power.nocontroller>
   <xe.power.ups.active>UPS 작동 중 (%1%)</xe.power.ups.active>
@@ -952,4 +952,52 @@
   <xe.dock.msg.nothing>Nothing to unload or restock right now.</xe.dock.msg.nothing>
   <xe.dock.msg.notdocked>Not docked to a player-owned base or submarine.</xe.dock.msg.notdocked>
   <xe.dock.msg.cooldown>Cooling down (%1s)</xe.dock.msg.cooldown>
+  <xe.power.breakdown.shore>Shore Power: %1 kW</xe.power.breakdown.shore>
+  <xe.power.breakdown.shipbat>Ship Battery Discharge: %1 kW</xe.power.breakdown.shipbat>
+  <xe.wpower.tier.critical.tip>Critical: Last to shed on overload or low power</xe.wpower.tier.critical.tip>
+  <xe.wpower.tier.standard.tip>Standard: Shed second on overload or low power</xe.wpower.tier.standard.tip>
+  <xe.wpower.tier.low.tip>Low: First to shed to conserve power</xe.wpower.tier.low.tip>
+  <xe.power.dev.unenroll.tip>Remove device from wireless power</xe.power.dev.unenroll.tip>
+  <xe.power.dev.unenrolled.toast>Removed from wireless power: %1</xe.power.dev.unenrolled.toast>
+  <xe.wpower.unenrollall.toast>Removed %1 wireless power devices</xe.wpower.unenrollall.toast>
+  <xe.net.unlinkall.toast>Unlinked %1 containers</xe.net.unlinkall.toast>
+  <xe.vanilladisplay.unbound.toast>Display unbound</xe.vanilladisplay.unbound.toast>
+  <xe.hud.card.deleted>HUD card removed</xe.hud.card.deleted>
+  <xe.craft.autorule.deleted>자동 규칙 제거됨</xe.craft.autorule.deleted>
+  <xe.hud.preset.applied>HUD 레이아웃 업데이트됨</xe.hud.preset.applied>
+  <xe.rule.saved>보관함 규칙 업데이트됨</xe.rule.saved>
+  <xe.display.state.on>상태: 켜짐</xe.display.state.on>
+  <xe.display.state.off>상태: 꺼짐</xe.display.state.off>
+  <xe.display.color.fmt>색상: %1</xe.display.color.fmt>
+  <xe.display.color.cyan>청록</xe.display.color.cyan>
+  <xe.display.color.white>흰색</xe.display.color.white>
+  <xe.display.color.green>초록</xe.display.color.green>
+  <xe.display.color.amber>호박색</xe.display.color.amber>
+  <xe.display.color.red>빨강</xe.display.color.red>
+  <xe.display.size.fmt>크기: %1</xe.display.size.fmt>
+  <xe.display.size.small>작게</xe.display.size.small>
+  <xe.display.size.normal>보통</xe.display.size.normal>
+  <xe.display.size.large>크게</xe.display.size.large>
+  <xe.compat.iostorage.datacard.tip>IO Storage 아이템: IO Storage 고정형 터미널에 넣어 해제 (XE 터미널 불가)</xe.compat.iostorage.datacard.tip>
+  <xe.power.breakdown.wireless>무선 부하: %1 kW (%2, %3, %4)</xe.power.breakdown.wireless>
+  <xe.power.breakdown.xeheader>XE 장치: %1 kW</xe.power.breakdown.xeheader>
+  <xe.power.breakdown.margin>전력 여유: %1 kW</xe.power.breakdown.margin>
+  <xe.power.node.host>호스트</xe.power.node.host>
+  <xe.power.node.drive>드라이브</xe.power.node.drive>
+  <xe.power.node.machine>자동기</xe.power.node.machine>
+  <xe.power.node.display>디스플레이</xe.power.node.display>
+  <xe.power.card.title>전력 분석</xe.power.card.title>
+  <xe.power.card.supplytotal>공급 합계</xe.power.card.supplytotal>
+  <xe.power.card.loadtotal>부하 합계</xe.power.card.loadtotal>
+  <xe.power.card.margin>전력 여유</xe.power.card.margin>
+  <xe.power.card.deficit>전력 부족</xe.power.card.deficit>
+  <xe.power.card.shed>제한</xe.power.card.shed>
+  <xe.power.shore>육상 전력</xe.power.shore>
+  <xe.power.reactor>원자로 출력</xe.power.reactor>
+  <xe.power.breakdown.shipbat.short>선체 배터리</xe.power.breakdown.shipbat.short>
+  <xe.power.breakdown.discharge.short>매트릭스 방전</xe.power.breakdown.discharge.short>
+  <xe.power.breakdown.xeheader.short>XE 장치</xe.power.breakdown.xeheader.short>
+  <xe.power.breakdown.charge.short>매트릭스 충전</xe.power.breakdown.charge.short>
+  <xe.power.card.top>전력 소비 상위</xe.power.card.top>
+  <xe.power.card.topmore>외 %1개 장치 작동 중</xe.power.card.topmore>
 </infotexts>

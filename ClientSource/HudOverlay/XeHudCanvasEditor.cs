@@ -356,6 +356,8 @@ namespace XenoEnergistics.HudOverlay
             bool enabled = _layout.Enabled;
             bool snap = _layout.GridSnapEnabled;
             bool onlineOnly = _layout.OnlyWhenGridOnline;
+            var prevCards = new List<XeHudCardConfig>(_layout.Cards);
+            string prevSelected = _selectedCardId;
             var fresh = XeHudLayoutCore.CreatePreset(presetId);
             _layout.Cards = fresh.Cards;
             _layout.Enabled = enabled;
@@ -365,17 +367,45 @@ namespace XenoEnergistics.HudOverlay
             SaveLayout();
             RefreshToolbarLabels();
             RebuildInspector();
+            if (prevCards.Count > 0)
+            {
+                XenoEnergistics.UI.XeToastOverlay.Show(
+                    TextManager.Get("xe.hud.preset.applied").Fallback("HUD layout updated").Value,
+                    XenoEnergistics.UI.XeToastTone.Undoable,
+                    () =>
+                    {
+                        _layout.Cards = prevCards;
+                        _selectedCardId = prevSelected;
+                        SaveLayout();
+                        RefreshToolbarLabels();
+                        RebuildInspector();
+                    });
+            }
         }
 
         private void DeleteCard(XeHudCardConfig card)
         {
-            _layout.Cards.Remove(card);
+            int idx = _layout.Cards.IndexOf(card);
+            if (idx < 0) { return; }
+            var snapshot = card;
+            _layout.Cards.RemoveAt(idx);
             if (string.Equals(_selectedCardId, card.Id, StringComparison.Ordinal))
             {
                 _selectedCardId = _layout.Cards.Count > 0 ? _layout.Cards[0].Id : string.Empty;
             }
             SaveLayout();
             RebuildInspector();
+            XenoEnergistics.UI.XeToastOverlay.Show(
+                TextManager.Get("xe.hud.card.deleted").Fallback("HUD card removed").Value,
+                XenoEnergistics.UI.XeToastTone.Undoable,
+                () =>
+                {
+                    int insertAt = Math.Clamp(idx, 0, _layout.Cards.Count);
+                    _layout.Cards.Insert(insertAt, snapshot);
+                    _selectedCardId = snapshot.Id;
+                    SaveLayout();
+                    RebuildInspector();
+                });
         }
 
         private void RebuildInspector()
@@ -607,6 +637,7 @@ namespace XenoEnergistics.HudOverlay
                     }
                 };
             }
+            XeUiKit.FlushListBox(ruleList, 0f);
 
             // Threshold adjuster for selected watched item (defaults to 0 = off)
             if (_selectedRuleIdx >= 0 && _selectedRuleIdx < card.StockItems.Count)
@@ -638,13 +669,15 @@ namespace XenoEnergistics.HudOverlay
             }
 
             // Search box + add item list
-            _itemSearchBox = new GUITextBox(new RectTransform(new Point(rw, 24), col.RectTransform), _savedItemSearchQuery, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true);
-            _itemSearchBox.OnTextChanged += (_, txt) =>
-            {
-                _savedItemSearchQuery = txt ?? string.Empty;
-                _nextSearchTime = Timing.TotalTime + 0.08;
-                return true;
-            };
+            _itemSearchBox = XeUiKit.CreateSearchBox(
+                new RectTransform(new Point(rw, 24), col.RectTransform),
+                _savedItemSearchQuery,
+                tooltip: null,
+                onTextChanged: txt =>
+                {
+                    _savedItemSearchQuery = txt;
+                    _nextSearchTime = Timing.TotalTime + 0.08;
+                });
 
             _itemPickList = new GUIListBox(new RectTransform(new Point(rw, 96), col.RectTransform), isHorizontal: false)
             {
@@ -998,7 +1031,7 @@ namespace XenoEnergistics.HudOverlay
                     XeHudAnchor.BottomLeft => "BL",
                     _ => "BR"
                 };
-                string txt = $"● {label} ({corner} {_layout.ToastOffsetX:0},{_layout.ToastOffsetY:0})";
+                string txt = $"{label} ({corner} {_layout.ToastOffsetX:0},{_layout.ToastOffsetY:0})";
                 float maxTextW = Math.Max(40f, box.Width - 16f);
                 Vector2 sz = GUIStyle.SmallFont.MeasureString(txt);
                 float textScale = sz.X > maxTextW ? Math.Max(0.65f, maxTextW / sz.X) : 1f;

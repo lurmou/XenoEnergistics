@@ -350,30 +350,19 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.018f
             };
-            leftSearchBox = new GUITextBox(
+            leftSearchBox = XeUiKit.CreateSearchBox(
                 new RectTransform(new Vector2(0.86f, 1f), searchRow.RectTransform),
                 string.Empty,
-                null,
-                null,
-                Alignment.Left,
-                wrap: false,
-                "",
-                null,
-                createClearButton: true)
-            {
-                OverflowClip = true,
-                ToolTip = TextManager.Get("xe.net.search.tip").Fallback("Filter by device name, room, or tags...")
-            };
-            leftSearchBox.OnTextChanged += (_, text) =>
-            {
-                string next = (text ?? string.Empty).Trim();
-                if (!string.Equals(next, leftSearchQuery, StringComparison.Ordinal))
+                TextManager.Get("xe.net.search.tip").Fallback("Filter by device name, room, or tags..."),
+                text =>
                 {
-                    leftSearchQuery = next;
-                    RebuildLeftList(force: true);
-                }
-                return true;
-            };
+                    string next = text.Trim();
+                    if (!string.Equals(next, leftSearchQuery, StringComparison.Ordinal))
+                    {
+                        leftSearchQuery = next;
+                        RebuildLeftList(force: true);
+                    }
+                });
 
             var roomFilterHostWidth = XeUiKit.BtnMd * 2 + XeUiKit.GapXs;
             roomFilterHost = new GUILayoutGroup(
@@ -519,7 +508,46 @@ namespace XenoEnergistics.UI
                 () =>
                 {
                     CommitPendingTextEdits();
+                    List<(ushort HostId, ushort BusId, XeBusConfig Config)>? undoSnapshot = null;
+                    if (currentDirectory.HasValue && currentDirectory.Value.Buses != null && currentDirectory.Value.Buses.Length > 0)
+                    {
+                        var buses = currentDirectory.Value.Buses;
+                        ushort fallbackHost = currentDirectory.Value.Controllers != null && currentDirectory.Value.Controllers.Length > 0
+                            ? currentDirectory.Value.Controllers[0].ControllerId
+                            : (ushort)0;
+                        undoSnapshot = new List<(ushort, ushort, XeBusConfig)>(buses.Length);
+                        for (int i = 0; i < buses.Length; i++)
+                        {
+                            ushort hId = 0;
+                            if (XeServices.Network != null && XeServices.Network.TryGetPrimaryHostForContainer(buses[i].BusId, out ushort ph))
+                            {
+                                hId = ph;
+                            }
+                            if (hId == 0) { hId = fallbackHost; }
+                            if (hId == 0) { continue; }
+                            undoSnapshot.Add((hId, buses[i].BusId, buses[i].Rule.ToConfig()));
+                        }
+                    }
                     XeCommandBus.RequestBulkContainerLink(terminalId, false, Character.Controlled);
+                    if (undoSnapshot != null && undoSnapshot.Count > 0)
+                    {
+                        XeToastOverlay.SuppressNextServerOkEcho();
+                        var snap = undoSnapshot;
+                        XeToastOverlay.Show(
+                            TextManager.GetWithVariable("xe.net.unlinkall.toast", "%1", snap.Count.ToString())
+                                .Fallback($"Unlinked {snap.Count} containers").Value,
+                            XeToastTone.Undoable,
+                            () =>
+                            {
+                                for (int i = 0; i < snap.Count; i++)
+                                {
+                                    var e = snap[i];
+                                    XeCommandBus.RequestLinkBus(e.HostId, e.BusId, Character.Controlled, terminalId);
+                                    XeCommandBus.RequestUpdateBusConfig(e.BusId, e.Config.Clone(), Character.Controlled, terminalId);
+                                }
+                                RequestDirectory();
+                            });
+                    }
                 },
                 out _,
                 out _,

@@ -33,7 +33,8 @@ namespace XenoEnergistics.Power
         UnenrollAll = 3,
         CycleTier = 4,
         UnenrollDevice = 5,
-        SetProfile = 6
+        SetProfile = 6,
+        EnrollDevice = 7
     }
 
     public sealed class XeWirelessPowerEntry
@@ -1321,8 +1322,8 @@ namespace XenoEnergistics.Power
 
             if (actor != null && !XeDebugMode.Enabled)
             {
-                if ((sub.Info?.IsOutpost == true && sub.TeamID != actor.TeamID) ||
-                    (sub.TeamID != CharacterTeamType.None && actor.TeamID != CharacterTeamType.None && sub.TeamID != actor.TeamID))
+                if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(sub, actor.TeamID) ||
+                    !XePermissionGuard.IsSameTeamForSubmarineAccess(actor, sub))
                 {
                     return XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.linkfail.notsameteam");
                 }
@@ -1394,6 +1395,29 @@ namespace XenoEnergistics.Power
                     MarkItemPowerConnectionsDirty(targetItem);
                     changedCount = 1;
                     msgKey = "xe.wpower.msg.unenrolled";
+                    break;
+                }
+                case XeWirelessPowerAction.EnrollDevice:
+                {
+                    if (Entity.FindEntityByID(targetEntityId) is not Item targetItem || targetItem.Removed || targetItem.Submarine != sub || !IsEligibleConsumer(targetItem))
+                    {
+                        return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+                    }
+                    if (!HasAnyControllerOnSub(sub.ID))
+                    {
+                        return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.msg.needwirelesspowercard");
+                    }
+                    if (HasLiveWiredGridPower(targetItem) && (!HasAnyWiredPowerInputControllerOnSub(sub.ID) || !IsItemConnectedToAnyWiredHub(targetItem, sub.ID)))
+                    {
+                        return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.msg.needpowerinwire");
+                    }
+                    var desiredTier = Enum.IsDefined(typeof(XePowerPriorityTier), explicitTier)
+                        ? explicitTier
+                        : ClassifyDefaultTier(targetItem);
+                    EnrolledDevices[targetEntityId] = desiredTier;
+                    MarkItemPowerConnectionsDirty(targetItem);
+                    changedCount = 1;
+                    msgKey = "xe.wpower.msg.enrolled";
                     break;
                 }
                 case XeWirelessPowerAction.CycleTier:
@@ -1608,8 +1632,8 @@ namespace XenoEnergistics.Power
 
             if (actor != null && !XeDebugMode.Enabled)
             {
-                if ((sub.Info?.IsOutpost == true && sub.TeamID != actor.TeamID) ||
-                    (sub.TeamID != CharacterTeamType.None && actor.TeamID != CharacterTeamType.None && sub.TeamID != actor.TeamID))
+                if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(sub, actor.TeamID) ||
+                    !XePermissionGuard.IsSameTeamForSubmarineAccess(actor, sub))
                 {
                     return XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.linkfail.notsameteam");
                 }
@@ -1792,20 +1816,42 @@ namespace XenoEnergistics.Power
                     if (e == null || !Enum.IsDefined(typeof(XePowerPriorityTier), e.Tier)) { continue; }
                     if (e.EntityId != 0)
                     {
-                        if (Entity.FindEntityByID(e.EntityId) is not Item devItem ||
-                            devItem.Removed ||
-                            devItem.Submarine != item.Submarine ||
-                            !IsEligibleConsumer(devItem))
+                        bool subNameMismatch = !string.IsNullOrWhiteSpace(e.SubName) &&
+                                               !string.IsNullOrWhiteSpace(item.Submarine?.Info?.Name) &&
+                                               !string.Equals(e.SubName.Trim(), item.Submarine.Info.Name.Trim(), StringComparison.OrdinalIgnoreCase);
+                        if (!subNameMismatch &&
+                            Entity.FindEntityByID(e.EntityId) is Item devItem &&
+                            !devItem.Removed &&
+                            devItem.Submarine == item.Submarine &&
+                            IsEligibleConsumer(devItem) &&
+                            (string.IsNullOrWhiteSpace(e.PrefabId) ||
+                             string.Equals(devItem.Prefab?.Identifier.Value, e.PrefabId, StringComparison.OrdinalIgnoreCase)))
                         {
-                            continue;
+                            EnrolledDevices[e.EntityId] = e.Tier;
                         }
-                        EnrolledDevices[e.EntityId] = e.Tier;
+                        else if (!subNameMismatch &&
+                                 XeEntityAnchor.TryFromNullable(e.PrefabId, e.SubName, e.LocalX, e.LocalY, out var fallbackAnchor) &&
+                                 item.Submarine != null)
+                        {
+                            Item? matched = fallbackAnchor.ResolveBestMatch(
+                                item.Submarine,
+                                cand => cand.Submarine == item.Submarine && !EnrolledDevices.ContainsKey(cand.ID) && IsEligibleConsumer(cand),
+                                alsoFromConnectedSubs: false,
+                                requireSubNameMatch: true);
+                            if (matched != null)
+                            {
+                                EnrolledDevices[matched.ID] = e.Tier;
+                                anyRebound = true;
+                            }
+                        }
                     }
                     else if (XeEntityAnchor.TryFromNullable(e.PrefabId, e.SubName, e.LocalX, e.LocalY, out var anchor) && item.Submarine != null)
                     {
                         Item? matched = anchor.ResolveBestMatch(
                             item.Submarine,
-                            cand => !EnrolledDevices.ContainsKey(cand.ID) && IsEligibleConsumer(cand));
+                            cand => cand.Submarine == item.Submarine && !EnrolledDevices.ContainsKey(cand.ID) && IsEligibleConsumer(cand),
+                            alsoFromConnectedSubs: false,
+                            requireSubNameMatch: true);
                         if (matched != null)
                         {
                             EnrolledDevices[matched.ID] = e.Tier;

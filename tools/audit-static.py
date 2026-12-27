@@ -795,6 +795,118 @@ def audit_safe_item_removed_guards() -> list[str]:
     return ["SAFE_ITEM_REMOVED_GUARDS OK"]
 
 
+def audit_no_raw_main_thread_capture() -> list[str]:
+    violations: list[str] = []
+    for root_name in ("SharedSource", "ClientSource", "ServerSource"):
+        root = MOD_DIR / root_name
+        if not root.exists():
+            continue
+        for path in sorted(root.rglob("*.cs")):
+            rel = path.relative_to(MOD_DIR).as_posix()
+            src = path.read_text(encoding="utf-8", errors="replace")
+            if "CurrentManagedThreadId" not in src:
+                continue
+            if rel != "SharedSource/Core/XeRuntime.cs":
+                violations.append(f"{rel} references CurrentManagedThreadId outside XeRuntime.IsMainThread fallback")
+                continue
+            if re.search(r"mainThreadId\s*=\s*Environment\.CurrentManagedThreadId", src):
+                violations.append(f"{rel} assigns mainThreadId = Environment.CurrentManagedThreadId (Client loader thread trap!)")
+    if violations:
+        fail("Raw main-thread capture detected:\n  " + "\n  ".join(violations))
+    return ["NO_RAW_MAIN_THREAD_CAPTURE OK"]
+
+
+def audit_no_raw_chevron_glyphs() -> list[str]:
+    glyph_re = re.compile(r"[▸▾▶▼]")
+    violations: list[str] = []
+    for cs_path in sorted((MOD_DIR / "ClientSource" / "UI").rglob("*.cs")):
+        for idx, line in enumerate(cs_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            stripped = line.strip()
+            if stripped.startswith("//"):
+                continue
+            if glyph_re.search(line):
+                violations.append(f"{cs_path.relative_to(MOD_DIR).as_posix()}:{idx} -> {stripped}")
+    if violations:
+        fail("Raw chevron glyph(s) found in ClientSource/UI (use XeCollapsibleSection / XeUiIcon.ChevronDown):\n  " + "\n  ".join(violations))
+    return ["NO_RAW_CHEVRON_GLYPHS OK"]
+
+
+def audit_no_dropdown_direct_tooltip() -> list[str]:
+    direct_re = re.compile(r"DropDown\s*\.\s*ToolTip\s*=")
+    ctor_re = re.compile(r"\bnew\s+GUIDropDown\s*\(")
+    violations: list[str] = []
+    for cs_path in sorted((MOD_DIR / "ClientSource").rglob("*.cs")):
+        rel = cs_path.relative_to(MOD_DIR).as_posix()
+        lines = cs_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        for idx, line in enumerate(lines, 1):
+            stripped = line.strip()
+            if stripped.startswith("//"):
+                continue
+            if direct_re.search(line):
+                violations.append(f"{rel}:{idx} -> {stripped}")
+            if ctor_re.search(line) and rel != "ClientSource/UI/XeUiKit.cs":
+                violations.append(f"{rel}:{idx} raw new GUIDropDown (use XeUiKit.CreateDropDown)")
+    if violations:
+        fail("Direct GUIDropDown tooltip or raw ctor detected:\n  " + "\n  ".join(violations))
+    return ["NO_DROPDOWN_DIRECT_TOOLTIP OK"]
+
+
+def audit_no_ui_raw_power_consumption() -> list[str]:
+    pat = re.compile(r"\.PowerConsumption\b")
+    violations: list[str] = []
+    for cs_path in sorted((MOD_DIR / "ClientSource" / "UI").rglob("*.cs")):
+        for idx, line in enumerate(cs_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            stripped = line.strip()
+            if stripped.startswith("//"):
+                continue
+            if pat.search(line):
+                violations.append(f"{cs_path.relative_to(MOD_DIR).as_posix()}:{idx} -> {stripped}")
+    if violations:
+        fail("Raw .PowerConsumption read in ClientSource/UI (use XePowerTelemetry):\n  " + "\n  ".join(violations))
+    return ["NO_UI_RAW_POWER_CONSUMPTION OK"]
+
+
+def audit_no_world_overlay_worldrect() -> list[str]:
+    targets = (
+        MOD_DIR / "SharedSource" / "Components" / "XeRelocatorComponent.Client.cs",
+        MOD_DIR / "ClientSource" / "Rendering" / "XeLinkerOverlay.cs",
+        MOD_DIR / "ClientSource" / "Rendering" / "XeCabinetLocatorOverlay.cs",
+    )
+    pat = re.compile(r"\.WorldRect\b")
+    violations: list[str] = []
+    for path in targets:
+        if not path.exists():
+            continue
+        for idx, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            stripped = line.strip()
+            if stripped.startswith("//"):
+                continue
+            if pat.search(line):
+                violations.append(f"{path.relative_to(MOD_DIR).as_posix()}:{idx} -> {stripped}")
+    if violations:
+        fail("Unrotated .WorldRect in world overlay (use XeWorldOverlayHelper):\n  " + "\n  ".join(violations))
+    return ["NO_WORLD_OVERLAY_WORLDRECT OK"]
+
+
+def audit_no_friendly_team_check() -> list[str]:
+    pat = re.compile(r"\bCharacter\.IsOnFriendlyTeam\b")
+    violations: list[str] = []
+    for root_name in ("SharedSource", "ClientSource", "ServerSource"):
+        root = MOD_DIR / root_name
+        if not root.exists():
+            continue
+        for cs_path in sorted(root.rglob("*.cs")):
+            for idx, line in enumerate(cs_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                stripped = line.strip()
+                if stripped.startswith("//"):
+                    continue
+                if pat.search(line):
+                    violations.append(f"{cs_path.relative_to(MOD_DIR).as_posix()}:{idx} -> {stripped}")
+    if violations:
+        fail("Loose Character.IsOnFriendlyTeam check (use XePermissionGuard):\n  " + "\n  ".join(violations))
+    return ["NO_FRIENDLY_TEAM_CHECK OK"]
+
+
 def main() -> None:
     lines: list[str] = []
     lines.extend(audit_items_xml())
@@ -824,6 +936,12 @@ def main() -> None:
     lines.extend(audit_bounded_net_arrays())
     lines.extend(audit_safe_clamp_bounds())
     lines.extend(audit_safe_item_removed_guards())
+    lines.extend(audit_no_raw_main_thread_capture())
+    lines.extend(audit_no_raw_chevron_glyphs())
+    lines.extend(audit_no_dropdown_direct_tooltip())
+    lines.extend(audit_no_ui_raw_power_consumption())
+    lines.extend(audit_no_world_overlay_worldrect())
+    lines.extend(audit_no_friendly_team_check())
     for l in lines:
         print(f"[PASS] {l}")
 

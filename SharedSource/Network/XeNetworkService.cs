@@ -272,9 +272,7 @@ namespace XenoEnergistics.Network
                 var grid = _allGrids[i];
                 if (!grid.IsOnline || grid.OnlineWirelessApIds.Count == 0) { continue; }
 
-                if (team != CharacterTeamType.None &&
-                    grid.TeamId != CharacterTeamType.None &&
-                    team != grid.TeamId)
+                if (!XePermissionGuard.IsSameTeamForGridAccess(team, grid.TeamId))
                 {
                     continue;
                 }
@@ -287,7 +285,7 @@ namespace XenoEnergistics.Network
                         ? apItem.GetComponent<XeControllerComponent>()
                         : null;
                     if (apItem == null || apCtrl == null || !apCtrl.HasWirelessApModule || apCtrl.WirelessApRange <= 0f) { continue; }
-                    if (apItem.Submarine?.Info?.IsOutpost == true && apItem.Submarine.TeamID != team) { continue; }
+                    if (apItem.Submarine != null && !XePermissionGuard.IsSameTeamForSubmarineAccess(team, apItem.Submarine.TeamID, apItem.Submarine.Info?.IsOutpost ?? false)) { continue; }
 
                     float dist = Vector2.Distance(pos, apItem.WorldPosition);
                     candidates.Add(new WirelessApCandidate(apId, grid.GridId, dist, apCtrl.WirelessApRange));
@@ -1256,18 +1254,7 @@ namespace XenoEnergistics.Network
                     continue;
                 }
 
-                float watts = 0f;
-                if (item.ConditionPercentage >= XeGridBuilder.MinConditionPercentage)
-                {
-                    if (powered is XeAutoAssemblerComponent asm)
-                    {
-                        watts = asm.IsCrafting ? Math.Max(0f, asm.PowerConsumption) : 0f;
-                    }
-                    else
-                    {
-                        watts = Math.Max(0f, powered.PowerConsumption);
-                    }
-                }
+                float watts = XenoEnergistics.Power.XePowerTelemetry.GetActiveXeNodeWatts(item, out _, out _);
 
                 _unwiredWattsBySub.TryGetValue(subId, out float prevW);
                 _unwiredWattsBySub[subId] = prevW + watts;
@@ -1441,6 +1428,7 @@ namespace XenoEnergistics.Network
 
         private void HydrateAndPruneNativeLinks()
         {
+            bool wasHydratedBefore = _hydratedInitialLinks;
             _hydratedInitialLinks = true;
             bool allowPermanentCleanup = !XeRuntime.IsItemRemovalBlocked();
 
@@ -1473,11 +1461,15 @@ namespace XenoEnergistics.Network
                             // Re-bind anchored cross-sub/shuttle rules before activating the mounted route.
                             if (hostCtrl != null && hostCtrl.HasPendingExternalRules && !hostCtrl.HasCabinetConfig(targetItem.ID))
                             {
-                                hostCtrl.TryClaimPendingExternalRule(targetItem);
+                                hostCtrl.TryClaimPendingExternalRule(targetItem, allowCrossSubNameFallback: true);
                             }
                             if (!_linkJournal.IsLinked(item.ID, targetItem.ID))
                             {
                                 _linkJournal.TryAddLink(item.ID, targetItem.ID, out _, ignoreLimits: true);
+                                if (wasHydratedBefore && Authority.IsServerAuthority)
+                                {
+                                    OnDynamicLinkChanged?.Invoke(item.ID, targetItem.ID, true);
+                                }
                             }
                         }
                         else if (allowPermanentCleanup &&
@@ -1528,6 +1520,10 @@ namespace XenoEnergistics.Network
                                 item.linkedTo.Add(targetItem);
                             }
                             _linkJournal.TryAddLink(item.ID, targetItem.ID, out _, ignoreLimits: true);
+                            if (wasHydratedBefore && Authority.IsServerAuthority)
+                            {
+                                OnDynamicLinkChanged?.Invoke(item.ID, targetItem.ID, true);
+                            }
                         }
                     }
 
@@ -1556,13 +1552,17 @@ namespace XenoEnergistics.Network
                                 if (_linkJournal.IsLinked(item.ID, cand.ID) || hostCtrl.HasCabinetConfig(cand.ID)) { continue; }
                                 if (!_boundaryGuard.CanLink(item, cand, out _)) { continue; }
 
-                                if (hostCtrl.TryClaimPendingExternalRule(cand))
+                                if (hostCtrl.TryClaimPendingExternalRule(cand, allowCrossSubNameFallback: false))
                                 {
                                     if (item.linkedTo != null && !item.linkedTo.Contains(cand))
                                     {
                                         item.linkedTo.Add(cand);
                                     }
                                     _linkJournal.TryAddLink(item.ID, cand.ID, out _, ignoreLimits: true);
+                                    if (wasHydratedBefore && Authority.IsServerAuthority)
+                                    {
+                                        OnDynamicLinkChanged?.Invoke(item.ID, cand.ID, true);
+                                    }
                                     if (!hostCtrl.HasPendingExternalRules) { break; }
                                 }
                             }
@@ -1951,6 +1951,11 @@ namespace XenoEnergistics.Network
         private static readonly Identifier TurretAmmoSourceTag = "turretammosource".ToIdentifier();
         private static readonly Identifier HiddenTag = "hidden".ToIdentifier();
 
+        public static bool IsPortableCrateFlags(bool hasCrateTag, bool hasHoldable, bool isHoldableAttached)
+        {
+            return hasCrateTag && hasHoldable && !isHoldableAttached;
+        }
+
         public static bool IsDebugAutoMountContainer(Item? item)
         {
             if (!XeLinkerComponent.IsLinkableContainer(item)) { return false; }
@@ -1973,6 +1978,12 @@ namespace XenoEnergistics.Network
             if (XenoEnergistics.Compat.XeExternalStorageRegistry.IsExternalStorageItem(item))
             {
                 return true;
+            }
+
+            var holdable = item.GetComponent<Holdable>();
+            if (IsPortableCrateFlags(item.HasTag(CrateTag), holdable != null, holdable?.Attached ?? false))
+            {
+                return false;
             }
 
             return item.HasTag(ContainerTag) ||

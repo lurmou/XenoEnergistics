@@ -105,14 +105,16 @@ namespace XenoEnergistics.Core
             Submarine? hostSub,
             Func<Item, bool>? predicate = null,
             float maxDistancePx = 16f,
-            bool allowMirroredX = true)
+            bool allowMirroredX = true,
+            bool alsoFromConnectedSubs = false,
+            bool requireSubNameMatch = true)
         {
             if (!IsValid || hostSub == null)
             {
                 return null;
             }
 
-            var candidates = hostSub.GetItems(alsoFromConnectedSubs: true);
+            var candidates = hostSub.GetItems(alsoFromConnectedSubs: alsoFromConnectedSubs);
             Item? best = null;
             bool bestExactSub = false;
             float bestDistSq = maxDistancePx * maxDistancePx;
@@ -123,6 +125,11 @@ namespace XenoEnergistics.Core
                 var cand = candidates[i];
                 if (cand == null || cand.Removed) { continue; }
                 if (predicate != null && !predicate(cand)) { continue; }
+                if (requireSubNameMatch && wantSubName &&
+                    !string.Equals(cand.Submarine?.Info?.Name?.Trim(), SubName, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
                 if (!MatchesPosition(cand, out float distSq, maxDistancePx, allowMirroredX)) { continue; }
 
                 bool exactSub = wantSubName &&

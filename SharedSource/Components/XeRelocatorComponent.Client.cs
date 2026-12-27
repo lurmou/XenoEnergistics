@@ -49,22 +49,7 @@ namespace Barotrauma.Items.Components
 
             Color clr = ok ? GUIStyle.Green : (vacuumReady ? (shiftHeld ? GUIStyle.Green : Color.Cyan) : GUIStyle.Orange);
 
-            Rectangle worldRect = hovered.WorldRect;
-            if (worldRect.Width <= 0 || worldRect.Height <= 0)
-            {
-                Vector2 c = cam.WorldToScreen(hovered.WorldPosition);
-                GUI.DrawRectangle(spriteBatch, new Rectangle((int)c.X - 24, (int)c.Y - 24, 48, 48), clr, isFilled: false, thickness: 2.5f);
-            }
-            else
-            {
-                Vector2 tl = cam.WorldToScreen(new Vector2(worldRect.X, worldRect.Y));
-                Vector2 br = cam.WorldToScreen(new Vector2(worldRect.Right, worldRect.Y - worldRect.Height));
-                int x = (int)MathF.Min(tl.X, br.X);
-                int y = (int)MathF.Min(tl.Y, br.Y);
-                int w = Math.Max(8, (int)MathF.Abs(br.X - tl.X));
-                int h = Math.Max(8, (int)MathF.Abs(br.Y - tl.Y));
-                GUI.DrawRectangle(spriteBatch, new Rectangle(x, y, w, h), clr, isFilled: false, thickness: 2.5f);
-            }
+            XenoEnergistics.Rendering.XeWorldOverlayHelper.DrawItemWorldHighlight(spriteBatch, cam, hovered, clr, thickness: 2.5f, cornerBrackets: true, fillAlpha: 0.08f);
 
             string targetName = hovered.Name ?? hovered.Prefab.Identifier.Value;
             string hint = ok
@@ -75,7 +60,7 @@ namespace Barotrauma.Items.Components
                         .Fallback($"Shift+LMB: Vacuum to ME & Pack {targetName}").Value
                     : TextManager.Get(reasonKey).Fallback(reasonKey).Value);
 
-            GUI.DrawString(spriteBatch, PlayerInput.MousePosition + new Vector2(18f, 18f), hint, clr, Color.Black * 0.8f, 3, GUIStyle.SmallFont);
+            XenoEnergistics.Rendering.XeWorldOverlayHelper.DrawCursorHintPill(spriteBatch, PlayerInput.MousePosition, hint, clr);
         }
     }
 }

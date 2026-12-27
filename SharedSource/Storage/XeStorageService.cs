@@ -90,8 +90,6 @@ namespace XenoEnergistics.Storage
         private static readonly Identifier ArtifactTag = new("alienartifact");
         private static readonly Identifier GeneticTag = new("geneticmaterial");
         private static readonly Identifier DontTakeTag = new("donttakeitems");
-        private static readonly Identifier IoBoxTag = new("io_box");
-        private static readonly Identifier ItemStorageBoxTag = new("item_storage_box");
 
         private sealed class MountedContainer
         {
@@ -916,7 +914,7 @@ namespace XenoEnergistics.Storage
                                 continue;
                             }
 
-                            if (XeExternalStorageRegistry.IsExternalStorageItem(candidate)) { continue; }
+                            if (!XeExternalStorageRegistry.CanTransferPhysicallyInTerminal(candidate)) { continue; }
                             if (candidate.Prefab.Identifier != key.Identifier || candidate.Quality != key.Quality) { continue; }
                             if (XeItemVariantHelper.BuildItemKey(candidate, out _) != key) { continue; }
 
@@ -1609,7 +1607,7 @@ namespace XenoEnergistics.Storage
             return FailFromCode(lastFail);
         }
 
-        public IReadOnlyList<ushort> FindDrivesHoldingItem(Submarine? submarine, Identifier itemIdentifier)
+        public IReadOnlyList<ushort> FindDrivesHoldingItem(Submarine? submarine, Identifier itemIdentifier, Character? actor = null)
         {
             if (submarine == null || itemIdentifier.IsEmpty || _boundNetwork == null || _mountedCells.Count == 0)
             {
@@ -1628,6 +1626,7 @@ namespace XenoEnergistics.Storage
 
                 var grid = _boundNetwork.GetGridById(cellMc.GridId);
                 if (grid == null || !grid.IsOnline) { continue; }
+                if (actor != null && !XeDebugMode.Enabled && !_boundNetwork.HasStoragePermission(actor, grid.GridId)) { continue; }
                 if (!submarine.IsEntityFoundOnThisSub(cellMc.Item, includingConnectedSubs: true, allowDifferentType: true)) { continue; }
 
                 matchedKeys.Clear();
@@ -1641,7 +1640,7 @@ namespace XenoEnergistics.Storage
             return drives;
         }
 
-        public void CollectVirtualCellItemIdentifiers(Submarine? submarine, HashSet<Identifier> outIdentifiers)
+        public void CollectVirtualCellItemIdentifiers(Submarine? submarine, HashSet<Identifier> outIdentifiers, Character? actor = null)
         {
             if (submarine == null || outIdentifiers == null || _boundNetwork == null || _mountedCells.Count == 0)
             {
@@ -1654,6 +1653,7 @@ namespace XenoEnergistics.Storage
                 if (cellMc.Item.Removed || !cellMc.AccountedInTerminal) { continue; }
                 var grid = _boundNetwork.GetGridById(cellMc.GridId);
                 if (grid == null || !grid.IsOnline) { continue; }
+                if (actor != null && !XeDebugMode.Enabled && !_boundNetwork.HasStoragePermission(actor, grid.GridId)) { continue; }
                 if (!submarine.IsEntityFoundOnThisSub(cellMc.Item, includingConnectedSubs: true, allowDifferentType: true)) { continue; }
 
                 keys.Clear();
@@ -2099,7 +2099,8 @@ namespace XenoEnergistics.Storage
             {
                 if (mc.GridId != gridId || !mc.AccountedInTerminal || mc.Item.Removed) { continue; }
                 var inv = mc.Container.Inventory;
-                if (inv == null || inv.IsEmpty()) { continue; }
+                if (inv == null) { continue; }
+                if (inv.IsEmpty() && !XeExternalStorageRegistry.HasActiveExternalSlots(mc.Item)) { continue; }
                 if (ContainerContainsKey(inv, key))
                 {
                     matches.Add(mc.ContainerId);

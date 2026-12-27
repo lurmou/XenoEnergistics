@@ -296,13 +296,6 @@ namespace XenoEnergistics.UI
                 return false;
             }
             string updated = Barotrauma.Items.Components.XeTerminalComponent.TogglePinnedFilterId(currentPinned, itemId, out bool added);
-            if (!Authority.IsClientOnly &&
-                Entity.FindEntityByID(terminalId) is Item item &&
-                !item.Removed &&
-                item.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>() is { } term)
-            {
-                term.PinnedFilterIds = updated;
-            }
             InvalidateTerminalFavoritesCache();
             XeCommandBus.RequestUpdateTerminalPreset(terminalId, defaultFilter, updated, Character.Controlled);
             string msgKey = added ? "xe.msg.whitelistadded" : "xe.msg.whitelistremoved";
@@ -1038,12 +1031,28 @@ namespace XenoEnergistics.UI
             }
         }
 
-        public void GetUsableCountsByIdentifier(Dictionary<Identifier, int> destination)
+        internal bool TryGetCountsForIdentifier(Identifier id, out int total, out int usable)
+        {
+            total = 0;
+            usable = 0;
+            if (id.IsEmpty) { return false; }
+            bool found = false;
+            foreach (var entry in entries.Values)
+            {
+                if (entry.Key.Identifier != id) { continue; }
+                found = true;
+                if (entry.TotalCount > 0) { total += entry.TotalCount; }
+                if (entry.UsableCount > 0) { usable += entry.UsableCount; }
+            }
+            return found;
+        }
+
+        public void GetUsableCountsByIdentifier(Dictionary<Identifier, int> destination, bool excludeAiLocked = false)
         {
             destination.Clear();
             foreach (var entry in entries.Values)
             {
-                if (entry.UsableCount <= 0 || entry.Key.Identifier.IsEmpty)
+                if (entry.UsableCount <= 0 || entry.Key.Identifier.IsEmpty || (excludeAiLocked && entry.IsAiLocked))
                 {
                     continue;
                 }
@@ -1052,12 +1061,12 @@ namespace XenoEnergistics.UI
             }
         }
 
-        public void GetTotalCountsByIdentifier(Dictionary<Identifier, int> destination)
+        public void GetTotalCountsByIdentifier(Dictionary<Identifier, int> destination, bool excludeAiLocked = false)
         {
             destination.Clear();
             foreach (var entry in entries.Values)
             {
-                if (entry.TotalCount <= 0 || entry.Key.Identifier.IsEmpty)
+                if (entry.TotalCount <= 0 || entry.Key.Identifier.IsEmpty || (excludeAiLocked && entry.IsAiLocked))
                 {
                     continue;
                 }

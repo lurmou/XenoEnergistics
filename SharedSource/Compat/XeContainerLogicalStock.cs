@@ -119,6 +119,7 @@ namespace XenoEnergistics.Compat
             Dictionary<Identifier, int> outUsable,
             Dictionary<Identifier, int>? outAll = null)
         {
+            var extSlots = new List<XeExternalStorageSlot>();
             if (inv != null)
             {
                 using var invSnap = XenoEnergistics.Storage.XeInventorySnapshot.SnapshotAll(inv);
@@ -126,7 +127,59 @@ namespace XenoEnergistics.Compat
                 {
                     var it = invSnap[i];
                     if (it == null || it.Removed || it.IsInRemoveQueue || it.Prefab == null) { continue; }
-                    if (XeExternalStorageRegistry.IsExternalStorageItem(it)) { continue; }
+                    if (XeExternalStorageRegistry.IsExternalStorageItem(it))
+                    {
+                        extSlots.Clear();
+                        XeExternalStorageRegistry.CollectSlots(it, extSlots);
+                        if (extSlots.Count > 0)
+                        {
+                            var seenInner = new HashSet<int>();
+                            for (int s = 0; s < extSlots.Count; s++)
+                            {
+                                var nested = extSlots[s];
+                                if (it.OwnInventory is { } ioInv &&
+                                    nested.PhysicalSlotIndex >= 0 &&
+                                    nested.PhysicalSlotIndex < ioInv.Capacity &&
+                                    seenInner.Add(nested.PhysicalSlotIndex))
+                                {
+                                    using var innerSnap = XenoEnergistics.Storage.XeInventorySnapshot.SnapshotSlot(ioInv, nested.PhysicalSlotIndex);
+                                    for (int ii = 0; ii < innerSnap.Count; ii++)
+                                    {
+                                        var inner = innerSnap[ii];
+                                        if (inner == null || inner.Removed || inner.IsInRemoveQueue || inner.Prefab == null) { continue; }
+                                        var innerId = inner.Prefab.Identifier;
+                                        if (outAll != null)
+                                        {
+                                            outAll.TryGetValue(innerId, out int prevAll);
+                                            outAll[innerId] = prevAll + 1;
+                                        }
+                                        bool innerEmpty = inner.MaxCondition > 0f && inner.ConditionPercentage <= 0.01f;
+                                        if (!innerEmpty)
+                                        {
+                                            outUsable.TryGetValue(innerId, out int prevU);
+                                            outUsable[innerId] = prevU + 1;
+                                        }
+                                    }
+                                }
+                                if (nested.CurrentCount > 0 && nested.ItemPrefab != null)
+                                {
+                                    var nid = nested.ItemPrefab.Identifier;
+                                    if (outAll != null)
+                                    {
+                                        outAll.TryGetValue(nid, out int prevAll);
+                                        outAll[nid] = prevAll + nested.CurrentCount;
+                                    }
+                                    bool nestedEmpty = nested.ItemPrefab.Health > 0f && nested.ConditionPercentage <= 0.01f;
+                                    if (!nestedEmpty)
+                                    {
+                                        outUsable.TryGetValue(nid, out int prevU);
+                                        outUsable[nid] = prevU + nested.CurrentCount;
+                                    }
+                                }
+                            }
+                        }
+                        continue;
+                    }
 
                     var id = it.Prefab.Identifier;
                     if (outAll != null)
@@ -146,7 +199,7 @@ namespace XenoEnergistics.Compat
 
             if (hostItem != null && !hostItem.Removed)
             {
-                var extSlots = new List<XeExternalStorageSlot>();
+                extSlots.Clear();
                 XeExternalStorageRegistry.CollectSlots(hostItem, extSlots);
                 for (int i = 0; i < extSlots.Count; i++)
                 {

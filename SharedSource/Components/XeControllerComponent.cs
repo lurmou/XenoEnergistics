@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Xml.Linq;
 using Barotrauma;
 using XenoEnergistics;
 using XenoEnergistics.Core;
@@ -705,7 +706,51 @@ namespace Barotrauma.Items.Components
             return dSq <= 16f * 16f;
         }
 
-        private int FindMatchingPendingExternalRuleIndex(Item? containerItem)
+        public override XElement Save(XElement parentElement)
+        {
+            RefreshLiveAnchorsBeforeSave();
+            return base.Save(parentElement);
+        }
+
+        private void RefreshLiveAnchorsBeforeSave()
+        {
+            if (_cabinetRules != null && _cabinetRules.Count > 0 && !_preserveCorruptCabinetRulesRaw)
+            {
+                bool anyChanged = false;
+                _cabinetAnchors ??= new Dictionary<ushort, XeCabinetRuleAnchor>();
+                foreach (ushort cabId in _cabinetRules.Keys)
+                {
+                    if (Entity.FindEntityByID(cabId) is not Item cab || cab.Removed || cab.Prefab == null)
+                    {
+                        continue;
+                    }
+                    var fresh = XeEntityAnchor.Capture(cab);
+                    if (!fresh.IsValid) { continue; }
+                    var freshAnchor = new XeCabinetRuleAnchor(fresh.PrefabId, fresh.SubName, fresh.LocalX, fresh.LocalY);
+                    if (!_cabinetAnchors.TryGetValue(cabId, out var prev) ||
+                        !string.Equals(prev.PrefabId, freshAnchor.PrefabId, StringComparison.OrdinalIgnoreCase) ||
+                        !string.Equals(prev.SubName, freshAnchor.SubName, StringComparison.OrdinalIgnoreCase) ||
+                        MathF.Abs(prev.LocalX - freshAnchor.LocalX) > 0.5f ||
+                        MathF.Abs(prev.LocalY - freshAnchor.LocalY) > 0.5f)
+                    {
+                        _cabinetAnchors[cabId] = freshAnchor;
+                        anyChanged = true;
+                    }
+                }
+                if (anyChanged)
+                {
+                    _cabinetRulesBlob = XeCabinetRuleCodec.SerializeWithAnchors(_cabinetRules, _cabinetAnchors, _pendingExternalRules);
+                }
+            }
+
+            if (Authority.IsServerAuthority && item?.Submarine != null && !item.Submarine.Removed)
+            {
+                XenoEnergistics.Display.XeVanillaDisplayService.PersistSubmarineBindings(item.Submarine);
+                XeWirelessPowerGridService.PersistSubmarineEnrollments(item.Submarine);
+            }
+        }
+
+        private int FindMatchingPendingExternalRuleIndex(Item? containerItem, bool allowCrossSubNameFallback = false)
         {
             if (containerItem == null || containerItem.Removed || containerItem.Prefab == null) { return -1; }
             EnsureCabinetRules();
@@ -736,9 +781,11 @@ namespace Barotrauma.Items.Components
                 float dSq = MathF.Min(dx1 * dx1 + dy * dy, dx2 * dx2 + dy * dy);
                 if (dSq > 16f * 16f) { continue; }
 
-                bool subMatches = string.IsNullOrWhiteSpace(p.SubName) ||
-                                  string.IsNullOrWhiteSpace(subName) ||
-                                  string.Equals(p.SubName, subName, StringComparison.OrdinalIgnoreCase);
+                bool hasPendingSub = !string.IsNullOrWhiteSpace(p.SubName);
+                bool hasCandSub = !string.IsNullOrWhiteSpace(subName);
+                bool subMatches = (!hasPendingSub && !hasCandSub) ||
+                                  (hasPendingSub && hasCandSub && string.Equals(p.SubName, subName, StringComparison.OrdinalIgnoreCase)) ||
+                                  (!hasPendingSub && allowCrossSubNameFallback);
                 if (subMatches)
                 {
                     if (dSq <= bestDistSq)
@@ -747,7 +794,7 @@ namespace Barotrauma.Items.Components
                         matchIdx = i;
                     }
                 }
-                else
+                else if (allowCrossSubNameFallback)
                 {
                     fallbackMatches++;
                     if (dSq <= fallbackBestDistSq)
@@ -757,7 +804,7 @@ namespace Barotrauma.Items.Components
                     }
                 }
             }
-            if (matchIdx < 0 && fallbackMatches == 1)
+            if (matchIdx < 0 && allowCrossSubNameFallback && fallbackMatches == 1)
             {
                 matchIdx = fallbackIdx;
             }
@@ -769,14 +816,14 @@ namespace Barotrauma.Items.Components
             if (containerItem == null) { return false; }
             var rules = EnsureCabinetRules();
             if (_preserveCorruptCabinetRulesRaw) { return false; }
-            int matchIdx = FindMatchingPendingExternalRuleIndex(containerItem);
+            int matchIdx = FindMatchingPendingExternalRuleIndex(containerItem, allowCrossSubNameFallback: true);
             if (matchIdx < 0) { return false; }
             _pendingExternalRules!.RemoveAt(matchIdx);
             _cabinetRulesBlob = XeCabinetRuleCodec.SerializeWithAnchors(rules, _cabinetAnchors, _pendingExternalRules);
             return true;
         }
 
-        public bool TryClaimPendingExternalRule(Item? containerItem)
+        public bool TryClaimPendingExternalRule(Item? containerItem, bool allowCrossSubNameFallback = false)
         {
             if (containerItem == null || containerItem.Removed || containerItem.Prefab == null) { return false; }
             var rules = EnsureCabinetRules();
@@ -785,7 +832,7 @@ namespace Barotrauma.Items.Components
                 return false;
             }
 
-            int matchIdx = FindMatchingPendingExternalRuleIndex(containerItem);
+            int matchIdx = FindMatchingPendingExternalRuleIndex(containerItem, allowCrossSubNameFallback);
             if (matchIdx < 0) { return false; }
 
             string prefabId = containerItem.Prefab.Identifier.Value;

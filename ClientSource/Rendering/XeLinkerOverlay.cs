@@ -36,7 +36,7 @@ namespace XenoEnergistics.Rendering
             {
                 bool isHub = XeLinkerComponent.IsController(selectedBus);
                 Color sourceColor = isHub ? GUIStyle.Yellow : Color.Cyan;
-                Vector2 busScreen = cam.WorldToScreen(selectedBus.WorldPosition);
+                Vector2 busScreen = cam.WorldToScreen(selectedBus.DrawPosition);
                 DrawWorldBox(spriteBatch, cam, selectedBus, sourceColor, 2f);
 
                 if (isHub && selectedBus.GetComponent<XeControllerComponent>() is { } hub)
@@ -48,7 +48,7 @@ namespace XenoEnergistics.Rendering
                         {
                             if (Entity.FindEntityByID(linkedIds[i]) is Item linkedItem && !linkedItem.Removed)
                             {
-                                Vector2 linkedScreen = cam.WorldToScreen(linkedItem.WorldPosition);
+                                Vector2 linkedScreen = cam.WorldToScreen(linkedItem.DrawPosition);
                                 GUI.DrawLine(spriteBatch, busScreen, linkedScreen, Color.Cyan * 0.55f, width: 2f);
                                 DrawWorldBox(spriteBatch, cam, linkedItem, Color.Cyan * 0.8f, 2f);
                             }
@@ -58,7 +58,7 @@ namespace XenoEnergistics.Rendering
                     var coupledPc = hub.ResolveCoupledPowerContainer();
                     if (coupledPc?.Item != null && !coupledPc.Item.Removed)
                     {
-                        Vector2 coupledScreen = cam.WorldToScreen(coupledPc.Item.WorldPosition);
+                        Vector2 coupledScreen = cam.WorldToScreen(coupledPc.Item.DrawPosition);
                         GUI.DrawLine(spriteBatch, busScreen, coupledScreen, GUIStyle.Yellow * 0.65f, width: 2f);
                         DrawWorldBox(spriteBatch, cam, coupledPc.Item, GUIStyle.Yellow * 0.85f, 2f);
                     }
@@ -78,7 +78,7 @@ namespace XenoEnergistics.Rendering
                                     XenoEnergistics.Power.XePowerPriorityTier.Low => new Color(130, 175, 255, 255),
                                     _ => Color.Cyan
                                 };
-                                Vector2 devScreen = cam.WorldToScreen(devItem.WorldPosition);
+                                Vector2 devScreen = cam.WorldToScreen(devItem.DrawPosition);
                                 GUI.DrawLine(spriteBatch, busScreen, devScreen, tierColor * 0.32f, width: 1.5f);
                                 DrawWorldBox(spriteBatch, cam, devItem, tierColor * 0.82f, 2f);
                             }
@@ -100,7 +100,7 @@ namespace XenoEnergistics.Rendering
                 }
 
                 Vector2 lineEnd = hoveredItem != null && !hoveredItem.Removed
-                    ? cam.WorldToScreen(hoveredItem.WorldPosition)
+                    ? cam.WorldToScreen(hoveredItem.DrawPosition)
                     : cursorScreen;
 
                 Color lineColor = GUIStyle.TextColorBright;
@@ -116,7 +116,7 @@ namespace XenoEnergistics.Rendering
 
                 if (!string.IsNullOrEmpty(statusHint))
                 {
-                    GUI.DrawString(spriteBatch, cursorScreen + new Vector2(18f, 18f), statusHint, lineColor, Color.Black * 0.75f, 3, GUIStyle.SmallFont);
+                    XeWorldOverlayHelper.DrawCursorHintPill(spriteBatch, cursorScreen, statusHint, lineColor);
                 }
             }
             else if (hoveredItem != null && !hoveredItem.Removed)
@@ -127,7 +127,7 @@ namespace XenoEnergistics.Rendering
                 {
                     DrawWorldBox(spriteBatch, cam, hoveredItem, GUIStyle.Yellow, 2.5f);
                     string hubHint = TextManager.Get("xe.linker.selectpowerhub").Fallback("Click Host Terminal to link cabinets or wireless devices").Value;
-                    GUI.DrawString(spriteBatch, cursorScreen + new Vector2(18f, 18f), hubHint, GUIStyle.Yellow, Color.Black * 0.75f, 3, GUIStyle.SmallFont);
+                    XeWorldOverlayHelper.DrawCursorHintPill(spriteBatch, cursorScreen, hubHint, GUIStyle.Yellow);
                 }
                 else if (XenoEnergistics.Display.XeVanillaDisplayService.IsVanillaDisplay(hoveredItem))
                 {
@@ -137,7 +137,7 @@ namespace XenoEnergistics.Rendering
                     string hint = hasClip
                         ? TextManager.Get("xe.vanilladisplay.hint.paste").Fallback("LMB: Paste Binding / RMB: Copy").Value
                         : TextManager.Get("xe.vanilladisplay.hint.bind").Fallback("LMB: Wireless XE Config / RMB: Copy").Value;
-                    GUI.DrawString(spriteBatch, cursorScreen + new Vector2(18f, 18f), hint, hintClr, Color.Black * 0.8f, 3, GUIStyle.SmallFont);
+                    XeWorldOverlayHelper.DrawCursorHintPill(spriteBatch, cursorScreen, hint, hintClr);
                 }
                 else if (XeLinkerComponent.IsDisplayPanel(hoveredItem))
                 {
@@ -147,7 +147,7 @@ namespace XenoEnergistics.Rendering
                     string hint = hasClip
                         ? TextManager.Get("xe.display.hint.paste").Fallback("LMB: Paste Screen Layout / RMB: Copy").Value
                         : TextManager.Get("xe.display.hint.copy").Fallback("RMB: Copy Screen Layout (E: Open Editor)").Value;
-                    GUI.DrawString(spriteBatch, cursorScreen + new Vector2(18f, 18f), hint, hintClr, Color.Black * 0.8f, 3, GUIStyle.SmallFont);
+                    XeWorldOverlayHelper.DrawCursorHintPill(spriteBatch, cursorScreen, hint, hintClr);
                 }
                 else if (hasContainer || XeLinkerComponent.IsPowerContainer(hoveredItem))
                 {
@@ -265,22 +265,7 @@ namespace XenoEnergistics.Rendering
 
         private static void DrawWorldBox(SpriteBatch spriteBatch, Camera cam, Item item, Color color, float thickness)
         {
-            Rectangle worldRect = item.WorldRect;
-            if (worldRect.Width <= 0 || worldRect.Height <= 0)
-            {
-                Vector2 center = cam.WorldToScreen(item.WorldPosition);
-                GUI.DrawRectangle(spriteBatch, new Rectangle((int)center.X - 24, (int)center.Y - 24, 48, 48), color, isFilled: false, thickness: thickness);
-                return;
-            }
-
-            Vector2 topLeft = cam.WorldToScreen(new Vector2(worldRect.X, worldRect.Y));
-            Vector2 bottomRight = cam.WorldToScreen(new Vector2(worldRect.Right, worldRect.Y - worldRect.Height));
-            int x = (int)MathF.Min(topLeft.X, bottomRight.X);
-            int y = (int)MathF.Min(topLeft.Y, bottomRight.Y);
-            int w = Math.Max(8, (int)MathF.Abs(bottomRight.X - topLeft.X));
-            int h = Math.Max(8, (int)MathF.Abs(bottomRight.Y - topLeft.Y));
-
-            GUI.DrawRectangle(spriteBatch, new Rectangle(x, y, w, h), color, isFilled: false, thickness: thickness);
+            XeWorldOverlayHelper.DrawItemWorldHighlight(spriteBatch, cam, item, color, thickness: thickness, cornerBrackets: true, fillAlpha: 0.06f);
         }
     }
 }

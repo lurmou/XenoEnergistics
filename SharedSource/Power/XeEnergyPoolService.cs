@@ -618,12 +618,9 @@ namespace XenoEnergistics.Power
             return mode;
         }
 
-        public static void ResolveSubHubTuning(int submarineId, out XePowerHubMode mode, out float reserveRatio, out float chargeRateLimitRatio)
+        public static XeControllerComponent? ResolvePrimaryController(int submarineId)
         {
-            mode = XePowerHubMode.PeakShave;
-            reserveRatio = DefaultXeReserveRatio;
-            chargeRateLimitRatio = 1.0f;
-            if (submarineId == 0) { return; }
+            if (submarineId == 0) { return null; }
 
             var controllers = XeNodeRegistry.GetControllers();
             XeControllerComponent? best = null;
@@ -648,6 +645,15 @@ namespace XenoEnergistics.Power
                     }
                 }
             }
+            return best;
+        }
+
+        public static void ResolveSubHubTuning(int submarineId, out XePowerHubMode mode, out float reserveRatio, out float chargeRateLimitRatio)
+        {
+            mode = XePowerHubMode.PeakShave;
+            reserveRatio = DefaultXeReserveRatio;
+            chargeRateLimitRatio = 1.0f;
+            var best = ResolvePrimaryController(submarineId);
             if (best != null)
             {
                 mode = best.HubMode;
@@ -709,6 +715,8 @@ namespace XenoEnergistics.Power
                 }
             }
         }
+
+        public static void FlushDirtyPools() => FlushDirtyPoolsToItems();
 
         private static void FlushDirtyPoolsToItems()
         {

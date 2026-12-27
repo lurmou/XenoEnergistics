@@ -76,7 +76,7 @@ namespace XenoEnergistics.HudOverlay
             if (widget.Type == XeDisplayWidgetType.MachineStatus ||
                 widget.Type == XeDisplayWidgetType.RemoteSwitch)
             {
-                ShowToast(TextManager.Get("xe.result.invalidtarget").Fallback("Unsupported HUD card type").Value);
+                ShowToast(TextManager.Get("xe.result.invalidtarget").Fallback("Unsupported HUD card type").Value, XenoEnergistics.UI.XeToastTone.Error);
                 return string.Empty;
             }
 
@@ -253,9 +253,9 @@ namespace XenoEnergistics.HudOverlay
             DataProvider.SyncSubscription(updated, Character.Controlled, _isEditing);
         }
 
-        private static void ShowToast(string message)
+        private static void ShowToast(string message, XenoEnergistics.UI.XeToastTone tone = XenoEnergistics.UI.XeToastTone.Ok)
         {
-            XenoEnergistics.UI.XeToastOverlay.Show(message, XenoEnergistics.UI.XeToastTone.Ok);
+            XenoEnergistics.UI.XeToastOverlay.Show(message, tone);
         }
     }
 }

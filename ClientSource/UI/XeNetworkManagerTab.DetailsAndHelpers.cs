@@ -704,9 +704,12 @@ namespace XenoEnergistics.UI
                 var rowFrame = new GUIFrame(new RectTransform(new Point(width, isChild ? Math.Max(26, rowH - 4) : rowH), detailsListBox.Content.RectTransform, isFixedSize: true), "ListBoxElement")
                 {
                     Color = isChild ? new Color(18, 28, 32, 165) : new Color(26, 38, 42, 195),
-                    CanBeFocused = !string.IsNullOrEmpty(rowTooltip) || hasChildren,
-                    ToolTip = rowTooltip
+                    CanBeFocused = !string.IsNullOrEmpty(rowTooltip) || hasChildren
                 };
+                if (!string.IsNullOrEmpty(rowTooltip))
+                {
+                    XeUiKit.SetClippedRowToolTip(rowFrame, detailsListBox, rowTooltip);
+                }
                 if (hasChildren)
                 {
                     rowFrame.UserData = nodeKey;
@@ -715,7 +718,6 @@ namespace XenoEnergistics.UI
                         Color = Color.Transparent,
                         HoverColor = new Color(120, 210, 200, 18),
                         PressedColor = new Color(120, 210, 200, 32),
-                        ToolTip = rowTooltip,
                         OnClicked = (_, _) =>
                         {
                             nestedExpandOverrides[nodeKey] = !isExpanded;
@@ -724,6 +726,10 @@ namespace XenoEnergistics.UI
                             return true;
                         }
                     };
+                    if (!string.IsNullOrEmpty(rowTooltip))
+                    {
+                        XeUiKit.SetClippedRowToolTip(clickOverlay, detailsListBox, rowTooltip);
+                    }
                     clickOverlay.TextBlock.Visible = false;
                 }
 
@@ -754,14 +760,13 @@ namespace XenoEnergistics.UI
                 }
                 else if (hasChildren)
                 {
-                    new GUITextBlock(
-                        new RectTransform(new Point(Math.Max(14, GUI.IntScale(16f)), rowH - 6), rowLayout.RectTransform, Anchor.CenterLeft, isFixedSize: true),
-                        isExpanded ? "▾" : "▸",
-                        new Color(138, 214, 210),
-                        GUIStyle.SmallFont,
-                        Alignment.Center)
+                    new GUIImage(
+                        new RectTransform(new Point(Math.Max(12, GUI.IntScale(14f)), Math.Max(12, GUI.IntScale(14f))), rowLayout.RectTransform, Anchor.CenterLeft, isFixedSize: true),
+                        XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ChevronDown),
+                        scaleToFit: true)
                     {
-                        Padding = Vector4.Zero,
+                        Color = new Color(138, 214, 210),
+                        Rotation = isExpanded ? 0f : -MathHelper.PiOver2,
                         CanBeFocused = false
                     };
                 }
@@ -1062,6 +1067,51 @@ namespace XenoEnergistics.UI
                 }
             }
 
+            var driveIdSet = BuildDriveIdSet(dir.Drives);
+            if (dir.WirelessApIds != null)
+            {
+                for (int i = 0; i < dir.WirelessApIds.Length; i++)
+                {
+                    ushort apId = dir.WirelessApIds[i];
+                    if (driveIdSet.Contains(apId)) { continue; }
+                    beacons.Add(new XeMinimapBeacon
+                    {
+                        EntityId = apId,
+                        Color = Color.Cyan,
+                        Label = GetEntityName(apId, "Wireless AP"),
+                        FillRatio = 0.5f
+                    });
+                }
+            }
+            if (dir.WirelessBridges != null)
+            {
+                for (int i = 0; i < dir.WirelessBridges.Length; i++)
+                {
+                    var br = dir.WirelessBridges[i];
+                    beacons.Add(new XeMinimapBeacon
+                    {
+                        EntityId = br.BridgeId,
+                        Color = new Color(175, 225, 255),
+                        Label = GetEntityName(br.BridgeId, "Wireless Bridge"),
+                        FillRatio = 0.5f
+                    });
+                }
+            }
+            if (dir.VirtualContainerIds != null)
+            {
+                for (int i = 0; i < dir.VirtualContainerIds.Length; i++)
+                {
+                    ushort vid = dir.VirtualContainerIds[i];
+                    beacons.Add(new XeMinimapBeacon
+                    {
+                        EntityId = vid,
+                        Color = new Color(160, 200, 220),
+                        Label = GetEntityName(vid, "Auto-Mounted"),
+                        FillRatio = 0.35f
+                    });
+                }
+            }
+
             if (radarVisible)
             {
                 minimapWidget!.SelectedRoomName = leftRoomFilter;
@@ -1078,9 +1128,7 @@ namespace XenoEnergistics.UI
 
         private int GetTerminalSubmarineId()
         {
-            return Entity.FindEntityByID(terminalId) is Item item && !item.Removed
-                ? item.Submarine?.ID ?? 0
-                : 0;
+            return XeGridAnchor.ResolveForTerminal(terminalId, Character.Controlled?.TeamID ?? CharacterTeamType.None).ControllerSubmarine?.ID ?? 0;
         }
 
         private static bool IsEnergyCellSummary(XeNetCellSummary sum)

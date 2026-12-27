@@ -39,6 +39,13 @@ namespace XenoEnergistics.Net
         private static readonly Dictionary<ushort, ulong> LastAutomationHashByTerminal = new Dictionary<ushort, ulong>();
         private static readonly PendingEntityBuffer<XeNetPackedFixtureSync> PendingPackedFixtureSyncs = new(maxEntries: 128, ttlSeconds: 15.0);
         private static readonly PendingEntityBuffer<XeNetVanillaLinkSync> PendingVanillaLinkSyncs = new(maxEntries: 128, ttlSeconds: 15.0);
+        private static readonly PendingEntityBuffer<XeNetCellSellProtectSync> PendingCellSellProtectSyncs = new(maxEntries: 128, ttlSeconds: 15.0);
+        private static readonly PendingEntityBuffer<XeNetDriveConfigSync> PendingDriveConfigSyncs = new(maxEntries: 128, ttlSeconds: 15.0);
+        private static readonly PendingEntityBuffer<XeNetWirelessBridgeConfigSync> PendingWirelessBridgeConfigSyncs = new(maxEntries: 128, ttlSeconds: 15.0);
+        private static readonly PendingEntityBuffer<XeNetAssemblerStateSync> PendingAssemblerStateSyncs = new(maxEntries: 128, ttlSeconds: 15.0);
+        private static readonly PendingEntityBuffer<XeNetDisplayConfigSync> PendingDisplayConfigSyncs = new(maxEntries: 128, ttlSeconds: 15.0);
+        private static readonly PendingEntityBuffer<XeNetPowerHubModeSync> PendingPowerHubModeSyncs = new(maxEntries: 128, ttlSeconds: 15.0);
+        private static readonly PendingEntityBuffer<XeNetVanillaDisplayVisualSync> PendingVanillaDisplayVisualSyncs = new(maxEntries: 128, ttlSeconds: 15.0);
 
         public static int ProjectionVersion { get; private set; }
 
@@ -176,18 +183,46 @@ namespace XenoEnergistics.Net
         private static void OnClientPostUpdate(float deltaTime)
         {
             if (!XeRuntime.IsActiveGameplayContext()) { return; }
-            if (PendingVanillaLinkSyncs.Count > 0)
+            double now = Timing.TotalTime;
+            if (PendingPackedFixtureSyncs.Count > 0)
             {
-                PendingVanillaLinkSyncs.FlushReady(Timing.TotalTime, static (id, pkt) =>
+                PendingPackedFixtureSyncs.FlushReady(now, static (id, pkt) =>
                 {
-                    if (Entity.FindEntityByID(id) is Item item && !item.Removed)
+                    if (Entity.FindEntityByID(id) is Item item && !item.Removed &&
+                        item.GetComponent<Barotrauma.Items.Components.XePackedFixtureComponent>() is { } pf)
                     {
-                        XeFixtureRelocatorService.ApplySyncedVanillaLinks(item, pkt.PartnerIds, pkt.DirectionMasks, pkt.DisplaySideBySide);
+                        pf.ApplySyncedState(pkt);
                         return true;
                     }
                     return false;
                 });
             }
+            if (PendingVanillaLinkSyncs.Count > 0)
+            {
+                PendingVanillaLinkSyncs.FlushReady(
+                    now,
+                    static (id, pkt) => TryApplyVanillaLinkSyncIfReady(id, pkt),
+                    static (id, pkt) =>
+                    {
+                        if (Entity.FindEntityByID(id) is Item item && !item.Removed)
+                        {
+                            XeFixtureRelocatorService.ApplySyncedVanillaLinks(
+                                item,
+                                pkt.PartnerIds,
+                                pkt.DirectionMasks,
+                                pkt.DisplaySideBySide,
+                                pkt.OverrideName,
+                                pkt.Description);
+                        }
+                    });
+            }
+            if (PendingCellSellProtectSyncs.Count > 0) { PendingCellSellProtectSyncs.FlushReady(now, static (_, pkt) => TryApplyCellSellProtectSync(pkt)); }
+            if (PendingDriveConfigSyncs.Count > 0) { PendingDriveConfigSyncs.FlushReady(now, static (_, pkt) => TryApplyDriveConfigSync(pkt)); }
+            if (PendingWirelessBridgeConfigSyncs.Count > 0) { PendingWirelessBridgeConfigSyncs.FlushReady(now, static (_, pkt) => TryApplyWirelessBridgeConfigSync(pkt)); }
+            if (PendingAssemblerStateSyncs.Count > 0) { PendingAssemblerStateSyncs.FlushReady(now, static (_, pkt) => TryApplyAssemblerStateSync(pkt)); }
+            if (PendingDisplayConfigSyncs.Count > 0) { PendingDisplayConfigSyncs.FlushReady(now, static (_, pkt) => TryApplyDisplayConfigSync(pkt)); }
+            if (PendingPowerHubModeSyncs.Count > 0) { PendingPowerHubModeSyncs.FlushReady(now, static (_, pkt) => TryApplyPowerHubModeSync(pkt)); }
+            if (PendingVanillaDisplayVisualSyncs.Count > 0) { PendingVanillaDisplayVisualSyncs.FlushReady(now, static (_, pkt) => TryApplyVanillaDisplayVisualSync(pkt)); }
             ushort activeId = TerminalViewModel.CurrentActiveTerminalId;
             if (activeId == 0)
             {
@@ -234,6 +269,13 @@ namespace XenoEnergistics.Net
             LastAutomationHashByTerminal.Clear();
             PendingPackedFixtureSyncs.Clear();
             PendingVanillaLinkSyncs.Clear();
+            PendingCellSellProtectSyncs.Clear();
+            PendingDriveConfigSyncs.Clear();
+            PendingWirelessBridgeConfigSyncs.Clear();
+            PendingAssemblerStateSyncs.Clear();
+            PendingDisplayConfigSyncs.Clear();
+            PendingPowerHubModeSyncs.Clear();
+            PendingVanillaDisplayVisualSyncs.Clear();
             ProjectionVersion = 0;
             TerminalViewModel.ResetAllSessions();
             XeDragDropBridge.Clear();
@@ -685,35 +727,68 @@ namespace XenoEnergistics.Net
             XeCommandBus.NotifyAutomationState(packet);
         }
 
-        private static void OnWirelessBridgeConfigSync(XeNetWirelessBridgeConfigSync packet)
+        private static bool TryApplyWirelessBridgeConfigSync(XeNetWirelessBridgeConfigSync packet)
         {
             if (Entity.FindEntityByID(packet.BridgeId) is Item item &&
                 !item.Removed &&
                 item.GetComponent<Barotrauma.Items.Components.XeControllerComponent>() is { } host)
             {
                 host.BridgeChannel = packet.Channel;
+                return true;
+            }
+            return false;
+        }
+
+        private static void OnWirelessBridgeConfigSync(XeNetWirelessBridgeConfigSync packet)
+        {
+            if (packet.BridgeId == 0) { return; }
+            if (!TryApplyWirelessBridgeConfigSync(packet))
+            {
+                PendingWirelessBridgeConfigSyncs.Store(packet.BridgeId, packet, Timing.TotalTime);
             }
         }
 
-        private static void OnAssemblerStateSync(XeNetAssemblerStateSync packet)
+        private static bool TryApplyAssemblerStateSync(XeNetAssemblerStateSync packet)
         {
             if (Entity.FindEntityByID(packet.EntityId) is Item item &&
                 !item.Removed &&
                 item.GetComponent<Barotrauma.Items.Components.XeAutoAssemblerComponent>() is { } assembler)
             {
                 assembler.SetClientActive(packet.IsActive);
+                return true;
+            }
+            return false;
+        }
+
+        private static void OnAssemblerStateSync(XeNetAssemblerStateSync packet)
+        {
+            if (packet.EntityId == 0) { return; }
+            if (!TryApplyAssemblerStateSync(packet))
+            {
+                PendingAssemblerStateSyncs.Store(packet.EntityId, packet, Timing.TotalTime);
             }
         }
 
-        private static void OnDisplayConfigSync(XeNetDisplayConfigSync packet)
+        private static bool TryApplyDisplayConfigSync(XeNetDisplayConfigSync packet)
         {
-            var cfg = XeDisplayConfigCodec.Deserialize(packet.ConfigJson);
-            DisplayConfigVersions[packet.PanelId] = DisplayConfigVersions.TryGetValue(packet.PanelId, out int ver) ? ver + 1 : 1;
             if (Entity.FindEntityByID(packet.PanelId) is Item item &&
                 !item.Removed &&
                 item.GetComponent<Barotrauma.Items.Components.XeDisplayPanelComponent>() is { } panel)
             {
+                var cfg = XeDisplayConfigCodec.Deserialize(packet.ConfigJson);
                 panel.ApplyConfig(cfg);
+                return true;
+            }
+            return false;
+        }
+
+        private static void OnDisplayConfigSync(XeNetDisplayConfigSync packet)
+        {
+            if (packet.PanelId == 0) { return; }
+            DisplayConfigVersions[packet.PanelId] = DisplayConfigVersions.TryGetValue(packet.PanelId, out int ver) ? ver + 1 : 1;
+            if (!TryApplyDisplayConfigSync(packet))
+            {
+                PendingDisplayConfigSyncs.Store(packet.PanelId, packet, Timing.TotalTime);
             }
         }
 
@@ -759,7 +834,7 @@ namespace XenoEnergistics.Net
             XeCommandBus.NotifyDisplayDirectory(packet.RequestEntityId, entries);
         }
 
-        private static void OnPowerHubModeSync(XeNetPowerHubModeSync packet)
+        private static bool TryApplyPowerHubModeSync(XeNetPowerHubModeSync packet)
         {
             if (Entity.FindEntityByID(packet.HubId) is Item item &&
                 !item.Removed &&
@@ -791,6 +866,17 @@ namespace XenoEnergistics.Net
                         }
                     }
                 }
+                return true;
+            }
+            return false;
+        }
+
+        private static void OnPowerHubModeSync(XeNetPowerHubModeSync packet)
+        {
+            if (packet.HubId == 0) { return; }
+            if (!TryApplyPowerHubModeSync(packet))
+            {
+                PendingPowerHubModeSyncs.Store(packet.HubId, packet, Timing.TotalTime);
             }
         }
 
@@ -834,25 +920,52 @@ namespace XenoEnergistics.Net
                 comp.SavedConditionPct = packet.SavedConditionPct;
                 comp.SavedQuality = packet.SavedQuality;
                 comp.SavedScale = packet.SavedScale;
-                comp.SavedFlippedX = packet.SavedFlippedX;
                 comp.SavedTags = packet.SavedTags ?? string.Empty;
                 comp.SavedColorRgba = packet.SavedColorRgba ?? string.Empty;
                 comp.SavedOverrideName = packet.SavedOverrideName ?? string.Empty;
                 comp.SavedDescription = packet.SavedDescription ?? string.Empty;
                 comp.SavedDisplaySideBySide = packet.SavedDisplaySideBySide;
                 comp.SavedVanillaLinksJson = packet.SavedVanillaLinksJson ?? string.Empty;
+                comp.ApplySyncedFlip(packet.SavedFlippedX);
                 return;
             }
 
             PendingPackedFixtureSyncs.Store(packet.ItemId, packet, Timing.TotalTime);
         }
 
+        private static bool TryApplyVanillaLinkSyncIfReady(ushort itemId, XeNetVanillaLinkSync packet)
+        {
+            if (Entity.FindEntityByID(itemId) is not Item item || item.Removed)
+            {
+                return false;
+            }
+            if (packet.PartnerIds != null)
+            {
+                for (int i = 0; i < packet.PartnerIds.Length; i++)
+                {
+                    ushort pid = packet.PartnerIds[i];
+                    if (pid == 0 || pid == itemId) { continue; }
+                    if (Entity.FindEntityByID(pid) is not Item partner || partner.Removed)
+                    {
+                        return false;
+                    }
+                }
+            }
+            XeFixtureRelocatorService.ApplySyncedVanillaLinks(
+                item,
+                packet.PartnerIds,
+                packet.DirectionMasks,
+                packet.DisplaySideBySide,
+                packet.OverrideName,
+                packet.Description);
+            return true;
+        }
+
         private static void OnVanillaLinkSync(XeNetVanillaLinkSync packet)
         {
             if (ShouldDropIncomingPacket() || packet.ItemId == 0) { return; }
-            if (Entity.FindEntityByID(packet.ItemId) is Item item && !item.Removed)
+            if (TryApplyVanillaLinkSyncIfReady(packet.ItemId, packet))
             {
-                XeFixtureRelocatorService.ApplySyncedVanillaLinks(item, packet.PartnerIds, packet.DirectionMasks, packet.DisplaySideBySide);
                 return;
             }
 
@@ -875,22 +988,32 @@ namespace XenoEnergistics.Net
                 XeToastTone.Error);
         }
 
-        private static void OnDriveConfigSync(XeNetDriveConfigSync packet)
+        private static bool TryApplyDriveConfigSync(XeNetDriveConfigSync packet)
         {
-            if (packet.DriveId == 0) { return; }
-            var cfg = new XeDriveConfig
-            {
-                Priority = Math.Clamp(packet.Priority, -999, 999),
-                AccessMode = Enum.IsDefined(typeof(XeAccessMode), packet.AccessMode) ? packet.AccessMode : XeAccessMode.ReadWrite,
-                AllowTags = packet.AllowTags ?? string.Empty,
-                DenyTags = packet.DenyTags ?? string.Empty
-            };
-            ProjectionVersion++;
             if (Entity.FindEntityByID(packet.DriveId) is Item item &&
                 !item.Removed &&
                 item.GetComponent<Barotrauma.Items.Components.XeDriveComponent>() is { } drive)
             {
+                var cfg = new XeDriveConfig
+                {
+                    Priority = Math.Clamp(packet.Priority, -999, 999),
+                    AccessMode = Enum.IsDefined(typeof(XeAccessMode), packet.AccessMode) ? packet.AccessMode : XeAccessMode.ReadWrite,
+                    AllowTags = packet.AllowTags ?? string.Empty,
+                    DenyTags = packet.DenyTags ?? string.Empty
+                };
                 drive.ApplyConfig(cfg);
+                return true;
+            }
+            return false;
+        }
+
+        private static void OnDriveConfigSync(XeNetDriveConfigSync packet)
+        {
+            if (packet.DriveId == 0) { return; }
+            ProjectionVersion++;
+            if (!TryApplyDriveConfigSync(packet))
+            {
+                PendingDriveConfigSyncs.Store(packet.DriveId, packet, Timing.TotalTime);
             }
         }
 
@@ -915,9 +1038,8 @@ namespace XenoEnergistics.Net
             OnControllerConfigSynced?.Invoke(packet.ControllerId, cfg);
         }
 
-        private static void OnCellSellProtectSync(XeNetCellSellProtectSync packet)
+        private static bool TryApplyCellSellProtectSync(XeNetCellSellProtectSync packet)
         {
-            if (packet.CellItemId == 0) { return; }
             if (Entity.FindEntityByID(packet.CellItemId) is Item item &&
                 !item.Removed &&
                 item.GetComponent<Barotrauma.Items.Components.XeStorageCellComponent>() is { } cell)
@@ -929,6 +1051,17 @@ namespace XenoEnergistics.Net
                     packet.MaxTypes,
                     packet.MaxBytes,
                     packet.StoredItemCount);
+                return true;
+            }
+            return false;
+        }
+
+        private static void OnCellSellProtectSync(XeNetCellSellProtectSync packet)
+        {
+            if (packet.CellItemId == 0) { return; }
+            if (!TryApplyCellSellProtectSync(packet))
+            {
+                PendingCellSellProtectSyncs.Store(packet.CellItemId, packet, Timing.TotalTime);
             }
         }
 
@@ -946,15 +1079,25 @@ namespace XenoEnergistics.Net
             XeVanillaIntegrationBridge.ApplyClientVirtualStockSync(packet);
         }
 
-        private static void OnVanillaDisplayVisualSync(XeNetVanillaDisplayVisualSync packet)
+        private static bool TryApplyVanillaDisplayVisualSync(XeNetVanillaDisplayVisualSync packet)
         {
-            if (packet.DisplayItemId == 0) { return; }
             if (Entity.FindEntityByID(packet.DisplayItemId) is Item disp &&
                 !disp.Removed &&
                 disp.GetComponent<Barotrauma.Items.Components.ItemLabel>() is { } label)
             {
                 label.IgnoreLocalization = packet.IgnoreLocalization;
                 label.TextColor = new Microsoft.Xna.Framework.Color(packet.ColorR, packet.ColorG, packet.ColorB, packet.ColorA);
+                return true;
+            }
+            return false;
+        }
+
+        private static void OnVanillaDisplayVisualSync(XeNetVanillaDisplayVisualSync packet)
+        {
+            if (packet.DisplayItemId == 0) { return; }
+            if (!TryApplyVanillaDisplayVisualSync(packet))
+            {
+                PendingVanillaDisplayVisualSyncs.Store(packet.DisplayItemId, packet, Timing.TotalTime);
             }
         }
 

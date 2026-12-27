@@ -338,17 +338,12 @@ namespace XenoEnergistics.Automation
                     return false;
                 }
 
-                bool ingredientsStolen = false;
-                bool ingredientsAllowStealing = true;
+                var provenance = XeItemPolicy.ProvenanceAccumulator.Create();
                 for (int p = 0; p < planned.Count; p++)
                 {
                     var (candidate, partial, minCond) = planned[p];
-                    // Match vanilla Fabricator.cs:1800-1804 — propagate theft flags from consumed ingredients
-                    ingredientsStolen |= candidate.StolenDuringRound;
-                    if (!candidate.AllowStealing)
-                    {
-                        ingredientsAllowStealing = false;
-                    }
+                    // Match vanilla Fabricator.cs:1800-1804 — propagate theft & outpost origin flags from consumed ingredients
+                    provenance.Include(candidate);
 
                     if (partial)
                     {
@@ -402,8 +397,7 @@ namespace XenoEnergistics.Automation
                                 if (spawned != null && !spawned.Removed)
                                 {
                                     spawned.Quality = quality;
-                                    spawned.StolenDuringRound = ingredientsStolen;
-                                    spawned.AllowStealing = ingredientsAllowStealing;
+                                    provenance.ApplyTo(spawned);
                                     if (spawned.MaxCondition > 0f)
                                     {
                                         spawned.Condition = MathHelper.Clamp(spawned.MaxCondition * outCondRatio, 0f, spawned.MaxCondition);

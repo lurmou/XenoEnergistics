@@ -474,6 +474,10 @@ namespace XenoEnergistics.Automation
             int available = storage.GetSafeDeconstructableCount(grid.GridId, key);
             if (available <= 0)
             {
+                if (storage.IsKeyAiLocked(grid.GridId, key))
+                {
+                    return XeCommandResult.Fail(XeResultCode.AccessDenied, "xe.result.accessdenied");
+                }
                 int rawTotal = 0;
                 var entries = storage.GetAggregatedEntries(grid.GridId);
                 for (int i = 0; i < entries.Count; i++)

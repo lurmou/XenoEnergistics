@@ -102,5 +102,6 @@ namespace XenoEnergistics.Compat
         bool TryDeposit(in XeExternalStorageSlot slot, Item incomingItem);
         int TryConsume(in XeExternalStorageSlot slot, int requestedCount);
         bool IsAdaptedHostComponent(Type componentType) => false;
+        bool HasLockedOrUncertainStorage(Item hostItem) => false;
     }
 }

@@ -13,33 +13,45 @@ namespace Barotrauma.Items.Components
     /// </summary>
     public partial class XePackedFixtureComponent
     {
+        internal void ApplySyncedState(XenoEnergistics.Protocol.XeNetPackedFixtureSync pending)
+        {
+            TargetPrefabId = pending.TargetPrefabId ?? string.Empty;
+            TargetDisplayName = pending.TargetDisplayName ?? string.Empty;
+            SavedConditionPct = pending.SavedConditionPct;
+            SavedQuality = pending.SavedQuality;
+            SavedScale = pending.SavedScale;
+            SavedFlippedX = pending.SavedFlippedX;
+            SavedTags = pending.SavedTags ?? string.Empty;
+            SavedColorRgba = pending.SavedColorRgba ?? string.Empty;
+            SavedOverrideName = pending.SavedOverrideName ?? string.Empty;
+            SavedDescription = pending.SavedDescription ?? string.Empty;
+            SavedDisplaySideBySide = pending.SavedDisplaySideBySide;
+            SavedVanillaLinksJson = pending.SavedVanillaLinksJson ?? string.Empty;
+            _flipInitialized = false;
+        }
+
         public override void OnItemLoaded()
         {
             base.OnItemLoaded();
             DrawHudWhenEquipped = true;
             if (item != null && XenoEnergistics.Net.ClientMessenger.TryTakePendingPackedFixtureSync(item.ID, out var pending))
             {
-                TargetPrefabId = pending.TargetPrefabId ?? string.Empty;
-                TargetDisplayName = pending.TargetDisplayName ?? string.Empty;
-                SavedConditionPct = pending.SavedConditionPct;
-                SavedQuality = pending.SavedQuality;
-                SavedScale = pending.SavedScale;
-                SavedFlippedX = pending.SavedFlippedX;
-                SavedTags = pending.SavedTags ?? string.Empty;
-                SavedColorRgba = pending.SavedColorRgba ?? string.Empty;
-                SavedOverrideName = pending.SavedOverrideName ?? string.Empty;
-                SavedDescription = pending.SavedDescription ?? string.Empty;
-                SavedDisplaySideBySide = pending.SavedDisplaySideBySide;
-                SavedVanillaLinksJson = pending.SavedVanillaLinksJson ?? string.Empty;
-                _flipInitialized = false;
+                ApplySyncedState(pending);
             }
+        }
+
+        internal void ApplySyncedFlip(bool savedFlippedX)
+        {
+            SavedFlippedX = savedFlippedX;
+            _previewFlippedX = savedFlippedX;
+            _flipInitialized = !string.IsNullOrWhiteSpace(TargetPrefabId);
         }
 
         public override void Equip(Character character)
         {
             base.Equip(character);
             DrawHudWhenEquipped = true;
-            if (!_flipInitialized)
+            if (!_flipInitialized && !string.IsNullOrWhiteSpace(TargetPrefabId))
             {
                 _previewFlippedX = SavedFlippedX;
                 _flipInitialized = true;
@@ -80,15 +92,13 @@ namespace Barotrauma.Items.Components
 
             if (!validPlacement && eval.BlockerWorldRect is { } blk)
             {
-                Vector2 tl = cam.WorldToScreen(new Vector2(blk.X, blk.Y));
-                Vector2 br = cam.WorldToScreen(new Vector2(blk.Right, blk.Y - blk.Height));
-                int sx = (int)MathF.Round(Math.Min(tl.X, br.X));
-                int sy = (int)MathF.Round(Math.Min(tl.Y, br.Y));
-                int sw = Math.Max(4, (int)MathF.Round(Math.Abs(br.X - tl.X)));
-                int sh = Math.Max(4, (int)MathF.Round(Math.Abs(br.Y - tl.Y)));
-                var blkScreenRect = new Rectangle(sx, sy, sw, sh);
-                GUI.DrawRectangle(spriteBatch, blkScreenRect, new Color(255, 65, 65, 55), isFilled: true);
-                GUI.DrawRectangle(spriteBatch, blkScreenRect, new Color(255, 85, 85, 220), isFilled: false, thickness: 2);
+                XenoEnergistics.Rendering.XeWorldOverlayHelper.DrawWorldRect(
+                    spriteBatch,
+                    cam,
+                    blk,
+                    new Color(255, 85, 85, 220),
+                    thickness: 2f,
+                    fillColor: new Color(255, 65, 65, 55));
             }
 
             Color ghostClr = validPlacement ? new Color(85, 240, 175, 165) : new Color(255, 95, 95, 165);
@@ -125,7 +135,7 @@ namespace Barotrauma.Items.Components
                 hint = TextManager.GetWithVariable("xe.relocator.deploy.invalid", "%1", title)
                     .Fallback($"{title} (Move inside player sub & closer)").Value;
             }
-            GUI.DrawString(spriteBatch, PlayerInput.MousePosition + new Vector2(18f, 18f), hint, validPlacement ? GUIStyle.Green : GUIStyle.Red, Color.Black * 0.8f, 3, GUIStyle.SmallFont);
+            XenoEnergistics.Rendering.XeWorldOverlayHelper.DrawCursorHintPill(spriteBatch, PlayerInput.MousePosition, hint, validPlacement ? GUIStyle.Green : GUIStyle.Red);
         }
     }
 }

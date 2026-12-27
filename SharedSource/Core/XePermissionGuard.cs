@@ -85,6 +85,15 @@ namespace XenoEnergistics.Core
             return true;
         }
 
+        public static bool IsSameTeamForGridAccess(CharacterTeamType teamA, CharacterTeamType teamB)
+        {
+            if (teamA == CharacterTeamType.None || teamB == CharacterTeamType.None)
+            {
+                return true;
+            }
+            return teamA == teamB;
+        }
+
         public static bool IsSameTeamForSubmarineAccess(Character? actor, Submarine? sub)
         {
             if (actor == null) { return false; }

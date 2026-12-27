@@ -792,6 +792,7 @@ namespace XenoEnergistics.Storage
                     continue;
                 }
 
+                if (!XeExternalStorageRegistry.CanTransferPhysicallyInTerminal(item)) { continue; }
                 if (item.Prefab.Identifier == key.Identifier &&
                     item.Quality == key.Quality &&
                     XeItemVariantHelper.BuildItemKey(item, out _) == key)

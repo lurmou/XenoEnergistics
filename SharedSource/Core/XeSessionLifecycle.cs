@@ -88,6 +88,17 @@ namespace XenoEnergistics.Core
             }
         }
 
+        /// <summary>
+        /// Single flush entry point for all persistent item-backed runtime state
+        /// (ME storage cell payloads + energy cell charge levels) before submarine switch or outpost save.
+        /// </summary>
+        public static void FlushAllPersistentItemState()
+        {
+            if (!XeRuntime.IsMainThread || Submarine.Unloading) { return; }
+            (XeServices.Storage as XenoEnergistics.Storage.XeStorageService)?.FlushDirtyCellPayloads();
+            XenoEnergistics.Power.XeEnergyPoolService.FlushDirtyPools();
+        }
+
         public static void ClearRegistrations()
         {
             RoundResets.Clear();

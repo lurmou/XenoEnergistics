@@ -1,5 +1,6 @@
 #if CLIENT
 using System;
+using System.Collections.Generic;
 using Barotrauma;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -16,49 +17,55 @@ namespace XenoEnergistics.UI
     }
 
     /// <summary>
-    /// Compact Barotrauma-native notification pill modeled after vanilla GUIChatMessage bubbles:
-    /// rounded translucent dark 9-slice, soft status color, inline Undo link, tiny close icon,
-    /// hover-pause timer, and subtle bottom progress line. Position is configured via Alt+H HUD canvas.
+    /// Stacked Barotrauma-native notification pills modeled after vanilla GUIChatMessage bubbles:
+    /// up to 4 concurrent cards with independent countdowns, hover-pause, close buttons, and Undo links.
+    /// Position is configured via Alt+H HUD canvas; bottom anchors stack upward, top anchors stack downward.
     /// </summary>
     public static class XeToastOverlay
     {
-        private readonly struct QueuedToast
+        private sealed class PendingToast
         {
-            public readonly string Title;
-            public readonly XeToastTone Tone;
-            public readonly Action? UndoAction;
-            public readonly string? Detail;
-            public readonly double DurationSeconds;
-
-            public QueuedToast(string title, XeToastTone tone, Action? undoAction, string? detail, double durationSeconds)
-            {
-                Title = title;
-                Tone = tone;
-                UndoAction = undoAction;
-                Detail = detail;
-                DurationSeconds = durationSeconds;
-            }
+            public string Title = string.Empty;
+            public string? Detail;
+            public XeToastTone Tone;
+            public Action? UndoAction;
+            public double RemainingSeconds;
+            public double TotalDurationSeconds;
         }
 
-        private const int MaxQueuedToasts = 4;
-        private static readonly System.Collections.Generic.List<QueuedToast> ToastQueue = new();
-        private static GUIFrame? cardFrame;
-        private static GUIFrame? progressBarFill;
-        private static int progressTrackMaxW;
-        private static Action? pendingUndo;
-        private static XeToastTone activeTone;
-        private static double remainingSeconds;
-        private static double totalDurationSeconds;
-        private static bool isHovered;
-        private static int lastCardW;
-        private static int lastCardH;
-        private static int lastScreenW;
-        private static int lastScreenH;
-        private static XeHudAnchor lastAnchor;
-        private static float lastOffsetX;
-        private static float lastOffsetY;
+        private sealed class ToastCard
+        {
+            public string Title = string.Empty;
+            public string? Detail;
+            public XeToastTone Tone;
+            public Action? UndoAction;
+            public GUIFrame Frame = null!;
+            public GUIFrame ProgressBarFill = null!;
+            public int ProgressTrackMaxW;
+            public double RemainingSeconds;
+            public double TotalDurationSeconds;
+            public int Width;
+            public int Height;
+        }
 
-        public static bool IsVisible => cardFrame != null;
+        private const int MaxVisibleToasts = 4;
+        private const int MaxPendingToasts = 100;
+        private static readonly List<ToastCard> ActiveCards = new(MaxVisibleToasts + 1);
+        private static readonly List<PendingToast> PendingOverflow = new();
+        private static double suppressServerOkEchoUntil = double.NegativeInfinity;
+
+        public static bool IsVisible => ActiveCards.Count > 0;
+        public static int PendingCount => PendingOverflow.Count;
+        public static bool ShouldSuppressServerOkEcho => Timing.TotalTime < suppressServerOkEchoUntil;
+
+        /// <summary>
+        /// Suppresses the next generic server Ok feedback echo briefly so an action that already
+        /// pushed an immediate client-side Undoable toast does not spawn a duplicate card.
+        /// </summary>
+        public static void SuppressNextServerOkEcho(double seconds = 0.80)
+        {
+            suppressServerOkEchoUntil = Math.Max(suppressServerOkEchoUntil, Timing.TotalTime + Math.Max(0.1, seconds));
+        }
 
         public static void Show(
             string title,
@@ -69,41 +76,129 @@ namespace XenoEnergistics.UI
         {
             if (GUI.Canvas == null || string.IsNullOrWhiteSpace(title)) { return; }
 
-            // Protect active Undoable/Error toast from being silently wiped by a lower-priority Ok toast.
-            if (cardFrame != null &&
-                (activeTone != XeToastTone.Ok || pendingUndo != null) &&
-                tone == XeToastTone.Ok &&
-                undoAction == null)
+            bool hasUndo = undoAction != null;
+            double duration = durationSeconds > 0.1
+                ? durationSeconds
+                : (hasUndo ? 7.0 : (tone == XeToastTone.Error ? 4.5 : 3.2));
+
+            // Deduplicate identical consecutive non-undoable Ok/Error toasts by refreshing timer.
+            if (!hasUndo)
             {
-                if (ToastQueue.Count >= MaxQueuedToasts)
+                for (int i = 0; i < ActiveCards.Count; i++)
                 {
-                    ToastQueue.RemoveAt(0);
+                    var existing = ActiveCards[i];
+                    if (existing.UndoAction == null &&
+                        existing.Tone == tone &&
+                        string.Equals(existing.Title, title, StringComparison.Ordinal))
+                    {
+                        existing.TotalDurationSeconds = duration;
+                        existing.RemainingSeconds = duration;
+                        return;
+                    }
                 }
-                ToastQueue.Add(new QueuedToast(title, tone, undoAction, detail, durationSeconds));
-                return;
             }
 
-            DisplayNow(title, tone, undoAction, detail, durationSeconds);
+            // If full, evict oldest plain Ok card first; if evicting an Undoable/Error card,
+            // park it in the paused overflow stack (up to 100 entries, zero GUI objects, no countdown while hidden).
+            while (ActiveCards.Count >= MaxVisibleToasts)
+            {
+                int evictIdx = -1;
+                for (int i = 0; i < ActiveCards.Count; i++)
+                {
+                    if (ActiveCards[i].UndoAction == null && ActiveCards[i].Tone == XeToastTone.Ok)
+                    {
+                        evictIdx = i;
+                        break;
+                    }
+                }
+                if (evictIdx < 0)
+                {
+                    evictIdx = 0;
+                    var evicted = ActiveCards[evictIdx];
+                    if (evicted.UndoAction != null || evicted.Tone == XeToastTone.Error)
+                    {
+                        PushPending(new PendingToast
+                        {
+                            Title = evicted.Title,
+                            Detail = evicted.Detail,
+                            Tone = evicted.Tone,
+                            UndoAction = evicted.UndoAction,
+                            TotalDurationSeconds = evicted.TotalDurationSeconds,
+                            RemainingSeconds = evicted.RemainingSeconds
+                        });
+                        evicted.UndoAction = null;
+                    }
+                }
+                DisposeCardAt(evictIdx);
+            }
+
+            CreateAndInsertCard(
+                title,
+                tone,
+                undoAction,
+                detail,
+                totalDuration: duration,
+                remainingDuration: duration,
+                insertAtOldestSlot: false);
+            LayoutStack();
         }
 
-        private static void DisplayNow(
+        private static void PushPending(PendingToast pending)
+        {
+            // Avoid duplicating identical non-undoable Error toasts in the overflow stack.
+            if (pending.UndoAction == null)
+            {
+                for (int i = 0; i < PendingOverflow.Count; i++)
+                {
+                    if (PendingOverflow[i].UndoAction == null &&
+                        PendingOverflow[i].Tone == pending.Tone &&
+                        string.Equals(PendingOverflow[i].Title, pending.Title, StringComparison.Ordinal))
+                    {
+                        PendingOverflow[i].RemainingSeconds = pending.TotalDurationSeconds;
+                        return;
+                    }
+                }
+            }
+            if (PendingOverflow.Count >= MaxPendingToasts)
+            {
+                PendingOverflow.RemoveAt(0);
+            }
+            PendingOverflow.Add(pending);
+        }
+
+        private static void PromotePendingIfAvailable()
+        {
+            if (GUI.Canvas == null) { return; }
+            while (ActiveCards.Count < MaxVisibleToasts && PendingOverflow.Count > 0)
+            {
+                int lastIdx = PendingOverflow.Count - 1;
+                var next = PendingOverflow[lastIdx];
+                PendingOverflow.RemoveAt(lastIdx);
+                double restoredRemaining = next.UndoAction != null
+                    ? Math.Max(Math.Min(3.0, next.TotalDurationSeconds), next.RemainingSeconds)
+                    : Math.Max(1.5, next.RemainingSeconds);
+                CreateAndInsertCard(
+                    next.Title,
+                    next.Tone,
+                    next.UndoAction,
+                    next.Detail,
+                    totalDuration: next.TotalDurationSeconds,
+                    remainingDuration: restoredRemaining,
+                    insertAtOldestSlot: true);
+            }
+        }
+
+        private static void CreateAndInsertCard(
             string title,
             XeToastTone tone,
             Action? undoAction,
             string? detail,
-            double durationSeconds)
+            double totalDuration,
+            double remainingDuration,
+            bool insertAtOldestSlot)
         {
-            DisposeCurrentFrameOnly();
-
             bool hasUndo = undoAction != null;
             bool hasDetail = !string.IsNullOrWhiteSpace(detail);
-            activeTone = tone;
-            pendingUndo = undoAction;
-            totalDurationSeconds = durationSeconds > 0.1
-                ? durationSeconds
-                : (hasUndo ? 6.5 : 3.2);
-            remainingSeconds = totalDurationSeconds;
-
             Color accent = tone switch
             {
                 XeToastTone.Error => new Color(235, 108, 98, 255),
@@ -134,52 +229,31 @@ namespace XenoEnergistics.UI
             int line1W = dotSz + gap + titleW + (hasUndo ? gap + undoW : 0) + gap + closeSz;
             int innerW = Math.Max(line1W, detailW);
             int sw = Math.Max(320, GameMain.GraphicsWidth);
-            int sh = Math.Max(240, GameMain.GraphicsHeight);
             XeHudLayoutCore.ComputeToastPreviewSize(GUI.Scale, out float minToastW, out float minToastH);
             int maxToastW = Math.Max((int)minToastW, Math.Min(GUI.IntScale(440f), sw - 16));
             int cardW = XeUiKit.SafeClamp(innerW + padX * 2, (int)minToastW, maxToastW);
             int cardH = Math.Max((int)minToastH, hasDetail ? rowH + GUI.IntScale(18f) + padY * 2 + 4 : rowH + padY * 2 + 2);
 
-            XeHudOverlayController.GetToastAnchorPlacement(out XeHudAnchor hudAnchor, out float offsetX, out float offsetY);
-            Anchor guiAnchor = hudAnchor switch
+            var card = new ToastCard
             {
-                XeHudAnchor.TopLeft => Anchor.TopLeft,
-                XeHudAnchor.TopRight => Anchor.TopRight,
-                XeHudAnchor.BottomLeft => Anchor.BottomLeft,
-                _ => Anchor.BottomRight
+                Title = title,
+                Detail = detail,
+                Tone = tone,
+                UndoAction = undoAction,
+                TotalDurationSeconds = totalDuration,
+                RemainingSeconds = remainingDuration,
+                Width = cardW,
+                Height = cardH
             };
-            var placed = XeHudLayoutCore.ResolveToastRect(
-                new XeHudLayoutConfig { ToastAnchor = hudAnchor, ToastOffsetX = offsetX, ToastOffsetY = offsetY },
-                cardW,
-                cardH,
-                sw,
-                sh);
-            int padOffsetX = hudAnchor is XeHudAnchor.TopRight or XeHudAnchor.BottomRight
-                ? Math.Max(6, (int)MathF.Round(sw - (placed.X + placed.Width)))
-                : Math.Max(6, (int)MathF.Round(placed.X));
-            int padOffsetY = hudAnchor is XeHudAnchor.BottomLeft or XeHudAnchor.BottomRight
-                ? Math.Max(6, (int)MathF.Round(sh - (placed.Y + placed.Height)))
-                : Math.Max(6, (int)MathF.Round(placed.Y));
 
-            lastCardW = cardW;
-            lastCardH = cardH;
-            lastScreenW = sw;
-            lastScreenH = sh;
-            lastAnchor = hudAnchor;
-            lastOffsetX = offsetX;
-            lastOffsetY = offsetY;
-
-            // Vanilla GUIChatMessage 9-slice matches Barotrauma's native rounded translucent dark chat bubbles.
-            cardFrame = new GUIFrame(
-                new RectTransform(new Point(cardW, cardH), GUI.Canvas, guiAnchor, isFixedSize: true)
-                {
-                    AbsoluteOffset = new Point(padOffsetX, padOffsetY)
-                },
+            var cardFrame = new GUIFrame(
+                new RectTransform(new Point(cardW, cardH), GUI.Canvas, Anchor.BottomRight, isFixedSize: true),
                 style: "GUIChatMessage")
             {
-                Color = new Color(18, 22, 24, 228),
+                Color = new Color(18, 22, 24, 232),
                 CanBeFocused = true
             };
+            card.Frame = cardFrame;
 
             int contentW = Math.Max(80, cardW - padX * 2);
             var col = new GUILayoutGroup(
@@ -195,7 +269,6 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            // Single sleek inline row: [●] Title   [Undo] [×]
             var row = XeUiKit.Row(col.RectTransform, rowH, gap, stretch: true);
 
             new GUIFrame(
@@ -221,7 +294,6 @@ namespace XenoEnergistics.UI
 
             if (hasUndo)
             {
-                // Keep Undo button >= 22px tall so GUIChatMessage 9-slice top (9px) + bottom (12px) never squash.
                 int undoH = Math.Max(22, GUI.IntScale(22f));
                 var undoBtn = new GUIButton(
                     new RectTransform(new Point(undoW, undoH), row.RectTransform, Anchor.CenterLeft, isFixedSize: true),
@@ -229,14 +301,15 @@ namespace XenoEnergistics.UI
                     Alignment.Center,
                     style: "GUIChatMessage")
                 {
-                    Color = new Color(46, 72, 68, 215),
+                    Color = new Color(46, 72, 68, 220),
                     HoverColor = new Color(68, 112, 104, 245),
                     PressedColor = new Color(36, 56, 52, 240),
                     TextColor = new Color(178, 242, 224, 255),
                     OnClicked = (_, _) =>
                     {
-                        var act = pendingUndo;
-                        Close();
+                        var act = card.UndoAction;
+                        RemoveCard(card);
+                        SuppressNextServerOkEcho(1.2);
                         act?.Invoke();
                         return true;
                     }
@@ -259,9 +332,10 @@ namespace XenoEnergistics.UI
                 HoverColor = new Color(255, 255, 255, 28),
                 PressedColor = new Color(255, 255, 255, 48),
                 TextColor = new Color(152, 166, 164, 210),
+                ToolTip = TextManager.Get("xe.perm.close").Fallback("Close"),
                 OnClicked = (_, _) =>
                 {
-                    Close();
+                    RemoveCard(card);
                     return true;
                 }
             };
@@ -286,27 +360,74 @@ namespace XenoEnergistics.UI
                 };
             }
 
-            // Inset progress hairline above the GUIChatMessage bottom rounded bezel (border B=12px).
-            progressTrackMaxW = Math.Max(40, cardW - padX * 2);
-            progressBarFill = new GUIFrame(
-                new RectTransform(new Point(progressTrackMaxW, 2), cardFrame.RectTransform, Anchor.BottomLeft, isFixedSize: true)
+            card.ProgressTrackMaxW = Math.Max(40, cardW - padX * 2);
+            card.ProgressBarFill = new GUIFrame(
+                new RectTransform(new Point(card.ProgressTrackMaxW, 2), cardFrame.RectTransform, Anchor.BottomLeft, isFixedSize: true)
                 {
                     AbsoluteOffset = new Point(padX, 8)
                 },
                 style: null)
             {
-                Color = accent * 0.62f,
+                Color = accent * 0.65f,
                 OutlineColor = Color.Transparent,
                 CanBeFocused = false
             };
 
+            if (insertAtOldestSlot)
+            {
+                ActiveCards.Insert(0, card);
+            }
+            else
+            {
+                ActiveCards.Add(card);
+            }
             XeUiKit.FlushLayout(cardFrame, commitVisible: true);
             cardFrame.AddToGUIUpdateList(order: 12);
         }
 
+        private static void LayoutStack()
+        {
+            if (ActiveCards.Count == 0) { return; }
+            int sw = Math.Max(320, GameMain.GraphicsWidth);
+            int sh = Math.Max(240, GameMain.GraphicsHeight);
+            XeHudOverlayController.GetToastAnchorPlacement(out XeHudAnchor hudAnchor, out float offsetX, out float offsetY);
+            Anchor guiAnchor = hudAnchor switch
+            {
+                XeHudAnchor.TopLeft => Anchor.TopLeft,
+                XeHudAnchor.TopRight => Anchor.TopRight,
+                XeHudAnchor.BottomLeft => Anchor.BottomLeft,
+                _ => Anchor.BottomRight
+            };
+            int stackGap = Math.Max(5, GUI.IntScale(6f));
+            int accumOffsetY = 0;
+
+            // Newest card sits closest to the configured anchor; older cards stack away from the edge.
+            for (int i = ActiveCards.Count - 1; i >= 0; i--)
+            {
+                var card = ActiveCards[i];
+                var placed = XeHudLayoutCore.ResolveToastRect(
+                    new XeHudLayoutConfig { ToastAnchor = hudAnchor, ToastOffsetX = offsetX, ToastOffsetY = offsetY },
+                    card.Width,
+                    card.Height,
+                    sw,
+                    sh);
+                int padOffsetX = hudAnchor is XeHudAnchor.TopRight or XeHudAnchor.BottomRight
+                    ? Math.Max(6, (int)MathF.Round(sw - (placed.X + placed.Width)))
+                    : Math.Max(6, (int)MathF.Round(placed.X));
+                int baseOffsetY = hudAnchor is XeHudAnchor.BottomLeft or XeHudAnchor.BottomRight
+                    ? Math.Max(6, (int)MathF.Round(sh - (placed.Y + placed.Height)))
+                    : Math.Max(6, (int)MathF.Round(placed.Y));
+
+                card.Frame.RectTransform.SetPosition(guiAnchor);
+                card.Frame.RectTransform.AbsoluteOffset = new Point(padOffsetX, baseOffsetY + accumOffsetY);
+                card.Frame.RectTransform.RecalculateChildren(true);
+                accumOffsetY += card.Height + stackGap;
+            }
+        }
+
         public static void HandleUpdate(float deltaTime)
         {
-            if (cardFrame == null) { return; }
+            if (ActiveCards.Count == 0) { return; }
             if (GameMain.GameSession == null || GUI.DisableHUD)
             {
                 Reset();
@@ -317,127 +438,103 @@ namespace XenoEnergistics.UI
                 return;
             }
 
-            RepositionIfNeeded();
+            LayoutStack();
 
-            isHovered = cardFrame.Rect.Contains(PlayerInput.MousePosition);
-            if (!isHovered)
+            bool anyRemoved = false;
+            Vector2 mouse = PlayerInput.MousePosition;
+            for (int i = ActiveCards.Count - 1; i >= 0; i--)
             {
-                remainingSeconds -= Math.Max(0f, deltaTime);
+                var card = ActiveCards[i];
+                if (!card.Frame.Rect.Contains(mouse))
+                {
+                    card.RemainingSeconds -= Math.Max(0f, deltaTime);
+                }
+
+                if (card.RemainingSeconds <= 0.0)
+                {
+                    DisposeCardAt(i);
+                    anyRemoved = true;
+                    continue;
+                }
+
+                if (card.TotalDurationSeconds > 0.01 && card.ProgressTrackMaxW > 0)
+                {
+                    float ratio = Math.Clamp((float)(card.RemainingSeconds / card.TotalDurationSeconds), 0f, 1f);
+                    int w = Math.Max(0, (int)MathF.Round(card.ProgressTrackMaxW * ratio));
+                    card.ProgressBarFill.RectTransform.NonScaledSize = new Point(w, 2);
+                }
             }
 
-            if (remainingSeconds <= 0.0)
+            if (anyRemoved)
             {
-                DismissAndShowNext();
-                return;
+                PromotePendingIfAvailable();
+                LayoutStack();
             }
-
-            if (progressBarFill != null && totalDurationSeconds > 0.01 && progressTrackMaxW > 0)
-            {
-                float ratio = Math.Clamp((float)(remainingSeconds / totalDurationSeconds), 0f, 1f);
-                int w = Math.Max(0, (int)MathF.Round(progressTrackMaxW * ratio));
-                progressBarFill.RectTransform.NonScaledSize = new Point(w, 2);
-            }
-        }
-
-        private static void RepositionIfNeeded()
-        {
-            if (cardFrame == null) { return; }
-            int sw = Math.Max(320, GameMain.GraphicsWidth);
-            int sh = Math.Max(240, GameMain.GraphicsHeight);
-            XeHudOverlayController.GetToastAnchorPlacement(out XeHudAnchor hudAnchor, out float offsetX, out float offsetY);
-            if (sw == lastScreenW && sh == lastScreenH && hudAnchor == lastAnchor &&
-                MathF.Abs(offsetX - lastOffsetX) < 0.5f && MathF.Abs(offsetY - lastOffsetY) < 0.5f)
-            {
-                return;
-            }
-
-            lastScreenW = sw;
-            lastScreenH = sh;
-            lastAnchor = hudAnchor;
-            lastOffsetX = offsetX;
-            lastOffsetY = offsetY;
-
-            Anchor guiAnchor = hudAnchor switch
-            {
-                XeHudAnchor.TopLeft => Anchor.TopLeft,
-                XeHudAnchor.TopRight => Anchor.TopRight,
-                XeHudAnchor.BottomLeft => Anchor.BottomLeft,
-                _ => Anchor.BottomRight
-            };
-            var placed = XeHudLayoutCore.ResolveToastRect(
-                new XeHudLayoutConfig { ToastAnchor = hudAnchor, ToastOffsetX = offsetX, ToastOffsetY = offsetY },
-                lastCardW,
-                lastCardH,
-                sw,
-                sh);
-            int padOffsetX = hudAnchor is XeHudAnchor.TopRight or XeHudAnchor.BottomRight
-                ? Math.Max(6, (int)MathF.Round(sw - (placed.X + placed.Width)))
-                : Math.Max(6, (int)MathF.Round(placed.X));
-            int padOffsetY = hudAnchor is XeHudAnchor.BottomLeft or XeHudAnchor.BottomRight
-                ? Math.Max(6, (int)MathF.Round(sh - (placed.Y + placed.Height)))
-                : Math.Max(6, (int)MathF.Round(placed.Y));
-
-            cardFrame.RectTransform.SetPosition(guiAnchor);
-            cardFrame.RectTransform.AbsoluteOffset = new Point(padOffsetX, padOffsetY);
-            cardFrame.RectTransform.RecalculateChildren(true);
         }
 
         public static void HandleAddToGUIUpdateList()
         {
-            if (cardFrame == null || GUI.PauseMenuOpen || GUI.DisableHUD || CharacterHUD.IsCampaignInterfaceOpen || Screen.Selected != GameMain.GameScreen)
+            if (ActiveCards.Count == 0 || GUI.PauseMenuOpen || GUI.DisableHUD || CharacterHUD.IsCampaignInterfaceOpen || Screen.Selected != GameMain.GameScreen)
             {
                 return;
             }
-            cardFrame.AddToGUIUpdateList(order: 12);
+            for (int i = 0; i < ActiveCards.Count; i++)
+            {
+                ActiveCards[i].Frame.AddToGUIUpdateList(order: 12);
+            }
         }
 
         public static void HandleDraw(SpriteBatch spriteBatch)
         {
-            if (cardFrame == null || GUI.DisableHUD || GUI.PauseMenuOpen || CharacterHUD.IsCampaignInterfaceOpen || Screen.Selected != GameMain.GameScreen)
+            if (ActiveCards.Count == 0 || GUI.DisableHUD || GUI.PauseMenuOpen || CharacterHUD.IsCampaignInterfaceOpen || Screen.Selected != GameMain.GameScreen)
             {
                 return;
             }
-            cardFrame.DrawManually(spriteBatch);
-        }
-
-        private static void DismissAndShowNext()
-        {
-            DisposeCurrentFrameOnly();
-            if (ToastQueue.Count > 0)
+            for (int i = 0; i < ActiveCards.Count; i++)
             {
-                var next = ToastQueue[0];
-                ToastQueue.RemoveAt(0);
-                DisplayNow(next.Title, next.Tone, next.UndoAction, next.Detail, next.DurationSeconds);
+                ActiveCards[i].Frame.DrawManually(spriteBatch);
             }
         }
 
-        private static void DisposeCurrentFrameOnly()
+        private static void RemoveCard(ToastCard card)
         {
-            if (cardFrame != null)
+            int idx = ActiveCards.IndexOf(card);
+            if (idx >= 0)
             {
-                cardFrame.Visible = false;
-                cardFrame.Parent?.RemoveChild(cardFrame);
-                cardFrame.RectTransform.Parent = null;
-                cardFrame = null;
+                DisposeCardAt(idx);
+                PromotePendingIfAvailable();
+                LayoutStack();
             }
-            progressBarFill = null;
-            progressTrackMaxW = 0;
-            pendingUndo = null;
-            activeTone = XeToastTone.Ok;
-            remainingSeconds = 0;
-            totalDurationSeconds = 0;
-            isHovered = false;
+        }
+
+        private static void DisposeCardAt(int index)
+        {
+            var card = ActiveCards[index];
+            ActiveCards.RemoveAt(index);
+            card.Frame.Visible = false;
+            card.Frame.Parent?.RemoveChild(card.Frame);
+            card.Frame.RectTransform.Parent = null;
+            card.UndoAction = null;
         }
 
         public static void Close()
         {
-            DismissAndShowNext();
+            if (ActiveCards.Count > 0)
+            {
+                DisposeCardAt(ActiveCards.Count - 1);
+                PromotePendingIfAvailable();
+                LayoutStack();
+            }
         }
 
         public static void Reset()
         {
-            ToastQueue.Clear();
-            DisposeCurrentFrameOnly();
+            for (int i = ActiveCards.Count - 1; i >= 0; i--)
+            {
+                DisposeCardAt(i);
+            }
+            PendingOverflow.Clear();
+            suppressServerOkEchoUntil = double.NegativeInfinity;
         }
     }
 }

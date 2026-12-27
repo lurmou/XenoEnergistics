@@ -66,13 +66,18 @@ namespace XenoEnergistics.Net
             return false;
         }
 
-        public void FlushReady(double nowSeconds, Func<ushort, T, bool> tryApply)
+        public void FlushReady(double nowSeconds, Func<ushort, T, bool> tryApply, Action<ushort, T>? onExpired = null)
         {
             if (_entries.Count == 0 || tryApply == null) { return; }
             _staleBuffer.Clear();
             foreach (var kv in _entries)
             {
-                if (kv.Value.ExpiresAt < nowSeconds || tryApply(kv.Key, kv.Value.Packet))
+                if (kv.Value.ExpiresAt < nowSeconds)
+                {
+                    onExpired?.Invoke(kv.Key, kv.Value.Packet);
+                    _staleBuffer.Add(kv.Key);
+                }
+                else if (tryApply(kv.Key, kv.Value.Packet))
                 {
                     _staleBuffer.Add(kv.Key);
                 }

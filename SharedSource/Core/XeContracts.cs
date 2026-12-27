@@ -480,8 +480,8 @@ namespace XenoEnergistics.Core
         XeBusConfig? GetBusConfig(ushort busId);
         XeDriveConfig? GetDriveConfig(ushort driveId);
         IReadOnlyList<ushort> FindContainersHoldingItem(ushort gridId, XeItemKey key, int maxResults = 8);
-        IReadOnlyList<ushort> FindDrivesHoldingItem(Submarine? submarine, Identifier itemIdentifier);
-        void CollectVirtualCellItemIdentifiers(Submarine? submarine, HashSet<Identifier> outIdentifiers);
+        IReadOnlyList<ushort> FindDrivesHoldingItem(Submarine? submarine, Identifier itemIdentifier, Character? actor = null);
+        void CollectVirtualCellItemIdentifiers(Submarine? submarine, HashSet<Identifier> outIdentifiers, Character? actor = null);
         bool TryFindVirtualMatchForAi(
             Submarine submarine,
             Character actor,
@@ -570,11 +570,11 @@ namespace XenoEnergistics.Core
     /// </summary>
     public static class XeServices
     {
-        public static INetworkService? Network { get; set; }
-        public static IStorageService? Storage { get; set; }
-        public static IAutomationService? Automation { get; set; }
+        public static INetworkService? Network { get; internal set; }
+        public static IStorageService? Storage { get; internal set; }
+        public static IAutomationService? Automation { get; internal set; }
 
-        public static void Clear()
+        internal static void Clear()
         {
             Network = null;
             Storage = null;
@@ -1510,6 +1510,23 @@ namespace XenoEnergistics.Core
                             StoredItemCount = cellComp.Store.StoredItemCount
                         });
                     }
+                    var energyItems = driveComp.GetPluggedEnergyCellItems();
+                    for (int c = 0; c < energyItems.Count; c++)
+                    {
+                        var ei = energyItems[c];
+                        var eComp = ei.GetComponent<Barotrauma.Items.Components.XeEnergyCellComponent>();
+                        if (eComp == null) { continue; }
+                        cellSummaries.Add(new XeNetCellSummary
+                        {
+                            CellId = ei.ID,
+                            PrefabId = ei.Prefab.Identifier,
+                            UsedBytes = (int)MathF.Round(eComp.StoredWMin),
+                            MaxBytes = 0,
+                            UsedTypes = 0,
+                            MaxTypes = (int)MathF.Round(eComp.CapacityWMin),
+                            StoredItemCount = 0
+                        });
+                    }
                 }
 
                 driveList.Add(new XeNetDriveDirectoryEntry
@@ -1900,13 +1917,17 @@ namespace XenoEnergistics.Core
                         slotOccupied = true;
 
                         XenoEnergistics.Compat.XeExternalStorageRegistry.CollectSlots(it, ioSlots);
-                        for (int i = 0; i < ioSlots.Count; i++)
+                        if (ioSlots.Count > 0)
                         {
-                            var nestedIo = ioSlots[i];
-                            if (nestedIo.IsValid && nestedIo.CurrentCount > 0 && nestedIo.ItemPrefab != null)
+                            for (int i = 0; i < ioSlots.Count; i++)
                             {
-                                AddCount(nestedIo.ItemPrefab.Identifier, XeNetBusItemFlags.IoOverflow, nestedIo.CurrentCount);
+                                var nestedIo = ioSlots[i];
+                                if (nestedIo.IsValid && nestedIo.CurrentCount > 0 && nestedIo.ItemPrefab != null)
+                                {
+                                    AddCount(nestedIo.ItemPrefab.Identifier, XeNetBusItemFlags.IoOverflow, nestedIo.CurrentCount);
+                                }
                             }
+                            continue;
                         }
 
                         bool degraded = it.MaxCondition > 0f && it.ConditionPercentage < 99f;

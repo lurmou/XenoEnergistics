@@ -323,6 +323,15 @@ namespace XenoEnergistics.Tests.Storage
             var runOrigParam = System.Array.Find(parameters, p => p.Name == "__runOriginal");
             Assert.NotNull(runOrigParam);
             Assert.Equal(typeof(bool), runOrigParam!.ParameterType);
+            var resultParam = System.Array.Find(parameters, p => p.Name == "__result");
+            Assert.NotNull(resultParam);
+            Assert.True(resultParam!.ParameterType.IsByRef);
+
+            // Verify Priority.Last registration (required under HarmonyX 2.16 so a prior non-cooperating prefix
+            // setting __result=false cannot overwrite XE's __result=true after XE already consumed disk items).
+            string repoRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(System.AppContext.BaseDirectory, "..", "..", "..", ".."));
+            string bridgeSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Core", "XeVanillaIntegrationBridge.cs"));
+            Assert.Contains("nameof(OnUpgradeTryTakeResourcesPrefix)) { priority = Priority.Last }", bridgeSrc);
         }
 
         [Fact]

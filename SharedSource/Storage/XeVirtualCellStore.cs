@@ -756,7 +756,8 @@ namespace XenoEnergistics.Storage
         public int CountTotalItemsForIdentifier(
             Identifier itemIdentifier,
             bool includeNestedVault = true,
-            Func<XeItemKey, bool>? isKeyAllowed = null)
+            Func<XeItemKey, bool>? isKeyAllowed = null,
+            bool emptyVaultOnly = false)
         {
             if (itemIdentifier.IsEmpty) { return 0; }
 
@@ -777,7 +778,21 @@ namespace XenoEnergistics.Storage
                 if (group == null || group.TotalCount == 0) { continue; }
                 if (kvp.Key.Identifier.Equals(itemIdentifier) && (isKeyAllowed == null || isKeyAllowed(kvp.Key)))
                 {
-                    total += group.TotalCount;
+                    if (!emptyVaultOnly)
+                    {
+                        total += group.TotalCount;
+                    }
+                    else
+                    {
+                        for (int bi = 0; bi < group.Buckets.Count; bi++)
+                        {
+                            var b = group.Buckets[bi];
+                            if (b.Template.SubItemCount == 0 && !b.Template.IsIgnoredByAi)
+                            {
+                                total += b.Count;
+                            }
+                        }
+                    }
                 }
 
                 if (!includeNestedVault) { continue; }

@@ -97,11 +97,11 @@ namespace XenoEnergistics.Storage
             {
                 return false;
             }
-            if (item.HasTag(DontTakeTag) || item.OrderedToBeIgnored)
+            if (item.HasTag(DontTakeTag) || item.OrderedToBeIgnored || item.HasTag(Tags.IgnoredByAI))
             {
                 return false;
             }
-            if (item.SpawnedInNonPlayerOutpostOrSubmarine && !item.AllowStealing)
+            if (XeVaultSerializer.HasRestrictedOriginOrStealingFlags(item))
             {
                 return false;
             }
@@ -246,18 +246,7 @@ namespace XenoEnergistics.Storage
 
         public static Submarine? ResolveTerminalSubmarine(ushort terminalId, Character? actor = null)
         {
-            if (terminalId == 0 || Entity.FindEntityByID(terminalId) is not Item termItem || termItem.Removed)
-            {
-                return null;
-            }
-            if (XeServices.Network?.ResolveGridForTerminal(terminalId, actor) is { ControllerId: > 0 } grid &&
-                Entity.FindEntityByID(grid.ControllerId) is Item ctrlItem &&
-                !ctrlItem.Removed &&
-                ctrlItem.Submarine != null)
-            {
-                return ctrlItem.Submarine;
-            }
-            return termItem.Submarine ?? (termItem.GetRootInventoryOwner() as Entity)?.Submarine;
+            return XenoEnergistics.Core.XeGridAnchor.ResolveForTerminal(terminalId, actor?.TeamID ?? CharacterTeamType.None).ControllerSubmarine;
         }
 
         public static bool HasCollectorCardOnConnectedSubs(ushort terminalId)

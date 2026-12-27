@@ -69,6 +69,12 @@ namespace XenoEnergistics.UI
         private GUITextBlock? trendStatusLabel;
         private GUICustomComponent? trendLegendComp;
         private GUICustomComponent? trendGraphComp;
+        private XeSubPowerBalance lastPowerBalance;
+        private float lastTier0W;
+        private float lastTier1W;
+        private float lastTier2W;
+        private bool hasPowerBalanceSnapshot;
+        public bool DebugForceShowBreakdownCard { get; set; }
 
         // Unified Core & Wireless Power Card UI
         private GUITextBlock? ctrlTitleLabel;
@@ -135,7 +141,9 @@ namespace XenoEnergistics.UI
             public GUITickBox Lamp = null!;
             public GUITextBlock TitleBlock = null!;
             public GUITextBlock SubBlock = null!;
-            public GUIButton TierBtn = null!;
+            public GUIButton CritBtn = null!;
+            public GUIButton StdBtn = null!;
+            public GUIButton LowBtn = null!;
             public XePowerPriorityTier CurrentTier;
         }
 
@@ -331,14 +339,12 @@ namespace XenoEnergistics.UI
             };
             trendLegendComp = new GUICustomComponent(new RectTransform(new Vector2(0.46f, 1f), trendTop.RectTransform), DrawTrendLegend, null)
             {
-                ToolTip = TextManager.Get("xe.power.trend.legend"),
                 CanBeFocused = true,
                 HoverCursor = CursorState.Default
             };
 
             trendGraphComp = new GUICustomComponent(new RectTransform(new Vector2(1f, 0.84f), trendCol.RectTransform), DrawTrendGraph, null)
             {
-                ToolTip = TextManager.Get("xe.power.trend.legend"),
                 CanBeFocused = true,
                 HoverCursor = CursorState.Default
             };
@@ -913,10 +919,10 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.015f
             };
-            profileDropDown = new GUIDropDown(new RectTransform(new Vector2(0.35f, 1f), controlsRow.RectTransform), elementCount: 4)
-            {
-                ToolTip = TextManager.Get("xe.power.profile.tip").Fallback("Select active wireless power load-shedding profile")
-            };
+            profileDropDown = XeUiKit.CreateDropDown(
+                new RectTransform(new Vector2(0.35f, 1f), controlsRow.RectTransform),
+                elementCount: 4,
+                buttonToolTip: TextManager.Get("xe.power.profile.tip").Fallback("Select active wireless power load-shedding profile"));
             profileDropDown.AddItem(TextManager.Get("xe.wpower.profile.normal").Fallback("Normal"), XePowerGridProfile.Normal);
             profileDropDown.AddItem(TextManager.Get("xe.wpower.profile.silent").Fallback("Silent"), XePowerGridProfile.SilentRunning);
             profileDropDown.AddItem(TextManager.Get("xe.wpower.profile.combat").Fallback("Combat"), XePowerGridProfile.Combat);
@@ -934,10 +940,10 @@ namespace XenoEnergistics.UI
                 return true;
             };
 
-            tierFilterDropDown = new GUIDropDown(new RectTransform(new Vector2(0.33f, 1f), controlsRow.RectTransform), elementCount: 4)
-            {
-                ToolTip = TextManager.Get("xe.power.tierfilter.tip").Fallback("Filter wireless devices by priority tier")
-            };
+            tierFilterDropDown = XeUiKit.CreateDropDown(
+                new RectTransform(new Vector2(0.33f, 1f), controlsRow.RectTransform),
+                elementCount: 4,
+                buttonToolTip: TextManager.Get("xe.power.tierfilter.tip").Fallback("Filter wireless devices by priority tier"));
             tierFilterDropDown.AddItem(TextManager.Get("xe.power.filter.all").Fallback("All"), -1);
             tierFilterDropDown.AddItem(TextManager.Get("xe.wpower.tier.critical").Fallback("CRIT"), 0);
             tierFilterDropDown.AddItem(TextManager.Get("xe.wpower.tier.standard").Fallback("STD"), 1);
@@ -972,31 +978,20 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.015f
             };
-            deviceSearchBox = new GUITextBox(
+            deviceSearchBox = XeUiKit.CreateSearchBox(
                 new RectTransform(new Vector2(0.88f, 1f), searchRow.RectTransform),
                 deviceSearchQuery,
-                null,
-                null,
-                Alignment.Left,
-                wrap: false,
-                "",
-                null,
-                createClearButton: true)
-            {
-                OverflowClip = true,
-                ToolTip = TextManager.Get("xe.power.search.tip").Fallback("Filter wireless devices by name or room...")
-            };
-            deviceSearchBox.OnTextChanged += (_, text) =>
-            {
-                string next = (text ?? string.Empty).Trim();
-                if (!string.Equals(next, deviceSearchQuery, StringComparison.Ordinal))
+                TextManager.Get("xe.power.search.tip").Fallback("Filter wireless devices by name or room..."),
+                text =>
                 {
-                    deviceSearchQuery = next;
-                    lastDeviceListSignature = string.Empty;
-                    RefreshLive(forceSyncControls: false);
-                }
-                return true;
-            };
+                    string next = text.Trim();
+                    if (!string.Equals(next, deviceSearchQuery, StringComparison.Ordinal))
+                    {
+                        deviceSearchQuery = next;
+                        lastDeviceListSignature = string.Empty;
+                        RefreshLive(forceSyncControls: false);
+                    }
+                });
 
             roomFilterHost = new GUILayoutGroup(new RectTransform(new Vector2(0.105f, 1f), searchRow.RectTransform, Anchor.CenterRight), isHorizontal: true, Anchor.CenterRight)
             {
@@ -1096,8 +1091,31 @@ namespace XenoEnergistics.UI
                 OnClicked = (_, _) =>
                 {
                     ushort srcId = ResolveCommandSourceEntityId();
+                    int subId = GetTerminalSubmarineId();
+                    var enrolled = XeWirelessPowerGridService.GetEnrolledForSubmarine(subId);
+                    var undoSnap = new List<(ushort EntityId, XePowerPriorityTier Tier)>(enrolled.Count);
+                    for (int i = 0; i < enrolled.Count; i++)
+                    {
+                        undoSnap.Add((enrolled[i].EntityId, enrolled[i].Tier));
+                    }
                     XeCommandBus.RequestWirelessPowerAction(srcId, 0, XeWirelessPowerAction.UnenrollAll, XePowerPriorityTier.Standard, Character.Controlled, terminalId);
                     CloseBulkActionPopover();
+                    if (undoSnap.Count > 0)
+                    {
+                        XeToastOverlay.SuppressNextServerOkEcho();
+                        XeToastOverlay.Show(
+                            TextManager.GetWithVariable("xe.wpower.unenrollall.toast", "%1", undoSnap.Count.ToString())
+                                .Fallback($"Removed {undoSnap.Count} wireless power devices").Value,
+                            XeToastTone.Undoable,
+                            () =>
+                            {
+                                for (int i = 0; i < undoSnap.Count; i++)
+                                {
+                                    XeCommandBus.RequestWirelessPowerAction(srcId, undoSnap[i].EntityId, XeWirelessPowerAction.EnrollDevice, undoSnap[i].Tier, Character.Controlled, terminalId);
+                                }
+                                lastDeviceListSignature = string.Empty;
+                            });
+                    }
                     return true;
                 }
             };
@@ -1421,8 +1439,8 @@ namespace XenoEnergistics.UI
 
             if (trendStatusLabel != null)
             {
-                bool docked = IsSubmarineDocked(subId);
-                float netW = Math.Abs(poolSnap.EmaNetFlowWatts) > 0.5f ? poolSnap.EmaNetFlowWatts : poolSnap.NetFlowWatts;
+                bool docked = XePowerTelemetry.IsDockedToOutpost(subId);
+                float netW = XePowerTelemetry.GetEffectiveNetFlowWatts(in poolSnap);
                 bool hasLatestTrend = XePowerTrendHistory.TryGetLatest(subId, out var latestTrend);
                 float genW = hasLatestTrend ? latestTrend.ReactorOutputWatts : 0f;
                 float shipBatW = hasLatestTrend ? latestTrend.VanillaBatteryWatts : 0f;
@@ -1615,22 +1633,29 @@ namespace XenoEnergistics.UI
                     ("%1", $"{wpSnap.Ema5sDemandWatts / 1000f:0.0}"),
                     ("%2", $"{wpSnap.Ema30sDemandWatts / 1000f:0.0}"))
                     .Fallback($"5s:{wpSnap.Ema5sDemandWatts / 1000f:0.0} / 30s:{wpSnap.Ema30sDemandWatts / 1000f:0.0}kW").Value;
-                float supplyW = XePowerTrendHistory.TryGetLatest(subId, out var latest) ? Math.Max(0f, latest.ReactorOutputWatts) : 0f;
-                float supplyKw = supplyW / 1000f;
-                string supplyKey = IsSubmarineDocked(subId) ? "xe.power.dockedline" : "xe.power.reactorline";
+                float supplyW = 0f;
+                float shipBatW = 0f;
+                if (XePowerTrendHistory.TryGetLatest(subId, out var latest))
+                {
+                    supplyW = Math.Max(0f, latest.ReactorOutputWatts);
+                    shipBatW = Math.Max(0f, latest.VanillaBatteryWatts);
+                }
+                float supplyKw = (supplyW + shipBatW) / 1000f;
+                string supplyKey = XePowerTelemetry.IsDockedToOutpost(subId) ? "xe.power.dockedline" : "xe.power.reactorline";
                 string supplyTxt = TextManager.GetWithVariable(supplyKey, "%1", $"{supplyKw:0.0}")
                     .Fallback($"Supply: {supplyKw:0.0} kW").Value;
                 wirelessEmaLabel.SetRichText(XeUiPalette.JoinMetrics(
                     $"‖color:#c8d6dc‖{emaTxt}‖color:end‖",
                     $"‖color:#ebf4f6‖{supplyTxt}‖color:end‖"));
 
-                string breakdownTip = BuildPowerBreakdownTooltip(subId, poolSnap, wpSnap, supplyW);
-                wirelessEmaLabel.ToolTip = RichString.Rich(breakdownTip);
-                string legendFooter = TextManager.Get("xe.power.trend.legend").Value;
-                string trendTip = string.IsNullOrEmpty(legendFooter) ? breakdownTip : $"{breakdownTip}\n\n{legendFooter}";
-                RichString richTrendTip = RichString.Rich(trendTip);
-                if (trendLegendComp != null) { trendLegendComp.ToolTip = richTrendTip; }
-                if (trendGraphComp != null) { trendGraphComp.ToolTip = richTrendTip; }
+                lastPowerBalance = XePowerTelemetry.ComputeSubPowerBalance(subId, in poolSnap, in wpSnap, supplyW, shipBatW);
+                lastTier0W = wpSnap.Tier0DemandWatts;
+                lastTier1W = wpSnap.Tier1DemandWatts;
+                lastTier2W = wpSnap.Tier2DemandWatts;
+                hasPowerBalanceSnapshot = true;
+                wirelessEmaLabel.ToolTip = string.Empty;
+                if (trendLegendComp != null) { trendLegendComp.ToolTip = string.Empty; }
+                if (trendGraphComp != null) { trendGraphComp.ToolTip = string.Empty; }
             }
 
             isSyncingDropdowns = true;

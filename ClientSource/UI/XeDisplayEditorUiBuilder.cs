@@ -605,8 +605,11 @@ namespace XenoEnergistics.UI
                 }
             }
             sel ??= new XeDisplayWidgetConfig { Type = XeDisplayWidgetType.NetworkPerf };
-            XeHudOverlayController.PinWidgetFromDisplay(sel);
-            SetFeedback(XeCommandResult.Ok(1, "xe.hud.pinned.toast"));
+            string pinnedCardId = XeHudOverlayController.PinWidgetFromDisplay(sel);
+            if (!string.IsNullOrEmpty(pinnedCardId))
+            {
+                SetFeedback(XeCommandResult.Ok(1, "xe.hud.pinned.toast"));
+            }
         }
 
         private void ApplyPresetTemplate(string templateId)
@@ -1415,7 +1418,7 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.012f
             };
-            var typeDrop = new GUIDropDown(new RectTransform(new Vector2(0.50f, 1f), hdrRow.RectTransform), elementCount: 9);
+            var typeDrop = XeUiKit.CreateDropDown(new RectTransform(new Vector2(0.50f, 1f), hdrRow.RectTransform), elementCount: 9);
             foreach (XeDisplayWidgetType t in Enum.GetValues<XeDisplayWidgetType>())
             {
                 typeDrop.AddItem(GetWidgetTypeDisplayName(t), t);
@@ -1732,6 +1735,7 @@ namespace XenoEnergistics.UI
                                 selected: isSel);
                             mRow.Color = XeUiPalette.BorderSubtle;
                         }
+                        XeUiKit.FlushListBox(mList, 0f);
                     }
                     break;
                 }
@@ -1842,6 +1846,7 @@ namespace XenoEnergistics.UI
                                 CanBeFocused = false
                             };
                         }
+                        XeUiKit.FlushListBox(fList, 0f);
                     }
                     break;
                 }
@@ -1850,7 +1855,10 @@ namespace XenoEnergistics.UI
                     var chRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.08f), _inspectorHost.RectTransform), isHorizontal: true, Anchor.CenterLeft) { Stretch = true, RelativeSpacing = 0.02f };
                     XeUiKit.SmallButton(chRow, 0.34f, TextManager.GetWithVariable("xe.display.sig.ch", "%1", "1").Fallback("Signal Out 1").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.SwitchChannel = 1; }), w.SwitchChannel != 2, activeTextColor: Color.Cyan);
                     XeUiKit.SmallButton(chRow, 0.34f, TextManager.GetWithVariable("xe.display.sig.ch", "%1", "2").Fallback("Signal Out 2").Value, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.SwitchChannel = 2; }), w.SwitchChannel == 2, activeTextColor: Color.Cyan);
-                    XeUiKit.SmallButton(chRow, 0.32f, w.SwitchState ? "STATE: ON" : "STATE: OFF", () =>
+                    string stateText = w.SwitchState
+                        ? TextManager.Get("xe.display.state.on").Fallback("STATE: ON").Value
+                        : TextManager.Get("xe.display.state.off").Fallback("STATE: OFF").Value;
+                    XeUiKit.SmallButton(chRow, 0.32f, stateText, () =>
                     {
                         var cur = FindWidgetById(_working, widgetId);
                         int ch = cur != null ? cur.SwitchChannel : 1;
@@ -1862,8 +1870,11 @@ namespace XenoEnergistics.UI
                         }
                     }, w.SwitchState);
 
-                    var lblBox = new GUITextBox(new RectTransform(new Vector2(1f, 0.09f), _inspectorHost.RectTransform), w.Text ?? string.Empty, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true);
-                    lblBox.OnEnterPressed += (_, txt) => { CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.Text = txt ?? string.Empty; }); return true; };
+                    var lblBox = new GUITextBox(new RectTransform(new Vector2(1f, 0.09f), _inspectorHost.RectTransform), w.Text ?? string.Empty, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true)
+                    {
+                        OverflowClip = true
+                    };
+                    lblBox.OnEnterPressed += (_, txt) => { CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.Text = txt ?? string.Empty; }); lblBox.Deselect(); return true; };
                     lblBox.OnDeselected += (_, _) =>
                     {
                         var cur = FindWidgetById(_working, widgetId);
@@ -1877,8 +1888,11 @@ namespace XenoEnergistics.UI
                 }
                 case XeDisplayWidgetType.TextLabel:
                 {
-                    var txtBox = new GUITextBox(new RectTransform(new Vector2(1f, 0.09f), _inspectorHost.RectTransform), w.Text ?? string.Empty, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true);
-                    txtBox.OnEnterPressed += (_, txt) => { CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.Text = txt ?? string.Empty; }); return true; };
+                    var txtBox = new GUITextBox(new RectTransform(new Vector2(1f, 0.09f), _inspectorHost.RectTransform), w.Text ?? string.Empty, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true)
+                    {
+                        OverflowClip = true
+                    };
+                    txtBox.OnEnterPressed += (_, txt) => { CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.Text = txt ?? string.Empty; }); txtBox.Deselect(); return true; };
                     txtBox.OnDeselected += (_, _) =>
                     {
                         var cur = FindWidgetById(_working, widgetId);
@@ -1890,10 +1904,24 @@ namespace XenoEnergistics.UI
                     };
 
                     var styleRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.08f), _inspectorHost.RectTransform), isHorizontal: true, Anchor.CenterLeft) { Stretch = true, RelativeSpacing = 0.015f };
-                    string[] clrNames = { "Cyan", "White", "Green", "Amber", "Red" };
-                    XeUiKit.SmallButton(styleRow, 0.50f, $"Color: {clrNames[Math.Clamp(w.ColorPreset, 0, 4)]}", () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.ColorPreset = (target.ColorPreset + 1) % 5; }), false);
-                    string[] szNames = { "Small", "Normal", "Large" };
-                    XeUiKit.SmallButton(styleRow, 0.50f, $"Size: {szNames[Math.Clamp(w.TextSize, 0, 2)]}", () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.TextSize = (target.TextSize + 1) % 3; }), false);
+                    string[] clrNames =
+                    {
+                        TextManager.Get("xe.display.color.cyan").Fallback("Cyan").Value,
+                        TextManager.Get("xe.display.color.white").Fallback("White").Value,
+                        TextManager.Get("xe.display.color.green").Fallback("Green").Value,
+                        TextManager.Get("xe.display.color.amber").Fallback("Amber").Value,
+                        TextManager.Get("xe.display.color.red").Fallback("Red").Value
+                    };
+                    string colorLabel = TextManager.GetWithVariable("xe.display.color.fmt", "%1", clrNames[Math.Clamp(w.ColorPreset, 0, 4)]).Fallback($"Color: {clrNames[Math.Clamp(w.ColorPreset, 0, 4)]}").Value;
+                    XeUiKit.SmallButton(styleRow, 0.50f, colorLabel, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.ColorPreset = (target.ColorPreset + 1) % 5; }), false);
+                    string[] szNames =
+                    {
+                        TextManager.Get("xe.display.size.small").Fallback("Small").Value,
+                        TextManager.Get("xe.display.size.normal").Fallback("Normal").Value,
+                        TextManager.Get("xe.display.size.large").Fallback("Large").Value
+                    };
+                    string sizeLabel = TextManager.GetWithVariable("xe.display.size.fmt", "%1", szNames[Math.Clamp(w.TextSize, 0, 2)]).Fallback($"Size: {szNames[Math.Clamp(w.TextSize, 0, 2)]}").Value;
+                    XeUiKit.SmallButton(styleRow, 0.50f, sizeLabel, () => CommitEdit(cfg => { var target = FindWidgetById(cfg, widgetId); if (target != null) target.TextSize = (target.TextSize + 1) % 3; }), false);
                     break;
                 }
                 case XeDisplayWidgetType.NetworkPerf:

@@ -315,28 +315,7 @@ namespace XenoEnergistics.Rendering
 
         private static Rectangle DrawWorldBox(SpriteBatch spriteBatch, Camera cam, Item item, Color color, float thickness)
         {
-            Vector2 drawCenter = item.DrawPosition;
-            Rectangle localRect = item.Rect;
-            if (localRect.Width <= 0 || localRect.Height <= 0)
-            {
-                Vector2 center = cam.WorldToScreen(drawCenter);
-                var fallback = new Rectangle((int)MathF.Round(center.X) - 24, (int)MathF.Round(center.Y) - 24, 48, 48);
-                GUI.DrawRectangle(spriteBatch, fallback, color, isFilled: false, thickness: thickness);
-                return fallback;
-            }
-
-            float halfW = localRect.Width * 0.5f;
-            float halfH = localRect.Height * 0.5f;
-            Vector2 topLeft = cam.WorldToScreen(new Vector2(drawCenter.X - halfW, drawCenter.Y + halfH));
-            Vector2 bottomRight = cam.WorldToScreen(new Vector2(drawCenter.X + halfW, drawCenter.Y - halfH));
-            int x = (int)MathF.Round(MathF.Min(topLeft.X, bottomRight.X));
-            int y = (int)MathF.Round(MathF.Min(topLeft.Y, bottomRight.Y));
-            int w = Math.Max(8, (int)MathF.Round(MathF.Abs(bottomRight.X - topLeft.X)));
-            int h = Math.Max(8, (int)MathF.Round(MathF.Abs(bottomRight.Y - topLeft.Y)));
-
-            var box = new Rectangle(x, y, w, h);
-            GUI.DrawRectangle(spriteBatch, box, color, isFilled: false, thickness: thickness);
-            return box;
+            return XeWorldOverlayHelper.DrawItemWorldHighlight(spriteBatch, cam, item, color, thickness: thickness, cornerBrackets: true, fillAlpha: 0.08f);
         }
     }
 }

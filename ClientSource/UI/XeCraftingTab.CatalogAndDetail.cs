@@ -23,8 +23,8 @@ namespace XenoEnergistics.UI
         private void RefreshAll(bool force)
         {
             lastCatalogViewVersion = viewModel.Version;
-            viewModel.GetUsableCountsByIdentifier(stockByIdentifier);
-            viewModel.GetTotalCountsByIdentifier(totalStockByIdentifier);
+            viewModel.GetUsableCountsByIdentifier(stockByIdentifier, excludeAiLocked: true);
+            viewModel.GetTotalCountsByIdentifier(totalStockByIdentifier, excludeAiLocked: true);
             UpdateModeButtons();
             if (force)
             {

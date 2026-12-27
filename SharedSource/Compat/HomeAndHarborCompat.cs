@@ -79,8 +79,8 @@ namespace XenoEnergistics.Compat
                 if (saveMethod == null) { continue; }
 
                 var prefix = new HarmonyMethod(typeof(HomeAndHarborCompat), nameof(OnBeforeSaveCurrentOutpost));
-                var postfix = new HarmonyMethod(typeof(HomeAndHarborCompat), nameof(OnAfterSaveCurrentOutpost));
-                if (XeHarmonyPatchRunner.TryPatch(harmony, saveMethod, prefix: prefix, postfix: postfix))
+                var finalizer = new HarmonyMethod(typeof(HomeAndHarborCompat), nameof(OnAfterSaveCurrentOutpostFinalizer));
+                if (XeHarmonyPatchRunner.TryPatch(harmony, saveMethod, prefix: prefix, finalizer: finalizer))
                 {
                     PatchedAssemblies.AddOrUpdate(asm, PatchedMarker);
                 }
@@ -109,33 +109,68 @@ namespace XenoEnergistics.Compat
         /// ItemResource on the current player-owned colony so automatic floor collection will not
         /// zero out the colony's physical resource ledger.
         /// </summary>
-        public static bool IsTrackedColonyResourceItem(Item? item)
+        private static bool TryResolveOwnedOutpostData(Submarine? sub, out object? outpostData)
         {
-            if (!_isActive || item?.Prefab == null || !IsActiveForSubmarine(item.Submarine))
+            outpostData = null;
+            if (!_isActive || sub?.Info == null) { return false; }
+            if (sub.Info.Type != SubmarineType.Outpost && sub.Info.Type != SubmarineType.OutpostModule) { return false; }
+            if (_getPersistentOutpostDataMethod == null || _isPlayerOwnedProp == null) { return false; }
+            if (GameMain.GameSession?.Campaign == null || Level.Loaded is not { } level)
             {
                 return false;
             }
-            if (_getPersistentOutpostDataMethod == null ||
-                _resourceManagerProp == null ||
-                _resourcesProp == null ||
-                _itemResourceType == null ||
-                _itemResourceBelongsInMethod == null)
+
+            Location? matchedLocation = null;
+            if (level.StartOutpost != null &&
+                (ReferenceEquals(sub, level.StartOutpost) ||
+                 (sub.Info.Type == SubmarineType.OutpostModule && sub.IsConnectedTo(level.StartOutpost))))
             {
-                return false;
+                matchedLocation = level.StartLocation;
             }
-            if (GameMain.GameSession?.Campaign?.CurrentLocation is not { } location)
+            else if (level.EndOutpost != null &&
+                     (ReferenceEquals(sub, level.EndOutpost) ||
+                      (sub.Info.Type == SubmarineType.OutpostModule && sub.IsConnectedTo(level.EndOutpost))))
+            {
+                matchedLocation = level.EndLocation;
+            }
+
+            if (matchedLocation == null)
             {
                 return false;
             }
 
             try
             {
-                object? outpostData = _getPersistentOutpostDataMethod.Invoke(null, new object[] { location });
-                if (outpostData == null) { return false; }
-                if (_isPlayerOwnedProp != null && _isPlayerOwnedProp.GetValue(outpostData) is not true)
+                object? data = _getPersistentOutpostDataMethod.Invoke(null, new object[] { matchedLocation });
+                if (data == null || _isPlayerOwnedProp.GetValue(data) is not true)
                 {
                     return false;
                 }
+                outpostData = data;
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static bool IsTrackedColonyResourceItem(Item? item)
+        {
+            if (!_isActive || item?.Prefab == null || !TryResolveOwnedOutpostData(item.Submarine, out object? outpostData) || outpostData == null)
+            {
+                return false;
+            }
+            if (_resourceManagerProp == null ||
+                _resourcesProp == null ||
+                _itemResourceType == null ||
+                _itemResourceBelongsInMethod == null)
+            {
+                return false;
+            }
+
+            try
+            {
                 object? resMgr = _resourceManagerProp.GetValue(outpostData);
                 if (resMgr == null) { return false; }
                 if (_resourcesProp.GetValue(resMgr) is not System.Collections.IEnumerable resources)
@@ -160,10 +195,15 @@ namespace XenoEnergistics.Compat
             return false;
         }
 
+        public static void ClearTransientSaveGuard()
+        {
+            System.Threading.Interlocked.Exchange(ref _savingOutpostDepth, 0);
+        }
+
         public static void Reset()
         {
             _isActive = false;
-            System.Threading.Interlocked.Exchange(ref _savingOutpostDepth, 0);
+            ClearTransientSaveGuard();
             PatchedAssemblies.Clear();
             _getPersistentOutpostDataMethod = null;
             _isPlayerOwnedProp = null;
@@ -187,10 +227,7 @@ namespace XenoEnergistics.Compat
             _flushingOutpostPayload = true;
             try
             {
-                if (XeServices.Storage is XeStorageService storage)
-                {
-                    storage.FlushDirtyCellPayloads();
-                }
+                XeSessionLifecycle.FlushAllPersistentItemState();
             }
             finally
             {
@@ -198,40 +235,22 @@ namespace XenoEnergistics.Compat
             }
         }
 
-        private static void OnAfterSaveCurrentOutpost()
+        private static Exception? OnAfterSaveCurrentOutpostFinalizer(Exception? __exception)
         {
             if (System.Threading.Interlocked.Decrement(ref _savingOutpostDepth) < 0)
             {
                 System.Threading.Interlocked.Exchange(ref _savingOutpostDepth, 0);
             }
+            return __exception;
         }
 
         /// <summary>
-        /// Resets cached DLC detection only when explicitly re-probing in tests.
-        /// Runtime DLC loading is stable per process lifetime.
+        /// Returns true only when <paramref name="sub"/> matches a loaded player-owned Home &amp; Harbor
+        /// outpost (StartOutpost or EndOutpost) or one of its connected outpost modules.
         /// </summary>
         public static bool IsActiveForSubmarine(Submarine? sub)
         {
-            if (!IsActive || sub?.Info == null) { return false; }
-            if (sub.Info.Type != SubmarineType.Outpost && sub.Info.Type != SubmarineType.OutpostModule) { return false; }
-            if (_getPersistentOutpostDataMethod != null &&
-                _isPlayerOwnedProp != null &&
-                GameMain.GameSession?.Campaign?.CurrentLocation is { } location)
-            {
-                try
-                {
-                    object? outpostData = _getPersistentOutpostDataMethod.Invoke(null, new object[] { location });
-                    if (outpostData == null || _isPlayerOwnedProp.GetValue(outpostData) is not true)
-                    {
-                        return false;
-                    }
-                }
-                catch
-                {
-                    return false;
-                }
-            }
-            return true;
+            return TryResolveOwnedOutpostData(sub, out _);
         }
     }
 }

@@ -487,7 +487,7 @@
   <xe.power.health.criticalonly>Только критичные</xe.power.health.criticalonly>
   <xe.power.health.tip>Текущая подача питания по приоритетам:\n‖color:#f2c44d‖Критич.: %1%‖color:end‖   ‖color:#c8d6dc‖Станд.: %2%‖color:end‖   ‖color:#8da2ad‖Низк.: %3%‖color:end‖</xe.power.health.tip>
   <xe.power.trend.title>График питания и энергии (90с)</xe.power.trend.title>
-  <xe.power.trend.legend>‖color:#4ce69e‖Слева(Зел): Матрица %‖color:end‖   ‖color:#f2c44d‖Справа(Зол): Генерация кВт‖color:end‖   ‖color:#4cd4f0‖Справа(Гол): Беспр. нагр. кВт‖color:end‖   ‖color:#ff6e6e‖Красн: Сброс‖color:end‖</xe.power.trend.legend>
+  <xe.power.trend.legend>‖color:#4ce69e‖Зел.: Матрица %‖color:end‖  ‖color:#f2c44d‖Зол.: Выраб. kW‖color:end‖  ‖color:#4cd4f0‖Гол.: Беспр. kW‖color:end‖  ‖color:#ff6e6e‖Красн.: Сброс‖color:end‖</xe.power.trend.legend>
   <xe.power.trend.empty>Сбор телеметрии питания...</xe.power.trend.empty>
   <xe.power.nocontroller>На подлодке не найден онлайн Хост-терминал XE</xe.power.nocontroller>
   <xe.power.ups.active>ИБП АКТИВЕН (%1%)</xe.power.ups.active>
@@ -576,7 +576,7 @@
   <xe.msg.bulkautozoned>Автозона применена к %1 пустым шкафам</xe.msg.bulkautozoned>
   <xe.power.nodes.header>Встроенные узлы XE (Автопитание)</xe.power.nodes.header>
   <xe.power.breakdown.discharge>Разряд матрицы: %1 кВт</xe.power.breakdown.discharge>
-  <xe.power.breakdown.deficit>Дефицит питания: %1 кВт</xe.power.breakdown.deficit>
+  <xe.power.breakdown.deficit>Дефицит: %1 kW</xe.power.breakdown.deficit>
   <xe.power.breakdown.xebreak>Хост %1 / Привод %2 / Машины %3 / Экран %4 kW</xe.power.breakdown.xebreak>
   <xe.power.breakdown.totaldemand>Общий спрос: %1 кВт</xe.power.breakdown.totaldemand>
   <xe.power.breakdown.supply>Выход реактора: %1 кВт</xe.power.breakdown.supply>
@@ -952,4 +952,52 @@
   <xe.dock.msg.nothing>Nothing to unload or restock right now.</xe.dock.msg.nothing>
   <xe.dock.msg.notdocked>Not docked to a player-owned base or submarine.</xe.dock.msg.notdocked>
   <xe.dock.msg.cooldown>Cooling down (%1s)</xe.dock.msg.cooldown>
+  <xe.power.breakdown.shore>Shore Power: %1 kW</xe.power.breakdown.shore>
+  <xe.power.breakdown.shipbat>Ship Battery Discharge: %1 kW</xe.power.breakdown.shipbat>
+  <xe.wpower.tier.critical.tip>Critical: Last to shed on overload or low power</xe.wpower.tier.critical.tip>
+  <xe.wpower.tier.standard.tip>Standard: Shed second on overload or low power</xe.wpower.tier.standard.tip>
+  <xe.wpower.tier.low.tip>Low: First to shed to conserve power</xe.wpower.tier.low.tip>
+  <xe.power.dev.unenroll.tip>Remove device from wireless power</xe.power.dev.unenroll.tip>
+  <xe.power.dev.unenrolled.toast>Removed from wireless power: %1</xe.power.dev.unenrolled.toast>
+  <xe.wpower.unenrollall.toast>Removed %1 wireless power devices</xe.wpower.unenrollall.toast>
+  <xe.net.unlinkall.toast>Unlinked %1 containers</xe.net.unlinkall.toast>
+  <xe.vanilladisplay.unbound.toast>Display unbound</xe.vanilladisplay.unbound.toast>
+  <xe.hud.card.deleted>HUD card removed</xe.hud.card.deleted>
+  <xe.craft.autorule.deleted>Автоправило удалено</xe.craft.autorule.deleted>
+  <xe.hud.preset.applied>Макет HUD обновлён</xe.hud.preset.applied>
+  <xe.rule.saved>Правило шкафа обновлено</xe.rule.saved>
+  <xe.display.state.on>СОСТ.: ВКЛ</xe.display.state.on>
+  <xe.display.state.off>СОСТ.: ВЫКЛ</xe.display.state.off>
+  <xe.display.color.fmt>Цвет: %1</xe.display.color.fmt>
+  <xe.display.color.cyan>Голубой</xe.display.color.cyan>
+  <xe.display.color.white>Белый</xe.display.color.white>
+  <xe.display.color.green>Зелёный</xe.display.color.green>
+  <xe.display.color.amber>Янтарный</xe.display.color.amber>
+  <xe.display.color.red>Красный</xe.display.color.red>
+  <xe.display.size.fmt>Размер: %1</xe.display.size.fmt>
+  <xe.display.size.small>Малый</xe.display.size.small>
+  <xe.display.size.normal>Обычный</xe.display.size.normal>
+  <xe.display.size.large>Крупный</xe.display.size.large>
+  <xe.compat.iostorage.datacard.tip>Предмет IO Storage: поместите в стационарный терминал IO Storage (не в терминал XE)</xe.compat.iostorage.datacard.tip>
+  <xe.power.breakdown.wireless>Беспр. нагрузка: %1 kW (%2, %3, %4)</xe.power.breakdown.wireless>
+  <xe.power.breakdown.xeheader>Устройства XE: %1 kW</xe.power.breakdown.xeheader>
+  <xe.power.breakdown.margin>Запас мощности: %1 kW</xe.power.breakdown.margin>
+  <xe.power.node.host>Хост</xe.power.node.host>
+  <xe.power.node.drive>Диски</xe.power.node.drive>
+  <xe.power.node.machine>Автоматы</xe.power.node.machine>
+  <xe.power.node.display>Экраны</xe.power.node.display>
+  <xe.power.card.title>Баланс мощности</xe.power.card.title>
+  <xe.power.card.supplytotal>Всего питания</xe.power.card.supplytotal>
+  <xe.power.card.loadtotal>Всего нагрузки</xe.power.card.loadtotal>
+  <xe.power.card.margin>Запас</xe.power.card.margin>
+  <xe.power.card.deficit>Дефицит</xe.power.card.deficit>
+  <xe.power.card.shed>Сброс</xe.power.card.shed>
+  <xe.power.shore>Берег. питание</xe.power.shore>
+  <xe.power.reactor>Реактор</xe.power.reactor>
+  <xe.power.breakdown.shipbat.short>Батарея</xe.power.breakdown.shipbat.short>
+  <xe.power.breakdown.discharge.short>Разряд матрицы</xe.power.breakdown.discharge.short>
+  <xe.power.breakdown.xeheader.short>Устройства XE</xe.power.breakdown.xeheader.short>
+  <xe.power.breakdown.charge.short>Заряд матрицы</xe.power.breakdown.charge.short>
+  <xe.power.card.top>Главные потребители</xe.power.card.top>
+  <xe.power.card.topmore>ещё %1 активных устройств</xe.power.card.topmore>
 </infotexts>
