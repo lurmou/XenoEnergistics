@@ -49,7 +49,7 @@ namespace XenoEnergistics.UI
             // Row 1: Current selected item card (icon + name + live stock badge, also accepts drag-and-drop marking)
             _ghostDropSlot = new GUIFrame(new RectTransform(new Vector2(1f, 0.13f), container.RectTransform), style: "InnerFrameDark")
             {
-                OutlineColor = new Color(65, 130, 150, 175)
+                OutlineColor = XeUiPalette.WithAlpha(XeUiPalette.AccentBlueMuted, 175)
             };
 
             var selLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.86f), _ghostDropSlot.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
@@ -78,7 +78,7 @@ namespace XenoEnergistics.UI
             _selectedStockLabel = new GUITextBlock(
                 new RectTransform(new Vector2(0.20f, 1f), selLayout.RectTransform),
                 string.Empty,
-                new Color(135, 240, 200, 255),
+                XeUiPalette.AccentTealBright,
                 GUIStyle.SmallFont,
                 Alignment.CenterRight)
             {
@@ -100,11 +100,11 @@ namespace XenoEnergistics.UI
                 text => RefreshResults(text, preserveScroll: 0f));
 
             // Row 3: Matching items list reusing Terminal ListBoxElement rows (icon + name + right count/id)
-            _resultsList = new GUIListBox(new RectTransform(new Vector2(1f, 0.72f), container.RectTransform), isHorizontal: false)
+            _resultsList = XeUiKit.Init(XeUiKit.CreateListBox(new RectTransform(new Vector2(1f, 0.72f), container.RectTransform), isHorizontal: false), _w =>
             {
-                ScrollBarVisible = true,
-                Spacing = 2,
-                OnSelected = (component, userData) =>
+                _w.ScrollBarVisible = true;
+                _w.Spacing = 2;
+                _w.OnSelected = (component, userData) =>
                 {
                     if (userData is string id && !string.IsNullOrWhiteSpace(id))
                     {
@@ -114,8 +114,8 @@ namespace XenoEnergistics.UI
                         RefreshResults(_searchBox?.Text ?? string.Empty, prevScroll);
                     }
                     return true;
-                }
-            };
+                };
+            });
 
             _lastQuery = "\u0001";
             RefreshResults(seedQuery, Math.Clamp(initialScroll, 0f, 1f));
@@ -152,14 +152,14 @@ namespace XenoEnergistics.UI
                 });
 
                 bool hover = XeDragDropBridge.IsMouseOverActiveGhostZone();
-                _ghostDropSlot.Color = hover ? new Color(35, 115, 130, 235) : new Color(25, 65, 85, 220);
+                _ghostDropSlot.Color = hover ? XeUiPalette.WithAlpha(XeUiPalette.StatusGreenMuted, 235) : XeUiPalette.WithAlpha(XeUiPalette.AccentBlueDeep, 220);
                 _ghostDropSlot.OutlineColor = hover ? GUIStyle.Green : Color.Cyan;
                 UpdateSelectedCard(isGhostHover: hover);
             }
             else
             {
                 _ghostDropSlot.Color = Color.White;
-                _ghostDropSlot.OutlineColor = new Color(65, 130, 150, 175);
+                _ghostDropSlot.OutlineColor = XeUiPalette.WithAlpha(XeUiPalette.AccentBlueMuted, 175);
                 UpdateSelectedCard(isGhostHover: false);
             }
         }
@@ -295,7 +295,7 @@ namespace XenoEnergistics.UI
             Color primaryColor = isSel
                 ? GUIStyle.Yellow
                 : (isStock ? GUIStyle.TextColorBright : GUIStyle.TextColorNormal);
-            Color rightColor = isStock ? new Color(120, 235, 185, 255) : GUIStyle.TextColorDim;
+            Color rightColor = isStock ? XeUiPalette.StatusGreen : GUIStyle.TextColorDim;
             XeUiKit.CreateItemRow(
                 _resultsList.Content.RectTransform,
                 rowWidth,

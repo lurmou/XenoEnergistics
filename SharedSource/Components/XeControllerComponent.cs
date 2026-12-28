@@ -113,6 +113,9 @@ namespace Barotrauma.Items.Components
         [Serialize(true, IsPropertySaveable.Yes, description: "Automatically refill any depletable item below the configured threshold in the grid.", alwaysUseInstanceValues: true)]
         public bool AutoRefillEmpty { get; set; } = true;
 
+        [Serialize(true, IsPropertySaveable.Yes, description: "Automatically return manual deconstructor outputs to the online XE network.", alwaysUseInstanceValues: true)]
+        public bool AutoReturnDeconOutput { get; set; } = true;
+
         [Serialize(99, IsPropertySaveable.Yes, description: "Condition percentage threshold (0-99) below which auto-refill/recharge triggers (fabricator recycle recipes remain capped by vanilla maxcondition).", alwaysUseInstanceValues: true), Editable(0, 99)]
         public int AutoRefillThresholdPct
         {
@@ -1494,7 +1497,8 @@ namespace Barotrauma.Items.Components
                 StorageIdTags = StorageIdTags ?? string.Empty,
                 AdminIdTags = AdminIdTags ?? string.Empty,
                 CraftIdTags = CraftIdTags ?? string.Empty,
-                RestartDelaySeconds = Math.Clamp(RestartDelaySeconds, 0f, 30f)
+                RestartDelaySeconds = Math.Clamp(RestartDelaySeconds, 0f, 30f),
+                AutoReturnDeconOutput = AutoReturnDeconOutput
             };
         }
 
@@ -1506,6 +1510,7 @@ namespace Barotrauma.Items.Components
             if (config != null)
             {
                 RestartDelaySeconds = Math.Clamp(config.RestartDelaySeconds, 0f, 30f);
+                AutoReturnDeconOutput = config.AutoReturnDeconOutput;
             }
             if (Authority.IsServerAuthority && item != null && !item.Removed)
             {

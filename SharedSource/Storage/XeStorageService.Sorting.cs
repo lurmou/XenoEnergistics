@@ -532,9 +532,20 @@ namespace XenoEnergistics.Storage
             return FailFromCode(lastFail);
         }
 
-        private readonly Dictionary<ushort, double> _pendingFabPullUntil = new();
+        private sealed class PendingManualFabStart
+        {
+            public ushort FabricatorId;
+            public uint RecipeHash;
+            public ushort ActorId;
+            public int Cycles;
+            public double ExpiresAt;
+        }
 
-        public XeCommandResult ExecutePullFabricatorIngredients(Character? actor, ushort fabricatorItemId, uint recipeHash, int cycles)
+        private readonly Dictionary<ushort, double> _pendingFabPullUntil = new();
+        private readonly Dictionary<ushort, PendingManualFabStart> _pendingManualFabStarts = new();
+        private readonly List<ushort> _pendingManualFabRemoveBuffer = new();
+
+        public XeCommandResult ExecutePullFabricatorIngredients(Character? actor, ushort fabricatorItemId, uint recipeHash, int cycles, bool autoStart = false)
         {
             EnsureNetworkBound();
             if (!ValidateActorBase(actor, out var fail))
@@ -550,12 +561,12 @@ namespace XenoEnergistics.Storage
             {
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
             }
-            if (fab.IsActive)
+            if (fab.IsActive || XeServices.Automation?.IsMachineBusyByAutomation(fabricatorItemId) == true)
             {
-                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.msg.deconbusy");
             }
             double now = Timing.TotalTime;
-            if (_pendingFabPullUntil.TryGetValue(fabricatorItemId, out double pendingUntil) && now < pendingUntil)
+            if (!autoStart && _pendingFabPullUntil.TryGetValue(fabricatorItemId, out double pendingUntil) && now < pendingUntil)
             {
                 return XeCommandResult.Ok(0, "xe.msg.fabpulled");
             }
@@ -582,41 +593,77 @@ namespace XenoEnergistics.Storage
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
             }
 
-            var inputInv = fab.InputContainer.Inventory;
-            int targetCycles = Math.Clamp(cycles, 1, 20);
-            var pullRequests = BuildMissingFabricatorPullRequests(recipe, inputInv, targetCycles, out int totalMissing);
-            if (totalMissing == 0)
+            if (autoStart &&
+                (fab.OutputContainer?.Inventory == null ||
+                 !fab.OutputContainer.Inventory.CanProbablyBePut(recipe.TargetItem, recipe.OutCondition * recipe.TargetItem.Health)))
             {
-                return XeCommandResult.Ok(0, "xe.msg.fabready");
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
             }
 
-            bool pulled = TryPullItemsForMachine(
-                grid.GridId,
-                pullRequests,
-                inputInv,
-                out int immediateMoved,
-                out int pendingVirtualSpawns,
-                isStillValid: null,
-                actor: actor,
-                respectAiLock: false);
+            var inputInv = fab.InputContainer.Inventory;
+            int targetCycles = Math.Clamp(cycles, 1, 99);
+            int actualCycles = targetCycles;
+            bool pulled = false;
+            bool targetBlockedBySpace = false;
+            bool targetBlockedByStock = false;
+            int immediateMoved = 0;
+            int pendingVirtualSpawns = 0;
 
-            if (!pulled && targetCycles > 1)
+            for (int attempt = targetCycles; attempt >= 1; attempt--)
             {
-                var oneCycleRequests = BuildMissingFabricatorPullRequests(recipe, inputInv, 1, out int oneMissing);
-                if (oneMissing == 0)
+                var pullRequests = BuildMissingFabricatorPullRequests(recipe, inputInv, attempt, out int missingForAttempt);
+                if (missingForAttempt == 0)
                 {
-                    return XeCommandResult.Ok(0, "xe.msg.fabready");
+                    if (attempt == targetCycles)
+                    {
+                        if (autoStart && VanillaFabricatorAdapter.TryStartManualCycle(fab, recipe, actor, attempt))
+                        {
+                            return XeCommandResult.Ok(0, string.Empty);
+                        }
+                        return XeCommandResult.Ok(0, "xe.msg.fabready");
+                    }
+
+                    if (autoStart && VanillaFabricatorAdapter.TryStartManualCycle(fab, recipe, actor, attempt))
+                    {
+                        return targetBlockedBySpace
+                            ? XeCommandResult.Ok(attempt, "xe.msg.fabpulledpartialspace")
+                            : XeCommandResult.Ok(0, string.Empty);
+                    }
+                    if (!autoStart)
+                    {
+                        return targetBlockedBySpace
+                            ? XeCommandResult.Fail(XeResultCode.ContainerFull, "xe.msg.fabinputfull")
+                            : XeCommandResult.Fail(XeResultCode.MissingIngredients, "xe.msg.fabmissing");
+                    }
+                    break;
                 }
 
-                pulled = TryPullItemsForMachine(
-                    grid.GridId,
-                    oneCycleRequests,
-                    inputInv,
-                    out immediateMoved,
-                    out pendingVirtualSpawns,
-                    isStillValid: null,
-                    actor: actor,
-                    respectAiLock: false);
+                if (TryPullItemsForMachine(
+                        grid.GridId,
+                        pullRequests,
+                        inputInv,
+                        out immediateMoved,
+                        out pendingVirtualSpawns,
+                        isStillValid: null,
+                        actor: actor,
+                        respectAiLock: false))
+                {
+                    pulled = true;
+                    actualCycles = attempt;
+                    break;
+                }
+
+                if (attempt == targetCycles || (!targetBlockedBySpace && !targetBlockedByStock))
+                {
+                    if (LastPullFailedDueToTargetSpace)
+                    {
+                        targetBlockedBySpace = true;
+                    }
+                    else
+                    {
+                        targetBlockedByStock = true;
+                    }
+                }
             }
 
             if (pulled && immediateMoved + pendingVirtualSpawns > 0)
@@ -626,37 +673,233 @@ namespace XenoEnergistics.Storage
                     _pendingFabPullUntil[fabricatorItemId] = now + 1.0;
                 }
                 FlushDirtyContainers();
+                if (autoStart)
+                {
+                    if (pendingVirtualSpawns == 0)
+                    {
+                        VanillaFabricatorAdapter.TryStartManualCycle(fab, recipe, actor, actualCycles);
+                        return (actualCycles < targetCycles && targetBlockedBySpace)
+                            ? XeCommandResult.Ok(actualCycles, "xe.msg.fabpulledpartialspace")
+                            : XeCommandResult.Ok(immediateMoved, string.Empty);
+                    }
+
+                    _pendingManualFabStarts[fabricatorItemId] = new PendingManualFabStart
+                    {
+                        FabricatorId = fabricatorItemId,
+                        RecipeHash = recipeHash,
+                        ActorId = actor?.ID ?? 0,
+                        Cycles = actualCycles,
+                        ExpiresAt = now + 2.0
+                    };
+                    return (actualCycles < targetCycles && targetBlockedBySpace)
+                        ? XeCommandResult.Ok(actualCycles, "xe.msg.fabpulledpartialspace")
+                        : XeCommandResult.Ok(immediateMoved + pendingVirtualSpawns, string.Empty);
+                }
+
+                if (actualCycles < targetCycles && targetBlockedBySpace)
+                {
+                    return XeCommandResult.Ok(actualCycles, "xe.msg.fabpulledpartialspace");
+                }
+                if (actualCycles < targetCycles && targetBlockedByStock)
+                {
+                    return XeCommandResult.Ok(actualCycles, "xe.msg.fabpulledpartialstock");
+                }
                 return XeCommandResult.Ok(immediateMoved + pendingVirtualSpawns, "xe.msg.fabpulled");
             }
 
-            return XeCommandResult.Fail(XeResultCode.ItemNotFound, "xe.msg.fabmissing");
+            return (targetBlockedBySpace || LastPullFailedDueToTargetSpace)
+                ? XeCommandResult.Fail(XeResultCode.ContainerFull, "xe.msg.fabinputfull")
+                : XeCommandResult.Fail(XeResultCode.ItemNotFound, "xe.msg.fabmissing");
+        }
+
+        private void ProcessPendingManualFabricatorStarts()
+        {
+            if (_pendingManualFabStarts.Count == 0) { return; }
+            double now = Timing.TotalTime;
+            _pendingManualFabRemoveBuffer.Clear();
+
+            foreach (var kv in _pendingManualFabStarts)
+            {
+                var entry = kv.Value;
+                if (now >= entry.ExpiresAt ||
+                    Entity.FindEntityByID(entry.FabricatorId) is not Item fabItem ||
+                    fabItem.Removed ||
+                    fabItem.GetComponent<Fabricator>() is not { } fab ||
+                    fab.InputContainer?.Inventory == null ||
+                    fab.IsActive ||
+                    !VanillaFabricatorAdapter.TryGetRecipe(fab, entry.RecipeHash, out var recipe) ||
+                    recipe == null)
+                {
+                    _pendingManualFabRemoveBuffer.Add(kv.Key);
+                    continue;
+                }
+
+                Character? actor = null;
+                if (entry.ActorId != 0)
+                {
+                    if (Entity.FindEntityByID(entry.ActorId) is not Character c || c.Removed || c.IsDead)
+                    {
+                        _pendingManualFabRemoveBuffer.Add(kv.Key);
+                        continue;
+                    }
+                    actor = c;
+                }
+
+                BuildMissingFabricatorPullRequests(recipe, fab.InputContainer.Inventory, 1, out int missingForOne);
+                if (missingForOne == 0)
+                {
+                    VanillaFabricatorAdapter.TryStartManualCycle(fab, recipe, actor, entry.Cycles);
+                    _pendingManualFabRemoveBuffer.Add(kv.Key);
+                }
+            }
+
+            for (int i = 0; i < _pendingManualFabRemoveBuffer.Count; i++)
+            {
+                _pendingManualFabStarts.Remove(_pendingManualFabRemoveBuffer[i]);
+            }
+        }
+
+        public static int ResolveMaxAttemptableCycles(int requestedCycles, Func<int, bool> canAttempt)
+        {
+            int max = Math.Clamp(requestedCycles, 1, 99);
+            for (int attempt = max; attempt >= 1; attempt--)
+            {
+                if (canAttempt(attempt)) { return attempt; }
+            }
+            return 0;
+        }
+
+        public XeCommandResult ExecuteReturnDeconstructorOutput(Character? actor, ushort deconstructorId)
+        {
+            // xe-physical-only: scans vanilla Deconstructor OutputContainer physical slots only (allowExternalStorage: false).
+            if (deconstructorId == 0)
+            {
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+            }
+
+            if (Entity.FindEntityByID(deconstructorId) is not Item deconItem ||
+                deconItem.Removed ||
+                !XeLinkerComponent.TryGetVanillaDeconstructor(deconItem, out var deconComp) ||
+                deconComp is not { OutputContainer.Inventory: { } outInv })
+            {
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+            }
+
+            return ExecuteReturnMachineContainerItems(
+                actor,
+                deconstructorId,
+                deconItem,
+                outInv,
+                isBusy: XeServices.Automation?.IsMachineBusyByAutomation(deconstructorId) == true);
+        }
+
+        public XeCommandResult ExecuteReturnFabricatorInput(Character? actor, ushort fabricatorId)
+        {
+            // xe-physical-only: scans vanilla Fabricator InputContainer physical slots only (allowExternalStorage: false).
+            if (fabricatorId == 0)
+            {
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+            }
+
+            if (Entity.FindEntityByID(fabricatorId) is not Item fabItem ||
+                fabItem.Removed ||
+                !XeLinkerComponent.IsVanillaFabricator(fabItem) ||
+                fabItem.GetComponent<Fabricator>() is not { InputContainer.Inventory: { } inInv } fab)
+            {
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
+            }
+
+            return ExecuteReturnMachineContainerItems(
+                actor,
+                fabricatorId,
+                fabItem,
+                inInv,
+                isBusy: fab.IsActive || XeServices.Automation?.IsMachineBusyByAutomation(fabricatorId) == true);
+        }
+
+        private XeCommandResult ExecuteReturnMachineContainerItems(
+            Character? actor,
+            ushort machineId,
+            Item machineItem,
+            Inventory containerInv,
+            bool isBusy)
+        {
+            // xe-physical-only: scans vanilla machine container physical slots only (allowExternalStorage: false).
+            if (actor != null && !ValidateActorReachAndTeam(actor, machineItem, out var fail))
+            {
+                return fail;
+            }
+
+            EnsureNetworkBound();
+            var grid = _boundNetwork?.ResolveGridForTerminal(machineId, actor);
+            if (grid == null || !grid.IsOnline)
+            {
+                return XeCommandResult.Fail(XeResultCode.NetworkOffline, "xe.result.networkoffline");
+            }
+            if (actor != null && _boundNetwork != null && !_boundNetwork.HasStoragePermission(actor, grid.GridId))
+            {
+                return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
+            }
+            if (isBusy)
+            {
+                return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.msg.deconbusy");
+            }
+            if (containerInv.IsEmpty())
+            {
+                return XeCommandResult.Ok(0, "xe.msg.deconempty");
+            }
+
+            int moved = 0;
+            int attempted = 0;
+            EnterMountsScope();
+            try
+            {
+                using var snap = XeInventorySnapshot.SnapshotAll(containerInv);
+                for (int i = 0; i < snap.Count; i++)
+                {
+                    var it = snap[i];
+                    if (!XeItemPolicy.CanMoveAutomatedItem(
+                            it,
+                            _pendingVirtualRemoveIds,
+                            respectAiLock: false,
+                            allowExternalStorage: false))
+                    {
+                        continue;
+                    }
+                    attempted++;
+                    if (TryInsertItemIntoGrid(grid.GridId, it, actor: actor, excludeContainerId: machineId, out _))
+                    {
+                        moved++;
+                    }
+                }
+            }
+            finally
+            {
+                ExitMountsScope();
+            }
+
+            if (moved > 0)
+            {
+                FlushDirtyContainers();
+                return XeCommandResult.Ok(moved, "xe.msg.deconreturned");
+            }
+            return attempted > 0
+                ? XeCommandResult.Fail(XeResultCode.ContainerFull, "xe.result.containerfull")
+                : XeCommandResult.Ok(0, "xe.msg.deconempty");
         }
 
         private XeGridSnapshot? ResolveOnlineGridForFabricator(Item fabItem, CharacterTeamType playerTeam = CharacterTeamType.None)
         {
             if (_boundNetwork == null || fabItem == null || fabItem.Removed || !XeLinkerComponent.IsVanillaFabricator(fabItem)) { return null; }
 
-            var direct = _boundNetwork.GetGridForEntity(fabItem.ID);
-            if (direct != null && direct.IsOnline)
+            var resolved = _boundNetwork.ResolveGridForTerminal(fabItem.ID, actor: null);
+            if (resolved != null && resolved.IsOnline)
             {
-                return direct;
+                return resolved;
             }
 
             var grids = _boundNetwork.GetAllGrids();
             var fabSub = fabItem.Submarine;
-            for (int i = 0; i < grids.Count; i++)
-            {
-                var g = grids[i];
-                if (!g.IsOnline) { continue; }
-                for (int f = 0; f < g.OnlineFabricatorIds.Count; f++)
-                {
-                    if (g.OnlineFabricatorIds[f] == fabItem.ID)
-                    {
-                        return g;
-                    }
-                }
-            }
-
             if (!XenoEnergistics.Network.SubmarineBoundaryGuard.IsPlayerManagedSubmarine(fabSub, playerTeam)) { return null; }
 
             for (int i = 0; i < grids.Count; i++)
@@ -676,6 +919,39 @@ namespace XenoEnergistics.Storage
             return null;
         }
 
+        public static int ComputeMissingFabricatorIngredientCount(
+            int requiredAmount,
+            int cycles,
+            float minCondition,
+            bool useCondition,
+            IReadOnlyList<float>? existingSuitableConditionPercentages)
+        {
+            int safeAmount = Math.Max(0, requiredAmount);
+            int safeCycles = Math.Max(1, cycles);
+            if (safeAmount == 0) { return 0; }
+
+            int neededTotal = safeAmount * safeCycles;
+            int existingCount = existingSuitableConditionPercentages?.Count ?? 0;
+            bool isPartialConditionConsume = useCondition && minCondition > 0.0001f && minCondition < 0.9999f;
+
+            if (!isPartialConditionConsume)
+            {
+                return Math.Max(0, neededTotal - existingCount);
+            }
+
+            float minPct = minCondition * 100f;
+            int existingUses = 0;
+            for (int k = 0; k < existingCount; k++)
+            {
+                existingUses += Math.Max(1, (int)Math.Floor((existingSuitableConditionPercentages![k] + 0.05f) / minPct));
+            }
+            int missingForDistinct = Math.Max(0, safeAmount - existingCount);
+            int missingUses = Math.Max(0, neededTotal - existingUses);
+            int usesPerFullItem = Math.Max(1, (int)Math.Floor((100f + 0.05f) / minPct));
+            int missingForUses = missingUses <= 0 ? 0 : (missingUses + usesPerFullItem - 1) / usesPerFullItem;
+            return Math.Max(missingForDistinct, missingForUses);
+        }
+
         private static List<XeMachinePullRequest> BuildMissingFabricatorPullRequests(
             FabricationRecipe recipe,
             Inventory inputInv,
@@ -686,6 +962,7 @@ namespace XenoEnergistics.Storage
             totalMissing = 0;
             var requests = new List<XeMachinePullRequest>(recipe.RequiredItems.Length);
             var consumedItemIds = new HashSet<ushort>();
+            var existingCondPcts = new List<float>(8);
 
             for (int i = 0; i < recipe.RequiredItems.Length; i++)
             {
@@ -705,10 +982,12 @@ namespace XenoEnergistics.Storage
                 if (accepted.Count == 0 || req.Amount <= 0) { continue; }
 
                 int needed = req.Amount * cycles;
-                int existingCount = 0;
                 bool checkCond = req.MinCondition > 0f || req.MaxCondition < 1f;
                 float minPct = Math.Clamp(req.MinCondition * 100f, 0f, 100f);
                 float maxPct = Math.Clamp(req.MaxCondition * 100f, 0f, 100f);
+                bool isPartial = req.UseCondition && req.MinCondition > 0.0001f && req.MinCondition < 0.9999f;
+                int existingUses = 0;
+                existingCondPcts.Clear();
 
                 using var inputSnap = XeInventorySnapshot.SnapshotAll(inputInv);
                 for (int ii = 0; ii < inputSnap.Count; ii++)
@@ -726,48 +1005,31 @@ namespace XenoEnergistics.Storage
                     }
                     if (!idMatch) { continue; }
 
-                    if (checkCond)
+                    float condPct = it.MaxCondition <= 0f ? 100f : it.ConditionPercentage;
+                    if (checkCond && (condPct + 0.05f < minPct || condPct - 0.05f > maxPct))
                     {
-                        float condPct = it.MaxCondition <= 0f ? 100f : it.ConditionPercentage;
-                        if (condPct + 0.05f < minPct || condPct - 0.05f > maxPct) { continue; }
+                        continue;
                     }
 
                     consumedItemIds.Add(it.ID);
-                    existingCount++;
-                    if (existingCount >= needed) { break; }
+                    existingCondPcts.Add(condPct);
+                    if (isPartial)
+                    {
+                        existingUses += Math.Max(1, (int)Math.Floor((condPct + 0.05f) / Math.Max(0.01f, minPct)));
+                        if (existingCondPcts.Count >= req.Amount && existingUses >= needed) { break; }
+                    }
+                    else if (existingCondPcts.Count >= needed)
+                    {
+                        break;
+                    }
                 }
 
-                int missing = Math.Max(0, needed - existingCount);
-                if (req.UseCondition)
-                {
-                    float existingCondSum = 0f;
-                    using var inputSnapCond = XeInventorySnapshot.SnapshotAll(inputInv);
-                    for (int ii = 0; ii < inputSnapCond.Count; ii++)
-                    {
-                        var it = inputSnapCond[ii];
-                        if (it.Removed) { continue; }
-                        bool match = false;
-                        for (int a = 0; a < accepted.Count; a++)
-                        {
-                            if (it.Prefab.Identifier == accepted[a]) { match = true; break; }
-                        }
-                        if (!match) { continue; }
-                        float condPct = it.MaxCondition <= 0f ? 100f : it.ConditionPercentage;
-                        if (checkCond && (condPct + 0.05f < minPct || condPct - 0.05f > maxPct)) { continue; }
-                        existingCondSum += Math.Max(0f, it.Condition);
-                    }
-                    float requiredCondTotal = req.Amount * cycles;
-                    float missingCond = Math.Max(0f, requiredCondTotal - existingCondSum);
-                    if (missingCond <= 0.01f)
-                    {
-                        missing = 0;
-                    }
-                    else
-                    {
-                        float estUnitCond = Math.Max(1f, ItemPrefab.Prefabs.TryGet(accepted[0], out var pf) && pf.Health > 0f ? pf.Health * Math.Clamp(req.MinCondition > 0f ? req.MinCondition : 1f, 0.1f, 1f) : 100f);
-                        missing = Math.Max(1, (int)Math.Ceiling(missingCond / estUnitCond));
-                    }
-                }
+                int missing = ComputeMissingFabricatorIngredientCount(
+                    req.Amount,
+                    cycles,
+                    req.MinCondition,
+                    req.UseCondition,
+                    existingCondPcts);
                 if (missing > 0)
                 {
                     totalMissing += missing;

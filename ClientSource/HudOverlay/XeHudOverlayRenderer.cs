@@ -7,6 +7,7 @@ using Microsoft.Xna.Framework.Graphics;
 using XenoEnergistics.Display;
 using XenoEnergistics.Rendering;
 
+using XenoEnergistics.UI;
 namespace XenoEnergistics.HudOverlay
 {
     /// <summary>
@@ -14,17 +15,17 @@ namespace XenoEnergistics.HudOverlay
     /// </summary>
     public static class XeHudOverlayRenderer
     {
-        private static readonly Color BaseBg = new(11, 16, 17);
-        private static readonly Color HeaderBg = new(18, 26, 26);
-        private static readonly Color BorderColor = new(66, 88, 84, 210);
-        private static readonly Color SelectedBorderColor = new(236, 186, 72, 245);
-        private static readonly Color TextPrimary = new(226, 222, 210, 255);
-        private static readonly Color TextMuted = new(146, 160, 154, 255);
-        private static readonly Color AccentCyan = new(126, 214, 198, 255);
-        private static readonly Color StatusGreen = new(98, 214, 142, 255);
-        private static readonly Color StatusYellow = new(236, 186, 72, 255);
-        private static readonly Color StatusRed = new(228, 86, 80, 255);
-        private static readonly Color TrackBg = new(8, 12, 13, 225);
+        private static readonly Color BaseBg = XeUiPalette.WithAlpha(XeUiPalette.PanelScreen, 255);
+        private static readonly Color HeaderBg = XeUiPalette.WithAlpha(XeUiPalette.PanelCard, 255);
+        private static readonly Color BorderColor = XeUiPalette.WithAlpha(XeUiPalette.DividerFaint, 210);
+        private static readonly Color SelectedBorderColor = XeUiPalette.WithAlpha(XeUiPalette.StatusAmber, 245);
+        private static readonly Color TextPrimary = XeUiPalette.WithAlpha(XeUiPalette.TextSecondary, 255);
+        private static readonly Color TextMuted = XeUiPalette.WithAlpha(XeUiPalette.TextSubtle, 255);
+        private static readonly Color AccentCyan = XeUiPalette.AccentTeal;
+        private static readonly Color StatusGreen = XeUiPalette.StatusGreenBright;
+        private static readonly Color StatusYellow = XeUiPalette.StatusAmber;
+        private static readonly Color StatusRed = XeUiPalette.WithAlpha(XeUiPalette.StatusRedBorder, 255);
+        private static readonly Color TrackBg = XeUiPalette.WithAlpha(XeUiPalette.PanelDeep, 225);
 
         public static bool ShouldRenderCard(XeHudCardConfig card, XeDisplayTelemetrySnapshot? snap, bool isEditMode)
         {
@@ -187,7 +188,7 @@ namespace XenoEnergistics.HudOverlay
 
                 if ((i & 1) == 1)
                 {
-                    XeDisplayChrome.DrawRect(sb, rPos, new Vector2(size.X, rowH - 1f), new Color(25, 34, 34, 65), 0.084f);
+                    XeDisplayChrome.DrawRect(sb, rPos, new Vector2(size.X, rowH - 1f), XeUiPalette.WithAlpha(XeUiPalette.ScrimSubtle, 65), 0.084f);
                 }
 
                 float iconSz = Math.Clamp(rowH - 4f, 12f, 20f);

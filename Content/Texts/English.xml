@@ -302,10 +302,10 @@
   <xe.bus.copyquota>From Cab</xe.bus.copyquota>
   <xe.bus.copyquota.tip>Reads items currently inside linked cabinet(s) and fills Supply Quota automatically</xe.bus.copyquota.tip>
   <xe.ui.fabpull>XE Pull</xe.ui.fabpull>
-  <xe.ui.fabpull.tip>Pull missing ingredients for the selected recipe from the submarine's online XE network</xe.ui.fabpull.tip>
+  <xe.ui.fabpull.tip>Pre-fill missing ingredients from XE matching the fabricator batch slider (or click Create directly)</xe.ui.fabpull.tip>
   <xe.msg.fabpulled>Pulled %1 ingredient(s) from XE</xe.msg.fabpulled>
   <xe.msg.fabready>All required ingredients already in input</xe.msg.fabready>
-  <xe.msg.fabmissing>Missing ingredients in XE or input slots full</xe.msg.fabmissing>
+  <xe.msg.fabmissing>Missing ingredients in XE</xe.msg.fabmissing>
   <xe.msg.extractedfloor>Extracted %1 item(s) at your feet</xe.msg.extractedfloor>
 
   <entityname.xe_display_panel>XE Modular Display Panel</entityname.xe_display_panel>
@@ -1003,4 +1003,37 @@ Click to configure Keep Only / Stock Quota</xe.ui.cabxe.tip>
   <xe.hud.outofrange>Out of range</xe.hud.outofrange>
   <xe.net.cabcontents.protected>Protected</xe.net.cabcontents.protected>
   <xe.net.cabcontents.protected.tip>Mission or protected item (restricted origin / do-not-take): excluded from automatic extraction.</xe.net.cabcontents.protected.tip>
+  <xe.craft.sort.skill>Skill Requirement</xe.craft.sort.skill>
+  <xe.craft.sort.price>Price</xe.craft.sort.price>
+  <xe.msg.deconreturned>Returned %1 item(s) to XE</xe.msg.deconreturned>
+  <xe.msg.deconempty>No eligible items in output slots</xe.msg.deconempty>
+  <xe.msg.deconbusy>Deconstructor is busy with an XE job</xe.msg.deconbusy>
+  <xe.ui.fab.status.select>Select a recipe to view XE stock</xe.ui.fab.status.select>
+  <xe.ui.fab.status.ready>Ready</xe.ui.fab.status.ready>
+  <xe.ui.fab.status.subcraft>Sub-craft Ready</xe.ui.fab.status.subcraft>
+  <xe.ui.fab.status.missing>Short: %1</xe.ui.fab.status.missing>
+  <xe.ui.fab.status.offline>Offline</xe.ui.fab.status.offline>
+  <xe.ui.fab.stock>Stock %1</xe.ui.fab.stock>
+  <xe.ui.fab.craft>XE Craft</xe.ui.fab.craft>
+  <xe.ui.fab.craft.tip>Queue %1x recursive craft via XE automation</xe.ui.fab.craft.tip>
+  <xe.ui.fab.autorule.add>+Auto-Restock</xe.ui.fab.autorule.add>
+  <xe.ui.fab.autorule.active>Restock: %1</xe.ui.fab.autorule.active>
+  <xe.ui.fab.autorule.title>Auto-Restock</xe.ui.fab.autorule.title>
+  <xe.ui.fab.autorule.save>Save</xe.ui.fab.autorule.save>
+  <xe.ui.fab.autorule.delete>Delete</xe.ui.fab.autorule.delete>
+  <xe.ui.decon.autoreturn>Auto-Return XE</xe.ui.decon.autoreturn>
+  <xe.ui.decon.autoreturn.tip>Automatically return manual deconstructor outputs to the online XE network</xe.ui.decon.autoreturn.tip>
+  <xe.ui.decon.return>Return XE</xe.ui.decon.return>
+  <xe.ui.decon.return.tip>Immediately return all safe items in output slots to the online XE network</xe.ui.decon.return.tip>
+  <xe.ui.fab.returninput>Return Input</xe.ui.fab.returninput>
+  <xe.ui.fab.returninput.tip>Return all safe items in input slots to the online XE network</xe.ui.fab.returninput.tip>
+  <xe.ui.fab.fav.title>Quick Favorite</xe.ui.fab.fav.title>
+  <xe.ui.fab.fav.on>Favorited (synced with XE Terminal)</xe.ui.fab.fav.on>
+  <xe.ui.fab.fav.off>Not favorited (click to pin in XE Terminal)</xe.ui.fab.fav.off>
+  <xe.ui.fab.pull.hint>Click: pull %1x ingredients into input slots</xe.ui.fab.pull.hint>
+  <xe.ui.fab.direct.hint>Click Create below to pull from XE &amp; craft directly</xe.ui.fab.direct.hint>
+  <xe.ui.fab.auto.hint>Click to configure XE auto-restock target stock</xe.ui.fab.auto.hint>
+  <xe.msg.fabinputfull>Input slots full - cannot fit ingredients</xe.msg.fabinputfull>
+  <xe.msg.fabpulledpartialspace>Input slots full - pulled %1 batch(es)</xe.msg.fabpulledpartialspace>
+  <xe.msg.fabpulledpartialstock>Limited XE stock - pulled %1 batch(es)</xe.msg.fabpulledpartialstock>
 </infotexts>

@@ -14,6 +14,7 @@ namespace XenoEnergistics.Tests.Core
     /// Contract tests locking the core SSOT registries, constants, cadence helpers,
     /// and additive XeApi v1 extensions so future additions stay centralized.
     /// </summary>
+    [Collection("WirelessPowerStatic")]
     public sealed class XeArchitectureGuardTests
     {
         [Fact]

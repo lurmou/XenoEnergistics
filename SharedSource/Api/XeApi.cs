@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using Barotrauma;
+using Microsoft.Xna.Framework;
 using XenoEnergistics.Core;
+using XenoEnergistics.Network;
+using XenoEnergistics.Protocol;
 
 namespace XenoEnergistics.Api
 {
@@ -131,7 +134,8 @@ namespace XenoEnergistics.Api
         /// Additive helper (v1-compatible): returns the total and usable virtual XE item counts
         /// accessible to <paramref name="actor"/> across player-managed submarines (and player outposts
         /// when <paramref name="excludeOutposts"/> is false), without requiring an open terminal UI.
-        /// Returns false on pure MP clients or when storage services are unavailable.
+        /// On pure MP clients, prefers the open terminal snapshot (if any) and falls back to the
+        /// synced virtual-stock cache (automatically requesting a throttled refresh if stale).
         /// </summary>
         public static bool TryGetPlayerAccessibleItemCount(
             Identifier itemIdentifier,
@@ -142,49 +146,202 @@ namespace XenoEnergistics.Api
         {
             totalCount = 0;
             usableCount = 0;
-            if (!Authority.IsServerAuthority || itemIdentifier.IsEmpty || XeServices.Storage is not XenoEnergistics.Storage.XeStorageService storage)
+            if (itemIdentifier.IsEmpty)
             {
                 return false;
             }
-            var counts = new Dictionary<Identifier, (int NonEmpty, int Total)>();
-            CharacterTeamType team = XenoEnergistics.Network.SubmarineBoundaryGuard.ResolveEffectivePlayerTeam(actor, actor?.Submarine);
-            storage.AccumulatePlayerSubVirtualOwnedCounts(counts, team, excludeOutposts, actor);
-            if (!counts.TryGetValue(itemIdentifier, out var pair))
+            if (Authority.IsServerAuthority)
             {
+                if (XeServices.Storage is not XenoEnergistics.Storage.XeStorageService storage)
+                {
+                    return false;
+                }
+                var counts = new Dictionary<Identifier, (int NonEmpty, int Total)>();
+                CharacterTeamType team = SubmarineBoundaryGuard.ResolveEffectivePlayerTeam(actor, actor?.Submarine);
+                storage.AccumulatePlayerSubVirtualOwnedCounts(counts, team, excludeOutposts, actor);
+                if (!counts.TryGetValue(itemIdentifier, out var pair))
+                {
+                    return true;
+                }
+                usableCount = pair.NonEmpty;
+                totalCount = pair.Total;
                 return true;
             }
-            usableCount = pair.NonEmpty;
-            totalCount = pair.Total;
-            return true;
+            if (Authority.IsClientOnly)
+            {
+#if CLIENT
+                if (TryGetActiveTerminalItemCount(itemIdentifier, out totalCount, out usableCount))
+                {
+                    return true;
+                }
+#endif
+                return XeVanillaIntegrationBridge.TryGetClientVirtualOwnedCount(itemIdentifier, out totalCount, out usableCount);
+            }
+            return false;
         }
 
         /// <summary>
         /// Additive helper (v1-compatible): returns all virtual XE item counts accessible to
-        /// <paramref name="actor"/> without requiring an open terminal UI. Returns an empty list
-        /// on pure MP clients or when storage services are unavailable.
+        /// <paramref name="actor"/> without requiring an open terminal UI. On pure MP clients,
+        /// returns the synced virtual-stock cache (triggering a throttled refresh) and falls back
+        /// to the active terminal session before the first sync arrives.
         /// </summary>
         public static IReadOnlyList<XeItemStockSummary> GetPlayerAccessibleItemCounts(
             Character? actor = null,
             bool excludeOutposts = false)
         {
-            if (!Authority.IsServerAuthority || XeServices.Storage is not XenoEnergistics.Storage.XeStorageService storage)
+            if (Authority.IsServerAuthority)
             {
-                return Array.Empty<XeItemStockSummary>();
+                if (XeServices.Storage is not XenoEnergistics.Storage.XeStorageService storage)
+                {
+                    return Array.Empty<XeItemStockSummary>();
+                }
+                var counts = new Dictionary<Identifier, (int NonEmpty, int Total)>();
+                CharacterTeamType team = SubmarineBoundaryGuard.ResolveEffectivePlayerTeam(actor, actor?.Submarine);
+                storage.AccumulatePlayerSubVirtualOwnedCounts(counts, team, excludeOutposts, actor);
+                if (counts.Count == 0)
+                {
+                    return Array.Empty<XeItemStockSummary>();
+                }
+                var list = new List<XeItemStockSummary>(counts.Count);
+                foreach (var kv in counts)
+                {
+                    if (kv.Key.IsEmpty || kv.Value.Total <= 0) { continue; }
+                    list.Add(new XeItemStockSummary(kv.Key, kv.Value.Total, kv.Value.NonEmpty));
+                }
+                return list;
             }
-            var counts = new Dictionary<Identifier, (int NonEmpty, int Total)>();
-            CharacterTeamType team = XenoEnergistics.Network.SubmarineBoundaryGuard.ResolveEffectivePlayerTeam(actor, actor?.Submarine);
-            storage.AccumulatePlayerSubVirtualOwnedCounts(counts, team, excludeOutposts, actor);
-            if (counts.Count == 0)
+            if (Authority.IsClientOnly)
             {
-                return Array.Empty<XeItemStockSummary>();
+                var cached = XeVanillaIntegrationBridge.CopyClientVirtualOwnedCounts();
+                if (cached.Count > 0)
+                {
+                    return cached;
+                }
+#if CLIENT
+                if (ActiveTerminalId != 0 && XenoEnergistics.UI.TerminalViewModel.TryGetSession(ActiveTerminalId, out var vm))
+                {
+                    var totals = new Dictionary<Identifier, int>();
+                    var usables = new Dictionary<Identifier, int>();
+                    vm.GetTotalCountsByIdentifier(totals, excludeAiLocked: false);
+                    if (totals.Count > 0)
+                    {
+                        vm.GetUsableCountsByIdentifier(usables, excludeAiLocked: false);
+                        var list = new List<XeItemStockSummary>(totals.Count);
+                        foreach (var kv in totals)
+                        {
+                            if (kv.Key.IsEmpty || kv.Value <= 0) { continue; }
+                            usables.TryGetValue(kv.Key, out int usable);
+                            list.Add(new XeItemStockSummary(kv.Key, kv.Value, usable));
+                        }
+                        return list;
+                    }
+                }
+#endif
+                return cached;
             }
-            var list = new List<XeItemStockSummary>(counts.Count);
-            foreach (var kv in counts)
+            return Array.Empty<XeItemStockSummary>();
+        }
+
+        /// <summary>
+        /// Additive helper (v1-compatible): raised on pure MP clients whenever an authoritative
+        /// virtual-stock snapshot arrives from the server. Subscribers persist across rounds;
+        /// unsubscribe in your plugin's <c>Dispose()</c> to avoid retaining collectible assemblies.
+        /// </summary>
+        public static event Action? OnClientAccessibleStockSynced
+        {
+            add => XeVanillaIntegrationBridge.ClientVirtualStockSynced += value;
+            remove => XeVanillaIntegrationBridge.ClientVirtualStockSynced -= value;
+        }
+
+        /// <summary>
+        /// Additive helper (v1-compatible): requests a throttled virtual-stock refresh on pure MP
+        /// clients. Returns false if not running as a pure MP client, transport is unavailable, or
+        /// the request is throttled (1.0 s cooldown).
+        /// </summary>
+        public static bool RequestClientAccessibleStockRefresh()
+            => XeVanillaIntegrationBridge.RequestClientVirtualStockRefresh(includeSellable: false);
+
+        internal static Inventory? ResolveApiExtractTargetInventory(Character? actor, ushort targetContainerId)
+        {
+            if (targetContainerId == 0)
             {
-                if (kv.Key.IsEmpty || kv.Value.Total <= 0) { continue; }
-                list.Add(new XeItemStockSummary(kv.Key, kv.Value.Total, kv.Value.NonEmpty));
+                return actor?.Inventory;
             }
-            return list;
+            if (Entity.FindEntityByID(targetContainerId) is not Item item ||
+                item.Removed ||
+                item.OwnInventory == null)
+            {
+                return null;
+            }
+            bool carriedByActor = actor != null && ReferenceEquals(item.GetRootInventoryOwner(), actor);
+            if (!carriedByActor && !XenoEnergistics.Storage.XeItemPolicy.IsWorldEntityInteractable(item))
+            {
+                return null;
+            }
+            if (actor != null && !XeDebugMode.Enabled && !carriedByActor)
+            {
+                if (Vector2.DistanceSquared(actor.WorldPosition, item.WorldPosition) > 500f * 500f)
+                {
+                    return null;
+                }
+                if (item.Submarine == null ||
+                    !SubmarineBoundaryGuard.IsPlayerManagedSubmarine(item.Submarine, actor.TeamID) ||
+                    !XePermissionGuard.IsSameTeamForSubmarineAccess(actor, item.Submarine))
+                {
+                    return null;
+                }
+            }
+            return item.OwnInventory;
+        }
+
+        /// <summary>
+        /// Additive helper (v1-compatible): extracts <paramref name="count"/> units of
+        /// <paramref name="itemIdentifier"/> into either the actor's inventory
+        /// (<paramref name="targetContainerId"/> == 0) or an accessible container entity.
+        /// Works in singleplayer, listen host, dedicated server, and pure MP clients (routes over
+        /// <c>XeNetHeader.ApiExtractItemRequest</c> with server-side validation and rate limiting).
+        /// </summary>
+        public static bool TryRequestExtractAccessibleItem(
+            Identifier itemIdentifier,
+            int count,
+            ushort targetContainerId = 0,
+            Character? actor = null,
+            bool respectAiLock = true)
+        {
+            if (itemIdentifier.IsEmpty || count <= 0)
+            {
+                return false;
+            }
+            int clamped = Math.Clamp(count, 1, XenoEnergistics.Storage.XeStorageService.MaxExtractBatch);
+            if (Authority.IsServerAuthority)
+            {
+#if CLIENT
+                actor ??= Character.Controlled;
+#endif
+                var targetInv = ResolveApiExtractTargetInventory(actor, targetContainerId);
+                if (targetInv == null)
+                {
+                    return false;
+                }
+                return TryExtractAccessibleItemToInventory(itemIdentifier, clamped, targetInv, out _, out _, actor, respectAiLock);
+            }
+            if (Authority.IsClientOnly)
+            {
+                if (XeCommandBus.ClientSendApiExtractRequest == null)
+                {
+                    return false;
+                }
+                XeCommandBus.ClientSendApiExtractRequest.Invoke(new XeNetApiExtractItemRequest
+                {
+                    ItemIdentifier = itemIdentifier,
+                    Count = clamped,
+                    TargetContainerId = targetContainerId,
+                    RespectAiLock = respectAiLock
+                });
+                return true;
+            }
+            return false;
         }
 
         /// <summary>

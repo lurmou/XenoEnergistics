@@ -220,12 +220,12 @@ namespace XenoEnergistics.Rendering
             DrawPanelPreview(spriteBatch, panelItem.ID, cfg, snap, online, topLeft, totalSize, tilesWide, tilesHigh, cols, rows, bgDepth, fgDepth, recordSwitchHits: true);
         }
 
-        private static readonly Color TextPrimary = new(226, 220, 204, 255);
-        private static readonly Color TextMuted = new(144, 158, 152, 255);
-        private static readonly Color StatusGreen = new(98, 214, 142, 255);
-        private static readonly Color StatusYellow = new(236, 186, 72, 255);
-        private static readonly Color StatusRed = new(228, 86, 80, 255);
-        private static readonly Color TrackBg = new(10, 14, 14, 235);
+        private static readonly Color TextPrimary = XeUiPalette.WithAlpha(XeUiPalette.TextSecondary, 255);
+        private static readonly Color TextMuted = XeUiPalette.WithAlpha(XeUiPalette.TextSubtle, 255);
+        private static readonly Color StatusGreen = XeUiPalette.StatusGreenBright;
+        private static readonly Color StatusYellow = XeUiPalette.StatusAmber;
+        private static readonly Color StatusRed = XeUiPalette.WithAlpha(XeUiPalette.StatusRedBorder, 255);
+        private static readonly Color TrackBg = XeUiPalette.WithAlpha(XeUiPalette.PanelScreen, 235);
 
         public static void DrawPanelPreview(
             SpriteBatch spriteBatch,
@@ -357,8 +357,8 @@ namespace XenoEnergistics.Rendering
             // Subtle physical module joint ticks along the outer metal bezel rim for merged WxH panels
             if (tilesWide > 1 || tilesHigh > 1)
             {
-                Color notchClr = new Color(18, 22, 24, 210);
-                Color seamClr = new Color(82, 108, 104, 72);
+                Color notchClr = XeUiPalette.WithAlpha(XeUiPalette.PanelOverlay, 210);
+                Color seamClr = XeUiPalette.WithAlpha(XeUiPalette.StatusGreenMuted, 72);
                 for (int c = 1; c < tilesWide; c++)
                 {
                     float sx = topLeft.X + totalSize.X * (c / (float)tilesWide);
@@ -489,7 +489,7 @@ namespace XenoEnergistics.Rendering
             float uiScale = 1.0f,
             bool recordSwitchHits = false)
         {
-            Color cellBg = Color.Lerp(new Color(14, 20, 20, 235), borderClr, 0.05f);
+            Color cellBg = Color.Lerp(XeUiPalette.ChartBg, borderClr, 0.05f);
             XeDisplayChrome.DrawCellPanel(sb, pos, size, cellBg, borderClr * 0.55f, depth + 0.002f);
 
             bool isExpanded = size.X >= 140f && size.Y >= 120f;
@@ -774,7 +774,7 @@ namespace XenoEnergistics.Rendering
 
                                 if ((i & 1) == 0)
                                 {
-                                    XeDisplayChrome.DrawRect(sb, rPos, rSize, new Color(24, 33, 32, 95), depth + 0.001f);
+                                    XeDisplayChrome.DrawRect(sb, rPos, rSize, XeUiPalette.WithAlpha(XeUiPalette.ScrimSubtle, 95), depth + 0.001f);
                                 }
                                 XeDisplayChrome.DrawRect(sb, new Vector2(rPos.X, rPos.Y + rSize.Y - 1f), new Vector2(rSize.X, 1f), borderClr * 0.22f, depth + 0.0008f);
 
@@ -843,7 +843,7 @@ namespace XenoEnergistics.Rendering
 
                                 if ((i & 1) == 0)
                                 {
-                                    XeDisplayChrome.DrawRect(sb, rPos, rSize, new Color(24, 33, 32, 90), depth + 0.001f);
+                                    XeDisplayChrome.DrawRect(sb, rPos, rSize, XeUiPalette.WithAlpha(XeUiPalette.ScrimSubtle, 90), depth + 0.001f);
                                 }
                                 if (i > 0)
                                 {
@@ -1164,22 +1164,22 @@ namespace XenoEnergistics.Rendering
             switch (theme)
             {
                 case XeDisplayTheme.Midnight:
-                    frameBg = new Color(24, 29, 38, 255);
-                    innerBg = new Color(10, 14, 21, 252);
-                    border = new Color(72, 92, 128, 255);
-                    accent = new Color(142, 184, 232, 255);
+                    frameBg = XeUiPalette.WithAlpha(XeUiPalette.PanelCardAlt, 255);
+                    innerBg = XeUiPalette.WithAlpha(XeUiPalette.PanelDark, 252);
+                    border = XeUiPalette.WithAlpha(XeUiPalette.Divider, 255);
+                    accent = XeUiPalette.TextSlateCyan;
                     break;
                 case XeDisplayTheme.AmberTac:
-                    frameBg = new Color(34, 30, 24, 255);
-                    innerBg = new Color(15, 13, 10, 252);
-                    border = new Color(128, 102, 58, 255);
-                    accent = new Color(230, 182, 82, 255);
+                    frameBg = XeUiPalette.WithAlpha(XeUiPalette.WarnBgDark, 255);
+                    innerBg = XeUiPalette.WithAlpha(XeUiPalette.PanelDeep, 252);
+                    border = XeUiPalette.WithAlpha(XeUiPalette.DangerBtn, 255);
+                    accent = XeUiPalette.StatusAmber;
                     break;
                 default:
-                    frameBg = new Color(28, 35, 34, 255);
-                    innerBg = new Color(11, 16, 16, 252);
-                    border = new Color(68, 92, 88, 255);
-                    accent = new Color(132, 208, 188, 255);
+                    frameBg = XeUiPalette.WithAlpha(XeUiPalette.ScrimSubtle, 255);
+                    innerBg = XeUiPalette.WithAlpha(XeUiPalette.PanelScreen, 252);
+                    border = XeUiPalette.WithAlpha(XeUiPalette.Divider, 255);
+                    accent = XeUiPalette.AccentTeal;
                     break;
             }
         }

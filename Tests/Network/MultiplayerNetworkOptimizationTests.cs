@@ -9,6 +9,7 @@ using Xunit;
 
 namespace XenoEnergistics.Tests.Network
 {
+    [Collection("WirelessPowerStatic")]
     public sealed class MultiplayerNetworkOptimizationTests
     {
         [Fact]

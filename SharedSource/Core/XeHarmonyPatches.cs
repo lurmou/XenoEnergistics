@@ -169,6 +169,14 @@ namespace XenoEnergistics.Core
             var fabUpdateHudPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnFabricatorUpdateHudPostfix));
             TryPatch(harmony, fabUpdateHud, postfix: fabUpdateHudPostfix);
 
+            var deconSelect = AccessTools.Method(typeof(Deconstructor), nameof(Deconstructor.Select), new[] { typeof(Character) });
+            var deconSelectPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnDeconstructorSelectPostfix));
+            TryPatch(harmony, deconSelect, postfix: deconSelectPostfix);
+
+            var deconUpdateHud = AccessTools.Method(typeof(Deconstructor), nameof(Deconstructor.UpdateHUDComponentSpecific), new[] { typeof(Character), typeof(float), typeof(Camera) });
+            var deconUpdateHudPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnDeconstructorUpdateHudPostfix));
+            TryPatch(harmony, deconUpdateHud, postfix: deconUpdateHudPostfix);
+
             var itemContSelect = AccessTools.Method(typeof(ItemContainer), nameof(ItemContainer.Select), new[] { typeof(Character) });
             var itemContSelectPostfix = new HarmonyMethod(typeof(XeHarmonyPatches), nameof(OnItemContainerSelectPostfix));
             TryPatch(harmony, itemContSelect, postfix: itemContSelectPostfix);
@@ -400,6 +408,7 @@ namespace XenoEnergistics.Core
             XenoEnergistics.UI.XeWirelessHotkeyController.HandleUpdate(deltaTime, character, cam);
             XenoEnergistics.UI.XeVanillaDisplayUiBuilder.HandleUpdate(deltaTime, character);
             XenoEnergistics.UI.XeCabinetQuickRuleOverlay.HandleUpdate(deltaTime, character);
+            XenoEnergistics.UI.XeFabricatorBridge.HandleUpdate(deltaTime, character);
             XenoEnergistics.UI.XeFloorCollectorOverlay.HandleUpdate(character);
             XenoEnergistics.UI.XeDockTransferOverlay.HandleUpdate(character);
             XenoEnergistics.UI.XeToastOverlay.HandleUpdate(deltaTime);
@@ -412,6 +421,7 @@ namespace XenoEnergistics.Core
             XenoEnergistics.UI.XeWirelessHotkeyController.HandleAddToGUIUpdateList(character);
             XenoEnergistics.UI.XeVanillaDisplayUiBuilder.HandleAddToGUIUpdateList(character);
             XenoEnergistics.UI.XeCabinetQuickRuleOverlay.HandleAddToGUIUpdateList(character);
+            XenoEnergistics.UI.XeFabricatorBridge.HandleAddToGUIUpdateList(character);
             XenoEnergistics.UI.XeFloorCollectorOverlay.HandleAddToGUIUpdateList(character);
             XenoEnergistics.UI.XeDockTransferOverlay.HandleAddToGUIUpdateList(character);
             XenoEnergistics.UI.XeToastOverlay.HandleAddToGUIUpdateList();
@@ -426,6 +436,7 @@ namespace XenoEnergistics.Core
             XenoEnergistics.UI.XeWirelessHotkeyController.HandleDraw(spriteBatch, character, cam);
             XenoEnergistics.UI.XeVanillaDisplayUiBuilder.HandleDraw(spriteBatch);
             XenoEnergistics.UI.XeCabinetQuickRuleOverlay.HandleDraw(spriteBatch);
+            XenoEnergistics.UI.XeFabricatorBridge.HandleDraw(spriteBatch);
             XenoEnergistics.UI.XeFloorCollectorOverlay.HandleDraw(spriteBatch);
             XenoEnergistics.UI.XeDockTransferOverlay.HandleDraw(spriteBatch);
             XenoEnergistics.UI.XeToastOverlay.HandleDraw(spriteBatch);
@@ -439,6 +450,16 @@ namespace XenoEnergistics.Core
         private static void OnFabricatorUpdateHudPostfix(Fabricator __instance, Character character, float deltaTime, Camera cam)
         {
             XenoEnergistics.UI.XeFabricatorBridge.OnUpdateHudPostfix(__instance, character, deltaTime, cam);
+        }
+
+        private static void OnDeconstructorSelectPostfix(Deconstructor __instance, Character character)
+        {
+            XenoEnergistics.UI.XeDeconstructorBridge.OnSelectPostfix(__instance, character);
+        }
+
+        private static void OnDeconstructorUpdateHudPostfix(Deconstructor __instance, Character character, float deltaTime, Camera cam)
+        {
+            XenoEnergistics.UI.XeDeconstructorBridge.OnUpdateHudPostfix(__instance, character, deltaTime, cam);
         }
 
         private static void OnItemContainerSelectPostfix(ItemContainer __instance, Character character)

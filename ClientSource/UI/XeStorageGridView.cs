@@ -107,10 +107,11 @@ namespace XenoEnergistics.UI
         private void GetGridMetrics(Rectangle rect, out int padding, out int slotSize, out int gap, out int columns, out int visibleRows)
         {
             padding = Math.Max(6, GUI.IntScale(8f));
-            slotSize = Math.Max(48, GUI.IntScale(64f));
+            int baseSlot = Math.Max(48, GUI.IntScale(64f));
             gap = Math.Max(4, GUI.IntScale(6f));
+            slotSize = XeGridLayoutMath.ComputeFittedSlotSize(rect.Height, baseSlot, gap, padding);
             columns = XeGridLayoutMath.ComputeGridColumns(rect.Width, slotSize, gap, padding);
-            visibleRows = XeGridLayoutMath.ComputeVisibleRows(rect.Height, slotSize + gap, padding);
+            visibleRows = XeGridLayoutMath.ComputeVisibleRows(rect.Height, slotSize + gap, padding, gap);
         }
 
         private void GetListMetrics(Rectangle rect, out int padding, out int rowHeight, out int gap, out int visibleRows)
@@ -118,7 +119,7 @@ namespace XenoEnergistics.UI
             padding = Math.Max(6, GUI.IntScale(8f));
             rowHeight = Math.Max(28, GUI.IntScale(34f));
             gap = Math.Max(2, GUI.IntScale(3f));
-            visibleRows = XeGridLayoutMath.ComputeVisibleRows(rect.Height, rowHeight + gap, padding);
+            visibleRows = XeGridLayoutMath.ComputeVisibleRows(rect.Height, rowHeight + gap, padding, gap);
         }
 
         private void ComputeScrollBounds(Rectangle rect, out int totalRows, out int visibleRows)
@@ -436,28 +437,28 @@ namespace XenoEnergistics.UI
                     .Fallback("Missing mod item (Shift+Click / Del to purge)").Value;
                 statusParts.Add($"‖color:#ff8250‖{missingLabel}‖color:end‖");
                 statusPlainParts.Add(missingLabel);
-                tooltipStatusColor = new Color(255, 130, 80, 255);
+                tooltipStatusColor = XeUiPalette.StatusCoral;
             }
             if (parsedVariant.IsIllicit)
             {
                 string illicitLabel = TextManager.Get("xe.ui.variant.illicit").Fallback("Restricted / Stolen").Value;
                 statusParts.Add($"‖color:#ff7a5c‖{illicitLabel}‖color:end‖");
                 statusPlainParts.Add(illicitLabel);
-                tooltipStatusColor = new Color(255, 122, 92, 255);
+                tooltipStatusColor = XeUiPalette.StatusCoral;
             }
             if (isFavorited)
             {
                 string favLabel = TextManager.Get("xe.ui.favorite.tip").Fallback("Favorited (Pinned to top)").Value;
                 statusParts.Add($"‖color:#ebd080‖★ {favLabel}‖color:end‖");
                 statusPlainParts.Add($"★ {favLabel}");
-                if (!parsedVariant.IsIllicit && !entry.IsAiLocked) { tooltipStatusColor = new Color(235, 208, 128, 255); }
+                if (!parsedVariant.IsIllicit && !entry.IsAiLocked) { tooltipStatusColor = XeUiPalette.StatusAmber; }
             }
             if (entry.IsAiLocked)
             {
                 string aiLockLabel = TextManager.Get("xe.ui.ailocked.tip").Fallback("AI Locked (Ignored by bots & auto-decon)").Value;
                 statusParts.Add($"‖color:#ffba42‖{aiLockLabel}‖color:end‖");
                 statusPlainParts.Add(aiLockLabel);
-                if (!parsedVariant.IsIllicit) { tooltipStatusColor = new Color(255, 186, 66, 255); }
+                if (!parsedVariant.IsIllicit) { tooltipStatusColor = XeUiPalette.StatusAmber; }
             }
             if (entry.DegradedCount > 0)
             {
@@ -473,7 +474,7 @@ namespace XenoEnergistics.UI
                 string activeLabel = TextManager.Get("xe.craft.autorule.status.active").Fallback("Crafting").Value;
                 statusParts.Add($"‖color:#66e099‖{activeLabel}‖color:end‖");
                 statusPlainParts.Add(activeLabel);
-                if (!parsedVariant.IsIllicit && !entry.IsAiLocked && entry.DegradedCount <= 0) { tooltipStatusColor = new Color(102, 224, 153, 255); }
+                if (!parsedVariant.IsIllicit && !entry.IsAiLocked && entry.DegradedCount <= 0) { tooltipStatusColor = XeUiPalette.StatusGreen; }
             }
             else if (entry.UsableCount <= 0 && entry.DegradedCount <= 0 && item.IsCraftable)
             {
@@ -736,8 +737,8 @@ namespace XenoEnergistics.UI
             var boxRect = new Rectangle(boxX, boxY, boxW, boxH);
 
             // Native-style dark tooltip frame
-            GUI.DrawRectangle(spriteBatch, boxRect, new Color(11, 16, 18, 246), isFilled: true);
-            GUI.DrawRectangle(spriteBatch, boxRect, new Color(86, 114, 108, 225), isFilled: false, thickness: 1.5f);
+            GUI.DrawRectangle(spriteBatch, boxRect, XeUiPalette.WithAlpha(XeUiPalette.PanelScreen, 246), isFilled: true);
+            GUI.DrawRectangle(spriteBatch, boxRect, XeUiPalette.WithAlpha(XeUiPalette.StatusGreenMuted, 225), isFilled: false, thickness: 1.5f);
 
             float x = boxRect.X + padX;
             float y = boxRect.Y + padY;
@@ -766,7 +767,7 @@ namespace XenoEnergistics.UI
                 if (!string.IsNullOrEmpty(shiftHintText))
                 {
                     y += rowGap * 0.7f;
-                    font.DrawString(spriteBatch, shiftHintText, new Vector2(x, y), new Color(145, 182, 200, 230));
+                    font.DrawString(spriteBatch, shiftHintText, new Vector2(x, y), XeUiPalette.WithAlpha(XeUiPalette.TextDim, 230));
                     y += lineH;
                 }
             }
@@ -903,8 +904,8 @@ namespace XenoEnergistics.UI
             var rect = component.Rect;
             if (rect.Width <= 0 || rect.Height <= 0) { return; }
 
-            GUI.DrawRectangle(spriteBatch, rect, new Color(11, 17, 15, 240), isFilled: true);
-            GUI.DrawRectangle(spriteBatch, rect, new Color(53, 69, 61, 220), isFilled: false, thickness: 1f);
+            GUI.DrawRectangle(spriteBatch, rect, XeUiPalette.WithAlpha(XeUiPalette.PanelScreen, 240), isFilled: true);
+            GUI.DrawRectangle(spriteBatch, rect, XeUiPalette.WithAlpha(XeUiPalette.ChartGrid, 220), isFilled: false, thickness: 1f);
 
             if (items.Count == 0)
             {
@@ -1001,19 +1002,19 @@ namespace XenoEnergistics.UI
         {
             var entry = item.Entry;
             Color bg = isHovered
-                ? new Color(36, 52, 46, 250)
-                : (item.IsInProgress ? XeUiPalette.WarnBgDark : (item.IsPinned ? new Color(24, 38, 34, 240) : new Color(18, 26, 23, 235)));
+                ? XeUiPalette.WithAlpha(XeUiPalette.NeutralBtn, 250)
+                : (item.IsInProgress ? XeUiPalette.WarnBgDark : (item.IsPinned ? XeUiPalette.WithAlpha(XeUiPalette.ScrimSubtle, 240) : XeUiPalette.PanelOverlay));
             GUI.DrawRectangle(spriteBatch, cellRect, bg, isFilled: true);
 
             Color border = isHovered
-                ? new Color(169, 212, 187, 245)
+                ? XeUiPalette.WithAlpha(XeUiPalette.TextSage, 245)
                 : (entry.IsAiLocked
-                    ? new Color(240, 178, 66, 235)
+                    ? XeUiPalette.WithAlpha(XeUiPalette.StatusAmber, 235)
                     : (item.IsInProgress
                         ? GUIStyle.Orange * 0.9f
                         : (item.IsPinned
-                            ? new Color(235, 208, 128, 205)
-                            : (entry.Key.Quality > 0 ? GUIStyle.GetQualityColor(entry.Key.Quality) * 0.95f : new Color(58, 76, 68, 210)))));
+                            ? XeUiPalette.WithAlpha(XeUiPalette.StatusAmber, 205)
+                            : (entry.Key.Quality > 0 ? GUIStyle.GetQualityColor(entry.Key.Quality) * 0.95f : XeUiPalette.WithAlpha(XeUiPalette.NeutralBtnHover, 210)))));
             float borderThickness = (isHovered || item.IsPinned || entry.IsAiLocked) ? 2f : (entry.Key.Quality > 0 ? 1.5f : 1f);
             GUI.DrawRectangle(spriteBatch, cellRect, border, isFilled: false, thickness: borderThickness);
 
@@ -1063,7 +1064,7 @@ namespace XenoEnergistics.UI
                 Vector2 qSize = qFont.MeasureString("?");
                 Vector2 qPos = new Vector2(cellRect.Center.X - qSize.X * 0.5f, cellRect.Center.Y - qSize.Y * 0.5f - 2f);
                 qFont.DrawString(spriteBatch, "?", qPos + new Vector2(1f, 1f), Color.Black * 0.85f);
-                qFont.DrawString(spriteBatch, "?", qPos, new Color(255, 150, 90, 240));
+                qFont.DrawString(spriteBatch, "?", qPos, XeUiPalette.StatusOrange);
             }
 
             bool isFavorited = viewModel.IsItemFavorited(entry.Key.Identifier);
@@ -1091,8 +1092,8 @@ namespace XenoEnergistics.UI
             if (XenoEnergistics.Storage.XeItemVariantHelper.ParseVariantKey(entry.Key.NormalizedVariantKey).IsIllicit)
             {
                 // Subtle coral-red outline + dot matching vanilla's restricted/illicit hand warning.
-                GUI.DrawRectangle(spriteBatch, cellRect, new Color(238, 92, 78, 220), isFilled: false);
-                GUI.DrawRectangle(spriteBatch, new Rectangle(cellRect.X + 3, cellRect.Y + 3, 6, 6), new Color(238, 92, 78, 240), isFilled: true);
+                GUI.DrawRectangle(spriteBatch, cellRect, XeUiPalette.WithAlpha(XeUiPalette.StatusRed, 220), isFilled: false);
+                GUI.DrawRectangle(spriteBatch, new Rectangle(cellRect.X + 3, cellRect.Y + 3, 6, 6), XeUiPalette.WithAlpha(XeUiPalette.StatusRed, 240), isFilled: true);
             }
 
             string countStr = entry.TotalCount > 0
@@ -1112,7 +1113,7 @@ namespace XenoEnergistics.UI
             if (entry.TotalCount > 0 && entry.HasAmmoTelemetry)
             {
                 int barY = cellRect.Bottom - 4;
-                GUI.DrawRectangle(spriteBatch, new Rectangle(cellRect.X + 1, barY, barWidth, 3), new Color(16, 22, 24, 235), isFilled: true);
+                GUI.DrawRectangle(spriteBatch, new Rectangle(cellRect.X + 1, barY, barWidth, 3), XeUiPalette.PanelOverlay, isFilled: true);
                 float fillRatio = MathHelper.Clamp(entry.AmmoFillPct >= 0f ? entry.AmmoFillPct : 0f, 0f, 1f);
                 int fillW = (int)MathF.Round(barWidth * fillRatio);
                 if (fillW > 0)
@@ -1157,18 +1158,18 @@ namespace XenoEnergistics.UI
         {
             var entry = item.Entry;
             Color bg = isHovered
-                ? new Color(36, 52, 46, 245)
+                ? XeUiPalette.WithAlpha(XeUiPalette.NeutralBtn, 245)
                 : (item.IsInProgress
-                    ? new Color(42, 34, 18, 230)
-                    : (alternate ? new Color(20, 29, 25, 225) : new Color(15, 22, 19, 225)));
+                    ? XeUiPalette.WithAlpha(XeUiPalette.WarnBgDark, 230)
+                    : (alternate ? XeUiPalette.WithAlpha(XeUiPalette.PanelCard, 225) : XeUiPalette.WithAlpha(XeUiPalette.ChartBg, 225)));
             GUI.DrawRectangle(spriteBatch, rowRect, bg, isFilled: true);
             if (isHovered || item.IsPinned || entry.IsAiLocked)
             {
                 Color border = isHovered
-                    ? new Color(169, 212, 187, 245)
+                    ? XeUiPalette.WithAlpha(XeUiPalette.TextSage, 245)
                     : (entry.IsAiLocked
-                        ? new Color(240, 178, 66, 235)
-                        : (item.IsInProgress ? GUIStyle.Orange : new Color(235, 208, 128, 195)));
+                        ? XeUiPalette.WithAlpha(XeUiPalette.StatusAmber, 235)
+                        : (item.IsInProgress ? GUIStyle.Orange : XeUiPalette.WithAlpha(XeUiPalette.StatusAmber, 195)));
                 GUI.DrawRectangle(spriteBatch, rowRect, border, isFilled: false, thickness: 1.5f);
             }
 
@@ -1200,7 +1201,7 @@ namespace XenoEnergistics.UI
                 Vector2 qSize = qFont.MeasureString("?");
                 Vector2 qPos = new Vector2(rowRect.X + 6 + iconBox * 0.5f - qSize.X * 0.5f, rowRect.Center.Y - qSize.Y * 0.5f);
                 qFont.DrawString(spriteBatch, "?", qPos + new Vector2(1f, 1f), Color.Black * 0.85f);
-                qFont.DrawString(spriteBatch, "?", qPos, new Color(255, 150, 90, 240));
+                qFont.DrawString(spriteBatch, "?", qPos, XeUiPalette.StatusOrange);
             }
 
             string displayName = viewModel.GetLocalizedName(entry.Key.Identifier, prefab);
@@ -1291,7 +1292,7 @@ namespace XenoEnergistics.UI
             if (fillRatio <= 0.01f) { return GUIStyle.Red; }
             if (fillRatio < 0.25f) { return GUIStyle.Red; }
             if (fillRatio < 0.55f) { return GUIStyle.Orange; }
-            return new Color(95, 232, 156, 255);
+            return XeUiPalette.StatusGreen;
         }
 
         private string BuildVariantInlineTag(XeAggregatedEntry entry)
@@ -1488,11 +1489,11 @@ namespace XenoEnergistics.UI
             int bx = (int)MathF.Round(center.X - box * 0.5f);
             int by = (int)MathF.Round(center.Y - box * 0.5f);
             var bgRect = new Rectangle(bx, by, box, box);
-            Color amber = new Color(255, 186, 66, 255);
-            Color shackle = new Color(255, 214, 118, 255);
+            Color amber = XeUiPalette.StatusAmber;
+            Color shackle = XeUiPalette.StatusGold;
 
             // High-contrast backing pill so padlock stays legible over bright or dark item icons
-            GUI.DrawRectangle(sb, bgRect, new Color(12, 14, 16, 228), isFilled: true);
+            GUI.DrawRectangle(sb, bgRect, XeUiPalette.WithAlpha(XeUiPalette.PanelScreen, 228), isFilled: true);
             GUI.DrawRectangle(sb, bgRect, amber * 0.72f, isFilled: false, thickness: 1f);
 
             int bodyW = Math.Max(7, box - 5);
@@ -1516,7 +1517,7 @@ namespace XenoEnergistics.UI
             int khH = Math.Max(2, bodyH - 2);
             int khX = bodyX + (bodyW - khW) / 2;
             int khY = bodyY + 1;
-            GUI.DrawRectangle(sb, new Rectangle(khX, khY, khW, khH), new Color(18, 20, 22, 245), isFilled: true);
+            GUI.DrawRectangle(sb, new Rectangle(khX, khY, khW, khH), XeUiPalette.WithAlpha(XeUiPalette.ChartBg, 245), isFilled: true);
         }
     }
 }

@@ -68,6 +68,8 @@ namespace XenoEnergistics.Core
             new("XeHarmonyPatches", "OnCharacterHudAddToGUIUpdateListPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.CharacterHUD", "AddToGUIUpdateList", 1, XeHarmonyPatchScope.ClientOnly),
             new("XeHarmonyPatches", "OnFabricatorSelectPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.Items.Components.Fabricator", "Select", 1, XeHarmonyPatchScope.ClientOnly),
             new("XeHarmonyPatches", "OnFabricatorUpdateHudPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.Items.Components.Fabricator", "UpdateHUDComponentSpecific", 3, XeHarmonyPatchScope.ClientOnly),
+            new("XeHarmonyPatches", "OnDeconstructorSelectPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.Items.Components.Deconstructor", "Select", 1, XeHarmonyPatchScope.ClientOnly),
+            new("XeHarmonyPatches", "OnDeconstructorUpdateHudPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.Items.Components.Deconstructor", "UpdateHUDComponentSpecific", 3, XeHarmonyPatchScope.ClientOnly),
             new("XeHarmonyPatches", "OnItemContainerSelectPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.Items.Components.ItemContainer", "Select", 1, XeHarmonyPatchScope.ClientOnly),
             new("XeHarmonyPatches", "OnItemContainerUpdateHudPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.Items.Components.ItemContainer", "UpdateHUDComponentSpecific", 3, XeHarmonyPatchScope.ClientOnly),
             new("XeHarmonyPatches", "OnMiniMapCreateGuiPostfix", XeHarmonyPatchKind.Postfix, "Barotrauma.Items.Components.MiniMap", "CreateGUI", 0, XeHarmonyPatchScope.ClientOnly),

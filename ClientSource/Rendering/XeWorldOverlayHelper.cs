@@ -4,6 +4,7 @@ using Barotrauma;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
+using XenoEnergistics.UI;
 namespace XenoEnergistics.Rendering
 {
     /// <summary>
@@ -149,7 +150,7 @@ namespace XenoEnergistics.Rendering
             y = Math.Clamp(y, 8f, Math.Max(8f, sh - pillH - 8f));
 
             var pill = new Rectangle((int)MathF.Round(x), (int)MathF.Round(y), pillW, pillH);
-            GUI.DrawRectangle(spriteBatch, pill, new Color(10, 16, 18, 228), isFilled: true);
+            GUI.DrawRectangle(spriteBatch, pill, XeUiPalette.WithAlpha(XeUiPalette.PanelScreen, 228), isFilled: true);
             GUI.DrawRectangle(spriteBatch, pill, (borderColor ?? textColor) * 0.72f, isFilled: false, thickness: 1f);
             font.DrawString(spriteBatch, text, new Vector2(pill.X + padX, pill.Y + padY), textColor);
         }

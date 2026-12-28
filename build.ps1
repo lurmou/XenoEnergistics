@@ -24,6 +24,10 @@ if (-not $SkipTests) {
     Write-Host "=== Running XenoEnergistics.Tests ($Configuration) ===" -ForegroundColor Cyan
     dotnet test (Join-Path $root "Tests\XenoEnergistics.Tests.csproj") @msbuildArgs
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    Write-Host "=== Running XenoEnergistics.ClientTests ($Configuration) ===" -ForegroundColor Cyan
+    dotnet test (Join-Path $root "Tests.Client\XenoEnergistics.ClientTests.csproj") @msbuildArgs
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
 if (-not $SkipAudit -and (Get-Command python -ErrorAction SilentlyContinue)) {

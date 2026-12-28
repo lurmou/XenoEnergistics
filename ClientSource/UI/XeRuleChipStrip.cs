@@ -13,9 +13,9 @@ namespace XenoEnergistics.UI
     /// </summary>
     internal static class XeRuleChipStrip
     {
-        public static readonly Color NeutralSlotBg = new(18, 26, 28, 238);
-        public static readonly Color AllowSlotBg = new(18, 48, 34, 230);
-        public static readonly Color DenySlotBg = new(62, 22, 20, 230);
+        public static readonly Color NeutralSlotBg = XeUiPalette.WithAlpha(XeUiPalette.PanelCard, 238);
+        public static readonly Color AllowSlotBg = XeUiPalette.WithAlpha(XeUiPalette.PanelElevated, 230);
+        public static readonly Color DenySlotBg = XeUiPalette.WithAlpha(XeUiPalette.DangerBgDark, 230);
         public const float IconRelativeSize = 0.74f;
 
         public static void ConfigureHorizontalChipStrip(GUIListBox strip, int spacing = 5)
@@ -80,15 +80,15 @@ namespace XenoEnergistics.UI
                 Color = tint,
                 CanBeFocused = false
             };
-            var clickBtn = new GUIButton(new RectTransform(Vector2.One, frame.RectTransform), string.Empty, style: null)
+            var clickBtn = XeUiKit.Init(XeUiKit.CreateButton(new RectTransform(Vector2.One, frame.RectTransform), string.Empty, style: null), _w =>
             {
-                UserData = token,
-                OnClicked = (_, _) =>
+                _w.UserData = token;
+                _w.OnClicked = (_, _) =>
                 {
                     onPrimaryClick(isExactPrefab);
                     return true;
-                }
-            };
+                };
+            });
             XeUiKit.SetClippedRowToolTip(clickBtn, strip, XeRuleIconHelper.FormatFilterChipTooltip(token, isDeny, isExactPrefab));
         }
 
@@ -116,15 +116,15 @@ namespace XenoEnergistics.UI
                 Shadow = true,
                 CanBeFocused = false
             };
-            var clickBtn = new GUIButton(new RectTransform(Vector2.One, frame.RectTransform), string.Empty, style: null)
+            var clickBtn = XeUiKit.Init(XeUiKit.CreateButton(new RectTransform(Vector2.One, frame.RectTransform), string.Empty, style: null), _w =>
             {
-                UserData = token,
-                OnClicked = (_, _) =>
+                _w.UserData = token;
+                _w.OnClicked = (_, _) =>
                 {
                     onPrimaryClick();
                     return true;
-                }
-            };
+                };
+            });
             XeUiKit.SetClippedRowToolTip(clickBtn, strip, XeRuleIconHelper.FormatCountChipTooltip(token, count, isQuota));
         }
     }

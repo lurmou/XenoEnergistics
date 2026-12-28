@@ -140,13 +140,13 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.03f
             };
-            unloadBtn = new GUIButton(new RectTransform(new Vector2(0.31f, 1f), actions.RectTransform), TextManager.Get("xe.dock.btn.unload").Fallback("Unload"), Alignment.Center, "GUIButtonSmall");
+            unloadBtn = XeUiKit.CreateButton(new RectTransform(new Vector2(0.31f, 1f), actions.RectTransform), TextManager.Get("xe.dock.btn.unload").Fallback("Unload"), Alignment.Center, "GUIButtonSmall");
             unloadBtn.OnClicked = (_, _) => { TriggerSync(XeDockSyncMode.UnloadBufferIn); return true; };
 
-            refillBtn = new GUIButton(new RectTransform(new Vector2(0.31f, 1f), actions.RectTransform), TextManager.Get("xe.dock.btn.refill").Fallback("Restock"), Alignment.Center, "GUIButtonSmall");
+            refillBtn = XeUiKit.CreateButton(new RectTransform(new Vector2(0.31f, 1f), actions.RectTransform), TextManager.Get("xe.dock.btn.refill").Fallback("Restock"), Alignment.Center, "GUIButtonSmall");
             refillBtn.OnClicked = (_, _) => { TriggerSync(XeDockSyncMode.RefillPickupOut); return true; };
 
-            syncBtn = new GUIButton(new RectTransform(new Vector2(0.32f, 1f), actions.RectTransform), TextManager.Get("xe.dock.btn.sync").Fallback("Sync Both"), Alignment.Center, "GUIButtonSmall");
+            syncBtn = XeUiKit.CreateButton(new RectTransform(new Vector2(0.32f, 1f), actions.RectTransform), TextManager.Get("xe.dock.btn.sync").Fallback("Sync Both"), Alignment.Center, "GUIButtonSmall");
             XeUiKit.ApplyPrimaryButtonStyle(syncBtn);
             syncBtn.OnClicked = (_, _) => { TriggerSync(XeDockSyncMode.SyncBoth); return true; };
 

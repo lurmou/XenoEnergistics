@@ -254,6 +254,16 @@ namespace XenoEnergistics.Core
         private static readonly Dictionary<Identifier, int> ClientVirtualSellableCache = new();
         private static readonly Dictionary<Identifier, int> ClientVirtualUpgradeL1Cache = new();
         private static double _nextClientVirtualStockRequestTime;
+        private static bool _hasClientVirtualStockSnapshot;
+
+        internal static event Action? ClientVirtualStockSynced;
+
+        public static bool HasClientVirtualStockSnapshot => _hasClientVirtualStockSnapshot;
+
+        public static void ClearEventHandlers()
+        {
+            ClientVirtualStockSynced = null;
+        }
 
         public static void ApplyClientVirtualStockSync(XenoEnergistics.Protocol.XeNetStoreVirtualStockSync packet)
         {
@@ -295,15 +305,68 @@ namespace XenoEnergistics.Core
                     }
                 }
             }
+
+            _hasClientVirtualStockSnapshot = true;
+            try
+            {
+                ClientVirtualStockSynced?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                XeLog.Error($"[XeApi] ClientVirtualStockSynced handler error: {ex.Message}");
+            }
+        }
+
+        public static bool RequestClientVirtualStockRefresh(bool includeSellable = false)
+        {
+            if (!Authority.IsClientOnly || XeCommandBus.ClientSendStoreVirtualStockRequest == null)
+            {
+                return false;
+            }
+            double now = Timing.TotalTime;
+            if (now < _nextClientVirtualStockRequestTime)
+            {
+                return false;
+            }
+            _nextClientVirtualStockRequestTime = now + 1.0;
+            XeCommandBus.ClientSendStoreVirtualStockRequest.Invoke(includeSellable);
+            return true;
+        }
+
+        public static bool TryGetClientVirtualOwnedCount(Identifier itemIdentifier, out int totalCount, out int usableCount)
+        {
+            totalCount = 0;
+            usableCount = 0;
+            if (itemIdentifier.IsEmpty) { return false; }
+            RequestClientVirtualStockIfStale(includeSellable: false);
+            if (!_hasClientVirtualStockSnapshot) { return false; }
+            if (ClientVirtualOwnedCache.TryGetValue(itemIdentifier, out var pair))
+            {
+                usableCount = pair.NonEmpty;
+                totalCount = pair.Total;
+            }
+            return true;
+        }
+
+        public static IReadOnlyList<XenoEnergistics.Api.XeItemStockSummary> CopyClientVirtualOwnedCounts()
+        {
+            RequestClientVirtualStockIfStale(includeSellable: false);
+            if (!_hasClientVirtualStockSnapshot || ClientVirtualOwnedCache.Count == 0)
+            {
+                return Array.Empty<XenoEnergistics.Api.XeItemStockSummary>();
+            }
+            var list = new List<XenoEnergistics.Api.XeItemStockSummary>(ClientVirtualOwnedCache.Count);
+            foreach (var kv in ClientVirtualOwnedCache)
+            {
+                if (kv.Key.IsEmpty || kv.Value.Total <= 0) { continue; }
+                list.Add(new XenoEnergistics.Api.XeItemStockSummary(kv.Key, kv.Value.Total, kv.Value.NonEmpty));
+            }
+            return list;
         }
 
         private static void RequestClientVirtualStockIfStale(bool includeSellable)
         {
-            if (!Authority.IsClientOnly) { return; }
-            double now = Timing.TotalTime;
-            if (now < _nextClientVirtualStockRequestTime) { return; }
-            _nextClientVirtualStockRequestTime = now + 1.0;
-            XeCommandBus.ClientSendStoreVirtualStockRequest?.Invoke(includeSellable);
+            RequestClientVirtualStockRefresh(includeSellable);
         }
 
         public static void Reset()
@@ -315,6 +378,7 @@ namespace XenoEnergistics.Core
             ClientVirtualSellableCache.Clear();
             ClientVirtualUpgradeL1Cache.Clear();
             _nextClientVirtualStockRequestTime = 0;
+            _hasClientVirtualStockSnapshot = false;
         }
 
         public static void ArmDeliverToXeIntent(byte clientKey, Identifier storeIdentifier)

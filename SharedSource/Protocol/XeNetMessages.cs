@@ -71,7 +71,10 @@ namespace XenoEnergistics.Protocol
         StatusMonitorSearchResult = 64,
         ProtocolVersionSync = 65,
         DriveConfigSync = 66,
-        VanillaLinkSync = 67
+        VanillaLinkSync = 67,
+        ApiExtractItemRequest = 68,
+        DeconReturnOutputRequest = 69,
+        FabReturnInputRequest = 70
     }
 
     public static class XeNetLimits
@@ -782,6 +785,9 @@ namespace XenoEnergistics.Protocol
         public float RestartDelaySeconds;
 
         [NetworkSerialize]
+        public bool AutoReturnDeconOutput;
+
+        [NetworkSerialize]
         public ushort SourceTerminalId;
     }
 
@@ -1152,6 +1158,9 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public int Cycles;
+
+        [NetworkSerialize]
+        public bool AutoStart;
     }
 
     [NetworkSerialize]
@@ -1448,6 +1457,22 @@ namespace XenoEnergistics.Protocol
     }
 
     [NetworkSerialize]
+    public struct XeNetApiExtractItemRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public Identifier ItemIdentifier;
+
+        [NetworkSerialize]
+        public int Count;
+
+        [NetworkSerialize]
+        public ushort TargetContainerId;
+
+        [NetworkSerialize]
+        public bool RespectAiLock;
+    }
+
+    [NetworkSerialize]
     public struct XeNetTerminalPresetUpdate : INetSerializableStruct
     {
         [NetworkSerialize]
@@ -1458,6 +1483,9 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public string PinnedFilterIds;
+
+        [NetworkSerialize]
+        public ushort SourceEntityId;
     }
 
     [NetworkSerialize]
@@ -1617,6 +1645,23 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public float RestartDelaySeconds;
+
+        [NetworkSerialize]
+        public bool AutoReturnDeconOutput;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetDeconReturnOutputRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort DeconstructorId;
+    }
+
+    [NetworkSerialize]
+    public struct XeNetFabReturnInputRequest : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort FabricatorId;
     }
 
     [NetworkSerialize]

@@ -184,7 +184,7 @@ namespace XenoEnergistics.HudOverlay
 
             new GUITextBlock(new RectTransform(new Vector2(0.16f, 1f), tbRow.RectTransform),
                 TextManager.Get("xe.hud.editor.title").Fallback("HUD Canvas"),
-                new Color(126, 214, 198, 255),
+                XeUiPalette.AccentTeal,
                 GUIStyle.SmallFont,
                 Alignment.CenterLeft)
             {
@@ -328,7 +328,7 @@ namespace XenoEnergistics.HudOverlay
                 _visibleBtn.Text = _layout.Enabled
                     ? TextManager.Get("xe.hud.vis.on").Fallback("HUD: ON").Value
                     : TextManager.Get("xe.hud.vis.off").Fallback("HUD: OFF").Value;
-                _visibleBtn.TextColor = _layout.Enabled ? new Color(110, 232, 165, 255) : GUIStyle.Orange;
+                _visibleBtn.TextColor = _layout.Enabled ? XeUiPalette.StatusGreen : GUIStyle.Orange;
             }
             if (_onlineOnlyBtn != null)
             {
@@ -980,8 +980,8 @@ namespace XenoEnergistics.HudOverlay
             Vector2 mouse = PlayerInput.MousePosition;
 
             // Subtle viewport engineering grid
-            GUI.DrawRectangle(sb, new Rectangle(0, 0, sw, sh), new Color(8, 12, 14, 145), isFilled: true);
-            Color gridClr = new Color(56, 82, 80, 42);
+            GUI.DrawRectangle(sb, new Rectangle(0, 0, sw, sh), XeUiPalette.WithAlpha(XeUiPalette.PanelDeep, 145), isFilled: true);
+            Color gridClr = XeUiPalette.WithAlpha(XeUiPalette.DividerFaint, 42);
             const int step = 32;
             for (int x = step; x < sw; x += step)
             {
@@ -1037,8 +1037,8 @@ namespace XenoEnergistics.HudOverlay
         private void DrawToastAnchorPreview(SpriteBatch sb, XeHudRect r, bool highlighted)
         {
             var box = new Rectangle((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height);
-            Color border = highlighted ? new Color(168, 224, 198, 235) : new Color(128, 162, 154, 165);
-            GUI.DrawRectangle(sb, box, new Color(16, 20, 22, highlighted ? 220 : 175), isFilled: true);
+            Color border = highlighted ? XeUiPalette.StatusGreenSoft : XeUiPalette.WithAlpha(XeUiPalette.TextSubtle, 165);
+            GUI.DrawRectangle(sb, box, XeUiPalette.WithAlpha(XeUiPalette.PanelCard, (byte)(highlighted ? 220 : 175)), isFilled: true);
             GUI.DrawRectangle(sb, box, border, isFilled: false, thickness: highlighted ? 1.5f : 1f);
 
             if (GUIStyle.SmallFont != null)
@@ -1066,18 +1066,18 @@ namespace XenoEnergistics.HudOverlay
                 }
                 float tx = box.X + MathF.Max(8f, (box.Width - sz.X * textScale) * 0.5f);
                 float ty = box.Y + MathF.Max(4f, (box.Height - sz.Y * textScale) * 0.5f);
-                GUIStyle.SmallFont.DrawString(sb, txt, new Vector2(tx, ty), new Color(224, 236, 228, 235), 0f, Vector2.Zero, textScale, SpriteEffects.None, 0f);
+                GUIStyle.SmallFont.DrawString(sb, txt, new Vector2(tx, ty), XeUiPalette.WithAlpha(XeUiPalette.TextPrimary, 235), 0f, Vector2.Zero, textScale, SpriteEffects.None, 0f);
             }
         }
 
         private static void DrawSafeZoneRef(SpriteBatch sb, Rectangle rect, string label)
         {
             if (rect.Width <= 8 || rect.Height <= 8) { return; }
-            Color clr = new Color(165, 175, 175, 58);
+            Color clr = XeUiPalette.WithAlpha(XeUiPalette.TextMutedGray, 58);
             GUI.DrawRectangle(sb, rect, clr, isFilled: false, thickness: 1f);
             if (GUIStyle.SmallFont != null && rect.Width >= 60)
             {
-                GUIStyle.SmallFont.DrawString(sb, label, new Vector2(rect.X + 4, rect.Y + 2), new Color(180, 195, 195, 95));
+                GUIStyle.SmallFont.DrawString(sb, label, new Vector2(rect.X + 4, rect.Y + 2), XeUiPalette.WithAlpha(XeUiPalette.TextSlateCyan, 95));
             }
         }
 

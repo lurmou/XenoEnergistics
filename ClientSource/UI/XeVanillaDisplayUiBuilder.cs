@@ -291,9 +291,9 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            var cloneBtn = new GUIButton(new RectTransform(new Vector2(0.26f, 1f), headerRow.RectTransform), TextManager.Get("xe.display.clone.btn").Fallback("Copy Screen"), Alignment.Center, "GUIButtonSmall")
+            var cloneBtn = XeUiKit.Init(XeUiKit.CreateButton(new RectTransform(new Vector2(0.26f, 1f), headerRow.RectTransform), TextManager.Get("xe.display.clone.btn").Fallback("Copy Screen"), Alignment.Center, "GUIButtonSmall"), _w =>
             {
-                OnClicked = (_, _) =>
+                _w.OnClicked = (_, _) =>
                 {
                     if (_cloneOverlay != null)
                     {
@@ -305,14 +305,14 @@ namespace XenoEnergistics.UI
                         }
                     }
                     return true;
-                }
-            };
+                };
+            });
             cloneBtn.TextBlock.AutoScaleHorizontal = true;
 
-            new GUIButton(new RectTransform(new Vector2(0.85f, 0.85f), headerRow.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight), Alignment.Center, "GUICancelButton")
+            XeUiKit.Init(XeUiKit.CreateButton(new RectTransform(new Vector2(0.85f, 0.85f), headerRow.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight), Alignment.Center, "GUICancelButton"), _w =>
             {
-                OnClicked = (_, _) => { ClosePopup(); return true; }
-            };
+                _w.OnClicked = (_, _) => { ClosePopup(); return true; };
+            });
 
             // Live Vanilla DigitalFrameDark Preview Bar
             var previewRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.115f), outer.RectTransform), isHorizontal: true, Anchor.CenterLeft)
@@ -332,13 +332,13 @@ namespace XenoEnergistics.UI
             };
             var digitalScreen = new GUIFrame(new RectTransform(new Vector2(0.76f, 0.96f), previewRow.RectTransform), "DigitalFrameDark")
             {
-                Color = new Color(40, 56, 52, 255),
+                Color = XeUiPalette.WithAlpha(XeUiPalette.NeutralBtn, 255),
                 CanBeFocused = false
             };
             _previewTextBlock = new GUITextBlock(
                 new RectTransform(new Vector2(0.92f, 0.86f), digitalScreen.RectTransform, Anchor.Center),
                 "--",
-                new Color(135, 240, 215, 255),
+                XeUiPalette.AccentTealBright,
                 GUIStyle.SubHeadingFont,
                 Alignment.Center)
             {
@@ -366,10 +366,10 @@ namespace XenoEnergistics.UI
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            _customLabelBox = new GUITextBox(new RectTransform(new Vector2(0.72f, 1f), lblRow.RectTransform), _working.CustomLabel ?? string.Empty, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true)
+            _customLabelBox = XeUiKit.Init(XeUiKit.CreateTextBox(new RectTransform(new Vector2(0.72f, 1f), lblRow.RectTransform), _working.CustomLabel ?? string.Empty, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true), _w =>
             {
-                OverflowClip = true
-            };
+                _w.OverflowClip = true;
+            });
             _customLabelBox.OnTextChanged += (_, txt) =>
             {
                 _working.CustomLabel = txt ?? string.Empty;
@@ -386,15 +386,15 @@ namespace XenoEnergistics.UI
             _formatCountBtn = MakeFormatBtn(fmtRow, 0.22f, XeVanillaDisplayFormat.CountOnly, "xe.vanilladisplay.fmt.count", "Count");
             _formatNameCountBtn = MakeFormatBtn(fmtRow, 0.25f, XeVanillaDisplayFormat.NameAndCount, "xe.vanilladisplay.fmt.namecount", "Name: Count");
             _formatAlertBtn = MakeFormatBtn(fmtRow, 0.23f, XeVanillaDisplayFormat.CompactAlert, "xe.vanilladisplay.fmt.alert", "Alert");
-            _usableTick = new GUITickBox(new RectTransform(new Vector2(0.30f, 1f), fmtRow.RectTransform), TextManager.Get("xe.emitter.usableonly").Fallback("Usable Only"), GUIStyle.SmallFont)
+            _usableTick = XeUiKit.Init(XeUiKit.CreateTickBox(new RectTransform(new Vector2(0.30f, 1f), fmtRow.RectTransform), TextManager.Get("xe.emitter.usableonly").Fallback("Usable Only"), GUIStyle.SmallFont), _w =>
             {
-                OnSelected = box =>
+                _w.OnSelected = box =>
                 {
                     _working.OnlyCountUsable = box.Selected;
                     RefreshControls();
                     return true;
-                }
-            };
+                };
+            });
             _usableTick.TextBlock.AutoScaleHorizontal = true;
 
             // Threshold row
@@ -410,10 +410,10 @@ namespace XenoEnergistics.UI
             };
             MakeDeltaBtn(thrRow, 0.13f, "-10", -10);
             MakeDeltaBtn(thrRow, 0.12f, "-1", -1);
-            _thresholdBox = new GUITextBox(new RectTransform(new Vector2(0.22f, 1f), thrRow.RectTransform), _working.LowThreshold.ToString(), null, null, Alignment.Center, wrap: false, "", null, createClearButton: false)
+            _thresholdBox = XeUiKit.Init(XeUiKit.CreateTextBox(new RectTransform(new Vector2(0.22f, 1f), thrRow.RectTransform), _working.LowThreshold.ToString(), null, null, Alignment.Center, wrap: false, "", null, createClearButton: false), _w =>
             {
-                OverflowClip = true
-            };
+                _w.OverflowClip = true;
+            });
             _thresholdBox.OnTextChanged += (_, txt) =>
             {
                 if (_updatingThresholdBox) { return true; }
@@ -435,22 +435,22 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.02f
             };
-            var bindBtn = new GUIButton(new RectTransform(new Vector2(0.40f, 1f), actRow.RectTransform), TextManager.Get("xe.vanilladisplay.save").Fallback("Save & Bind"), Alignment.Center, "GUIButtonSmall")
+            var bindBtn = XeUiKit.Init(XeUiKit.CreateButton(new RectTransform(new Vector2(0.40f, 1f), actRow.RectTransform), TextManager.Get("xe.vanilladisplay.save").Fallback("Save & Bind"), Alignment.Center, "GUIButtonSmall"), _w =>
             {
-                OnClicked = (_, _) =>
+                _w.OnClicked = (_, _) =>
                 {
                     if (_customLabelBox != null) _working.CustomLabel = _customLabelBox.Text ?? string.Empty;
                     _working.DisplayItemId = _activeDisplayId;
                     XeCommandBus.RequestVanillaDisplayBind(_activeDisplayId, unbind: false, _working.Clone(), Character.Controlled);
                     return true;
-                }
-            };
+                };
+            });
             bindBtn.TextBlock.AutoScaleHorizontal = true;
             XeUiKit.ApplyPrimaryButtonStyle(bindBtn);
 
-            var unbindBtn = new GUIButton(new RectTransform(new Vector2(0.32f, 1f), actRow.RectTransform), TextManager.Get("xe.vanilladisplay.unbind").Fallback("Unbind"), Alignment.Center, "GUIButtonSmall")
+            var unbindBtn = XeUiKit.Init(XeUiKit.CreateButton(new RectTransform(new Vector2(0.32f, 1f), actRow.RectTransform), TextManager.Get("xe.vanilladisplay.unbind").Fallback("Unbind"), Alignment.Center, "GUIButtonSmall"), _w =>
             {
-                OnClicked = (_, _) =>
+                _w.OnClicked = (_, _) =>
                 {
                     var prev = _working.Clone();
                     ushort dispId = _activeDisplayId;
@@ -461,15 +461,15 @@ namespace XenoEnergistics.UI
                         XeToastTone.Undoable,
                         () => XeCommandBus.RequestVanillaDisplayBind(dispId, unbind: false, prev, Character.Controlled));
                     return true;
-                }
-            };
+                };
+            });
             unbindBtn.TextBlock.AutoScaleHorizontal = true;
             XeUiKit.ApplyDangerButtonStyle(unbindBtn);
 
-            var doneBtn = new GUIButton(new RectTransform(new Vector2(0.24f, 1f), actRow.RectTransform), TextManager.Get("xe.ui.close").Fallback("Close"), Alignment.Center, "GUIButtonSmall")
+            var doneBtn = XeUiKit.Init(XeUiKit.CreateButton(new RectTransform(new Vector2(0.24f, 1f), actRow.RectTransform), TextManager.Get("xe.ui.close").Fallback("Close"), Alignment.Center, "GUIButtonSmall"), _w =>
             {
-                OnClicked = (_, _) => { ClosePopup(); return true; }
-            };
+                _w.OnClicked = (_, _) => { ClosePopup(); return true; };
+            });
             doneBtn.TextBlock.AutoScaleHorizontal = true;
 
             _feedbackLabel = new GUITextBlock(new RectTransform(new Vector2(1f, 0.052f), outer.RectTransform), string.Empty, GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.CenterLeft)
@@ -505,18 +505,18 @@ namespace XenoEnergistics.UI
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
-            new GUIButton(new RectTransform(new Vector2(0.85f, 0.85f), cloneHeader.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight), Alignment.Center, "GUICancelButton")
+            XeUiKit.Init(XeUiKit.CreateButton(new RectTransform(new Vector2(0.85f, 0.85f), cloneHeader.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight), Alignment.Center, "GUICancelButton"), _w =>
             {
-                OnClicked = (_, _) => { if (_cloneOverlay != null) _cloneOverlay.Visible = false; return true; }
-            };
+                _w.OnClicked = (_, _) => { if (_cloneOverlay != null) _cloneOverlay.Visible = false; return true; };
+            });
 
             var cloneHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.82f), cloneLayout.RectTransform), "InnerFrameDark");
-            _cloneList = new GUIListBox(new RectTransform(new Vector2(0.98f, 0.96f), cloneHost.RectTransform, Anchor.Center), isHorizontal: false)
+            _cloneList = XeUiKit.Init(XeUiKit.CreateListBox(new RectTransform(new Vector2(0.98f, 0.96f), cloneHost.RectTransform, Anchor.Center), isHorizontal: false), _w =>
             {
-                ScrollBarVisible = true,
-                KeepSpaceForScrollBar = true,
-                Spacing = 3,
-                OnSelected = (_, userData) =>
+                _w.ScrollBarVisible = true;
+                _w.KeepSpaceForScrollBar = true;
+                _w.Spacing = 3;
+                _w.OnSelected = (_, userData) =>
                 {
                     if (userData is XeVanillaDisplayBinding b)
                     {
@@ -528,38 +528,38 @@ namespace XenoEnergistics.UI
                         if (_cloneOverlay != null) _cloneOverlay.Visible = false;
                     }
                     return true;
-                }
-            };
+                };
+            });
 
             RefreshControls();
         }
 
         private static GUIButton MakeFormatBtn(GUILayoutGroup row, float w, XeVanillaDisplayFormat fmt, string key, string fallback)
         {
-            var btn = new GUIButton(new RectTransform(new Vector2(w, 1f), row.RectTransform), TextManager.Get(key).Fallback(fallback), Alignment.Center, "GUIButtonSmall")
+            var btn = XeUiKit.Init(XeUiKit.CreateButton(new RectTransform(new Vector2(w, 1f), row.RectTransform), TextManager.Get(key).Fallback(fallback), Alignment.Center, "GUIButtonSmall"), _w =>
             {
-                OnClicked = (_, _) =>
+                _w.OnClicked = (_, _) =>
                 {
                     _working.Format = fmt;
                     RefreshControls();
                     return true;
-                }
-            };
+                };
+            });
             btn.TextBlock.AutoScaleHorizontal = true;
             return btn;
         }
 
         private static void MakeDeltaBtn(GUILayoutGroup row, float w, string label, int delta)
         {
-            var btn = new GUIButton(new RectTransform(new Vector2(w, 1f), row.RectTransform), label, Alignment.Center, "GUIButtonSmall")
+            var btn = XeUiKit.Init(XeUiKit.CreateButton(new RectTransform(new Vector2(w, 1f), row.RectTransform), label, Alignment.Center, "GUIButtonSmall"), _w =>
             {
-                OnClicked = (_, _) =>
+                _w.OnClicked = (_, _) =>
                 {
                     _working.LowThreshold = Math.Clamp(_working.LowThreshold + delta, 0, 999999);
                     RefreshControls();
                     return true;
-                }
-            };
+                };
+            });
             btn.TextBlock.AutoScaleHorizontal = true;
         }
 
@@ -626,7 +626,7 @@ namespace XenoEnergistics.UI
             {
                 1 => GUIStyle.Red,
                 2 => GUIStyle.Orange,
-                _ => new Color(135, 240, 215, 255)
+                _ => XeUiPalette.AccentTealBright
             };
         }
 

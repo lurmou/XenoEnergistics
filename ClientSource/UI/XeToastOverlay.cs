@@ -203,15 +203,15 @@ namespace XenoEnergistics.UI
             bool hasDetail = !string.IsNullOrWhiteSpace(detail);
             Color accent = tone switch
             {
-                XeToastTone.Error => new Color(235, 108, 98, 255),
-                XeToastTone.Undoable => new Color(232, 206, 112, 255),
-                _ => new Color(148, 218, 178, 255)
+                XeToastTone.Error => XeUiPalette.StatusRed,
+                XeToastTone.Undoable => XeUiPalette.StatusAmber,
+                _ => XeUiPalette.TextSage
             };
             Color textColor = tone switch
             {
-                XeToastTone.Error => new Color(255, 176, 168, 255),
-                XeToastTone.Undoable => new Color(242, 224, 152, 255),
-                _ => new Color(224, 236, 228, 255)
+                XeToastTone.Error => XeUiPalette.TextDangerSoft,
+                XeToastTone.Undoable => XeUiPalette.TextDangerSoft,
+                _ => XeUiPalette.TextPrimary
             };
 
             var font = GUIStyle.SmallFont ?? GUIStyle.Font;
@@ -252,7 +252,7 @@ namespace XenoEnergistics.UI
                 new RectTransform(new Point(cardW, cardH), GUI.Canvas, Anchor.BottomRight, isFixedSize: true),
                 style: "GUIChatMessage")
             {
-                Color = new Color(18, 22, 24, 232),
+                Color = XeUiPalette.WithAlpha(XeUiPalette.PanelOverlay, 232),
                 CanBeFocused = true
             };
             card.Frame = cardFrame;
@@ -297,25 +297,25 @@ namespace XenoEnergistics.UI
             if (hasUndo)
             {
                 int undoH = Math.Max(22, GUI.IntScale(22f));
-                var undoBtn = new GUIButton(
+                var undoBtn = XeUiKit.Init(XeUiKit.CreateButton(
                     new RectTransform(new Point(undoW, undoH), row.RectTransform, Anchor.CenterLeft, isFixedSize: true),
                     undoText,
                     Alignment.Center,
-                    style: "GUIChatMessage")
+                    style: "GUIChatMessage"), _w =>
                 {
-                    Color = new Color(46, 72, 68, 220),
-                    HoverColor = new Color(68, 112, 104, 245),
-                    PressedColor = new Color(36, 56, 52, 240),
-                    TextColor = new Color(178, 242, 224, 255),
-                    OnClicked = (_, _) =>
+                    _w.Color = XeUiPalette.WithAlpha(XeUiPalette.NeutralBtnHover, 220);
+                    _w.HoverColor = XeUiPalette.WithAlpha(XeUiPalette.StatusGreenMuted, 245);
+                    _w.PressedColor = XeUiPalette.WithAlpha(XeUiPalette.NeutralBtn, 240);
+                    _w.TextColor = XeUiPalette.WithAlpha(XeUiPalette.BorderSubtle, 255);
+                    _w.OnClicked = (_, _) =>
                     {
                         var act = card.UndoAction;
                         RemoveCard(card);
                         SuppressNextServerOkEcho(1.2);
                         act?.Invoke();
                         return true;
-                    }
-                };
+                    };
+                });
                 if (undoBtn.TextBlock != null)
                 {
                     undoBtn.TextBlock.Font = font;
@@ -324,23 +324,23 @@ namespace XenoEnergistics.UI
                 }
             }
 
-            var closeBtn = new GUIButton(
+            var closeBtn = XeUiKit.Init(XeUiKit.CreateButton(
                 new RectTransform(new Point(closeSz, closeSz), row.RectTransform, Anchor.CenterLeft, isFixedSize: true),
                 "×",
                 Alignment.Center,
-                style: null)
+                style: null), _w =>
             {
-                Color = Color.Transparent,
-                HoverColor = new Color(255, 255, 255, 28),
-                PressedColor = new Color(255, 255, 255, 48),
-                TextColor = new Color(152, 166, 164, 210),
-                ToolTip = TextManager.Get("xe.perm.close").Fallback("Close"),
-                OnClicked = (_, _) =>
+                _w.Color = Color.Transparent;
+                _w.HoverColor = XeUiPalette.WithAlpha(XeUiPalette.TextPanelLight, 28);
+                _w.PressedColor = XeUiPalette.WithAlpha(XeUiPalette.TextPanelLight, 48);
+                _w.TextColor = XeUiPalette.WithAlpha(XeUiPalette.TextSubtle, 210);
+                _w.ToolTip = TextManager.Get("xe.perm.close").Fallback("Close");
+                _w.OnClicked = (_, _) =>
                 {
                     RemoveCard(card);
                     return true;
-                }
-            };
+                };
+            });
             if (closeBtn.TextBlock != null)
             {
                 closeBtn.TextBlock.Font = font;

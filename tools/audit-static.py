@@ -367,12 +367,15 @@ def _iter_csharp_methods(src: str) -> list[tuple[str, int, str]]:
 
 
 def audit_external_storage_coverage() -> list[str]:
-    targets = [
-        MOD_DIR / "SharedSource" / "Storage" / "XeStorageService.BusRebalance.cs",
-        MOD_DIR / "SharedSource" / "Storage" / "XeStorageService.Sorting.cs",
-        MOD_DIR / "SharedSource" / "Storage" / "XeStorageService.MachineAndColdStart.cs",
-        MOD_DIR / "SharedSource" / "Storage" / "XeTagFilter.cs",
-    ]
+    storage_dir = MOD_DIR / "SharedSource" / "Storage"
+    targets = sorted(storage_dir.glob("XeStorageService.BufferDrain.cs")) + \
+        sorted(storage_dir.glob("XeStorageService.PickupRestock.cs")) + \
+        sorted(storage_dir.glob("XeStorageService.RefillStations.cs")) + \
+        sorted(storage_dir.glob("XeStorageService.Sorting.cs")) + \
+        sorted(storage_dir.glob("XeStorageService.Machine*.cs")) + \
+        sorted(storage_dir.glob("XeStorageService.ExternalAndSpawn.cs")) + \
+        sorted(storage_dir.glob("XeStorageService.ColdStart.cs")) + \
+        [storage_dir / "XeTagFilter.cs"]
     raw_scan_re = re.compile(r"\.AllItems\b|\bGetItemsAt\s*\(|\bSnapshotInventoryItems\s*\(|\bXeInventorySnapshot\.Snapshot(?:Slot|All)\s*\(")
     violations: list[str] = []
     methods_checked = 0
@@ -401,14 +404,14 @@ def audit_external_storage_coverage() -> list[str]:
 
 
 def audit_server_handler_guards() -> list[str]:
-    path = MOD_DIR / "ServerSource" / "Net" / "ServerMessenger.cs"
-    if not path.exists():
-        fail(f"Missing {path}")
-    src = path.read_text(encoding="utf-8", errors="replace")
+    sm_files = sorted((MOD_DIR / "ServerSource" / "Net").glob("ServerMessenger*.cs"))
+    if not sm_files:
+        fail("Missing ServerMessenger*.cs")
+    src = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in sm_files)
     reg_re = re.compile(r"RegisterHandler<[^>]+>\s*\([^,]+,\s*(\w+)\s*\)")
     handlers = sorted(set(reg_re.findall(src)))
     if not handlers:
-        fail("No RegisterHandler handlers found in ServerMessenger.cs")
+        fail("No RegisterHandler handlers found in ServerMessenger*.cs")
 
     methods = {name: (line_no, body) for name, line_no, body in _iter_csharp_methods(src)}
     unified_guards = (
@@ -583,6 +586,9 @@ def audit_no_raw_deconstructor_qualify() -> list[str]:
         "SharedSource/Power/XeWirelessPowerGridService.cs",
         "SharedSource/Storage/XeFloorCollectorService.cs",
         "SharedSource/Network/XeNetworkService.cs",
+        "SharedSource/Network/XeNetworkService.LinksAndCommands.cs",
+        "SharedSource/Network/XeNetworkService.PowerAndQueries.cs",
+        "SharedSource/Network/XeNetworkService.TopologyBuild.cs",
         "SharedSource/AI/XeCleanupOrder.cs",
     }
     raw_re = re.compile(r"GetComponent<Deconstructor>\s*\(")
@@ -604,13 +610,13 @@ def audit_no_raw_deconstructor_qualify() -> list[str]:
 
 
 def audit_no_raw_ratelimit_and_feedback() -> list[str]:
-    path = MOD_DIR / "ServerSource" / "Net" / "ServerMessenger.cs"
-    src = path.read_text(encoding="utf-8", errors="replace")
+    sm_files = sorted((MOD_DIR / "ServerSource" / "Net").glob("ServerMessenger*.cs"))
+    src = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in sm_files)
     raw_bucket = re.search(r"AllowClientRequest\([^,]+,\s*(?:bucket:\s*)?\d+", src)
     if raw_bucket:
-        fail(f"Raw numeric rate-limit bucket in ServerMessenger.cs: {raw_bucket.group(0)}")
+        fail(f"Raw numeric rate-limit bucket in ServerMessenger*.cs: {raw_bucket.group(0)}")
     if re.search(r"private static void SendFeedback\s*\(\s*Client\s+\w+,\s*ushort\s+\w+,\s*XeCommandResult", src):
-        fail("Forbidden 3-arg SendFeedback overload restored in ServerMessenger.cs (must require sourceTerminalId)")
+        fail("Forbidden 3-arg SendFeedback overload restored in ServerMessenger*.cs (must require sourceTerminalId)")
     return ["NO_RAW_RATELIMIT_AND_FEEDBACK OK"]
 
 
@@ -683,12 +689,12 @@ def audit_active_gameplay_postupdate() -> list[str]:
 
 
 def audit_safe_inventory_snapshots() -> list[str]:
-    path = MOD_DIR / "SharedSource" / "Storage" / "XeStorageService.MountsAndVirtual.cs"
-    src = path.read_text(encoding="utf-8", errors="replace")
+    storage_files = sorted((MOD_DIR / "SharedSource" / "Storage").glob("XeStorageService*.cs"))
+    src = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in storage_files)
     methods = {name: body for name, _, body in _iter_csharp_methods(src)}
     body = methods.get("UpdateAccountingForContainer", "")
     if not body:
-        fail("Missing UpdateAccountingForContainer() in XeStorageService.MountsAndVirtual.cs")
+        fail("Missing UpdateAccountingForContainer() in XeStorageService*.cs")
     if "XeInventorySnapshot.SnapshotSlot(" not in body or "XeInventorySnapshot.SnapshotExternalSlots(" not in body:
         fail("UpdateAccountingForContainer() must use XeInventorySnapshot.SnapshotSlot() and SnapshotExternalSlots()")
 
@@ -1091,6 +1097,42 @@ def audit_no_raw_json_options() -> list[str]:
     return ["NO_RAW_JSON_OPTIONS OK"]
 
 
+def audit_no_raw_ui_color() -> list[str]:
+    pat = re.compile(r"\bnew\s+(?:Microsoft\.Xna\.Framework\.)?Color\s*\(|\bColor\s+\w+\s*=\s*new\s*\(")
+    violations: list[str] = []
+    for cs_path in sorted((MOD_DIR / "ClientSource").rglob("*.cs")):
+        rel = cs_path.relative_to(MOD_DIR).as_posix()
+        if cs_path.name == "XeUiPalette.cs":
+            continue
+        for idx, line in enumerate(cs_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            stripped = line.strip()
+            if stripped.startswith("//") or "xe-color-ok:" in line:
+                continue
+            if pat.search(line):
+                violations.append(f"{rel}:{idx} -> {stripped}")
+    if violations:
+        fail("Raw Color constructor in ClientSource/ (use XeUiPalette or '// xe-color-ok:'):\n  " + "\n  ".join(violations[:25]))
+    return ["NO_RAW_UI_COLOR OK"]
+
+
+def audit_no_raw_ui_widget_ctor() -> list[str]:
+    pat = re.compile(r"\bnew\s+GUI(?:Button|TickBox|TextBox|ListBox)\s*\(")
+    violations: list[str] = []
+    for cs_path in sorted((MOD_DIR / "ClientSource" / "UI").rglob("*.cs")):
+        rel = cs_path.relative_to(MOD_DIR).as_posix()
+        if cs_path.name == "XeUiKit.cs":
+            continue
+        for idx, line in enumerate(cs_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            stripped = line.strip()
+            if stripped.startswith("//") or "xe-widget-ok:" in line:
+                continue
+            if pat.search(line):
+                violations.append(f"{rel}:{idx} -> {stripped}")
+    if violations:
+        fail("Raw GUI widget constructor in ClientSource/UI/ (use XeUiKit.Create* or '// xe-widget-ok:'):\n  " + "\n  ".join(violations[:25]))
+    return ["NO_RAW_UI_WIDGET_CTOR OK"]
+
+
 def audit_ssot_primitives_present() -> list[str]:
     required = (
         "SharedSource/Core/XeIds.cs",
@@ -1106,6 +1148,173 @@ def audit_ssot_primitives_present() -> list[str]:
     if missing:
         fail("Missing required SSOT foundation files:\n  " + "\n  ".join(missing))
     return [f"SSOT_PRIMITIVES_PRESENT OK ({len(required)}/{len(required)})"]
+
+
+_DEFAULT_FILE_LINE_CAP = 650
+
+# Legacy ratchet baseline (current lines + 25 headroom). Lower when files shrink; never raise without splitting.
+_LEGACY_FILE_LINE_RATCHET: dict[str, int] = {
+    "SharedSource/Core/XeContracts.cs": 2287,
+    "SharedSource/Power/XeWirelessPowerGridService.cs": 2030,
+    "SharedSource/Storage/XeVirtualCellStore.cs": 1875,
+    "SharedSource/Automation/XeAutomationService.Workers.cs": 1859,
+    "SharedSource/Protocol/XeNetMessages.cs": 1814,
+    "SharedSource/Diagnostics/XeConsoleCommands.SelfTest.cs": 1781,
+    "ClientSource/UI/XeTerminalUiBuilder.cs": 1734,
+    "SharedSource/Components/XeControllerComponent.cs": 1652,
+    "ClientSource/UI/XeStorageGridView.cs": 1549,
+    "SharedSource/Core/XeFixtureRelocatorService.cs": 1384,
+    "SharedSource/Diagnostics/XePowerSimHarness.cs": 1336,
+    "SharedSource/Core/XeConsoleCommands.cs": 1324,
+    "ClientSource/Net/ClientMessenger.cs": 1300,
+    "SharedSource/Automation/XeAutomationService.AutoRules.cs": 1294,
+    "ClientSource/Rendering/XeDisplayWorldRenderer.cs": 1222,
+    "ClientSource/HudOverlay/XeHudCanvasEditor.cs": 1141,
+    "ClientSource/UI/TerminalViewModel.cs": 1134,
+    "ClientSource/UI/XeUiKit.cs": 1105,
+    "SharedSource/Storage/XeVaultSerializer.cs": 1087,
+    "SharedSource/Storage/XeStorageService.Sorting.cs": 1078,
+    "SharedSource/Automation/XeAutomationService.cs": 1057,
+    "SharedSource/Automation/XeCraftingPlanner.cs": 1051,
+    "SharedSource/Diagnostics/XeStressFloodService.cs": 1042,
+    "SharedSource/Storage/XeItemVariantHelper.cs": 1009,
+    "ClientSource/UI/XeCraftingTab.Catalog.cs": 976,
+    "ClientSource/UI/XeNetworkManagerTab.NodeList.cs": 960,
+    "SharedSource/Storage/XeStorageService.ValidationAndHelpers.cs": 953,
+    "ClientSource/UI/XeCraftingTab.cs": 945,
+    "ClientSource/UI/XeNetworkManagerTab.Editors.cs": 944,
+    "SharedSource/Storage/XeTagFilter.cs": 933,
+    "ClientSource/UI/XeNetworkManagerTab.ContentsTree.cs": 932,
+    "ClientSource/UI/XeCraftingTab.LayoutAndQty.cs": 928,
+    "SharedSource/Storage/XeStorageService.PlayerTransfer.cs": 905,
+    "ClientSource/UI/XePowerCoreTab.cs": 899,
+    "SharedSource/Power/XeEnergyPoolService.cs": 895,
+    "ClientSource/UI/XeSubmarineMinimapWidget.cs": 880,
+    "ServerSource/Net/ServerMessenger.StorageAndLinks.cs": 872,
+    "ClientSource/UI/XeCraftingTab.RecipeDetail.cs": 868,
+    "SharedSource/Network/XeGrid.cs": 864,
+    "ClientSource/UI/XeDisplayEditorUiBuilder.cs": 862,
+    "SharedSource/Storage/XeStorageService.Mounts.cs": 860,
+    "SharedSource/Display/XeDisplayModels.cs": 853,
+    "ClientSource/UI/XeCabinetQuickRuleOverlay.cs": 850,
+    "SharedSource/Compat/IoStorageSlotStackAdapter.cs": 848,
+    "SharedSource/Storage/XeStorageService.MachinePull.cs": 845,
+    "ClientSource/UI/XeNetworkManagerTab.cs": 835,
+    "SharedSource/Storage/XeStorageService.PickupRestock.cs": 822,
+    "SharedSource/Core/XeVanillaIntegrationBridge.Store.cs": 816,
+    "ServerSource/Net/ServerMessenger.cs": 801,
+    "SharedSource/Storage/XeStorageService.VanillaQueries.cs": 789,
+    "SharedSource/Display/XeDisplayTelemetryService.cs": 777,
+    "ClientSource/UI/XeNetworkManagerTab.RuleEditor.cs": 775,
+    "ClientSource/UI/XePowerCoreTab.Popovers.cs": 775,
+    "ClientSource/UI/XeCraftingTab.JobMonitor.cs": 772,
+    "SharedSource/Storage/XeStorageService.BufferDrain.cs": 768,
+    "SharedSource/Network/XeNetworkService.LinksAndCommands.cs": 766,
+    "ClientSource/UI/XeDisplayEditorUiBuilder.Inspector.cs": 758,
+    "SharedSource/Storage/XeStorageService.AiAndLocate.cs": 756,
+    "SharedSource/Storage/XeConditionStorageBridge.cs": 739,
+    "SharedSource/Storage/XeStorageService.cs": 738,
+    "SharedSource/Display/XeHudLayoutCore.cs": 737,
+    "SharedSource/Core/XeHarmonyPatches.cs": 725,
+    "SharedSource/Storage/XeStorageService.VirtualCells.cs": 699,
+    "ClientSource/UI/XeNetworkManagerTab.RefreshAndSelection.cs": 681,
+}
+
+
+def audit_file_line_ratchet() -> list[str]:
+    violations: list[str] = []
+    checked = 0
+    for root_name in ("ClientSource", "SharedSource", "ServerSource"):
+        root = MOD_DIR / root_name
+        if not root.exists():
+            continue
+        for cs_path in sorted(root.rglob("*.cs")):
+            rel = cs_path.relative_to(MOD_DIR).as_posix()
+            n_lines = len(cs_path.read_text(encoding="utf-8", errors="replace").splitlines())
+            cap = _LEGACY_FILE_LINE_RATCHET.get(rel, _DEFAULT_FILE_LINE_CAP)
+            checked += 1
+            if n_lines > cap:
+                violations.append(f"{rel}: {n_lines} lines > cap {cap} (split into cohesive partial files)")
+    if violations:
+        fail("FILE_LINE_RATCHET violated:\n  " + "\n  ".join(violations))
+    return [f"FILE_LINE_RATCHET OK (checked={checked}, legacy={len(_LEGACY_FILE_LINE_RATCHET)}, default_cap={_DEFAULT_FILE_LINE_CAP})"]
+
+
+def audit_no_duplicate_machine_bridge_resolver() -> list[str]:
+    ui_dir = MOD_DIR / "ClientSource" / "UI"
+    violations: list[str] = []
+    for cs_path in sorted(ui_dir.glob("*.cs")):
+        if cs_path.name == "XeVanillaMachineUiHelper.cs":
+            continue
+        src = cs_path.read_text(encoding="utf-8", errors="replace")
+        rel = cs_path.relative_to(MOD_DIR).as_posix()
+        if re.search(r"\bFindHeaderRow\s*\(", src):
+            violations.append(f"{rel}: defines FindHeaderRow() (use XeVanillaMachineUiHelper.FindSectionHeaderRow)")
+        if "XeNodeRegistry.GetControllers(" in src and "ResolveGridForTerminal(" in src:
+            violations.append(f"{rel}: duplicates controller/grid resolution (use XeVanillaMachineUiHelper.TryResolveManagedMachineGrid)")
+    if violations:
+        fail("Duplicate vanilla machine bridge helper detected:\n  " + "\n  ".join(violations))
+    return ["NO_DUPLICATE_MACHINE_BRIDGE_RESOLVER OK"]
+
+
+def audit_feature_matrix_anchors() -> list[str]:
+    matrix_path = MOD_DIR / "docs" / "FEATURE_MATRIX.md"
+    if not matrix_path.exists():
+        fail("Missing docs/FEATURE_MATRIX.md")
+    text = matrix_path.read_text(encoding="utf-8", errors="replace")
+    tokens = re.findall(r"`([^`]+)`", text)
+
+    test_files: set[str] = set()
+    test_classes: set[str] = set()
+    for tdir in ("Tests", "Tests.Client"):
+        root = MOD_DIR / tdir
+        if not root.exists():
+            continue
+        for p in root.rglob("*.cs"):
+            test_files.add(p.stem)
+            content = p.read_text(encoding="utf-8", errors="replace")
+            for m in re.finditer(r"\bclass\s+(\w+Tests)\b", content):
+                test_classes.add(m.group(1))
+
+    missing: list[str] = []
+    checked_paths = 0
+    checked_tests = 0
+    for tok in tokens:
+        if tok.startswith(("ClientSource/", "SharedSource/", "ServerSource/", "docs/", "tools/")) and (tok.endswith(".cs") or tok.endswith("/")):
+            checked_paths += 1
+            target = MOD_DIR / tok.rstrip("/")
+            if not target.exists():
+                missing.append(f"path '{tok}' does not exist")
+        elif re.fullmatch(r"[A-Z]\w*Tests", tok):
+            checked_tests += 1
+            if tok not in test_files and tok not in test_classes:
+                missing.append(f"test class/file '{tok}' not found under Tests/ or Tests.Client/")
+    if missing:
+        fail("FEATURE_MATRIX_ANCHORS broken references:\n  " + "\n  ".join(missing))
+    return [f"FEATURE_MATRIX_ANCHORS OK (paths={checked_paths}, tests={checked_tests})"]
+
+
+def audit_no_scattered_interact_distance() -> list[str]:
+    hardcoded_re = re.compile(r"\bMaxFallbackInteractDistance\s*=\s*\d")
+    raw_can_interact_re = re.compile(r"\.CanInteractWith\([^)]*checkLinked:\s*false\)")
+    violations: list[str] = []
+    for root_name in ("SharedSource", "ServerSource"):
+        root = MOD_DIR / root_name
+        if not root.exists():
+            continue
+        for cs_path in sorted(root.rglob("*.cs")):
+            rel = cs_path.relative_to(MOD_DIR).as_posix()
+            if rel.endswith("SubmarineBoundaryGuard.cs") or "/AI/" in rel or "/Diagnostics/" in rel:
+                continue
+            for idx, line in enumerate(cs_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                code = line.split("//", 1)[0]
+                if hardcoded_re.search(code):
+                    violations.append(f"{rel}:{idx} -> hardcoded MaxFallbackInteractDistance (reference SubmarineBoundaryGuard.MaxInteractionDistance)")
+                if raw_can_interact_re.search(code):
+                    violations.append(f"{rel}:{idx} -> raw CanInteractWith(..., checkLinked: false) (use SubmarineBoundaryGuard.CanInteract)")
+    if violations:
+        fail("NO_SCATTERED_INTERACT_DISTANCE violated:\n  " + "\n  ".join(violations))
+    return ["NO_SCATTERED_INTERACT_DISTANCE OK"]
 
 
 def main() -> None:
@@ -1151,7 +1360,13 @@ def main() -> None:
     lines.extend(audit_no_raw_unloading_check())
     lines.extend(audit_client_s2c_drop_guard())
     lines.extend(audit_no_raw_json_options())
+    lines.extend(audit_no_raw_ui_color())
+    lines.extend(audit_no_raw_ui_widget_ctor())
     lines.extend(audit_ssot_primitives_present())
+    lines.extend(audit_file_line_ratchet())
+    lines.extend(audit_no_duplicate_machine_bridge_resolver())
+    lines.extend(audit_feature_matrix_anchors())
+    lines.extend(audit_no_scattered_interact_distance())
     for l in lines:
         print(f"[PASS] {l}")
 

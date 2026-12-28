@@ -5,6 +5,7 @@ using Barotrauma.Items.Components;
 using XenoEnergistics.Automation;
 using XenoEnergistics.Compat;
 using XenoEnergistics.Core;
+using XenoEnergistics.Network;
 using XenoEnergistics.Protocol;
 using Microsoft.Xna.Framework;
 
@@ -277,12 +278,6 @@ namespace XenoEnergistics.Storage
                 return true;
             }
 
-            if (_boundNetwork != null && !_boundNetwork.CanInteractWithEntity(actor, targetItem.ID))
-            {
-                failResult = XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized");
-                return false;
-            }
-
             if (targetItem.Submarine != null &&
                 !XePermissionGuard.IsSameTeamForSubmarineAccess(
                     actor.TeamID,
@@ -293,15 +288,27 @@ namespace XenoEnergistics.Storage
                 return false;
             }
 
-            bool isSelected = actor.SelectedItem == targetItem || actor.SelectedSecondaryItem == targetItem;
-            float dist = Vector2.Distance(actor.WorldPosition, targetItem.WorldPosition);
-            if (dist > MaxFallbackInteractDistance && !isSelected)
+            if (_boundNetwork != null)
             {
-                failResult = XeCommandResult.Fail(XeResultCode.OutOfRange, "xe.result.outofrange");
-                return false;
+                if (!_boundNetwork.CanInteractWithEntity(actor, targetItem.ID))
+                {
+                    float maxDist = Math.Max(SubmarineBoundaryGuard.MaxInteractionDistance, targetItem.InteractDistance);
+                    float distSq = Vector2.DistanceSquared(actor.WorldPosition, targetItem.WorldPosition);
+                    failResult = (!float.IsFinite(distSq) || distSq > maxDist * maxDist) &&
+                                 !SubmarineBoundaryGuard.IsLinkedSideBySideOpen(actor, targetItem)
+                        ? XeCommandResult.Fail(XeResultCode.OutOfRange, "xe.result.outofrange")
+                        : XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized");
+                    return false;
+                }
+                failResult = default;
+                return true;
             }
 
-            if (!isSelected && !actor.CanInteractWith(targetItem, checkLinked: false))
+            bool isSelected = actor.SelectedItem == targetItem ||
+                              actor.SelectedSecondaryItem == targetItem ||
+                              SubmarineBoundaryGuard.IsLinkedSideBySideOpen(actor, targetItem);
+            float dist = Vector2.Distance(actor.WorldPosition, targetItem.WorldPosition);
+            if (dist > MaxFallbackInteractDistance && !isSelected)
             {
                 failResult = XeCommandResult.Fail(XeResultCode.OutOfRange, "xe.result.outofrange");
                 return false;

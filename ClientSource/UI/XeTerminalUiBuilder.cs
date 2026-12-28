@@ -330,10 +330,10 @@ namespace XenoEnergistics.UI
                 CanBeFocused = true,
                 HoverCursor = CursorState.Default
             };
-            statusLamp = new GUITickBox(new RectTransform(Vector2.One, statusLampHoverHost.RectTransform, Anchor.CenterLeft), string.Empty, GUIStyle.SmallFont, "IndicatorLightGreen")
+            statusLamp = XeUiKit.Init(XeUiKit.CreateTickBox(new RectTransform(Vector2.One, statusLampHoverHost.RectTransform, Anchor.CenterLeft), string.Empty, GUIStyle.SmallFont, "IndicatorLightGreen"), _w =>
             {
-                Selected = true
-            };
+                _w.Selected = true;
+            });
             statusLamp.TextBlock.AutoScaleHorizontal = true;
             XeUiKit.MakeReadOnlyLamp(statusLamp);
 
@@ -567,11 +567,11 @@ namespace XenoEnergistics.UI
                 AbsoluteSpacing = XeUiKit.GapXs
             };
 
-            searchBox = new GUITextBox(new RectTransform(new Vector2(0.46f, 1f), searchRow.RectTransform), viewModel.SearchQuery, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true)
+            searchBox = XeUiKit.Init(XeUiKit.CreateTextBox(new RectTransform(new Vector2(0.46f, 1f), searchRow.RectTransform), viewModel.SearchQuery, null, null, Alignment.Left, wrap: false, "", null, createClearButton: true), _w =>
             {
-                OverflowClip = true,
-                ToolTip = TextManager.Get("xe.ui.searchtip")
-            };
+                _w.OverflowClip = true;
+                _w.ToolTip = TextManager.Get("xe.ui.searchtip");
+            });
             searchBox.OnTextChanged += (_, text) =>
             {
                 viewModel.SearchQuery = text ?? string.Empty;
@@ -690,30 +690,30 @@ namespace XenoEnergistics.UI
                 AbsoluteSpacing = Math.Max(2, GUI.IntScale(3f))
             };
 
-            var allBtn = new GUIButton(new RectTransform(new Point(catBtnSz, catBtnSz), catIconsRow.RectTransform, Anchor.CenterLeft, isFixedSize: true), Alignment.Center, "CategoryButton.All")
+            var allBtn = XeUiKit.Init(XeUiKit.CreateButton(new RectTransform(new Point(catBtnSz, catBtnSz), catIconsRow.RectTransform, Anchor.CenterLeft, isFixedSize: true), Alignment.Center, "CategoryButton.All"), _w =>
             {
-                ToolTip = TextManager.Get("MapEntityCategory.All"),
-                Selected = !viewModel.CategoryFilter.HasValue && !viewModel.WhitelistOnlyFilter,
-                UserData = null,
-                OnClicked = OnCategoryClicked
-            };
+                _w.ToolTip = TextManager.Get("MapEntityCategory.All");
+                _w.Selected = !viewModel.CategoryFilter.HasValue && !viewModel.WhitelistOnlyFilter;
+                _w.UserData = null;
+                _w.OnClicked = OnCategoryClicked;
+            });
             categoryButtons.Add(allBtn);
 
             for (int i = 0; i < FilterCategories.Length; i++)
             {
                 var cat = FilterCategories[i];
-                var catBtn = new GUIButton(new RectTransform(new Point(catBtnSz, catBtnSz), catIconsRow.RectTransform, Anchor.CenterLeft, isFixedSize: true), Alignment.Center, "CategoryButton." + cat)
+                var catBtn = XeUiKit.Init(XeUiKit.CreateButton(new RectTransform(new Point(catBtnSz, catBtnSz), catIconsRow.RectTransform, Anchor.CenterLeft, isFixedSize: true), Alignment.Center, "CategoryButton." + cat), _w =>
                 {
-                    ToolTip = TextManager.Get("MapEntityCategory." + cat),
-                    Selected = viewModel.CategoryFilter == cat && !viewModel.WhitelistOnlyFilter,
-                    UserData = cat,
-                    OnClicked = OnCategoryClicked
-                };
+                    _w.ToolTip = TextManager.Get("MapEntityCategory." + cat);
+                    _w.Selected = viewModel.CategoryFilter == cat && !viewModel.WhitelistOnlyFilter;
+                    _w.UserData = cat;
+                    _w.OnClicked = OnCategoryClicked;
+                });
                 categoryButtons.Add(catBtn);
             }
 
             // Subtle vertical divider between vanilla category filters and personal whitelist star
-            XeUiKit.VDivider(catIconsRow.RectTransform, heightPx: XeUiKit.DividerH, color: new Color(90, 125, 120, 140));
+            XeUiKit.VDivider(catIconsRow.RectTransform, heightPx: XeUiKit.DividerH, color: XeUiPalette.WithAlpha(XeUiPalette.BorderTealStrong, 140));
 
             // Vanilla CategoryButton.* glyphs fill ~62% of their 64x64 canvas (centerY=0.504);
             // GUIStarIconBright fills 84.4% of its 45x45 canvas (centerY=0.556) — match visually & lift by 1-2px.
@@ -880,8 +880,8 @@ namespace XenoEnergistics.UI
 
             var inner = new GUIFrame(new RectTransform(new Vector2(0.96f, 0.96f), defaultPresetPopover.RectTransform, Anchor.Center), style: null)
             {
-                Color = new Color(12, 19, 22, 248),
-                OutlineColor = new Color(75, 130, 128, 175),
+                Color = XeUiPalette.WithAlpha(XeUiPalette.ChartBg, 248),
+                OutlineColor = XeUiPalette.WithAlpha(XeUiPalette.PrimaryBtnPressed, 175),
                 CanBeFocused = true
             };
 
@@ -907,22 +907,22 @@ namespace XenoEnergistics.UI
             {
                 string key = cycle[i];
                 var (label, sprite, tint) = ResolveDefaultPresetVisual(key);
-                var rowBtn = new GUIButton(
+                var rowBtn = XeUiKit.Init(XeUiKit.CreateButton(
                     new RectTransform(new Point((int)(popW * 0.90f), rowH), col.RectTransform, isFixedSize: true),
                     string.Empty,
-                    style: null)
+                    style: null), _w =>
                 {
-                    Color = Color.Transparent,
-                    HoverColor = new Color(169, 212, 187, 45),
-                    SelectedColor = new Color(118, 234, 218, 40),
-                    PressedColor = new Color(169, 212, 187, 75),
-                    OutlineColor = Color.Transparent,
-                    OnClicked = (_, _) =>
+                    _w.Color = Color.Transparent;
+                    _w.HoverColor = XeUiPalette.WithAlpha(XeUiPalette.TextSage, 45);
+                    _w.SelectedColor = XeUiPalette.WithAlpha(XeUiPalette.AccentTealBright, 40);
+                    _w.PressedColor = XeUiPalette.WithAlpha(XeUiPalette.TextSage, 75);
+                    _w.OutlineColor = Color.Transparent;
+                    _w.OnClicked = (_, _) =>
                     {
                         ApplyDefaultOpenPreset(key);
                         return true;
-                    }
-                };
+                    };
+                });
 
                 var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.96f, 0.88f), rowBtn.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
                 {
@@ -944,11 +944,11 @@ namespace XenoEnergistics.UI
                     CanBeFocused = false
                 };
 
-                var check = new GUITickBox(new RectTransform(new Vector2(0.56f, 0.56f), rowLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight), string.Empty, GUIStyle.SmallFont, "IndicatorLightGreen")
+                var check = XeUiKit.Init(XeUiKit.CreateTickBox(new RectTransform(new Vector2(0.56f, 0.56f), rowLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight), string.Empty, GUIStyle.SmallFont, "IndicatorLightGreen"), _w =>
                 {
-                    Selected = true,
-                    Visible = false
-                };
+                    _w.Selected = true;
+                    _w.Visible = false;
+                });
                 XeUiKit.MakeReadOnlyLamp(check);
 
                 defaultPresetRows.Add((key, rowBtn, check));

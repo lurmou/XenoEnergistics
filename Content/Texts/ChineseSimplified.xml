@@ -302,10 +302,10 @@
   <xe.bus.copyquota>从柜抄录</xe.bus.copyquota>
   <xe.bus.copyquota.tip>自动读取所绑储物柜里当前的物品与数量，生成「补给配额」填入左侧（可用物品优先）</xe.bus.copyquota.tip>
   <xe.ui.fabpull>XE 补料</xe.ui.fabpull>
-  <xe.ui.fabpull.tip>从同艇在线 XE 存储网络自动抽取所选配方尚缺的材料放入输入槽</xe.ui.fabpull.tip>
+  <xe.ui.fabpull.tip>按加工台当前制造数量从 XE 补料至输入槽（点下方「制造」可直接取料开造）</xe.ui.fabpull.tip>
   <xe.msg.fabpulled>已从 XE 补料 %1 件</xe.msg.fabpulled>
   <xe.msg.fabready>材料已齐备，无需补料</xe.msg.fabready>
-  <xe.msg.fabmissing>XE 缺料或输入槽已满</xe.msg.fabmissing>
+  <xe.msg.fabmissing>XE 网络材料不足</xe.msg.fabmissing>
   <xe.msg.extractedfloor>已提取 %1 件并放置在脚边</xe.msg.extractedfloor>
 
   <entityname.xe_display_panel>XE 模块化监控屏</entityname.xe_display_panel>
@@ -1003,4 +1003,37 @@
   <xe.hud.outofrange>超出信号范围</xe.hud.outofrange>
   <xe.net.cabcontents.protected>任务/禁取</xe.net.cabcontents.protected>
   <xe.net.cabcontents.protected.tip>任务或受保护物品（原版禁取/非己方归属）：禁止自动抽取与搬移。</xe.net.cabcontents.protected.tip>
+  <xe.craft.sort.skill>技能要求</xe.craft.sort.skill>
+  <xe.craft.sort.price>价格</xe.craft.sort.price>
+  <xe.msg.deconreturned>已回传 %1 件产物至 XE</xe.msg.deconreturned>
+  <xe.msg.deconempty>输出槽无可回传物品</xe.msg.deconempty>
+  <xe.msg.deconbusy>解构仪正在执行 XE 自动任务</xe.msg.deconbusy>
+  <xe.ui.fab.status.select>选择配方以查看 XE 仓库存量</xe.ui.fab.status.select>
+  <xe.ui.fab.status.ready>材料齐备</xe.ui.fab.status.ready>
+  <xe.ui.fab.status.subcraft>可递归合成</xe.ui.fab.status.subcraft>
+  <xe.ui.fab.status.missing>缺：%1</xe.ui.fab.status.missing>
+  <xe.ui.fab.status.offline>网络离线</xe.ui.fab.status.offline>
+  <xe.ui.fab.stock>库存 %1</xe.ui.fab.stock>
+  <xe.ui.fab.craft>XE 制造</xe.ui.fab.craft>
+  <xe.ui.fab.craft.tip>通过 XE 自动制造管线递归下单 %1 份</xe.ui.fab.craft.tip>
+  <xe.ui.fab.autorule.add>+自动补货</xe.ui.fab.autorule.add>
+  <xe.ui.fab.autorule.active>补货：%1</xe.ui.fab.autorule.active>
+  <xe.ui.fab.autorule.title>自动补货</xe.ui.fab.autorule.title>
+  <xe.ui.fab.autorule.save>保存</xe.ui.fab.autorule.save>
+  <xe.ui.fab.autorule.delete>删除</xe.ui.fab.autorule.delete>
+  <xe.ui.decon.autoreturn>自动回传 XE</xe.ui.decon.autoreturn>
+  <xe.ui.decon.autoreturn.tip>手动解构产生的物品自动按规则吸回在线 XE 网络</xe.ui.decon.autoreturn.tip>
+  <xe.ui.decon.return>一键入库</xe.ui.decon.return>
+  <xe.ui.decon.return.tip>立即将输出槽中所有安全物品送回在线 XE 网络</xe.ui.decon.return.tip>
+  <xe.ui.fab.returninput>清空输入槽</xe.ui.fab.returninput>
+  <xe.ui.fab.returninput.tip>将输入槽内所有安全物品送回在线 XE 网络</xe.ui.fab.returninput.tip>
+  <xe.ui.fab.fav.title>快捷收藏</xe.ui.fab.fav.title>
+  <xe.ui.fab.fav.on>已收藏（已同步至 XE 终端）</xe.ui.fab.fav.on>
+  <xe.ui.fab.fav.off>未收藏（点击收藏至 XE 终端）</xe.ui.fab.fav.off>
+  <xe.ui.fab.pull.hint>左键：按当前制造数量 (×%1) 补料至输入槽</xe.ui.fab.pull.hint>
+  <xe.ui.fab.direct.hint>点下方「制造」可直接从 XE 取料开造</xe.ui.fab.direct.hint>
+  <xe.ui.fab.auto.hint>点击配置该物品的 XE 自动补货目标库存</xe.ui.fab.auto.hint>
+  <xe.msg.fabinputfull>输入槽空间不足，无法装入原料</xe.msg.fabinputfull>
+  <xe.msg.fabpulledpartialspace>输入槽放不下全部，已补齐 %1 份原料</xe.msg.fabpulledpartialspace>
+  <xe.msg.fabpulledpartialstock>XE 库存不足，已按可用库存补齐 %1 份</xe.msg.fabpulledpartialstock>
 </infotexts>

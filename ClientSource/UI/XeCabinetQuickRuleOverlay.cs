@@ -20,8 +20,8 @@ namespace XenoEnergistics.UI
     /// </summary>
     public static class XeCabinetQuickRuleOverlay
     {
-        private static readonly Color VanillaIconTint = new(169, 212, 187, 255);
-        private static readonly Color VanillaIconHoverTint = new(220, 220, 220, 255);
+        private static readonly Color VanillaIconTint = XeUiPalette.TextSage;
+        private static readonly Color VanillaIconHoverTint = XeUiPalette.WithAlpha(XeUiPalette.TextSecondary, 255);
 
         private sealed class HeaderState
         {
@@ -157,47 +157,47 @@ namespace XenoEnergistics.UI
                 GUIButton btn;
                 if (buttonLayout != null)
                 {
-                    btn = new GUIButton(
+                    btn = XeUiKit.Init(XeUiKit.CreateButton(
                         new RectTransform(Vector2.One, buttonLayout.RectTransform, scaleBasis: ScaleBasis.Smallest),
                         string.Empty,
-                        style: null)
+                        style: null), _w =>
                     {
-                        Color = Color.Transparent,
-                        HoverColor = Color.Transparent,
-                        PressedColor = Color.Transparent,
-                        SelectedColor = Color.Transparent,
-                        IgnoreLayoutGroups = false,
-                        Visible = true,
-                        OnClicked = (_, _) =>
+                        _w.Color = Color.Transparent;
+                        _w.HoverColor = Color.Transparent;
+                        _w.PressedColor = Color.Transparent;
+                        _w.SelectedColor = Color.Transparent;
+                        _w.IgnoreLayoutGroups = false;
+                        _w.Visible = true;
+                        _w.OnClicked = (_, _) =>
                         {
                             TogglePopup(ic);
                             return true;
-                        }
-                    };
+                        };
+                    });
                 }
                 else
                 {
                     int fallbackSize = GUI.IntScale(24f);
-                    btn = new GUIButton(
+                    btn = XeUiKit.Init(XeUiKit.CreateButton(
                         new RectTransform(new Point(fallbackSize, fallbackSize), guiFrame.RectTransform, Anchor.TopRight, isFixedSize: true)
                         {
                             AbsoluteOffset = new Point(GUI.IntScale(12f), GUIStyle.ItemFrameTopBarHeight + GUI.IntScale(8f))
                         },
                         string.Empty,
-                        style: null)
+                        style: null), _w =>
                     {
-                        Color = Color.Transparent,
-                        HoverColor = Color.Transparent,
-                        PressedColor = Color.Transparent,
-                        SelectedColor = Color.Transparent,
-                        IgnoreLayoutGroups = true,
-                        Visible = true,
-                        OnClicked = (_, _) =>
+                        _w.Color = Color.Transparent;
+                        _w.HoverColor = Color.Transparent;
+                        _w.PressedColor = Color.Transparent;
+                        _w.SelectedColor = Color.Transparent;
+                        _w.IgnoreLayoutGroups = true;
+                        _w.Visible = true;
+                        _w.OnClicked = (_, _) =>
                         {
                             TogglePopup(ic);
                             return true;
-                        }
-                    };
+                        };
+                    });
                 }
 
                 GUIImage? iconImg = null;
@@ -365,39 +365,39 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.01f
             };
-            modeKeepBtn = new GUIButton(new RectTransform(new Vector2(0.38f, 0.96f), headerRow.RectTransform),
-                TextManager.Get("xe.ui.cabxe.mode.keep").Fallback("Keep Only"), Alignment.Center, "GUIButtonSmallFreeScale")
+            modeKeepBtn = XeUiKit.Init(XeUiKit.CreateButton(new RectTransform(new Vector2(0.38f, 0.96f), headerRow.RectTransform),
+                TextManager.Get("xe.ui.cabxe.mode.keep").Fallback("Keep Only"), Alignment.Center, "GUIButtonSmallFreeScale"), _w =>
             {
-                ToolTip = TextManager.Get("xe.ui.cabxe.mode.keep.tip").Fallback("Keep listed items in cabinet when sorting/importing"),
-                OnClicked = (_, _) =>
+                _w.ToolTip = TextManager.Get("xe.ui.cabxe.mode.keep.tip").Fallback("Keep listed items in cabinet when sorting/importing");
+                _w.OnClicked = (_, _) =>
                 {
                     SwitchMode(toPickupOut: false);
                     return true;
-                }
-            };
+                };
+            });
             modeKeepBtn.TextBlock.AutoScaleHorizontal = true;
 
-            modeQuotaBtn = new GUIButton(new RectTransform(new Vector2(0.42f, 0.96f), headerRow.RectTransform),
-                TextManager.Get("xe.ui.cabxe.mode.quota").Fallback("Stock Quota"), Alignment.Center, "GUIButtonSmallFreeScale")
+            modeQuotaBtn = XeUiKit.Init(XeUiKit.CreateButton(new RectTransform(new Vector2(0.42f, 0.96f), headerRow.RectTransform),
+                TextManager.Get("xe.ui.cabxe.mode.quota").Fallback("Stock Quota"), Alignment.Center, "GUIButtonSmallFreeScale"), _w =>
             {
-                ToolTip = TextManager.Get("xe.ui.cabxe.mode.quota.tip").Fallback("Maintain target stock quota: auto-restock deficits and reclaim excess"),
-                OnClicked = (_, _) =>
+                _w.ToolTip = TextManager.Get("xe.ui.cabxe.mode.quota.tip").Fallback("Maintain target stock quota: auto-restock deficits and reclaim excess");
+                _w.OnClicked = (_, _) =>
                 {
                     SwitchMode(toPickupOut: true);
                     return true;
-                }
-            };
+                };
+            });
             modeQuotaBtn.TextBlock.AutoScaleHorizontal = true;
 
-            var syncBtn = new GUIButton(new RectTransform(new Vector2(0.09f, 0.96f), headerRow.RectTransform), string.Empty, Alignment.Center, "GUIButtonSmallFreeScale")
+            var syncBtn = XeUiKit.Init(XeUiKit.CreateButton(new RectTransform(new Vector2(0.09f, 0.96f), headerRow.RectTransform), string.Empty, Alignment.Center, "GUIButtonSmallFreeScale"), _w =>
             {
-                ToolTip = TextManager.Get("xe.bus.rebalance.tip").Fallback("Immediately reclaim excess and restock deficits"),
-                OnClicked = (_, _) =>
+                _w.ToolTip = TextManager.Get("xe.bus.rebalance.tip").Fallback("Immediately reclaim excess and restock deficits");
+                _w.OnClicked = (_, _) =>
                 {
                     XeCommandBus.RequestRebalanceBus(activeCabinetId, Character.Controlled, sourceTerminalId: 0);
                     return true;
-                }
-            };
+                };
+            });
             if (XeRuleIconHelper.GetBalanceIconSprite() is { } syncSprite)
             {
                 new GUIImage(new RectTransform(new Vector2(0.76f, 0.76f), syncBtn.RectTransform, Anchor.Center), syncSprite, scaleToFit: true)
@@ -412,26 +412,26 @@ namespace XenoEnergistics.UI
                 syncBtn.Text = "↻";
             }
 
-            new GUIButton(new RectTransform(new Vector2(0.09f, 0.96f), headerRow.RectTransform), "×", Alignment.Center, "GUIButtonSmallFreeScale")
+            XeUiKit.Init(XeUiKit.CreateButton(new RectTransform(new Vector2(0.09f, 0.96f), headerRow.RectTransform), "×", Alignment.Center, "GUIButtonSmallFreeScale"), _w =>
             {
-                OnClicked = (_, _) =>
+                _w.OnClicked = (_, _) =>
                 {
                     ClosePopup();
                     return true;
-                }
-            };
+                };
+            });
 
             // Single rule-chip drop zone (0.48f) — drag items directly from the open cabinet or inventory
             var ruleHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.48f), body.RectTransform), "InnerFrameDark")
             {
-                OutlineColor = new Color(75, 165, 185, 170),
+                OutlineColor = XeUiPalette.WithAlpha(XeUiPalette.BorderTeal, 170),
                 CanBeFocused = false
             };
-            ruleChipList = new GUIListBox(new RectTransform(new Vector2(0.96f, 0.92f), ruleHost.RectTransform, Anchor.Center), isHorizontal: true);
+            ruleChipList = XeUiKit.CreateListBox(new RectTransform(new Vector2(0.96f, 0.92f), ruleHost.RectTransform, Anchor.Center), isHorizontal: true);
             XeRuleChipStrip.ConfigureHorizontalChipStrip(ruleChipList, spacing: 5);
             emptyRuleHint = new GUITextBlock(new RectTransform(new Vector2(0.92f, 0.88f), ruleHost.RectTransform, Anchor.Center),
                 TextManager.Get("xe.ui.cabxe.drophint").Fallback("Drop item here to add rule"),
-                new Color(155, 180, 188),
+                XeUiPalette.TextMutedGray,
                 GUIStyle.SmallFont,
                 Alignment.Center)
             {
@@ -450,17 +450,17 @@ namespace XenoEnergistics.UI
                 CanBeFocused = false
             };
 
-            invertKeepTick = new GUITickBox(new RectTransform(Vector2.One, tickHost.RectTransform),
-                TextManager.Get("xe.bus.invertkeep").Fallback("Invert"), GUIStyle.SmallFont)
+            invertKeepTick = XeUiKit.Init(XeUiKit.CreateTickBox(new RectTransform(Vector2.One, tickHost.RectTransform),
+                TextManager.Get("xe.bus.invertkeep").Fallback("Invert"), GUIStyle.SmallFont), _w =>
             {
-                ToolTip = TextManager.Get("xe.bus.invertkeep.tip"),
-                OnSelected = tb =>
+                _w.ToolTip = TextManager.Get("xe.bus.invertkeep.tip");
+                _w.OnSelected = tb =>
                 {
                     workingConfig.InvertKeepList = tb.Selected;
                     CommitConfig();
                     return true;
-                }
-            };
+                };
+            });
             invertKeepTick.TextBlock.AutoScaleHorizontal = true;
 
             quotaTicksRow = new GUILayoutGroup(new RectTransform(Vector2.One, tickHost.RectTransform), isHorizontal: true, Anchor.CenterLeft)
@@ -469,30 +469,30 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.04f
             };
 
-            reclaimUnlistedTick = new GUITickBox(new RectTransform(new Vector2(0.48f, 1f), quotaTicksRow.RectTransform),
-                TextManager.Get("xe.bus.reclaimunlisted.short").Fallback("Clear Junk"), GUIStyle.SmallFont)
+            reclaimUnlistedTick = XeUiKit.Init(XeUiKit.CreateTickBox(new RectTransform(new Vector2(0.48f, 1f), quotaTicksRow.RectTransform),
+                TextManager.Get("xe.bus.reclaimunlisted.short").Fallback("Clear Junk"), GUIStyle.SmallFont), _w =>
             {
-                ToolTip = TextManager.Get("xe.bus.reclaimunlisted.tip").Fallback("Also reclaim items not in the quota list (off by default)"),
-                OnSelected = tb =>
+                _w.ToolTip = TextManager.Get("xe.bus.reclaimunlisted.tip").Fallback("Also reclaim items not in the quota list (off by default)");
+                _w.OnSelected = tb =>
                 {
                     workingConfig.ReclaimUnlisted = tb.Selected;
                     CommitConfig();
                     return true;
-                }
-            };
+                };
+            });
             reclaimUnlistedTick.TextBlock.AutoScaleHorizontal = true;
 
-            restockFromCellsOnlyTick = new GUITickBox(new RectTransform(new Vector2(0.48f, 1f), quotaTicksRow.RectTransform),
-                TextManager.Get("xe.bus.cellsonly.short").Fallback("Cells Only"), GUIStyle.SmallFont)
+            restockFromCellsOnlyTick = XeUiKit.Init(XeUiKit.CreateTickBox(new RectTransform(new Vector2(0.48f, 1f), quotaTicksRow.RectTransform),
+                TextManager.Get("xe.bus.cellsonly.short").Fallback("Cells Only"), GUIStyle.SmallFont), _w =>
             {
-                ToolTip = TextManager.Get("xe.bus.cellsonly.tip").Fallback("Restock only from ME virtual storage cells without pulling from other physical cabinets"),
-                OnSelected = tb =>
+                _w.ToolTip = TextManager.Get("xe.bus.cellsonly.tip").Fallback("Restock only from ME virtual storage cells without pulling from other physical cabinets");
+                _w.OnSelected = tb =>
                 {
                     workingConfig.RestockFromCellsOnly = tb.Selected;
                     CommitConfig();
                     return true;
-                }
-            };
+                };
+            });
             restockFromCellsOnlyTick.TextBlock.AutoScaleHorizontal = true;
 
             feedbackLabel = new GUITextBlock(new RectTransform(new Vector2(0.36f, 1f), footerRow.RectTransform),
@@ -559,25 +559,8 @@ namespace XenoEnergistics.UI
         private static void PositionPopoverNearCabinet()
         {
             if (popoverFrame == null) { return; }
-            int w = popoverFrame.RectTransform.NonScaledSize.X;
-            int h = popoverFrame.RectTransform.NonScaledSize.Y;
-            int screenW = GameMain.GraphicsWidth;
-            int screenH = GameMain.GraphicsHeight;
-
-            if (activeContainer?.GuiFrame is { Rect: var r } && r.Width > 0)
-            {
-                int x = r.Right + GUI.IntScale(8f);
-                if (x + w > screenW - 8)
-                {
-                    x = Math.Max(8, r.X - w - GUI.IntScale(8f));
-                }
-                int y = Math.Clamp(r.Y, 8, Math.Max(8, screenH - h - 8));
-                popoverFrame.RectTransform.AbsoluteOffset = new Point(x, y);
-            }
-            else
-            {
-                popoverFrame.RectTransform.AbsoluteOffset = new Point((screenW - w) / 2, (screenH - h) / 2);
-            }
+            var rect = activeContainer?.GuiFrame?.Rect ?? Rectangle.Empty;
+            XeVanillaMachineUiHelper.PositionPopoverNearRect(popoverFrame, rect);
         }
 
         private static void SyncPopoverVisuals(bool forceRebuild)
@@ -744,7 +727,9 @@ namespace XenoEnergistics.UI
                 character == null || character != Character.Controlled ||
                 character.Removed || character.IsDead ||
                 activeContainer?.Item == null || activeContainer.Item.Removed ||
-                character.SelectedItem != activeContainer.Item ||
+                !(character.SelectedItem == activeContainer.Item ||
+                  character.SelectedSecondaryItem == activeContainer.Item ||
+                  XenoEnergistics.Network.SubmarineBoundaryGuard.IsLinkedSideBySideOpen(character, activeContainer.Item)) ||
                 PlayerInput.KeyHit(Keys.Escape))
             {
                 ClosePopup();
@@ -805,8 +790,8 @@ namespace XenoEnergistics.UI
 
         public static void HandleDraw(SpriteBatch spriteBatch)
         {
-            if (!IsOpen || popoverFrame == null) { return; }
-            popoverFrame.DrawManually(spriteBatch);
+            // Popover Frame + children are drawn atomically by GUI.Draw via AddToGUIUpdateList(order: 10)
+            // so the outer frame is never buried behind linked side-by-side item windows.
         }
 
         private static void EnsureSubscribed()

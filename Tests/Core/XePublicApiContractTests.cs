@@ -116,5 +116,73 @@ namespace XenoEnergistics.Tests.Core
             }
             Assert.Null(t.GetMethod("Clear", BindingFlags.Public | BindingFlags.Static));
         }
+
+        [Fact]
+        public void XeApi_V1_AdditiveAccessibleAndClientSyncSignatures_AreIntact()
+        {
+            var apiType = typeof(XeApi);
+
+            var tryGetAccessible = apiType.GetMethod(
+                "TryGetPlayerAccessibleItemCount",
+                BindingFlags.Public | BindingFlags.Static,
+                binder: null,
+                types: new[] { typeof(Identifier), typeof(int).MakeByRefType(), typeof(int).MakeByRefType(), typeof(Character), typeof(bool) },
+                modifiers: null);
+            Assert.NotNull(tryGetAccessible);
+            Assert.Equal(typeof(bool), tryGetAccessible!.ReturnType);
+
+            var getAccessible = apiType.GetMethod(
+                "GetPlayerAccessibleItemCounts",
+                BindingFlags.Public | BindingFlags.Static,
+                binder: null,
+                types: new[] { typeof(Character), typeof(bool) },
+                modifiers: null);
+            Assert.NotNull(getAccessible);
+            Assert.Equal(typeof(IReadOnlyList<XeItemStockSummary>), getAccessible!.ReturnType);
+
+            var tryExtractInv = apiType.GetMethod(
+                "TryExtractAccessibleItemToInventory",
+                BindingFlags.Public | BindingFlags.Static,
+                binder: null,
+                types: new[] { typeof(Identifier), typeof(int), typeof(Inventory), typeof(int).MakeByRefType(), typeof(int).MakeByRefType(), typeof(Character), typeof(bool) },
+                modifiers: null);
+            Assert.NotNull(tryExtractInv);
+            Assert.Equal(typeof(bool), tryExtractInv!.ReturnType);
+
+            var tryRequestExtract = apiType.GetMethod(
+                "TryRequestExtractAccessibleItem",
+                BindingFlags.Public | BindingFlags.Static,
+                binder: null,
+                types: new[] { typeof(Identifier), typeof(int), typeof(ushort), typeof(Character), typeof(bool) },
+                modifiers: null);
+            Assert.NotNull(tryRequestExtract);
+            Assert.Equal(typeof(bool), tryRequestExtract!.ReturnType);
+
+            var refresh = apiType.GetMethod(
+                "RequestClientAccessibleStockRefresh",
+                BindingFlags.Public | BindingFlags.Static,
+                binder: null,
+                types: Type.EmptyTypes,
+                modifiers: null);
+            Assert.NotNull(refresh);
+            Assert.Equal(typeof(bool), refresh!.ReturnType);
+
+            var syncedEvent = apiType.GetEvent("OnClientAccessibleStockSynced", BindingFlags.Public | BindingFlags.Static);
+            Assert.NotNull(syncedEvent);
+            Assert.Equal(typeof(Action), syncedEvent!.EventHandlerType);
+
+            // Wire protocol contract for remote extraction
+            Assert.Equal(68, (int)XenoEnergistics.Protocol.XeNetHeader.ApiExtractItemRequest);
+            var reqType = typeof(XenoEnergistics.Protocol.XeNetApiExtractItemRequest);
+            Assert.NotNull(reqType.GetField(nameof(XenoEnergistics.Protocol.XeNetApiExtractItemRequest.ItemIdentifier)));
+            Assert.NotNull(reqType.GetField(nameof(XenoEnergistics.Protocol.XeNetApiExtractItemRequest.Count)));
+            Assert.NotNull(reqType.GetField(nameof(XenoEnergistics.Protocol.XeNetApiExtractItemRequest.TargetContainerId)));
+            Assert.NotNull(reqType.GetField(nameof(XenoEnergistics.Protocol.XeNetApiExtractItemRequest.RespectAiLock)));
+
+            // Safe guards for invalid parameters
+            Assert.False(XeApi.TryRequestExtractAccessibleItem(Identifier.Empty, 1));
+            Assert.False(XeApi.TryRequestExtractAccessibleItem(new Identifier("steel"), 0));
+            Assert.False(XeApi.TryRequestExtractAccessibleItem(new Identifier("steel"), -5));
+        }
     }
 }

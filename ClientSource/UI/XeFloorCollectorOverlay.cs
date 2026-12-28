@@ -149,7 +149,7 @@ namespace XenoEnergistics.UI
                     filterRow.RectTransform,
                     chipSz,
                     sprite,
-                    new Color(196, 218, 214, 232),
+                    XeUiPalette.WithAlpha(XeUiPalette.TextSecondary, 232),
                     label,
                     () =>
                     {
@@ -209,7 +209,7 @@ namespace XenoEnergistics.UI
                     MinSize = new Point(0, 80)
                 },
                 "InnerFrameDark");
-            resultListBox = new GUIListBox(new RectTransform(new Vector2(0.97f, 0.94f), listHost.RectTransform, Anchor.Center));
+            resultListBox = XeUiKit.CreateListBox(new RectTransform(new Vector2(0.97f, 0.94f), listHost.RectTransform, Anchor.Center));
 
             // Status line (fixed px)
             int statusH = Math.Max(18, GUI.IntScale(20f));
@@ -257,14 +257,14 @@ namespace XenoEnergistics.UI
                 if (enabled)
                 {
                     frame.OutlineColor = XeRuleIconHelper.AllowColor;
-                    frame.Color = new Color(32, 84, 54, 238);
+                    frame.Color = XeUiPalette.WithAlpha(XeUiPalette.SuccessBgDark, 238);
                     icon.Color = Color.White;
                 }
                 else
                 {
-                    frame.OutlineColor = new Color(96, 134, 132, 185);
-                    frame.Color = new Color(28, 40, 44, 240);
-                    icon.Color = new Color(180, 200, 198, 210);
+                    frame.OutlineColor = XeUiPalette.BorderTealStrong;
+                    frame.Color = XeUiPalette.PanelElevated;
+                    icon.Color = XeUiPalette.WithAlpha(XeUiPalette.ChartXeLoad, 210);
                 }
             }
         }

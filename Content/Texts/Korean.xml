@@ -302,10 +302,10 @@
   <xe.bus.copyquota>현재 구성 복사</xe.bus.copyquota>
   <xe.bus.copyquota.tip>연결된 캐비닛 안의 현재 아이템과 수량을 읽어 보급 할당량에 자동 입력합니다</xe.bus.copyquota.tip>
   <xe.ui.fabpull>XE 보충</xe.ui.fabpull>
-  <xe.ui.fabpull.tip>선택한 레시피의 부족한 재료를 온라인 XE 네트워크에서 입력 슬롯으로 가져옵니다</xe.ui.fabpull.tip>
+  <xe.ui.fabpull.tip>제작 수량 슬라이더에 맞춰 XE에서 부족한 재료를 입력 슬롯에 채웁니다 (제작 버튼으로 바로 시작)</xe.ui.fabpull.tip>
   <xe.msg.fabpulled>XE에서 재료 %1개를 가져왔습니다</xe.msg.fabpulled>
   <xe.msg.fabready>필요한 재료가 이미 모두 들어 있습니다</xe.msg.fabready>
-  <xe.msg.fabmissing>XE 재료 부족 또는 입력 슬롯 가득 참</xe.msg.fabmissing>
+  <xe.msg.fabmissing>XE에 재료가 부족합니다</xe.msg.fabmissing>
   <xe.msg.extractedfloor>발밑에 아이템 %1개를 꺼냈습니다</xe.msg.extractedfloor>
 
   <entityname.xe_display_panel>XE 모듈형 디스플레이 패널</entityname.xe_display_panel>
@@ -1003,4 +1003,37 @@
   <xe.hud.outofrange>신호 범위 밖</xe.hud.outofrange>
   <xe.net.cabcontents.protected>보호됨</xe.net.cabcontents.protected>
   <xe.net.cabcontents.protected.tip>임무 또는 보호된 아이템: 자동 추출에서 제외됩니다.</xe.net.cabcontents.protected.tip>
+  <xe.craft.sort.skill>Skill Requirement</xe.craft.sort.skill>
+  <xe.craft.sort.price>Price</xe.craft.sort.price>
+  <xe.msg.deconreturned>Returned %1 item(s) to XE</xe.msg.deconreturned>
+  <xe.msg.deconempty>No eligible items in output slots</xe.msg.deconempty>
+  <xe.msg.deconbusy>Deconstructor is busy with an XE job</xe.msg.deconbusy>
+  <xe.ui.fab.status.select>Select a recipe to view XE stock</xe.ui.fab.status.select>
+  <xe.ui.fab.status.ready>준비 완료</xe.ui.fab.status.ready>
+  <xe.ui.fab.status.subcraft>XE Sub-craft Ready</xe.ui.fab.status.subcraft>
+  <xe.ui.fab.status.missing>XE Short: %1</xe.ui.fab.status.missing>
+  <xe.ui.fab.status.offline>XE Offline</xe.ui.fab.status.offline>
+  <xe.ui.fab.stock>Stock %1</xe.ui.fab.stock>
+  <xe.ui.fab.craft>XE Craft</xe.ui.fab.craft>
+  <xe.ui.fab.craft.tip>Queue %1x recursive craft via XE automation</xe.ui.fab.craft.tip>
+  <xe.ui.fab.autorule.add>+Auto-Restock</xe.ui.fab.autorule.add>
+  <xe.ui.fab.autorule.active>Restock: %1</xe.ui.fab.autorule.active>
+  <xe.ui.fab.autorule.title>Auto-Restock Target</xe.ui.fab.autorule.title>
+  <xe.ui.fab.autorule.save>Save</xe.ui.fab.autorule.save>
+  <xe.ui.fab.autorule.delete>Delete</xe.ui.fab.autorule.delete>
+  <xe.ui.decon.autoreturn>Auto-Return XE</xe.ui.decon.autoreturn>
+  <xe.ui.decon.autoreturn.tip>Automatically return manual deconstructor outputs to the online XE network</xe.ui.decon.autoreturn.tip>
+  <xe.ui.decon.return>Return XE</xe.ui.decon.return>
+  <xe.ui.decon.return.tip>Immediately return all safe items in output slots to the online XE network</xe.ui.decon.return.tip>
+  <xe.ui.fab.returninput>Return Input</xe.ui.fab.returninput>
+  <xe.ui.fab.returninput.tip>Return all safe items in input slots to the online XE network</xe.ui.fab.returninput.tip>
+  <xe.ui.fab.fav.title>Quick Favorite</xe.ui.fab.fav.title>
+  <xe.ui.fab.fav.on>Favorited (synced with XE Terminal)</xe.ui.fab.fav.on>
+  <xe.ui.fab.fav.off>Not favorited (click to pin in XE Terminal)</xe.ui.fab.fav.off>
+  <xe.ui.fab.pull.hint>클릭: %1회분 재료를 입력 슬롯으로 가져오기</xe.ui.fab.pull.hint>
+  <xe.ui.fab.direct.hint>Click Create below to pull from XE &amp; craft directly</xe.ui.fab.direct.hint>
+  <xe.ui.fab.auto.hint>Click to open XE recursive craft &amp; auto-restock</xe.ui.fab.auto.hint>
+  <xe.msg.fabinputfull>입력 슬롯이 가득 차서 재료를 넣을 수 없습니다</xe.msg.fabinputfull>
+  <xe.msg.fabpulledpartialspace>입력 슬롯 공간 부족으로 %1회분만 가져왔습니다</xe.msg.fabpulledpartialspace>
+  <xe.msg.fabpulledpartialstock>XE 재고 부족으로 %1회분만 가져왔습니다</xe.msg.fabpulledpartialstock>
 </infotexts>

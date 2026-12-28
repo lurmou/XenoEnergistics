@@ -188,6 +188,16 @@ namespace XenoEnergistics.Network
                 out reason);
         }
 
+        public static bool IsLinkedSideBySideOpen(Character? character, Item? item)
+        {
+            if (character == null || item == null || item.Removed || !item.DisplaySideBySideWhenLinked)
+            {
+                return false;
+            }
+            return (character.SelectedItem is { Removed: false } sel && sel.linkedTo != null && sel.linkedTo.Contains(item)) ||
+                   (character.SelectedSecondaryItem is { Removed: false } sec && sec.linkedTo != null && sec.linkedTo.Contains(item));
+        }
+
         public bool CanInteract(Character? character, Item? item)
         {
             if (!XePermissionGuard.IsCharacterInteractionEligible(character))
@@ -216,6 +226,28 @@ namespace XenoEnergistics.Network
                     itemSub.Info?.IsOutpost == true))
             {
                 return false;
+            }
+
+            if (IsLinkedSideBySideOpen(character, item))
+            {
+                Item? host = null;
+                if (character!.SelectedItem is { Removed: false } sel && sel.linkedTo != null && sel.linkedTo.Contains(item))
+                {
+                    host = sel;
+                }
+                else if (character.SelectedSecondaryItem is { Removed: false } sec && sec.linkedTo != null && sec.linkedTo.Contains(item))
+                {
+                    host = sec;
+                }
+                if (host != null)
+                {
+                    float hostMaxDist = Math.Max(MaxInteractionDistance, host.InteractDistance);
+                    float hostDistSq = Vector2.DistanceSquared(character.WorldPosition, host.WorldPosition);
+                    if (float.IsFinite(hostDistSq) && hostDistSq <= hostMaxDist * hostMaxDist && host.IsInteractable(character))
+                    {
+                        return true;
+                    }
+                }
             }
 
             float maxDist = Math.Max(MaxInteractionDistance, item.InteractDistance);

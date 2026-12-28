@@ -25,11 +25,11 @@ namespace XenoEnergistics.UI
     /// </summary>
     public sealed class XeSubmarineMinimapWidget
     {
-        private static readonly Color BlueprintTint = new(65, 165, 220, 255);
-        private static readonly Color DoorIndicatorColor = new(148, 224, 179, 200);
-        private static readonly Color FilteredRoomFill = new(245, 205, 95, 215);
-        private static readonly Color FilteredRoomBorder = new(255, 228, 120, 255);
-        private static readonly Color ActiveNodeRoomBorder = new(115, 228, 238, 240);
+        private static readonly Color BlueprintTint = XeUiPalette.AccentBlue;
+        private static readonly Color DoorIndicatorColor = XeUiPalette.WithAlpha(XeUiPalette.TextSage, 200);
+        private static readonly Color FilteredRoomFill = XeUiPalette.WithAlpha(XeUiPalette.StatusAmber, 215);
+        private static readonly Color FilteredRoomBorder = XeUiPalette.StatusGold;
+        private static readonly Color ActiveNodeRoomBorder = XeUiPalette.WithAlpha(XeUiPalette.TextCyan, 240);
 
         private readonly ushort terminalId;
         private readonly List<XeMinimapBeacon> beacons = new();
@@ -627,8 +627,8 @@ namespace XenoEnergistics.UI
             if (rect.Width <= 20 || rect.Height <= 20) { return; }
             if (sb.GraphicsDevice == null || sb.GraphicsDevice.IsDisposed) { return; }
 
-            GUI.DrawRectangle(sb, new Vector2(rect.X, rect.Y), new Vector2(rect.Width, rect.Height), new Color(7, 13, 20, 245), isFilled: true);
-            GUI.DrawRectangle(sb, new Vector2(rect.X, rect.Y), new Vector2(rect.Width, rect.Height), new Color(48, 80, 102, 200), isFilled: false);
+            GUI.DrawRectangle(sb, new Vector2(rect.X, rect.Y), new Vector2(rect.Width, rect.Height), XeUiPalette.WithAlpha(XeUiPalette.BackdropDim, 245), isFilled: true);
+            GUI.DrawRectangle(sb, new Vector2(rect.X, rect.Y), new Vector2(rect.Width, rect.Height), XeUiPalette.WithAlpha(XeUiPalette.Divider, 200), isFilled: false);
 
             var sub = ResolveSubmarine(out _);
             bool needsRebuild = sub == null
@@ -825,10 +825,10 @@ namespace XenoEnergistics.UI
                                  string.Equals(rn, hoveredRoomName, StringComparison.OrdinalIgnoreCase);
                 Color textColor = isFiltered
                     ? Color.LightGoldenrodYellow
-                    : (isHovered ? Color.White : (cnt > 0 ? new Color(210, 244, 248, 240) : new Color(135, 165, 178, 185)));
+                    : (isHovered ? Color.White : (cnt > 0 ? XeUiPalette.WithAlpha(XeUiPalette.BorderSubtle, 240) : XeUiPalette.WithAlpha(XeUiPalette.TextSubtle, 185)));
 
                 Vector2 pos = new Vector2(r.Center.X - sz.X * 0.5f, r.Y + 4f);
-                GUI.DrawString(sb, pos + Vector2.One, label, new Color(0, 0, 0, 200), font: GUIStyle.SmallFont);
+                GUI.DrawString(sb, pos + Vector2.One, label, XeUiPalette.WithAlpha(XeUiPalette.BackdropHeavy, 200), font: GUIStyle.SmallFont);
                 GUI.DrawString(sb, pos, label, textColor, font: GUIStyle.SmallFont);
             }
         }

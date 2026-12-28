@@ -251,6 +251,7 @@ namespace XenoEnergistics.Core
             hookService = null;
 
             RunAllRoundResets();
+            XeVanillaIntegrationBridge.ClearEventHandlers();
             XenoEnergistics.Display.XeDisplayClusterManager.ClearEventHandlers();
             XenoEnergistics.Display.XeVanillaDisplayService.ClearEventHandlers();
             XenoEnergistics.Compat.HomeAndHarborCompat.ClearTransientSaveGuard();

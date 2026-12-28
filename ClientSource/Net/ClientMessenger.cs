@@ -128,6 +128,8 @@ namespace XenoEnergistics.Net
             XeCommandBus.ClientSendCancelJob = SendCancelJob;
             XeCommandBus.ClientSendAutoRuleUpdate = SendAutoRuleUpdate;
             XeCommandBus.ClientSendFabricatorPull = SendFabricatorPull;
+            XeCommandBus.ClientSendDeconReturnOutput = SendDeconReturnOutput;
+            XeCommandBus.ClientSendFabReturnInput = SendFabReturnInput;
             XeCommandBus.ClientSendDisplayConfigUpdate = SendDisplayConfigUpdate;
             XeCommandBus.ClientSendDisplaySwitchToggle = SendDisplaySwitchToggle;
             XeCommandBus.ClientSendVanillaDisplayBindUpdate = SendVanillaDisplayBindUpdate;
@@ -138,6 +140,7 @@ namespace XenoEnergistics.Net
             XeCommandBus.ClientSendDeployFixture = SendDeployFixture;
             XeCommandBus.ClientSendStoreVirtualStockRequest = SendStoreVirtualStockRequest;
             XeCommandBus.ClientSendStatusMonitorSearchRequest = SendStatusMonitorSearchRequest;
+            XeCommandBus.ClientSendApiExtractRequest = SendApiExtractRequest;
             XeCommandBus.ClientSendHudTelemetrySubscribe = SendHudTelemetrySubscribe;
             XeCommandBus.ClientSendTerminalPresetUpdate = SendTerminalPresetUpdate;
             XeCommandBus.ClientSendStoreDeliverToXeIntent = SendStoreDeliverToXeIntent;
@@ -297,6 +300,7 @@ namespace XenoEnergistics.Net
             XenoEnergistics.UI.XeDockTransferOverlay.Reset();
             XenoEnergistics.UI.XeToastOverlay.Reset();
             XenoEnergistics.UI.XeFabricatorBridge.Reset();
+            XenoEnergistics.UI.XeDeconstructorBridge.Reset();
             XenoEnergistics.UI.XeWirelessHotkeyController.Reset();
             XenoEnergistics.UI.XeVanillaDisplayUiBuilder.ClosePopup();
             XenoEnergistics.UI.XeCabinetQuickRuleOverlay.Reset();
@@ -1047,7 +1051,8 @@ namespace XenoEnergistics.Net
                 StorageIdTags = packet.StorageIdTags ?? string.Empty,
                 AdminIdTags = packet.AdminIdTags ?? string.Empty,
                 CraftIdTags = packet.CraftIdTags ?? string.Empty,
-                RestartDelaySeconds = Math.Clamp(packet.RestartDelaySeconds, 0f, 30f)
+                RestartDelaySeconds = Math.Clamp(packet.RestartDelaySeconds, 0f, 30f),
+                AutoReturnDeconOutput = packet.AutoReturnDeconOutput
             };
             if (Entity.FindEntityByID(packet.ControllerId) is Item item &&
                 !item.Removed &&
@@ -1067,7 +1072,8 @@ namespace XenoEnergistics.Net
                 StorageIdTags = packet.StorageIdTags ?? string.Empty,
                 AdminIdTags = packet.AdminIdTags ?? string.Empty,
                 CraftIdTags = packet.CraftIdTags ?? string.Empty,
-                RestartDelaySeconds = Math.Clamp(packet.RestartDelaySeconds, 0f, 30f)
+                RestartDelaySeconds = Math.Clamp(packet.RestartDelaySeconds, 0f, 30f),
+                AutoReturnDeconOutput = packet.AutoReturnDeconOutput
             };
             ControllerConfigCache[packet.ControllerId] = cfg.Clone();
             ProjectionVersion++;
@@ -1114,6 +1120,24 @@ namespace XenoEnergistics.Net
             });
         }
 
+        private static void SendApiExtractRequest(XeNetApiExtractItemRequest request)
+        {
+            if (!Authority.IsClientOnly) { return; }
+            gameNetwork?.Send(XeNetHeader.ApiExtractItemRequest, request);
+        }
+
+        private static void SendDeconReturnOutput(XeNetDeconReturnOutputRequest request)
+        {
+            if (!Authority.IsClientOnly) { return; }
+            gameNetwork?.Send(XeNetHeader.DeconReturnOutputRequest, request);
+        }
+
+        private static void SendFabReturnInput(XeNetFabReturnInputRequest request)
+        {
+            if (!Authority.IsClientOnly) { return; }
+            gameNetwork?.Send(XeNetHeader.FabReturnInputRequest, request);
+        }
+
         private static void OnStoreVirtualStockSync(XeNetStoreVirtualStockSync packet)
         {
             if (ShouldDropIncomingPacket()) { return; }
@@ -1127,7 +1151,7 @@ namespace XenoEnergistics.Net
                 disp.GetComponent<Barotrauma.Items.Components.ItemLabel>() is { } label)
             {
                 label.IgnoreLocalization = packet.IgnoreLocalization;
-                label.TextColor = new Microsoft.Xna.Framework.Color(packet.ColorR, packet.ColorG, packet.ColorB, packet.ColorA);
+                label.TextColor = new Microsoft.Xna.Framework.Color(packet.ColorR, packet.ColorG, packet.ColorB, packet.ColorA); // xe-color-ok: network packet RGB
                 return true;
             }
             return false;

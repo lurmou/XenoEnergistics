@@ -1754,6 +1754,8 @@ namespace XenoEnergistics.Automation
 
             var termItem = Entity.FindEntityByID(terminalId) as Item;
             var termComp = termItem?.GetComponent<XeTerminalComponent>();
+            bool isManagedMachine = termItem != null && !termItem.Removed &&
+                (XeLinkerComponent.IsVanillaFabricator(termItem) || XeLinkerComponent.IsVanillaDeconstructor(termItem));
             bool isWireless = termComp?.IsWireless == true;
 
             if (actor != null)
@@ -1764,7 +1766,7 @@ namespace XenoEnergistics.Automation
                     return false;
                 }
 
-                if (termItem == null || termItem.Removed || termComp == null)
+                if (termItem == null || termItem.Removed || (termComp == null && !isManagedMachine))
                 {
                     failResult = XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
                     return false;
@@ -1783,16 +1785,6 @@ namespace XenoEnergistics.Automation
                     if (!XeDebugMode.Enabled && !net.CanInteractWithEntity(actor, terminalId))
                     {
                         failResult = XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized");
-                        return false;
-                    }
-
-                    if (!XeDebugMode.Enabled &&
-                        actor.SelectedItem != termItem &&
-                        actor.SelectedSecondaryItem != termItem &&
-                        Vector2.Distance(actor.WorldPosition, termItem.WorldPosition) > XeStorageService.MaxFallbackInteractDistance &&
-                        !actor.CanInteractWith(termItem, checkLinked: false))
-                    {
-                        failResult = XeCommandResult.Fail(XeResultCode.OutOfRange, "xe.result.outofrange");
                         return false;
                     }
                 }

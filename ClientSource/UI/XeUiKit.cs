@@ -153,6 +153,7 @@ namespace XenoEnergistics.UI
                 GUIStyle.SmallFont,
                 Alignment.Center)
             {
+                Padding = Vector4.Zero,
                 AutoScaleHorizontal = true,
                 CanBeFocused = false
             };
@@ -173,8 +174,8 @@ namespace XenoEnergistics.UI
                 new RectTransform(new Point(sizePx, sizePx), parent, Anchor.CenterLeft, isFixedSize: true),
                 style: null)
             {
-                Color = new Color(28, 40, 44, 240),
-                OutlineColor = new Color(96, 134, 132, 185),
+                Color = XeUiPalette.PanelElevated,
+                OutlineColor = XeUiPalette.BorderTealStrong,
                 OutlineThickness = 1f
             };
             var icon = new GUIImage(
@@ -188,8 +189,8 @@ namespace XenoEnergistics.UI
             var btn = new GUIButton(new RectTransform(Vector2.One, frame.RectTransform), string.Empty, style: null)
             {
                 Color = Color.Transparent,
-                HoverColor = new Color(169, 212, 187, 45),
-                PressedColor = new Color(169, 212, 187, 75),
+                HoverColor = XeUiPalette.WithAlpha(XeUiPalette.TextSage, 45),
+                PressedColor = XeUiPalette.WithAlpha(XeUiPalette.TextSage, 75),
                 SelectedColor = Color.Transparent,
                 ToolTip = tooltip,
                 OnClicked = (_, _) => { onClick(); return true; }
@@ -221,9 +222,9 @@ namespace XenoEnergistics.UI
             if (!framed)
             {
                 btn.Color = Color.Transparent;
-                btn.HoverColor = new Color(169, 212, 187, 45);
-                btn.SelectedColor = new Color(255, 216, 105, 38);
-                btn.PressedColor = new Color(169, 212, 187, 75);
+                btn.HoverColor = XeUiPalette.WithAlpha(XeUiPalette.TextSage, 45);
+                btn.SelectedColor = XeUiPalette.WithAlpha(XeUiPalette.StatusGold, 38);
+                btn.PressedColor = XeUiPalette.WithAlpha(XeUiPalette.TextSage, 75);
                 btn.OutlineColor = Color.Transparent;
             }
             iconImg = new GUIImage(new RectTransform(new Vector2(iconScale, iconScale), btn.RectTransform, Anchor.Center), sprite, scaleToFit: true)
@@ -486,14 +487,25 @@ namespace XenoEnergistics.UI
             btn.TextBlock?.OverrideTextColor(XeUiPalette.TextDangerSoft);
         }
 
+        public static void ApplySecondaryButtonStyle(GUIButton? btn)
+        {
+            if (btn == null) { return; }
+            btn.Color = XeUiPalette.PanelElevated;
+            btn.HoverColor = XeUiPalette.PrimaryBtnHover;
+            btn.PressedColor = XeUiPalette.PrimaryBtnPressed;
+            btn.SelectedColor = XeUiPalette.PrimaryBtnSelected;
+            btn.TextColor = XeUiPalette.TextCyan;
+            btn.TextBlock?.OverrideTextColor(XeUiPalette.TextCyan);
+        }
+
         public static void ApplyAccentToggleStyle(GUIButton? btn, bool active)
         {
             if (btn == null) { return; }
             btn.Selected = active;
-            Color txt = active ? new Color(220, 255, 248, 255) : new Color(165, 182, 186, 255);
-            btn.Color = active ? new Color(86, 162, 156, 255) : new Color(160, 175, 172, 200);
-            btn.HoverColor = active ? new Color(108, 194, 186, 255) : new Color(195, 212, 208, 230);
-            btn.SelectedColor = new Color(86, 162, 156, 255);
+            Color txt = active ? XeUiPalette.TextMintBright : XeUiPalette.TextDim;
+            btn.Color = active ? XeUiPalette.AccentTealMid : XeUiPalette.WithAlpha(XeUiPalette.TextMutedGray, 200);
+            btn.HoverColor = active ? XeUiPalette.PrimaryBtn : XeUiPalette.WithAlpha(XeUiPalette.TextSecondary, 230);
+            btn.SelectedColor = XeUiPalette.AccentTealMid;
             btn.TextColor = txt;
             btn.TextBlock?.OverrideTextColor(txt);
         }
@@ -897,6 +909,120 @@ namespace XenoEnergistics.UI
                 comp.ToolTip = outOfView ? string.Empty : s.Text;
             };
         }
+
+        public static T Init<T>(T control, Action<T> configure) where T : GUIComponent
+        {
+            configure(control);
+            return control;
+        }
+
+        public static GUIButton CreateButton(
+            RectTransform rectT,
+            LocalizedString text,
+            Alignment textAlignment = Alignment.Center,
+            string? style = "GUIButtonSmall")
+            => new GUIButton(rectT, text, textAlignment, style);
+
+        public static GUIButton CreateButton(
+            RectTransform rectT,
+            Alignment textAlignment,
+            string? style = "GUIButtonSmall")
+            => new GUIButton(rectT, textAlignment, style);
+
+        public static GUIButton CreateIconButton(
+            RectTransform rectT,
+            string? style = "GUIButtonSmall")
+            => new GUIButton(rectT, style: style);
+
+        public static GUIButton CreateCloseButton(
+            RectTransform rectT,
+            string toolTip = "")
+        {
+            var btn = new GUIButton(rectT, string.Empty, Alignment.Center, "GUICancelButton");
+            if (!string.IsNullOrEmpty(toolTip))
+            {
+                btn.ToolTip = toolTip;
+            }
+            return btn;
+        }
+
+        public static GUITickBox CreateTickBox(
+            RectTransform rectT,
+            LocalizedString label,
+            GUIFont? font = null,
+            string style = "GUITickBox")
+            => new GUITickBox(rectT, label, font ?? GUIStyle.SmallFont, style);
+
+        public static GUITextBox CreateTextBox(
+            RectTransform rectT,
+            string text = "",
+            Color? textColor = null,
+            GUIFont? font = null,
+            Alignment textAlignment = Alignment.CenterLeft,
+            bool wrap = false,
+            string style = "",
+            Color? color = null,
+            bool createClearButton = false)
+            => new GUITextBox(rectT, text, textColor, font, textAlignment, wrap, style, color, createClearButton);
+
+        public static GUILayoutGroup CreateQtyStepperBar(
+            RectTransform parent,
+            string initialText,
+            Action<int> onAdjust,
+            Action<string> onCommitText,
+            out GUITextBox qtyBox,
+            float heightRatio = 0.54f)
+        {
+            var qtyBar = new GUILayoutGroup(
+                new RectTransform(new Vector2(1f, heightRatio), parent),
+                isHorizontal: true,
+                Anchor.CenterLeft)
+            {
+                Stretch = true,
+                RelativeSpacing = 0.015f
+            };
+            GUIButton MakeStepBtn(float ratio, string label, int delta)
+            {
+                var b = Init(CreateButton(
+                    new RectTransform(new Vector2(ratio, 1f), qtyBar.RectTransform),
+                    label,
+                    Alignment.Center,
+                    "GUIButtonSmallFreeScale"), _w =>
+                {
+                    _w.OnClicked = (_, _) => { onAdjust(delta); return true; };
+                });
+                b.TextBlock.Padding = Vector4.Zero;
+                b.TextBlock.AutoScaleHorizontal = true;
+                return b;
+            }
+            MakeStepBtn(0.17f, "-10", -10);
+            MakeStepBtn(0.15f, "-1", -1);
+            var box = CreateTextBox(
+                new RectTransform(new Vector2(0.32f, 1f), qtyBar.RectTransform),
+                initialText,
+                GUIStyle.TextColorBright,
+                GUIStyle.SmallFont,
+                Alignment.Center);
+            box.OnEnterPressed += (tb, text) =>
+            {
+                onCommitText(text);
+                tb.Deselect();
+                return true;
+            };
+            box.OnDeselected += (_, _) => onCommitText(box.Text ?? string.Empty);
+            qtyBox = box;
+            MakeStepBtn(0.15f, "+1", 1);
+            MakeStepBtn(0.17f, "+10", 10);
+            return qtyBar;
+        }
+
+        public static GUIListBox CreateListBox(
+            RectTransform rectT,
+            bool isHorizontal = false,
+            string style = "")
+            => string.IsNullOrEmpty(style)
+                ? new GUIListBox(rectT, isHorizontal: isHorizontal)
+                : new GUIListBox(rectT, isHorizontal: isHorizontal, style: style);
 
         public static void FlushListBox(GUIListBox? listBox, float targetScroll)
         {

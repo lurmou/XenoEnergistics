@@ -391,7 +391,10 @@ namespace XenoEnergistics.Tests.Storage
             string cleanupSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "AI", "XeCleanupOrder.cs"));
             Assert.Contains("ExecuteCleanupDepositItems(", cleanupSrc);
 
-            string mountsSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Storage", "XeStorageService.MountsAndVirtual.cs"));
+            string mountsSrc = string.Concat(
+                System.Linq.Enumerable.Select(
+                    System.IO.Directory.GetFiles(System.IO.Path.Combine(repoRoot, "SharedSource", "Storage"), "XeStorageService*.cs"),
+                    System.IO.File.ReadAllText));
             Assert.Contains("excludeAllowCleanupCrates && mc.Item.HasTag(Tags.AllowCleanup)", mountsSrc);
 
             string contractsSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Core", "XeContracts.cs"));
@@ -416,7 +419,10 @@ namespace XenoEnergistics.Tests.Storage
             Assert.Contains("if (!XeSessionLifecycle.CanCommitCacheFresh)", vdSrc);
             Assert.Contains("reboundSubs", vdSrc);
 
-            string netSrc = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot, "SharedSource", "Network", "XeNetworkService.cs"));
+            string netSrc = string.Concat(
+                System.Linq.Enumerable.Select(
+                    System.IO.Directory.GetFiles(System.IO.Path.Combine(repoRoot, "SharedSource", "Network"), "XeNetworkService*.cs"),
+                    System.IO.File.ReadAllText));
             Assert.Contains("_subIdsWithHealthyHeavyController.Clear();", netSrc);
             Assert.Contains("if (!XeSessionLifecycle.CanCommitCacheFresh) { return; }", netSrc);
 

@@ -8,6 +8,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using XenoEnergistics.Display;
 
+using XenoEnergistics.UI;
 namespace XenoEnergistics.Rendering
 {
     /// <summary>
@@ -17,10 +18,10 @@ namespace XenoEnergistics.Rendering
     /// </summary>
     public static class XeDisplayPlacementOverlay
     {
-        private static readonly Color SlotHintColor = new(96, 178, 174, 150);
-        private static readonly Color MergeColor = new(82, 232, 168, 225);
-        private static readonly Color RectHintColor = new(236, 186, 72, 225);
-        private static readonly Color BlockedColor = new(228, 86, 80, 215);
+        private static readonly Color SlotHintColor = XeUiPalette.WithAlpha(XeUiPalette.PrimaryBtn, 150);
+        private static readonly Color MergeColor = XeUiPalette.WithAlpha(XeUiPalette.StatusGreenBright, 225);
+        private static readonly Color RectHintColor = XeUiPalette.WithAlpha(XeUiPalette.StatusAmber, 225);
+        private static readonly Color BlockedColor = XeUiPalette.WithAlpha(XeUiPalette.StatusRedBorder, 215);
 
         private static bool _attachPosResolved;
         private static Func<Holdable, Character, bool, Vector2>? _getAttachPosDelegate;
@@ -190,7 +191,7 @@ namespace XenoEnergistics.Rendering
                 Vector2 mPos = PlayerInput.MousePosition + new Vector2(18f, 20f);
                 Vector2 tSz = GUIStyle.SmallFont.MeasureString(label);
                 var pill = new Rectangle((int)mPos.X - 6, (int)mPos.Y - 3, (int)tSz.X + 12, (int)tSz.Y + 6);
-                GUI.DrawRectangle(sb, pill, new Color(10, 14, 15, 215), isFilled: true);
+                GUI.DrawRectangle(sb, pill, XeUiPalette.WithAlpha(XeUiPalette.PanelScreen, 215), isFilled: true);
                 GUI.DrawRectangle(sb, pill, labelClr * 0.85f, isFilled: false, thickness: 1f);
                 GUIStyle.SmallFont.DrawString(sb, label, mPos, labelClr);
             }

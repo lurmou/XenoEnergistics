@@ -181,6 +181,64 @@ namespace XenoEnergistics.Automation
             return true;
         }
 
+        public static bool TryStartManualCycle(Fabricator fab, FabricationRecipe recipe, Character? actor, int amountToFabricate)
+        {
+            LastStartFailureReason = null;
+            if (fab == null || recipe == null || fab.Item == null || fab.Item.Removed)
+            {
+                LastStartFailureReason = "fab/recipe/item null or removed";
+                return false;
+            }
+            if (IsBusy(fab) || StartFabricatingMethod == null)
+            {
+                LastStartFailureReason = "fab busy or StartFabricatingMethod null";
+                return false;
+            }
+            if (fab.InputContainer?.Inventory == null || fab.OutputContainer?.Inventory == null)
+            {
+                LastStartFailureReason = "inventory null";
+                return false;
+            }
+            if (!HasRecipe(fab, recipe.RecipeHash))
+            {
+                LastStartFailureReason = "recipe not on fabricator";
+                return false;
+            }
+            if (!fab.OutputContainer.Inventory.CanProbablyBePut(recipe.TargetItem, recipe.OutCondition * recipe.TargetItem.Health))
+            {
+                LastStartFailureReason = "output container full";
+                return false;
+            }
+
+            int clampedAmount = Math.Clamp(amountToFabricate, 1, 99);
+            fab.AmountToFabricate = clampedAmount;
+            AmountRemainingField?.SetValue(fab, clampedAmount);
+
+            try
+            {
+                StartFabricatingMethod.Invoke(fab, new object?[] { recipe, actor, true });
+            }
+            catch (Exception ex)
+            {
+                LastStartFailureReason = $"StartFabricating threw: {ex.InnerException?.Message ?? ex.Message}";
+                return false;
+            }
+
+            if (!fab.IsActive)
+            {
+                LastStartFailureReason = "fab.IsActive=false after manual StartFabricating";
+                return false;
+            }
+
+#if SERVER
+            if (Authority.IsMultiplayerServer)
+            {
+                fab.Item.CreateServerEvent(fab);
+            }
+#endif
+            return true;
+        }
+
         public static void CancelAutomated(Fabricator? fab)
         {
             if (fab == null || fab.Item == null || fab.Item.Removed)

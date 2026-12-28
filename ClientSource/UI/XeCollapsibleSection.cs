@@ -73,9 +73,9 @@ namespace XenoEnergistics.UI
     /// </summary>
     internal static class XeCollapsibleSection
     {
-        private static readonly Color DefaultBgColor = new(16, 28, 34, 160);
-        private static readonly Color HoverBgColor = new(32, 54, 66, 200);
-        private static readonly Color DefaultCountColor = new(158, 186, 198);
+        private static readonly Color DefaultBgColor = XeUiPalette.WithAlpha(XeUiPalette.PanelCard, 160);
+        private static readonly Color HoverBgColor = XeUiPalette.WithAlpha(XeUiPalette.TealBgDark, 200);
+        private static readonly Color DefaultCountColor = XeUiPalette.TextDim;
 
         public static (GUIFrame Bar, GUITextBlock Label) AddHeader(
             GUIListBox listBox,
@@ -94,25 +94,25 @@ namespace XenoEnergistics.UI
             bool interactive = onToggle != null;
 
             GUIFrame bar = interactive
-                ? new GUIButton(
+                ? XeUiKit.Init(XeUiKit.CreateButton(
                     new RectTransform(new Point(width, height), listBox.Content.RectTransform, isFixedSize: true),
                     string.Empty,
                     Alignment.CenterLeft,
-                    style: null)
+                    style: null), _w =>
                 {
-                    Color = bg,
-                    HoverColor = HoverBgColor,
-                    PressedColor = new Color(42, 70, 84, 225),
-                    SelectedColor = bg,
-                    OutlineColor = Color.Transparent,
-                    HoverTextColor = Color.Transparent,
-                    UserData = key,
-                    OnClicked = (_, _) =>
+                    _w.Color = bg;
+                    _w.HoverColor = HoverBgColor;
+                    _w.PressedColor = XeUiPalette.WithAlpha(XeUiPalette.NeutralBtnHover, 225);
+                    _w.SelectedColor = bg;
+                    _w.OutlineColor = Color.Transparent;
+                    _w.HoverTextColor = Color.Transparent;
+                    _w.UserData = key;
+                    _w.OnClicked = (_, _) =>
                     {
                         onToggle!();
                         return true;
-                    }
-                }.Frame
+                    };
+                }).Frame
                 : new GUIFrame(
                     new RectTransform(new Point(width, height), listBox.Content.RectTransform, isFixedSize: true),
                     style: null)

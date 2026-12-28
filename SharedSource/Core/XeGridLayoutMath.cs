@@ -39,10 +39,41 @@ namespace XenoEnergistics.Core
             return (itemCount + cols - 1) / cols;
         }
 
-        public static int ComputeVisibleRows(int viewportHeight, int rowPitch, int padding)
+        public static int ComputeVisibleRows(int viewportHeight, int rowPitch, int padding, int gap = 0)
         {
-            int usable = Math.Max(0, viewportHeight - padding * 2);
+            int usable = Math.Max(0, viewportHeight - padding * 2 + Math.Max(0, gap));
             return Math.Max(1, usable / Math.Max(1, rowPitch));
+        }
+
+        public static int ComputeFittedSlotSize(int viewportHeight, int baseSlotSize, int gap, int padding)
+        {
+            if (baseSlotSize <= 0) { return 1; }
+            int usableH = viewportHeight - padding * 2;
+            if (usableH <= 0) { return baseSlotSize; }
+
+            int safeGap = Math.Max(0, gap);
+            int step = Math.Max(1, baseSlotSize + safeGap);
+            int floorRows = Math.Max(1, (usableH + safeGap) / step);
+            int ceilRows = floorRows + 1;
+
+            int slotForFloor = (usableH - (floorRows - 1) * safeGap) / floorRows;
+            int slotForCeil = (usableH - (ceilRows - 1) * safeGap) / ceilRows;
+
+            int minSlot = Math.Max(42, (int)(baseSlotSize * 0.85f));
+            int maxSlot = (int)(baseSlotSize * 1.18f);
+
+            bool ceilOk = slotForCeil >= minSlot && slotForCeil <= maxSlot;
+            bool floorOk = slotForFloor >= minSlot && slotForFloor <= maxSlot;
+
+            if (ceilOk && (!floorOk || Math.Abs(slotForCeil - baseSlotSize) <= Math.Abs(slotForFloor - baseSlotSize)))
+            {
+                return slotForCeil;
+            }
+            if (floorOk)
+            {
+                return slotForFloor;
+            }
+            return baseSlotSize;
         }
 
         public static int ClampScrollRow(int scrollRow, int totalRows, int visibleRows)

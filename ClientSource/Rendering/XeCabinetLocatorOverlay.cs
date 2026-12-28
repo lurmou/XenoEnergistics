@@ -5,6 +5,7 @@ using Barotrauma;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
+using XenoEnergistics.UI;
 namespace XenoEnergistics.Rendering
 {
     /// <summary>
@@ -248,7 +249,7 @@ namespace XenoEnergistics.Rendering
                 Vector2 panSize = GUIStyle.Font.MeasureString(panBanner);
                 Vector2 panPos = new Vector2((GameMain.GraphicsWidth - panSize.X) * 0.5f, 54f);
                 var bgRect = new Rectangle((int)panPos.X - 14, (int)panPos.Y - 6, (int)panSize.X + 28, (int)panSize.Y + 12);
-                GUI.DrawRectangle(spriteBatch, bgRect, new Color(10, 22, 34, 220), isFilled: true);
+                GUI.DrawRectangle(spriteBatch, bgRect, XeUiPalette.WithAlpha(XeUiPalette.PanelOverlay, 220), isFilled: true);
                 GUI.DrawRectangle(spriteBatch, bgRect, Color.Cyan * 0.85f, isFilled: false, thickness: 1.5f);
                 GUIStyle.Font.DrawString(spriteBatch, panBanner, panPos, Color.Cyan);
             }

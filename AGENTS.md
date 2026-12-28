@@ -2,7 +2,7 @@
 
 Before designing, modifying, or reviewing any code in this repository:
 
-1. **Read [docs/ROADMAP.md](docs/ROADMAP.md) first** to understand completed stages (`v0.1.0`), active milestones (`Gate 1`, `Stage E`, `Stage F`, `Stage G`), and **Explicitly Rejected / Deferred Decisions** (do not re-introduce rejected features like `stock_sense` or custom emergency-only batteries).
+1. **Read [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md) first** to understand completed stages (`v0.1.0`), active milestones (`Gate 1`, `Stage E`, `Stage F`, `Stage G`), core behavior SSOT ownership, and **Explicitly Rejected / Deferred Decisions** (do not re-introduce rejected features like `stock_sense` or custom emergency-only batteries).
 2. **Zero `<Override>` Rule**: Never add `<Override>` tags to `Content/` XML files; all mod content is additive.
 3. **Zero Leaks / Strictly Safe .NET Plugin Rules**:
    - Never add external network calls, host disk/filesystem reads/writes, `DllImport` / `unsafe`, `Process.Start`, registry access, or personal identifiers (`SteamID`, `IPAddress`, local machine paths). **Explicit whitelist exemption**: [ClientSource/HudOverlay/XeHudLayoutStore.cs](ClientSource/HudOverlay/XeHudLayoutStore.cs) is permitted to persist client-only HUD canvas layout JSON (`XenoEnergistics_HudLayout.json`) under `%LOCALAPPDATA%\Daedalic Entertainment GmbH\Barotrauma\ModSettings\` (with temp-dir fallback) so layouts persist across campaigns without touching server or save state. No other file may perform host disk I/O.
@@ -23,7 +23,11 @@ Before designing, modifying, or reviewing any code in this repository:
    - Shared submarine entity index & cadence: **`SubmarineEntityIndex`** (`SharedSource/Network/SubmarineEntityIndex.cs`) and **`XeTickCadence`** (`SharedSource/Core/XeTickCadence.cs`) — do not add new 15s `Item.ItemList` scanners.
    - Hot-path renderer localization: **`XeRenderLabels`** (`ClientSource/Rendering/XeRenderLabels.cs`) — never call `TextManager.Get*` per frame inside `ClientSource/Rendering/*.cs` or `XeHudOverlayRenderer`.
    - Extensibility catalogs: **`XeModuleCatalog`** (`SharedSource/Core/XeModuleCatalog.cs`) and **`XeDisplayWidgetRegistry`** (`SharedSource/Display/XeDisplayWidgetRegistry.cs`).
+   - UI design tokens & widget factories: **`XeUiPalette`** (`ClientSource/UI/XeUiPalette.cs`) and **`XeUiKit`** (`ClientSource/UI/XeUiKit.cs`) — locked by `NO_RAW_UI_COLOR` and `NO_RAW_UI_WIDGET_CTOR` gates (annotate deliberate non-palette dynamic colors with `// xe-color-ok: <reason>`).
+   - Vanilla machine bridge helper: **`XeVanillaMachineUiHelper`** (`ClientSource/UI/XeVanillaMachineUiHelper.cs`) — locked by `NO_DUPLICATE_MACHINE_BRIDGE_RESOLVER`, alongside `FILE_LINE_RATCHET` (650-line default cap for new files) and `FEATURE_MATRIX_ANCHORS`.
+   - Client pure-logic tests: **`Tests.Client/XenoEnergistics.ClientTests.csproj`** (runs automatically inside `./build.ps1` alongside `Tests/XenoEnergistics.Tests.csproj`).
    - Build integration: `./build.ps1` automatically runs `tools/audit-static.py` (pass `-SkipAudit` only when running `tools/release-check.ps1` Stage 0).
+6. **Vanilla-First Full-Chain Audit Before Coding**: Before adding or modifying any integration with a vanilla Barotrauma window or mechanic, inspect `D:/Project/BarotraumaSource/{Client,Server}` first and confirm: (a) reusable vanilla controls & limits (never invent competing steppers, caps, or shortcuts), (b) sibling Z-order & `ClearChildren`/`SetAsLastChild` lifecycle, and (c) distinct player feedback for container-full vs missing-stock vs offline vs unauthorized.
 
 ## Code Intelligence Workflow (Serena + rg/ast-grep + Stop Gate)
 

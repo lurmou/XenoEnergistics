@@ -6,6 +6,7 @@ using XenoEnergistics.Core;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
+using XenoEnergistics.UI;
 namespace XenoEnergistics.Rendering
 {
     /// <summary>
@@ -75,7 +76,7 @@ namespace XenoEnergistics.Rendering
                                 Color tierColor = entry.Tier switch
                                 {
                                     XenoEnergistics.Power.XePowerPriorityTier.Critical => GUIStyle.Yellow,
-                                    XenoEnergistics.Power.XePowerPriorityTier.Low => new Color(130, 175, 255, 255),
+                                    XenoEnergistics.Power.XePowerPriorityTier.Low => XeUiPalette.AccentBlue,
                                     _ => Color.Cyan
                                 };
                                 Vector2 devScreen = cam.WorldToScreen(devItem.DrawPosition);

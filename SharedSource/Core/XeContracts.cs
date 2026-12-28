@@ -298,6 +298,7 @@ namespace XenoEnergistics.Core
         public string AdminIdTags { get; set; } = string.Empty;
         public string CraftIdTags { get; set; } = string.Empty;
         public float RestartDelaySeconds { get; set; } = 5f;
+        public bool AutoReturnDeconOutput { get; set; } = true;
 
         public XeControllerConfig Clone()
         {
@@ -306,7 +307,8 @@ namespace XenoEnergistics.Core
                 StorageIdTags = StorageIdTags ?? string.Empty,
                 AdminIdTags = AdminIdTags ?? string.Empty,
                 CraftIdTags = CraftIdTags ?? string.Empty,
-                RestartDelaySeconds = Math.Clamp(RestartDelaySeconds, 0f, 30f)
+                RestartDelaySeconds = Math.Clamp(RestartDelaySeconds, 0f, 30f),
+                AutoReturnDeconOutput = AutoReturnDeconOutput
             };
         }
     }
@@ -475,7 +477,7 @@ namespace XenoEnergistics.Core
         XeCommandResult ExecuteBulkAutoZone(Character? actor, ushort terminalId);
         XeCommandResult ExecuteRebalanceCabinet(Character? actor, ushort busId);
         XeCommandResult ExecuteUpdateDriveConfig(Character? actor, ushort driveId, XeDriveConfig config);
-        XeCommandResult ExecutePullFabricatorIngredients(Character? actor, ushort fabricatorItemId, uint recipeHash, int cycles);
+        XeCommandResult ExecutePullFabricatorIngredients(Character? actor, ushort fabricatorItemId, uint recipeHash, int cycles, bool autoStart = false);
 
         XeBusConfig? GetBusConfig(ushort busId);
         XeDriveConfig? GetDriveConfig(ushort driveId);
@@ -508,6 +510,8 @@ namespace XenoEnergistics.Core
         bool CanActorAccessBusViaTerminal(Character? actor, ushort busId);
         bool CanActorAccessDriveViaTerminal(Character? actor, ushort driveId);
         bool CanActorAccessEntityViaTerminal(Character? actor, ushort entityId);
+        XeCommandResult ExecuteReturnDeconstructorOutput(Character? actor, ushort deconstructorId);
+        XeCommandResult ExecuteReturnFabricatorInput(Character? actor, ushort fabricatorId);
 
         Dictionary<Identifier, int> GetUsableItemCountsByIdentifier(ushort gridId, bool excludeAiLocked = false);
         Dictionary<Identifier, int> GetTotalItemCountsByIdentifier(ushort gridId, bool excludeAiLocked = false);
@@ -559,6 +563,7 @@ namespace XenoEnergistics.Core
         XeCommandResult ExecuteAutoRuleUpdate(Character? actor, XeNetAutoRuleUpdateRequest req);
         XeNetAutomationStateSync BuildAutomationState(ushort terminalId);
         IReadOnlySet<Identifier> GetGridSupportedFabricatorIds(ushort gridId);
+        bool IsMachineBusyByAutomation(ushort machineId);
         int GetActiveJobCount(ushort gridId);
         IReadOnlyList<string> GetActiveJobBriefs(ushort gridId, int maxEntries = 5);
         IReadOnlyList<string> GetActiveJobDiagnostics(ushort gridId);
@@ -605,6 +610,8 @@ namespace XenoEnergistics.Core
         public static Action<ushort, int, XeCancelJobAction>? ClientSendCancelJob;
         public static Action<XeNetAutoRuleUpdateRequest>? ClientSendAutoRuleUpdate;
         public static Action<XeNetFabricatorPullRequest>? ClientSendFabricatorPull;
+        public static Action<XeNetDeconReturnOutputRequest>? ClientSendDeconReturnOutput;
+        public static Action<XeNetFabReturnInputRequest>? ClientSendFabReturnInput;
         public static Action<XeNetDisplayConfigUpdate>? ClientSendDisplayConfigUpdate;
         public static Action<XeNetDisplaySwitchToggle>? ClientSendDisplaySwitchToggle;
         public static Action<XeNetVanillaDisplayBindUpdate>? ClientSendVanillaDisplayBindUpdate;
@@ -622,6 +629,7 @@ namespace XenoEnergistics.Core
         public static Action<Identifier>? ClientSendStoreDeliverToXeIntent;
         public static Action<bool>? ClientSendStoreVirtualStockRequest;
         public static Action<Identifier, bool>? ClientSendStatusMonitorSearchRequest;
+        public static Action<XeNetApiExtractItemRequest>? ClientSendApiExtractRequest;
 
         public static event Action<ushort, XeCommandResult>? OnCommandFeedback;
         public static event Action<XeNetGridDirectorySync>? OnGridDirectoryReady;
@@ -740,30 +748,40 @@ namespace XenoEnergistics.Core
             OnTerminalPresetSynced?.Invoke(terminalId, defaultOpenFilter ?? string.Empty, pinnedFilterIds ?? string.Empty);
         }
 
-        public static void RequestUpdateTerminalPreset(ushort terminalId, string defaultOpenFilter, string pinnedFilterIds, Character? actor = null)
+        public static void RequestUpdateTerminalPreset(ushort terminalId, string defaultOpenFilter, string pinnedFilterIds, Character? actor = null, ushort sourceEntityId = 0)
         {
             string normFilter = Barotrauma.Items.Components.XeTerminalComponent.NormalizeDefaultOpenFilter(defaultOpenFilter);
             string normPinned = Barotrauma.Items.Components.XeTerminalComponent.NormalizePinnedFilterIds(pinnedFilterIds);
             if (Authority.IsServerAuthority)
             {
+                ushort reachEntityId = sourceEntityId != 0 ? sourceEntityId : terminalId;
                 if (actor != null)
                 {
                     if (!XePermissionGuard.IsCharacterInteractionEligible(actor))
                     {
-                        NotifyFeedback(terminalId, XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated"));
+                        NotifyFeedback(reachEntityId, XeCommandResult.Fail(XeResultCode.CharacterIncapacitated, "xe.result.characterincapacitated"));
                         return;
                     }
                     if (XeServices.Network != null)
                     {
-                        if (!XeServices.Network.CanInteractWithEntity(actor, terminalId))
+                        if (!XeServices.Network.CanInteractWithEntity(actor, reachEntityId))
                         {
-                            NotifyFeedback(terminalId, XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized"));
+                            NotifyFeedback(reachEntityId, XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized"));
                             return;
                         }
                         var pGrid = XeServices.Network.ResolveGridForTerminal(terminalId, actor);
+                        if (sourceEntityId != 0)
+                        {
+                            var srcGrid = XeServices.Network.ResolveGridForTerminal(sourceEntityId, actor);
+                            if (srcGrid == null || pGrid == null || srcGrid.GridId != pGrid.GridId)
+                            {
+                                NotifyFeedback(reachEntityId, XeCommandResult.Fail(XeResultCode.Unauthorized, "xe.result.unauthorized"));
+                                return;
+                            }
+                        }
                         if (pGrid != null && !XeServices.Network.HasStoragePermission(actor, pGrid.GridId))
                         {
-                            NotifyFeedback(terminalId, XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied"));
+                            NotifyFeedback(reachEntityId, XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied"));
                             return;
                         }
                     }
@@ -783,7 +801,8 @@ namespace XenoEnergistics.Core
                 {
                     TerminalId = terminalId,
                     DefaultOpenFilter = normFilter,
-                    PinnedFilterIds = normPinned
+                    PinnedFilterIds = normPinned,
+                    SourceEntityId = sourceEntityId
                 });
             }
         }
@@ -1087,14 +1106,14 @@ namespace XenoEnergistics.Core
             }
         }
 
-        public static void RequestFabricatorPull(ushort fabricatorItemId, uint recipeHash, int cycles, Character? actor = null)
+        public static void RequestFabricatorPull(ushort fabricatorItemId, uint recipeHash, int cycles, Character? actor = null, bool autoStart = false)
         {
             if (fabricatorItemId == 0 || recipeHash == 0) { return; }
-            int safeCycles = Math.Clamp(cycles, 1, 20);
+            int safeCycles = Math.Clamp(cycles, 1, 99);
             if (Authority.IsServerAuthority)
             {
                 if (XeServices.Storage == null) { return; }
-                var res = XeServices.Storage.ExecutePullFabricatorIngredients(actor, fabricatorItemId, recipeHash, safeCycles);
+                var res = XeServices.Storage.ExecutePullFabricatorIngredients(actor, fabricatorItemId, recipeHash, safeCycles, autoStart);
                 NotifyFeedback(fabricatorItemId, res);
             }
             else
@@ -1103,7 +1122,8 @@ namespace XenoEnergistics.Core
                 {
                     FabricatorId = fabricatorItemId,
                     RecipeHash = recipeHash,
-                    Cycles = safeCycles
+                    Cycles = safeCycles,
+                    AutoStart = autoStart
                 });
             }
         }
@@ -1592,7 +1612,50 @@ namespace XenoEnergistics.Core
                     AdminIdTags = config.AdminIdTags ?? string.Empty,
                     CraftIdTags = config.CraftIdTags ?? string.Empty,
                     RestartDelaySeconds = Math.Clamp(config.RestartDelaySeconds, 0f, 30f),
+                    AutoReturnDeconOutput = config.AutoReturnDeconOutput,
                     SourceTerminalId = sourceTerminalId
+                });
+            }
+        }
+
+        public static void RequestDeconReturnOutput(ushort deconstructorId, Character? actor = null)
+        {
+            if (deconstructorId == 0) { return; }
+            if (Authority.IsServerAuthority)
+            {
+                if (XeServices.Storage == null) { return; }
+#if CLIENT
+                actor ??= Character.Controlled;
+#endif
+                var res = XeServices.Storage.ExecuteReturnDeconstructorOutput(actor, deconstructorId);
+                NotifyFeedback(deconstructorId, res);
+            }
+            else
+            {
+                ClientSendDeconReturnOutput?.Invoke(new XeNetDeconReturnOutputRequest
+                {
+                    DeconstructorId = deconstructorId
+                });
+            }
+        }
+
+        public static void RequestFabReturnInput(ushort fabricatorId, Character? actor = null)
+        {
+            if (fabricatorId == 0) { return; }
+            if (Authority.IsServerAuthority)
+            {
+                if (XeServices.Storage == null) { return; }
+#if CLIENT
+                actor ??= Character.Controlled;
+#endif
+                var res = XeServices.Storage.ExecuteReturnFabricatorInput(actor, fabricatorId);
+                NotifyFeedback(fabricatorId, res);
+            }
+            else
+            {
+                ClientSendFabReturnInput?.Invoke(new XeNetFabReturnInputRequest
+                {
+                    FabricatorId = fabricatorId
                 });
             }
         }
@@ -2156,6 +2219,8 @@ namespace XenoEnergistics.Core
             ClientSendCancelJob = null;
             ClientSendAutoRuleUpdate = null;
             ClientSendFabricatorPull = null;
+            ClientSendDeconReturnOutput = null;
+            ClientSendFabReturnInput = null;
             ClientSendDisplayConfigUpdate = null;
             ClientSendDisplaySwitchToggle = null;
             ClientSendVanillaDisplayBindUpdate = null;
@@ -2173,6 +2238,7 @@ namespace XenoEnergistics.Core
             ClientSendStoreDeliverToXeIntent = null;
             ClientSendStoreVirtualStockRequest = null;
             ClientSendStatusMonitorSearchRequest = null;
+            ClientSendApiExtractRequest = null;
             OnCommandFeedback = null;
             OnGridDirectoryReady = null;
             OnLocateResult = null;

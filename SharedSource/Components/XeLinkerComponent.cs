@@ -229,6 +229,14 @@ namespace Barotrauma.Items.Components
             return fab != null && fab.InputContainer?.Inventory is { Capacity: > 0 };
         }
 
+        public static bool TryGetVanillaDeconstructor(Item? item, out Deconstructor? deconstructor)
+        {
+            deconstructor = null;
+            if (!IsVanillaDeconstructor(item)) { return false; }
+            deconstructor = item!.GetComponent<Deconstructor>();
+            return deconstructor != null;
+        }
+
         public static bool IsVanillaDeconstructor(Item? item)
         {
             if (IsHiddenOrNonInteractable(item)) { return false; }

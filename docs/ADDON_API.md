@@ -11,7 +11,7 @@
 Locked by automated contract tests (`Tests/Core/XePublicApiContractTests.cs`):
 - **`XenoEnergistics.Api.XeApi`** (`ApiVersion = 1`) & **`XeItemStockSummary`**
   - Shared (Client & Server): `IsReady`, `TryGetGridIdForTerminal`, `GetItemCount`, `GetAllItemCounts`, `TryRequestCraft`
-  - Shared additive helpers (v1-compatible, server-authority): `TryGetPlayerAccessibleItemCount`, `GetPlayerAccessibleItemCounts`, `TryExtractAccessibleItemToInventory` *(use these instead of reflecting internal `_mountedCells`, `_mountedContainers`, or `TryPullItemsForMachine`!)*
+  - Shared additive helpers (v1-compatible): `TryGetPlayerAccessibleItemCount`, `GetPlayerAccessibleItemCounts`, `TryExtractAccessibleItemToInventory`, `TryRequestExtractAccessibleItem`, `RequestClientAccessibleStockRefresh`, `OnClientAccessibleStockSynced` *(all keep `ApiVersion = 1` strictly additive; use these instead of reflecting internal `_mountedCells`, `_mountedContainers`, or `TryPullItemsForMachine`!)*
   - Client-only (`XenoEnergistics.Client.dll`): `ActiveTerminalId`, `TryGetActiveTerminalItemCount`, `SearchInActiveTerminal`, `OpenCraftingForItem`
 - **`XenoEnergistics.Compat.XeExternalStorageRegistry`** (`Register`, `Unregister`, `GetAdapters`) & **`IXeExternalStorageAdapter`**
 - **`XenoEnergistics.UI.XeUiKit.XeUiToolbarRegistry`** (`Register`, `Unregister`, `Get`) & **`XeUiToolbarButtonSpec`** (slot `"terminal.header.actions"`)
@@ -30,7 +30,8 @@ May change signature or move between releases without notice:
 2. **Collectible `PluginLoadContext`**: Always unregister toolbar buttons, external storage adapters, and event handlers in your `Dispose()` / round-reset hook so reloads do not leak old assembly references.
 3. **Singleplayer / Listen Host / DedicatedServer / Pure Client**:
    - Server-authority stock queries (`TryGetGridIdForTerminal`, `GetItemCount`, `GetAllItemCounts`) return `false` / `0` / empty on pure MP clients.
-   - Pure MP client UIs (such as JEI hover tooltips and jump-to-recipe buttons) must use the client-side helpers: `ActiveTerminalId`, `TryGetActiveTerminalItemCount`, `SearchInActiveTerminal`, `OpenCraftingForItem`.
+   - Pure MP client UIs (such as JEI hover tooltips and jump-to-recipe buttons) can use either the active-terminal helpers (`ActiveTerminalId`, `TryGetActiveTerminalItemCount`, `SearchInActiveTerminal`, `OpenCraftingForItem`) or the synced accessible-stock cache (`TryGetPlayerAccessibleItemCount`, `GetPlayerAccessibleItemCounts`, `RequestClientAccessibleStockRefresh`, `OnClientAccessibleStockSynced` — reusing `StoreVirtualStockRequest/Sync` with a 1.0 s client cooldown).
+   - `TryRequestExtractAccessibleItem(itemId, count, targetContainerId, actor, respectAiLock)` works uniformly in SP, listen host, dedicated server, and pure MP clients (routes over `XeNetHeader.ApiExtractItemRequest = 68` with server-side actor/team/range/interactability validation, `MaxExtractBatch` clamping, 0.15 s rate limiting, and proactive `StoreVirtualStockSync` refresh on success).
    - `TryRequestCraft` routes through XE's authoritative command bus with full permission checks and rate limiting in both SP and MP.
 
 ---

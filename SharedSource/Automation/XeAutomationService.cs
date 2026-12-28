@@ -137,6 +137,20 @@ namespace XenoEnergistics.Automation
             }
         }
 
+        public bool IsMachineBusyByAutomation(ushort machineId)
+        {
+            if (machineId == 0 || _jobs.Count == 0) { return false; }
+            for (int i = 0; i < _jobs.Count; i++)
+            {
+                var workers = _jobs[i].Workers;
+                for (int w = 0; w < workers.Count; w++)
+                {
+                    if (workers[w].MachineId == machineId) { return true; }
+                }
+            }
+            return false;
+        }
+
         public int GetActiveJobCount(ushort gridId)
         {
             if (gridId == 0) { return 0; }

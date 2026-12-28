@@ -1722,7 +1722,11 @@ namespace XenoEnergistics.Core
 
             Item? prevSelected = acting?.SelectedItem;
             bool prevDebug = XeDebugMode.Enabled;
-            bool needDebugBypass = acting == null || terminalItem == null;
+            bool actorCanReach = acting != null && terminalItem != null &&
+                XePermissionGuard.IsCharacterInteractionEligible(acting) &&
+                Vector2.DistanceSquared(acting.WorldPosition, terminalItem.WorldPosition) <= SubmarineBoundaryGuard.MaxInteractionDistance * SubmarineBoundaryGuard.MaxInteractionDistance &&
+                terminalItem.IsInteractable(acting);
+            bool needDebugBypass = !actorCanReach;
             try
             {
                 if (acting != null && terminalItem != null)

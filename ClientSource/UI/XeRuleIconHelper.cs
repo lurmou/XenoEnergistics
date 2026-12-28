@@ -92,19 +92,19 @@ namespace XenoEnergistics.UI
             new("electrical", "xe.cat.electrical", "Electrical", "CategoryButton.Electrical", "fpgacircuit")
         };
 
-        public static readonly Color AllowColor = new(110, 232, 152);
-        public static readonly Color DenyColor = new(245, 118, 92);
-        public static readonly Color QuotaColor = new(115, 215, 245);
-        public static readonly Color KeepColor = new(245, 205, 105);
-        public static readonly Color NeutralDim = new(155, 175, 178, 170);
+        public static readonly Color AllowColor = XeUiPalette.StatusGreen;
+        public static readonly Color DenyColor = XeUiPalette.StatusCoral;
+        public static readonly Color QuotaColor = XeUiPalette.TextCyan;
+        public static readonly Color KeepColor = XeUiPalette.StatusAmber;
+        public static readonly Color NeutralDim = XeUiPalette.WithAlpha(XeUiPalette.TextMutedGray, 170);
 
-        public static readonly Color VanillaIconNormal = new(169, 212, 187, 255);
-        public static readonly Color VanillaFramedIconNormal = new(202, 224, 210, 255);
-        public static readonly Color VanillaIconHover = new(220, 220, 220, 255);
+        public static readonly Color VanillaIconNormal = XeUiPalette.TextSage;
+        public static readonly Color VanillaFramedIconNormal = XeUiPalette.WithAlpha(XeUiPalette.TextSecondary, 255);
+        public static readonly Color VanillaIconHover = XeUiPalette.WithAlpha(XeUiPalette.TextSecondary, 255);
         public static readonly Color VanillaIconSelected = Color.White;
-        public static readonly Color GoldActive = new(235, 208, 128, 255);
-        public static readonly Color CyanActive = new(195, 232, 216, 255);
-        public static readonly Color DangerIconTint = new(218, 122, 114, 255);
+        public static readonly Color GoldActive = XeUiPalette.StatusAmber;
+        public static readonly Color CyanActive = XeUiPalette.WithAlpha(XeUiPalette.TextSecondary, 255);
+        public static readonly Color DangerIconTint = XeUiPalette.StatusCoral;
 
         private static readonly HashSet<string> NoisyTags = new(StringComparer.OrdinalIgnoreCase)
         {

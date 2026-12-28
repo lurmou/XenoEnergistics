@@ -5,6 +5,7 @@ using Barotrauma;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
+using XenoEnergistics.UI;
 namespace XenoEnergistics.Rendering
 {
     /// <summary>
@@ -76,7 +77,7 @@ namespace XenoEnergistics.Rendering
         private static Color PremulWhite(float alpha)
         {
             byte v = (byte)Math.Clamp((int)MathF.Round(alpha * 255f), 0, 255);
-            return new Color(v, v, v, v);
+            return new Color(v, v, v, v); // xe-color-ok: premultiplied white alpha scalar
         }
 
         private static Texture2D CreateSolidPixel(GraphicsDevice dev)
@@ -377,12 +378,12 @@ namespace XenoEnergistics.Rendering
             if (plotSize.X <= 4f || plotSize.Y <= 4f) { return; }
             bool ready = EnsureTextures(sb);
 
-            DrawRect(sb, plotPos, plotSize, new Color(8, 12, 13, 240), depth + 0.00045f);
+            DrawRect(sb, plotPos, plotSize, XeUiPalette.PanelDeep, depth + 0.00045f);
             DrawRectBorder(sb, plotPos, plotSize, borderClr * 0.65f, 1f, depth + 0.00035f);
 
             if (ready && _pixel != null && plotSize.X >= 18f && plotSize.Y >= 14f)
             {
-                Color gridClr = new Color(46, 64, 62, 110);
+                Color gridClr = XeUiPalette.ChartGrid;
                 for (int g = 1; g <= 3; g++)
                 {
                     float gy = plotPos.Y + plotSize.Y * (g / 4f);
