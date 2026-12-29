@@ -1002,6 +1002,11 @@ Klicken für Nur behalten / Soll-Bestand</xe.ui.cabxe.tip>
   <xe.power.breakdown.xeheader.short>XE-Geräte</xe.power.breakdown.xeheader.short>
   <xe.power.breakdown.charge.short>Matrix-Ladung</xe.power.breakdown.charge.short>
   <xe.power.breakdown.otherwired.short>Direktlast</xe.power.breakdown.otherwired.short>
+  <xe.power.card.shifthint>[Shift] Alle Details</xe.power.card.shifthint>
+  <xe.power.card.allconsumers>Alle Verbraucher (%1)</xe.power.card.allconsumers>
+  <xe.power.card.tag.wireless>WL</xe.power.card.tag.wireless>
+  <xe.power.card.tag.direct>Kabel</xe.power.card.tag.direct>
+  <xe.power.card.otherdirect>Sonstige Direktlast</xe.power.card.otherdirect>
   <xe.power.card.top>Größte Verbraucher</xe.power.card.top>
   <xe.power.card.topmore>+%1 weitere aktive Geräte</xe.power.card.topmore>
   <xe.hud.outofrange>Außer Reichweite</xe.hud.outofrange>

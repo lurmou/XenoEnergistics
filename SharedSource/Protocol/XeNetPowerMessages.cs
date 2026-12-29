@@ -3,6 +3,16 @@ using Barotrauma;
 namespace XenoEnergistics.Protocol
 {
     [NetworkSerialize]
+    public struct XeNetDirectWiredLoadEntry : INetSerializableStruct
+    {
+        [NetworkSerialize]
+        public ushort EntityId;
+
+        [NetworkSerialize]
+        public float Watts;
+    }
+
+    [NetworkSerialize]
     public struct XeNetPowerTelemetrySync : INetSerializableStruct
     {
         [NetworkSerialize]
@@ -85,5 +95,8 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public float PrimaryHubEffectiveVoltage;
+
+        [NetworkSerialize(ArrayMaxSize = 16)]
+        public XeNetDirectWiredLoadEntry[] DirectWiredEntries;
     }
 }

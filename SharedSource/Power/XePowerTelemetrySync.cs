@@ -32,6 +32,7 @@ namespace XenoEnergistics.Power
         private static readonly List<Submarine> LoadedSubScratch = new();
         private static readonly HashSet<int> SeenSubIds = new();
         private static readonly List<int> PruneSubIds = new();
+        private static readonly List<(ushort EntityId, float Watts)> DirectWiredScratch = new();
         private static float _evalAccum;
 
         public static event Action<XeNetPowerTelemetrySync>? OnPowerTelemetrySynced;
@@ -105,6 +106,25 @@ namespace XenoEnergistics.Power
 
             XeEnergyPoolService.SetAuthoritativeFlow(submarineId, instantFlowW, st.EmaNetFlowWatts);
 
+            XePowerTelemetry.CollectDirectWiredLoads(submarineId, DirectWiredScratch, XePowerTelemetry.MaxDirectWiredEntries);
+            XeNetDirectWiredLoadEntry[] directWiredEntries;
+            if (DirectWiredScratch.Count > 0)
+            {
+                directWiredEntries = new XeNetDirectWiredLoadEntry[DirectWiredScratch.Count];
+                for (int i = 0; i < DirectWiredScratch.Count; i++)
+                {
+                    directWiredEntries[i] = new XeNetDirectWiredLoadEntry
+                    {
+                        EntityId = DirectWiredScratch[i].EntityId,
+                        Watts = DirectWiredScratch[i].Watts
+                    };
+                }
+            }
+            else
+            {
+                directWiredEntries = Array.Empty<XeNetDirectWiredLoadEntry>();
+            }
+
             var primary = XeEnergyPoolService.ResolvePrimaryController(submarineId);
             return new XeNetPowerTelemetrySync
             {
@@ -134,7 +154,8 @@ namespace XenoEnergistics.Power
                 PrimaryHubOnUps = primary?.IsOnEmergencyUps ?? false,
                 PrimaryHubCanRunHeavy = primary?.CanRunHeavyNodes ?? true,
                 PrimaryHubSuppliedCount = primary?.SuppliedNodeCount ?? 0,
-                PrimaryHubEffectiveVoltage = primary?.EffectiveWirelessVoltage ?? 0f
+                PrimaryHubEffectiveVoltage = primary?.EffectiveWirelessVoltage ?? 0f,
+                DirectWiredEntries = directWiredEntries
             };
         }
 
@@ -225,7 +246,23 @@ namespace XenoEnergistics.Power
                    a.PrimaryHubId != b.PrimaryHubId ||
                    a.PrimaryHubSource != b.PrimaryHubSource ||
                    a.PrimaryHubOnUps != b.PrimaryHubOnUps ||
-                   a.PrimaryHubCanRunHeavy != b.PrimaryHubCanRunHeavy;
+                   a.PrimaryHubCanRunHeavy != b.PrimaryHubCanRunHeavy ||
+                   DirectWiredChanged(a.DirectWiredEntries, b.DirectWiredEntries);
+        }
+
+        private static bool DirectWiredChanged(XeNetDirectWiredLoadEntry[]? a, XeNetDirectWiredLoadEntry[]? b)
+        {
+            int lenA = a?.Length ?? 0;
+            int lenB = b?.Length ?? 0;
+            if (lenA != lenB) { return true; }
+            for (int i = 0; i < lenA; i++)
+            {
+                if (a![i].EntityId != b![i].EntityId || Math.Abs(a[i].Watts - b[i].Watts) > 15.0f)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public static void ApplySyncedSnapshot(XeNetPowerTelemetrySync pkt)

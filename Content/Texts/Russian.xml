@@ -1002,6 +1002,11 @@
   <xe.power.breakdown.xeheader.short>Устройства XE</xe.power.breakdown.xeheader.short>
   <xe.power.breakdown.charge.short>Заряд матрицы</xe.power.breakdown.charge.short>
   <xe.power.breakdown.otherwired.short>Прямая нагрузка</xe.power.breakdown.otherwired.short>
+  <xe.power.card.shifthint>[Shift] Полный список</xe.power.card.shifthint>
+  <xe.power.card.allconsumers>Все потребители (%1)</xe.power.card.allconsumers>
+  <xe.power.card.tag.wireless>БП</xe.power.card.tag.wireless>
+  <xe.power.card.tag.direct>Провод</xe.power.card.tag.direct>
+  <xe.power.card.otherdirect>Прочая прямая нагрузка</xe.power.card.otherdirect>
   <xe.power.card.top>Главные потребители</xe.power.card.top>
   <xe.power.card.topmore>ещё %1 активных устройств</xe.power.card.topmore>
   <xe.hud.outofrange>Вне зоны сигнала</xe.hud.outofrange>

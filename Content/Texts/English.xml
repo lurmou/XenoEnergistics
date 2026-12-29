@@ -1002,6 +1002,11 @@ Click to configure Keep Only / Stock Quota</xe.ui.cabxe.tip>
   <xe.power.breakdown.xeheader.short>XE Devices</xe.power.breakdown.xeheader.short>
   <xe.power.breakdown.charge.short>Matrix Charge</xe.power.breakdown.charge.short>
   <xe.power.breakdown.otherwired.short>Direct Wired</xe.power.breakdown.otherwired.short>
+  <xe.power.card.shifthint>[Shift] Full details</xe.power.card.shifthint>
+  <xe.power.card.allconsumers>All Consumers (%1)</xe.power.card.allconsumers>
+  <xe.power.card.tag.wireless>WL</xe.power.card.tag.wireless>
+  <xe.power.card.tag.direct>Wired</xe.power.card.tag.direct>
+  <xe.power.card.otherdirect>Other Direct Load</xe.power.card.otherdirect>
   <xe.power.card.top>Top Consumers</xe.power.card.top>
   <xe.power.card.topmore>+%1 more active devices</xe.power.card.topmore>
   <xe.hud.outofrange>Out of range</xe.hud.outofrange>

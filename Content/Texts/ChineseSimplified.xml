@@ -1002,6 +1002,11 @@
   <xe.power.breakdown.xeheader.short>XE 设备</xe.power.breakdown.xeheader.short>
   <xe.power.breakdown.charge.short>矩阵充电</xe.power.breakdown.charge.short>
   <xe.power.breakdown.otherwired.short>直连负荷</xe.power.breakdown.otherwired.short>
+  <xe.power.card.shifthint>[Shift] 完整设备明细</xe.power.card.shifthint>
+  <xe.power.card.allconsumers>全部耗电设备 (%1)</xe.power.card.allconsumers>
+  <xe.power.card.tag.wireless>无线</xe.power.card.tag.wireless>
+  <xe.power.card.tag.direct>直连</xe.power.card.tag.direct>
+  <xe.power.card.otherdirect>其他直连负荷</xe.power.card.otherdirect>
   <xe.power.card.top>耗电排行</xe.power.card.top>
   <xe.power.card.topmore>另有 %1 台设备运行中</xe.power.card.topmore>
   <xe.hud.outofrange>超出信号范围</xe.hud.outofrange>

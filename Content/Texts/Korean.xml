@@ -1002,6 +1002,11 @@
   <xe.power.breakdown.xeheader.short>XE 장치</xe.power.breakdown.xeheader.short>
   <xe.power.breakdown.charge.short>매트릭스 충전</xe.power.breakdown.charge.short>
   <xe.power.breakdown.otherwired.short>직접 배선 부하</xe.power.breakdown.otherwired.short>
+  <xe.power.card.shifthint>[Shift] 전체 상세 보기</xe.power.card.shifthint>
+  <xe.power.card.allconsumers>전체 소비 장치 (%1)</xe.power.card.allconsumers>
+  <xe.power.card.tag.wireless>무선</xe.power.card.tag.wireless>
+  <xe.power.card.tag.direct>직결</xe.power.card.tag.direct>
+  <xe.power.card.otherdirect>기타 직결 부하</xe.power.card.otherdirect>
   <xe.power.card.top>전력 소비 상위</xe.power.card.top>
   <xe.power.card.topmore>외 %1개 장치 작동 중</xe.power.card.topmore>
   <xe.hud.outofrange>신호 범위 밖</xe.hud.outofrange>

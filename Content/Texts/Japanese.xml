@@ -1002,6 +1002,11 @@
   <xe.power.breakdown.xeheader.short>XE 機器</xe.power.breakdown.xeheader.short>
   <xe.power.breakdown.charge.short>マトリクス充電</xe.power.breakdown.charge.short>
   <xe.power.breakdown.otherwired.short>直接配線負荷</xe.power.breakdown.otherwired.short>
+  <xe.power.card.shifthint>[Shift] 全詳細表示</xe.power.card.shifthint>
+  <xe.power.card.allconsumers>全消費機器 (%1)</xe.power.card.allconsumers>
+  <xe.power.card.tag.wireless>無線</xe.power.card.tag.wireless>
+  <xe.power.card.tag.direct>直結</xe.power.card.tag.direct>
+  <xe.power.card.otherdirect>その他直結負荷</xe.power.card.otherdirect>
   <xe.power.card.top>消費電力上位</xe.power.card.top>
   <xe.power.card.topmore>他 %1 台稼働中</xe.power.card.topmore>
   <xe.hud.outofrange>通信範囲外</xe.hud.outofrange>

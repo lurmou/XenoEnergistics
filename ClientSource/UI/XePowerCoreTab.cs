@@ -68,6 +68,7 @@ namespace XenoEnergistics.UI
         private float lastTier2W;
         private bool hasPowerBalanceSnapshot;
         public bool DebugForceShowBreakdownCard { get; set; }
+        public bool DebugForceShiftExpandBreakdown { get; set; }
 
         // Unified Core & Wireless Power Card UI
         private GUITextBlock? ctrlTitleLabel;

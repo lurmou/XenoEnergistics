@@ -42,9 +42,15 @@ namespace XenoEnergistics.Power
         public const float FlowIdleDeadbandWatts = 10f;
         public const float ChargeWarningThreshold = 0.35f;
         public const float ChargeCriticalMinThreshold = 0.16f;
+        public const int MaxDirectWiredEntries = 16;
+        private static readonly Type? RelayComponentType = typeof(PowerTransfer).Assembly.GetType("Barotrauma.Items.Components.RelayComponent");
 
         private static readonly System.Collections.Generic.HashSet<int> VisitedMetricGridIds = new();
         private static readonly System.Collections.Generic.Dictionary<int, float> AccountedLoadByGridId = new();
+        private static readonly System.Collections.Generic.HashSet<ushort> DirectWiredAccountedIds = new();
+        private static readonly System.Collections.Generic.HashSet<ushort> DirectWiredSeenItemIds = new();
+        private static readonly System.Collections.Generic.Dictionary<ushort, float> DirectWiredWattsByItem = new();
+        private static readonly System.Collections.Generic.List<GridInfo> DirectWiredGridsScratch = new();
 
         /// <summary>
         /// True only for fixed wall-mounted/installed XE powered nodes on a submarine.
@@ -389,6 +395,101 @@ namespace XenoEnergistics.Power
                     }
                     break;
                 }
+            }
+        }
+
+        /// <summary>
+        /// Collects physically wired non-XE power consumers on the submarine's controller-connected grids
+        /// (sorted descending by active wattage, capped at <paramref name="maxEntries"/>).
+        /// Skips junction boxes (whose PowerLoad mirrors the full grid) while keeping RelayComponents
+        /// with their downstream load + ExtraLoad so players can immediately spot what makes up Direct Wired load.
+        /// </summary>
+        public static void CollectDirectWiredLoads(
+            int subId,
+            System.Collections.Generic.List<(ushort EntityId, float Watts)> destination,
+            int maxEntries = MaxDirectWiredEntries)
+        {
+            destination.Clear();
+            if (subId == 0 || maxEntries <= 0) { return; }
+
+            VisitedMetricGridIds.Clear();
+            DirectWiredAccountedIds.Clear();
+            DirectWiredWattsByItem.Clear();
+            DirectWiredGridsScratch.Clear();
+
+            var ctrls = XeNodeRegistry.GetControllers();
+            for (int i = 0; i < ctrls.Count; i++)
+            {
+                var c = ctrls[i];
+                if (c == null || c.Removed || c.ParentInventory != null || c.Submarine?.ID != subId) { continue; }
+                var comp = c.GetComponent<XeControllerComponent>();
+                if (comp == null || !comp.IsHealthy) { continue; }
+
+                DirectWiredAccountedIds.Add(c.ID);
+                var grid = comp.PowerInConn?.Grid ?? comp.PowerBusConn?.Grid;
+                if (grid != null && VisitedMetricGridIds.Add(grid.ID))
+                {
+                    DirectWiredGridsScratch.Add(grid);
+                }
+            }
+
+            if (DirectWiredGridsScratch.Count == 0) { return; }
+
+            var nodes = XeNodeRegistry.GetNodes();
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                var node = nodes[i];
+                if (node == null || node.Removed || node.ParentInventory != null || node.Submarine?.ID != subId) { continue; }
+                XeNodeRegistry.GetCachedPowerComponents(node, out var nCtrl, out var nPow);
+                if (nCtrl != null || nPow == null) { continue; }
+                var nGrid = XeWirelessPowerGridService.GetPowerIn(nPow)?.Grid;
+                if (nGrid != null && VisitedMetricGridIds.Contains(nGrid.ID))
+                {
+                    DirectWiredAccountedIds.Add(node.ID);
+                }
+            }
+
+            for (int g = 0; g < DirectWiredGridsScratch.Count; g++)
+            {
+                var grid = DirectWiredGridsScratch[g];
+                var conns = grid.Connections;
+                if (conns == null) { continue; }
+
+                DirectWiredSeenItemIds.Clear();
+                for (int i = 0; i < conns.Count; i++)
+                {
+                    var conn = conns[i];
+                    if (conn == null || !conn.IsPower) { continue; }
+                    var item = conn.Item;
+                    if (item == null || item.Removed || item.ParentInventory != null) { continue; }
+                    if (DirectWiredAccountedIds.Contains(item.ID)) { continue; }
+                    if (!DirectWiredSeenItemIds.Add(item.ID)) { continue; }
+
+                    var comps = item.Components;
+                    for (int c = 0; c < comps.Count; c++)
+                    {
+                        if (comps[c] is not Powered p) { continue; }
+                        if (p is XeControllerComponent || p is XePowerBusEmitterComponent || p is ReactorBase) { continue; }
+                        if (p is PowerTransfer && RelayComponentType?.IsInstanceOfType(p) != true) { continue; }
+                        var pIn = XeWirelessPowerGridService.GetPowerIn(p);
+                        if (pIn == null || !ReferenceEquals(pIn.Grid, grid)) { continue; }
+                        float w = p.CurrPowerConsumption;
+                        if (w <= 0.5f) { continue; }
+                        DirectWiredWattsByItem.TryGetValue(item.ID, out float prev);
+                        DirectWiredWattsByItem[item.ID] = prev + w;
+                    }
+                }
+            }
+
+            if (DirectWiredWattsByItem.Count == 0) { return; }
+            foreach (var kv in DirectWiredWattsByItem)
+            {
+                destination.Add((kv.Key, kv.Value));
+            }
+            destination.Sort(static (a, b) => b.Watts.CompareTo(a.Watts));
+            if (destination.Count > maxEntries)
+            {
+                destination.RemoveRange(maxEntries, destination.Count - maxEntries);
             }
         }
 

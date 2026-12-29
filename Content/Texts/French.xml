@@ -1002,6 +1002,11 @@ Cliquer pour configurer Conserver / Quota de stock</xe.ui.cabxe.tip>
   <xe.power.breakdown.xeheader.short>Appareils XE</xe.power.breakdown.xeheader.short>
   <xe.power.breakdown.charge.short>Charge Matrice</xe.power.breakdown.charge.short>
   <xe.power.breakdown.otherwired.short>Charge directe</xe.power.breakdown.otherwired.short>
+  <xe.power.card.shifthint>[Shift] Tout afficher</xe.power.card.shifthint>
+  <xe.power.card.allconsumers>Tous les consommateurs (%1)</xe.power.card.allconsumers>
+  <xe.power.card.tag.wireless>SF</xe.power.card.tag.wireless>
+  <xe.power.card.tag.direct>Filaire</xe.power.card.tag.direct>
+  <xe.power.card.otherdirect>Autre charge directe</xe.power.card.otherdirect>
   <xe.power.card.top>Principaux Consommateurs</xe.power.card.top>
   <xe.power.card.topmore>+%1 appareils actifs</xe.power.card.topmore>
   <xe.hud.outofrange>Hors de portée</xe.hud.outofrange>

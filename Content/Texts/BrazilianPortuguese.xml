@@ -1002,6 +1002,11 @@ Clique para configurar Apenas manter / Cota de estoque</xe.ui.cabxe.tip>
   <xe.power.breakdown.xeheader.short>Disp. XE</xe.power.breakdown.xeheader.short>
   <xe.power.breakdown.charge.short>Carga Matriz</xe.power.breakdown.charge.short>
   <xe.power.breakdown.otherwired.short>Carga Direta</xe.power.breakdown.otherwired.short>
+  <xe.power.card.shifthint>[Shift] Ver tudo</xe.power.card.shifthint>
+  <xe.power.card.allconsumers>Todos os consumidores (%1)</xe.power.card.allconsumers>
+  <xe.power.card.tag.wireless>WL</xe.power.card.tag.wireless>
+  <xe.power.card.tag.direct>Cabo</xe.power.card.tag.direct>
+  <xe.power.card.otherdirect>Outra carga direta</xe.power.card.otherdirect>
   <xe.power.card.top>Maiores Consumidores</xe.power.card.top>
   <xe.power.card.topmore>+%1 dispositivos ativos</xe.power.card.topmore>
   <xe.hud.outofrange>Fora de alcance</xe.hud.outofrange>
