@@ -29,6 +29,7 @@ namespace XenoEnergistics.UI
                 }
                 if (ctrlWirelessCapLabel != null) { ctrlWirelessCapLabel.Text = string.Empty; }
                 if (ctrlUpsLabel != null) { ctrlUpsLabel.Text = string.Empty; }
+                RefreshPowerGridRow(null);
                 return;
             }
 
@@ -97,6 +98,7 @@ namespace XenoEnergistics.UI
                 workingStorageTags = ctrl.StorageIdTags ?? string.Empty;
                 workingAdminTags = ctrl.AdminIdTags ?? string.Empty;
                 workingCraftTags = ctrl.CraftIdTags ?? string.Empty;
+                workingPowerGridAnchorId = ctrl.PowerGridAnchorId;
 
                 if (Authority.IsServerAuthority && currentDirectory.HasValue && currentDirectory.Value.Controllers != null)
                 {
@@ -141,6 +143,7 @@ namespace XenoEnergistics.UI
                 RebuildCrewChipsIfChanged();
                 SyncPermissionPickerButtons(skipTextbox: isEditingTags);
             }
+            RefreshPowerGridRow(ctrl);
         }
 
         private string FormatPermissionSummary(string? csv)
@@ -311,6 +314,7 @@ namespace XenoEnergistics.UI
         {
             CloseRoomPickerPopover();
             CloseCoreSettingsOverlay();
+            CloseGridPickerOverlay();
             CloseBulkActionPopover();
             activePermSlot = slot;
             isEditingTags = false;

@@ -86,6 +86,9 @@ namespace Barotrauma.Items.Components
         [Serialize(0, IsPropertySaveable.Yes, description: "Explicitly linked PowerContainer entity ID (0 = auto-couple nearest within AutoCoupleRadius).", alwaysUseInstanceValues: true)]
         public int LinkedPowerContainerId { get; set; }
 
+        [Serialize(0, IsPropertySaveable.Yes, description: "Power grid anchor ID (0 = auto main grid, -1 = physical wire only, >0 = pinned grid anchor entity ID).", alwaysUseInstanceValues: true)]
+        public int PowerGridAnchorId { get; set; } = 0;
+
         [Serialize(XePowerHubMode.PeakShave, IsPropertySaveable.Yes, description: "Energy cell dispatch mode: XeOnly (0), PeakShave (1), FullEmergency (2).", alwaysUseInstanceValues: true), Editable]
         public XePowerHubMode HubMode { get; set; } = XePowerHubMode.PeakShave;
 
@@ -324,7 +327,15 @@ namespace Barotrauma.Items.Components
             item.ConditionPercentage >= XeGridBuilder.MinConditionPercentage;
 
         public bool IsSupplyingWirelessPower => IsHealthy && ActiveSource != XePowerHubSource.None;
-        public bool HasWiredPowerInput => powerIn?.Wires != null && powerIn.Wires.Count > 0;
+        public bool HasPhysicalPowerWire => powerIn?.Wires != null && powerIn.Wires.Count > 0;
+        public bool IsAutoGridTied { get; private set; }
+        public ushort ActiveAutoGridAnchorId { get; private set; }
+        public bool HasWiredPowerInput => HasPhysicalPowerWire || IsAutoGridTied;
+        internal void SetAutoGridTied(bool tied, ushort anchorId)
+        {
+            IsAutoGridTied = tied;
+            ActiveAutoGridAnchorId = tied ? anchorId : (ushort)0;
+        }
         public Connection? PowerBusConn => powerIn;
         public bool HasPowerBusWire => HasWiredPowerInput;
 
@@ -396,6 +407,10 @@ namespace Barotrauma.Items.Components
             {
                 LinkedPowerContainerId = idRemap.GetOffsetId(LinkedPowerContainerId);
             }
+            if (PowerGridAnchorId > 0 && PowerGridAnchorId <= ushort.MaxValue)
+            {
+                PowerGridAnchorId = idRemap.GetOffsetId(PowerGridAnchorId);
+            }
             if (!string.IsNullOrWhiteSpace(WirelessPowerDevicesBlob))
             {
                 WirelessPowerDevicesBlob = XeWirelessPowerGridService.RemapSerializedEntries(
@@ -449,6 +464,7 @@ namespace Barotrauma.Items.Components
             {
                 XeWirelessPowerGridService.MarkSubmarineEnrolledConnectionsDirty(item.Submarine.ID);
             }
+            XeVirtualPowerGridService.MarkDirty();
             if (Authority.IsServerAuthority && item != null && !item.Removed)
             {
                 XeServices.Network?.MarkTopologyDirty(item.ID);
@@ -470,6 +486,7 @@ namespace Barotrauma.Items.Components
             {
                 XeWirelessPowerGridService.MarkSubmarineEnrolledConnectionsDirty(item.Submarine.ID);
             }
+            XeVirtualPowerGridService.MarkDirty();
             if (Authority.IsServerAuthority && item != null && !item.Removed)
             {
                 XeServices.Network?.MarkTopologyDirty(item.ID);
@@ -478,6 +495,8 @@ namespace Barotrauma.Items.Components
 
         protected override void RemoveComponentSpecific()
         {
+            XeVirtualPowerGridService.DetachController(this);
+            XeVirtualPowerGridService.MarkDirty();
             int subId = item?.Submarine?.ID ?? 0;
             (_cachedHostBayContainer ?? item?.GetComponent<ItemContainer>())?.OnContainedItemsChanged.TryDeregister(HostBayChangedListenerId);
             _cachedHostBayContainer = null;
@@ -984,7 +1003,8 @@ namespace Barotrauma.Items.Components
                 AdminIdTags = AdminIdTags ?? string.Empty,
                 CraftIdTags = CraftIdTags ?? string.Empty,
                 RestartDelaySeconds = Math.Clamp(RestartDelaySeconds, 0f, 30f),
-                AutoReturnDeconOutput = AutoReturnDeconOutput
+                AutoReturnDeconOutput = AutoReturnDeconOutput,
+                PowerGridAnchorId = PowerGridAnchorId
             };
         }
 
@@ -997,6 +1017,16 @@ namespace Barotrauma.Items.Components
             {
                 RestartDelaySeconds = Math.Clamp(config.RestartDelaySeconds, 0f, 30f);
                 AutoReturnDeconOutput = config.AutoReturnDeconOutput;
+                int prevAnchor = PowerGridAnchorId;
+                PowerGridAnchorId = config.PowerGridAnchorId;
+                if (prevAnchor != PowerGridAnchorId)
+                {
+                    XeVirtualPowerGridService.MarkDirty();
+                    if (PowerGridAnchorId == XeVirtualPowerGridService.AnchorPhysicalWireOnly)
+                    {
+                        XeVirtualPowerGridService.DetachController(this);
+                    }
+                }
             }
             if (Authority.IsServerAuthority && item != null && !item.Removed)
             {

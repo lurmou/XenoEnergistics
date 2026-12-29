@@ -104,7 +104,8 @@ namespace XenoEnergistics.Net
                 AdminIdTags = ClampLength(data.AdminIdTags, MaxControllerTagsLength),
                 CraftIdTags = ClampLength(data.CraftIdTags, MaxControllerTagsLength),
                 RestartDelaySeconds = float.IsFinite(data.RestartDelaySeconds) ? data.RestartDelaySeconds : 0f,
-                AutoReturnDeconOutput = data.AutoReturnDeconOutput
+                AutoReturnDeconOutput = data.AutoReturnDeconOutput,
+                PowerGridAnchorId = data.PowerGridAnchorId
             };
 
             var result = XeServices.Network!.ExecuteUpdateControllerConfig(caller.Actor, data.ControllerId, cfg);
@@ -284,7 +285,8 @@ namespace XenoEnergistics.Net
                 AdminIdTags = ctrl.AdminIdTags ?? string.Empty,
                 CraftIdTags = ctrl.CraftIdTags ?? string.Empty,
                 RestartDelaySeconds = Math.Clamp(ctrl.RestartDelaySeconds, 0f, 30f),
-                AutoReturnDeconOutput = ctrl.AutoReturnDeconOutput
+                AutoReturnDeconOutput = ctrl.AutoReturnDeconOutput,
+                PowerGridAnchorId = ctrl.PowerGridAnchorId
             });
         }
 

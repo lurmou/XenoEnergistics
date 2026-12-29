@@ -663,7 +663,8 @@ namespace XenoEnergistics.Net
                 AdminIdTags = cfg.AdminIdTags ?? string.Empty,
                 CraftIdTags = cfg.CraftIdTags ?? string.Empty,
                 RestartDelaySeconds = Math.Clamp(cfg.RestartDelaySeconds, 0f, 30f),
-                AutoReturnDeconOutput = cfg.AutoReturnDeconOutput
+                AutoReturnDeconOutput = cfg.AutoReturnDeconOutput,
+                PowerGridAnchorId = cfg.PowerGridAnchorId
             });
         }
 

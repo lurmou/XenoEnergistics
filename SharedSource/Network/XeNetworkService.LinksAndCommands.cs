@@ -39,9 +39,33 @@ namespace XenoEnergistics.Network
                     return XeCommandResult.Fail(XeResultCode.OutOfRange, "xe.result.outofrange");
                 }
 
-                if (grid != null && !HasAdminPermission(actor, grid.GridId))
+                if (grid != null)
+                {
+                    if (!HasAdminPermission(actor, grid.GridId))
+                    {
+                        return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
+                    }
+                }
+                else if (!XePermissionGuard.CharacterSatisfiesTags(actor, ctrlItem.Submarine, ctrlComp.AdminIdTags))
                 {
                     return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
+                }
+            }
+
+            int anchorId = config.PowerGridAnchorId;
+            if (anchorId != XenoEnergistics.Power.XeVirtualPowerGridService.AnchorAuto &&
+                anchorId != XenoEnergistics.Power.XeVirtualPowerGridService.AnchorPhysicalWireOnly)
+            {
+                if (anchorId < 0 || anchorId > ushort.MaxValue ||
+                    Entity.FindEntityByID((ushort)anchorId) is not Item anchorItem ||
+                    anchorItem.Removed ||
+                    anchorItem.ParentInventory != null ||
+                    ctrlItem.Submarine == null ||
+                    anchorItem.Submarine?.ID != ctrlItem.Submarine.ID ||
+                    anchorItem.ID == ctrlItem.ID ||
+                    anchorItem.GetComponent<Powered>() == null)
+                {
+                    return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
                 }
             }
 

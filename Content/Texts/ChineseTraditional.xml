@@ -1045,4 +1045,40 @@
   <xe.msg.fabinputfull>輸入槽空間不足，無法裝入原料</xe.msg.fabinputfull>
   <xe.msg.fabpulledpartialspace>輸入槽放不下全部，已補齊 %1 份原料</xe.msg.fabpulledpartialspace>
   <xe.msg.fabpulledpartialstock>XE 庫存不足，已依可用庫存補齊 %1 份</xe.msg.fabpulledpartialstock>
+  <xe.power.grid.label>供電電網</xe.power.grid.label>
+  <xe.power.grid.tip>選擇主機在免接線時自動併入的本船真實電網；若插有實體銅線，始終以實體接線優先。</xe.power.grid.tip>
+  <xe.power.grid.select.btn>選擇供電電網</xe.power.grid.select.btn>
+  <xe.power.grid.picker.title>選擇主機供電電網</xe.power.grid.picker.title>
+  <xe.power.grid.picker.hint>選擇主機在未插銅線時自動併入的本船真實電網；實體接線始終優先。</xe.power.grid.picker.hint>
+  <xe.power.grid.picker.wireoverride>目前已接實體銅線（實體接線優先），拔線後將套用下方選擇。</xe.power.grid.picker.wireoverride>
+  <xe.power.grid.physical>實體電線（優先）</xe.power.grid.physical>
+  <xe.power.grid.manualonly>僅實體電線（未接線）</xe.power.grid.manualonly>
+  <xe.power.grid.pinned.active>已指定  %1</xe.power.grid.pinned.active>
+  <xe.power.grid.pinned.fallback>自動回退  %1</xe.power.grid.pinned.fallback>
+  <xe.power.grid.pinned.fallback.tip>原指定錨點已拆除或不在目前潛艇上，已自動回退至主電網。</xe.power.grid.pinned.fallback.tip>
+  <xe.power.grid.pinned.offline>已指定  離線</xe.power.grid.pinned.offline>
+  <xe.power.grid.pinned.offline.tip>指定的錨點裝置位於本船但已損壞或斷電；請修復該裝置或切換其他電網。</xe.power.grid.pinned.offline.tip>
+  <xe.power.grid.auto.active>自動  %1</xe.power.grid.auto.active>
+  <xe.power.grid.auto.none>自動  未找到電網</xe.power.grid.auto.none>
+  <xe.power.grid.opt.auto>自動（主電網）</xe.power.grid.opt.auto>
+  <xe.power.grid.opt.auto.desc>自動併入本船的反應爐 / 主接線盒電網（推薦，即貼即用）。</xe.power.grid.opt.auto.desc>
+  <xe.power.grid.opt.manual>僅實體電線</xe.power.grid.opt.manual>
+  <xe.power.grid.opt.manual.desc>關閉免接線自動併網，僅允許透過實體銅線接入供電。</xe.power.grid.opt.manual.desc>
+  <xe.power.grid.kind.reactor>主網</xe.power.grid.kind.reactor>
+  <xe.power.grid.kind.bus>匯流排</xe.power.grid.kind.bus>
+  <xe.power.grid.kind.relay>繼電器</xe.power.grid.kind.relay>
+  <xe.power.grid.kind.battery>蓄電池</xe.power.grid.kind.battery>
+  <xe.power.grid.kind.other>支路</xe.power.grid.kind.other>
+  <xe.power.grid.badge.active>目前連線</xe.power.grid.badge.active>
+  <xe.power.grid.btn.selected>已選擇</xe.power.grid.btn.selected>
+  <xe.power.grid.btn.select>選用</xe.power.grid.btn.select>
+  <xe.power.grid.metrics.main>%1 接線盒  負載 %2 kW  %3%</xe.power.grid.metrics.main>
+  <xe.power.grid.metrics.idle>%1 接線盒  空載待機</xe.power.grid.metrics.idle>
+  <xe.power.grid.metrics.relay>負載 %1 / %2 kW  %3%</xe.power.grid.metrics.relay>
+  <xe.power.grid.metrics.relay.idle>空載待機  上限 %1 kW</xe.power.grid.metrics.relay.idle>
+  <xe.power.grid.metrics.relay.off>繼電器已關閉  上限 %1 kW</xe.power.grid.metrics.relay.off>
+  <xe.power.grid.metrics.battery>電量 %1%  負載 %2 kW  電池放電支路</xe.power.grid.metrics.battery>
+  <xe.power.grid.metrics.battery.idle>電量 %1%  空載待機  電池放電支路</xe.power.grid.metrics.battery.idle>
+  <xe.power.grid.tip.relay>繼電器支路最高通過 %1 kW；超出部分需由 XE 能量矩陣補電，否則將欠壓。</xe.power.grid.tip.relay>
+  <xe.power.grid.warn.battery>電池放電支路：不直接由反應爐充電</xe.power.grid.warn.battery>
 </infotexts>

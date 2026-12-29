@@ -417,7 +417,8 @@ namespace XenoEnergistics.Net
                             AdminIdTags = host.AdminIdTags ?? string.Empty,
                             CraftIdTags = host.CraftIdTags ?? string.Empty,
                             RestartDelaySeconds = Math.Clamp(host.RestartDelaySeconds, 0f, 30f),
-                            AutoReturnDeconOutput = host.AutoReturnDeconOutput
+                            AutoReturnDeconOutput = host.AutoReturnDeconOutput,
+                            PowerGridAnchorId = host.PowerGridAnchorId
                         });
                     }
                 }

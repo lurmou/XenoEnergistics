@@ -299,6 +299,7 @@ namespace XenoEnergistics.Core
         public string CraftIdTags { get; set; } = string.Empty;
         public float RestartDelaySeconds { get; set; } = 5f;
         public bool AutoReturnDeconOutput { get; set; } = true;
+        public int PowerGridAnchorId { get; set; }
 
         public XeControllerConfig Clone()
         {
@@ -308,7 +309,8 @@ namespace XenoEnergistics.Core
                 AdminIdTags = AdminIdTags ?? string.Empty,
                 CraftIdTags = CraftIdTags ?? string.Empty,
                 RestartDelaySeconds = Math.Clamp(RestartDelaySeconds, 0f, 30f),
-                AutoReturnDeconOutput = AutoReturnDeconOutput
+                AutoReturnDeconOutput = AutoReturnDeconOutput,
+                PowerGridAnchorId = PowerGridAnchorId
             };
         }
     }
@@ -1613,6 +1615,7 @@ namespace XenoEnergistics.Core
                     CraftIdTags = config.CraftIdTags ?? string.Empty,
                     RestartDelaySeconds = Math.Clamp(config.RestartDelaySeconds, 0f, 30f),
                     AutoReturnDeconOutput = config.AutoReturnDeconOutput,
+                    PowerGridAnchorId = config.PowerGridAnchorId,
                     SourceTerminalId = sourceTerminalId
                 });
             }

@@ -484,24 +484,6 @@ namespace XenoEnergistics.UI
                 iconScale: 0.78f);
         }
 
-        private void SendControllerConfigUpdate()
-        {
-            var ctrl = FindPrimaryController();
-            if (ctrl?.Item == null || ctrl.Item.Removed) { return; }
-
-            XeCommandBus.RequestUpdateControllerConfig(
-                ctrl.Item.ID,
-                new XeControllerConfig
-                {
-                    StorageIdTags = workingStorageTags ?? string.Empty,
-                    AdminIdTags = workingAdminTags ?? string.Empty,
-                    CraftIdTags = workingCraftTags ?? string.Empty,
-                    RestartDelaySeconds = Math.Clamp(workingRestartDelay, 0f, 30f)
-                },
-                Character.Controlled,
-                terminalId);
-        }
-
         private int GetTerminalSubmarineId()
         {
             return XeGridAnchor.ResolveForTerminal(terminalId, Character.Controlled?.TeamID ?? CharacterTeamType.None).ControllerSubmarine?.ID ?? 0;
@@ -517,6 +499,15 @@ namespace XenoEnergistics.UI
         private XeControllerComponent? FindPrimaryController()
         {
             int subId = GetTerminalSubmarineId();
+            if (terminalId != 0 &&
+                Entity.FindEntityByID(terminalId) is Item selfTerm &&
+                !selfTerm.Removed &&
+                selfTerm.ParentInventory == null &&
+                (subId == 0 || selfTerm.Submarine?.ID == subId) &&
+                selfTerm.GetComponent<XeControllerComponent>() is { } selfCtrl)
+            {
+                return selfCtrl;
+            }
             var primary = XeEnergyPoolService.ResolvePrimaryController(subId);
             if (primary != null)
             {

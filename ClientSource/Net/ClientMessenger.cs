@@ -1070,7 +1070,8 @@ namespace XenoEnergistics.Net
                 AdminIdTags = packet.AdminIdTags ?? string.Empty,
                 CraftIdTags = packet.CraftIdTags ?? string.Empty,
                 RestartDelaySeconds = Math.Clamp(packet.RestartDelaySeconds, 0f, 30f),
-                AutoReturnDeconOutput = packet.AutoReturnDeconOutput
+                AutoReturnDeconOutput = packet.AutoReturnDeconOutput,
+                PowerGridAnchorId = packet.PowerGridAnchorId
             };
             if (Entity.FindEntityByID(packet.ControllerId) is Item item &&
                 !item.Removed &&
@@ -1091,7 +1092,8 @@ namespace XenoEnergistics.Net
                 AdminIdTags = packet.AdminIdTags ?? string.Empty,
                 CraftIdTags = packet.CraftIdTags ?? string.Empty,
                 RestartDelaySeconds = Math.Clamp(packet.RestartDelaySeconds, 0f, 30f),
-                AutoReturnDeconOutput = packet.AutoReturnDeconOutput
+                AutoReturnDeconOutput = packet.AutoReturnDeconOutput,
+                PowerGridAnchorId = packet.PowerGridAnchorId
             };
             ControllerConfigCache[packet.ControllerId] = cfg.Clone();
             ProjectionVersion++;

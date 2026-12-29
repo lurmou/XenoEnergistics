@@ -178,6 +178,7 @@ namespace XenoEnergistics.UI
             BuildBulkActionPopover(root);
             BuildRoomPickerPopover(root);
             BuildCoreSettingsOverlay(root);
+            BuildGridPickerOverlay(root);
             BuildPermissionModalOverlay(root);
         }
 
@@ -189,12 +190,14 @@ namespace XenoEnergistics.UI
             roomPickerPopover = null;
             bulkActionPopover = null;
             coreSettingsBackdrop = null;
+            gridPickerBackdrop = null;
         }
 
         public void OnTabActivated()
         {
             ClosePermissionPicker();
             CloseCoreSettingsOverlay();
+            CloseGridPickerOverlay();
             CloseRoomPickerPopover();
             CloseBulkActionPopover();
             bool firstOpen = !directoryRequested;
@@ -410,11 +413,11 @@ namespace XenoEnergistics.UI
             var coreBody = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.72f), ctrlCol.RectTransform), isHorizontal: false, Anchor.TopLeft)
             {
                 Stretch = true,
-                RelativeSpacing = 0.032f
+                RelativeSpacing = 0.022f
             };
 
             // Row A: Energy Modes (3-way primary control)
-            var modeRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.19f), coreBody.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var modeRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.165f), coreBody.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.015f
@@ -423,8 +426,10 @@ namespace XenoEnergistics.UI
             hubModePeakBtn = MakeHubModeBtn(modeRow, XePowerHubMode.PeakShave, XeUiIcon.PowerPeakShave, "xe.powerhub.mode.peakshave", "Peak Shave", "xe.tip.powermode.peakshave", out hubModePeakIcon, out hubModePeakLabel);
             hubModeFullBtn = MakeHubModeBtn(modeRow, XePowerHubMode.FullEmergency, XeUiIcon.PowerFullBackup, "xe.powerhub.mode.fullemergency", "Full Backup", "xe.tip.powermode.emergency", out hubModeFullIcon, out hubModeFullLabel);
 
+            BuildPowerGridRow(coreBody);
+
             // Row B: Compact Core Parameters Summary + Settings Modal Button
-            var paramRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.18f), coreBody.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var paramRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.145f), coreBody.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.015f
@@ -449,7 +454,7 @@ namespace XenoEnergistics.UI
                 iconScale: 0.74f);
 
             // Row C: Storage Access Permission Summary + Visual Picker Button
-            var storageRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.18f), coreBody.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var storageRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.145f), coreBody.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.015f
@@ -474,7 +479,7 @@ namespace XenoEnergistics.UI
                 iconScale: 0.72f);
 
             // Row D: Admin Permission Summary + Visual Picker Button
-            var adminRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.18f), coreBody.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var adminRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.145f), coreBody.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.015f
@@ -499,7 +504,7 @@ namespace XenoEnergistics.UI
                 iconScale: 0.72f);
 
             // Row E: Craft Permission Summary + Visual Picker Button
-            var craftRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.18f), coreBody.RectTransform), isHorizontal: true, Anchor.CenterLeft)
+            var craftRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.145f), coreBody.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = true,
                 RelativeSpacing = 0.015f
@@ -709,6 +714,7 @@ namespace XenoEnergistics.UI
         private void OpenCoreSettingsOverlay()
         {
             ClosePermissionPicker();
+            CloseGridPickerOverlay();
             CloseRoomPickerPopover();
             CloseBulkActionPopover();
             if (coreSettingsBackdrop != null)

@@ -1045,4 +1045,40 @@ Click to configure Keep Only / Stock Quota</xe.ui.cabxe.tip>
   <xe.msg.fabinputfull>Input slots full - cannot fit ingredients</xe.msg.fabinputfull>
   <xe.msg.fabpulledpartialspace>Input slots full - pulled %1 batch(es)</xe.msg.fabpulledpartialspace>
   <xe.msg.fabpulledpartialstock>Limited XE stock - pulled %1 batch(es)</xe.msg.fabpulledpartialstock>
+  <xe.power.grid.label>Power Grid</xe.power.grid.label>
+  <xe.power.grid.tip>Select which ship grid this host connects to automatically without a copper wire. Physical wiring always takes priority.</xe.power.grid.tip>
+  <xe.power.grid.select.btn>Select Power Grid</xe.power.grid.select.btn>
+  <xe.power.grid.picker.title>Select Host Power Grid</xe.power.grid.picker.title>
+  <xe.power.grid.picker.hint>Choose which ship grid this host joins automatically without a copper wire. Physical wiring always takes priority.</xe.power.grid.picker.hint>
+  <xe.power.grid.picker.wireoverride>Physical copper wire is connected and takes priority. Selection below applies after unplugging.</xe.power.grid.picker.wireoverride>
+  <xe.power.grid.physical>Physical Wire (Priority)</xe.power.grid.physical>
+  <xe.power.grid.manualonly>Physical Wire Only</xe.power.grid.manualonly>
+  <xe.power.grid.pinned.active>Pinned  %1</xe.power.grid.pinned.active>
+  <xe.power.grid.pinned.fallback>Auto (Fallback)  %1</xe.power.grid.pinned.fallback>
+  <xe.power.grid.pinned.fallback.tip>The previously pinned anchor was removed or belongs to another submarine, so Auto Main Grid is active.</xe.power.grid.pinned.fallback.tip>
+  <xe.power.grid.pinned.offline>Pinned  Offline</xe.power.grid.pinned.offline>
+  <xe.power.grid.pinned.offline.tip>The pinned anchor exists on this submarine but is broken or unpowered. Repair it or switch grids.</xe.power.grid.pinned.offline.tip>
+  <xe.power.grid.auto.active>Auto  %1</xe.power.grid.auto.active>
+  <xe.power.grid.auto.none>Auto  No Grid</xe.power.grid.auto.none>
+  <xe.power.grid.opt.auto>Auto (Main Grid)</xe.power.grid.opt.auto>
+  <xe.power.grid.opt.auto.desc>Automatically joins this submarine's main Reactor/JunctionBox grid.</xe.power.grid.opt.auto.desc>
+  <xe.power.grid.opt.manual>Physical Wire Only</xe.power.grid.opt.manual>
+  <xe.power.grid.opt.manual.desc>Disables automatic virtual grid tie; requires a copper wire plugged into the power port.</xe.power.grid.opt.manual.desc>
+  <xe.power.grid.kind.reactor>Main</xe.power.grid.kind.reactor>
+  <xe.power.grid.kind.bus>Bus</xe.power.grid.kind.bus>
+  <xe.power.grid.kind.relay>Relay</xe.power.grid.kind.relay>
+  <xe.power.grid.kind.battery>Battery</xe.power.grid.kind.battery>
+  <xe.power.grid.kind.other>Subgrid</xe.power.grid.kind.other>
+  <xe.power.grid.badge.active>Connected</xe.power.grid.badge.active>
+  <xe.power.grid.btn.selected>Selected</xe.power.grid.btn.selected>
+  <xe.power.grid.btn.select>Use</xe.power.grid.btn.select>
+  <xe.power.grid.metrics.main>%1 JB  Load %2 kW  %3%</xe.power.grid.metrics.main>
+  <xe.power.grid.metrics.idle>%1 JB  Idle</xe.power.grid.metrics.idle>
+  <xe.power.grid.metrics.relay>Load %1 / %2 kW  %3%</xe.power.grid.metrics.relay>
+  <xe.power.grid.metrics.relay.idle>Idle  Cap %1 kW</xe.power.grid.metrics.relay.idle>
+  <xe.power.grid.metrics.relay.off>Relay Off  Cap %1 kW</xe.power.grid.metrics.relay.off>
+  <xe.power.grid.metrics.battery>Charge %1%  Load %2 kW  Battery Bus</xe.power.grid.metrics.battery>
+  <xe.power.grid.metrics.battery.idle>Charge %1%  Idle  Battery Bus</xe.power.grid.metrics.battery.idle>
+  <xe.power.grid.tip.relay>Relay branch capped at %1 kW; higher loads draw from XE Energy Matrix or brown out.</xe.power.grid.tip.relay>
+  <xe.power.grid.warn.battery>Battery discharge bus: does not charge directly from reactor</xe.power.grid.warn.battery>
 </infotexts>

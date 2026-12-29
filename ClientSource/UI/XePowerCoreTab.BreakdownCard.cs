@@ -18,6 +18,7 @@ namespace XenoEnergistics.UI
             if (roomPickerPopover != null && roomPickerPopover.Visible) { return; }
             if (permOverlayBackdrop != null && permOverlayBackdrop.Visible) { return; }
             if (coreSettingsBackdrop != null && coreSettingsBackdrop.Visible) { return; }
+            if (gridPickerBackdrop != null && gridPickerBackdrop.Visible) { return; }
 
             Vector2 mouse = PlayerInput.MousePosition;
             bool hoverTrend = (trendGraphComp != null && trendGraphComp.Rect.Contains(mouse)) ||

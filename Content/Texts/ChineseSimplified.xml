@@ -1045,4 +1045,40 @@
   <xe.msg.fabinputfull>输入槽空间不足，无法装入原料</xe.msg.fabinputfull>
   <xe.msg.fabpulledpartialspace>输入槽放不下全部，已补齐 %1 份原料</xe.msg.fabpulledpartialspace>
   <xe.msg.fabpulledpartialstock>XE 库存不足，已按可用库存补齐 %1 份</xe.msg.fabpulledpartialstock>
+  <xe.power.grid.label>供电电网</xe.power.grid.label>
+  <xe.power.grid.tip>选择主机在免接线时自动并入的本船真实电网；若插有物理铜线，始终以物理接线优先。</xe.power.grid.tip>
+  <xe.power.grid.select.btn>选择供电电网</xe.power.grid.select.btn>
+  <xe.power.grid.picker.title>选择主机供电电网</xe.power.grid.picker.title>
+  <xe.power.grid.picker.hint>选择主机在未插铜线时自动并入的本船真实电网；物理接线始终优先。</xe.power.grid.picker.hint>
+  <xe.power.grid.picker.wireoverride>当前已接物理铜线（物理接线优先），拔线后将应用下方选择。</xe.power.grid.picker.wireoverride>
+  <xe.power.grid.physical>物理电线（优先）</xe.power.grid.physical>
+  <xe.power.grid.manualonly>仅物理电线（未接线）</xe.power.grid.manualonly>
+  <xe.power.grid.pinned.active>已指定  %1</xe.power.grid.pinned.active>
+  <xe.power.grid.pinned.fallback>自动回退  %1</xe.power.grid.pinned.fallback>
+  <xe.power.grid.pinned.fallback.tip>原指定锚点已拆除或不在当前潜艇上，已自动回退至主电网。</xe.power.grid.pinned.fallback.tip>
+  <xe.power.grid.pinned.offline>已指定  离线</xe.power.grid.pinned.offline>
+  <xe.power.grid.pinned.offline.tip>指定的锚点设备位于本船但已损坏或断电；请修复该设备或切换其他电网。</xe.power.grid.pinned.offline.tip>
+  <xe.power.grid.auto.active>自动  %1</xe.power.grid.auto.active>
+  <xe.power.grid.auto.none>自动  未找到电网</xe.power.grid.auto.none>
+  <xe.power.grid.opt.auto>自动（主电网）</xe.power.grid.opt.auto>
+  <xe.power.grid.opt.auto.desc>自动并入本船的反应堆 / 主接线盒电网（推荐，即贴即用）。</xe.power.grid.opt.auto.desc>
+  <xe.power.grid.opt.manual>仅物理电线</xe.power.grid.opt.manual>
+  <xe.power.grid.opt.manual.desc>关闭免接线自动并网，仅允许通过物理铜线接入供电。</xe.power.grid.opt.manual.desc>
+  <xe.power.grid.kind.reactor>主网</xe.power.grid.kind.reactor>
+  <xe.power.grid.kind.bus>总线</xe.power.grid.kind.bus>
+  <xe.power.grid.kind.relay>继电器</xe.power.grid.kind.relay>
+  <xe.power.grid.kind.battery>蓄电池</xe.power.grid.kind.battery>
+  <xe.power.grid.kind.other>支路</xe.power.grid.kind.other>
+  <xe.power.grid.badge.active>当前连接</xe.power.grid.badge.active>
+  <xe.power.grid.btn.selected>已选择</xe.power.grid.btn.selected>
+  <xe.power.grid.btn.select>选用</xe.power.grid.btn.select>
+  <xe.power.grid.metrics.main>%1 接线盒  负荷 %2 kW  %3%</xe.power.grid.metrics.main>
+  <xe.power.grid.metrics.idle>%1 接线盒  空载待机</xe.power.grid.metrics.idle>
+  <xe.power.grid.metrics.relay>负荷 %1 / %2 kW  %3%</xe.power.grid.metrics.relay>
+  <xe.power.grid.metrics.relay.idle>空载待机  上限 %1 kW</xe.power.grid.metrics.relay.idle>
+  <xe.power.grid.metrics.relay.off>继电器已关闭  上限 %1 kW</xe.power.grid.metrics.relay.off>
+  <xe.power.grid.metrics.battery>电量 %1%  负荷 %2 kW  电池放电支路</xe.power.grid.metrics.battery>
+  <xe.power.grid.metrics.battery.idle>电量 %1%  空载待机  电池放电支路</xe.power.grid.metrics.battery.idle>
+  <xe.power.grid.tip.relay>继电器支路最高通过 %1 kW；超出部分需由 XE 能量矩阵补电，否则将欠压。</xe.power.grid.tip.relay>
+  <xe.power.grid.warn.battery>电池放电支路：不直接由反应堆充电</xe.power.grid.warn.battery>
 </infotexts>

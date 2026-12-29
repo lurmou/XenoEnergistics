@@ -274,6 +274,7 @@ namespace XenoEnergistics.UI
                 CloseRoomPickerPopover();
                 ClosePermissionPicker();
                 CloseCoreSettingsOverlay();
+                CloseGridPickerOverlay();
                 bulkActionPopover.Visible = true;
                 bulkPopoverJustOpened = true;
                 if (bulkActionBtn != null) { bulkActionBtn.Selected = true; }
@@ -321,6 +322,7 @@ namespace XenoEnergistics.UI
             {
                 ClosePermissionPicker();
                 CloseCoreSettingsOverlay();
+                CloseGridPickerOverlay();
                 CloseBulkActionPopover();
                 roomPickerPopover.Visible = true;
                 roomPopoverJustOpened = true;

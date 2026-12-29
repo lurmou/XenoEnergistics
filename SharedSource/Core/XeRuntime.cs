@@ -145,6 +145,7 @@ namespace XenoEnergistics.Core
             XenoEnergistics.Display.XeDisplayTelemetryService.Reset();
             XenoEnergistics.Display.XeDisplayClusterManager.Reset();
             XenoEnergistics.Power.XeEnergyPoolService.Reset();
+            XenoEnergistics.Power.XeVirtualPowerGridService.Reset();
             XenoEnergistics.Power.XeWirelessPowerGridService.Reset();
             XenoEnergistics.Power.XePowerTelemetrySync.Reset();
             XenoEnergistics.Power.XePowerTrendHistory.Reset();

@@ -789,6 +789,9 @@ namespace XenoEnergistics.Protocol
         public bool AutoReturnDeconOutput;
 
         [NetworkSerialize]
+        public int PowerGridAnchorId;
+
+        [NetworkSerialize]
         public ushort SourceTerminalId;
     }
 
@@ -1658,6 +1661,9 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public bool AutoReturnDeconOutput;
+
+        [NetworkSerialize]
+        public int PowerGridAnchorId;
     }
 
     [NetworkSerialize]

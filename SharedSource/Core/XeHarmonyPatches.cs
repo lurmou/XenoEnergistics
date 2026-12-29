@@ -339,6 +339,7 @@ namespace XenoEnergistics.Core
         private static void OnPoweredUpdateGridsPostfix()
         {
             if (!XeSessionLifecycle.CanTouchWorldEntities) { return; }
+            XenoEnergistics.Power.XeVirtualPowerGridService.SyncVirtualControllerGrids();
             XenoEnergistics.Power.XeWirelessPowerGridService.StripIsolatedOrphanGrids();
         }
 
