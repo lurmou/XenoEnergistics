@@ -242,16 +242,15 @@ namespace XenoEnergistics.UI
                 useFont.DrawString(sb, right, new Vector2(MathF.Round(rowX + rowW - rightInset - rw), MathF.Round(rowY + (lineH - useFont.LineHeight) * 0.5f)), rightClr);
             }
 
-            void DrawSummaryRow(float rowY, string left, string right, Color accentClr, Color rightClr)
+            void DrawSummaryRow(float rowY, string left, string right, Color rightClr)
             {
                 var bandRect = new Rectangle(
                     (int)MathF.Round(x - 4f * scale),
                     (int)MathF.Round(rowY - 1f),
                     (int)MathF.Round(innerSummaryW + 8f * scale),
                     (int)MathF.Round(lineH + 2f));
-                GUI.DrawRectangle(sb, bandRect, XeUiPalette.WithAlpha(XeUiPalette.PanelElevated, 165), isFilled: true);
-                GUI.DrawRectangle(sb, new Rectangle(bandRect.X, bandRect.Y, 2, bandRect.Height), accentClr, isFilled: true);
-                DrawLedgerRow(x, innerSummaryW, rowY, left, right, Color.WhiteSmoke, rightClr, font, indent: 4f * scale);
+                GUI.DrawRectangle(sb, bandRect, XeUiPalette.WithAlpha(XeUiPalette.PanelElevated, 150), isFilled: true);
+                DrawLedgerRow(x, innerSummaryW, rowY, left, right, Color.WhiteSmoke, rightClr, font);
             }
 
             void DrawConsumerItem(float rowX, float rowW, float rowY, in ConsumerRow tc, float shareDenom, bool showTag)
@@ -302,7 +301,7 @@ namespace XenoEnergistics.UI
             y += barH + gapMd;
 
             // 3) Supply section (totals align rightmost with subtle band; sub-items step left)
-            DrawSummaryRow(y, supplyTotalLbl, $"{totalSupplyKw:0} kW", cSupply, cSupply);
+            DrawSummaryRow(y, supplyTotalLbl, $"{totalSupplyKw:0} kW", cSupply);
             y += lineH + gapSm * 0.75f;
             DrawLedgerRow(x, innerSummaryW, y, mainSupplyLbl, $"{supplyKw:0} kW", cDim, cSupply * 0.9f, font, indent: 10f * scale, swatch: cSupply, rightInset: subValueInset);
             y += lineH;
@@ -319,7 +318,7 @@ namespace XenoEnergistics.UI
             y += gapMd;
 
             // 4) Load section
-            DrawSummaryRow(y, loadTotalLbl, $"{totalLoadKw:0} kW", cTotalLoad, cTotalLoad);
+            DrawSummaryRow(y, loadTotalLbl, $"{totalLoadKw:0} kW", cTotalLoad);
             y += lineH + gapSm * 0.75f;
             DrawLedgerRow(x, innerSummaryW, y, wirelessLbl, $"{wirelessKw:0} kW", cDim, cWireless, font, indent: 10f * scale, swatch: cWireless, rightInset: subValueInset);
             y += lineH;
