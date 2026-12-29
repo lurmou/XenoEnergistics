@@ -88,6 +88,40 @@ namespace XenoEnergistics.ClientTests
             Assert.Equal(iconSz + btnSz * buttonCount + gap * buttonCount, totalWidth);
             Assert.True(titleWidthPx - 2 * (totalWidth + 12) >= 140);
         }
+
+        [Fact]
+        public void XePowerCoreTab_AggregateConsumerGroups_MergesIdenticalDevicesByTagTierAndRoom()
+        {
+            var inputs = new[]
+            {
+                new XePowerCoreTab.RawConsumerInput("Oxygen Tank Shelf", "Lower Deck", 30f, XeUiPalette.TierStandard, "WL"),
+                new XePowerCoreTab.RawConsumerInput("Oxygen Tank Shelf", "Lower Deck", 30f, XeUiPalette.TierStandard, "WL"),
+                new XePowerCoreTab.RawConsumerInput("Oxygen Tank Shelf", "Lower Deck", 30f, XeUiPalette.TierStandard, "WL"),
+                new XePowerCoreTab.RawConsumerInput("Oxygen Tank Shelf", "Lower Deck", 30f, XeUiPalette.TierStandard, "WL"),
+                new XePowerCoreTab.RawConsumerInput("Oxygen Tank Shelf", "Lower Deck", 50f, XeUiPalette.TierCritical, "WL"),
+                new XePowerCoreTab.RawConsumerInput("Supercapacitor", "", 40f, XeUiPalette.ChartOtherWired, "Wired"),
+                new XePowerCoreTab.RawConsumerInput("Supercapacitor", "", 40f, XeUiPalette.ChartOtherWired, "Wired")
+            };
+
+            var rows = new System.Collections.Generic.List<XePowerCoreTab.ConsumerRow>();
+            int totalDevices = XePowerCoreTab.AggregateConsumerGroups(inputs, rows);
+
+            Assert.Equal(7, totalDevices);
+            Assert.Equal(3, rows.Count);
+
+            Assert.Equal("Oxygen Tank Shelf \u00d74 (Lower Deck)", rows[0].Label);
+            Assert.Equal(4, rows[0].Count);
+            Assert.Equal(120f, rows[0].Kw, 1);
+
+            Assert.Equal("Supercapacitor \u00d72", rows[1].Label);
+            Assert.Equal(2, rows[1].Count);
+            Assert.Equal(80f, rows[1].Kw, 1);
+
+            Assert.Equal("Oxygen Tank Shelf (Lower Deck)", rows[2].Label);
+            Assert.Equal(1, rows[2].Count);
+            Assert.Equal(50f, rows[2].Kw, 1);
+            Assert.DoesNotContain("\u00d71", rows[2].Label);
+        }
     }
 }
 #endif

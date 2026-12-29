@@ -11,130 +11,6 @@ namespace XenoEnergistics.UI
 {
     public sealed partial class XePowerCoreTab
     {
-        private readonly struct ConsumerRow
-        {
-            public readonly string Label;
-            public readonly float Kw;
-            public readonly Color Swatch;
-            public readonly string Tag;
-
-            public ConsumerRow(string label, float kw, Color swatch, string tag)
-            {
-                Label = label;
-                Kw = kw;
-                Swatch = swatch;
-                Tag = tag;
-            }
-        }
-
-        private readonly List<(ushort EntityId, float Watts)> directWiredScratch = new();
-        private readonly List<ConsumerRow> consumerRowsScratch = new(32);
-
-        private void CollectAllActiveConsumers(
-            int subId,
-            float otherWiredKw,
-            bool showCharge,
-            float chargeKw,
-            string chargeLbl,
-            Color cCrit,
-            Color cStd,
-            Color cLow,
-            Color cOtherWired,
-            Color cXe,
-            Color cCharge)
-        {
-            consumerRowsScratch.Clear();
-            string tagWireless = TextManager.Get("xe.power.card.tag.wireless").Fallback("WL").Value;
-            string tagDirect = TextManager.Get("xe.power.card.tag.direct").Fallback("Wired").Value;
-            string tagXe = "XE";
-
-            if (subId != 0)
-            {
-                var enrolled = XeWirelessPowerGridService.GetEnrolledForSubmarine(subId);
-                for (int i = 0; i < enrolled.Count; i++)
-                {
-                    var e = enrolled[i];
-                    var dev = Entity.FindEntityByID(e.EntityId) as Item;
-                    if (dev == null || dev.Removed) { continue; }
-                    float kw = XeWirelessPowerGridService.GetItemInstantWatts(dev);
-                    if (kw <= 0.5f) { continue; }
-                    string room = GetRoomName(e.EntityId);
-                    string lbl = string.IsNullOrEmpty(room) || room == "-" ? dev.Name : $"{dev.Name} ({room})";
-                    Color sw = e.Tier switch
-                    {
-                        XePowerPriorityTier.Critical => cCrit,
-                        XePowerPriorityTier.Low => cLow,
-                        _ => cStd
-                    };
-                    consumerRowsScratch.Add(new ConsumerRow(lbl, kw, sw, tagWireless));
-                }
-
-                float listedDirectKw = 0f;
-                if (Authority.IsClientOnly && XePowerTelemetrySync.TryGetSyncedSnapshot(subId, out var auth))
-                {
-                    var entries = auth.DirectWiredEntries;
-                    if (entries != null)
-                    {
-                        for (int i = 0; i < entries.Length; i++)
-                        {
-                            var entry = entries[i];
-                            if (entry.Watts <= 0.5f) { continue; }
-                            listedDirectKw += entry.Watts;
-                            consumerRowsScratch.Add(new ConsumerRow(FormatDeviceLabel(entry.EntityId), entry.Watts, cOtherWired, tagDirect));
-                        }
-                    }
-                }
-                else
-                {
-                    XePowerTelemetry.CollectDirectWiredLoads(subId, directWiredScratch, XePowerTelemetry.MaxDirectWiredEntries);
-                    for (int i = 0; i < directWiredScratch.Count; i++)
-                    {
-                        var entry = directWiredScratch[i];
-                        if (entry.Watts <= 0.5f) { continue; }
-                        listedDirectKw += entry.Watts;
-                        consumerRowsScratch.Add(new ConsumerRow(FormatDeviceLabel(entry.EntityId), entry.Watts, cOtherWired, tagDirect));
-                    }
-                }
-
-                float residualDirectKw = otherWiredKw - listedDirectKw;
-                if (residualDirectKw > 2f)
-                {
-                    string otherLbl = TextManager.Get("xe.power.card.otherdirect").Fallback("Other Direct Load").Value;
-                    consumerRowsScratch.Add(new ConsumerRow(otherLbl, residualDirectKw, cOtherWired, tagDirect));
-                }
-
-                var allNodes = XenoEnergistics.Network.XeNodeRegistry.GetNodes();
-                for (int i = 0; i < allNodes.Count; i++)
-                {
-                    var node = allNodes[i];
-                    if (node == null || node.Removed || node.ParentInventory != null || node.Submarine?.ID != subId) { continue; }
-                    if (!XePowerTelemetry.IsFixedPoweredXeNode(node)) { continue; }
-                    float kw = XePowerTelemetry.GetActiveXeNodeWatts(node, out _, out _);
-                    if (kw <= 0.5f) { continue; }
-                    string room = GetRoomName(node.ID);
-                    string lbl = string.IsNullOrEmpty(room) || room == "-" ? node.Name : $"{node.Name} ({room})";
-                    consumerRowsScratch.Add(new ConsumerRow(lbl, kw, cXe, tagXe));
-                }
-            }
-
-            if (showCharge)
-            {
-                consumerRowsScratch.Add(new ConsumerRow(chargeLbl, chargeKw, cCharge, string.Empty));
-            }
-
-            consumerRowsScratch.Sort(static (a, b2) => b2.Kw.CompareTo(a.Kw));
-        }
-
-        private string FormatDeviceLabel(ushort entityId)
-        {
-            if (Entity.FindEntityByID(entityId) is Item dev && !dev.Removed)
-            {
-                string room = GetRoomName(entityId);
-                return string.IsNullOrEmpty(room) || room == "-" ? dev.Name : $"{dev.Name} ({room})";
-            }
-            return $"#{entityId}";
-        }
-
         public void DrawHoveredTooltip(SpriteBatch sb)
         {
             if (!hasPowerBalanceSnapshot) { return; }
@@ -236,7 +112,14 @@ namespace XenoEnergistics.UI
             bool shiftExpanded = (DebugForceShiftExpandBreakdown || PlayerInput.IsShiftDown()) && consumerRowsScratch.Count > 0;
             const int maxCompactTop = 5;
             int shownCompactTop = shiftExpanded ? 0 : Math.Min(maxCompactTop, consumerRowsScratch.Count);
-            int extraCompactCount = shiftExpanded ? 0 : Math.Max(0, consumerRowsScratch.Count - shownCompactTop);
+            int extraCompactCount = 0;
+            if (!shiftExpanded)
+            {
+                for (int i = shownCompactTop; i < consumerRowsScratch.Count; i++)
+                {
+                    extraCompactCount += consumerRowsScratch[i].Count;
+                }
+            }
             bool showShiftHint = !shiftExpanded && consumerRowsScratch.Count > maxCompactTop;
             string topHeaderLbl = TextManager.Get("xe.power.card.top").Fallback("Top Consumers").Value;
             string shiftHintLbl = TextManager.Get("xe.power.card.shifthint").Fallback("[Shift] Full details").Value;
@@ -245,12 +128,12 @@ namespace XenoEnergistics.UI
             float leftH = padY;
             leftH += titleH + gapSm;
             leftH += barH + gapMd;
-            leftH += lineH + gapSm * 0.5f;
+            leftH += lineH + gapSm * 0.75f;
             leftH += lineH;
             if (showShipBat) { leftH += lineH; }
             if (showDischarge) { leftH += lineH; }
             leftH += gapMd;
-            leftH += lineH + gapSm * 0.5f;
+            leftH += lineH + gapSm * 0.75f;
             leftH += lineH;
             leftH += lineH;
             if (showOtherWired) { leftH += lineH; }
@@ -296,14 +179,18 @@ namespace XenoEnergistics.UI
                     rowsPerCol = Math.Min(maxRowsPerCol, (total + numCols - 1) / numCols);
                 }
 
+                float desiredDevColW = numCols <= 1 ? MathF.Round(320f * scale) : MathF.Round(292f * scale);
                 float maxRightW = GameMain.GraphicsWidth - 20f - summaryW - sectionGap - padX;
                 float neededDevColW = (maxRightW - colGap * Math.Max(0, numCols - 1)) / Math.Max(1, numCols);
-                devColW = Math.Clamp(Math.Min(devColW, neededDevColW), 190f, 320f * scale);
+                devColW = Math.Clamp(Math.Min(desiredDevColW, neededDevColW), 190f, 340f * scale);
 
                 int capacity = numCols * rowsPerCol;
                 if (total > capacity)
                 {
-                    hiddenOverflowCount = total - (capacity - 1);
+                    for (int i = capacity - 1; i < total; i++)
+                    {
+                        hiddenOverflowCount += consumerRowsScratch[i].Count;
+                    }
                 }
                 int usedRows = Math.Min(rowsPerCol, (total + numCols - 1) / numCols);
                 float rightH = padY * 2f + rightHdrH + usedRows * lineH;
@@ -339,7 +226,9 @@ namespace XenoEnergistics.UI
             float x = cardRect.X + padX;
             float y = cardRect.Y + padY;
 
-            void DrawLedgerRow(float rowX, float rowW, float rowY, string left, string right, Color leftClr, Color rightClr, GUIFont useFont, float indent = 0f, Color? swatch = null)
+            float subValueInset = MathF.Round(66f * scale);
+
+            void DrawLedgerRow(float rowX, float rowW, float rowY, string left, string right, Color leftClr, Color rightClr, GUIFont useFont, float indent = 0f, Color? swatch = null, float rightInset = 0f)
             {
                 float lx = rowX + indent;
                 if (swatch.HasValue)
@@ -350,7 +239,19 @@ namespace XenoEnergistics.UI
                 }
                 useFont.DrawString(sb, left, new Vector2(MathF.Round(lx), MathF.Round(rowY + (lineH - useFont.LineHeight) * 0.5f)), leftClr);
                 float rw = useFont.MeasureString(right).X;
-                useFont.DrawString(sb, right, new Vector2(MathF.Round(rowX + rowW - rw), MathF.Round(rowY + (lineH - useFont.LineHeight) * 0.5f)), rightClr);
+                useFont.DrawString(sb, right, new Vector2(MathF.Round(rowX + rowW - rightInset - rw), MathF.Round(rowY + (lineH - useFont.LineHeight) * 0.5f)), rightClr);
+            }
+
+            void DrawSummaryRow(float rowY, string left, string right, Color accentClr, Color rightClr)
+            {
+                var bandRect = new Rectangle(
+                    (int)MathF.Round(x - 4f * scale),
+                    (int)MathF.Round(rowY - 1f),
+                    (int)MathF.Round(innerSummaryW + 8f * scale),
+                    (int)MathF.Round(lineH + 2f));
+                GUI.DrawRectangle(sb, bandRect, XeUiPalette.WithAlpha(XeUiPalette.PanelElevated, 165), isFilled: true);
+                GUI.DrawRectangle(sb, new Rectangle(bandRect.X, bandRect.Y, 2, bandRect.Height), accentClr, isFilled: true);
+                DrawLedgerRow(x, innerSummaryW, rowY, left, right, Color.WhiteSmoke, rightClr, font, indent: 4f * scale);
             }
 
             void DrawConsumerItem(float rowX, float rowW, float rowY, in ConsumerRow tc, float shareDenom, bool showTag)
@@ -400,27 +301,27 @@ namespace XenoEnergistics.UI
             GUI.DrawRectangle(sb, barRect, XeUiPalette.WithAlpha(XeUiPalette.Divider, 180), isFilled: false);
             y += barH + gapMd;
 
-            // 3) Supply section
-            DrawLedgerRow(x, innerSummaryW, y, supplyTotalLbl, $"{totalSupplyKw:0} kW", Color.WhiteSmoke, cSupply, font);
-            y += lineH + gapSm * 0.5f;
-            DrawLedgerRow(x, innerSummaryW, y, mainSupplyLbl, $"{supplyKw:0} kW", cDim, cSupply * 0.9f, font, indent: 10f * scale, swatch: cSupply);
+            // 3) Supply section (totals align rightmost with subtle band; sub-items step left)
+            DrawSummaryRow(y, supplyTotalLbl, $"{totalSupplyKw:0} kW", cSupply, cSupply);
+            y += lineH + gapSm * 0.75f;
+            DrawLedgerRow(x, innerSummaryW, y, mainSupplyLbl, $"{supplyKw:0} kW", cDim, cSupply * 0.9f, font, indent: 10f * scale, swatch: cSupply, rightInset: subValueInset);
             y += lineH;
             if (showShipBat)
             {
-                DrawLedgerRow(x, innerSummaryW, y, shipBatLbl, $"{shipBatKw:0} kW", cDim, cCrit, font, indent: 10f * scale, swatch: cCrit);
+                DrawLedgerRow(x, innerSummaryW, y, shipBatLbl, $"{shipBatKw:0} kW", cDim, cCrit, font, indent: 10f * scale, swatch: cCrit, rightInset: subValueInset);
                 y += lineH;
             }
             if (showDischarge)
             {
-                DrawLedgerRow(x, innerSummaryW, y, dischargeLbl, $"{dischargeKw:0} kW", cDim, cCharge, font, indent: 10f * scale, swatch: cCharge);
+                DrawLedgerRow(x, innerSummaryW, y, dischargeLbl, $"{dischargeKw:0} kW", cDim, cCharge, font, indent: 10f * scale, swatch: cCharge, rightInset: subValueInset);
                 y += lineH;
             }
             y += gapMd;
 
             // 4) Load section
-            DrawLedgerRow(x, innerSummaryW, y, loadTotalLbl, $"{totalLoadKw:0} kW", Color.WhiteSmoke, cTotalLoad, font);
-            y += lineH + gapSm * 0.5f;
-            DrawLedgerRow(x, innerSummaryW, y, wirelessLbl, $"{wirelessKw:0} kW", cDim, cWireless, font, indent: 10f * scale, swatch: cWireless);
+            DrawSummaryRow(y, loadTotalLbl, $"{totalLoadKw:0} kW", cTotalLoad, cTotalLoad);
+            y += lineH + gapSm * 0.75f;
+            DrawLedgerRow(x, innerSummaryW, y, wirelessLbl, $"{wirelessKw:0} kW", cDim, cWireless, font, indent: 10f * scale, swatch: cWireless, rightInset: subValueInset);
             y += lineH;
 
             float cx = x + 22f * scale;
@@ -440,10 +341,10 @@ namespace XenoEnergistics.UI
 
             if (showOtherWired)
             {
-                DrawLedgerRow(x, innerSummaryW, y, otherWiredLbl, $"{otherWiredKw:0} kW", cDim, cOtherWired, font, indent: 10f * scale, swatch: cOtherWired);
+                DrawLedgerRow(x, innerSummaryW, y, otherWiredLbl, $"{otherWiredKw:0} kW", cDim, cOtherWired, font, indent: 10f * scale, swatch: cOtherWired, rightInset: subValueInset);
                 y += lineH;
             }
-            DrawLedgerRow(x, innerSummaryW, y, xeLbl, $"{xeKw:0} kW", cDim, cXe, font, indent: 10f * scale, swatch: cXe);
+            DrawLedgerRow(x, innerSummaryW, y, xeLbl, $"{xeKw:0} kW", cDim, cXe, font, indent: 10f * scale, swatch: cXe, rightInset: subValueInset);
             y += lineH;
             if (xeParts.Count > 0)
             {
@@ -452,7 +353,7 @@ namespace XenoEnergistics.UI
             }
             if (showCharge)
             {
-                DrawLedgerRow(x, innerSummaryW, y, chargeLbl, $"{chargeKw:0} kW", cDim, cCharge, font, indent: 10f * scale, swatch: cCharge);
+                DrawLedgerRow(x, innerSummaryW, y, chargeLbl, $"{chargeKw:0} kW", cDim, cCharge, font, indent: 10f * scale, swatch: cCharge, rightInset: subValueInset);
                 y += lineH;
             }
 
@@ -518,8 +419,8 @@ namespace XenoEnergistics.UI
                 float rightX = sepX + sectionGap;
                 float rightTotalW = numCols * devColW + Math.Max(0, numCols - 1) * colGap;
                 float ry = cardRect.Y + padY;
-                string allHdr = TextManager.GetWithVariable("xe.power.card.allconsumers", "%1", consumerRowsScratch.Count.ToString())
-                    .Fallback($"All Consumers ({consumerRowsScratch.Count})").Value;
+                string allHdr = TextManager.GetWithVariable("xe.power.card.allconsumers", "%1", cachedTotalDeviceCount.ToString())
+                    .Fallback($"All Consumers ({cachedTotalDeviceCount})").Value;
                 titleFont.DrawString(sb, allHdr, new Vector2(MathF.Round(rightX), MathF.Round(ry)), Color.WhiteSmoke);
                 ry += titleH + gapSm;
                 GUI.DrawLine(sb, new Vector2(rightX, ry), new Vector2(rightX + rightTotalW, ry), dividerClr, width: 1f);

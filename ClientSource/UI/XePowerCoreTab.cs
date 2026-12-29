@@ -183,6 +183,7 @@ namespace XenoEnergistics.UI
 
         public void Cleanup()
         {
+            InvalidateBreakdownCardCache();
             roomPickerMap?.Cleanup();
             roomPickerMap = null;
             roomPickerPopover = null;

@@ -16,6 +16,257 @@ namespace XenoEnergistics.UI
 {
     public sealed partial class XePowerCoreTab
     {
+        internal readonly struct ConsumerRow
+        {
+            public readonly string Label;
+            public readonly float Kw;
+            public readonly Color Swatch;
+            public readonly string Tag;
+            public readonly int Count;
+
+            public ConsumerRow(string label, float kw, Color swatch, string tag, int count = 1)
+            {
+                Label = label;
+                Kw = kw;
+                Swatch = swatch;
+                Tag = tag;
+                Count = count;
+            }
+        }
+
+        internal readonly struct RawConsumerInput
+        {
+            public readonly string BaseName;
+            public readonly string Room;
+            public readonly float Kw;
+            public readonly Color Swatch;
+            public readonly string Tag;
+
+            public RawConsumerInput(string baseName, string room, float kw, Color swatch, string tag)
+            {
+                BaseName = baseName;
+                Room = room;
+                Kw = kw;
+                Swatch = swatch;
+                Tag = tag;
+            }
+        }
+
+        private readonly struct ConsumerGroupKey : IEquatable<ConsumerGroupKey>
+        {
+            public readonly string Tag;
+            public readonly Color Swatch;
+            public readonly string BaseName;
+            public readonly string Room;
+
+            public ConsumerGroupKey(string tag, Color swatch, string baseName, string room)
+            {
+                Tag = tag;
+                Swatch = swatch;
+                BaseName = baseName;
+                Room = room;
+            }
+
+            public bool Equals(ConsumerGroupKey other) =>
+                Swatch == other.Swatch &&
+                string.Equals(Tag, other.Tag, StringComparison.Ordinal) &&
+                string.Equals(BaseName, other.BaseName, StringComparison.Ordinal) &&
+                string.Equals(Room, other.Room, StringComparison.Ordinal);
+
+            public override bool Equals(object? obj) => obj is ConsumerGroupKey other && Equals(other);
+            public override int GetHashCode() => HashCode.Combine(Tag, Swatch, BaseName, Room);
+        }
+
+        private const double ConsumerCacheIntervalSeconds = 0.25;
+        private readonly List<(ushort EntityId, float Watts)> directWiredScratch = new();
+        private readonly List<RawConsumerInput> rawConsumersScratch = new(48);
+        private readonly List<ConsumerRow> consumerRowsScratch = new(32);
+        private double nextConsumerRefreshTime;
+        private int cachedConsumerSubId;
+        private float cachedConsumerOtherWiredKw = -1f;
+        private float cachedConsumerChargeKw = -1f;
+        private bool cachedConsumerShowCharge;
+        private LanguageIdentifier cachedConsumerLang;
+        private int cachedTotalDeviceCount;
+
+        private void InvalidateBreakdownCardCache()
+        {
+            nextConsumerRefreshTime = 0;
+            cachedConsumerSubId = 0;
+            cachedConsumerOtherWiredKw = -1f;
+            cachedConsumerChargeKw = -1f;
+            cachedConsumerShowCharge = false;
+            cachedTotalDeviceCount = 0;
+            rawConsumersScratch.Clear();
+            consumerRowsScratch.Clear();
+        }
+
+        internal static int AggregateConsumerGroups(IReadOnlyList<RawConsumerInput> inputs, List<ConsumerRow> destination)
+        {
+            destination.Clear();
+            if (inputs.Count == 0) { return 0; }
+
+            var groups = new Dictionary<ConsumerGroupKey, (float Kw, int Count)>(inputs.Count);
+            int totalDevices = 0;
+            for (int i = 0; i < inputs.Count; i++)
+            {
+                var item = inputs[i];
+                var key = new ConsumerGroupKey(item.Tag ?? string.Empty, item.Swatch, item.BaseName ?? string.Empty, item.Room ?? string.Empty);
+                if (groups.TryGetValue(key, out var existing))
+                {
+                    groups[key] = (existing.Kw + item.Kw, existing.Count + 1);
+                }
+                else
+                {
+                    groups[key] = (item.Kw, 1);
+                }
+                totalDevices++;
+            }
+
+            foreach (var kv in groups)
+            {
+                var k = kv.Key;
+                int cnt = kv.Value.Count;
+                bool hasRoom = !string.IsNullOrEmpty(k.Room) && k.Room != "-";
+                string label = cnt > 1
+                    ? (hasRoom ? $"{k.BaseName} \u00d7{cnt} ({k.Room})" : $"{k.BaseName} \u00d7{cnt}")
+                    : (hasRoom ? $"{k.BaseName} ({k.Room})" : k.BaseName);
+                destination.Add(new ConsumerRow(label, kv.Value.Kw, k.Swatch, k.Tag, cnt));
+            }
+
+            destination.Sort(static (a, b) =>
+            {
+                int cmp = b.Kw.CompareTo(a.Kw);
+                return cmp != 0 ? cmp : string.Compare(a.Label, b.Label, StringComparison.Ordinal);
+            });
+            return totalDevices;
+        }
+
+        private void CollectAllActiveConsumers(
+            int subId,
+            float otherWiredKw,
+            bool showCharge,
+            float chargeKw,
+            string chargeLbl,
+            Color cCrit,
+            Color cStd,
+            Color cLow,
+            Color cOtherWired,
+            Color cXe,
+            Color cCharge)
+        {
+            double now = Timing.TotalTime;
+            var curLang = GameSettings.CurrentConfig.Language;
+            if (!DebugForceShowBreakdownCard &&
+                nextConsumerRefreshTime > 0 &&
+                now < nextConsumerRefreshTime &&
+                cachedConsumerSubId == subId &&
+                cachedConsumerLang == curLang &&
+                cachedConsumerShowCharge == showCharge &&
+                MathF.Abs(cachedConsumerOtherWiredKw - otherWiredKw) <= 1f &&
+                MathF.Abs(cachedConsumerChargeKw - chargeKw) <= 1f)
+            {
+                return;
+            }
+
+            rawConsumersScratch.Clear();
+            string tagWireless = TextManager.Get("xe.power.card.tag.wireless").Fallback("WL").Value;
+            string tagDirect = TextManager.Get("xe.power.card.tag.direct").Fallback("Wired").Value;
+            string tagXe = "XE";
+
+            if (subId != 0)
+            {
+                var enrolled = XeWirelessPowerGridService.GetEnrolledForSubmarine(subId);
+                for (int i = 0; i < enrolled.Count; i++)
+                {
+                    var e = enrolled[i];
+                    var dev = Entity.FindEntityByID(e.EntityId) as Item;
+                    if (dev == null || dev.Removed) { continue; }
+                    float kw = XeWirelessPowerGridService.GetItemInstantWatts(dev);
+                    if (kw <= 0.5f) { continue; }
+                    Color sw = e.Tier switch
+                    {
+                        XePowerPriorityTier.Critical => cCrit,
+                        XePowerPriorityTier.Low => cLow,
+                        _ => cStd
+                    };
+                    rawConsumersScratch.Add(new RawConsumerInput(dev.Name, GetRoomName(e.EntityId), kw, sw, tagWireless));
+                }
+
+                float listedDirectKw = 0f;
+                if (Authority.IsClientOnly && XePowerTelemetrySync.TryGetSyncedSnapshot(subId, out var auth))
+                {
+                    var entries = auth.DirectWiredEntries;
+                    if (entries != null)
+                    {
+                        for (int i = 0; i < entries.Length; i++)
+                        {
+                            var entry = entries[i];
+                            if (entry.Watts <= 0.5f) { continue; }
+                            listedDirectKw += entry.Watts;
+                            ExtractNameAndRoom(entry.EntityId, out string baseName, out string room);
+                            rawConsumersScratch.Add(new RawConsumerInput(baseName, room, entry.Watts, cOtherWired, tagDirect));
+                        }
+                    }
+                }
+                else
+                {
+                    XePowerTelemetry.CollectDirectWiredLoads(subId, directWiredScratch, XePowerTelemetry.MaxDirectWiredEntries);
+                    for (int i = 0; i < directWiredScratch.Count; i++)
+                    {
+                        var entry = directWiredScratch[i];
+                        if (entry.Watts <= 0.5f) { continue; }
+                        listedDirectKw += entry.Watts;
+                        ExtractNameAndRoom(entry.EntityId, out string baseName, out string room);
+                        rawConsumersScratch.Add(new RawConsumerInput(baseName, room, entry.Watts, cOtherWired, tagDirect));
+                    }
+                }
+
+                float residualDirectKw = otherWiredKw - listedDirectKw;
+                if (residualDirectKw > 2f)
+                {
+                    string otherLbl = TextManager.Get("xe.power.card.otherdirect").Fallback("Other Direct Load").Value;
+                    rawConsumersScratch.Add(new RawConsumerInput(otherLbl, string.Empty, residualDirectKw, cOtherWired, tagDirect));
+                }
+
+                var allNodes = XenoEnergistics.Network.XeNodeRegistry.GetNodes();
+                for (int i = 0; i < allNodes.Count; i++)
+                {
+                    var node = allNodes[i];
+                    if (node == null || node.Removed || node.ParentInventory != null || node.Submarine?.ID != subId) { continue; }
+                    if (!XePowerTelemetry.IsFixedPoweredXeNode(node)) { continue; }
+                    float kw = XePowerTelemetry.GetActiveXeNodeWatts(node, out _, out _);
+                    if (kw <= 0.5f) { continue; }
+                    rawConsumersScratch.Add(new RawConsumerInput(node.Name, GetRoomName(node.ID), kw, cXe, tagXe));
+                }
+            }
+
+            if (showCharge)
+            {
+                rawConsumersScratch.Add(new RawConsumerInput(chargeLbl, string.Empty, chargeKw, cCharge, string.Empty));
+            }
+
+            cachedTotalDeviceCount = AggregateConsumerGroups(rawConsumersScratch, consumerRowsScratch);
+            cachedConsumerSubId = subId;
+            cachedConsumerOtherWiredKw = otherWiredKw;
+            cachedConsumerChargeKw = chargeKw;
+            cachedConsumerShowCharge = showCharge;
+            cachedConsumerLang = curLang;
+            nextConsumerRefreshTime = now + ConsumerCacheIntervalSeconds;
+        }
+
+        private static void ExtractNameAndRoom(ushort entityId, out string baseName, out string room)
+        {
+            if (Entity.FindEntityByID(entityId) is Item dev && !dev.Removed)
+            {
+                baseName = dev.Name;
+                room = GetRoomName(entityId);
+                return;
+            }
+            baseName = $"#{entityId}";
+            room = string.Empty;
+        }
+
         private void DrawTrendLegend(SpriteBatch sb, GUICustomComponent component)
         {
             var r = component.Rect;
