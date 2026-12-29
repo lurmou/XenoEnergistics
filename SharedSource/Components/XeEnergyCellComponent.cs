@@ -90,7 +90,7 @@ namespace Barotrauma.Items.Components
 
             name = $"{name} ‖color:{hex}‖[{pct}%]‖color:end‖";
 
-            string ratePair = $"{EffectiveMaxChargeWatts / 1000f:0.0}/{EffectiveMaxDischargeWatts / 1000f:0.0}";
+            string ratePair = $"{EffectiveMaxChargeWatts:0}/{EffectiveMaxDischargeWatts:0}";
             string statusLine = TextManager.GetWithVariables(
                 "xe.ecell.tooltip.status",
                 ("%1", storedKj.ToString("0")),

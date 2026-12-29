@@ -198,6 +198,7 @@ namespace XenoEnergistics.Net
             XeVanillaDisplayService.OnVanillaDisplayVisualSynced += OnVanillaDisplayVisualSyncedHandler;
             XeCommandBus.OnTerminalPresetSynced += OnTerminalPresetSyncedHandler;
             XenoEnergistics.Power.XeWirelessPowerGridService.OnPowerGridStateSynced += OnWirelessPowerStateSynced;
+            XenoEnergistics.Power.XePowerTelemetrySync.OnPowerTelemetrySynced += OnPowerTelemetrySyncedHandler;
             XeFixtureRelocatorService.OnPackedFixtureSynced += OnPackedFixtureSyncedHandler;
             XeFixtureRelocatorService.OnVanillaLinksRestored += OnVanillaLinksRestoredHandler;
             XeStorageCellComponent.OnCellProtectStateChanged += OnCellProtectStateChangedHandler;
@@ -277,6 +278,7 @@ namespace XenoEnergistics.Net
             XeCommandBus.OnTerminalPresetSynced -= OnTerminalPresetSyncedHandler;
             XeVanillaDisplayService.ClearEventHandlers();
             XenoEnergistics.Power.XeWirelessPowerGridService.OnPowerGridStateSynced -= OnWirelessPowerStateSynced;
+            XenoEnergistics.Power.XePowerTelemetrySync.OnPowerTelemetrySynced -= OnPowerTelemetrySyncedHandler;
             XeFixtureRelocatorService.OnPackedFixtureSynced -= OnPackedFixtureSyncedHandler;
             XeFixtureRelocatorService.OnVanillaLinksRestored -= OnVanillaLinksRestoredHandler;
             XeStorageCellComponent.OnCellProtectStateChanged -= OnCellProtectStateChangedHandler;
@@ -414,7 +416,8 @@ namespace XenoEnergistics.Net
                             StorageIdTags = host.StorageIdTags ?? string.Empty,
                             AdminIdTags = host.AdminIdTags ?? string.Empty,
                             CraftIdTags = host.CraftIdTags ?? string.Empty,
-                            RestartDelaySeconds = Math.Clamp(host.RestartDelaySeconds, 0f, 30f)
+                            RestartDelaySeconds = Math.Clamp(host.RestartDelaySeconds, 0f, 30f),
+                            AutoReturnDeconOutput = host.AutoReturnDeconOutput
                         });
                     }
                 }
@@ -522,6 +525,12 @@ namespace XenoEnergistics.Net
                     if (enrolled.Count > 0 || profile != XenoEnergistics.Power.XePowerGridProfile.Normal)
                     {
                         gameNetwork.SendToClient(client, XeNetHeader.WirelessPowerStateSync, BuildWirelessPowerSyncPacket(sub.ID, includeEntries: true));
+                    }
+                    var pPool = XenoEnergistics.Power.XeEnergyPoolService.GetSnapshot(sub.ID);
+                    var pCtrl = XenoEnergistics.Power.XeEnergyPoolService.ResolvePrimaryController(sub.ID);
+                    if (pCtrl != null || pPool.CapacityWMin > 0.01f || enrolled.Count > 0)
+                    {
+                        gameNetwork.SendToClient(client, XeNetHeader.PowerTelemetrySync, XenoEnergistics.Power.XePowerTelemetrySync.BuildAuthoritativePacket(sub.ID, 0f));
                     }
                 }
             }

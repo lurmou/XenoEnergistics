@@ -72,15 +72,17 @@ namespace XenoEnergistics.UI
         public static readonly Color StatusPurple = new(184, 148, 238, 255);
         public static readonly Color TextDangerSoft = new(255, 198, 190, 255);
 
-        // Power tiers & chart series
-        public static readonly Color TierCritical = StatusAmber;
-        public static readonly Color TierStandard = AccentCyanBright;
-        public static readonly Color TierLow = AccentBlue;
+        // Power tiers & chart series (distinct hues: gold=supply, cyan=total load, indigo=wireless, green=matrix)
+        public static readonly Color TierCritical = new(251, 146, 60, 255);
+        public static readonly Color TierStandard = new(96, 165, 250, 255);
+        public static readonly Color TierLow = new(192, 132, 252, 255);
         public static readonly Color ChartSupply = StatusGold;
-        public static readonly Color ChartLoad = AccentCyanBright;
+        public static readonly Color ChartLoad = new(34, 211, 238, 255);
+        public static readonly Color ChartWireless = new(129, 140, 248, 255);
         public static readonly Color ChartCharge = StatusGreenBright;
         public static readonly Color ChartShed = StatusRed;
-        public static readonly Color ChartXeLoad = new(184, 206, 212, 255);
+        public static readonly Color ChartXeLoad = new(148, 163, 184, 255);
+        public static readonly Color ChartOtherWired = new(186, 172, 148, 255);
 
         // Button states
         public static readonly Color PrimaryBtn = new(92, 182, 174, 255);

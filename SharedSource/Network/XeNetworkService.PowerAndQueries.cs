@@ -75,6 +75,12 @@ namespace XenoEnergistics.Network
                     continue;
                 }
 
+                // Skip unattached floor-dropped wall nodes (matching xe_display_panel's IsMountedFast check)
+                if (item.GetComponent<Holdable>() is { Attachable: true, Attached: false })
+                {
+                    continue;
+                }
+
                 float watts = XenoEnergistics.Power.XePowerTelemetry.GetActiveXeNodeWatts(item, out _, out _);
 
                 _unwiredWattsBySub.TryGetValue(subId, out float prevW);

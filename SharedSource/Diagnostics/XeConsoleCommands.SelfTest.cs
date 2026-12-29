@@ -260,10 +260,13 @@ namespace XenoEnergistics.Core
                     {
                         var wire = wItem?.GetComponent<Wire>();
                         if (wire == null) { return; }
-                        wire.Connect(a, 0, addNode: true, sendNetworkEvent: false);
-                        wire.Connect(b, 1, addNode: true, sendNetworkEvent: false);
+                        bool syncNet = Authority.IsMultiplayerServer;
+                        wire.Connect(a, 0, addNode: true, sendNetworkEvent: syncNet);
+                        wire.Connect(b, 1, addNode: true, sendNetworkEvent: syncNet);
                         a.ConnectWire(wire);
                         b.ConnectWire(wire);
+                        Powered.ChangedConnections.Add(a);
+                        Powered.ChangedConnections.Add(b);
                     });
                 }
 
@@ -1332,10 +1335,13 @@ namespace XenoEnergistics.Core
                     {
                         var wire = wItem?.GetComponent<Wire>();
                         if (wire == null) { return; }
-                        wire.Connect(a, 0, addNode: true, sendNetworkEvent: false);
-                        wire.Connect(b, 1, addNode: true, sendNetworkEvent: false);
+                        bool syncNet = Authority.IsMultiplayerServer;
+                        wire.Connect(a, 0, addNode: true, sendNetworkEvent: syncNet);
+                        wire.Connect(b, 1, addNode: true, sendNetworkEvent: syncNet);
                         a.ConnectWire(wire);
                         b.ConnectWire(wire);
+                        Powered.ChangedConnections.Add(a);
+                        Powered.ChangedConnections.Add(b);
                     });
                 }
 

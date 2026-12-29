@@ -583,9 +583,9 @@ namespace XenoEnergistics.UI
                     float etaSec = snap?.EnergyEtaSeconds ?? 0f;
                     int cells = snap?.EnergyCellCount ?? 0;
                     float capPct = (snap?.EnergyChargeLimitRatio ?? 1.0f) * 100f;
-                    float wpInst = (snap?.WirelessDemandWatts ?? 0f) / 1000f;
-                    float wp5 = (snap?.WirelessEma5sWatts ?? 0f) / 1000f;
-                    float wp30 = (snap?.WirelessEma30sWatts ?? 0f) / 1000f;
+                    float wpInst = snap?.WirelessDemandWatts ?? 0f;
+                    float wp5 = snap?.WirelessEma5sWatts ?? 0f;
+                    float wp30 = snap?.WirelessEma30sWatts ?? 0f;
                     bool wpShed = snap?.WirelessShedding ?? false;
                     float pct = cap > 0.01f ? (stored / cap) * 100f : 0f;
                     float ratio = cap > 0.01f ? Math.Clamp(stored / cap, 0f, 1f) : 0f;
@@ -605,7 +605,7 @@ namespace XenoEnergistics.UI
 
                     string eta = XenoEnergistics.Power.XeEnergyPoolService.FormatEtaLabel(etaSec);
                     string shedPart = wpShed ? $"   {TextManager.Get("xe.wpower.shedding").Fallback("SHED").Value}" : string.Empty;
-                    string statsText = $"Cap:{capPct:0}%   Cells:{cells}\nFlow:{flowW / 1000f:+0.0;-0.0;0.0}kW   ETA:{eta}\nGrid:{wpInst:0.0}kW (5s:{wp5:0.0} / 30s:{wp30:0.0}){shedPart}";
+                    string statsText = $"Cap:{capPct:0}%   Cells:{cells}\nFlow:{flowW:+0;-0;0}kW   ETA:{eta}\nGrid:{wpInst:0}kW (5s:{wp5:0} / 30s:{wp30:0}){shedPart}";
                     new GUITextBlock(new RectTransform(new Vector2(1f, 0.22f), _inspectorHost.RectTransform), statsText, wpShed ? GUIStyle.Red : GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.TopLeft, wrap: true)
                     {
                         CanBeFocused = false

@@ -235,11 +235,12 @@ namespace XenoEnergistics.HudOverlay
 
             float botH = MathF.Max(12f, size.Y - barH - 4f);
             float botY = pos.Y + barH + 4f;
-            string rateStr = flowW > 1f
-                ? $"+{flowW / 1000f:0.0}kW"
-                : (flowW < -1f ? $"{flowW / 1000f:0.0}kW" : "0.0kW");
+            float flowBand = XenoEnergistics.Power.XePowerTelemetry.FlowIdleDeadbandWatts;
+            string rateStr = flowW >= flowBand
+                ? $"+{flowW:0}kW"
+                : (flowW <= -flowBand ? $"{flowW:0}kW" : "0kW");
             string eta = XenoEnergistics.Power.XeEnergyPoolService.FormatEtaLabel(etaSec);
-            Color rateClr = wpShed ? StatusRed : (flowW > 5f ? StatusGreen : (flowW < -5f ? StatusYellow : AccentCyan));
+            Color rateClr = wpShed ? StatusRed : (flowW >= flowBand ? StatusGreen : (flowW <= -flowBand ? StatusYellow : AccentCyan));
             string botText = wpShed
                 ? $"{rateStr}  {XenoEnergistics.Rendering.XeRenderLabels.Shedding}"
                 : $"{rateStr}  {eta}";

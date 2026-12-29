@@ -418,16 +418,16 @@ namespace XenoEnergistics.UI
                 var dev = Entity.FindEntityByID(entry.EntityId) as Item;
                 if (dev == null || dev.Removed) { continue; }
                 bool unwired = XeWirelessPowerGridService.HasUnwiredSupply(dev);
-                float kw = XeWirelessPowerGridService.GetItemInstantWatts(dev) / 1000f;
+                float kw = XeWirelessPowerGridService.GetItemInstantWatts(dev);
                 Color beaconClr = !unwired
                     ? GUIStyle.Orange
-                    : (kw > 0.01f ? Color.LightCyan : GUIStyle.TextColorDim);
+                    : (kw > 1f ? Color.LightCyan : GUIStyle.TextColorDim);
                 beacons.Add(new XeMinimapBeacon
                 {
                     EntityId = entry.EntityId,
                     Color = beaconClr,
                     Label = dev.Name,
-                    FillRatio = kw > 0.01f ? 1f : 0.25f
+                    FillRatio = kw > 1f ? 1f : 0.25f
                 });
             }
             roomPickerMap.SelectedRoomName = deviceRoomFilter;
@@ -444,14 +444,18 @@ namespace XenoEnergistics.UI
             if (matrixSummaryLabel != null)
             {
                 float pct = poolSnap.CapacityWMin > 0.01f ? poolSnap.ChargeRatio * 100f : 0f;
-                float flowW = Math.Abs(poolSnap.EmaNetFlowWatts) > 0.5f ? poolSnap.EmaNetFlowWatts : poolSnap.NetFlowWatts;
-                string flowKwAbs = $"{Math.Abs(flowW) / 1000f:0.0}";
+                float flowW = XePowerTelemetry.ResolveFlowForDisplay(in poolSnap);
+                float idleBand = XePowerTelemetry.FlowIdleDeadbandWatts;
+                bool isFull = poolSnap.CapacityWMin > 0.01f &&
+                              (poolSnap.ChargeRatio >= 0.999f ||
+                               (poolSnap.CapacityWMin - poolSnap.StoredWMin) <= XeEnergyPoolService.FullChargeSnapRemainingWMin + 0.05f);
+                string flowKwAbs = $"{Math.Abs(flowW):0}";
                 string etaText;
                 if (poolSnap.CapacityWMin <= 0.01f)
                 {
                     etaText = TextManager.Get("xe.power.matrix.balanced").Fallback("Standby").Value;
                 }
-                else if (Math.Abs(flowW) >= 20f && XeEnergyPoolService.DecomposeEta(poolSnap.EtaSeconds, out bool isCharging, out int etaMin, out int etaSec))
+                else if (Math.Abs(flowW) >= idleBand && XeEnergyPoolService.DecomposeEta(poolSnap.EtaSeconds, out bool isCharging, out int etaMin, out int etaSec))
                 {
                     string durStr = etaMin > 0
                         ? TextManager.GetWithVariables("xe.power.dur.ms", ("%1", etaMin.ToString()), ("%2", $"{etaSec:D2}"))
@@ -464,7 +468,7 @@ namespace XenoEnergistics.UI
                         : TextManager.GetWithVariables("xe.power.matrix.discharging", ("%1", flowKwAbs), ("%2", durStr))
                             .Fallback($"Discharging {flowKwAbs} kW  empty in ~{durStr}").Value;
                 }
-                else if (poolSnap.ChargeRatio >= 0.995f)
+                else if (isFull)
                 {
                     etaText = TextManager.Get("xe.power.matrix.full").Fallback("Fully charged").Value;
                 }
@@ -479,12 +483,8 @@ namespace XenoEnergistics.UI
                 float resRatio = Math.Clamp(poolSnap.ReserveRatio, 0f, 0.80f);
                 bool matrixLow = poolSnap.CapacityWMin > 0.01f && poolSnap.ChargeRatio < Math.Max(0.16f, resRatio);
                 bool matrixMid = poolSnap.CapacityWMin > 0.01f && !matrixLow && poolSnap.ChargeRatio < 0.35f;
-                Color chargeClr = poolSnap.CapacityWMin <= 0.01f
-                    ? GUIStyle.TextColorDim
-                    : (matrixLow ? GUIStyle.Red : (matrixMid ? GUIStyle.Orange : GUIStyle.Green));
-                Color etaClr = flowW > 20f
-                    ? Color.LightCyan
-                    : (flowW < -20f ? GUIStyle.Orange : GUIStyle.TextColorNormal);
+                Color chargeClr = poolSnap.CapacityWMin <= 0.01f ? GUIStyle.TextColorDim : (matrixLow ? GUIStyle.Red : (matrixMid ? GUIStyle.Orange : GUIStyle.Green));
+                Color etaClr = flowW >= idleBand ? Color.LightCyan : (flowW <= -idleBand ? GUIStyle.Orange : GUIStyle.TextColorNormal);
                 string chargeHex = XMLExtensions.ToStringHex(chargeClr);
                 string etaHex = XMLExtensions.ToStringHex(etaClr);
                 string dimHex = XMLExtensions.ToStringHex(GUIStyle.TextColorDim);
@@ -508,18 +508,26 @@ namespace XenoEnergistics.UI
             if (trendStatusLabel != null)
             {
                 bool docked = XePowerTelemetry.IsDockedToOutpost(subId);
-                float netW = XePowerTelemetry.GetEffectiveNetFlowWatts(in poolSnap);
+                float netW = XePowerTelemetry.ResolveFlowForDisplay(in poolSnap);
                 bool hasLatestTrend = XePowerTrendHistory.TryGetLatest(subId, out var latestTrend);
                 float genW = hasLatestTrend ? latestTrend.ReactorOutputWatts : 0f;
                 float shipBatW = hasLatestTrend ? latestTrend.VanillaBatteryWatts : 0f;
                 float gridV = hasLatestTrend ? latestTrend.GridVoltage : (ctrl?.Voltage ?? 0f);
+                if (Authority.IsClientOnly && XePowerTelemetrySync.TryGetSyncedSnapshot(subId, out var authTrend))
+                {
+                    docked = authTrend.IsShorePower;
+                    genW = authTrend.SupplyWatts;
+                    shipBatW = authTrend.VanillaBatteryWatts;
+                    gridV = authTrend.GridVoltage;
+                    hasLatestTrend = true;
+                }
 
                 if (wpSnap.IsShedding)
                 {
                     trendStatusLabel.Text = TextManager.Get("xe.power.status.shedding").Fallback("Wireless Shedding").Value;
                     trendStatusLabel.TextColor = GUIStyle.Red;
                 }
-                else if (netW < -35f)
+                else if (netW <= -XePowerTelemetry.FlowIdleDeadbandWatts)
                 {
                     trendStatusLabel.Text = TextManager.Get("xe.power.status.discharging").Fallback("Matrix Assisting").Value;
                     trendStatusLabel.TextColor = GUIStyle.Orange;
@@ -676,9 +684,9 @@ namespace XenoEnergistics.UI
                 string summary = TextManager.GetWithVariables(
                     "xe.wpower.summary",
                     ("%1", wpSnap.EnrolledCount.ToString()),
-                    ("%2", $"{wpSnap.TotalDemandWatts / 1000f:0.0}"),
+                    ("%2", $"{wpSnap.TotalDemandWatts:0}"),
                     ("%3", healthText))
-                    .Fallback($"Wireless: {wpSnap.EnrolledCount} dev  {wpSnap.TotalDemandWatts / 1000f:0.0} kW  {healthText}").Value;
+                    .Fallback($"Wireless: {wpSnap.EnrolledCount} dev  {wpSnap.TotalDemandWatts:0} kW  {healthText}").Value;
                 XeUiKit.ApplyLampStyle(wirelessLamp, lampStyle, wpSnap.EnrolledCount > 0);
                 wirelessLamp.TextBlock.SetRichText(XeUiPalette.JoinMetrics(
                     $"‖color:{XMLExtensions.ToStringHex(healthColor)}‖{summary}‖color:end‖",
@@ -698,28 +706,35 @@ namespace XenoEnergistics.UI
             {
                 string emaTxt = TextManager.GetWithVariables(
                     "xe.wpower.ema",
-                    ("%1", $"{wpSnap.Ema5sDemandWatts / 1000f:0.0}"),
-                    ("%2", $"{wpSnap.Ema30sDemandWatts / 1000f:0.0}"))
-                    .Fallback($"5s:{wpSnap.Ema5sDemandWatts / 1000f:0.0} / 30s:{wpSnap.Ema30sDemandWatts / 1000f:0.0}kW").Value;
-                float supplyW = 0f;
-                float shipBatW = 0f;
-                if (XePowerTrendHistory.TryGetLatest(subId, out var latest))
+                    ("%1", $"{wpSnap.Ema5sDemandWatts:0}"),
+                    ("%2", $"{wpSnap.Ema30sDemandWatts:0}"))
+                    .Fallback($"5s:{wpSnap.Ema5sDemandWatts:0} / 30s:{wpSnap.Ema30sDemandWatts:0}kW").Value;
+                float supplyW = 0f, shipBatW = 0f, otherWiredW = 0f;
+                bool isDocked = XePowerTelemetry.IsDockedToOutpost(subId);
+                if (Authority.IsClientOnly && XePowerTelemetrySync.TryGetSyncedSnapshot(subId, out var authBal))
                 {
-                    supplyW = Math.Max(0f, latest.ReactorOutputWatts);
-                    shipBatW = Math.Max(0f, latest.VanillaBatteryWatts);
+                    supplyW = Math.Max(0f, authBal.SupplyWatts); shipBatW = Math.Max(0f, authBal.VanillaBatteryWatts);
+                    otherWiredW = Math.Max(0f, authBal.OtherWiredLoadWatts); isDocked = authBal.IsShorePower;
+                    lastTier0W = authBal.Tier0DemandWatts; lastTier1W = authBal.Tier1DemandWatts; lastTier2W = authBal.Tier2DemandWatts;
                 }
-                float supplyKw = (supplyW + shipBatW) / 1000f;
-                string supplyKey = XePowerTelemetry.IsDockedToOutpost(subId) ? "xe.power.dockedline" : "xe.power.reactorline";
-                string supplyTxt = TextManager.GetWithVariable(supplyKey, "%1", $"{supplyKw:0.0}")
-                    .Fallback($"Supply: {supplyKw:0.0} kW").Value;
+                else
+                {
+                    if (XePowerTrendHistory.TryGetLatest(subId, out var latest))
+                    {
+                        supplyW = Math.Max(0f, latest.ReactorOutputWatts); shipBatW = Math.Max(0f, latest.VanillaBatteryWatts);
+                        otherWiredW = Math.Max(0f, latest.OtherWiredLoadWatts);
+                    }
+                    lastTier0W = wpSnap.Tier0DemandWatts; lastTier1W = wpSnap.Tier1DemandWatts; lastTier2W = wpSnap.Tier2DemandWatts;
+                }
+                float supplyKw = supplyW + shipBatW;
+                string supplyKey = isDocked ? "xe.power.dockedline" : "xe.power.reactorline";
+                string supplyTxt = TextManager.GetWithVariable(supplyKey, "%1", $"{supplyKw:0}")
+                    .Fallback($"Supply: {supplyKw:0} kW").Value;
                 wirelessEmaLabel.SetRichText(XeUiPalette.JoinMetrics(
                     $"‖color:#c8d6dc‖{emaTxt}‖color:end‖",
                     $"‖color:#ebf4f6‖{supplyTxt}‖color:end‖"));
 
-                lastPowerBalance = XePowerTelemetry.ComputeSubPowerBalance(subId, in poolSnap, in wpSnap, supplyW, shipBatW);
-                lastTier0W = wpSnap.Tier0DemandWatts;
-                lastTier1W = wpSnap.Tier1DemandWatts;
-                lastTier2W = wpSnap.Tier2DemandWatts;
+                lastPowerBalance = XePowerTelemetry.ComputeSubPowerBalance(subId, in poolSnap, in wpSnap, supplyW, shipBatW, otherWiredW);
                 hasPowerBalanceSnapshot = true;
                 wirelessEmaLabel.ToolTip = string.Empty;
                 if (trendLegendComp != null) { trendLegendComp.ToolTip = string.Empty; }
@@ -743,7 +758,7 @@ namespace XenoEnergistics.UI
                 isSyncingDropdowns = false;
             }
 
-            RebuildDeviceListIfChanged(subId, wpSnap);
+            RebuildDeviceListIfChanged(subId);
         }
     }
 }

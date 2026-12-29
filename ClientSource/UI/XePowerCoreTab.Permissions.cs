@@ -56,10 +56,10 @@ namespace XenoEnergistics.UI
                 }
                 else
                 {
-                    float capKw = (wpSnap.WirelessCapacityWatts > 0f ? wpSnap.WirelessCapacityWatts : ctrl.EffectiveMaxWirelessWatts) / 1000f;
-                    float loadKw = wpSnap.TotalDemandWatts / 1000f;
-                    ctrlWirelessCapLabel.Text = TextManager.GetWithVariables("xe.power.wirelesscap", ("%1", $"{loadKw:0.0}"), ("%2", $"{capKw:0.0}"))
-                        .Fallback($"Wireless: {loadKw:0.0}/{capKw:0.0} kW").Value;
+                    float capKw = wpSnap.WirelessCapacityWatts > 0f ? wpSnap.WirelessCapacityWatts : ctrl.EffectiveMaxWirelessWatts;
+                    float loadKw = wpSnap.TotalDemandWatts;
+                    ctrlWirelessCapLabel.Text = TextManager.GetWithVariables("xe.power.wirelesscap", ("%1", $"{loadKw:0}"), ("%2", $"{capKw:0}"))
+                        .Fallback($"Wireless: {loadKw:0}/{capKw:0} kW").Value;
                     ctrlWirelessCapLabel.TextColor = (capKw > 0f && loadKw > capKw) ? GUIStyle.Orange : Color.LightCyan;
                     ctrlWirelessCapLabel.ToolTip = string.Empty;
                 }

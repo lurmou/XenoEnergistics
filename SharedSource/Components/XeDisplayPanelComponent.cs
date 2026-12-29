@@ -114,6 +114,7 @@ namespace Barotrauma.Items.Components
             SyncSwitchStatesFromConfig();
             HookHoldableAttachmentEvents();
             IsActive = true;
+            if (item?.GetComponent<Powered>() is { } dispPower) { dispPower.IsActive = true; }
             XeDisplayClusterManager.MarkDirty();
             if (Authority.IsServerAuthority && item != null && !item.Removed)
             {
@@ -128,6 +129,7 @@ namespace Barotrauma.Items.Components
             EnsureConfigParsed();
             SyncSwitchStatesFromConfig();
             HookHoldableAttachmentEvents();
+            if (item?.GetComponent<Powered>() is { } dispPower) { dispPower.IsActive = true; }
             XeDisplayClusterManager.MarkDirty();
             if (Authority.IsServerAuthority && item != null && !item.Removed)
             {

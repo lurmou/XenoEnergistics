@@ -71,6 +71,7 @@ namespace Barotrauma.Items.Components
             XenoEnergistics.Network.XeNodeRegistry.Register(item);
             XenoEnergistics.Power.XeEnergyPoolService.MarkDirty();
             DriveBay = item.GetComponent<ItemContainer>();
+            if (item.GetComponent<Powered>() is { } drivePower) { drivePower.IsActive = true; }
 
             if (Authority.IsServerAuthority && !item.Removed)
             {
@@ -85,6 +86,7 @@ namespace Barotrauma.Items.Components
             XenoEnergistics.Network.XeNodeRegistry.Register(item);
             XenoEnergistics.Power.XeEnergyPoolService.MarkDirty();
             DriveBay ??= item.GetComponent<ItemContainer>();
+            if (item.GetComponent<Powered>() is { } drivePower) { drivePower.IsActive = true; }
             DriveBay?.OnContainedItemsChanged.RegisterOverwriteExisting(DriveBayChangedListenerId, OnDriveBayChanged);
             if (Authority.IsServerAuthority && !item.Removed)
             {

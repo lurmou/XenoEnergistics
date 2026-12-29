@@ -17,7 +17,7 @@ namespace XenoEnergistics.UI
 {
     public sealed partial class XePowerCoreTab
     {
-        private void RebuildDeviceListIfChanged(int subId, XeSubPowerGridSnapshot wpSnap)
+        private void RebuildDeviceListIfChanged(int subId)
         {
             if (deviceListBox == null) { return; }
             UpdateRoomPickerBeacons(subId);
@@ -46,7 +46,7 @@ namespace XenoEnergistics.UI
                     bool matches = XeSearchMatcher.Matches(deviceSearchQuery, combinedName, idStr);
                     if (!matches) { continue; }
                 }
-                float kw = XeWirelessPowerGridService.GetItemInstantWatts(dev) / 1000f;
+                float kw = XeWirelessPowerGridService.GetItemInstantWatts(dev);
                 bool unwired = XeWirelessPowerGridService.HasUnwiredSupply(dev);
                 filtered.Add((entry, dev, roomName, kw, unwired));
             }
@@ -74,9 +74,9 @@ namespace XenoEnergistics.UI
             for (int i = 0; i < filtered.Count; i++)
             {
                 var r = filtered[i];
-                structSb.Append(r.Entry.EntityId).Append(':').Append((int)r.Entry.Tier).Append(';');
+                structSb.Append(r.Entry.EntityId).Append(':').Append((int)r.Entry.Tier).Append(':').Append(r.Unwired ? 'U' : 'W').Append(';');
                 sigSb.Append(r.Entry.EntityId).Append(':').Append((int)r.Entry.Tier)
-                     .Append(':').Append(r.Kw.ToString("0.0"))
+                     .Append(':').Append(r.Kw.ToString("0"))
                      .Append(':').Append(r.Unwired ? 'U' : 'W').Append(';');
             }
 
@@ -328,10 +328,10 @@ namespace XenoEnergistics.UI
                     xeNodesExpanded = !xeNodesExpanded;
                     lastDeviceListSignature = string.Empty;
                     lastDeviceStructureSignature = string.Empty;
-                    RebuildDeviceListIfChanged(subId, default);
+                    RebuildDeviceListIfChanged(subId);
                 },
                 XeUiPalette.WithAlpha(XeUiPalette.PanelChip, 175),
-                countTextOverride: $"{xeNodes.Count}  {totalW / 1000f:0.00}kW");
+                countTextOverride: $"{xeNodes.Count}  {totalW:0}kW");
 
             if (!xeNodesExpanded) { return; }
 
@@ -383,7 +383,7 @@ namespace XenoEnergistics.UI
                     AutoScaleHorizontal = true,
                     CanBeFocused = false
                 };
-                new GUITextBlock(new RectTransform(new Vector2(1f, 0.42f), infoCol.RectTransform), active ? $"{room}  {watts:0}W" : $"{room}  {standbyLabel}", XeUiPalette.WithAlpha(XeUiPalette.TextSlateCyan, 235), GUIStyle.SmallFont, Alignment.CenterLeft)
+                new GUITextBlock(new RectTransform(new Vector2(1f, 0.42f), infoCol.RectTransform), active ? $"{room}  {watts:0}kW" : $"{room}  {standbyLabel}", XeUiPalette.WithAlpha(XeUiPalette.TextSlateCyan, 235), GUIStyle.SmallFont, Alignment.CenterLeft)
                 {
                     Padding = Vector4.Zero,
                     AutoScaleHorizontal = true,
@@ -427,9 +427,9 @@ namespace XenoEnergistics.UI
                 lampStyle = "IndicatorLightYellow";
                 lampLit = true;
             }
-            else if (kw > 0.01f)
+            else if (kw > 1f)
             {
-                statusText = $"{kw:0.0}kW";
+                statusText = $"{kw:0}kW";
                 nameColor = entry.Tier switch
                 {
                     XePowerPriorityTier.Critical => GUIStyle.Yellow,

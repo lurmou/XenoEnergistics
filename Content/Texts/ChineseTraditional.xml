@@ -998,6 +998,7 @@
   <xe.power.breakdown.discharge.short>矩陣放電</xe.power.breakdown.discharge.short>
   <xe.power.breakdown.xeheader.short>XE 設備</xe.power.breakdown.xeheader.short>
   <xe.power.breakdown.charge.short>矩陣充電</xe.power.breakdown.charge.short>
+  <xe.power.breakdown.otherwired.short>直連負載</xe.power.breakdown.otherwired.short>
   <xe.power.card.top>耗電排行</xe.power.card.top>
   <xe.power.card.topmore>另有 %1 台設備運行中</xe.power.card.topmore>
   <xe.hud.outofrange>超出訊號範圍</xe.hud.outofrange>

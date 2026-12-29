@@ -21,19 +21,19 @@ namespace XenoEnergistics.Tests.Power
             Assert.Equal(0f, deadUpper.DischargeWatts);
 
             var deadLower = XeEnergyPoolService.ComputeBidirectionalDispatch(
-                gridPowerWatts: 990f, gridLoadWatts: 1000f, storedWMin: 500f, capacityWMin: 2500f,
+                gridPowerWatts: 930f, gridLoadWatts: 1000f, storedWMin: 500f, capacityWMin: 2500f,
                 maxChargeWatts: 1500f, maxDischargeWatts: 1500f, XePowerHubMode.PeakShave);
             Assert.Equal(0f, deadLower.ChargeWatts);
             Assert.Equal(0f, deadLower.DischargeWatts);
 
-            // Clear surplus (> 1.05x load): absorbs surplus up to maxChargeWatts
+            // Clear surplus (> 1.10x load): absorbs surplus up to maxChargeWatts
             var surplus = XeEnergyPoolService.ComputeBidirectionalDispatch(
                 gridPowerWatts: 2200f, gridLoadWatts: 1000f, storedWMin: 500f, capacityWMin: 2500f,
                 maxChargeWatts: 1500f, maxDischargeWatts: 1500f, XePowerHubMode.XeOnly);
             Assert.Equal(1200f, surplus.ChargeWatts);
             Assert.Equal(0f, surplus.DischargeWatts);
 
-            // Clear deficit (< 0.98x load): XeOnly never discharges to grid
+            // Clear deficit (< 0.92x load): XeOnly never discharges to grid
             var xeOnlyDeficit = XeEnergyPoolService.ComputeBidirectionalDispatch(
                 gridPowerWatts: 500f, gridLoadWatts: 1000f, storedWMin: 2000f, capacityWMin: 2500f,
                 maxChargeWatts: 1500f, maxDischargeWatts: 1500f, XePowerHubMode.XeOnly);
@@ -180,9 +180,9 @@ namespace XenoEnergistics.Tests.Power
             // Capped by maxTransferWatts
             Assert.Equal(500f, XeControllerComponent.ComputeBrownoutAssistWatts(1650f, 0.56f, 500f), 1);
 
-            // Small < 15W EMA tails return 0 ETA instead of bogus 599m59s
-            Assert.Equal(0f, XeEnergyPoolService.ComputeEtaSeconds(storedWMin: 10162f, capacityWMin: 12500f, netFlowWatts: -10f), 1);
-            Assert.Equal(0f, XeEnergyPoolService.ComputeEtaSeconds(storedWMin: 10162f, capacityWMin: 12500f, netFlowWatts: 14f), 1);
+            // Small < FlowIdleDeadbandWatts (10W) tails return 0 ETA instead of bogus 599m59s
+            Assert.Equal(0f, XeEnergyPoolService.ComputeEtaSeconds(storedWMin: 10162f, capacityWMin: 12500f, netFlowWatts: -9f), 1);
+            Assert.Equal(0f, XeEnergyPoolService.ComputeEtaSeconds(storedWMin: 10162f, capacityWMin: 12500f, netFlowWatts: 9f), 1);
         }
 
         [Fact]
@@ -237,14 +237,14 @@ namespace XenoEnergistics.Tests.Power
                 isDischarging: false, dischargeCooldownSeconds: 0f, tickSeconds: dt);
             Assert.Equal(0f, noStealHybrid, 2);
 
-            // 6) End-of-charge linear taper: at 99% (100 W*min remaining vs 300 W*min taper window) cap is ~400W
+            // 6) End-of-charge finite-time linear taper: at 99.5% (50 W*min remaining vs 80 W*min taper window) cap is 750W
             float tapered = XeEnergyPoolService.ComputeSmoothChargeWatts(
-                currentChargeWatts: 380f, gridVoltage: 1.00f,
+                currentChargeWatts: 730f, gridVoltage: 1.00f,
                 rawPowerWatts: 2000f, rawLoadWatts: 1500f,
                 upstreamGeneratorWatts: 2000f, vanillaBatteryOutputWatts: 0f,
-                storedWMin: 9900f, capacityWMin: cap, maxChargeWatts: maxChg,
+                storedWMin: 9950f, capacityWMin: cap, maxChargeWatts: maxChg,
                 isDischarging: false, dischargeCooldownSeconds: 0f, tickSeconds: dt);
-            Assert.InRange(tapered, 380f, 405f);
+            Assert.InRange(tapered, 730f, 755f);
 
             // 7) Dead grid (V < 0.50V) -> safe immediate 0W
             Assert.Equal(0f, XeEnergyPoolService.ComputeSmoothChargeWatts(
@@ -628,6 +628,64 @@ namespace XenoEnergistics.Tests.Power
 
             // XeOnly: strictly 0W grid discharge at all charge levels
             Assert.Equal(0f, XeEnergyPoolService.ComputeEffectiveDischargeMaxWatts(10000f, capWMin, 0.15f, maxTransferW, XePowerHubMode.XeOnly));
+        }
+
+        [Fact]
+        public void NearFullCharge_FinishesCleanlyToZeroWithoutEternalTrickle()
+        {
+            // Mirrors user's dual-cell 750 kJ (12,500 W*min) / 1800 W maxCharge pool starting at 99.8%.
+            const float dt = 1f / 60f;
+            const float capWMin = 12500f;
+            const float maxChgW = 1800f;
+            float storedWMin = capWMin * 0.998f; // 25 W*min remaining
+            float desiredChgW = 300f;
+
+            int zeroTick = -1;
+            for (int tick = 0; tick < 20 * 60; tick++)
+            {
+                storedWMin = Math.Min(capWMin, storedWMin + desiredChgW * (dt / 60f));
+                desiredChgW = XeEnergyPoolService.ComputeSmoothChargeWatts(
+                    desiredChgW, 1.00f, 3000f, 1500f, 3000f, 0f,
+                    storedWMin, capWMin, maxChgW, isDischarging: false, dischargeCooldownSeconds: 0f, tickSeconds: dt);
+                if (desiredChgW == 0f)
+                {
+                    zeroTick = tick;
+                    break;
+                }
+            }
+
+            Assert.True(zeroTick >= 0, "Near-full pool failed to reach exact 0W charge within 20s (lingering trickle regression)");
+            Assert.True(capWMin - storedWMin <= XeEnergyPoolService.FullChargeSnapRemainingWMin + 0.01f);
+
+            // Once settled near full, overvoltage surge must NOT revive a 2-3kW trickle
+            float afterFull = XeEnergyPoolService.ComputeSmoothChargeWatts(
+                0f, 1.45f, 3000f, 1500f, 3000f, 0f,
+                storedWMin, capWMin, maxChgW, isDischarging: false, dischargeCooldownSeconds: 0f, tickSeconds: dt);
+            Assert.Equal(0f, afterFull);
+        }
+
+        [Fact]
+        public void PowerTelemetry_ReconcilesOtherWiredLoad_ReserveEta_AndDirectionFlip()
+        {
+            // 1000 kW un-enrolled direct wired load must close balance to 0 instead of phantom +1000 kW margin.
+            var balanced = XePowerTelemetry.ComputeBalancePure(
+                supplyWatts: 2393f, vanillaBatteryWatts: 0f, effectiveNetFlowWatts: 3f,
+                wirelessDemandWatts: 1270f, ctrlW: 120f, driveW: 0f, machW: 0f, dispW: 0f, accessPanelW: 0f,
+                isShorePower: true, otherWiredLoadW: 1000f);
+            Assert.Equal(2393f, balanced.TotalDemandW, 1);
+            Assert.Equal(0f, balanced.BalanceW, 1);
+            Assert.Equal(1000f, balanced.OtherWiredLoadW, 1);
+
+            // PeakShave ETA drains only down to ReserveRatio floor (15% of 10000 = 1500 W*min; avail = 500 W*min at 2000 W*min stored).
+            float peakEta = XeEnergyPoolService.ComputeEtaSeconds(2000f, 10000f, -1000f, XePowerHubMode.PeakShave, 0.15f);
+            Assert.Equal(-30f, peakEta, 1);
+            float fullEta = XeEnergyPoolService.ComputeEtaSeconds(2000f, 10000f, -1000f, XePowerHubMode.FullEmergency, 0.15f);
+            Assert.Equal(-120f, fullEta, 1);
+
+            // Direction flip immediately overrides stale opposite-sign EMA so UI never shows discharge while charging.
+            Assert.Equal(234f, XePowerTelemetry.ResolveFlowForEta(234f, -62f), 1);
+            Assert.Equal(0f, XePowerTelemetry.ResolveFlowForEta(0f, -62f), 1);
+            Assert.Equal(-62f, XePowerTelemetry.ResolveFlowForEta(-120f, -62f), 1);
         }
     }
 }

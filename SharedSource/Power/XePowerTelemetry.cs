@@ -14,6 +14,7 @@ namespace XenoEnergistics.Power
         public float DischargeW { get; init; }
         public float ChargeW { get; init; }
         public float WirelessW { get; init; }
+        public float OtherWiredLoadW { get; init; }
         public float XeSelfW { get; init; }
         public float CtrlW { get; init; }
         public float DriveW { get; init; }
@@ -38,9 +39,12 @@ namespace XenoEnergistics.Power
     /// </summary>
     public static class XePowerTelemetry
     {
-        public const float FlowIdleDeadbandWatts = 20f;
+        public const float FlowIdleDeadbandWatts = 10f;
         public const float ChargeWarningThreshold = 0.35f;
         public const float ChargeCriticalMinThreshold = 0.16f;
+
+        private static readonly System.Collections.Generic.HashSet<int> VisitedMetricGridIds = new();
+        private static readonly System.Collections.Generic.Dictionary<int, float> AccountedLoadByGridId = new();
 
         /// <summary>
         /// True only for fixed wall-mounted/installed XE powered nodes on a submarine.
@@ -94,7 +98,7 @@ namespace XenoEnergistics.Power
                 return asm.IsCrafting ? Math.Max(0f, asm.PowerConsumption) : 0f;
             }
 
-            return Math.Max(0f, powered.PowerConsumption);
+            return powered.IsActive ? Math.Max(0f, powered.PowerConsumption) : 0f;
         }
 
         public static void ComputeSubFixedXeNodeBreakdown(
@@ -173,7 +177,37 @@ namespace XenoEnergistics.Power
 
         public static float GetEffectiveNetFlowWatts(in XeGridEnergySnapshot pool)
         {
-            return Math.Abs(pool.EmaNetFlowWatts) > 0.5f ? pool.EmaNetFlowWatts : pool.NetFlowWatts;
+            return ResolveFlowForDisplay(in pool);
+        }
+
+        /// <summary>
+        /// Instantaneous authoritative flow for live power displays so header, matrix summary,
+        /// trend status, and breakdown tooltip never disagree in sign or magnitude.
+        /// </summary>
+        public static float ResolveFlowForDisplay(in XeGridEnergySnapshot pool)
+        {
+            return Math.Abs(pool.NetFlowWatts) >= FlowIdleDeadbandWatts
+                ? pool.NetFlowWatts
+                : (Math.Abs(pool.NetFlowWatts) < 0.5f && Math.Abs(pool.EmaNetFlowWatts) >= FlowIdleDeadbandWatts
+                    ? 0f
+                    : pool.NetFlowWatts);
+        }
+
+        /// <summary>
+        /// Uses smoothed EMA flow for steady ETA estimates, falling back immediately to instantaneous
+        /// flow whenever direction flips or EMA lags near zero.
+        /// </summary>
+        public static float ResolveFlowForEta(float instantFlowW, float emaFlowW)
+        {
+            if (Math.Abs(instantFlowW) < FlowIdleDeadbandWatts)
+            {
+                return 0f;
+            }
+            if (Math.Abs(emaFlowW) >= FlowIdleDeadbandWatts && Math.Sign(emaFlowW) == Math.Sign(instantFlowW))
+            {
+                return emaFlowW;
+            }
+            return instantFlowW;
         }
 
         public static XeChargeBand ClassifyChargeBand(float chargeRatio, float reserveRatio, bool isShedding = false)
@@ -227,15 +261,17 @@ namespace XenoEnergistics.Power
             float machW,
             float dispW,
             float accessPanelW,
-            bool isShorePower)
+            bool isShorePower,
+            float otherWiredLoadW = 0f)
         {
             float safeSupplyW = Math.Max(0f, supplyWatts);
             float safeBatW = Math.Max(0f, vanillaBatteryWatts);
             float dischargeW = Math.Max(0f, -effectiveNetFlowWatts);
             float chargeW = Math.Max(0f, effectiveNetFlowWatts);
             float wirelessW = Math.Max(0f, wirelessDemandWatts);
+            float safeOtherWiredW = Math.Max(0f, otherWiredLoadW);
             float xeSelfW = ctrlW + driveW + machW + dispW + accessPanelW;
-            float totalDemandW = wirelessW + xeSelfW + chargeW;
+            float totalDemandW = wirelessW + safeOtherWiredW + xeSelfW + chargeW;
             float balanceW = safeSupplyW + safeBatW + dischargeW - totalDemandW;
 
             return new XeSubPowerBalance
@@ -246,6 +282,7 @@ namespace XenoEnergistics.Power
                 DischargeW = dischargeW,
                 ChargeW = chargeW,
                 WirelessW = wirelessW,
+                OtherWiredLoadW = safeOtherWiredW,
                 XeSelfW = xeSelfW,
                 CtrlW = ctrlW,
                 DriveW = driveW,
@@ -257,12 +294,137 @@ namespace XenoEnergistics.Power
             };
         }
 
+        /// <summary>
+        /// Computes deduplicated per-grid supply, vanilla battery output, peak voltage, and
+        /// non-XE / non-enrolled physically wired load (OtherWiredLoadW = grid.Load - wiredXeAndHostAndCharge)
+        /// so total demand reconciles directly against total supply without phantom +1000 kW margin.
+        /// </summary>
+        public static void ComputeSubGridMetrics(
+            int subId,
+            out float supplyWatts,
+            out float vanillaBatteryWatts,
+            out float gridVoltage,
+            out float otherWiredLoadWatts)
+        {
+            supplyWatts = 0f;
+            vanillaBatteryWatts = 0f;
+            gridVoltage = 0f;
+            otherWiredLoadWatts = 0f;
+            if (subId == 0) { return; }
+
+            VisitedMetricGridIds.Clear();
+            AccountedLoadByGridId.Clear();
+
+            var ctrls = XeNodeRegistry.GetControllers();
+            bool hasWiredControllerGrid = false;
+            float totalDistinctGridLoadW = 0f;
+            for (int i = 0; i < ctrls.Count; i++)
+            {
+                var c = ctrls[i];
+                if (c == null || c.Removed || c.ParentInventory != null || c.Submarine?.ID != subId) { continue; }
+                var comp = c.GetComponent<XeControllerComponent>();
+                if (comp == null || !comp.IsHealthy) { continue; }
+
+                var grid = comp.PowerInConn?.Grid ?? comp.PowerBusConn?.Grid;
+                if (grid != null)
+                {
+                    hasWiredControllerGrid = true;
+                    AccountedLoadByGridId.TryGetValue(grid.ID, out float acc);
+                    AccountedLoadByGridId[grid.ID] = acc + Math.Max(0f, comp.CurrPowerConsumption);
+
+                    if (VisitedMetricGridIds.Add(grid.ID))
+                    {
+                        var breakdown = XeGridPowerAnalyzer.AnalyzeGrid(grid);
+                        supplyWatts += breakdown.UpstreamGeneratorWatts;
+                        vanillaBatteryWatts += breakdown.VanillaBatteryOutputWatts;
+                        if (breakdown.GridVoltage > gridVoltage) { gridVoltage = breakdown.GridVoltage; }
+                        totalDistinctGridLoadW += Math.Max(0f, grid.Load);
+                    }
+                }
+            }
+
+            if (hasWiredControllerGrid)
+            {
+                var nodes = XeNodeRegistry.GetNodes();
+                for (int i = 0; i < nodes.Count; i++)
+                {
+                    var node = nodes[i];
+                    if (node == null || node.Removed || node.ParentInventory != null || node.Submarine?.ID != subId) { continue; }
+                    XeNodeRegistry.GetCachedPowerComponents(node, out var nCtrl, out var nPow);
+                    if (nCtrl != null || nPow == null) { continue; }
+                    var nGrid = XeWirelessPowerGridService.GetPowerIn(nPow)?.Grid;
+                    if (nGrid != null && VisitedMetricGridIds.Contains(nGrid.ID))
+                    {
+                        AccountedLoadByGridId.TryGetValue(nGrid.ID, out float acc);
+                        AccountedLoadByGridId[nGrid.ID] = acc + Math.Max(0f, nPow.CurrPowerConsumption);
+                    }
+                }
+
+                float totalAccountedW = 0f;
+                foreach (var v in AccountedLoadByGridId.Values)
+                {
+                    totalAccountedW += v;
+                }
+                otherWiredLoadWatts = Math.Max(0f, totalDistinctGridLoadW - totalAccountedW);
+                return;
+            }
+
+            // Fallback when submarine has no wired controller grid: read only THIS submarine's reactors (never connected outpost/shuttle).
+            if (Submarine.Loaded != null)
+            {
+                for (int i = 0; i < Submarine.Loaded.Count; i++)
+                {
+                    var s = Submarine.Loaded[i];
+                    if (s == null || s.ID != subId) { continue; }
+                    var reactors = SubmarineEntityIndex.GetSnapshot(s).Reactors;
+                    for (int r = 0; r < reactors.Count; r++)
+                    {
+                        var reactor = reactors[r].Reactor;
+                        float outW = Math.Max(0f, -reactor.CurrPowerConsumption);
+                        if (outW <= 0.1f && reactor.PowerOn && reactor.TurbineOutput > 0.5f && reactor.MaxPowerOutput > 0.1f)
+                        {
+                            outW = reactor.MaxPowerOutput * Math.Clamp(reactor.TurbineOutput / 100f, 0f, 1f);
+                        }
+                        supplyWatts += outW;
+                    }
+                    break;
+                }
+            }
+        }
+
+        public static void SumSubmarineWiredHubDispatch(
+            int subId,
+            out float unwiredXeWatts,
+            out float appliedChargeWatts,
+            out float appliedDischargeWatts)
+        {
+            unwiredXeWatts = 0f;
+            appliedChargeWatts = 0f;
+            appliedDischargeWatts = 0f;
+            if (subId == 0) { return; }
+            var ctrls = XeNodeRegistry.GetControllers();
+            for (int i = 0; i < ctrls.Count; i++)
+            {
+                var c = ctrls[i];
+                if (c == null || c.Removed || c.ParentInventory != null || c.Submarine?.ID != subId) { continue; }
+                var hc = c.GetComponent<XeControllerComponent>();
+                if (hc == null || !hc.IsHealthy) { continue; }
+                unwiredXeWatts += Math.Max(0f, hc.WirelessLoadWatts - hc.ShipWirelessLoadWatts);
+                if (hc.HasWiredPowerInput)
+                {
+                    appliedChargeWatts += Math.Max(0f, hc.AppliedChargeWatts);
+                    appliedDischargeWatts += Math.Max(0f, hc.AppliedDischargeWatts);
+                }
+            }
+        }
+
         public static XeSubPowerBalance ComputeSubPowerBalance(
             int subId,
             in XeGridEnergySnapshot poolSnap,
             in XeSubPowerGridSnapshot wpSnap,
             float supplyWatts,
-            float vanillaBatteryWatts)
+            float vanillaBatteryWatts,
+            float otherWiredLoadWatts = 0f)
         {
             ComputeSubFixedXeNodeBreakdown(
                 subId,
@@ -272,17 +434,50 @@ namespace XenoEnergistics.Power
                 out float dispW,
                 out float accessPanelW,
                 out _);
+
+            if (Authority.IsClientOnly && XePowerTelemetrySync.TryGetSyncedSnapshot(subId, out var auth))
+            {
+                float authFlowW = (auth.AppliedChargeWatts > 0.5f || auth.AppliedDischargeWatts > 0.5f)
+                    ? (auth.AppliedChargeWatts - auth.AppliedDischargeWatts)
+                    : auth.NetFlowWatts;
+                return ComputeBalancePure(
+                    auth.SupplyWatts,
+                    auth.VanillaBatteryWatts,
+                    authFlowW,
+                    auth.WirelessTotalDemandWatts,
+                    ctrlW,
+                    driveW,
+                    machW,
+                    dispW,
+                    accessPanelW,
+                    auth.IsShorePower,
+                    auth.OtherWiredLoadWatts);
+            }
+
+            float flowWatts;
+            if (wpSnap.HasSyncedHubDispatch)
+            {
+                flowWatts = wpSnap.AppliedChargeWatts - wpSnap.AppliedDischargeWatts;
+            }
+            else
+            {
+                SumSubmarineWiredHubDispatch(subId, out _, out float liveChgW, out float liveDisW);
+                flowWatts = (liveChgW > 0.5f || liveDisW > 0.5f)
+                    ? liveChgW - liveDisW
+                    : ResolveFlowForDisplay(in poolSnap);
+            }
             return ComputeBalancePure(
                 supplyWatts,
                 vanillaBatteryWatts,
-                GetEffectiveNetFlowWatts(in poolSnap),
+                flowWatts,
                 wpSnap.TotalDemandWatts,
                 ctrlW,
                 driveW,
                 machW,
                 dispW,
                 accessPanelW,
-                IsDockedToOutpost(subId));
+                IsDockedToOutpost(subId),
+                otherWiredLoadWatts);
         }
     }
 }

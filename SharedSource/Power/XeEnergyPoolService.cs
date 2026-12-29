@@ -52,7 +52,7 @@ namespace XenoEnergistics.Power
     public static class XeEnergyPoolService
     {
         public const float SurplusChargeRatio = 1.10f;
-        public const float DeficitDischargeRatio = 0.98f;
+        public const float DeficitDischargeRatio = 0.92f;
         public const float DefaultXeReserveRatio = 0.15f;
         public const float EmaFlowTauSeconds = 5.0f;
         public const float DischargeToChargeCooldownSeconds = 1.5f;
@@ -62,8 +62,10 @@ namespace XenoEnergistics.Power
         public const float MaxChargeRampDownWattsPerSec = 260f;
         public const float MaxBrownoutRampDownWattsPerSec = 420f;
         public const float OvervoltageAbsorbRampUpWattsPerSec = 1800f;
-        public const float EndOfChargeTaperSeconds = 15.0f;
-        public const float MinTaperWindowWMin = 40.0f;
+        public const float EndOfChargeTaperSeconds = 4.0f;
+        public const float MinTaperWindowWMin = 10.0f;
+        public const float FullChargeSnapRemainingWMin = 1.0f;
+        public const float MinFinishChargeWatts = 20.0f;
 
         // Low-charge smooth discharge taper threshold (matches vanilla PowerContainer.cs:480-483)
         public const float LowChargeDischargeTaperThreshold = 0.10f;
@@ -126,8 +128,6 @@ namespace XenoEnergistics.Power
             public float EmaNetFlowWatts;
             public bool EmaSeeded;
             public bool ConditionDirty;
-            public double ClientLastSampleTime;
-            public float ClientLastStoredWMin;
         }
 
         private static bool IsCellStillPluggedOnSub(XeEnergyCellComponent? cell, int subId)
@@ -289,19 +289,20 @@ namespace XenoEnergistics.Power
             }
 
             float remainingWMin = Math.Max(0f, capacityWMin - storedWMin);
-            if (remainingWMin <= 0.02f)
+            if (remainingWMin <= FullChargeSnapRemainingWMin)
             {
-                // By the time remainingWMin reaches 0.02 W*min, linear taper has already eased cur near 0W.
-                return Math.Max(0f, cur - MaxChargeRampDownWattsPerSec * dt) < 5f
-                    ? 0f
-                    : Math.Max(0f, cur - MaxChargeRampDownWattsPerSec * dt);
+                // Clean finite-time cutoff (matching vanilla PowerContainer's 1 W*min end window): zero eternal 2-3kW trickle.
+                if (cur <= MinFinishChargeWatts + 1f) { return 0f; }
+                float down = Math.Max(0f, cur - MaxChargeRampDownWattsPerSec * dt);
+                return down <= MinFinishChargeWatts + 1f ? 0f : down;
             }
 
             float safeMaxChg = Math.Max(0f, maxChargeWatts);
             float maxToFull = remainingWMin * 60f / dt;
             float taperWindow = Math.Max(MinTaperWindowWMin, safeMaxChg * (EndOfChargeTaperSeconds / 60f));
             float taperFactor = Math.Clamp(remainingWMin / taperWindow, 0f, 1f);
-            float effectiveCapW = Math.Min(safeMaxChg * taperFactor, maxToFull);
+            float finishFloorW = Math.Min(safeMaxChg, MinFinishChargeWatts);
+            float effectiveCapW = Math.Min(Math.Max(finishFloorW, safeMaxChg * taperFactor), maxToFull);
 
             float maxRampUp = MaxChargeRampUpWattsPerSec * dt;
             float maxRampDown = MaxChargeRampDownWattsPerSec * dt;
@@ -408,21 +409,29 @@ namespace XenoEnergistics.Power
         public static float UpdateEma(float current, float sample, float deltaTimeSeconds, float tauSeconds, bool seeded) =>
             XeMath.UpdateEma(current, sample, deltaTimeSeconds, tauSeconds, seeded);
 
-        public static float ComputeEtaSeconds(float storedWMin, float capacityWMin, float netFlowWatts)
+        public static float ComputeEtaSeconds(
+            float storedWMin,
+            float capacityWMin,
+            float netFlowWatts,
+            XePowerHubMode mode = XePowerHubMode.FullEmergency,
+            float reserveRatio = 0f)
         {
             if (!float.IsFinite(storedWMin) || !float.IsFinite(capacityWMin) || !float.IsFinite(netFlowWatts))
             {
                 return 0f;
             }
             if (capacityWMin <= 0.01f) { return 0f; }
-            if (netFlowWatts > 15f)
+            if (netFlowWatts > XePowerTelemetry.FlowIdleDeadbandWatts)
             {
                 float remaining = Math.Max(0f, capacityWMin - storedWMin);
                 return (remaining / netFlowWatts) * 60f;
             }
-            if (netFlowWatts < -15f)
+            if (netFlowWatts < -XePowerTelemetry.FlowIdleDeadbandWatts)
             {
-                float avail = Math.Max(0f, storedWMin);
+                float floor = mode == XePowerHubMode.PeakShave
+                    ? capacityWMin * Math.Clamp(reserveRatio, 0f, 0.90f)
+                    : 0f;
+                float avail = Math.Max(0f, storedWMin - floor);
                 return -(avail / Math.Abs(netFlowWatts)) * 60f;
             }
             return 0f;
@@ -458,6 +467,33 @@ namespace XenoEnergistics.Power
         {
             EnsureFresh();
             ResolveSubHubTuning(submarineId, out var hubMode, out float reserveRatio, out float chargeLimitRatio);
+
+            // Single authoritative source on ClientOnly: never differentiate quantized Item.Condition.
+            if (Authority.IsClientOnly && XePowerTelemetrySync.TryGetSyncedSnapshot(submarineId, out var synced))
+            {
+                float syncedEta = ComputeEtaSeconds(
+                    synced.StoredWMin,
+                    synced.CapacityWMin,
+                    XePowerTelemetry.ResolveFlowForEta(synced.NetFlowWatts, synced.EmaNetFlowWatts),
+                    hubMode,
+                    reserveRatio);
+                return new XeGridEnergySnapshot
+                {
+                    SubmarineId = submarineId,
+                    StoredWMin = synced.StoredWMin,
+                    CapacityWMin = synced.CapacityWMin,
+                    MaxChargeWatts = synced.MaxChargeWatts,
+                    MaxTransferWatts = synced.MaxTransferWatts,
+                    NetFlowWatts = synced.NetFlowWatts,
+                    EmaNetFlowWatts = synced.EmaNetFlowWatts,
+                    EtaSeconds = syncedEta,
+                    ReserveRatio = reserveRatio,
+                    ChargeRateLimitRatio = chargeLimitRatio,
+                    MountedEnergyCellCount = synced.MountedEnergyCellCount,
+                    Mode = hubMode
+                };
+            }
+
             if (submarineId == 0 || !PoolsBySub.TryGetValue(submarineId, out var pool))
             {
                 return new XeGridEnergySnapshot
@@ -473,10 +509,7 @@ namespace XenoEnergistics.Power
             int mountedCount = pool.Cells.Count;
             if (!Authority.IsServerAuthority)
             {
-                float sumStored = 0f;
-                float sumCap = 0f;
-                float sumMaxChg = 0f;
-                float sumMaxDis = 0f;
+                float sumStored = 0f, sumCap = 0f, sumMaxChg = 0f, sumMaxDis = 0f;
                 int liveCount = 0;
                 for (int i = 0; i < pool.Cells.Count; i++)
                 {
@@ -494,34 +527,10 @@ namespace XenoEnergistics.Power
                 pool.MaxChargeWatts = sumMaxChg;
                 pool.MaxTransferWatts = sumMaxDis;
                 mountedCount = liveCount;
-
-                double now = Timing.TotalTime;
-                if (pool.ClientLastSampleTime <= 0.0)
-                {
-                    pool.ClientLastSampleTime = now;
-                    pool.ClientLastStoredWMin = liveStoredWMin;
-                }
-                else
-                {
-                    double elapsed = now - pool.ClientLastSampleTime;
-                    if (elapsed >= 0.25)
-                    {
-                        float sampleWatts = (liveStoredWMin - pool.ClientLastStoredWMin) * 60f / (float)elapsed;
-                        pool.LastNetFlowWatts = Math.Abs(sampleWatts) < 1f ? 0f : sampleWatts;
-                        pool.EmaNetFlowWatts = UpdateEma(pool.EmaNetFlowWatts, pool.LastNetFlowWatts, (float)elapsed, EmaFlowTauSeconds, pool.EmaSeeded);
-                        pool.EmaSeeded = true;
-                        pool.ClientLastSampleTime = now;
-                        pool.ClientLastStoredWMin = liveStoredWMin;
-                    }
-                }
             }
 
-            float flowForEta = pool.EmaSeeded ? pool.EmaNetFlowWatts : pool.LastNetFlowWatts;
-            if (Math.Abs(flowForEta) < 1f && Math.Abs(pool.LastNetFlowWatts) >= 1f)
-            {
-                flowForEta = pool.LastNetFlowWatts;
-            }
-            float eta = ComputeEtaSeconds(liveStoredWMin, pool.TotalCapacityWMin, flowForEta);
+            float flowForEta = XePowerTelemetry.ResolveFlowForEta(pool.LastNetFlowWatts, pool.EmaSeeded ? pool.EmaNetFlowWatts : pool.LastNetFlowWatts);
+            float eta = ComputeEtaSeconds(liveStoredWMin, pool.TotalCapacityWMin, flowForEta, hubMode, reserveRatio);
             return new XeGridEnergySnapshot
             {
                 SubmarineId = submarineId,
@@ -537,6 +546,17 @@ namespace XenoEnergistics.Power
                 MountedEnergyCellCount = mountedCount,
                 Mode = hubMode
             };
+        }
+
+        public static void SetAuthoritativeFlow(int submarineId, float instantNetFlowWatts, float emaNetFlowWatts)
+        {
+            if (submarineId == 0 || !float.IsFinite(instantNetFlowWatts) || !float.IsFinite(emaNetFlowWatts)) { return; }
+            if (PoolsBySub.TryGetValue(submarineId, out var pool))
+            {
+                pool.LastNetFlowWatts = instantNetFlowWatts;
+                pool.EmaNetFlowWatts = emaNetFlowWatts;
+                pool.EmaSeeded = true;
+            }
         }
 
         public static void ApplyEnergyDeltaWatts(int submarineId, float netChargeWatts, float deltaTimeSeconds)
@@ -584,14 +604,14 @@ namespace XenoEnergistics.Power
             return true;
         }
 
-        public static void ClearNetFlow(int submarineId)
+        public static void ClearNetFlow(int submarineId, float deltaTimeSeconds = 1f / 60f)
         {
             if (submarineId == 0) { return; }
             if (PoolsBySub.TryGetValue(submarineId, out var pool))
             {
                 pool.LastNetFlowWatts = 0f;
-                pool.EmaNetFlowWatts = UpdateEma(pool.EmaNetFlowWatts, 0f, 1f / 60f, EmaFlowTauSeconds, pool.EmaSeeded);
-                if (Math.Abs(pool.EmaNetFlowWatts) < 5f)
+                pool.EmaNetFlowWatts = UpdateEma(pool.EmaNetFlowWatts, 0f, Math.Clamp(deltaTimeSeconds, 0.001f, 0.25f), EmaFlowTauSeconds, pool.EmaSeeded);
+                if (Math.Abs(pool.EmaNetFlowWatts) < XePowerTelemetry.FlowIdleDeadbandWatts * 0.5f)
                 {
                     pool.EmaNetFlowWatts = 0f;
                 }

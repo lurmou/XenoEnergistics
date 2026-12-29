@@ -218,7 +218,7 @@ namespace XenoEnergistics.Display
                 var energySnap = XenoEnergistics.Power.XeEnergyPoolService.GetSnapshot(subId);
                 snap.EnergyStoredWMin = MathF.Round(energySnap.StoredWMin, 1);
                 snap.EnergyCapacityWMin = MathF.Round(energySnap.CapacityWMin, 1);
-                snap.EnergyNetFlowWatts = MathF.Round(Math.Abs(energySnap.EmaNetFlowWatts) > 0.5f ? energySnap.EmaNetFlowWatts : energySnap.NetFlowWatts, 1);
+                snap.EnergyNetFlowWatts = MathF.Round(XenoEnergistics.Power.XePowerTelemetry.ResolveFlowForDisplay(in energySnap), 1);
                 snap.EnergyEtaSeconds = float.IsFinite(energySnap.EtaSeconds) ? MathF.Round(energySnap.EtaSeconds) : 0f;
                 snap.EnergyCellCount = energySnap.MountedEnergyCellCount;
                 snap.PowerHubMode = (int)energySnap.Mode;
@@ -473,7 +473,7 @@ namespace XenoEnergistics.Display
                 {
                     EntityId = 0,
                     Name = "XE Grid",
-                    RoomName = $"{wpFaultSnap.TotalDemandWatts / 1000f:0.0}kW",
+                    RoomName = $"{wpFaultSnap.TotalDemandWatts:0}kW",
                     ReasonKey = "xe.display.fault.powershedding",
                     ConditionPct = 0f,
                     IsCritical = true

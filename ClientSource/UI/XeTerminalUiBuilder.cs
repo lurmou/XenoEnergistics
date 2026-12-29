@@ -1507,7 +1507,8 @@ namespace XenoEnergistics.UI
 
             float ratio = pool.CapacityWMin > 0.01f ? Math.Clamp(pool.ChargeRatio, 0f, 1f) : 0f;
             float reserveRatio = Math.Clamp(pool.ReserveRatio, 0f, 0.80f);
-            float flowW = Math.Abs(pool.EmaNetFlowWatts) > 0.5f ? pool.EmaNetFlowWatts : pool.NetFlowWatts;
+            float flowW = XePowerTelemetry.ResolveFlowForDisplay(in pool);
+            float idleBand = XePowerTelemetry.FlowIdleDeadbandWatts;
             bool lowWarn = pool.CapacityWMin > 0.01f && ratio < Math.Max(0.16f, reserveRatio);
             bool midWarn = pool.CapacityWMin > 0.01f && !lowWarn && ratio < 0.35f;
 
@@ -1517,15 +1518,15 @@ namespace XenoEnergistics.UI
             string rateText;
             if (hasPool)
             {
-                if (flowW >= 20f)
+                if (flowW >= idleBand)
                 {
-                    string absKw = $"{flowW / 1000f:0.0}";
+                    string absKw = $"{flowW:0}";
                     rateText = TextManager.GetWithVariable("xe.header.energycharge", "%1", absKw)
                         .Fallback($"Chg {absKw}kW").Value;
                 }
-                else if (flowW <= -20f)
+                else if (flowW <= -idleBand)
                 {
-                    string absKw = $"{-flowW / 1000f:0.0}";
+                    string absKw = $"{-flowW:0}";
                     rateText = TextManager.GetWithVariable("xe.header.energydrain", "%1", absKw)
                         .Fallback($"Disch {absKw}kW").Value;
                 }
@@ -1544,11 +1545,11 @@ namespace XenoEnergistics.UI
                 if (hasPool)
                 {
                     energyLabel.Text = rateText;
-                    if (Math.Abs(flowW) >= 20f)
+                    if (Math.Abs(flowW) >= idleBand)
                     {
                         energyLabel.TextColor = lowWarn
                             ? GUIStyle.Red
-                            : (flowW < -20f ? GUIStyle.Orange : GUIStyle.Green);
+                            : (flowW <= -idleBand ? GUIStyle.Orange : GUIStyle.Green);
                     }
                     else
                     {
@@ -1572,9 +1573,9 @@ namespace XenoEnergistics.UI
                     : (midWarn ? GUIStyle.Orange : GUIStyle.ColorInventoryFull);
                 if (hasPool)
                 {
-                    string rateTip = Math.Abs(flowW) >= 20f
+                    string rateTip = Math.Abs(flowW) >= idleBand
                         ? rateText
-                        : TextManager.GetWithVariable("xe.header.energyflow", "%1", "0.0").Fallback("Net 0.0kW").Value;
+                        : TextManager.GetWithVariable("xe.header.energyflow", "%1", "0").Fallback("Net 0kW").Value;
                     energyBar.ToolTip = TextManager.GetWithVariables(
                         "xe.header.energytip",
                         ("%1", $"{storedKj:0}"),

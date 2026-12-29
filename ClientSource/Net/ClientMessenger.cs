@@ -97,6 +97,7 @@ namespace XenoEnergistics.Net
             gameNetwork.RegisterHandler<XeNetHeader, XeNetDisplayDirectorySync>(XeNetHeader.DisplayDirectorySync, OnDisplayDirectorySync);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetPowerHubModeSync>(XeNetHeader.PowerHubModeSync, OnPowerHubModeSync);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetWirelessPowerStateSync>(XeNetHeader.WirelessPowerStateSync, OnWirelessPowerStateSync);
+            gameNetwork.RegisterHandler<XeNetHeader, XeNetPowerTelemetrySync>(XeNetHeader.PowerTelemetrySync, OnPowerTelemetrySync);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetPackedFixtureSync>(XeNetHeader.PackedFixtureSync, OnPackedFixtureSync);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetTerminalPresetSync>(XeNetHeader.TerminalPresetSync, OnTerminalPresetSync);
             gameNetwork.RegisterHandler<XeNetHeader, XeNetStoreDeliverToXeResult>(XeNetHeader.StoreDeliverToXeResult, OnStoreDeliverToXeResult);
@@ -926,7 +927,17 @@ namespace XenoEnergistics.Net
                 packet.Ema5sDemandWatts,
                 packet.Ema30sDemandWatts,
                 packet.WirelessCapacityWatts,
-                packet.IncludeEntries);
+                packet.IncludeEntries,
+                packet.UnwiredXeWatts,
+                packet.AppliedChargeWatts,
+                packet.AppliedDischargeWatts);
+            ProjectionVersion++;
+        }
+
+        private static void OnPowerTelemetrySync(XeNetPowerTelemetrySync packet)
+        {
+            if (ShouldDropIncomingPacket() || packet.SubmarineId == 0) { return; }
+            XenoEnergistics.Power.XePowerTelemetrySync.ApplySyncedSnapshot(packet);
             ProjectionVersion++;
         }
 

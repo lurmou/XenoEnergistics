@@ -154,6 +154,7 @@ namespace Barotrauma.Items.Components
         {
             base.OnItemLoaded();
             XenoEnergistics.Network.XeNodeRegistry.Register(item);
+            if (IsAccessPanel && item.GetComponent<Powered>() is { } panelPower) { panelPower.IsActive = true; }
 
             if (Authority.IsServerAuthority && !item.Removed && !IsWireless)
             {
@@ -165,6 +166,7 @@ namespace Barotrauma.Items.Components
         {
             base.OnMapLoaded();
             XenoEnergistics.Network.XeNodeRegistry.Register(item);
+            if (IsAccessPanel && item.GetComponent<Powered>() is { } panelPower) { panelPower.IsActive = true; }
         }
 
         public XeGridSnapshot? GetGridSnapshot()

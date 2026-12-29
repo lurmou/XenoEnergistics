@@ -14,6 +14,8 @@ namespace XenoEnergistics.Power
         public float CapacityWMin { get; init; }
         public float NetFlowWatts { get; init; }
         public float WirelessLoadWatts { get; init; }
+        public float TotalLoadWatts { get; init; }
+        public float OtherWiredLoadWatts { get; init; }
         public float ReactorOutputWatts { get; init; }
         public float VanillaBatteryWatts { get; init; }
         public float GridVoltage { get; init; }
@@ -115,46 +117,38 @@ namespace XenoEnergistics.Power
             out float vanillaBatteryWatts,
             out float gridVoltage)
         {
+            ComputeGridSupply(sub, out reactorAndShoreWatts, out vanillaBatteryWatts, out gridVoltage, out _);
+        }
+
+        public static void ComputeGridSupply(
+            Submarine? sub,
+            out float reactorAndShoreWatts,
+            out float vanillaBatteryWatts,
+            out float gridVoltage,
+            out float otherWiredLoadWatts)
+        {
             reactorAndShoreWatts = 0f;
             vanillaBatteryWatts = 0f;
             gridVoltage = 0f;
+            otherWiredLoadWatts = 0f;
 
-            if (sub == null)
+            if (sub == null) { return; }
+
+            if (Authority.IsClientOnly && XePowerTelemetrySync.TryGetSyncedSnapshot(sub.ID, out var auth))
             {
+                reactorAndShoreWatts = auth.SupplyWatts;
+                vanillaBatteryWatts = auth.VanillaBatteryWatts;
+                gridVoltage = auth.GridVoltage;
+                otherWiredLoadWatts = auth.OtherWiredLoadWatts;
                 return;
             }
 
-            float directReactorW = SumReactorListOutput(GetSubReactors(sub));
-            if (directReactorW <= 1f)
-            {
-                foreach (var ds in sub.GetConnectedSubs())
-                {
-                    if (ds == null || ds == sub) { continue; }
-                    directReactorW += SumReactorListOutput(GetSubReactors(ds));
-                }
-            }
-
-            float analyzerGenW = 0f;
-            float analyzerBatW = 0f;
-            float bestV = 0f;
-            var ctrls = XeNodeRegistry.GetControllers();
-            for (int i = 0; i < ctrls.Count; i++)
-            {
-                var c = ctrls[i];
-                if (c == null || c.Removed || c.ParentInventory != null || c.Submarine != sub) { continue; }
-                var comp = c.GetComponent<XeControllerComponent>();
-                if (comp == null) { continue; }
-
-                var grid = comp.PowerInConn?.Grid ?? comp.PowerBusConn?.Grid;
-                var breakdown = grid != null ? XeGridPowerAnalyzer.AnalyzeGrid(grid) : comp.LastGridBreakdown;
-                if (breakdown.UpstreamGeneratorWatts > analyzerGenW) { analyzerGenW = breakdown.UpstreamGeneratorWatts; }
-                if (breakdown.VanillaBatteryOutputWatts > analyzerBatW) { analyzerBatW = breakdown.VanillaBatteryOutputWatts; }
-                if (breakdown.GridVoltage > bestV) { bestV = breakdown.GridVoltage; }
-            }
-
-            reactorAndShoreWatts = Math.Max(directReactorW, analyzerGenW);
-            vanillaBatteryWatts = analyzerBatW;
-            gridVoltage = bestV;
+            XePowerTelemetry.ComputeSubGridMetrics(
+                sub.ID,
+                out reactorAndShoreWatts,
+                out vanillaBatteryWatts,
+                out gridVoltage,
+                out otherWiredLoadWatts);
         }
 
         public static void RecordSample(int submarineId, in XePowerTrendSample sample)
@@ -216,7 +210,6 @@ namespace XenoEnergistics.Power
                 return;
             }
 
-            float elapsed = _sampleAccum;
             _sampleAccum = 0f;
 
             if (Submarine.Loaded == null)
@@ -243,17 +236,10 @@ namespace XenoEnergistics.Power
                     continue;
                 }
 
-                float flowW = Math.Abs(pool.EmaNetFlowWatts) > 0.5f ? pool.EmaNetFlowWatts : pool.NetFlowWatts;
-                if (Authority.IsClientOnly &&
-                    Math.Abs(flowW) < 0.5f &&
-                    BuffersBySub.TryGetValue(subId, out var prevBuf) &&
-                    prevBuf.HasLastStored &&
-                    elapsed > 0.1f)
-                {
-                    flowW = (pool.StoredWMin - prevBuf.LastStoredWMin) * 60f / elapsed;
-                }
+                float flowW = XePowerTelemetry.ResolveFlowForDisplay(in pool);
 
-                ComputeGridSupply(sub, out float reactorW, out float vanillaBatW, out float gridV);
+                ComputeGridSupply(sub, out float reactorW, out float vanillaBatW, out float gridV, out float otherWiredW);
+                var balance = XePowerTelemetry.ComputeSubPowerBalance(subId, in pool, in wp, reactorW, vanillaBatW, otherWiredW);
                 var sample = new XePowerTrendSample
                 {
                     EnergyRatio = pool.ChargeRatio,
@@ -261,8 +247,10 @@ namespace XenoEnergistics.Power
                     CapacityWMin = pool.CapacityWMin,
                     NetFlowWatts = flowW,
                     WirelessLoadWatts = wp.TotalDemandWatts,
-                    ReactorOutputWatts = reactorW,
-                    VanillaBatteryWatts = vanillaBatW,
+                    TotalLoadWatts = balance.TotalDemandW,
+                    OtherWiredLoadWatts = balance.OtherWiredLoadW,
+                    ReactorOutputWatts = balance.SupplyW,
+                    VanillaBatteryWatts = balance.VanillaBatteryW,
                     GridVoltage = gridV,
                     ReserveRatio = pool.ReserveRatio,
                     IsShedding = wp.IsShedding

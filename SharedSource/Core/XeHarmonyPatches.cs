@@ -267,9 +267,24 @@ namespace XenoEnergistics.Core
             XeSessionLifecycle.FlushAllPersistentItemState();
         }
 
+        private static void NotifyControllerPowerWireChanged(Connection? connection)
+        {
+            if (connection == null || !connection.IsPower || connection.Item == null || connection.Item.Removed)
+            {
+                return;
+            }
+            if (connection.Item.Submarine != null &&
+                connection.Item.GetComponent<XeControllerComponent>() != null)
+            {
+                XenoEnergistics.Power.XeWirelessPowerGridService.MarkSubmarineEnrolledConnectionsDirty(connection.Item.Submarine.ID);
+            }
+        }
+
         private static void OnWireConnectedPostfix(Connection newConnection, bool __result)
         {
-            if (!__result || !Authority.IsServerAuthority || !XeSessionLifecycle.CanTouchWorldEntities) { return; }
+            if (!__result || !XeSessionLifecycle.CanTouchWorldEntities) { return; }
+            NotifyControllerPowerWireChanged(newConnection);
+            if (!Authority.IsServerAuthority) { return; }
             if (IsXeDataConnection(newConnection))
             {
                 XeServices.Network?.MarkTopologyDirty(newConnection.Item?.ID ?? 0);
@@ -278,13 +293,20 @@ namespace XenoEnergistics.Core
 
         private static void OnWireRemovedByItemPostfix(Item item)
         {
-            if (!Authority.IsServerAuthority || item == null || !XeSessionLifecycle.CanTouchWorldEntities) { return; }
+            if (item == null || !XeSessionLifecycle.CanTouchWorldEntities) { return; }
+            if (item.Submarine != null && item.GetComponent<XeControllerComponent>() != null)
+            {
+                XenoEnergistics.Power.XeWirelessPowerGridService.MarkSubmarineEnrolledConnectionsDirty(item.Submarine.ID);
+            }
+            if (!Authority.IsServerAuthority) { return; }
             XeServices.Network?.MarkTopologyDirty(item.ID);
         }
 
         private static void OnWireRemovedByConnPostfix(Connection connection)
         {
-            if (!Authority.IsServerAuthority || !XeSessionLifecycle.CanTouchWorldEntities) { return; }
+            if (!XeSessionLifecycle.CanTouchWorldEntities) { return; }
+            NotifyControllerPowerWireChanged(connection);
+            if (!Authority.IsServerAuthority) { return; }
             if (IsXeDataConnection(connection))
             {
                 XeServices.Network?.MarkTopologyDirty(connection.Item?.ID ?? 0);

@@ -31,22 +31,23 @@ namespace XenoEnergistics.UI
             if (!DebugForceShowBreakdownCard && !hoverTrend && !hoverEma) { return; }
 
             var b = lastPowerBalance;
-            float t0Kw = Math.Max(0f, lastTier0W) / 1000f;
-            float t1Kw = Math.Max(0f, lastTier1W) / 1000f;
-            float t2Kw = Math.Max(0f, lastTier2W) / 1000f;
-            float wirelessKw = Math.Max(0f, b.WirelessW) / 1000f;
-            float ctrlKw = Math.Max(0f, b.CtrlW) / 1000f;
-            float driveKw = Math.Max(0f, b.DriveW) / 1000f;
-            float machKw = Math.Max(0f, b.MachW) / 1000f;
-            float dispKw = Math.Max(0f, b.DispW + b.AccessPanelW) / 1000f;
+            float t0Kw = Math.Max(0f, lastTier0W);
+            float t1Kw = Math.Max(0f, lastTier1W);
+            float t2Kw = Math.Max(0f, lastTier2W);
+            float wirelessKw = Math.Max(0f, b.WirelessW);
+            float otherWiredKw = Math.Max(0f, b.OtherWiredLoadW);
+            float ctrlKw = Math.Max(0f, b.CtrlW);
+            float driveKw = Math.Max(0f, b.DriveW);
+            float machKw = Math.Max(0f, b.MachW);
+            float dispKw = Math.Max(0f, b.DispW + b.AccessPanelW);
             float xeKw = ctrlKw + driveKw + machKw + dispKw;
-            float chargeKw = Math.Max(0f, b.ChargeW) / 1000f;
-            float supplyKw = Math.Max(0f, b.SupplyW) / 1000f;
-            float shipBatKw = Math.Max(0f, b.VanillaBatteryW) / 1000f;
-            float dischargeKw = Math.Max(0f, b.DischargeW) / 1000f;
+            float chargeKw = Math.Max(0f, b.ChargeW);
+            float supplyKw = Math.Max(0f, b.SupplyW);
+            float shipBatKw = Math.Max(0f, b.VanillaBatteryW);
+            float dischargeKw = Math.Max(0f, b.DischargeW);
             float totalSupplyKw = supplyKw + shipBatKw + dischargeKw;
-            float totalLoadKw = wirelessKw + xeKw + chargeKw;
-            float balanceKw = b.BalanceW / 1000f;
+            float totalLoadKw = wirelessKw + otherWiredKw + xeKw + chargeKw;
+            float balanceKw = b.BalanceW;
             bool isDeficit = b.BalanceW < -5f;
 
             var titleFont = GUIStyle.Font;
@@ -66,14 +67,17 @@ namespace XenoEnergistics.UI
             Color bgClr = XeUiPalette.WithAlpha(XeUiPalette.PanelDark, 245);
             Color borderClr = isDeficit ? XeUiPalette.StatusRedBorder : XeUiPalette.WithAlpha(XeUiPalette.PrimaryBtnPressed, 230);
             Color dividerClr = XeUiPalette.Divider;
-            Color cCrit = XeUiPalette.StatusAmber;
-            Color cStd = XeUiPalette.AccentCyanBright;
-            Color cLow = XeUiPalette.AccentBlue;
+            Color cCrit = XeUiPalette.TierCritical;
+            Color cStd = XeUiPalette.TierStandard;
+            Color cLow = XeUiPalette.TierLow;
+            Color cWireless = XeUiPalette.ChartWireless;
+            Color cOtherWired = XeUiPalette.ChartOtherWired;
+            Color cTotalLoad = XeUiPalette.ChartLoad;
             Color cXe = XeUiPalette.ChartXeLoad;
-            Color cCharge = XeUiPalette.StatusGreenBright;
+            Color cCharge = XeUiPalette.ChartCharge;
             Color cMargin = XeUiPalette.StatusGreenMuted;
-            Color cDeficit = XeUiPalette.StatusRed;
-            Color cSupply = XeUiPalette.StatusGold;
+            Color cDeficit = XeUiPalette.ChartShed;
+            Color cSupply = XeUiPalette.ChartSupply;
             Color cDim = XeUiPalette.WithAlpha(XeUiPalette.TextDim, 235);
 
             // Localized labels
@@ -86,6 +90,7 @@ namespace XenoEnergistics.UI
             string shipBatLbl = TextManager.Get("xe.power.breakdown.shipbat.short").Fallback("Ship Battery").Value;
             string dischargeLbl = TextManager.Get("xe.power.breakdown.discharge.short").Fallback("Matrix Discharge").Value;
             string wirelessLbl = TextManager.Get("xe.power.legend.load").Fallback("Wireless").Value;
+            string otherWiredLbl = TextManager.Get("xe.power.breakdown.otherwired.short").Fallback("Direct Wired").Value;
             string tCritLbl = TextManager.Get("xe.wpower.tier.critical").Fallback("CRIT").Value;
             string tStdLbl = TextManager.Get("xe.wpower.tier.standard").Fallback("STD").Value;
             string tLowLbl = TextManager.Get("xe.wpower.tier.low").Fallback("LOW").Value;
@@ -94,18 +99,19 @@ namespace XenoEnergistics.UI
             string balanceLbl = isDeficit
                 ? TextManager.Get("xe.power.card.deficit").Fallback("Deficit").Value
                 : TextManager.Get("xe.power.card.margin").Fallback("Margin").Value;
-            string balanceVal = isDeficit ? $"{balanceKw:0.00} kW" : $"+{Math.Max(0f, balanceKw):0.00} kW";
+            string balanceVal = isDeficit ? $"{balanceKw:0} kW" : $"+{Math.Max(0f, balanceKw):0} kW";
             Color balanceClr = isDeficit ? cDeficit : cCharge;
 
             // Optional sub-rows
             var xeParts = new List<string>(4);
-            if (ctrlKw > 0.005f) { xeParts.Add($"{TextManager.Get("xe.power.node.host").Fallback("Host").Value} {ctrlKw:0.00}"); }
-            if (driveKw > 0.005f) { xeParts.Add($"{TextManager.Get("xe.power.node.drive").Fallback("Drives").Value} {driveKw:0.00}"); }
-            if (machKw > 0.005f) { xeParts.Add($"{TextManager.Get("xe.power.node.machine").Fallback("Machines").Value} {machKw:0.00}"); }
-            if (dispKw > 0.005f) { xeParts.Add($"{TextManager.Get("xe.power.node.display").Fallback("Displays").Value} {dispKw:0.00}"); }
+            if (ctrlKw > 0.5f) { xeParts.Add($"{TextManager.Get("xe.power.node.host").Fallback("Host").Value} {ctrlKw:0}"); }
+            if (driveKw > 0.5f) { xeParts.Add($"{TextManager.Get("xe.power.node.drive").Fallback("Drives").Value} {driveKw:0}"); }
+            if (machKw > 0.5f) { xeParts.Add($"{TextManager.Get("xe.power.node.machine").Fallback("Machines").Value} {machKw:0}"); }
+            if (dispKw > 0.5f) { xeParts.Add($"{TextManager.Get("xe.power.node.display").Fallback("Displays").Value} {dispKw:0}"); }
             bool showShipBat = b.VanillaBatteryW > 1f;
-            bool showDischarge = b.DischargeW > 1f;
-            bool showCharge = b.ChargeW > 1f;
+            bool showOtherWired = otherWiredKw >= 1f;
+            bool showDischarge = b.DischargeW >= XePowerTelemetry.FlowIdleDeadbandWatts;
+            bool showCharge = b.ChargeW >= XePowerTelemetry.FlowIdleDeadbandWatts;
             bool showLegend = DebugForceShowBreakdownCard || hoverTrend;
 
             // Top active power consumers on this submarine (wireless devices + built-in XE nodes + matrix charging)
@@ -119,8 +125,8 @@ namespace XenoEnergistics.UI
                     var e = enrolled[i];
                     var dev = Entity.FindEntityByID(e.EntityId) as Item;
                     if (dev == null || dev.Removed) { continue; }
-                    float kw = XeWirelessPowerGridService.GetItemInstantWatts(dev) / 1000f;
-                    if (kw <= 0.005f) { continue; }
+                    float kw = XeWirelessPowerGridService.GetItemInstantWatts(dev);
+                    if (kw <= 0.5f) { continue; }
                     string room = GetRoomName(e.EntityId);
                     string lbl = string.IsNullOrEmpty(room) || room == "-" ? dev.Name : $"{dev.Name} ({room})";
                     Color sw = e.Tier switch
@@ -137,8 +143,8 @@ namespace XenoEnergistics.UI
                     var node = allNodes[i];
                     if (node == null || node.Removed || node.ParentInventory != null || node.Submarine?.ID != subId) { continue; }
                     if (!XePowerTelemetry.IsFixedPoweredXeNode(node)) { continue; }
-                    float kw = XePowerTelemetry.GetActiveXeNodeWatts(node, out _, out _) / 1000f;
-                    if (kw <= 0.005f) { continue; }
+                    float kw = XePowerTelemetry.GetActiveXeNodeWatts(node, out _, out _);
+                    if (kw <= 0.5f) { continue; }
                     string room = GetRoomName(node.ID);
                     string lbl = string.IsNullOrEmpty(room) || room == "-" ? node.Name : $"{node.Name} ({room})";
                     topConsumers.Add((lbl, kw, cXe));
@@ -166,6 +172,7 @@ namespace XenoEnergistics.UI
             cardH += lineH + gapSm * 0.5f;       // Load total
             cardH += lineH;                      // Wireless total
             cardH += lineH;                      // Wireless tier chips
+            if (showOtherWired) { cardH += lineH; }
             cardH += lineH;                      // XE devices total
             if (xeParts.Count > 0) { cardH += lineH; }
             if (showCharge) { cardH += lineH; }
@@ -249,41 +256,39 @@ namespace XenoEnergistics.UI
             DrawBarSeg(t0Kw, cCrit);
             DrawBarSeg(t1Kw, cStd);
             DrawBarSeg(t2Kw, cLow);
+            DrawBarSeg(otherWiredKw, cOtherWired);
             DrawBarSeg(xeKw, cXe);
             DrawBarSeg(chargeKw, cCharge);
             if (!isDeficit && balanceKw > 0.005f)
             {
                 DrawBarSeg(balanceKw, cMargin);
             }
-            else if (isDeficit)
-            {
-                float supX = barRect.X + innerW * Math.Clamp(totalSupplyKw / denom, 0f, 1f);
-                GUI.DrawLine(sb, new Vector2(supX, barRect.Y - 1), new Vector2(supX, barRect.Bottom + 1), cDeficit, width: 2f);
-            }
+            float supX = barRect.X + innerW * Math.Clamp(totalSupplyKw / denom, 0f, 1f);
+            GUI.DrawLine(sb, new Vector2(supX, barRect.Y - 1), new Vector2(supX, barRect.Bottom + 1), isDeficit ? cDeficit : cSupply, width: 2f);
             GUI.DrawRectangle(sb, barRect, XeUiPalette.WithAlpha(XeUiPalette.Divider, 180), isFilled: false);
             y += barH + gapMd;
 
             // 3) Supply section
-            DrawLedgerRow(supplyTotalLbl, $"{totalSupplyKw:0.00} kW", Color.WhiteSmoke, cSupply, font);
+            DrawLedgerRow(supplyTotalLbl, $"{totalSupplyKw:0} kW", Color.WhiteSmoke, cSupply, font);
             y += lineH + gapSm * 0.5f;
-            DrawLedgerRow(mainSupplyLbl, $"{supplyKw:0.00} kW", cDim, cSupply * 0.9f, font, indent: 10f * scale, swatch: cSupply);
+            DrawLedgerRow(mainSupplyLbl, $"{supplyKw:0} kW", cDim, cSupply * 0.9f, font, indent: 10f * scale, swatch: cSupply);
             y += lineH;
             if (showShipBat)
             {
-                DrawLedgerRow(shipBatLbl, $"{shipBatKw:0.00} kW", cDim, cCrit, font, indent: 10f * scale, swatch: cCrit);
+                DrawLedgerRow(shipBatLbl, $"{shipBatKw:0} kW", cDim, cCrit, font, indent: 10f * scale, swatch: cCrit);
                 y += lineH;
             }
             if (showDischarge)
             {
-                DrawLedgerRow(dischargeLbl, $"{dischargeKw:0.00} kW", cDim, cCharge, font, indent: 10f * scale, swatch: cCharge);
+                DrawLedgerRow(dischargeLbl, $"{dischargeKw:0} kW", cDim, cCharge, font, indent: 10f * scale, swatch: cCharge);
                 y += lineH;
             }
             y += gapMd;
 
             // 4) Load section
-            DrawLedgerRow(loadTotalLbl, $"{totalLoadKw:0.00} kW", Color.WhiteSmoke, cStd, font);
+            DrawLedgerRow(loadTotalLbl, $"{totalLoadKw:0} kW", Color.WhiteSmoke, cTotalLoad, font);
             y += lineH + gapSm * 0.5f;
-            DrawLedgerRow(wirelessLbl, $"{wirelessKw:0.00} kW", cDim, Color.WhiteSmoke, font, indent: 10f * scale, swatch: cStd);
+            DrawLedgerRow(wirelessLbl, $"{wirelessKw:0} kW", cDim, cWireless, font, indent: 10f * scale, swatch: cWireless);
             y += lineH;
 
             // Compact inline tier chips with swatches
@@ -293,7 +298,7 @@ namespace XenoEnergistics.UI
                 int sq = Math.Max(5, (int)MathF.Round(6f * scale));
                 GUI.DrawRectangle(sb, new Rectangle((int)MathF.Round(cx), (int)MathF.Round(y + (lineH - sq) * 0.5f), sq, sq), clr, isFilled: true);
                 cx += sq + 4f;
-                string txt = $"{lbl} {kw:0.00}";
+                string txt = $"{lbl} {kw:0}";
                 font.DrawString(sb, txt, new Vector2(MathF.Round(cx), MathF.Round(y + (lineH - font.LineHeight) * 0.5f)), cDim);
                 cx += font.MeasureString(txt).X + 12f * scale;
             }
@@ -302,7 +307,13 @@ namespace XenoEnergistics.UI
             DrawChip(tLowLbl, t2Kw, cLow);
             y += lineH;
 
-            DrawLedgerRow(xeLbl, $"{xeKw:0.00} kW", cDim, cXe, font, indent: 10f * scale, swatch: cXe);
+            if (showOtherWired)
+            {
+                DrawLedgerRow(otherWiredLbl, $"{otherWiredKw:0} kW", cDim, cOtherWired, font, indent: 10f * scale, swatch: cOtherWired);
+                y += lineH;
+            }
+
+            DrawLedgerRow(xeLbl, $"{xeKw:0} kW", cDim, cXe, font, indent: 10f * scale, swatch: cXe);
             y += lineH;
             if (xeParts.Count > 0)
             {
@@ -311,7 +322,7 @@ namespace XenoEnergistics.UI
             }
             if (showCharge)
             {
-                DrawLedgerRow(chargeLbl, $"{chargeKw:0.00} kW", cDim, cCharge, font, indent: 10f * scale, swatch: cCharge);
+                DrawLedgerRow(chargeLbl, $"{chargeKw:0} kW", cDim, cCharge, font, indent: 10f * scale, swatch: cCharge);
                 y += lineH;
             }
 
@@ -324,12 +335,12 @@ namespace XenoEnergistics.UI
                 font.DrawString(sb, topHeaderLbl, new Vector2(MathF.Round(x), MathF.Round(y + (lineH - font.LineHeight) * 0.5f)), Color.WhiteSmoke);
                 y += lineH;
 
-                float shareDenom = Math.Max(0.01f, totalLoadKw);
+                float shareDenom = Math.Max(1f, totalLoadKw);
                 for (int i = 0; i < shownTopCount; i++)
                 {
                     var tc = topConsumers[i];
                     int pct = Math.Clamp((int)MathF.Round(tc.Kw / shareDenom * 100f), 0, 100);
-                    string rightStr = $"{tc.Kw:0.00} kW  {pct,2}%";
+                    string rightStr = $"{tc.Kw:0} kW  {pct,2}%";
                     float rw = font.MeasureString(rightStr).X;
                     float maxNameW = Math.Max(80f, innerW - 24f * scale - rw - 8f * scale);
                     string displayLbl = font.MeasureString(tc.Label).X > maxNameW
@@ -369,7 +380,7 @@ namespace XenoEnergistics.UI
                 }
                 DrawLegendSwatch(cCharge, TextManager.Get("xe.power.legend.charge").Fallback("Charge").Value + "%");
                 DrawLegendSwatch(cSupply, TextManager.Get("xe.power.legend.gen").Fallback("Total").Value);
-                DrawLegendSwatch(cStd, TextManager.Get("xe.power.legend.load").Fallback("Wireless").Value);
+                DrawLegendSwatch(cTotalLoad, loadTotalLbl);
                 DrawLegendSwatch(XeUiPalette.WithAlpha(XeUiPalette.StatusRedBorder, 220), TextManager.Get("xe.power.card.shed").Fallback("Shedding").Value);
             }
         }
@@ -382,16 +393,17 @@ namespace XenoEnergistics.UI
             var font = GUIStyle.SmallFont;
             string chargeBase = TextManager.Get("xe.power.legend.charge").Fallback("Charge").Value;
             string genBase = TextManager.Get("xe.power.legend.gen").Fallback("Total").Value;
-            string loadBase = TextManager.Get("xe.power.legend.load").Fallback("Wireless").Value;
+            string loadBase = TextManager.Get("xe.power.card.loadtotal").Fallback("Total Load").Value;
 
             bool hasLatest = XePowerTrendHistory.TryGetLatest(GetTerminalSubmarineId(), out var latest);
+            float latestLoadW = latest.TotalLoadWatts > 0f ? latest.TotalLoadWatts : latest.WirelessLoadWatts;
             string l1 = hasLatest ? $"{chargeBase} {latest.EnergyRatio * 100f:0}%" : chargeBase;
-            string l2 = hasLatest ? $"{genBase} {latest.ReactorOutputWatts / 1000f:0.0}kW" : genBase;
-            string l3 = hasLatest ? $"{loadBase} {latest.WirelessLoadWatts / 1000f:0.0}kW" : loadBase;
+            string l2 = hasLatest ? $"{genBase} {latest.ReactorOutputWatts:0}kW" : genBase;
+            string l3 = hasLatest ? $"{loadBase} {latestLoadW:0}kW" : loadBase;
 
-            Color c1 = XeUiPalette.StatusGreenBright;
-            Color c2 = XeUiPalette.StatusGold;
-            Color c3 = XeUiPalette.AccentCyanBright;
+            Color c1 = XeUiPalette.ChartCharge;
+            Color c2 = XeUiPalette.ChartSupply;
+            Color c3 = XeUiPalette.ChartLoad;
 
             const float swatchW = 10f;
             const float gapAfterSwatch = 4f;
@@ -434,12 +446,13 @@ namespace XenoEnergistics.UI
             for (int i = 0; i < count; i++)
             {
                 if (trendBuffer[i].ReactorOutputWatts > peakWatts) { peakWatts = trendBuffer[i].ReactorOutputWatts; }
-                if (trendBuffer[i].WirelessLoadWatts > peakWatts) { peakWatts = trendBuffer[i].WirelessLoadWatts; }
+                float lw = trendBuffer[i].TotalLoadWatts > 0f ? trendBuffer[i].TotalLoadWatts : trendBuffer[i].WirelessLoadWatts;
+                if (lw > peakWatts) { peakWatts = lw; }
             }
             float maxKw = XePowerTrendHistory.ComputeNicePowerCeilingKw(peakWatts);
             float maxWatts = maxKw * 1000f;
-            string topKwLbl = $"{maxKw:0}kW";
-            string midKwLbl = $"{maxKw * 0.5f:0.#}kW";
+            string topKwLbl = $"{maxWatts:0}kW";
+            string midKwLbl = $"{maxWatts * 0.5f:0}kW";
 
             float padL = 36f;
             float maxRightLblW = Math.Max(font.MeasureString(topKwLbl).X, font.MeasureString(midKwLbl).X);
@@ -509,9 +522,9 @@ namespace XenoEnergistics.UI
                 }
             }
 
-            Color energyClr = XeUiPalette.StatusGreenBright;
-            Color reactorClr = XeUiPalette.StatusGold;
-            Color wirelessClr = XeUiPalette.AccentCyanBright;
+            Color energyClr = XeUiPalette.ChartCharge;
+            Color reactorClr = XeUiPalette.ChartSupply;
+            Color totalLoadClr = XeUiPalette.ChartLoad;
 
             for (int i = 1; i < count; i++)
             {
@@ -528,9 +541,11 @@ namespace XenoEnergistics.UI
                 float ry1 = plotPos.Y + plotSize.Y * (1f - Math.Clamp(curr.ReactorOutputWatts / maxWatts, 0f, 1f));
                 GUI.DrawLine(sb, new Vector2(x0, ry0), new Vector2(x1, ry1), reactorClr, width: 1.8f);
 
-                float wy0 = plotPos.Y + plotSize.Y * (1f - Math.Clamp(prev.WirelessLoadWatts / maxWatts, 0f, 1f));
-                float wy1 = plotPos.Y + plotSize.Y * (1f - Math.Clamp(curr.WirelessLoadWatts / maxWatts, 0f, 1f));
-                GUI.DrawLine(sb, new Vector2(x0, wy0), new Vector2(x1, wy1), wirelessClr, width: 1.8f);
+                float prevLoadW = prev.TotalLoadWatts > 0f ? prev.TotalLoadWatts : prev.WirelessLoadWatts;
+                float currLoadW = curr.TotalLoadWatts > 0f ? curr.TotalLoadWatts : curr.WirelessLoadWatts;
+                float wy0 = plotPos.Y + plotSize.Y * (1f - Math.Clamp(prevLoadW / maxWatts, 0f, 1f));
+                float wy1 = plotPos.Y + plotSize.Y * (1f - Math.Clamp(currLoadW / maxWatts, 0f, 1f));
+                GUI.DrawLine(sb, new Vector2(x0, wy0), new Vector2(x1, wy1), totalLoadClr, width: 1.8f);
             }
 
             Vector2 mouse = PlayerInput.MousePosition;
@@ -545,8 +560,9 @@ namespace XenoEnergistics.UI
                 GUI.DrawLine(sb, new Vector2(hx, plotPos.Y), new Vector2(hx, plotPos.Y + plotSize.Y), Color.White * 0.65f, width: 1f);
 
                 int secAgo = count - 1 - idx;
-                string batSeg = hs.VanillaBatteryWatts > 10f ? $"  B:{hs.VanillaBatteryWatts / 1000f:0.0}kW" : string.Empty;
-                string readout = $"[-{secAgo}s] E:{hs.EnergyRatio * 100f:0}%  G:{hs.ReactorOutputWatts / 1000f:0.0}kW{batSeg}  W:{hs.WirelessLoadWatts / 1000f:0.0}kW  {hs.NetFlowWatts / 1000f:+0.0;-0.0;0.0}kW";
+                float hsLoadW = hs.TotalLoadWatts > 0f ? hs.TotalLoadWatts : hs.WirelessLoadWatts;
+                string batSeg = hs.VanillaBatteryWatts > 10f ? $"  B:{hs.VanillaBatteryWatts:0}kW" : string.Empty;
+                string readout = $"[-{secAgo}s] E:{hs.EnergyRatio * 100f:0}%  G:{hs.ReactorOutputWatts:0}kW{batSeg}  L:{hsLoadW:0}kW  {hs.NetFlowWatts:+0;-0;0}kW";
                 float rW = font.MeasureString(readout).X;
                 float rx = plotPos.X + Math.Max(0f, (plotSize.X - rW) * 0.5f);
                 GUI.DrawString(sb, new Vector2(rx, outer.Y + 2f), readout, Color.WhiteSmoke, XeUiPalette.WithAlpha(XeUiPalette.BackdropDim, 235), 2, font);

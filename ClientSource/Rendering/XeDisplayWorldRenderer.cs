@@ -949,13 +949,14 @@ namespace XenoEnergistics.Rendering
                     Color barClr = wpShed || ratio <= 0.005f
                         ? StatusRed
                         : (atReserve ? StatusYellow : StatusGreen);
-                    string flowKw = Math.Abs(flowW) < 1f
-                        ? "0.0kW"
-                        : (flowW > 0f ? $"+{flowW / 1000f:0.0}kW" : $"{flowW / 1000f:0.0}kW");
+                    float flowBand = XenoEnergistics.Power.XePowerTelemetry.FlowIdleDeadbandWatts;
+                    string flowKw = Math.Abs(flowW) < flowBand
+                        ? "0kW"
+                        : (flowW > 0f ? $"+{flowW:0}kW" : $"{flowW:0}kW");
                     string etaTxt = XenoEnergistics.Power.XeEnergyPoolService.FormatEtaLabel(etaSec);
                     Color flowClr = wpShed
                         ? StatusRed
-                        : (flowW > 5f ? StatusGreen : (flowW < -5f ? StatusYellow : accentClr));
+                        : (flowW >= flowBand ? StatusGreen : (flowW <= -flowBand ? StatusYellow : accentClr));
 
                     float hdrH = isExpanded ? Math.Clamp(innerSize.Y * 0.12f, 20f, 26f) : Math.Clamp(innerSize.Y * 0.28f, 11f, 16f);
                     XeDisplayChrome.DrawHeaderBand(sb, innerPos, innerSize.X, hdrH, subHdrBg, borderClr * 0.50f, depth + 0.0012f);
@@ -985,7 +986,7 @@ namespace XenoEnergistics.Rendering
                     {
                         float emaW = MathF.Min(innerSize.X * 0.42f, isExpanded ? 74f : 52f);
                         DrawFittedText(sb, leftBot, innerPos + new Vector2(3f, botY), new Vector2(MathF.Max(8f, innerSize.X - emaW - 8f), botH), flowClr, depth, maxScale: isExpanded ? 0.80f : 0.76f);
-                        DrawFittedText(sb, $"{wpEma5 / 1000f:0.0}kW", new Vector2(innerPos.X + innerSize.X - emaW - 2f, innerPos.Y + botY), new Vector2(emaW, botH), TextMuted, depth, maxScale: isExpanded ? 0.76f : 0.72f, Alignment.CenterRight);
+                        DrawFittedText(sb, $"{wpEma5:0}kW", new Vector2(innerPos.X + innerSize.X - emaW - 2f, innerPos.Y + botY), new Vector2(emaW, botH), TextMuted, depth, maxScale: isExpanded ? 0.76f : 0.72f, Alignment.CenterRight);
                     }
                     else
                     {

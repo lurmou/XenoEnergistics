@@ -998,6 +998,7 @@ Klicken für Nur behalten / Soll-Bestand</xe.ui.cabxe.tip>
   <xe.power.breakdown.discharge.short>Matrix-Entladung</xe.power.breakdown.discharge.short>
   <xe.power.breakdown.xeheader.short>XE-Geräte</xe.power.breakdown.xeheader.short>
   <xe.power.breakdown.charge.short>Matrix-Ladung</xe.power.breakdown.charge.short>
+  <xe.power.breakdown.otherwired.short>Direktlast</xe.power.breakdown.otherwired.short>
   <xe.power.card.top>Größte Verbraucher</xe.power.card.top>
   <xe.power.card.topmore>+%1 weitere aktive Geräte</xe.power.card.topmore>
   <xe.hud.outofrange>Außer Reichweite</xe.hud.outofrange>

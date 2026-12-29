@@ -998,6 +998,7 @@ Clique para configurar Apenas manter / Cota de estoque</xe.ui.cabxe.tip>
   <xe.power.breakdown.discharge.short>Descarga Matriz</xe.power.breakdown.discharge.short>
   <xe.power.breakdown.xeheader.short>Disp. XE</xe.power.breakdown.xeheader.short>
   <xe.power.breakdown.charge.short>Carga Matriz</xe.power.breakdown.charge.short>
+  <xe.power.breakdown.otherwired.short>Carga Direta</xe.power.breakdown.otherwired.short>
   <xe.power.card.top>Maiores Consumidores</xe.power.card.top>
   <xe.power.card.topmore>+%1 dispositivos ativos</xe.power.card.topmore>
   <xe.hud.outofrange>Fora de alcance</xe.hud.outofrange>

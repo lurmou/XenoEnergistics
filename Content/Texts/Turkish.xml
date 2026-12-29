@@ -998,6 +998,7 @@ Yalnızca Tut / Stok Kotası yapılandırmak için tıklayın</xe.ui.cabxe.tip>
   <xe.power.breakdown.discharge.short>Matris Deşarj</xe.power.breakdown.discharge.short>
   <xe.power.breakdown.xeheader.short>XE Cihazları</xe.power.breakdown.xeheader.short>
   <xe.power.breakdown.charge.short>Matris Şarj</xe.power.breakdown.charge.short>
+  <xe.power.breakdown.otherwired.short>Doğrudan Yük</xe.power.breakdown.otherwired.short>
   <xe.power.card.top>En Çok Tüketenler</xe.power.card.top>
   <xe.power.card.topmore>+%1 aktif cihaz daha</xe.power.card.topmore>
   <xe.hud.outofrange>Menzil dışı</xe.hud.outofrange>

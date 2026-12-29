@@ -26,7 +26,7 @@
       <Price storeidentifier="merchantresearch" multiplier="1.15" />
       <Price storeidentifier="merchantengineering" multiplier="0.9" />
     </Price>
-    <XeControllerComponent powerconsumption="120" minvoltage="0.5" IsOn="true" canbeselected="false" MaxBandwidth="16" MaxWirelessWatts="3000" AutoCoupleRadius="140" ReserveRatio="0.15" ChargeRateLimitRatio="1.0" />
+    <XeControllerComponent powerconsumption="120" minvoltage="0.5" canbeselected="false" MaxBandwidth="16" MaxWirelessWatts="3000" AutoCoupleRadius="140" ReserveRatio="0.15" ChargeRateLimitRatio="1.0" />
     <XePowerBusEmitterComponent canbeselected="false" />
     <XeDriveComponent canbeselected="false" />
     <XeTerminalComponent canbeselected="true" msg="ItemMsgInteractSelect" AllowInGameEditing="false">
@@ -169,7 +169,7 @@
 
     </Price>
 
-    <Powered powerconsumption="60" minvoltage="0.5" IsOn="true" canbeselected="false" />
+    <Powered powerconsumption="60" minvoltage="0.5" canbeselected="false" />
 
     <XeDriveComponent canbeselected="false" />
 
@@ -1046,7 +1046,7 @@
 
     </Price>
 
-    <Powered powerconsumption="20" minvoltage="0.5" IsOn="true" canbeselected="false" />
+    <Powered powerconsumption="20" minvoltage="0.5" canbeselected="false" />
 
     <XeTerminalComponent IsAccessPanel="true" selectkey="Select" canbeselected="true" msg="ItemMsgInteractSelect">
 
@@ -1128,7 +1128,7 @@
 
     </Price>
 
-    <Powered powerconsumption="15" minvoltage="0.5" IsOn="true" canbeselected="false" />
+    <Powered powerconsumption="15" minvoltage="0.5" canbeselected="false" />
 
     <XeDisplayPanelComponent selectkey="Use" canbeselected="true" msg="xe.display.interact.edit">
 

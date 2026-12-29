@@ -461,6 +461,14 @@ namespace XenoEnergistics.Net
             SendToTeam(ResolveSubTeam(submarineId), XeNetHeader.WirelessPowerStateSync, BuildWirelessPowerSyncPacket(submarineId, includeEntries));
         }
 
+        private static void OnPowerTelemetrySyncedHandler(XeNetPowerTelemetrySync packet)
+        {
+            if (gameNetwork == null || packet.SubmarineId == 0) { return; }
+            CharacterTeamType team = ResolveSubTeam(packet.SubmarineId);
+            if (!HasAnyConnectedClientOnTeam(team)) { return; }
+            SendToTeam(team, XeNetHeader.PowerTelemetrySync, packet);
+        }
+
         private static XeNetWirelessPowerStateSync BuildWirelessPowerSyncPacket(int submarineId, bool includeEntries)
         {
             string entriesJson = string.Empty;
@@ -473,6 +481,7 @@ namespace XenoEnergistics.Net
                 }
             }
             var snap = XenoEnergistics.Power.XeWirelessPowerGridService.GetSnapshot(submarineId);
+            XenoEnergistics.Power.XePowerTelemetry.SumSubmarineWiredHubDispatch(submarineId, out float hubXeW, out float hubChgW, out float hubDisW);
             return new XeNetWirelessPowerStateSync
             {
                 SubmarineId = submarineId,
@@ -489,7 +498,10 @@ namespace XenoEnergistics.Net
                 ActiveProfile = (byte)snap.ActiveProfile,
                 Ema5sDemandWatts = snap.Ema5sDemandWatts,
                 Ema30sDemandWatts = snap.Ema30sDemandWatts,
-                WirelessCapacityWatts = snap.WirelessCapacityWatts
+                WirelessCapacityWatts = snap.WirelessCapacityWatts,
+                UnwiredXeWatts = hubXeW,
+                AppliedChargeWatts = hubChgW,
+                AppliedDischargeWatts = hubDisW
             };
         }
 

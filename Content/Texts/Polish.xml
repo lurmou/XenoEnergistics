@@ -998,6 +998,7 @@ Kliknij, aby skonfigurować Tylko zachowaj / Limit zapasu</xe.ui.cabxe.tip>
   <xe.power.breakdown.discharge.short>Rozł. Matrycy</xe.power.breakdown.discharge.short>
   <xe.power.breakdown.xeheader.short>Urządzenia XE</xe.power.breakdown.xeheader.short>
   <xe.power.breakdown.charge.short>Ład. Matrycy</xe.power.breakdown.charge.short>
+  <xe.power.breakdown.otherwired.short>Bezpośr. obciąż.</xe.power.breakdown.otherwired.short>
   <xe.power.card.top>Najwięksi Odbiorcy</xe.power.card.top>
   <xe.power.card.topmore>+%1 aktywnych urządzeń</xe.power.card.topmore>
   <xe.hud.outofrange>Poza zasięgiem</xe.hud.outofrange>

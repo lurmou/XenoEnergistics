@@ -74,7 +74,8 @@ namespace XenoEnergistics.Protocol
         VanillaLinkSync = 67,
         ApiExtractItemRequest = 68,
         DeconReturnOutputRequest = 69,
-        FabReturnInputRequest = 70
+        FabReturnInputRequest = 70,
+        PowerTelemetrySync = 71
     }
 
     public static class XeNetLimits
@@ -1353,6 +1354,15 @@ namespace XenoEnergistics.Protocol
 
         [NetworkSerialize]
         public float WirelessCapacityWatts;
+
+        [NetworkSerialize]
+        public float UnwiredXeWatts;
+
+        [NetworkSerialize]
+        public float AppliedChargeWatts;
+
+        [NetworkSerialize]
+        public float AppliedDischargeWatts;
     }
 
     [NetworkSerialize]

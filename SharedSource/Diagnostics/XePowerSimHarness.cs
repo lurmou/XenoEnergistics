@@ -67,6 +67,7 @@ namespace XenoEnergistics.Power
             public float LastVoltage;
             public float ExtraMetricA;
             public float ExtraMetricB;
+            public int BothChgDisStreak;
             public string Note = string.Empty;
         }
 
@@ -348,6 +349,7 @@ namespace XenoEnergistics.Power
             if (breakdown.UpstreamGeneratorWatts > _cur.PeakGenW) { _cur.PeakGenW = breakdown.UpstreamGeneratorWatts; }
             if (breakdown.VanillaBatteryOutputWatts > _cur.PeakShipBatW) { _cur.PeakShipBatW = breakdown.VanillaBatteryOutputWatts; }
             if (ctrl.AppliedDischargeWatts > _cur.PeakDischargeW) { _cur.PeakDischargeW = ctrl.AppliedDischargeWatts; }
+            if (ctrl.AppliedChargeWatts > 0.5f && ctrl.AppliedDischargeWatts > 0.5f) { _cur.BothChgDisStreak++; }
 
             float curReqChg = ctrl.DesiredChargeWatts;
             if (_hasPrevDesiredChg)
@@ -389,7 +391,7 @@ namespace XenoEnergistics.Power
                     break;
 
                 case SimPhase.Phase3_NearFullTaper:
-                    if (_phaseElapsed >= 6.8f)
+                    if (_phaseElapsed >= 12.0f)
                     {
                         EndCurrentPhase();
                         EnterPhase4(ctrl);
@@ -936,9 +938,14 @@ namespace XenoEnergistics.Power
                 if (p1.PeakVoltage >= 1.85f) { failures.Add($"P1 PeakV={p1.PeakVoltage:0.00}V >= 1.85V"); }
                 if (p1.EndPoolWMin <= p1.StartPoolWMin + 3f) { failures.Add($"P1 did not charge (delta={p1.EndPoolWMin - p1.StartPoolWMin:0.1})"); }
 
-                // P3: Near-full taper
+                // P3: Near-full finite-time taper reaches exact 0W (no eternal 2-3kW trickle)
                 if (p3.PeakVoltage >= 1.85f) { failures.Add($"P3 PeakV={p3.PeakVoltage:0.00}V >= 1.85V"); }
-                if (p3.EndDesiredChargeW > 80f) { failures.Add($"P3 EndDesiredChg={p3.EndDesiredChargeW:0}W did not taper"); }
+                if (p3.EndDesiredChargeW > 0.5f) { failures.Add($"P3 EndDesiredChg={p3.EndDesiredChargeW:0}W did not reach 0W"); }
+                // Allow at most 1 transition tick per phase where prior tick's charge meets fresh discharge
+                for (int i = 0; i < _results.Count; i++)
+                {
+                    if (_results[i].BothChgDisStreak > 2) { failures.Add($"{_results[i].Name}: BothChgDisTicks={_results[i].BothChgDisStreak}"); }
+                }
 
                 // P4: Zero vanilla battery theft
                 if (p4.PeakShipBatW < 500f) { failures.Add($"P4 vanilla batteries did not energize grid (BatPeak={p4.PeakShipBatW:0}W)"); }
@@ -1207,8 +1214,9 @@ namespace XenoEnergistics.Power
                 var wire = wireItem?.GetComponent<Wire>();
                 if (wire != null)
                 {
-                    wire.Connect(connA, connectionIndex: 0, addNode: true, sendNetworkEvent: false);
-                    wire.Connect(connB, connectionIndex: 1, addNode: true, sendNetworkEvent: false);
+                    bool syncNet = Authority.IsMultiplayerServer;
+                    wire.Connect(connA, connectionIndex: 0, addNode: true, sendNetworkEvent: syncNet);
+                    wire.Connect(connB, connectionIndex: 1, addNode: true, sendNetworkEvent: syncNet);
                     connA.ConnectWire(wire);
                     connB.ConnectWire(wire);
                     Powered.ChangedConnections.Add(connA);

@@ -68,6 +68,10 @@ namespace XenoEnergistics.Power
         public float Ema5sDemandWatts { get; init; }
         public float Ema30sDemandWatts { get; init; }
         public float WirelessCapacityWatts { get; init; }
+        public float UnwiredXeWatts { get; init; }
+        public float AppliedChargeWatts { get; init; }
+        public float AppliedDischargeWatts { get; init; }
+        public bool HasSyncedHubDispatch { get; init; }
     }
 
     /// <summary>
@@ -133,7 +137,7 @@ namespace XenoEnergistics.Power
         private static readonly Dictionary<int, XePowerGridProfile> ProfilesBySub = new();
         private static readonly Dictionary<int, XeSubPowerGridSnapshot> SnapshotsBySub = new();
         private static readonly Dictionary<int, (float Ema5s, float Ema30s, bool Seeded)> EmaBySub = new();
-        private static readonly Dictionary<int, (float V0, float V1, float V2, bool Shed, byte Profile, float Ema5s, float SyncAccum)> LastSyncedBySub = new();
+        private static readonly Dictionary<int, (float V0, float V1, float V2, bool Shed, byte Profile, float Ema5s, float SyncAccum, float XeW, float ChgW, float DisW, float TotW)> LastSyncedBySub = new();
         private static readonly List<CachedConsumer> CachedConsumers = new();
         private static readonly Dictionary<int, SubDemandAcc> DemandBySubBuffer = new();
         private static readonly List<int> ActiveSubIdsBuffer = new();
@@ -456,7 +460,10 @@ namespace XenoEnergistics.Power
             return false;
         }
 
-        public static int CountWiredPowerInputControllersOnSub(int subId)
+        public static int CountWiredPowerInputControllersOnSub(int subId) =>
+            CountActiveWiredControllersOnGrid(subId, null);
+
+        public static int CountActiveWiredControllersOnGrid(int subId, GridInfo? targetGrid)
         {
             if (subId == 0) { return 0; }
             int count = 0;
@@ -466,7 +473,8 @@ namespace XenoEnergistics.Power
                 var c = controllers[i];
                 if (c != null && !c.Removed && c.ParentInventory == null && c.Submarine?.ID == subId &&
                     c.GetComponent<XeControllerComponent>() is { } comp &&
-                    HasWiredPowerInputLink(comp))
+                    HasWiredPowerInputLink(comp) &&
+                    (targetGrid == null || comp.PowerInConn?.Grid?.ID == targetGrid.ID))
                 {
                     count++;
                 }
@@ -624,7 +632,18 @@ namespace XenoEnergistics.Power
         private static void SyncSubmarineWirelessLoadImmediate(int subId)
         {
             if (subId == 0) { return; }
-            float shipWirelessWatts = ComputeSubmarineUnwiredDemandWatts(subId, out _);
+            ApplyShipWirelessLoadToSubmarineHubs(subId, ComputeSubmarineUnwiredDemandWatts(subId, out _), trustSyncedSource: false);
+        }
+
+        public static void SyncClientHubWirelessLoad(int subId, float syncedTotalDemandWatts, float unwiredXeW = -1f, float chgW = -1f, float disW = -1f)
+        {
+            if (subId == 0 || !Authority.IsClientOnly) { return; }
+            XeNodeRegistry.EnsureSeeded();
+            ApplyShipWirelessLoadToSubmarineHubs(subId, Math.Max(0f, syncedTotalDemandWatts), true, unwiredXeW, chgW, disW);
+        }
+
+        private static void ApplyShipWirelessLoadToSubmarineHubs(int subId, float shipWirelessWatts, bool trustSyncedSource, float unwiredXeW = -1f, float chgW = -1f, float disW = -1f)
+        {
             var hubs = XeNodeRegistry.GetControllers();
             int wiredShipCount = 0;
             int fallbackShipCount = 0;
@@ -633,32 +652,22 @@ namespace XenoEnergistics.Power
             for (int i = 0; i < hubs.Count; i++)
             {
                 var hItem = hubs[i];
-                if (hItem == null || hItem.Removed || hItem.ParentInventory != null || hItem.Submarine?.ID != subId)
-                {
-                    continue;
-                }
+                if (hItem == null || hItem.Removed || hItem.ParentInventory != null || hItem.Submarine?.ID != subId) { continue; }
                 var h = hItem.GetComponent<XeControllerComponent>();
                 if (h == null || !h.IsHealthy) { continue; }
                 h.EnsureModulesFresh();
                 SubHubsBuffer.Add(h);
-                if (!h.IsWirelessPowerUnlocked) { continue; }
-                if (HasWiredPowerInputLink(h))
-                {
-                    wiredShipCount++;
-                }
-                else if (h.ResolveCoupledPowerContainer() != null || hasSubEnergyPool)
-                {
-                    fallbackShipCount++;
-                }
+                if (!trustSyncedSource && !h.IsWirelessPowerUnlocked) { continue; }
+                if (HasWiredPowerInputLink(h)) { wiredShipCount++; }
+                else if (trustSyncedSource || h.ResolveCoupledPowerContainer() != null || hasSubEnergyPool) { fallbackShipCount++; }
             }
-
             bool preferWired = wiredShipCount > 0;
             int activeDivider = Math.Max(1, preferWired ? wiredShipCount : fallbackShipCount);
             for (int i = 0; i < SubHubsBuffer.Count; i++)
             {
                 var h = SubHubsBuffer[i];
-                float assignedShipW = (!preferWired || HasWiredPowerInputLink(h)) ? shipWirelessWatts : 0f;
-                h.SyncWirelessLoadImmediate(assignedShipW, activeDivider);
+                bool wired = !preferWired || HasWiredPowerInputLink(h);
+                h.SyncWirelessLoadImmediate(wired ? shipWirelessWatts : 0f, activeDivider, trustSyncedSource, wired ? unwiredXeW : -1f, wired ? chgW : 0f, wired ? disW : 0f);
             }
         }
 
@@ -668,11 +677,12 @@ namespace XenoEnergistics.Power
             _topologySyncPending = false;
             if (EnrolledDevices.Count == 0)
             {
-                if (changed && Authority.IsServerAuthority)
+                if (changed)
                 {
                     foreach (int sid in _pendingSyncSubIds)
                     {
-                        SyncSubmarineWirelessLoadImmediate(sid);
+                        if (Authority.IsServerAuthority) { SyncSubmarineWirelessLoadImmediate(sid); }
+                        else if (Authority.IsClientOnly) { SyncClientHubWirelessLoad(sid, 0f); }
                     }
                     _pendingSyncSubIds.Clear();
                 }
@@ -746,11 +756,16 @@ namespace XenoEnergistics.Power
 
             // Immediately sync hub WirelessLoadWatts BEFORE Powered.UpdatePower reads GetCurrentPowerConsumption
             // (without evaluating unsolved GridInfo.Voltage == 0f!). Eliminates 1-frame 4V+ spikes on EnrollSubmarine.
-            if (changed && Authority.IsServerAuthority)
+            if (changed)
             {
                 foreach (int sid in _pendingSyncSubIds)
                 {
-                    SyncSubmarineWirelessLoadImmediate(sid);
+                    if (Authority.IsServerAuthority) { SyncSubmarineWirelessLoadImmediate(sid); }
+                    else if (Authority.IsClientOnly)
+                    {
+                        var sSnap = GetSnapshot(sid);
+                        SyncClientHubWirelessLoad(sid, sSnap.TotalDemandWatts, sSnap.HasSyncedHubDispatch ? sSnap.UnwiredXeWatts : -1f, sSnap.HasSyncedHubDispatch ? sSnap.AppliedChargeWatts : -1f, sSnap.HasSyncedHubDispatch ? sSnap.AppliedDischargeWatts : -1f);
+                    }
                 }
                 _pendingSyncSubIds.Clear();
             }
@@ -1262,41 +1277,30 @@ namespace XenoEnergistics.Power
                 }
 
                 var (v0, v1, v2, shedding) = AllocateTierVoltages(availableWatts, bestBaseVoltage, d.T0, d.T1, d.T2, profile);
+                XePowerTelemetry.SumSubmarineWiredHubDispatch(subId, out float hubXeW, out float hubChgW, out float hubDisW);
                 SnapshotsBySub[subId] = new XeSubPowerGridSnapshot
                 {
-                    SubmarineId = subId,
-                    EnrolledCount = d.Enrolled,
-                    UnwiredEnrolledCount = d.Unwired,
-                    TotalDemandWatts = totalDemand,
-                    Tier0DemandWatts = d.T0,
-                    Tier1DemandWatts = d.T1,
-                    Tier2DemandWatts = d.T2,
-                    Tier0Voltage = v0,
-                    Tier1Voltage = v1,
-                    Tier2Voltage = v2,
-                    IsShedding = shedding,
-                    ActiveProfile = profile,
-                    Ema5sDemandWatts = ema5s,
-                    Ema30sDemandWatts = ema30s,
-                    WirelessCapacityWatts = totalWirelessCapacityW
+                    SubmarineId = subId, EnrolledCount = d.Enrolled, UnwiredEnrolledCount = d.Unwired,
+                    TotalDemandWatts = totalDemand, Tier0DemandWatts = d.T0, Tier1DemandWatts = d.T1, Tier2DemandWatts = d.T2,
+                    Tier0Voltage = v0, Tier1Voltage = v1, Tier2Voltage = v2, IsShedding = shedding, ActiveProfile = profile,
+                    Ema5sDemandWatts = ema5s, Ema30sDemandWatts = ema30s, WirelessCapacityWatts = totalWirelessCapacityW,
+                    UnwiredXeWatts = hubXeW, AppliedChargeWatts = hubChgW, AppliedDischargeWatts = hubDisW
                 };
-
                 LastSyncedBySub.TryGetValue(subId, out var prev);
                 prev.SyncAccum += deltaTime;
-                bool bigDelta = Math.Abs(prev.V0 - v0) > 0.03f ||
-                                Math.Abs(prev.V1 - v1) > 0.03f ||
-                                Math.Abs(prev.V2 - v2) > 0.03f ||
-                                prev.Shed != shedding ||
-                                prev.Profile != (byte)profile ||
-                                Math.Abs(prev.Ema5s - ema5s) > 250f;
-                if (bigDelta && prev.SyncAccum >= 0.45f)
+                bool bigDelta = Math.Abs(prev.V0 - v0) > 0.03f || Math.Abs(prev.V1 - v1) > 0.03f || Math.Abs(prev.V2 - v2) > 0.03f ||
+                    prev.Shed != shedding || prev.Profile != (byte)profile || Math.Abs(prev.Ema5s - ema5s) > 250f ||
+                    Math.Abs(prev.TotW - totalDemand) > 25f || Math.Abs(prev.XeW - hubXeW) > 10f ||
+                    Math.Abs(prev.ChgW - hubChgW) > 20f || (prev.ChgW > 0.5f) != (hubChgW > 0.5f) ||
+                    Math.Abs(prev.DisW - hubDisW) > 20f || (prev.DisW > 0.5f) != (hubDisW > 0.5f);
+                if (bigDelta && prev.SyncAccum >= 0.25f)
                 {
-                    LastSyncedBySub[subId] = (v0, v1, v2, shedding, (byte)profile, ema5s, 0f);
+                    LastSyncedBySub[subId] = (v0, v1, v2, shedding, (byte)profile, ema5s, 0f, hubXeW, hubChgW, hubDisW, totalDemand);
                     OnPowerGridStateSynced?.Invoke(subId, false);
                 }
                 else
                 {
-                    LastSyncedBySub[subId] = (prev.V0, prev.V1, prev.V2, prev.Shed, prev.Profile, prev.Ema5s, prev.SyncAccum);
+                    LastSyncedBySub[subId] = (prev.V0, prev.V1, prev.V2, prev.Shed, prev.Profile, prev.Ema5s, prev.SyncAccum, prev.XeW, prev.ChgW, prev.DisW, prev.TotW);
                 }
             }
         }
@@ -1718,7 +1722,10 @@ namespace XenoEnergistics.Power
             float ema5sDemandWatts = 0f,
             float ema30sDemandWatts = 0f,
             float wirelessCapacityWatts = 0f,
-            bool includeEntries = true)
+            bool includeEntries = true,
+            float unwiredXeWatts = 0f,
+            float appliedChargeWatts = 0f,
+            float appliedDischargeWatts = 0f)
         {
             if (submarineId == 0) { return; }
 
@@ -1783,22 +1790,13 @@ namespace XenoEnergistics.Power
             ProfilesBySub[submarineId] = activeProfile;
             SnapshotsBySub[submarineId] = new XeSubPowerGridSnapshot
             {
-                SubmarineId = submarineId,
-                EnrolledCount = enrolledCount,
-                UnwiredEnrolledCount = enrolledCount,
-                TotalDemandWatts = totalDemandWatts,
-                Tier0DemandWatts = tier0DemandWatts,
-                Tier1DemandWatts = tier1DemandWatts,
-                Tier2DemandWatts = tier2DemandWatts,
-                Tier0Voltage = v0,
-                Tier1Voltage = v1,
-                Tier2Voltage = v2,
-                IsShedding = isShedding,
-                ActiveProfile = activeProfile,
-                Ema5sDemandWatts = ema5sDemandWatts,
-                Ema30sDemandWatts = ema30sDemandWatts,
-                WirelessCapacityWatts = wirelessCapacityWatts
+                SubmarineId = submarineId, EnrolledCount = enrolledCount, UnwiredEnrolledCount = enrolledCount,
+                TotalDemandWatts = totalDemandWatts, Tier0DemandWatts = tier0DemandWatts, Tier1DemandWatts = tier1DemandWatts, Tier2DemandWatts = tier2DemandWatts,
+                Tier0Voltage = v0, Tier1Voltage = v1, Tier2Voltage = v2, IsShedding = isShedding, ActiveProfile = activeProfile,
+                Ema5sDemandWatts = ema5sDemandWatts, Ema30sDemandWatts = ema30sDemandWatts, WirelessCapacityWatts = wirelessCapacityWatts,
+                UnwiredXeWatts = unwiredXeWatts, AppliedChargeWatts = appliedChargeWatts, AppliedDischargeWatts = appliedDischargeWatts, HasSyncedHubDispatch = true
             };
+            SyncClientHubWirelessLoad(submarineId, totalDemandWatts, unwiredXeWatts, appliedChargeWatts, appliedDischargeWatts);
         }
 
         public static void HydrateFromControllers()
