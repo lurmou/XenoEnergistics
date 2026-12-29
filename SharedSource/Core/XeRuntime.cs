@@ -95,6 +95,14 @@ namespace XenoEnergistics.Core
 #endif
         }
 
+        internal static void EnsureRoundStartInitialized()
+        {
+            if (pendingRoundStartInit && IsActiveGameplayContext())
+            {
+                RunRoundStartInitOnMainThread();
+            }
+        }
+
         private static void OnRoundStarted(GameSession gameSession)
         {
             _ = gameSession;

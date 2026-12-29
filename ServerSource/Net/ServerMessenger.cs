@@ -336,6 +336,8 @@ namespace XenoEnergistics.Net
         private static void OnClientJoinedRound(Client client)
         {
             if (gameNetwork == null || client == null) { return; }
+            XeRuntime.EnsureRoundStartInitialized();
+            XeServices.Network?.FlushTopologyIfDirty();
             gameNetwork.SendToClient(client, XeNetHeader.ProtocolVersionSync, new XeNetProtocolVersionSync
             {
                 SchemaVersion = XeNetProtocol.SchemaVersion,
@@ -432,6 +434,19 @@ namespace XenoEnergistics.Net
                         DefaultOpenFilter = termComp.DefaultOpenFilter ?? string.Empty,
                         PinnedFilterIds = termComp.PinnedFilterIds ?? string.Empty
                     });
+                }
+
+                if (item.GetComponent<XeDriveComponent>() is { } driveComp)
+                {
+                    var dCfg = driveComp.GetConfig();
+                    if (dCfg.Priority != 0 || dCfg.AccessMode != XeAccessMode.ReadWrite || !string.IsNullOrEmpty(dCfg.AllowTags) || !string.IsNullOrEmpty(dCfg.DenyTags))
+                    {
+                        gameNetwork.SendToClient(client, XeNetHeader.DriveConfigSync, new XeNetDriveConfigSync
+                        {
+                            DriveId = item.ID, Priority = Math.Clamp(dCfg.Priority, -999, 999), AccessMode = dCfg.AccessMode,
+                            AllowTags = dCfg.AllowTags ?? string.Empty, DenyTags = dCfg.DenyTags ?? string.Empty
+                        });
+                    }
                 }
 
                 var assembler = item.GetComponent<XeAutoAssemblerComponent>();

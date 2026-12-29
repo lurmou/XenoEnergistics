@@ -289,6 +289,7 @@ namespace XenoEnergistics.Net
             PendingTerminalPresetSyncs.Clear();
             ProjectionVersion++;
             ProtocolMismatchDetected = false;
+            XenoEnergistics.Power.XePowerTelemetrySync.Reset();
             TerminalViewModel.ResetAllSessions(clearSessionMap: !preserveLiveUiSessions);
             if (!preserveLiveUiSessions)
             {
@@ -1241,7 +1242,7 @@ namespace XenoEnergistics.Net
 
         private static void SendStoreDeliverToXeIntent(Identifier storeId)
         {
-            if (!Authority.IsClientOnly || storeId.IsEmpty)
+            if (!Authority.IsClientOnly)
             {
                 return;
             }
