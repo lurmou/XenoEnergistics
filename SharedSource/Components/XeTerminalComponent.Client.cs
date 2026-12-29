@@ -130,6 +130,12 @@ namespace Barotrauma.Items.Components
             if (character == Character.Controlled)
             {
                 var session = TerminalViewModel.GetOrCreate(item.ID);
+                if (uiBuilder != null && !ReferenceEquals(uiBuilder.ViewModel, session) && GuiFrame != null)
+                {
+                    uiBuilder.Cleanup();
+                    uiBuilder = new XeTerminalUiBuilder(item.ID, session, isAccessPanel: IsAccessPanel);
+                    uiBuilder.Build(GuiFrame);
+                }
                 if (TerminalViewModel.CurrentActiveTerminalId != item.ID)
                 {
                     ushort prevId = TerminalViewModel.CurrentActiveTerminalId;
@@ -145,11 +151,11 @@ namespace Barotrauma.Items.Components
                 else if (Authority.IsClientOnly &&
                          !session.HasReceivedServerHeader &&
                          !ClientMessenger.ProtocolMismatchDetected &&
-                         interestRetryCount < 2 &&
+                         !(session.FeedbackIsError && !string.IsNullOrEmpty(session.FeedbackText)) &&
                          Timing.TotalTime >= nextInterestRetryTime)
                 {
                     interestRetryCount++;
-                    nextInterestRetryTime = Timing.TotalTime + 2.0;
+                    nextInterestRetryTime = Timing.TotalTime + (interestRetryCount <= 2 ? 2.0 : 4.0);
                     XeCommandBus.SetTerminalViewing(item.ID, true);
                 }
 

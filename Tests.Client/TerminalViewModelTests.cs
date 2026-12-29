@@ -156,6 +156,48 @@ namespace XenoEnergistics.ClientTests
             Assert.Equal(XeNetworkStatus.NoPower, vm.Header.Status);
             Assert.Equal(5, vm.Header.BandwidthUsed);
         }
+
+        [Fact]
+        public void ResetAllSessions_PreserveMap_KeepsSessionReferenceAliveForSnapshots()
+        {
+            var captured = TerminalViewModel.GetOrCreate(42);
+            captured.ApplySnapshot(new XeNetTerminalSnapshot
+            {
+                TerminalId = 42,
+                Header = new XeNetGridHeader { GridId = 3, Status = XeNetworkStatus.Online, BandwidthUsed = 1, BandwidthMax = 16 },
+                Entries = new[] { MakeEntry("steel", usable: 5) }
+            });
+            Assert.True(captured.HasReceivedServerHeader);
+
+            TerminalViewModel.ResetAllSessions(clearSessionMap: false);
+
+            var afterReset = TerminalViewModel.GetOrCreate(42);
+            Assert.Same(captured, afterReset);
+            Assert.Equal((ushort)42, captured.ActiveTerminalId);
+            Assert.False(captured.HasReceivedServerHeader);
+            Assert.Equal((ushort)0, TerminalViewModel.CurrentActiveTerminalId);
+
+            afterReset.ApplySnapshot(new XeNetTerminalSnapshot
+            {
+                TerminalId = 42,
+                Header = new XeNetGridHeader { GridId = 9, Status = XeNetworkStatus.Online, BandwidthUsed = 2, BandwidthMax = 32 },
+                Entries = new[] { MakeEntry("iron", usable: 8) }
+            });
+            Assert.True(captured.HasReceivedServerHeader);
+            Assert.Equal(9, captured.Header.GridId);
+            Assert.Equal(32, captured.Header.BandwidthMax);
+            Assert.True(captured.TryGetCountsForIdentifier("iron".ToIdentifier(), out int ironTotal, out _));
+            Assert.Equal(8, ironTotal);
+        }
+
+        [Fact]
+        public void ResetAllSessions_ClearMap_DetachesSessionsForRoundEnd()
+        {
+            var before = TerminalViewModel.GetOrCreate(43);
+            TerminalViewModel.ResetAllSessions(clearSessionMap: true);
+            var after = TerminalViewModel.GetOrCreate(43);
+            Assert.NotSame(before, after);
+        }
     }
 }
 #endif

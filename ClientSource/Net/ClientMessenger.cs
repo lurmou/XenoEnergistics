@@ -240,8 +240,7 @@ namespace XenoEnergistics.Net
             }
 
             var controlled = Character.Controlled;
-            var selected = controlled?.SelectedItem;
-            if (selected != null && selected.ID == activeId)
+            if (controlled?.SelectedItem?.ID == activeId || controlled?.SelectedSecondaryItem?.ID == activeId)
             {
                 return;
             }
@@ -256,7 +255,7 @@ namespace XenoEnergistics.Net
                 !activeItem.Removed &&
                 activeItem.GetComponent<Barotrauma.Items.Components.XeTerminalComponent>()?.IsWireless == true &&
                 controlled.HasEquippedItem(activeItem) &&
-                selected == null)
+                controlled.SelectedItem == null)
             {
                 return;
             }
@@ -269,7 +268,7 @@ namespace XenoEnergistics.Net
             }
         }
 
-        public static void ClearCaches()
+        public static void ClearCaches(bool preserveLiveUiSessions = false)
         {
             BusCache.Clear();
             GridHeaderCache.Clear();
@@ -290,25 +289,28 @@ namespace XenoEnergistics.Net
             PendingTerminalPresetSyncs.Clear();
             ProjectionVersion++;
             ProtocolMismatchDetected = false;
-            TerminalViewModel.ResetAllSessions();
-            XeDragDropBridge.Clear();
-            XeCabinetLocatorOverlay.Clear();
-            XeDisplayWorldRenderer.ClearCaches();
-            XenoEnergistics.Rendering.XeDisplayChrome.Reset();
-            XenoEnergistics.UI.XeRuleIconHelper.ResetCache();
-            XenoEnergistics.UI.XeStorageGridView.ResetStaticCache();
-            XenoEnergistics.UI.XeNetworkManagerTab.ResetStaticCache();
-            XenoEnergistics.UI.XeCraftingTab.ResetStaticCache();
-            XenoEnergistics.UI.XeFloorCollectorOverlay.Reset();
-            XenoEnergistics.UI.XeDockTransferOverlay.Reset();
-            XenoEnergistics.UI.XeToastOverlay.Reset();
-            XenoEnergistics.UI.XeFabricatorBridge.Reset();
-            XenoEnergistics.UI.XeDeconstructorBridge.Reset();
-            XenoEnergistics.UI.XeWirelessHotkeyController.Reset();
-            XenoEnergistics.UI.XeVanillaDisplayUiBuilder.ClosePopup();
-            XenoEnergistics.UI.XeCabinetQuickRuleOverlay.Reset();
-            XenoEnergistics.UI.XeStatusMonitorBridge.Reset();
-            XenoEnergistics.HudOverlay.XeHudOverlayController.ResetRound();
+            TerminalViewModel.ResetAllSessions(clearSessionMap: !preserveLiveUiSessions);
+            if (!preserveLiveUiSessions)
+            {
+                XeDragDropBridge.Clear();
+                XeCabinetLocatorOverlay.Clear();
+                XeDisplayWorldRenderer.ClearCaches();
+                XenoEnergistics.Rendering.XeDisplayChrome.Reset();
+                XenoEnergistics.UI.XeRuleIconHelper.ResetCache();
+                XenoEnergistics.UI.XeStorageGridView.ResetStaticCache();
+                XenoEnergistics.UI.XeNetworkManagerTab.ResetStaticCache();
+                XenoEnergistics.UI.XeCraftingTab.ResetStaticCache();
+                XenoEnergistics.UI.XeFloorCollectorOverlay.Reset();
+                XenoEnergistics.UI.XeDockTransferOverlay.Reset();
+                XenoEnergistics.UI.XeToastOverlay.Reset();
+                XenoEnergistics.UI.XeFabricatorBridge.Reset();
+                XenoEnergistics.UI.XeDeconstructorBridge.Reset();
+                XenoEnergistics.UI.XeWirelessHotkeyController.Reset();
+                XenoEnergistics.UI.XeVanillaDisplayUiBuilder.ClosePopup();
+                XenoEnergistics.UI.XeCabinetQuickRuleOverlay.Reset();
+                XenoEnergistics.UI.XeStatusMonitorBridge.Reset();
+                XenoEnergistics.HudOverlay.XeHudOverlayController.ResetRound();
+            }
         }
 
         public static int GetDisplayConfigVersion(ushort panelId)
@@ -1017,7 +1019,7 @@ namespace XenoEnergistics.Net
             if (XeSessionLifecycle.IsUnloading) { return; }
             if (packet.RoundEpoch != 0 && packet.RoundEpoch != lastServerRoundEpoch)
             {
-                ClearCaches();
+                ClearCaches(preserveLiveUiSessions: true);
                 lastServerRoundEpoch = packet.RoundEpoch;
             }
             if (packet.SchemaVersion == XeNetProtocol.SchemaVersion)

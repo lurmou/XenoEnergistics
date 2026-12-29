@@ -35,6 +35,7 @@ namespace XenoEnergistics.UI
 
         private readonly ushort terminalId;
         private readonly TerminalViewModel viewModel;
+        internal TerminalViewModel ViewModel => viewModel;
         private readonly bool? explicitIsAccessPanel;
         private readonly List<XeTerminalGridItem> filteredGridItems = new List<XeTerminalGridItem>();
         private readonly List<GUIButton> categoryButtons = new List<GUIButton>();
@@ -1293,7 +1294,8 @@ namespace XenoEnergistics.UI
             bool mismatchNow = Authority.IsClientOnly && ClientMessenger.ProtocolMismatchDetected;
             bool hasHeaderNow = viewModel.HasReceivedServerHeader;
             if (force || lastHeaderVersion != viewModel.HeaderVersion || lastDebugMode != debugNow ||
-                lastProtocolMismatch != mismatchNow || lastHasServerHeader != hasHeaderNow)
+                lastProtocolMismatch != mismatchNow || lastHasServerHeader != hasHeaderNow ||
+                (!hasHeaderNow && lastFeedbackVersion != viewModel.FeedbackVersion))
             {
                 RefreshHeader();
                 RefreshEnergyHeader();
@@ -1405,10 +1407,11 @@ namespace XenoEnergistics.UI
                 }
                 else if (Authority.IsClientOnly && !viewModel.HasReceivedServerHeader)
                 {
-                    statusText = TextManager.Get("xe.status.connecting").Fallback("Connecting...").Value;
-                    lampStyle = "IndicatorLightYellow";
-                    textColor = GUIStyle.Orange;
-                    lampTip = TextManager.Get("xe.status.connecting.tip").Fallback("Waiting for server terminal snapshot...").Value;
+                    bool rejected = viewModel.FeedbackIsError && !string.IsNullOrEmpty(viewModel.FeedbackText);
+                    statusText = TextManager.Get(rejected ? "xe.status.offline" : "xe.status.connecting").Fallback(rejected ? "Offline" : "Connecting...").Value;
+                    lampStyle = rejected ? "IndicatorLightRed" : "IndicatorLightYellow";
+                    textColor = rejected ? GUIStyle.Red : GUIStyle.Orange;
+                    lampTip = rejected ? viewModel.FeedbackText : TextManager.Get("xe.status.connecting.tip").Fallback("Waiting for server terminal snapshot...").Value;
                 }
                 else if (h.IsEmergencyColdStart)
                 {

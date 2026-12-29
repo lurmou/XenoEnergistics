@@ -108,7 +108,7 @@ namespace XenoEnergistics.Core
             RegisterOne("xe_wireless", "xe_wireless: Spawn an XE Wireless AP Expansion Module and a handheld Wireless Terminal.", null);
             RegisterOne("xe_kit", "xe_kit: Spawn XE host terminal, modules, drive, assembler, cells, tools, wires, and sample items.", null);
             RegisterOne("xe_linkall", "xe_linkall: Auto-link submarine containers directly to existing XE Host Terminals.", null);
-            RegisterOne("xe_status", "xe_status: Print XE debug mode, grids, drives, cells, machines, jobs, and offline reasons.", null);
+            RegisterOne("xe_status", "xe_status: Print XE debug mode, grids, drives, cells, machines, jobs, and offline reasons.", null, CommandFlags.None);
             RegisterOne("xe_power_diag", "xe_power_diag: Dump detailed XE & vanilla power grid diagnostics to console (in-memory, no host disk write).", null);
             RegisterOne("xe_power_trace", "xe_power_trace [seconds=15|stop]: Continuously sample 4Hz power telemetry (GridV, Reactor, VanillaBat, XE Chg/Dis, Overloads) and print summary to console.", null);
             RegisterOne("xe_selftest", "xe_selftest <setup|verify|verify_craft|stress_setup|stress_verify|power_sim_setup|power_sim_start>: Automated real-engine integration self-test.", null);
@@ -157,21 +157,21 @@ namespace XenoEnergistics.Core
             };
         }
 
-        private static void RegisterOne(string name, string help, Func<string[][]>? getValidArgs)
+        private static void RegisterOne(string name, string help, Func<string[][]>? getValidArgs, CommandFlags flags = CommandFlags.IsCheat)
         {
             if (_console == null) { return; }
 #if CLIENT
             _console.RegisterCommand(
                 name,
                 help,
-                CommandFlags.IsCheat,
+                flags,
                 args => DispatchLocal(name, args),
                 getValidArgs);
 #elif SERVER
             _console.RegisterCommand(
                 name,
                 help,
-                CommandFlags.IsCheat,
+                flags,
                 args => DispatchServerConsole(name, args),
                 (client, cursorPos, args) => DispatchClientRelayed(name, client, cursorPos, args),
                 getValidArgs);
@@ -183,7 +183,21 @@ namespace XenoEnergistics.Core
         {
             if (!Authority.IsServerAuthority)
             {
-                // In MP, Barotrauma relays CommandFlags.None to the server; avoid running twice locally.
+                if (string.Equals(name, "xe_status", StringComparison.OrdinalIgnoreCase))
+                {
+                    ushort tid = XenoEnergistics.UI.TerminalViewModel.CurrentActiveTerminalId;
+                    var vm = tid != 0 && XenoEnergistics.UI.TerminalViewModel.TryGetSession(tid, out var s) ? s : XenoEnergistics.UI.TerminalViewModel.Active;
+                    var ch = Character.Controlled;
+                    var sub = (tid != 0 && Entity.FindEntityByID(tid) is Item ti ? ti.Submarine : null) ?? ch?.Submarine;
+                    _console?.NewMessage(
+                        $"[XE Client] Authority=ClientOnly Schema={XenoEnergistics.Protocol.XeNetProtocol.SchemaVersion:X8} " +
+                        $"Mismatch={XenoEnergistics.Net.ClientMessenger.ProtocolMismatchDetected} " +
+                        $"ActiveTerm={tid} HasHdr={vm.HasReceivedServerHeader} Status={vm.Header.Status} " +
+                        $"BW={vm.Header.BandwidthUsed}/{vm.Header.BandwidthMax} " +
+                        $"LastFb={(string.IsNullOrEmpty(vm.FeedbackText) ? "none" : (vm.FeedbackIsError ? "ERR:" : "OK:") + vm.FeedbackText)} " +
+                        $"Team={ch?.TeamID} Sub={(sub == null ? "none" : $"{sub.Info?.Name}(Team={sub.TeamID},Outpost={sub.Info?.IsOutpost == true})")}",
+                        Color.Cyan);
+                }
                 return;
             }
 

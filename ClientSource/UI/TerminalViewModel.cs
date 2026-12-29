@@ -115,13 +115,21 @@ namespace XenoEnergistics.UI
             }
         }
 
-        public static void ResetAllSessions()
+        public static void ResetAllSessions(bool clearSessionMap = true)
         {
-            foreach (var vm in Sessions.Values)
+            if (clearSessionMap)
             {
-                vm.ResetAll();
+                foreach (var vm in Sessions.Values) { vm.ResetAll(); }
+                Sessions.Clear();
             }
-            Sessions.Clear();
+            else
+            {
+                foreach (var kv in Sessions)
+                {
+                    kv.Value.ResetAll();
+                    kv.Value.ActiveTerminalId = kv.Key;
+                }
+            }
             CurrentActiveTerminalId = 0;
             FallbackInstance.ResetAll();
         }
