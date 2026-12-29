@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Barotrauma;
 using Barotrauma.Items.Components;
 using XenoEnergistics.Core;
+using XenoEnergistics.Net;
 using XenoEnergistics.Power;
 using XenoEnergistics.Protocol;
 using Microsoft.Xna.Framework;
@@ -110,6 +111,8 @@ namespace XenoEnergistics.UI
         private readonly List<(GUIButton Button, XeUiKit.XeUiToolbarButtonSpec Spec)> dynamicToolbarExtras = new();
         private bool wasShiftFrozen;
         private bool lastDebugMode;
+        private bool lastProtocolMismatch;
+        private bool lastHasServerHeader;
         private bool filterDirty = true;
         private TerminalTab lastRenderedTab = TerminalTab.Storage;
 
@@ -241,6 +244,10 @@ namespace XenoEnergistics.UI
                 viewModel.ActiveTab = TerminalTab.Storage;
             }
             SwitchTab(isAccessPanel ? TerminalTab.Storage : viewModel.ActiveTab);
+            if (rootLayout != null)
+            {
+                XeUiKit.FlushLayout(rootLayout, commitVisible: true);
+            }
             XeCommandBus.OnTerminalPresetSynced -= HandleTerminalPresetSynced;
             XeCommandBus.OnTerminalPresetSynced += HandleTerminalPresetSynced;
             if (terminalId != 0)
@@ -788,7 +795,7 @@ namespace XenoEnergistics.UI
             UpdateFreezeLayoutButton();
             UpdateFilterPresetButtons();
 
-            var gridHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.855f), layout.RectTransform), null);
+            var gridHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.843f), layout.RectTransform), null);
             storageGridView.Build(gridHost);
         }
 
@@ -1283,13 +1290,18 @@ namespace XenoEnergistics.UI
                 RefreshToolbarExtras();
             }
 
-            if (force || lastHeaderVersion != viewModel.HeaderVersion || lastDebugMode != debugNow)
+            bool mismatchNow = Authority.IsClientOnly && ClientMessenger.ProtocolMismatchDetected;
+            bool hasHeaderNow = viewModel.HasReceivedServerHeader;
+            if (force || lastHeaderVersion != viewModel.HeaderVersion || lastDebugMode != debugNow ||
+                lastProtocolMismatch != mismatchNow || lastHasServerHeader != hasHeaderNow)
             {
                 RefreshHeader();
                 RefreshEnergyHeader();
                 UpdateFilterPresetButtons();
                 lastHeaderVersion = viewModel.HeaderVersion;
                 lastDebugMode = debugNow;
+                lastProtocolMismatch = mismatchNow;
+                lastHasServerHeader = hasHeaderNow;
             }
             else if (Timing.TotalTime >= nextEnergyHeaderRefreshTime)
             {
@@ -1383,24 +1395,29 @@ namespace XenoEnergistics.UI
                     XeNetworkStatus.OutOfRange => (TextManager.Get("xe.status.outofrange").Fallback("No Signal").Value, "IndicatorLightYellow", GUIStyle.Orange),
                     _ => (TextManager.Get("xe.status.offline").Fallback("Offline").Value, "IndicatorLightRed", GUIStyle.Red)
                 };
-                if (h.IsEmergencyColdStart)
+                string lampTip = string.Empty;
+                if (Authority.IsClientOnly && ClientMessenger.ProtocolMismatchDetected)
+                {
+                    statusText = TextManager.Get("xe.status.versionmismatch").Fallback("Version Mismatch").Value;
+                    lampStyle = "IndicatorLightRed";
+                    textColor = GUIStyle.Red;
+                    lampTip = TextManager.Get("xe.result.protocolmismatch").Fallback("XE protocol mismatch between client and server; update both").Value;
+                }
+                else if (Authority.IsClientOnly && !viewModel.HasReceivedServerHeader)
+                {
+                    statusText = TextManager.Get("xe.status.connecting").Fallback("Connecting...").Value;
+                    lampStyle = "IndicatorLightYellow";
+                    textColor = GUIStyle.Orange;
+                    lampTip = TextManager.Get("xe.status.connecting.tip").Fallback("Waiting for server terminal snapshot...").Value;
+                }
+                else if (h.IsEmergencyColdStart)
                 {
                     statusText = TextManager.Get("xe.status.emergencycoldstart").Fallback("Cold-Start").Value;
                     lampStyle = "IndicatorLightYellow";
                     textColor = GUIStyle.Orange;
-                    if (statusLampHoverHost != null)
-                    {
-                        statusLampHoverHost.ToolTip = TextManager.Get("xe.status.emergencycoldstart.tip")
-                            .Fallback("Blackout Cold-Start: survival extraction only.");
-                    }
+                    lampTip = TextManager.Get("xe.status.emergencycoldstart.tip").Fallback("Blackout Cold-Start: survival extraction only.").Value;
                 }
-                else
-                {
-                    if (statusLampHoverHost != null)
-                    {
-                        statusLampHoverHost.ToolTip = string.Empty;
-                    }
-                }
+                if (statusLampHoverHost != null) { statusLampHoverHost.ToolTip = lampTip; }
                 XeUiKit.ApplyLampStyle(statusLamp, lampStyle, true);
                 statusLamp.Text = statusText;
                 statusLamp.TextBlock.OverrideTextColor(textColor);

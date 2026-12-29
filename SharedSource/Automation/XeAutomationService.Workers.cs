@@ -738,6 +738,15 @@ namespace XenoEnergistics.Automation
 
             if (worker.State == XeJobState.Running || worker.State == XeJobState.WaitingPower)
             {
+                if (FindFirstLiveItem(chamberInv) == null)
+                {
+                    assembler.EndJob();
+                    OnAssemblerActiveChanged?.Invoke(machineItem.ID, false);
+                    _retryCooldowns[job.JobId] = 0.75f;
+                    removeWorker = true;
+                    return;
+                }
+
                 bool advanced = assembler.AdvanceWork(deltaTime, XeDebugMode.Enabled);
                 if (!advanced && assembler.IsCrafting)
                 {
@@ -750,9 +759,12 @@ namespace XenoEnergistics.Automation
                 worker.StatusKey = "xe.job.running";
                 worker.Progress = assembler.Progress;
 
-                if (assembler.IsReadyToComplete)
+                if (assembler.IsReadyToComplete && !CompleteAutoDeconstructorCycle(job, worker, assembler, chamberInv))
                 {
-                    CompleteAutoDeconstructorCycle(job, worker, assembler, chamberInv);
+                    assembler.EndJob();
+                    OnAssemblerActiveChanged?.Invoke(machineItem.ID, false);
+                    _retryCooldowns[job.JobId] = 0.75f;
+                    removeWorker = true;
                 }
                 return;
             }
@@ -800,23 +812,30 @@ namespace XenoEnergistics.Automation
             }
         }
 
-        private void CompleteAutoDeconstructorCycle(
+        private static Item? FindFirstLiveItem(Inventory inv)
+        {
+            foreach (var it in inv.AllItemsMod)
+            {
+                if (it != null && !it.Removed)
+                {
+                    return it;
+                }
+            }
+            return null;
+        }
+
+        private bool CompleteAutoDeconstructorCycle(
             XeAutomationJob job,
             XeMachineWorker worker,
             XeAutoAssemblerComponent assembler,
             Inventory chamberInv)
         {
-            Item? targetItem = null;
-            foreach (var it in chamberInv.AllItemsMod)
+            Item? targetItem = FindFirstLiveItem(chamberInv);
+            if (targetItem == null || targetItem.Prefab == null || Entity.Spawner == null)
             {
-                if (it != null && !it.Removed)
-                {
-                    targetItem = it;
-                    break;
-                }
+                return false;
             }
 
-            if (targetItem != null && targetItem.Prefab != null && Entity.Spawner != null)
             {
                 float condRatio = targetItem.MaxCondition > 0f
                     ? Math.Clamp(targetItem.Condition / targetItem.MaxCondition, 0f, 1f)
@@ -965,6 +984,7 @@ namespace XenoEnergistics.Automation
             worker.CollectGraceTimer = 0.25f;
             worker.PendingOutputSpawnTimer = 0f;
             worker.StatusKey = "xe.job.collecting";
+            return true;
         }
 
         private static bool AdvanceWorkerStagingWait(XeMachineWorker worker, Inventory targetInv, float deltaTime, out bool timedOut)

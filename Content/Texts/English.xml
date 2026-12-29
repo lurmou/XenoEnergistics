@@ -405,6 +405,9 @@
 
   <xe.status.emergencycoldstart>Cold-Start</xe.status.emergencycoldstart>
   <xe.status.emergencycoldstart.tip>Blackout Cold-Start: one-way extraction of survival supplies only (O2, welding, fuel, medical)</xe.status.emergencycoldstart.tip>
+  <xe.status.connecting>Connecting...</xe.status.connecting>
+  <xe.status.connecting.tip>Waiting for server terminal snapshot...</xe.status.connecting.tip>
+  <xe.status.versionmismatch>Version Mismatch</xe.status.versionmismatch>
   <xe.msg.coldstartextracted>Cold-start extracted 1 emergency survival item</xe.msg.coldstartextracted>
   <xe.powerhub.msg.modeupdated>Power Hub energy mode updated</xe.powerhub.msg.modeupdated>
   <xe.powerhub.mode.xeonly>XE Only</xe.powerhub.mode.xeonly>

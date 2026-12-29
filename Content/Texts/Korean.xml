@@ -405,6 +405,9 @@
 
   <xe.status.emergencycoldstart>비상 콜드 스타트</xe.status.emergencycoldstart>
   <xe.status.emergencycoldstart.tip>정전 비상 접근: 산소, 용접기, 연료, 의료 등 생존 물자만 단방향으로 꺼낼 수 있습니다</xe.status.emergencycoldstart.tip>
+  <xe.status.connecting>연결 중…</xe.status.connecting>
+  <xe.status.connecting.tip>서버에서 터미널 스냅샷을 기다리는 중…</xe.status.connecting.tip>
+  <xe.status.versionmismatch>버전 불일치</xe.status.versionmismatch>
   <xe.msg.coldstartextracted>비상 콜드 스타트로 생존 물자 1개를 꺼냈습니다</xe.msg.coldstartextracted>
   <xe.powerhub.msg.modeupdated>파워 허브 에너지 모드가 변경되었습니다</xe.powerhub.msg.modeupdated>
   <xe.powerhub.mode.xeonly>XE 전용</xe.powerhub.mode.xeonly>

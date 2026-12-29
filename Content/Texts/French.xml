@@ -405,6 +405,9 @@
 
   <xe.status.emergencycoldstart>Démarr. froid</xe.status.emergencycoldstart>
   <xe.status.emergencycoldstart.tip>Démarrage à froid (panne) : retrait unidirectionnel de survie uniquement (O2, soudure, combustible, médical)</xe.status.emergencycoldstart.tip>
+  <xe.status.connecting>Connexion…</xe.status.connecting>
+  <xe.status.connecting.tip>En attente de l’instantané du terminal depuis le serveur…</xe.status.connecting.tip>
+  <xe.status.versionmismatch>Version incompatible</xe.status.versionmismatch>
   <xe.msg.coldstartextracted>1 objet de survie retiré en démarrage à froid</xe.msg.coldstartextracted>
   <xe.powerhub.msg.modeupdated>Mode énergétique du hub mis à jour</xe.powerhub.msg.modeupdated>
   <xe.powerhub.mode.xeonly>XE seul</xe.powerhub.mode.xeonly>

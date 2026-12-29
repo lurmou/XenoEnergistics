@@ -405,6 +405,9 @@
 
   <xe.status.emergencycoldstart>应急冷启动</xe.status.emergencycoldstart>
   <xe.status.emergencycoldstart.tip>断电应急冷启动：仅允许单向取出氧气、焊枪、燃料、医疗等生存自救物资</xe.status.emergencycoldstart.tip>
+  <xe.status.connecting>连接中…</xe.status.connecting>
+  <xe.status.connecting.tip>正在等待服务端同步终端状态…</xe.status.connecting.tip>
+  <xe.status.versionmismatch>版本不一致</xe.status.versionmismatch>
   <xe.msg.coldstartextracted>应急冷启动取出 1 件生存物资</xe.msg.coldstartextracted>
   <xe.powerhub.msg.modeupdated>已切换供能枢纽储能模式</xe.powerhub.msg.modeupdated>
   <xe.powerhub.mode.xeonly>仅 XE</xe.powerhub.mode.xeonly>

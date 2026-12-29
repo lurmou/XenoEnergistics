@@ -405,6 +405,9 @@
 
   <xe.status.emergencycoldstart>Kaltstart</xe.status.emergencycoldstart>
   <xe.status.emergencycoldstart.tip>Blackout-Kaltstart: nur einseitige Entnahme von Überlebensgütern (O2, Schweißen, Brennstoff, Medizin)</xe.status.emergencycoldstart.tip>
+  <xe.status.connecting>Verbinde…</xe.status.connecting>
+  <xe.status.connecting.tip>Warte auf Terminal-Snapshot vom Server…</xe.status.connecting.tip>
+  <xe.status.versionmismatch>Versionskonflikt</xe.status.versionmismatch>
   <xe.msg.coldstartextracted>1 Notfall-Überlebensgegenstand per Kaltstart entnommen</xe.msg.coldstartextracted>
   <xe.powerhub.msg.modeupdated>Energiemodus der Zentrale aktualisiert</xe.powerhub.msg.modeupdated>
   <xe.powerhub.mode.xeonly>Nur XE</xe.powerhub.mode.xeonly>

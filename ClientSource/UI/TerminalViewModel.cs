@@ -138,6 +138,7 @@ namespace XenoEnergistics.UI
 
         public ushort ActiveTerminalId { get; private set; }
         public XeNetGridHeader Header { get; private set; }
+        public bool HasReceivedServerHeader { get; private set; }
         public int Version { get; private set; }
         public int HeaderVersion { get; private set; }
         public int AutomationHudVersion { get; private set; }
@@ -187,6 +188,7 @@ namespace XenoEnergistics.UI
                 craftableTargets.Clear();
                 ActiveJobCount = 0;
                 Header = default;
+                HasReceivedServerHeader = false;
                 InvalidateTerminalFavoritesCache();
                 FeedbackText = string.Empty;
                 FeedbackMessageKey = string.Empty;
@@ -321,6 +323,7 @@ namespace XenoEnergistics.UI
                 InvalidateTerminalFavoritesCache();
                 ActiveJobCount = 0;
                 Header = default;
+                HasReceivedServerHeader = false;
                 Version++;
                 HeaderVersion++;
                 AutomationHudVersion++;
@@ -436,6 +439,7 @@ namespace XenoEnergistics.UI
 
             ActiveTerminalId = snapshot.TerminalId;
             Header = snapshot.Header;
+            HasReceivedServerHeader = true;
             entries.Clear();
 
             if (snapshot.Entries != null)
@@ -474,6 +478,7 @@ namespace XenoEnergistics.UI
             }
 
             Header = delta.Header;
+            HasReceivedServerHeader = true;
 
             if (delta.Removed != null)
             {
@@ -524,6 +529,7 @@ namespace XenoEnergistics.UI
             if (Header.GridId != 0 && header.GridId == Header.GridId)
             {
                 Header = header;
+                HasReceivedServerHeader = true;
                 HeaderVersion++;
             }
         }
@@ -534,6 +540,7 @@ namespace XenoEnergistics.UI
             {
                 return;
             }
+            HasReceivedServerHeader = true;
 
             var net = XeServices.Network;
             var storage = XeServices.Storage;
@@ -1079,6 +1086,7 @@ namespace XenoEnergistics.UI
         {
             ActiveTerminalId = 0;
             Header = default;
+            HasReceivedServerHeader = false;
             entries.Clear();
             cachedDisplayNames.Clear();
             activeCraftingTargets.Clear();

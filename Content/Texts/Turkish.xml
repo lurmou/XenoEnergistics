@@ -405,6 +405,9 @@
 
   <xe.status.emergencycoldstart>Soğuk Başlat</xe.status.emergencycoldstart>
   <xe.status.emergencycoldstart.tip>Kesinti Soğuk Başlatma: yalnızca hayatta kalma malzemeleri tek yönlü alınabilir (O2, kaynak, yakıt, tıbbi)</xe.status.emergencycoldstart.tip>
+  <xe.status.connecting>Bağlanıyor…</xe.status.connecting>
+  <xe.status.connecting.tip>Sunucudan terminal anlık görüntüsü bekleniyor…</xe.status.connecting.tip>
+  <xe.status.versionmismatch>Sürüm Uyuşmazlığı</xe.status.versionmismatch>
   <xe.msg.coldstartextracted>Soğuk başlatma ile 1 acil hayatta kalma eşyası alındı</xe.msg.coldstartextracted>
   <xe.powerhub.msg.modeupdated>Güç merkezi enerji modu güncellendi</xe.powerhub.msg.modeupdated>
   <xe.powerhub.mode.xeonly>Yalnız XE</xe.powerhub.mode.xeonly>

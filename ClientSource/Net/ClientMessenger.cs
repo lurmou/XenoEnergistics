@@ -50,6 +50,7 @@ namespace XenoEnergistics.Net
         private static readonly PendingEntityBuffer<XeNetTerminalPresetSync> PendingTerminalPresetSyncs = new(maxEntries: 128, ttlSeconds: 15.0);
 
         public static int ProjectionVersion { get; private set; }
+        public static bool ProtocolMismatchDetected { get; private set; }
 
         private static IGameNetwork? gameNetwork;
         private static ISimpleHookService? hookService;
@@ -288,6 +289,7 @@ namespace XenoEnergistics.Net
             PendingControllerConfigSyncs.Clear();
             PendingTerminalPresetSyncs.Clear();
             ProjectionVersion++;
+            ProtocolMismatchDetected = false;
             TerminalViewModel.ResetAllSessions();
             XeDragDropBridge.Clear();
             XeCabinetLocatorOverlay.Clear();
@@ -1018,7 +1020,12 @@ namespace XenoEnergistics.Net
                 ClearCaches();
                 lastServerRoundEpoch = packet.RoundEpoch;
             }
-            if (packet.SchemaVersion == XeNetProtocol.SchemaVersion) { return; }
+            if (packet.SchemaVersion == XeNetProtocol.SchemaVersion)
+            {
+                ProtocolMismatchDetected = false;
+                return;
+            }
+            ProtocolMismatchDetected = true;
             string msg = $"Network protocol mismatch (server={packet.SchemaVersion:X8}, client={XeNetProtocol.SchemaVersion:X8}). Update both client and server to the same mod version.";
             XeLog.Error(msg);
             XeToastOverlay.Show(

@@ -13,18 +13,69 @@ namespace XenoEnergistics.UI
 {
     public sealed partial class XeCraftingTab
     {
-        private void CycleCraftSort()
+        private static string GetCraftSortLabel(CraftSortMode sort) => sort switch
         {
-            craftSortMode = (CraftSortMode)(((int)craftSortMode + 1) % 6);
-            UpdateFilterAndSortButtons();
-            RefreshCatalog(force: true);
+            CraftSortMode.Category => TextManager.Get("xe.craft.sort.category").Fallback("Category").Value,
+            CraftSortMode.Name => TextManager.Get("xe.craft.sort.name").Fallback("Name").Value,
+            CraftSortMode.Stock => TextManager.Get("xe.craft.sort.stock").Fallback("Stock").Value,
+            CraftSortMode.Skill => TextManager.Get("xe.craft.sort.skill").Fallback("Skill Requirement").Value,
+            CraftSortMode.Price => TextManager.Get("xe.craft.sort.price").Fallback("Price").Value,
+            _ => TextManager.Get("xe.craft.sort.craftable").Fallback("Craftable First").Value
+        };
+
+        private static string GetDeconSortLabel(DeconSortMode sort) => sort switch
+        {
+            DeconSortMode.NameAsc => TextManager.Get("xe.craft.sort.name").Fallback("Name").Value,
+            DeconSortMode.Category => TextManager.Get("xe.craft.sort.category").Fallback("Category").Value,
+            _ => TextManager.Get("xe.craft.sort.stock").Fallback("Stock").Value
+        };
+
+        private GUIDropDown CreateCraftSortDropDown(RectTransform parent, float widthFrac)
+        {
+            var dd = XeUiKit.CreateDropDown(
+                new RectTransform(new Vector2(widthFrac, 0.96f), parent, Anchor.CenterLeft),
+                elementCount: 6,
+                buttonToolTip: GetCraftSortLabel(craftSortMode),
+                minListWidthPx: GUI.IntScale(190f));
+            foreach (var sort in new[] { CraftSortMode.CraftableFirst, CraftSortMode.Category, CraftSortMode.Name, CraftSortMode.Stock, CraftSortMode.Skill, CraftSortMode.Price })
+            {
+                string lbl = GetCraftSortLabel(sort);
+                if (dd.AddItem(lbl, userData: sort) is GUITextBlock tb) { tb.AutoScaleHorizontal = true; tb.ToolTip = lbl; }
+            }
+            dd.SelectItem(craftSortMode);
+            dd.OnSelected = (_, obj) =>
+            {
+                if (syncingSortDropDown || obj is not CraftSortMode next || next == craftSortMode) { return true; }
+                craftSortMode = next;
+                UpdateFilterAndSortButtons();
+                RefreshCatalog(force: true);
+                return true;
+            };
+            return dd;
         }
 
-        private void CycleDeconSort()
+        private GUIDropDown CreateDeconSortDropDown(RectTransform parent, float widthFrac)
         {
-            deconSortMode = (DeconSortMode)(((int)deconSortMode + 1) % 3);
-            UpdateFilterAndSortButtons();
-            RefreshCatalog(force: true);
+            var dd = XeUiKit.CreateDropDown(
+                new RectTransform(new Vector2(widthFrac, 0.96f), parent, Anchor.CenterLeft),
+                elementCount: 3,
+                buttonToolTip: GetDeconSortLabel(deconSortMode),
+                minListWidthPx: GUI.IntScale(155f));
+            foreach (var sort in new[] { DeconSortMode.CountDesc, DeconSortMode.NameAsc, DeconSortMode.Category })
+            {
+                string lbl = GetDeconSortLabel(sort);
+                if (dd.AddItem(lbl, userData: sort) is GUITextBlock tb) { tb.AutoScaleHorizontal = true; tb.ToolTip = lbl; }
+            }
+            dd.SelectItem(deconSortMode);
+            dd.OnSelected = (_, obj) =>
+            {
+                if (syncingSortDropDown || obj is not DeconSortMode next || next == deconSortMode) { return true; }
+                deconSortMode = next;
+                UpdateFilterAndSortButtons();
+                RefreshCatalog(force: true);
+                return true;
+            };
+            return dd;
         }
 
         private static string GetMachineFilterDisplayName(string filterId)
@@ -87,23 +138,6 @@ namespace XenoEnergistics.UI
             }
             return XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionMenu);
         }
-
-        private static Sprite? GetCraftSortSprite(CraftSortMode sort) => sort switch
-        {
-            CraftSortMode.Category => XeRuleIconHelper.GetCategoryStyleSprite("All") ?? XeRuleIconHelper.GetUiIconSprite(XeUiIcon.SortCount),
-            CraftSortMode.Name => XeRuleIconHelper.GetSortNameIconSprite(),
-            CraftSortMode.Stock => XeRuleIconHelper.GetBalanceIconSprite(),
-            CraftSortMode.Skill => XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionQueue),
-            CraftSortMode.Price => XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionQuota),
-            _ => XeRuleIconHelper.GetUiIconSprite(XeUiIcon.SortCount)
-        };
-
-        private static Sprite? GetDeconSortSprite(DeconSortMode sort) => sort switch
-        {
-            DeconSortMode.NameAsc => XeRuleIconHelper.GetSortNameIconSprite(),
-            DeconSortMode.Category => XeRuleIconHelper.GetCategoryStyleSprite("All") ?? XeRuleIconHelper.GetUiIconSprite(XeUiIcon.SortCount),
-            _ => XeRuleIconHelper.GetUiIconSprite(XeUiIcon.SortCount)
-        };
 
         private void UpdateCraftableOnlyButtonVisual()
         {
@@ -169,41 +203,26 @@ namespace XenoEnergistics.UI
                 }
             }
 
-            if (craftSortBtn != null)
+            if (craftSortDropDown != null)
             {
-                string csLabel = craftSortMode switch
+                XeUiKit.SetDropDownToolTip(craftSortDropDown, GetCraftSortLabel(craftSortMode));
+                if (!craftSortDropDown.Dropped && !Equals(craftSortDropDown.SelectedData, craftSortMode))
                 {
-                    CraftSortMode.Category => TextManager.Get("xe.craft.sort.category").Fallback("Category").Value,
-                    CraftSortMode.Name => TextManager.Get("xe.craft.sort.name").Fallback("Name").Value,
-                    CraftSortMode.Stock => TextManager.Get("xe.craft.sort.stock").Fallback("Stock").Value,
-                    CraftSortMode.Skill => TextManager.Get("xe.craft.sort.skill").Fallback("Skill Requirement").Value,
-                    CraftSortMode.Price => TextManager.Get("xe.craft.sort.price").Fallback("Price").Value,
-                    _ => TextManager.Get("xe.craft.sort.craftable").Fallback("Craftable First").Value
-                };
-                string allModesHint = $"{TextManager.Get("xe.craft.sort.craftable").Fallback("Craftable First").Value} / {TextManager.Get("xe.craft.sort.category").Fallback("Category").Value} / {TextManager.Get("xe.craft.sort.name").Fallback("Name").Value} / {TextManager.Get("xe.craft.sort.stock").Fallback("Stock").Value} / {TextManager.Get("xe.craft.sort.skill").Fallback("Skill Requirement").Value} / {TextManager.Get("xe.craft.sort.price").Fallback("Price").Value}";
-                craftSortBtn.ToolTip = $"{TextManager.GetWithVariable("xe.craft.sort.tip", "%1", csLabel).Fallback($"Sort: {csLabel}").Value}\n{allModesHint}";
-            }
-            if (craftSortIcon != null)
-            {
-                craftSortIcon.Sprite = GetCraftSortSprite(craftSortMode);
-                craftSortIcon.Color = XeRuleIconHelper.VanillaFramedIconNormal;
+                    syncingSortDropDown = true;
+                    try { craftSortDropDown.SelectItem(craftSortMode); }
+                    finally { syncingSortDropDown = false; }
+                }
             }
 
-            if (deconSortBtn != null)
+            if (deconSortDropDown != null)
             {
-                string dsLabel = deconSortMode switch
+                XeUiKit.SetDropDownToolTip(deconSortDropDown, GetDeconSortLabel(deconSortMode));
+                if (!deconSortDropDown.Dropped && !Equals(deconSortDropDown.SelectedData, deconSortMode))
                 {
-                    DeconSortMode.NameAsc => TextManager.Get("xe.craft.sort.name").Fallback("Name").Value,
-                    DeconSortMode.Category => TextManager.Get("xe.craft.sort.category").Fallback("Category").Value,
-                    _ => TextManager.Get("xe.craft.sort.stock").Fallback("Stock").Value
-                };
-                deconSortBtn.ToolTip = TextManager.GetWithVariable("xe.craft.sort.tip", "%1", dsLabel)
-                    .Fallback($"Sort: {dsLabel}");
-            }
-            if (deconSortIcon != null)
-            {
-                deconSortIcon.Sprite = GetDeconSortSprite(deconSortMode);
-                deconSortIcon.Color = XeRuleIconHelper.VanillaFramedIconNormal;
+                    syncingSortDropDown = true;
+                    try { deconSortDropDown.SelectItem(deconSortMode); }
+                    finally { syncingSortDropDown = false; }
+                }
             }
         }
 

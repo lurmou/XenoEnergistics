@@ -405,6 +405,9 @@
 
   <xe.status.emergencycoldstart>Авар. доступ</xe.status.emergencycoldstart>
   <xe.status.emergencycoldstart.tip>Аварийный холодный старт: одностороннее изъятие только жизненно важных припасов (O2, сварка, топливо, медицина)</xe.status.emergencycoldstart.tip>
+  <xe.status.connecting>Подключение…</xe.status.connecting>
+  <xe.status.connecting.tip>Ожидание снимка терминала от сервера…</xe.status.connecting.tip>
+  <xe.status.versionmismatch>Несовпадение версий</xe.status.versionmismatch>
   <xe.msg.coldstartextracted>Аварийно извлечён 1 предмет выживания</xe.msg.coldstartextracted>
   <xe.powerhub.msg.modeupdated>Режим энергоузла обновлён</xe.powerhub.msg.modeupdated>
   <xe.powerhub.mode.xeonly>Только XE</xe.powerhub.mode.xeonly>

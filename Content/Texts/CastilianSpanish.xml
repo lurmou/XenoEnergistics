@@ -405,6 +405,9 @@
 
   <xe.status.emergencycoldstart>Arranque frío</xe.status.emergencycoldstart>
   <xe.status.emergencycoldstart.tip>Arranque en frío por apagón: retirada unidireccional solo de supervivencia (O2, soldadura, combustible, medicina)</xe.status.emergencycoldstart.tip>
+  <xe.status.connecting>Conectando…</xe.status.connecting>
+  <xe.status.connecting.tip>Esperando la instantánea del terminal del servidor…</xe.status.connecting.tip>
+  <xe.status.versionmismatch>Versión distinta</xe.status.versionmismatch>
   <xe.msg.coldstartextracted>Se extrajo 1 objeto de supervivencia (arranque frío)</xe.msg.coldstartextracted>
   <xe.powerhub.msg.modeupdated>Modo de energía del centro actualizado</xe.powerhub.msg.modeupdated>
   <xe.powerhub.mode.xeonly>Solo XE</xe.powerhub.mode.xeonly>

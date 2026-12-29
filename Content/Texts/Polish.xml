@@ -405,6 +405,9 @@
 
   <xe.status.emergencycoldstart>Zimny start</xe.status.emergencycoldstart>
   <xe.status.emergencycoldstart.tip>Zimny start (awaria): jednokierunkowe wyjmowanie tylko zapasów przetrwania (O2, spawarka, paliwo, leki)</xe.status.emergencycoldstart.tip>
+  <xe.status.connecting>Łączenie…</xe.status.connecting>
+  <xe.status.connecting.tip>Oczekiwanie na migawkę terminala z serwera…</xe.status.connecting.tip>
+  <xe.status.versionmismatch>Niezgodność wersji</xe.status.versionmismatch>
   <xe.msg.coldstartextracted>Wyjęto 1 przedmiot przetrwania (zimny start)</xe.msg.coldstartextracted>
   <xe.powerhub.msg.modeupdated>Zaktualizowano tryb energetyczny koncentratora</xe.powerhub.msg.modeupdated>
   <xe.powerhub.mode.xeonly>Tylko XE</xe.powerhub.mode.xeonly>

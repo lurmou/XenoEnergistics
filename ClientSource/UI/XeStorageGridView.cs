@@ -80,7 +80,7 @@ namespace XenoEnergistics.UI
                 RelativeSpacing = 0.005f
             };
 
-            canvas = new GUICustomComponent(new RectTransform(new Vector2(0.975f, 1f), row.RectTransform), DrawViewport, UpdateViewport)
+            canvas = new GUICustomComponent(new RectTransform(new Vector2(0.970f, 1f), row.RectTransform), DrawViewport, UpdateViewport)
             {
                 CanBeFocused = true
             };
@@ -113,6 +113,9 @@ namespace XenoEnergistics.UI
             columns = XeGridLayoutMath.ComputeGridColumns(rect.Width, slotSize, gap, padding);
             visibleRows = XeGridLayoutMath.ComputeVisibleRows(rect.Height, slotSize + gap, padding, gap);
         }
+
+        private static int ComputeGridPadX(int viewportWidth, int columns, int slotSize, int gap, int padding) =>
+            Math.Max(padding, (viewportWidth - (columns * slotSize + Math.Max(0, columns - 1) * gap)) / 2);
 
         private void GetListMetrics(Rectangle rect, out int padding, out int rowHeight, out int gap, out int visibleRows)
         {
@@ -185,13 +188,14 @@ namespace XenoEnergistics.UI
                 if (viewModel.ViewMode == TerminalViewMode.Grid)
                 {
                     GetGridMetrics(rect, out int padding, out int slotSize, out int gap, out int columns, out _);
-                    hoveredIndex = XeGridLayoutMath.HitTestGridIndex(localX, localY, padding, slotSize, gap, columns, scrollRow, items.Count);
+                    int padX = ComputeGridPadX(rect.Width, columns, slotSize, gap, padding);
+                    hoveredIndex = XeGridLayoutMath.HitTestGridIndex(localX - (padX - padding), localY, padding, slotSize, gap, columns, scrollRow, items.Count);
                     if (hoveredIndex >= 0)
                     {
                         int col = hoveredIndex % columns;
                         int row = (hoveredIndex / columns) - scrollRow;
                         int pitch = slotSize + gap;
-                        int cellX = rect.X + padding + col * pitch;
+                        int cellX = rect.X + padX + col * pitch;
                         int cellY = rect.Y + padding + row * pitch;
                         if (cellY + slotSize <= rect.Bottom - 2)
                         {
@@ -977,6 +981,7 @@ namespace XenoEnergistics.UI
         private void DrawGrid(SpriteBatch spriteBatch, Rectangle rect)
         {
             GetGridMetrics(rect, out int padding, out int slotSize, out int gap, out int columns, out int visibleRows);
+            int padX = ComputeGridPadX(rect.Width, columns, slotSize, gap, padding);
             int pitch = slotSize + gap;
             int totalRows = XeGridLayoutMath.ComputeTotalRows(items.Count, columns);
             int endRow = Math.Min(totalRows, scrollRow + visibleRows + 1);
@@ -991,7 +996,7 @@ namespace XenoEnergistics.UI
                     int idx = r * columns + c;
                     if (idx >= items.Count) { break; }
 
-                    int x = rect.X + padding + c * pitch;
+                    int x = rect.X + padX + c * pitch;
                     var cellRect = new Rectangle(x, y, slotSize, slotSize);
                     DrawGridCell(spriteBatch, items[idx], cellRect, isHovered: idx == hoveredIndex);
                 }

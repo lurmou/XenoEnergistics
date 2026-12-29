@@ -4,6 +4,7 @@ using Barotrauma;
 using Barotrauma.Plugins;
 using XenoEnergistics;
 using XenoEnergistics.Core;
+using XenoEnergistics.Net;
 using XenoEnergistics.Protocol;
 using XenoEnergistics.Rendering;
 using XenoEnergistics.UI;
@@ -20,6 +21,8 @@ namespace Barotrauma.Items.Components
         private XeTerminalUiBuilder? uiBuilder;
         private Identifier resolutionEventId;
         private bool eventsSubscribed;
+        private double nextInterestRetryTime;
+        private int interestRetryCount;
 
         private static IGameScreen? GameScreen
         {
@@ -136,6 +139,18 @@ namespace Barotrauma.Items.Components
                     }
                     session.SetActiveTerminal(item.ID);
                     XeCommandBus.SetTerminalViewing(item.ID, true);
+                    interestRetryCount = 0;
+                    nextInterestRetryTime = Timing.TotalTime + 1.5;
+                }
+                else if (Authority.IsClientOnly &&
+                         !session.HasReceivedServerHeader &&
+                         !ClientMessenger.ProtocolMismatchDetected &&
+                         interestRetryCount < 2 &&
+                         Timing.TotalTime >= nextInterestRetryTime)
+                {
+                    interestRetryCount++;
+                    nextInterestRetryTime = Timing.TotalTime + 2.0;
+                    XeCommandBus.SetTerminalViewing(item.ID, true);
                 }
 
                 if (Authority.IsServerAuthority)
@@ -170,6 +185,8 @@ namespace Barotrauma.Items.Components
                 XeCommandBus.SetTerminalViewing(item.ID, false);
             }
             TerminalViewModel.Release(item.ID);
+            interestRetryCount = 0;
+            nextInterestRetryTime = 0;
 
             uiBuilder?.Cleanup();
             uiBuilder = null;

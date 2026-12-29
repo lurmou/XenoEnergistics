@@ -405,6 +405,9 @@
 
   <xe.status.emergencycoldstart>Partida Fria</xe.status.emergencycoldstart>
   <xe.status.emergencycoldstart.tip>Partida Fria em Blecaute: retirada unilateral apenas de suprimentos de sobrevivência (O2, solda, combustível, medicina)</xe.status.emergencycoldstart.tip>
+  <xe.status.connecting>Conectando…</xe.status.connecting>
+  <xe.status.connecting.tip>Aguardando instantâneo do terminal do servidor…</xe.status.connecting.tip>
+  <xe.status.versionmismatch>Versão incompatível</xe.status.versionmismatch>
   <xe.msg.coldstartextracted>Retirado 1 item de emergência (partida fria)</xe.msg.coldstartextracted>
   <xe.powerhub.msg.modeupdated>Modo de energia do hub atualizado</xe.powerhub.msg.modeupdated>
   <xe.powerhub.mode.xeonly>Só XE</xe.powerhub.mode.xeonly>

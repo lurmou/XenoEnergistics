@@ -83,10 +83,9 @@ namespace XenoEnergistics.UI
         private GUIDropDown? machineFilterDropDown;
         private string lastMachineFilterListSig = string.Empty;
         private bool syncingMachineDropDown;
-        private GUIButton? craftSortBtn;
-        private GUIImage? craftSortIcon;
-        private GUIButton? deconSortBtn;
-        private GUIImage? deconSortIcon;
+        private GUIDropDown? craftSortDropDown;
+        private GUIDropDown? deconSortDropDown;
+        private bool syncingSortDropDown;
         private readonly List<GUIButton> categoryButtons = new();
         private GUIButton? favFilterBtn;
         private GUIImage? favFilterIcon;
@@ -581,9 +580,9 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.012f
             };
-            craftSearchBox = CreateModeSearchBox(craftSubRow.RectTransform, 0.39f);
+            craftSearchBox = CreateModeSearchBox(craftSubRow.RectTransform, 0.34f);
             machineFilterDropDown = XeUiKit.CreateDropDown(
-                new RectTransform(new Vector2(0.41f, 0.96f), craftSubRow.RectTransform, Anchor.CenterLeft),
+                new RectTransform(new Vector2(0.36f, 0.96f), craftSubRow.RectTransform, Anchor.CenterLeft),
                 elementCount: 10,
                 buttonToolTip: TextManager.Get("xe.craft.machinefilter.all").Fallback("All Machines"),
                 minListWidthPx: GUI.IntScale(260f));
@@ -600,6 +599,8 @@ namespace XenoEnergistics.UI
                 return true;
             };
             RefreshAvailableMachineFilters();
+
+            craftSortDropDown = CreateCraftSortDropDown(craftSubRow.RectTransform, 0.25f);
 
             craftableOnlyBorder = new GUIFrame(
                 new RectTransform(new Vector2(0.94f, 0.94f), craftSubRow.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
@@ -621,8 +622,8 @@ namespace XenoEnergistics.UI
                 };
             });
             craftableOnlyIcon = new GUIImage(
-                new RectTransform(new Vector2(0.68f, 0.68f), craftableOnlyBtn.RectTransform, Anchor.Center),
-                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ModeCraft),
+                new RectTransform(new Vector2(0.64f, 0.64f), craftableOnlyBtn.RectTransform, Anchor.Center) { RelativeOffset = new Vector2(-0.04f, 0.04f) },
+                XeRuleIconHelper.GetUiIconSprite(XeUiIcon.ActionFilter),
                 scaleToFit: true)
             {
                 CanBeFocused = false
@@ -630,7 +631,7 @@ namespace XenoEnergistics.UI
             var tickSprite = GUIStyle.GetComponentStyle("GUITickBox")?.GetSprite(GUIComponent.ComponentState.Selected)
                 ?? GUIStyle.GetComponentStyle("GUITickBox")?.GetDefaultSprite();
             craftableOnlyCheckIcon = new GUIImage(
-                new RectTransform(new Vector2(0.46f, 0.46f), craftableOnlyBtn.RectTransform, Anchor.TopRight) { RelativeOffset = new Vector2(0.06f, 0.06f) },
+                new RectTransform(new Vector2(0.42f, 0.42f), craftableOnlyBtn.RectTransform, Anchor.TopRight) { RelativeOffset = new Vector2(0.05f, 0.05f) },
                 tickSprite,
                 scaleToFit: true)
             {
@@ -639,15 +640,6 @@ namespace XenoEnergistics.UI
                 Visible = craftableOnly
             };
             UpdateCraftableOnlyButtonVisual();
-
-            craftSortBtn = XeUiKit.IconButton(
-                new RectTransform(new Vector2(0.94f, 0.94f), craftSubRow.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
-                GetCraftSortSprite(craftSortMode),
-                string.Empty,
-                CycleCraftSort,
-                out craftSortIcon,
-                XeRuleIconHelper.VanillaFramedIconNormal,
-                iconScale: 0.78f);
 
             deconSubBar = new GUIFrame(new RectTransform(Vector2.One, subBarHost.RectTransform), style: null)
             {
@@ -658,15 +650,8 @@ namespace XenoEnergistics.UI
                 Stretch = true,
                 RelativeSpacing = 0.012f
             };
-            deconSearchBox = CreateModeSearchBox(deconSubRow.RectTransform, 0.88f);
-            deconSortBtn = XeUiKit.IconButton(
-                new RectTransform(new Vector2(0.68f, 0.68f), deconSubRow.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight),
-                GetDeconSortSprite(deconSortMode),
-                string.Empty,
-                CycleDeconSort,
-                out deconSortIcon,
-                XeRuleIconHelper.VanillaFramedIconNormal,
-                iconScale: 0.72f);
+            deconSearchBox = CreateModeSearchBox(deconSubRow.RectTransform, 0.68f);
+            deconSortDropDown = CreateDeconSortDropDown(deconSubRow.RectTransform, 0.30f);
 
             autoRulesSubBar = new GUIFrame(new RectTransform(Vector2.One, subBarHost.RectTransform), style: null)
             {

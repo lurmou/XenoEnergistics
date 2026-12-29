@@ -405,6 +405,9 @@
 
   <xe.status.emergencycoldstart>緊急コールドスタート</xe.status.emergencycoldstart>
   <xe.status.emergencycoldstart.tip>停電時緊急アクセス：酸素・溶接機・燃料・医療などの生存必需品のみ一方向で取り出せます</xe.status.emergencycoldstart.tip>
+  <xe.status.connecting>接続中…</xe.status.connecting>
+  <xe.status.connecting.tip>サーバーからの端末スナップショットを待機中…</xe.status.connecting.tip>
+  <xe.status.versionmismatch>バージョン不一致</xe.status.versionmismatch>
   <xe.msg.coldstartextracted>緊急コールドスタートで生存物資を 1 個取り出しました</xe.msg.coldstartextracted>
   <xe.powerhub.msg.modeupdated>パワーハブのエネルギーモードを変更しました</xe.powerhub.msg.modeupdated>
   <xe.powerhub.mode.xeonly>XE 専用</xe.powerhub.mode.xeonly>
