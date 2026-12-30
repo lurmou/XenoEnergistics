@@ -69,6 +69,124 @@ namespace XenoEnergistics.Core
         /// this strictly rejects FriendlyNPC outpost dwellers, passengers, prisoners, and enemy teams
         /// from interacting with a player submarine's XE network.
         /// </summary>
+        private static readonly Identifier IdCardPrefabIdentifier = "idcard".ToIdentifier();
+
+        /// <summary>
+        /// Single SSOT gate for accessing a Barotrauma <see cref="ItemContainer"/>.
+        /// Manual paths pass a real <paramref name="actor"/>; unattended automation passes <c>null</c>
+        /// (allowing unlocked and plain base <c>idcard</c>/<c>identitycard</c> locks; in singleplayer or
+        /// when <paramref name="allowLockedAutomation"/> is explicitly opted in for a job-locked cabinet,
+        /// accessible containers are permitted).
+        /// </summary>
+        public static bool CanAccessContainer(ItemContainer? container, Character? actor, bool allowLockedAutomation = false)
+        {
+            if (container == null) { return false; }
+            if (XeDebugMode.Enabled) { return true; }
+            if (!container.IsAccessible()) { return false; }
+            if (actor != null)
+            {
+                return container.HasRequiredItems(actor, addMessage: false);
+            }
+            if (Authority.IsSingleplayer || allowLockedAutomation)
+            {
+                return true;
+            }
+            return CanAccessContainerUnattendedCore(container);
+        }
+
+        public static bool HasJobOrNonPlainIdCardLock(ItemContainer? container)
+        {
+            return container != null && container.IsAccessible() && !CanAccessContainerUnattendedCore(container);
+        }
+
+        public static bool EvaluateCanAccessContainer(
+            bool isSingleplayer,
+            bool isAccessible,
+            bool hasActor,
+            bool actorSatisfiesRequired,
+            bool allowLockedAutomation,
+            bool unattendedAllowed)
+        {
+            if (!isAccessible) { return false; }
+            if (hasActor) { return actorSatisfiesRequired; }
+            return isSingleplayer || allowLockedAutomation || unattendedAllowed;
+        }
+
+        public static bool CanAccessContainerUnattended(ItemContainer? container)
+        {
+            if (container == null) { return false; }
+            if (XeDebugMode.Enabled) { return true; }
+            if (!container.IsAccessible()) { return false; }
+            return CanAccessContainerUnattendedCore(container);
+        }
+
+        private static bool CanAccessContainerUnattendedCore(ItemContainer container)
+        {
+            if (container.RequiredItems == null || container.RequiredItems.Count == 0)
+            {
+                return true;
+            }
+
+            bool hasOther = false;
+            List<(bool RequireEmpty, IEnumerable<Identifier>? Identifiers)>? picked = null;
+            foreach (var kv in container.RequiredItems)
+            {
+                if (kv.Key == RelatedItem.RelationType.Contained) { continue; }
+                if (kv.Key != RelatedItem.RelationType.Picked)
+                {
+                    if (kv.Value != null && kv.Value.Count > 0)
+                    {
+                        hasOther = true;
+                        break;
+                    }
+                    continue;
+                }
+                if (kv.Value == null || kv.Value.Count == 0) { continue; }
+                picked ??= new List<(bool, IEnumerable<Identifier>?)>(kv.Value.Count);
+                for (int i = 0; i < kv.Value.Count; i++)
+                {
+                    var req = kv.Value[i];
+                    if (req == null) { continue; }
+                    picked.Add((req.RequireEmpty, req.Identifiers));
+                }
+            }
+
+            return EvaluateUnattendedContainerAccess(isAccessible: true, hasOther, picked);
+        }
+
+        public static bool IsPlainIdCardOnlyRequirement(bool requireEmpty, IEnumerable<Identifier>? identifiers)
+        {
+            if (requireEmpty || identifiers == null) { return false; }
+            bool sawAny = false;
+            foreach (var id in identifiers)
+            {
+                if (id.IsEmpty) { return false; }
+                sawAny = true;
+                if (id != IdCardPrefabIdentifier && id != Tags.IdCardTag)
+                {
+                    return false;
+                }
+            }
+            return sawAny;
+        }
+
+        public static bool EvaluateUnattendedContainerAccess(
+            bool isAccessible,
+            bool hasEquippedOrOtherRequirement,
+            IReadOnlyList<(bool RequireEmpty, IEnumerable<Identifier>? Identifiers)>? pickedRequirements)
+        {
+            if (!isAccessible || hasEquippedOrOtherRequirement) { return false; }
+            if (pickedRequirements == null || pickedRequirements.Count == 0) { return true; }
+            for (int i = 0; i < pickedRequirements.Count; i++)
+            {
+                if (!IsPlainIdCardOnlyRequirement(pickedRequirements[i].RequireEmpty, pickedRequirements[i].Identifiers))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         public static bool IsSameTeamForSubmarineAccess(
             CharacterTeamType actorTeam,
             CharacterTeamType subTeam,

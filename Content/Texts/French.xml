@@ -44,8 +44,8 @@
   <xe.bus.tagsrc.vanilla>Original</xe.bus.tagsrc.vanilla>
   <xe.bus.tagsrc.custom>Personnalisé</xe.bus.tagsrc.custom>
   <xe.bus.tagsrc.any>Tout</xe.bus.tagsrc.any>
-  <xe.bus.tagsrc.tip>Tags originaux: %1 (cliquez sur Auto-Zone pour resynchroniser)</xe.bus.tagsrc.tip>
-  <xe.bus.autozone>Zone auto</xe.bus.autozone>
+  <xe.bus.tagsrc.tip>Règles de base : %1 (cliquez sur Origine pour réinitialiser)</xe.bus.tagsrc.tip>
+  <xe.bus.autozone>Origine</xe.bus.autozone>
   <xe.bus.allowtags>Tags autorisés</xe.bus.allowtags>
   <xe.bus.denytags>Tags exclus</xe.bus.denytags>
   <xe.bus.apply>Appliquer</xe.bus.apply>
@@ -57,7 +57,7 @@
   <xe.msg.extractedbackpack>%1 objet(s) retiré(s) (surplus dans le sac)</xe.msg.extractedbackpack>
   <xe.msg.deposited>%1 objet(s) déposé(s)</xe.msg.deposited>
   <xe.msg.busupdated>Règle d'armoire mise à jour</xe.msg.busupdated>
-  <xe.msg.autozoned>Tags de filtrage générés automatiquement</xe.msg.autozoned>
+  <xe.msg.autozoned>Réinitialisé aux règles de base du conteneur</xe.msg.autozoned>
   <xe.msg.linked>Armoire liée au Terminal hôte</xe.msg.linked>
   <xe.msg.unlinked>Armoire déliée du Terminal hôte</xe.msg.unlinked>
 
@@ -204,6 +204,7 @@
   <xe.ui.controller.nowireless>Aucune carte sans fil insérée dans l'hôte</xe.ui.controller.nowireless>
 
   <xe.job.waitingmaterials>Attente matériaux</xe.job.waitingmaterials>
+  <xe.job.waitinglocked>Armoire verrouillée</xe.job.waitinglocked>
   <xe.result.itemnotempty>L'objet contient des éléments et ne peut être consommé ni déconstruit</xe.result.itemnotempty>
   <xe.craft.badge.nomachine>Sans mach.</xe.craft.badge.nomachine>
   <xe.msg.bridgeupdated>Canal du pont sans fil mis à jour</xe.msg.bridgeupdated>
@@ -556,7 +557,7 @@
   <xe.tip.removeall>Retire tous les appareils de la gestion d'alimentation sans fil</xe.tip.removeall>
   <xe.tip.busrole>Rôle d'armoire : Stockage / Tampon Tri auto / Sortie Réappro</xe.tip.busrole>
   <xe.tip.busaccess>Mode d'accès : RW / RO / WO</xe.tip.busaccess>
-  <xe.tip.busautozone>Scanne les objets présents dans cette armoire et génère les tags autorisés</xe.tip.busautozone>
+  <xe.tip.busautozone>Effacer les filtres personnalisés et suivre les règles de base du jeu</xe.tip.busautozone>
 
   <xe.display.world.title>MONITEUR XE</xe.display.world.title>
   <xe.display.energy.label>Matrice</xe.display.energy.label>
@@ -574,9 +575,9 @@
   <xe.power.legend.gen>Total</xe.power.legend.gen>
   <xe.power.legend.load>Sans fil</xe.power.legend.load>
   <xe.power.breakdown.tip>‖color:#f2c44d‖Détail puissance navire (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖Sans fil navire : %2 kW‖color:end‖\n  ‖color:#c8d6dc‖Système XE : %3 kW‖color:end‖ (Hôte/Lecteurs/Machines/Écrans)\n  ‖color:#4ce69e‖Charge matrice : %4 kW‖color:end‖\n  ‖color:#8da2ad‖Autre câblage : %5 kW‖color:end‖ (lumières/portes/relais)</xe.power.breakdown.tip>
-  <xe.net.autozoneall>Auto-Zone Vides</xe.net.autozoneall>
-  <xe.net.autozoneall.tip>Auto-zone uniquement les casiers sans filtre (n’écrase aucune règle personnalisée)</xe.net.autozoneall.tip>
-  <xe.msg.bulkautozoned>%1 casiers vides auto-zonés</xe.msg.bulkautozoned>
+  <xe.net.autozoneall>Réinit. Origine</xe.net.autozoneall>
+  <xe.net.autozoneall.tip>Réinitialiser les armoires utilisant d'anciennes balises auto aux règles de base (conserve les règles personnalisées)</xe.net.autozoneall.tip>
+  <xe.msg.bulkautozoned>%1 armoires réinitialisées aux règles de base</xe.msg.bulkautozoned>
   <xe.power.nodes.header>Nœuds XE intégrés (Auto-alimentés)</xe.power.nodes.header>
   <xe.power.breakdown.discharge>Décharge Matrice: %1 kW</xe.power.breakdown.discharge>
   <xe.power.breakdown.deficit>Déficit : %1 kW</xe.power.breakdown.deficit>
@@ -729,6 +730,8 @@
   <xe.msg.subcabslinked>%1 conteneur(s) lié(s) (boîtes IO incluses)</xe.msg.subcabslinked>
   <xe.msg.subcabsunlinked>%1 conteneur(s) délié(s)</xe.msg.subcabsunlinked>
   <xe.msg.nosubcabsfound>Aucun nouveau conteneur éligible trouvé</xe.msg.nosubcabsfound>
+  <xe.msg.subcabslinked.skiplocked>%1 conteneur(s) lié(s) (verrouillés par ID ignorés)</xe.msg.subcabslinked.skiplocked>
+  <xe.msg.nosubcabsfound.locked>Aucun conteneur lié : armoires restantes verrouillées par ID</xe.msg.nosubcabsfound.locked>
   <xe.msg.nosubcabsunlinked>Aucun conteneur lié à délier</xe.msg.nosubcabsunlinked>
   <xe.net.sec.drives>Lecteurs ME</xe.net.sec.drives>
   <xe.net.sec.cabinets>Conteneurs liés</xe.net.sec.cabinets>
@@ -739,7 +742,7 @@
   <xe.net.tags.clear>Effacer</xe.net.tags.clear>
   <xe.net.tags.clear.tip>Efface les filtres de tags autorisés et exclus</xe.net.tags.clear.tip>
   <xe.net.applyshort>OK</xe.net.applyshort>
-  <xe.net.autozone.short>Zone auto</xe.net.autozone.short>
+  <xe.net.autozone.short>Origine</xe.net.autozone.short>
   <xe.net.pickuphint>Astuce : passez en rôle Réappro pour configurer quotas et auto-fabrication</xe.net.pickuphint>
   <xe.net.drivecells.header>Utilisation des cellules (%1 / %2 empl.)</xe.net.drivecells.header>
   <xe.net.drivecells.empty>Aucune cellule ME insérée dans ce lecteur</xe.net.drivecells.empty>
@@ -1081,4 +1084,28 @@ Cliquer pour configurer Conserver / Quota de stock</xe.ui.cabxe.tip>
   <xe.power.grid.metrics.battery.idle>Charge %1%  Idle  Battery Bus</xe.power.grid.metrics.battery.idle>
   <xe.power.grid.tip.relay>Relay branch capped at %1 kW; higher loads draw from XE Energy Matrix or brown out.</xe.power.grid.tip.relay>
   <xe.power.grid.warn.battery>Battery discharge bus: does not charge directly from reactor</xe.power.grid.warn.battery>
+  <xe.bus.allowlocked.on>Automatisation armoire verrouillée : Autorisée</xe.bus.allowlocked.on>
+  <xe.bus.allowlocked.off>Automatisation armoire verrouillée : Bloquée</xe.bus.allowlocked.off>
+  <xe.bus.allowlocked.tip>Multijoueur uniquement : autorise la fabrication, le réapprovisionnement et le tri automatiques à utiliser cette armoire verrouillée par métier. L'accès manuel via le terminal requiert toujours la carte d'identité de l'armoire. La modification requiert également cette carte.</xe.bus.allowlocked.tip>
+  <xe.bus.allowlocked.denied>Requiert la carte d'identité de cette armoire pour modifier</xe.bus.allowlocked.denied>
+  <xe.tag.poison>Poison</xe.tag.poison>
+  <xe.tag.toxin>Toxine [Mod]</xe.tag.toxin>
+  <xe.tag.chem>Chimique</xe.tag.chem>
+  <xe.tag.ore>Minerai</xe.tag.ore>
+  <xe.tag.plantitem>Plante</xe.tag.plantitem>
+  <xe.tag.seed>Graine</xe.tag.seed>
+  <xe.tag.extinguisher>Extincteur</xe.tag.extinguisher>
+  <xe.tag.railgunammo>Munition de Canon Électrique</xe.tag.railgunammo>
+  <xe.tag.coilgunammo>Munition de Canon à Bobine</xe.tag.coilgunammo>
+  <xe.tag.depthchargeammo>Grenade Sous-Marine</xe.tag.depthchargeammo>
+  <xe.tag.food>Nourriture</xe.tag.food>
+  <xe.tag.geneticdevice>Génétique</xe.tag.geneticdevice>
+  <xe.tag.prosthetic>Prothèse</xe.tag.prosthetic>
+  <xe.tag.armor>Armure</xe.tag.armor>
+  <xe.tag.helmet>Casque</xe.tag.helmet>
+  <xe.tag.defensiveitem>Bouclier</xe.tag.defensiveitem>
+  <xe.tag.handlocker>Menottes</xe.tag.handlocker>
+  <xe.tag.defensebotammo>Munitions de Robot</xe.tag.defensebotammo>
+  <xe.bus.filter.vanillahint>Suit les règles de base (catégorie ou glisser un objet pour personnaliser)</xe.bus.filter.vanillahint>
+  <xe.bus.filter.vanillaany>Armoire générique (catégorie ou glisser un objet pour personnaliser)</xe.bus.filter.vanillaany>
 </infotexts>

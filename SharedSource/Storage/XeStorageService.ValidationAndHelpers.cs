@@ -697,7 +697,7 @@ namespace XenoEnergistics.Storage
                     if (ownerItem.Removed || ownerItem.IsInRemoveQueue) { return false; }
                     if (ownerItem.GetComponent<ItemContainer>() is { } cont)
                     {
-                        if (cont.Inventory?.Locked == true || !cont.HasRequiredItems(actor, addMessage: false))
+                        if (cont.Inventory?.Locked == true || !XePermissionGuard.CanAccessContainer(cont, actor))
                         {
                             return false;
                         }

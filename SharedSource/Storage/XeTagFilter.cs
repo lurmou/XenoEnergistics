@@ -218,7 +218,8 @@ namespace XenoEnergistics.Storage
                    !cfg.InvertKeepList &&
                    !cfg.AutoReclaimExcess &&
                    !cfg.ReclaimUnlisted &&
-                   !cfg.RestockFromCellsOnly;
+                   !cfg.RestockFromCellsOnly &&
+                   !cfg.AllowLockedAutomation;
         }
     }
 

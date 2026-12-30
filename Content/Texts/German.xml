@@ -44,8 +44,8 @@
   <xe.bus.tagsrc.vanilla>Original</xe.bus.tagsrc.vanilla>
   <xe.bus.tagsrc.custom>Eigene</xe.bus.tagsrc.custom>
   <xe.bus.tagsrc.any>Alle</xe.bus.tagsrc.any>
-  <xe.bus.tagsrc.tip>Original-Tags: %1 (Auto-Zone oben zum erneuten Abgleich)</xe.bus.tagsrc.tip>
-  <xe.bus.autozone>Auto-Zone</xe.bus.autozone>
+  <xe.bus.tagsrc.tip>Standardregeln: %1 (Standard zum Zurücksetzen klicken)</xe.bus.tagsrc.tip>
+  <xe.bus.autozone>Standard</xe.bus.autozone>
   <xe.bus.allowtags>Erlaubte Tags</xe.bus.allowtags>
   <xe.bus.denytags>Gesperrte Tags</xe.bus.denytags>
   <xe.bus.apply>Übernehmen</xe.bus.apply>
@@ -57,7 +57,7 @@
   <xe.msg.extractedbackpack>%1 Gegenstand/Gegenstände entnommen (in Rucksack geleitet)</xe.msg.extractedbackpack>
   <xe.msg.deposited>%1 Gegenstand/Gegenstände eingelagert</xe.msg.deposited>
   <xe.msg.busupdated>Schrankregel aktualisiert</xe.msg.busupdated>
-  <xe.msg.autozoned>Filter-Tags automatisch generiert</xe.msg.autozoned>
+  <xe.msg.autozoned>Auf Standard-Schrankregeln zurückgesetzt</xe.msg.autozoned>
   <xe.msg.linked>Schrank mit Host-Terminal verknüpft</xe.msg.linked>
   <xe.msg.unlinked>Schrank vom Host-Terminal getrennt</xe.msg.unlinked>
 
@@ -204,6 +204,7 @@
   <xe.ui.controller.nowireless>Keine Funk-Erweiterungskarten im Host</xe.ui.controller.nowireless>
 
   <xe.job.waitingmaterials>Warte auf Material</xe.job.waitingmaterials>
+  <xe.job.waitinglocked>Gesperrter Schrank</xe.job.waitinglocked>
   <xe.result.itemnotempty>Gegenstand enthält Inhalt und kann nicht verbraucht oder zerlegt werden</xe.result.itemnotempty>
   <xe.craft.badge.nomachine>Keine Masch.</xe.craft.badge.nomachine>
   <xe.msg.bridgeupdated>Funkbrücken-Kanal aktualisiert</xe.msg.bridgeupdated>
@@ -556,7 +557,7 @@
   <xe.tip.removeall>Alle Geräte aus der Funkstromverwaltung entfernen</xe.tip.removeall>
   <xe.tip.busrole>Schrankrolle wechseln: Lager / Auto-Sort-Puffer / Nachschub-Ausgang</xe.tip.busrole>
   <xe.tip.busaccess>Zugriffsmodus wechseln: RW / RO / WO</xe.tip.busaccess>
-  <xe.tip.busautozone>Scannt aktuelle Gegenstände im Schrank und erstellt automatisch Erlaubt-Tags</xe.tip.busautozone>
+  <xe.tip.busautozone>Eigene Filter löschen und Standard-Schrankregeln folgen</xe.tip.busautozone>
 
   <xe.display.world.title>XE MONITOR</xe.display.world.title>
   <xe.display.energy.label>Matrix</xe.display.energy.label>
@@ -574,9 +575,9 @@
   <xe.power.legend.gen>Gesamt</xe.power.legend.gen>
   <xe.power.legend.load>Funk</xe.power.legend.load>
   <xe.power.breakdown.tip>‖color:#f2c44d‖Schiffsleistung im Detail (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖Schiffs-Funkstrom: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖XE-Eigenverbrauch: %3 kW‖color:end‖ (Host/Laufwerke/Maschinen/Panels)\n  ‖color:#4ce69e‖Matrix-Laden: %4 kW‖color:end‖\n  ‖color:#8da2ad‖Übriges Kabelnetz: %5 kW‖color:end‖ (Lichter/Türen/Relais)</xe.power.breakdown.tip>
-  <xe.net.autozoneall>Leere auto-zonen</xe.net.autozoneall>
-  <xe.net.autozoneall.tip>Nur ungefilterte Schränke automatisch zuweisen (überschreibt keine eigenen Regeln)</xe.net.autozoneall.tip>
-  <xe.msg.bulkautozoned>%1 leere Schränke automatisch zugewiesen</xe.msg.bulkautozoned>
+  <xe.net.autozoneall>Alle Standard</xe.net.autozoneall>
+  <xe.net.autozoneall.tip>Schränke mit automatisch erzeugten Alt-Tags auf Standardregeln zurücksetzen (eigene Regeln bleiben erhalten)</xe.net.autozoneall.tip>
+  <xe.msg.bulkautozoned>%1 Schränke auf Standardregeln zurückgesetzt</xe.msg.bulkautozoned>
   <xe.power.nodes.header>XE-Knoten (Automatisch versorgt)</xe.power.nodes.header>
   <xe.power.breakdown.discharge>Matrix-Entladung: %1 kW</xe.power.breakdown.discharge>
   <xe.power.breakdown.deficit>Defizit: %1 kW</xe.power.breakdown.deficit>
@@ -729,6 +730,8 @@
   <xe.msg.subcabslinked>%1 U-Boot-Behälter (inkl. IO-Boxen) verknüpft</xe.msg.subcabslinked>
   <xe.msg.subcabsunlinked>%1 Behälter getrennt</xe.msg.subcabsunlinked>
   <xe.msg.nosubcabsfound>Keine neuen geeigneten Behälter gefunden</xe.msg.nosubcabsfound>
+  <xe.msg.subcabslinked.skiplocked>%1 Behälter verknüpft (ID-gesperrte übersprungen)</xe.msg.subcabslinked.skiplocked>
+  <xe.msg.nosubcabsfound.locked>Keine Behälter verknüpft: verbleibende Schränke sind ID-gesperrt</xe.msg.nosubcabsfound.locked>
   <xe.msg.nosubcabsunlinked>Keine verknüpften Behälter zum Trennen</xe.msg.nosubcabsunlinked>
   <xe.net.sec.drives>ME-Laufwerke</xe.net.sec.drives>
   <xe.net.sec.cabinets>Verknüpfte Behälter</xe.net.sec.cabinets>
@@ -739,7 +742,7 @@
   <xe.net.tags.clear>Leeren</xe.net.tags.clear>
   <xe.net.tags.clear.tip>Beide Tag-Filter (Erlaubt &amp; Gesperrt) leeren</xe.net.tags.clear.tip>
   <xe.net.applyshort>OK</xe.net.applyshort>
-  <xe.net.autozone.short>Auto-Zone</xe.net.autozone.short>
+  <xe.net.autozone.short>Standard</xe.net.autozone.short>
   <xe.net.pickuphint>Tipp: Rolle auf „Nachschub“ stellen für Quoten und Auto-Fertigung</xe.net.pickuphint>
   <xe.net.drivecells.header>Zellenauslastung (%1 / %2 Plätze)</xe.net.drivecells.header>
   <xe.net.drivecells.empty>Keine ME-Speicherzellen in diesem Laufwerk</xe.net.drivecells.empty>
@@ -1081,4 +1084,28 @@ Klicken für Nur behalten / Soll-Bestand</xe.ui.cabxe.tip>
   <xe.power.grid.metrics.battery.idle>Charge %1%  Idle  Battery Bus</xe.power.grid.metrics.battery.idle>
   <xe.power.grid.tip.relay>Relay branch capped at %1 kW; higher loads draw from XE Energy Matrix or brown out.</xe.power.grid.tip.relay>
   <xe.power.grid.warn.battery>Battery discharge bus: does not charge directly from reactor</xe.power.grid.warn.battery>
+  <xe.bus.allowlocked.on>Automatisierung für gesperrten Schrank: Erlaubt</xe.bus.allowlocked.on>
+  <xe.bus.allowlocked.off>Automatisierung für gesperrten Schrank: Gesperrt</xe.bus.allowlocked.off>
+  <xe.bus.allowlocked.tip>Nur Mehrspieler: Erlaubt automatischer Herstellung, Nachfüllen und Sortierung den Zugriff auf diesen berufsgesperrten Schrank. Manueller Terminalzugriff erfordert weiterhin die entsprechende ID-Karte. Zum Ändern ist ebenfalls diese ID-Karte erforderlich.</xe.bus.allowlocked.tip>
+  <xe.bus.allowlocked.denied>Zum Ändern wird die ID-Karte dieses Schranks benötigt</xe.bus.allowlocked.denied>
+  <xe.tag.poison>Gift</xe.tag.poison>
+  <xe.tag.toxin>Toxin [Mod]</xe.tag.toxin>
+  <xe.tag.chem>Chemikalie</xe.tag.chem>
+  <xe.tag.ore>Erz</xe.tag.ore>
+  <xe.tag.plantitem>Pflanze</xe.tag.plantitem>
+  <xe.tag.seed>Samen</xe.tag.seed>
+  <xe.tag.extinguisher>Feuerlöscher</xe.tag.extinguisher>
+  <xe.tag.railgunammo>Railgun-Munition</xe.tag.railgunammo>
+  <xe.tag.coilgunammo>Spulengeschütz-Munition</xe.tag.coilgunammo>
+  <xe.tag.depthchargeammo>Wasserbombe</xe.tag.depthchargeammo>
+  <xe.tag.food>Nahrung</xe.tag.food>
+  <xe.tag.geneticdevice>Genetik</xe.tag.geneticdevice>
+  <xe.tag.prosthetic>Prothese</xe.tag.prosthetic>
+  <xe.tag.armor>Rüstung</xe.tag.armor>
+  <xe.tag.helmet>Helm</xe.tag.helmet>
+  <xe.tag.defensiveitem>Schild</xe.tag.defensiveitem>
+  <xe.tag.handlocker>Handschellen</xe.tag.handlocker>
+  <xe.tag.defensebotammo>Bot-Munition</xe.tag.defensebotammo>
+  <xe.bus.filter.vanillahint>Folgt Standardregeln (Kategorie klicken oder Item ablegen zum Anpassen)</xe.bus.filter.vanillahint>
+  <xe.bus.filter.vanillaany>Allgemeiner Schrank (Kategorie klicken oder Item ablegen zum Anpassen)</xe.bus.filter.vanillaany>
 </infotexts>

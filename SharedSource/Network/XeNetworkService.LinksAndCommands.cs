@@ -451,19 +451,6 @@ namespace XenoEnergistics.Network
                 busItem.linkedTo.Add(containerItem);
             }
 
-            if (busItem?.GetComponent<XeControllerComponent>() is { } hostCtrl &&
-                containerItem?.GetComponent<ItemContainer>() is { } cont &&
-                !hostCtrl.HasCabinetConfig(containerItemId))
-            {
-                string vanillaTags = XenoEnergistics.Storage.AutoZoningService.ComputeTagsFromVanillaContainerTags(cont);
-                if (!string.IsNullOrEmpty(vanillaTags))
-                {
-                    var initCfg = hostCtrl.GetCabinetConfig(containerItemId);
-                    initCfg.AllowTags = vanillaTags;
-                    hostCtrl.SetCabinetConfig(containerItemId, initCfg);
-                }
-            }
-
             _topologyDirty = true;
             OnDynamicLinkChanged?.Invoke(busId, containerItemId, true);
             return true;
@@ -550,7 +537,7 @@ namespace XenoEnergistics.Network
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
             }
 
-            int changed = 0;
+            int changed = 0, skippedLocked = 0;
             if (linkAll)
             {
                 var allowedSubs = new HashSet<Submarine>();
@@ -573,10 +560,8 @@ namespace XenoEnergistics.Network
                 for (int i = 0; i < Item.ItemList.Count; i++) // xe-scan-ok: explicit user-triggered bulk-link action
                 {
                     var cont = Item.ItemList[i];
-                    if (!IsDebugAutoMountContainer(cont)) { continue; }
-                    if (allowedSubs.Count > 0 && (cont.Submarine == null || !allowedSubs.Contains(cont.Submarine))) { continue; }
-                    if (GetBusesForContainer(cont.ID).Count > 0) { continue; }
-
+                    if (!IsDebugAutoMountContainer(cont) || (allowedSubs.Count > 0 && (cont.Submarine == null || !allowedSubs.Contains(cont.Submarine))) || GetBusesForContainer(cont.ID).Count > 0) { continue; }
+                    if (actor != null && cont.GetComponent<ItemContainer>() is { } cIc && !XePermissionGuard.CanAccessContainer(cIc, actor)) { skippedLocked++; continue; }
                     // Pick nearest controller host with spare capacity in O(H) without sorting every container.
                     var contPos = cont.WorldPosition;
                     if (hosts.Count == 1)
@@ -628,7 +613,7 @@ namespace XenoEnergistics.Network
                     for (int c = 0; c < toUnlink.Count; c++)
                     {
                         ushort cabId = toUnlink[c];
-                        if (Entity.FindEntityByID(cabId) is Item cabItem && XeLinkerComponent.IsPowerContainer(cabItem))
+                        if (Entity.FindEntityByID(cabId) is Item cabItem && (XeLinkerComponent.IsPowerContainer(cabItem) || (actor != null && cabItem.GetComponent<ItemContainer>() is { } uIc && !XePermissionGuard.CanAccessContainer(uIc, actor))))
                         {
                             continue;
                         }
@@ -643,10 +628,9 @@ namespace XenoEnergistics.Network
             if (changed > 0)
             {
                 FlushTopologyIfDirty();
-                return XeCommandResult.Ok(changed, linkAll ? "xe.msg.subcabslinked" : "xe.msg.subcabsunlinked");
+                return XeCommandResult.Ok(changed, linkAll ? (skippedLocked > 0 ? "xe.msg.subcabslinked.skiplocked" : "xe.msg.subcabslinked") : "xe.msg.subcabsunlinked");
             }
-
-            return XeCommandResult.Ok(0, linkAll ? "xe.msg.nosubcabsfound" : "xe.msg.nosubcabsunlinked");
+            return XeCommandResult.Ok(0, linkAll ? (skippedLocked > 0 ? "xe.msg.nosubcabsfound.locked" : "xe.msg.nosubcabsfound") : "xe.msg.nosubcabsunlinked");
         }
 
         public IReadOnlyList<ushort> GetLinkedContainers(ushort busId)

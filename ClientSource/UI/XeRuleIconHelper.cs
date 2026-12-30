@@ -388,7 +388,24 @@ namespace XenoEnergistics.UI
                 "oxygensource" or "refillableoxygensource" => "oxygentank",
                 "weldingfuel" or "weldingtoolfuel" => "weldingfueltank",
                 "reactorfuel" => "fuel",
-                "coilgunammo" or "chaingunammo" or "railgunammo" or "pulselaserammo" or "flakcannonammo" or "depthchargeammo" => "ammobox",
+                "poison" => "morbusine",
+                "toxin" => "cyanide",
+                "chem" => "ethanol",
+                "ore" => "ironore",
+                "plantitem" => "creepingorange",
+                "seed" => "creepingorangevineseed",
+                "geneticdevice" => "genesplicer",
+                "prosthetic" => "prostheticbasicarm",
+                "armor" => "bodyarmor",
+                "helmet" => "ballistichelmet1",
+                "defensiveitem" => "riotshield",
+                "handlocker" => "handcuffs",
+                "defensebotammo" => "defensebotammobox",
+                "vanillafooditem" or "edibleplantitem" or "monsterfood" => "banana",
+                "railgunammo" or "largeshellammo" => "railgunshell",
+                "coilgunammo" => "coilgunammobox",
+                "depthchargeammo" => "depthchargeshell",
+                "chaingunammo" or "pulselaserammo" or "flakcannonammo" => "ammobox",
                 _ => null
             };
             if (mappedTag != null)
@@ -419,6 +436,32 @@ namespace XenoEnergistics.UI
                 {
                     return TextManager.Get(QuickCategories[i].LangKey).Fallback(QuickCategories[i].Fallback).Value;
                 }
+            }
+            string? tagLangKey = trimmed.ToLowerInvariant() switch
+            {
+                "poison" => "xe.tag.poison",
+                "toxin" => "xe.tag.toxin",
+                "chem" => "xe.tag.chem",
+                "ore" => "xe.tag.ore",
+                "plantitem" => "xe.tag.plantitem",
+                "seed" => "xe.tag.seed",
+                "geneticdevice" => "xe.tag.geneticdevice",
+                "prosthetic" => "xe.tag.prosthetic",
+                "armor" => "xe.tag.armor",
+                "helmet" => "xe.tag.helmet",
+                "defensiveitem" => "xe.tag.defensiveitem",
+                "handlocker" => "xe.tag.handlocker",
+                "defensebotammo" => "xe.tag.defensebotammo",
+                "extinguisher" => "xe.tag.extinguisher",
+                "railgunammo" or "largeshellammo" => "xe.tag.railgunammo",
+                "coilgunammo" => "xe.tag.coilgunammo",
+                "depthchargeammo" => "xe.tag.depthchargeammo",
+                "vanillafooditem" or "edibleplantitem" or "monsterfood" => "xe.tag.food",
+                _ => null
+            };
+            if (tagLangKey != null)
+            {
+                return TextManager.Get(tagLangKey).Fallback(trimmed).Value;
             }
             string? aliasCat = trimmed.ToLowerInvariant() switch
             {
@@ -519,6 +562,9 @@ namespace XenoEnergistics.UI
         public static string FormatFilterChipTooltip(string token, bool isDeny, bool isExactPrefab)
         {
             string name = ResolveTokenDisplayName(token);
+            string header = !isExactPrefab && !string.Equals(name, token, StringComparison.OrdinalIgnoreCase)
+                ? $"{name} ({token})"
+                : name;
             string ruleLabel = isDeny
                 ? TextManager.Get("xe.ui.state.deny").Fallback("Deny").Value
                 : TextManager.Get("xe.ui.state.allow").Fallback("Allow").Value;
@@ -528,7 +574,7 @@ namespace XenoEnergistics.UI
             string hint = isExactPrefab
                 ? TextManager.Get("xe.ui.chip.exact.tip").Fallback("LMB: Allow/Deny | Ctrl+Click: Switch to Tag | Shift+Click: Remove").Value
                 : TextManager.Get("xe.ui.chip.tag.tip").Fallback("LMB: Allow/Deny | Shift+Click: Remove").Value;
-            return $"{name}\n{ruleLabel}  {matchKind}\n{hint}";
+            return $"{header}\n{ruleLabel}  {matchKind}\n{hint}";
         }
 
         public static string FormatCountChipTooltip(string token, int count, bool isQuota)

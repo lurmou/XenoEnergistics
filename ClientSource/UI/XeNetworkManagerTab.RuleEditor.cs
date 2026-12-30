@@ -77,6 +77,25 @@ namespace XenoEnergistics.UI
                 if (busRwBtn != null) { busRwBtn.Visible = showAccess; busRwBtn.IgnoreLayoutGroups = !showAccess; }
                 if (busRoBtn != null) { busRoBtn.Visible = showAccess; busRoBtn.IgnoreLayoutGroups = !showAccess; }
                 if (busWoBtn != null) { busWoBtn.Visible = showAccess; busWoBtn.IgnoreLayoutGroups = !showAccess; }
+                if (busAllowLockedBtn != null)
+                {
+                    var cabIc = !Authority.IsSingleplayer && selectedKind == SourceKind.Bus && selectedEntityId != 0
+                        ? (Entity.FindEntityByID(selectedEntityId) as Item)?.GetComponent<ItemContainer>() : null;
+                    bool showLock = cabIc != null && XePermissionGuard.HasJobOrNonPlainIdCardLock(cabIc);
+                    busAllowLockedBtn.Visible = showLock;
+                    busAllowLockedBtn.IgnoreLayoutGroups = !showLock;
+                    if (showLock)
+                    {
+                        bool allowed = workingBus.AllowLockedAutomation;
+                        bool canToggle = XePermissionGuard.CanAccessContainer(cabIc, Character.Controlled);
+                        busAllowLockedBtn.Enabled = canToggle;
+                        if (busAllowLockedIcon != null) { busAllowLockedIcon.Sprite = XeRuleIconHelper.GetLockIconSprite(!allowed); }
+                        XeUiKit.SetIconButtonState(busAllowLockedBtn, busAllowLockedIcon, allowed, XeRuleIconHelper.AllowColor, XeUiPalette.StatusOrange);
+                        string stateTxt = TextManager.Get(allowed ? "xe.bus.allowlocked.on" : "xe.bus.allowlocked.off").Fallback(allowed ? "Locked Auto: ON" : "Locked Auto: OFF").Value;
+                        string tipTxt = TextManager.Get(canToggle ? "xe.bus.allowlocked.tip" : "xe.bus.allowlocked.denied").Fallback("Multiplayer only: allow automation on this job-locked cabinet").Value;
+                        busAllowLockedBtn.ToolTip = $"{stateTxt}\n{tipTxt}";
+                    }
+                }
                 busRoleRow?.Recalculate();
 
                 XeUiKit.SetIconButtonState(busRwBtn, busRwIcon, workingBus.AccessMode == XeAccessMode.ReadWrite, XeRuleIconHelper.CyanActive, XeRuleIconHelper.VanillaFramedIconNormal);
@@ -165,42 +184,35 @@ namespace XenoEnergistics.UI
                 return;
             }
 
-            string derived = string.Empty;
-            if (Entity.FindEntityByID(selectedEntityId) is Item cabItem &&
-                !cabItem.Removed &&
-                cabItem.GetComponent<Barotrauma.Items.Components.ItemContainer>() is { } cont)
-            {
-                derived = AutoZoningService.ComputeTagsFromVanillaContainerTags(cont);
-            }
+            string derived = Entity.FindEntityByID(selectedEntityId) is Item cabItem && !cabItem.Removed && cabItem.GetComponent<Barotrauma.Items.Components.ItemContainer>() is { } cont
+                ? AutoZoningService.ComputeTagsFromVanillaContainerTags(cont) : string.Empty;
+            string preview = XeRuleIconHelper.FormatTokenListLocalized(derived);
+            bool hasPreview = !string.IsNullOrWhiteSpace(preview), hasCustomFilter = !string.IsNullOrWhiteSpace(workingBus.AllowTags) || !string.IsNullOrWhiteSpace(workingBus.DenyTags);
+            string tip = hasPreview ? TextManager.GetWithVariable("xe.bus.tagsrc.tip", "%1", preview).Fallback($"Vanilla rules: {preview}").Value : string.Empty;
 
-            string allowTrim = (workingBus.AllowTags ?? string.Empty).Trim();
-            string denyTrim = (workingBus.DenyTags ?? string.Empty).Trim();
-            bool hasDerived = !string.IsNullOrWhiteSpace(derived);
-            bool hasCustomFilter = !string.IsNullOrEmpty(allowTrim) || !string.IsNullOrEmpty(denyTrim);
-
-            if (hasDerived && string.IsNullOrEmpty(denyTrim) &&
-                string.Equals(allowTrim, derived.Trim(), StringComparison.OrdinalIgnoreCase))
-            {
-                busTagSourceLabel.Text = TextManager.Get("xe.bus.tagsrc.vanilla").Fallback("Vanilla").Value;
-                busTagSourceLabel.TextColor = XeUiPalette.WithAlpha(XeUiPalette.AccentTeal, 235);
-                busTagSourceLabel.ToolTip = TextManager.GetWithVariable("xe.bus.tagsrc.tip", "%1", derived)
-                    .Fallback($"Vanilla tags: {derived}");
-            }
-            else if (hasCustomFilter)
+            if (hasCustomFilter)
             {
                 busTagSourceLabel.Text = TextManager.Get("xe.bus.tagsrc.custom").Fallback("Custom").Value;
                 busTagSourceLabel.TextColor = XeRuleIconHelper.GoldActive;
-                busTagSourceLabel.ToolTip = hasDerived
-                    ? TextManager.GetWithVariable("xe.bus.tagsrc.tip", "%1", derived).Fallback($"Vanilla tags: {derived}")
-                    : string.Empty;
+                busTagSourceLabel.ToolTip = tip;
+            }
+            else if (hasPreview)
+            {
+                busTagSourceLabel.Text = TextManager.Get("xe.bus.tagsrc.vanilla").Fallback("Vanilla").Value;
+                busTagSourceLabel.TextColor = XeUiPalette.WithAlpha(XeUiPalette.AccentTeal, 235);
+                busTagSourceLabel.ToolTip = tip;
             }
             else
             {
                 busTagSourceLabel.Text = TextManager.Get("xe.bus.tagsrc.any").Fallback("Accept All").Value;
                 busTagSourceLabel.TextColor = GUIStyle.TextColorDim;
-                busTagSourceLabel.ToolTip = hasDerived
-                    ? TextManager.GetWithVariable("xe.bus.tagsrc.tip", "%1", derived).Fallback($"Vanilla tags: {derived}")
-                    : string.Empty;
+                busTagSourceLabel.ToolTip = string.Empty;
+            }
+            if (busDropHintLabel != null)
+            {
+                busDropHintLabel.Text = TextManager.Get(hasPreview ? "xe.bus.filter.vanillahint" : "xe.bus.filter.vanillaany")
+                    .Fallback(hasPreview ? "Following vanilla rules (click category or drop item to customize)" : "Generic fallback locker (click category or drop item to customize)").Value;
+                busDropHintLabel.ToolTip = tip;
             }
 
             busTagSourceLabel.Visible = true;

@@ -391,7 +391,7 @@ namespace XenoEnergistics.Storage
                     if (_mountedContainers.TryGetValue(destId, out var destMc) &&
                         !destMc.Item.Removed &&
                         destMc.Container.Inventory is { } destInv &&
-                        (XeDebugMode.Enabled || destMc.Container.HasRequiredItems(null, addMessage: false)))
+                        XePermissionGuard.CanAccessContainer(destMc.Container, null, cfg.AllowLockedAutomation))
                     {
                         bool isSelected = IsContainerSelectedByAnyCharacter(destMc.Item);
                         moved += BalancePickupOutCabinet(
@@ -453,7 +453,7 @@ namespace XenoEnergistics.Storage
                     if (!_mountedContainers.TryGetValue(cabinetId, out var destMc) || destMc.Item.Removed) { continue; }
                     var destInv = destMc.Container.Inventory;
                     if (destInv == null) { continue; }
-                    if (!XeDebugMode.Enabled && !destMc.Container.HasRequiredItems(null, addMessage: false)) { continue; }
+                    if (!XePermissionGuard.CanAccessContainer(destMc.Container, null, cfg.AllowLockedAutomation)) { continue; }
                     AccumulatePickupOutQuotaDeficits(destMc.Item, destInv, quotas, result);
                 }
             }
@@ -516,7 +516,7 @@ namespace XenoEnergistics.Storage
                     }
 
                     if (!_mountedContainers.TryGetValue(srcContId, out var srcMc) || srcMc.Item.Removed) { continue; }
-                    if (!XeDebugMode.Enabled && !srcMc.Container.HasRequiredItems(null, addMessage: false)) { continue; }
+                    if (!XePermissionGuard.CanAccessContainer(srcMc.Container, null, srcCfg.AllowLockedAutomation)) { continue; }
 
                     var srcInv = srcMc.Container.Inventory;
                     if (srcInv == null) { continue; }

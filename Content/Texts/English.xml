@@ -44,8 +44,8 @@
   <xe.bus.tagsrc.vanilla>Vanilla</xe.bus.tagsrc.vanilla>
   <xe.bus.tagsrc.custom>Custom</xe.bus.tagsrc.custom>
   <xe.bus.tagsrc.any>Accept All</xe.bus.tagsrc.any>
-  <xe.bus.tagsrc.tip>Vanilla tags: %1 (click Auto-Zone above to re-sync)</xe.bus.tagsrc.tip>
-  <xe.bus.autozone>Auto-Zone</xe.bus.autozone>
+  <xe.bus.tagsrc.tip>Vanilla match: %1 (click Vanilla to reset)</xe.bus.tagsrc.tip>
+  <xe.bus.autozone>Vanilla Rules</xe.bus.autozone>
   <xe.bus.allowtags>Allow Tags</xe.bus.allowtags>
   <xe.bus.denytags>Deny Tags</xe.bus.denytags>
   <xe.bus.apply>Apply</xe.bus.apply>
@@ -57,7 +57,7 @@
   <xe.msg.extractedbackpack>Extracted %1 item(s) (overflowed into backpack)</xe.msg.extractedbackpack>
   <xe.msg.deposited>Deposited %1 item(s)</xe.msg.deposited>
   <xe.msg.busupdated>Cabinet rule updated</xe.msg.busupdated>
-  <xe.msg.autozoned>Auto-zoned cabinet filter tags</xe.msg.autozoned>
+  <xe.msg.autozoned>Reset to vanilla container rules</xe.msg.autozoned>
   <xe.msg.linked>Linked cabinet to Host Terminal</xe.msg.linked>
   <xe.msg.unlinked>Unlinked cabinet from Host Terminal</xe.msg.unlinked>
 
@@ -204,6 +204,7 @@
   <xe.ui.controller.nowireless>No wireless expansion cards slotted in Host</xe.ui.controller.nowireless>
 
   <xe.job.waitingmaterials>Waiting Materials</xe.job.waitingmaterials>
+  <xe.job.waitinglocked>Locked Cabinet</xe.job.waitinglocked>
   <xe.result.itemnotempty>Item contains stored contents and cannot be consumed or deconstructed</xe.result.itemnotempty>
   <xe.craft.badge.nomachine>No Machine</xe.craft.badge.nomachine>
   <xe.msg.bridgeupdated>Wireless bridge channel updated</xe.msg.bridgeupdated>
@@ -556,7 +557,7 @@
   <xe.tip.removeall>Remove all devices from wireless power management</xe.tip.removeall>
   <xe.tip.busrole>Cycle cabinet role: Storage / Auto-Sort Buffer / Restock Output</xe.tip.busrole>
   <xe.tip.busaccess>Cycle access mode: RW / RO / WO</xe.tip.busaccess>
-  <xe.tip.busautozone>Scan items currently stored in this cabinet and auto-generate Allow tags</xe.tip.busautozone>
+  <xe.tip.busautozone>Clear custom filter tags and follow native vanilla container rules</xe.tip.busautozone>
 
   <xe.display.world.title>XE MONITOR</xe.display.world.title>
   <xe.display.energy.label>Matrix</xe.display.energy.label>
@@ -574,9 +575,9 @@
   <xe.power.legend.gen>Total</xe.power.legend.gen>
   <xe.power.legend.load>Wireless</xe.power.legend.load>
   <xe.power.breakdown.tip>‖color:#f2c44d‖Ship Power Breakdown (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖Ship Wireless: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖XE System Self: %3 kW‖color:end‖ (Host/Drives/Machines/Panels)\n  ‖color:#4ce69e‖Matrix Charging: %4 kW‖color:end‖\n  ‖color:#8da2ad‖Other Wired Grid: %5 kW‖color:end‖ (Unenrolled lights/doors/relays)</xe.power.breakdown.tip>
-  <xe.net.autozoneall>Auto-Zone Empty</xe.net.autozoneall>
-  <xe.net.autozoneall.tip>Auto-zone only unconfigured cabinets (never overwrites custom rules)</xe.net.autozoneall.tip>
-  <xe.msg.bulkautozoned>Auto-zoned %1 empty cabinets</xe.msg.bulkautozoned>
+  <xe.net.autozoneall>Reset Vanilla</xe.net.autozoneall>
+  <xe.net.autozoneall.tip>Reset cabinets using auto-generated legacy tags back to native vanilla rules (never overwrites custom rules)</xe.net.autozoneall.tip>
+  <xe.msg.bulkautozoned>Reset %1 cabinets to vanilla rules</xe.msg.bulkautozoned>
   <xe.power.nodes.header>XE Built-in Nodes (Auto-Powered)</xe.power.nodes.header>
   <xe.power.breakdown.discharge>Matrix Discharge: %1 kW</xe.power.breakdown.discharge>
   <xe.power.breakdown.deficit>Power Deficit: %1 kW</xe.power.breakdown.deficit>
@@ -729,6 +730,8 @@
   <xe.msg.subcabslinked>Linked %1 submarine container(s) (incl. IO boxes)</xe.msg.subcabslinked>
   <xe.msg.subcabsunlinked>Unlinked %1 linked container(s)</xe.msg.subcabsunlinked>
   <xe.msg.nosubcabsfound>No new eligible submarine containers found</xe.msg.nosubcabsfound>
+  <xe.msg.subcabslinked.skiplocked>Linked %1 container(s) (skipped ID-locked)</xe.msg.subcabslinked.skiplocked>
+  <xe.msg.nosubcabsfound.locked>No containers linked: remaining cabinets are ID-locked</xe.msg.nosubcabsfound.locked>
   <xe.msg.nosubcabsunlinked>No linked containers to unlink</xe.msg.nosubcabsunlinked>
   <xe.net.sec.drives>ME Drives</xe.net.sec.drives>
   <xe.net.sec.cabinets>Linked Containers</xe.net.sec.cabinets>
@@ -739,7 +742,7 @@
   <xe.net.tags.clear>Clear</xe.net.tags.clear>
   <xe.net.tags.clear.tip>Clear both Allow and Deny tag filters</xe.net.tags.clear.tip>
   <xe.net.applyshort>OK</xe.net.applyshort>
-  <xe.net.autozone.short>Auto-Zone</xe.net.autozone.short>
+  <xe.net.autozone.short>Vanilla</xe.net.autozone.short>
   <xe.net.pickuphint>Tip: Switch role to Pickup Out to configure supply quotas and auto-crafting</xe.net.pickuphint>
   <xe.net.drivecells.header>Inserted Cell Utilization (%1 / %2 slots)</xe.net.drivecells.header>
   <xe.net.drivecells.empty>No ME storage cells inserted in this drive</xe.net.drivecells.empty>
@@ -1081,4 +1084,28 @@ Click to configure Keep Only / Stock Quota</xe.ui.cabxe.tip>
   <xe.power.grid.metrics.battery.idle>Charge %1%  Idle  Battery Bus</xe.power.grid.metrics.battery.idle>
   <xe.power.grid.tip.relay>Relay branch capped at %1 kW; higher loads draw from XE Energy Matrix or brown out.</xe.power.grid.tip.relay>
   <xe.power.grid.warn.battery>Battery discharge bus: does not charge directly from reactor</xe.power.grid.warn.battery>
+  <xe.bus.allowlocked.on>Locked Cabinet Automation: Allowed</xe.bus.allowlocked.on>
+  <xe.bus.allowlocked.off>Locked Cabinet Automation: Blocked</xe.bus.allowlocked.off>
+  <xe.bus.allowlocked.tip>Multiplayer only: allows unattended auto-craft, restock, and sorting to use this job-locked cabinet. Manual terminal access still requires the cabinet's ID card. Changing this requires the cabinet's ID card.</xe.bus.allowlocked.tip>
+  <xe.bus.allowlocked.denied>Requires this cabinet's ID card to change</xe.bus.allowlocked.denied>
+  <xe.tag.poison>Poison</xe.tag.poison>
+  <xe.tag.toxin>Toxin [Mod]</xe.tag.toxin>
+  <xe.tag.chem>Chemical</xe.tag.chem>
+  <xe.tag.ore>Ore</xe.tag.ore>
+  <xe.tag.plantitem>Plant</xe.tag.plantitem>
+  <xe.tag.seed>Seed</xe.tag.seed>
+  <xe.tag.extinguisher>Extinguisher</xe.tag.extinguisher>
+  <xe.tag.railgunammo>Railgun Ammo</xe.tag.railgunammo>
+  <xe.tag.coilgunammo>Coilgun Ammo</xe.tag.coilgunammo>
+  <xe.tag.depthchargeammo>Depth Charge</xe.tag.depthchargeammo>
+  <xe.tag.food>Food</xe.tag.food>
+  <xe.tag.geneticdevice>Genetics</xe.tag.geneticdevice>
+  <xe.tag.prosthetic>Prosthetic</xe.tag.prosthetic>
+  <xe.tag.armor>Armor</xe.tag.armor>
+  <xe.tag.helmet>Helmet</xe.tag.helmet>
+  <xe.tag.defensiveitem>Shield</xe.tag.defensiveitem>
+  <xe.tag.handlocker>Restraints</xe.tag.handlocker>
+  <xe.tag.defensebotammo>Defense Bot Ammo</xe.tag.defensebotammo>
+  <xe.bus.filter.vanillahint>Following vanilla rules (click category or drop item to customize)</xe.bus.filter.vanillahint>
+  <xe.bus.filter.vanillaany>Generic fallback locker (click category or drop item to customize)</xe.bus.filter.vanillaany>
 </infotexts>

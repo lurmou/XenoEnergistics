@@ -280,6 +280,9 @@ namespace XenoEnergistics.Protocol
         [NetworkSerialize]
         public bool RestockFromCellsOnly;
 
+        [NetworkSerialize]
+        public bool AllowLockedAutomation;
+
         public static XeNetBusRulePayload FromConfig(XeBusConfig? config)
         {
             if (config == null)
@@ -309,7 +312,8 @@ namespace XenoEnergistics.Protocol
                 InvertKeepList = config.InvertKeepList,
                 AutoReclaimExcess = config.AutoReclaimExcess,
                 ReclaimUnlisted = config.ReclaimUnlisted,
-                RestockFromCellsOnly = config.RestockFromCellsOnly
+                RestockFromCellsOnly = config.RestockFromCellsOnly,
+                AllowLockedAutomation = config.AllowLockedAutomation
             };
         }
 
@@ -329,13 +333,14 @@ namespace XenoEnergistics.Protocol
                 InvertKeepList = InvertKeepList,
                 AutoReclaimExcess = AutoReclaimExcess,
                 ReclaimUnlisted = ReclaimUnlisted,
-                RestockFromCellsOnly = RestockFromCellsOnly
+                RestockFromCellsOnly = RestockFromCellsOnly,
+                AllowLockedAutomation = AllowLockedAutomation
             };
         }
 
         public readonly string ToSignature()
         {
-            return $"{Priority}:{(int)Role}:{(int)AccessMode}:{EvictEmptyItems}:{AutoCraftMissing}:{InvertKeepList}:{AutoReclaimExcess}:{ReclaimUnlisted}:{RestockFromCellsOnly}:{AllowTags ?? ""}|{DenyTags ?? ""}|{StockQuota ?? ""}|{KeepList ?? ""}";
+            return $"{Priority}:{(int)Role}:{(int)AccessMode}:{EvictEmptyItems}:{AutoCraftMissing}:{InvertKeepList}:{AutoReclaimExcess}:{ReclaimUnlisted}:{RestockFromCellsOnly}:{AllowLockedAutomation}:{AllowTags ?? ""}|{DenyTags ?? ""}|{StockQuota ?? ""}|{KeepList ?? ""}";
         }
     }
 

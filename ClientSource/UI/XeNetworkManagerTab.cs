@@ -227,6 +227,8 @@ namespace XenoEnergistics.UI
         private GUIImage? busRoleBufferIcon;
         private GUIImage? busRolePickupIcon;
         private GUITextBlock? busPriorityLabel;
+        private GUIButton? busAllowLockedBtn;
+        private GUIImage? busAllowLockedIcon;
         private GUIButton? busRwBtn;
         private GUIButton? busRoBtn;
         private GUIButton? busWoBtn;

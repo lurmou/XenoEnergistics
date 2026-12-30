@@ -463,7 +463,7 @@ namespace XenoEnergistics.UI
                     {
                         XeJobState.Running or XeJobState.Collecting => 3,
                         XeJobState.WaitingPower or XeJobState.WaitingStorage => 2,
-                        XeJobState.Queued when j.StatusKey is "xe.job.waitingmaterials" or "xe.job.waitingpower" or "xe.job.machineoccupied" => 2,
+                        XeJobState.Queued when j.StatusKey is "xe.job.waitingmaterials" or "xe.job.waitinglocked" or "xe.job.waitingpower" or "xe.job.machineoccupied" => 2,
                         _ => 1
                     };
                     if (rank > bestRank)
@@ -729,14 +729,14 @@ namespace XenoEnergistics.UI
             Color stateColor = j.State switch
             {
                 XeJobState.WaitingPower or XeJobState.WaitingStorage => GUIStyle.Orange,
-                XeJobState.Queued when j.StatusKey is "xe.job.waitingmaterials" or "xe.job.waitingpower" or "xe.job.machineoccupied" => GUIStyle.Orange,
+                XeJobState.Queued when j.StatusKey is "xe.job.waitingmaterials" or "xe.job.waitinglocked" or "xe.job.waitingpower" or "xe.job.machineoccupied" => GUIStyle.Orange,
                 XeJobState.Running or XeJobState.Collecting => GUIStyle.Green,
                 _ => GUIStyle.TextColorNormal
             };
             Color barColor = j.State switch
             {
                 XeJobState.WaitingPower or XeJobState.WaitingStorage => GUIStyle.Orange,
-                XeJobState.Queued when j.StatusKey is "xe.job.waitingmaterials" or "xe.job.waitingpower" or "xe.job.machineoccupied" => GUIStyle.Orange,
+                XeJobState.Queued when j.StatusKey is "xe.job.waitingmaterials" or "xe.job.waitinglocked" or "xe.job.waitingpower" or "xe.job.machineoccupied" => GUIStyle.Orange,
                 XeJobState.Running or XeJobState.Collecting => GUIStyle.ColorInventoryFull,
                 _ => GUIStyle.Blue
             };

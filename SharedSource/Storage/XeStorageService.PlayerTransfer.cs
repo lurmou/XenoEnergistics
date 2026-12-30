@@ -176,7 +176,7 @@ namespace XenoEnergistics.Storage
                         var inv = mc.Container.Inventory;
                         if (inv == null) { continue; }
 
-                        if (!XeDebugMode.Enabled && !mc.Container.HasRequiredItems(actor, addMessage: false))
+                        if (!XePermissionGuard.CanAccessContainer(mc.Container, actor))
                         {
                             if (ContainerContainsKey(inv, key))
                             {

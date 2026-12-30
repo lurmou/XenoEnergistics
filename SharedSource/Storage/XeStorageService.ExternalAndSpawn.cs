@@ -343,7 +343,7 @@ namespace XenoEnergistics.Storage
             foreach (var ic in containers)
             {
                 if (ic?.Inventory == null) { continue; }
-                if (!XeDebugMode.Enabled && actor != null && !ic.HasRequiredItems(actor, addMessage: false))
+                if (!XePermissionGuard.CanAccessContainer(ic, actor))
                 {
                     lastFailCode = XeResultCode.AccessDenied;
                     return 0;

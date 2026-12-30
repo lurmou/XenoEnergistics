@@ -67,7 +67,7 @@ namespace XenoEnergistics.Storage
             {
                 return false;
             }
-            if (actor != null && !XeDebugMode.Enabled && !mc.Container.HasRequiredItems(actor, addMessage: false))
+            if (!XePermissionGuard.CanAccessContainer(mc.Container, actor))
             {
                 return false;
             }
@@ -597,7 +597,7 @@ namespace XenoEnergistics.Storage
                 if (!_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
                 var inv = mc.Container.Inventory;
                 if (inv == null || !mc.Container.CanBeContained(item) || !inv.CanBePut(item)) { continue; }
-                if (actor != null && !XeDebugMode.Enabled && !mc.Container.HasRequiredItems(actor, addMessage: false)) { continue; }
+                if (!XePermissionGuard.CanAccessContainer(mc.Container, actor)) { continue; }
 
                 if (cfg.Role == XeBusRole.PickupOut)
                 {
@@ -690,7 +690,7 @@ namespace XenoEnergistics.Storage
                         if (!_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
                         if (mc.Item.HasTag(Tags.AllowCleanup)) { continue; }
                         if (mc.Container.Inventory == null) { continue; }
-                        if (!XeDebugMode.Enabled && !mc.Container.HasRequiredItems(null, addMessage: false)) { continue; }
+                        if (!XePermissionGuard.CanAccessContainer(mc.Container, null, cfg.AllowLockedAutomation)) { continue; }
                         if (mc.Container.CanBeContained(item) && mc.Container.Inventory.CanBePut(item))
                         {
                             return true;

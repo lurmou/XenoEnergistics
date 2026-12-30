@@ -44,8 +44,8 @@
   <xe.bus.tagsrc.vanilla>Varsayılan</xe.bus.tagsrc.vanilla>
   <xe.bus.tagsrc.custom>Özel</xe.bus.tagsrc.custom>
   <xe.bus.tagsrc.any>Tümü</xe.bus.tagsrc.any>
-  <xe.bus.tagsrc.tip>Orijinal etiketler: %1 (yeniden eşitlemek için Otomatik Bölge)</xe.bus.tagsrc.tip>
-  <xe.bus.autozone>Oto-Bölge</xe.bus.autozone>
+  <xe.bus.tagsrc.tip>Temel kurallar: %1 (sıfırlamak için Temel'e tıkla)</xe.bus.tagsrc.tip>
+  <xe.bus.autozone>Temel</xe.bus.autozone>
   <xe.bus.allowtags>İzinli Etiketler</xe.bus.allowtags>
   <xe.bus.denytags>Hariç Etiketler</xe.bus.denytags>
   <xe.bus.apply>Uygula</xe.bus.apply>
@@ -57,7 +57,7 @@
   <xe.msg.extractedbackpack>%1 eşya alındı (fazlası sırt çantasına kondu)</xe.msg.extractedbackpack>
   <xe.msg.deposited>%1 eşya yatırıldı</xe.msg.deposited>
   <xe.msg.busupdated>Dolap kuralı güncellendi</xe.msg.busupdated>
-  <xe.msg.autozoned>Dolap filtre etiketleri otomatik oluşturuldu</xe.msg.autozoned>
+  <xe.msg.autozoned>Varsayılan dolap kurallarına sıfırlandı</xe.msg.autozoned>
   <xe.msg.linked>Dolap Ana Terminale bağlandı</xe.msg.linked>
   <xe.msg.unlinked>Dolap bağlantısı kesildi</xe.msg.unlinked>
 
@@ -204,6 +204,7 @@
   <xe.ui.controller.nowireless>Ana Terminalde kablosuz genişletme kartı takılı değil</xe.ui.controller.nowireless>
 
   <xe.job.waitingmaterials>Malzeme Bekliyor</xe.job.waitingmaterials>
+  <xe.job.waitinglocked>ID Kilitli Dolap</xe.job.waitinglocked>
   <xe.result.itemnotempty>Eşya içinde içerik barındırıyor; tüketilemez veya parçalanamaz</xe.result.itemnotempty>
   <xe.craft.badge.nomachine>Makine Yok</xe.craft.badge.nomachine>
   <xe.msg.bridgeupdated>Kablosuz köprü kanalı güncellendi</xe.msg.bridgeupdated>
@@ -556,7 +557,7 @@
   <xe.tip.removeall>Tüm cihazları kablosuz güç yönetiminden çıkar</xe.tip.removeall>
   <xe.tip.busrole>Dolap rolü: Depo / Oto-Topla Tamponu / İkmal Çıkışı</xe.tip.busrole>
   <xe.tip.busaccess>Erişim modu: RW / RO / WO</xe.tip.busaccess>
-  <xe.tip.busautozone>Bu dolaptaki mevcut eşyaları tarar ve otomatik İzinli Etiketler oluşturur</xe.tip.busautozone>
+  <xe.tip.busautozone>Özel filtreleri temizle ve oyunun temel dolap kurallarını izle</xe.tip.busautozone>
 
   <xe.display.world.title>XE MONİTÖR</xe.display.world.title>
   <xe.display.energy.label>Matris</xe.display.energy.label>
@@ -574,9 +575,9 @@
   <xe.power.legend.gen>Toplam</xe.power.legend.gen>
   <xe.power.legend.load>Kablosuz</xe.power.legend.load>
   <xe.power.breakdown.tip>‖color:#f2c44d‖Gemi Güç Dağılımı (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖Gemi Kablosuz: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖XE Sistemi: %3 kW‖color:end‖ (Ana/Sürücü/Makine/Panel)\n  ‖color:#4ce69e‖Matris Şarjı: %4 kW‖color:end‖\n  ‖color:#8da2ad‖Diğer Kablolu: %5 kW‖color:end‖ (ışıklar/kapılar/röleler)</xe.power.breakdown.tip>
-  <xe.net.autozoneall>Boşları Otomatik Böl</xe.net.autozoneall>
-  <xe.net.autozoneall.tip>Yalnızca filtresiz dolapları otomatik bölgeler (özel kuralları ezmez)</xe.net.autozoneall.tip>
-  <xe.msg.bulkautozoned>%1 boş dolap otomatik bölgelendi</xe.msg.bulkautozoned>
+  <xe.net.autozoneall>Temele Sıfırla</xe.net.autozoneall>
+  <xe.net.autozoneall.tip>Eski otomatik etiketli dolapları temel kurallara sıfırlar (özel kurallara dokunmaz)</xe.net.autozoneall.tip>
+  <xe.msg.bulkautozoned>%1 dolap temel kurallara sıfırlandı</xe.msg.bulkautozoned>
   <xe.power.nodes.header>XE Dahili Düğümler (Otomatik Güç)</xe.power.nodes.header>
   <xe.power.breakdown.discharge>Matris Deşarjı: %1 kW</xe.power.breakdown.discharge>
   <xe.power.breakdown.deficit>Güç Açığı: %1 kW</xe.power.breakdown.deficit>
@@ -729,6 +730,8 @@
   <xe.msg.subcabslinked>%1 denizaltı kabı bağlandı (IO kutuları dahil)</xe.msg.subcabslinked>
   <xe.msg.subcabsunlinked>%1 bağlı kap ayrıldı</xe.msg.subcabsunlinked>
   <xe.msg.nosubcabsfound>Yeni uygun denizaltı kabı bulunamadı</xe.msg.nosubcabsfound>
+  <xe.msg.subcabslinked.skiplocked>%1 kap bağlandı (ID kilitli olanlar atlandı)</xe.msg.subcabslinked.skiplocked>
+  <xe.msg.nosubcabsfound.locked>Yeni kap bağlanmadı: kalan dolaplar ID kilitli</xe.msg.nosubcabsfound.locked>
   <xe.msg.nosubcabsunlinked>Ayrılacak bağlı kap yok</xe.msg.nosubcabsunlinked>
   <xe.net.sec.drives>ME Sürücüleri</xe.net.sec.drives>
   <xe.net.sec.cabinets>Bağlı Kaplar</xe.net.sec.cabinets>
@@ -739,7 +742,7 @@
   <xe.net.tags.clear>Temizle</xe.net.tags.clear>
   <xe.net.tags.clear.tip>Hem İzinli hem Hariç etiket filtrelerini temizler</xe.net.tags.clear.tip>
   <xe.net.applyshort>Tamam</xe.net.applyshort>
-  <xe.net.autozone.short>Oto-Bölge</xe.net.autozone.short>
+  <xe.net.autozone.short>Temel</xe.net.autozone.short>
   <xe.net.pickuphint>İpucu: İkmal kotaları ve oto-üretim için rolü İkmal olarak değiştirin</xe.net.pickuphint>
   <xe.net.drivecells.header>Takılı Hücre Kullanımı (%1 / %2 yuva)</xe.net.drivecells.header>
   <xe.net.drivecells.empty>Bu sürücüde takılı ME depolama hücresi yok</xe.net.drivecells.empty>
@@ -1081,4 +1084,28 @@ Yalnızca Tut / Stok Kotası yapılandırmak için tıklayın</xe.ui.cabxe.tip>
   <xe.power.grid.metrics.battery.idle>Charge %1%  Idle  Battery Bus</xe.power.grid.metrics.battery.idle>
   <xe.power.grid.tip.relay>Relay branch capped at %1 kW; higher loads draw from XE Energy Matrix or brown out.</xe.power.grid.tip.relay>
   <xe.power.grid.warn.battery>Battery discharge bus: does not charge directly from reactor</xe.power.grid.warn.battery>
+  <xe.bus.allowlocked.on>Kilitli dolap otomasyonu: İzinli</xe.bus.allowlocked.on>
+  <xe.bus.allowlocked.off>Kilitli dolap otomasyonu: Engelli</xe.bus.allowlocked.off>
+  <xe.bus.allowlocked.tip>Yalnızca çok oyunculu: otomatik üretim, ikmal ve sıralamanın meslek kilitli bu dolabı kullanmasına izin verir. Terminalden manuel erişim hâlâ dolabın kimlik kartını gerektirir. Bu ayarı değiştirmek de dolabın kimlik kartını gerektirir.</xe.bus.allowlocked.tip>
+  <xe.bus.allowlocked.denied>Değiştirmek için bu dolabın kimlik kartı gerekir</xe.bus.allowlocked.denied>
+  <xe.tag.poison>Zehir</xe.tag.poison>
+  <xe.tag.toxin>Toksin [Mod]</xe.tag.toxin>
+  <xe.tag.chem>Kimyasal</xe.tag.chem>
+  <xe.tag.ore>Cevher</xe.tag.ore>
+  <xe.tag.plantitem>Bitki</xe.tag.plantitem>
+  <xe.tag.seed>Tohum</xe.tag.seed>
+  <xe.tag.extinguisher>Söndürücü</xe.tag.extinguisher>
+  <xe.tag.railgunammo>Raylı Top Cephanesi</xe.tag.railgunammo>
+  <xe.tag.coilgunammo>Bobin Topu Cephanesi</xe.tag.coilgunammo>
+  <xe.tag.depthchargeammo>Derinlik Bombası</xe.tag.depthchargeammo>
+  <xe.tag.food>Yiyecek</xe.tag.food>
+  <xe.tag.geneticdevice>Genetik</xe.tag.geneticdevice>
+  <xe.tag.prosthetic>Protez</xe.tag.prosthetic>
+  <xe.tag.armor>Zırh</xe.tag.armor>
+  <xe.tag.helmet>Kask</xe.tag.helmet>
+  <xe.tag.defensiveitem>Kalkan</xe.tag.defensiveitem>
+  <xe.tag.handlocker>Kelepçe</xe.tag.handlocker>
+  <xe.tag.defensebotammo>Robot Cephanesi</xe.tag.defensebotammo>
+  <xe.bus.filter.vanillahint>Temel kurallar izleniyor (özelleştirmek için kategori seç veya eşya bırak)</xe.bus.filter.vanillahint>
+  <xe.bus.filter.vanillaany>Genel dolap (özelleştirmek için kategori seç veya eşya bırak)</xe.bus.filter.vanillaany>
 </infotexts>

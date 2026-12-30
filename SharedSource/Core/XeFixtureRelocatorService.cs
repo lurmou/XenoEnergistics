@@ -661,7 +661,7 @@ namespace XenoEnergistics.Core
 
                     foreach (var ic in target.GetComponents<ItemContainer>())
                     {
-                        if (ic != null && !ic.HasRequiredItems(actor, addMessage: false))
+                        if (ic != null && !XePermissionGuard.CanAccessContainer(ic, actor))
                         {
                             failReasonKey = "xe.result.accessdenied";
                             return false;

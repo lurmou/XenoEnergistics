@@ -153,7 +153,7 @@ namespace XenoEnergistics.UI
             };
 
             // Row 1: Compact AE2-style icon policy presets | Access icons | Priority stepper
-            int r1Btn = Math.Max(26, GUI.IntScale(36f));
+            int r1Btn = Math.Max(24, GUI.IntScale(32f));
             int r1Gap = XeUiKit.GapXs;
             var row1 = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.19f), driveConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
@@ -279,7 +279,7 @@ namespace XenoEnergistics.UI
             };
 
             // Row 1: Unified AE2-style icon segmented row — Role icons | Access icons | Priority stepper
-            int b1Btn = Math.Max(26, GUI.IntScale(36f));
+            int b1Btn = Math.Max(24, GUI.IntScale(32f));
             int b1Gap = XeUiKit.GapXs;
             busRoleRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.17f), busConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
@@ -341,6 +341,21 @@ namespace XenoEnergistics.UI
                 () => AdjustBusPriority(-1),
                 () => AdjustBusPriority(1),
                 out busPriorityLabel);
+
+            busAllowLockedBtn = XeUiKit.SquareIconButton(row1.RectTransform, b1Btn,
+                XeRuleIconHelper.GetLockIconSprite(locked: true),
+                TextManager.Get("xe.bus.allowlocked.tip").Fallback("Multiplayer only: allow automation on this job-locked cabinet"),
+                () =>
+                {
+                    if (suppressControlEvents) { return; }
+                    workingBus.AllowLockedAutomation = !workingBus.AllowLockedAutomation;
+                    CommitBusConfig();
+                },
+                out busAllowLockedIcon,
+                XeUiPalette.StatusOrange,
+                iconScale: 0.72f);
+            busAllowLockedBtn.Visible = false;
+            busAllowLockedBtn.IgnoreLayoutGroups = true;
 
             // Conditional PickupOut flags strip (hidden for Storage / BufferIn to reclaim vertical height)
             busPickupFlagsRow = new GUILayoutGroup(new RectTransform(new Vector2(1f, 0.115f), busConfigGroup.RectTransform), isHorizontal: true, Anchor.CenterLeft)
@@ -621,7 +636,7 @@ namespace XenoEnergistics.UI
         private GUIButton BuildCategoryChipsRow(GUILayoutGroup parent, float heightRatio, List<ChipControl> chipList, bool isBus)
         {
             chipList.Clear();
-            int chipSz = Math.Max(26, GUI.IntScale(36f));
+            int chipSz = Math.Max(24, GUI.IntScale(32f));
             var row = new GUILayoutGroup(new RectTransform(new Vector2(1f, heightRatio), parent.RectTransform), isHorizontal: true, Anchor.CenterLeft)
             {
                 Stretch = false,
@@ -717,9 +732,9 @@ namespace XenoEnergistics.UI
                     XeUiKit.NormalizeStretchWeights(
                         driveConfigGroup,
                         0.88f,
-                        (driveConfigGroup.GetChild(0), 0.19f),
-                        (driveConfigGroup.GetChild(1), 0.22f),
-                        (driveConfigGroup.GetChild(2), 0.32f),
+                        (driveConfigGroup.GetChild(0), 0.21f),
+                        (driveConfigGroup.GetChild(1), 0.23f),
+                        (driveConfigGroup.GetChild(2), 0.29f),
                         (driveConfigGroup.GetChild(3), 0.15f));
                 }
                 else
@@ -727,9 +742,9 @@ namespace XenoEnergistics.UI
                     XeUiKit.NormalizeStretchWeights(
                         driveConfigGroup,
                         0.96f,
-                        (driveConfigGroup.GetChild(0), 0.20f),
+                        (driveConfigGroup.GetChild(0), 0.24f),
                         (driveConfigGroup.GetChild(1), 0.26f),
-                        (driveConfigGroup.GetChild(2), 0.46f),
+                        (driveConfigGroup.GetChild(2), 0.42f),
                         (driveConfigGroup.GetChild(3), 0.15f));
                 }
             }
@@ -741,35 +756,35 @@ namespace XenoEnergistics.UI
                     XeUiKit.NormalizeStretchWeights(
                         busConfigGroup,
                         0.90f,
-                        (busConfigGroup.GetChild(0), 0.13f),
-                        (busConfigGroup.GetChild(1), 0.09f),
-                        (busConfigGroup.GetChild(2), 0.14f),
-                        (busConfigGroup.GetChild(3), 0.20f),
-                        (busConfigGroup.GetChild(4), 0.20f),
-                        (busConfigGroup.GetChild(5), 0.14f));
+                        (busConfigGroup.GetChild(0), 0.16f),
+                        (busConfigGroup.GetChild(1), 0.10f),
+                        (busConfigGroup.GetChild(2), 0.16f),
+                        (busConfigGroup.GetChild(3), 0.18f),
+                        (busConfigGroup.GetChild(4), 0.18f),
+                        (busConfigGroup.GetChild(5), 0.13f));
                 }
                 else if (isPickup)
                 {
                     XeUiKit.NormalizeStretchWeights(
                         busConfigGroup,
                         0.96f,
-                        (busConfigGroup.GetChild(0), 0.14f),
+                        (busConfigGroup.GetChild(0), 0.17f),
                         (busConfigGroup.GetChild(1), 0.10f),
-                        (busConfigGroup.GetChild(2), 0.16f),
-                        (busConfigGroup.GetChild(3), 0.26f),
-                        (busConfigGroup.GetChild(4), 0.26f),
-                        (busConfigGroup.GetChild(5), 0.14f));
+                        (busConfigGroup.GetChild(2), 0.17f),
+                        (busConfigGroup.GetChild(3), 0.25f),
+                        (busConfigGroup.GetChild(4), 0.25f),
+                        (busConfigGroup.GetChild(5), 0.13f));
                 }
                 else if (rawExprExpanded)
                 {
                     XeUiKit.NormalizeStretchWeights(
                         busConfigGroup,
                         0.92f,
-                        (busConfigGroup.GetChild(0), 0.14f),
+                        (busConfigGroup.GetChild(0), 0.17f),
                         (busConfigGroup.GetChild(1), 0.10f),
-                        (busConfigGroup.GetChild(2), 0.15f),
-                        (busConfigGroup.GetChild(3), 0.25f),
-                        (busConfigGroup.GetChild(4), 0.25f),
+                        (busConfigGroup.GetChild(2), 0.17f),
+                        (busConfigGroup.GetChild(3), 0.23f),
+                        (busConfigGroup.GetChild(4), 0.23f),
                         (busConfigGroup.GetChild(5), 0.13f));
                 }
                 else
@@ -777,12 +792,12 @@ namespace XenoEnergistics.UI
                     XeUiKit.NormalizeStretchWeights(
                         busConfigGroup,
                         0.96f,
-                        (busConfigGroup.GetChild(0), 0.14f),
+                        (busConfigGroup.GetChild(0), 0.19f),
                         (busConfigGroup.GetChild(1), 0.10f),
-                        (busConfigGroup.GetChild(2), 0.16f),
-                        (busConfigGroup.GetChild(3), 0.31f),
-                        (busConfigGroup.GetChild(4), 0.33f),
-                        (busConfigGroup.GetChild(5), 0.14f));
+                        (busConfigGroup.GetChild(2), 0.19f),
+                        (busConfigGroup.GetChild(3), 0.28f),
+                        (busConfigGroup.GetChild(4), 0.28f),
+                        (busConfigGroup.GetChild(5), 0.13f));
                 }
             }
         }

@@ -44,8 +44,8 @@
   <xe.bus.tagsrc.vanilla>바닐라 따름</xe.bus.tagsrc.vanilla>
   <xe.bus.tagsrc.custom>사용자 지정</xe.bus.tagsrc.custom>
   <xe.bus.tagsrc.any>전체 허용</xe.bus.tagsrc.any>
-  <xe.bus.tagsrc.tip>바닐라 태그: %1 (우상단 자동 구역 클릭 시 재동기화)</xe.bus.tagsrc.tip>
-  <xe.bus.autozone>자동 분류</xe.bus.autozone>
+  <xe.bus.tagsrc.tip>기본 분류: %1 (기본 클릭 시 초기화)</xe.bus.tagsrc.tip>
+  <xe.bus.autozone>기본 규칙</xe.bus.autozone>
   <xe.bus.allowtags>허용 태그</xe.bus.allowtags>
   <xe.bus.denytags>제외 태그</xe.bus.denytags>
   <xe.bus.apply>적용</xe.bus.apply>
@@ -57,7 +57,7 @@
   <xe.msg.extractedbackpack>아이템 %1개를 꺼냈습니다 (배낭에 자동 수납)</xe.msg.extractedbackpack>
   <xe.msg.deposited>아이템 %1개를 보관했습니다</xe.msg.deposited>
   <xe.msg.busupdated>캐비닛 규칙이 업데이트되었습니다</xe.msg.busupdated>
-  <xe.msg.autozoned>캐비닛 필터 태그가 자동 생성되었습니다</xe.msg.autozoned>
+  <xe.msg.autozoned>기본 보관함 규칙으로 복원되었습니다</xe.msg.autozoned>
   <xe.msg.linked>캐비닛을 호스트 터미널에 연결했습니다</xe.msg.linked>
   <xe.msg.unlinked>캐비닛 연결을 해제했습니다</xe.msg.unlinked>
 
@@ -204,6 +204,7 @@
   <xe.ui.controller.nowireless>호스트에 장착된 무선 확장 카드가 없습니다</xe.ui.controller.nowireless>
 
   <xe.job.waitingmaterials>재료 대기 중</xe.job.waitingmaterials>
+  <xe.job.waitinglocked>ID 잠금 대기 중</xe.job.waitinglocked>
   <xe.result.itemnotempty>내용물이 들어 있는 아이템은 소모하거나 분해할 수 없습니다</xe.result.itemnotempty>
   <xe.craft.badge.nomachine>기계 없음</xe.craft.badge.nomachine>
   <xe.msg.bridgeupdated>무선 브리지 채널이 업데이트되었습니다</xe.msg.bridgeupdated>
@@ -556,7 +557,7 @@
   <xe.tip.removeall>모든 장치를 무선 전력 관리에서 제거합니다</xe.tip.removeall>
   <xe.tip.busrole>캐비닛 역할 전환: 일반 저장 / 자동 수거 버퍼 / 보급 출력</xe.tip.busrole>
   <xe.tip.busaccess>접근 모드 전환: 읽기/쓰기(RW) / 읽기 전용(RO) / 쓰기 전용(WO)</xe.tip.busaccess>
-  <xe.tip.busautozone>이 캐비닛에 보관된 아이템을 스캔해 허용 태그를 자동 생성합니다</xe.tip.busautozone>
+  <xe.tip.busautozone>사용자 지정 필터를 지우고 게임 기본 보관함 규칙을 따릅니다</xe.tip.busautozone>
 
   <xe.display.world.title>XE 모니터</xe.display.world.title>
   <xe.display.energy.label>매트릭스</xe.display.energy.label>
@@ -574,9 +575,9 @@
   <xe.power.legend.gen>총 발전</xe.power.legend.gen>
   <xe.power.legend.load>무선</xe.power.legend.load>
   <xe.power.breakdown.tip>‖color:#f2c44d‖함내 전력 내역 (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖함내 무선 부하: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖XE 시스템 자체 소비: %3 kW‖color:end‖ (호스트/드라이브/기계/패널)\n  ‖color:#4ce69e‖매트릭스 충전: %4 kW‖color:end‖\n  ‖color:#8da2ad‖기타 유선 전력망: %5 kW‖color:end‖ (미등록 조명/문/릴레이 등)</xe.power.breakdown.tip>
-  <xe.net.autozoneall>빈 보관함 자동 분류</xe.net.autozoneall>
-  <xe.net.autozoneall.tip>필터가 비어 있는 보관함만 자동 분류합니다 (사용자 규칙 유지)</xe.net.autozoneall.tip>
-  <xe.msg.bulkautozoned>빈 보관함 %1개 자동 분류 완료</xe.msg.bulkautozoned>
+  <xe.net.autozoneall>기본 규칙 복원</xe.net.autozoneall>
+  <xe.net.autozoneall.tip>이전 자동 생성 태그를 쓰는 보관함만 기본 규칙으로 복원합니다 (사용자 지정 규칙 유지)</xe.net.autozoneall.tip>
+  <xe.msg.bulkautozoned>보관함 %1개를 기본 규칙으로 복원했습니다</xe.msg.bulkautozoned>
   <xe.power.nodes.header>XE 내장 노드 전력 (자동 공급)</xe.power.nodes.header>
   <xe.power.breakdown.discharge>매트릭스 방전: %1 kW</xe.power.breakdown.discharge>
   <xe.power.breakdown.deficit>전력 부족: %1 kW</xe.power.breakdown.deficit>
@@ -729,6 +730,8 @@
   <xe.msg.subcabslinked>잠수함 컨테이너 %1개(IO 박스 포함)를 연결했습니다</xe.msg.subcabslinked>
   <xe.msg.subcabsunlinked>연결된 컨테이너 %1개를 해제했습니다</xe.msg.subcabsunlinked>
   <xe.msg.nosubcabsfound>새로 연결할 수 있는 잠수함 컨테이너가 없습니다</xe.msg.nosubcabsfound>
+  <xe.msg.subcabslinked.skiplocked>컨테이너 %1개 연결됨 (ID 잠금 제외)</xe.msg.subcabslinked.skiplocked>
+  <xe.msg.nosubcabsfound.locked>연결된 컨테이너 없음: 대상이 ID 잠금 상태입니다</xe.msg.nosubcabsfound.locked>
   <xe.msg.nosubcabsunlinked>해제할 연결된 컨테이너가 없습니다</xe.msg.nosubcabsunlinked>
   <xe.net.sec.drives>ME 드라이브</xe.net.sec.drives>
   <xe.net.sec.cabinets>연결된 컨테이너</xe.net.sec.cabinets>
@@ -739,7 +742,7 @@
   <xe.net.tags.clear>초기화</xe.net.tags.clear>
   <xe.net.tags.clear.tip>허용 및 제외 태그 필터를 모두 지웁니다</xe.net.tags.clear.tip>
   <xe.net.applyshort>확인</xe.net.applyshort>
-  <xe.net.autozone.short>자동 분류</xe.net.autozone.short>
+  <xe.net.autozone.short>기본</xe.net.autozone.short>
   <xe.net.pickuphint>팁: 역할을 '보급 출력'으로 변경하면 보급 할당량과 자동 제작을 설정할 수 있습니다</xe.net.pickuphint>
   <xe.net.drivecells.header>장착 셀 사용 현황 (%1 / %2 슬롯)</xe.net.drivecells.header>
   <xe.net.drivecells.empty>이 드라이브에 장착된 ME 저장 셀이 없습니다</xe.net.drivecells.empty>
@@ -1081,4 +1084,28 @@
   <xe.power.grid.metrics.battery.idle>Charge %1%  Idle  Battery Bus</xe.power.grid.metrics.battery.idle>
   <xe.power.grid.tip.relay>Relay branch capped at %1 kW; higher loads draw from XE Energy Matrix or brown out.</xe.power.grid.tip.relay>
   <xe.power.grid.warn.battery>Battery discharge bus: does not charge directly from reactor</xe.power.grid.warn.battery>
+  <xe.bus.allowlocked.on>잠금 보관함 자동화: 허용</xe.bus.allowlocked.on>
+  <xe.bus.allowlocked.off>잠금 보관함 자동화: 차단</xe.bus.allowlocked.off>
+  <xe.bus.allowlocked.tip>멀티플레이 전용: 자동 제작, 보충 및 분류 작업에서 이 직업 잠금 보관함을 사용할 수 있도록 허용합니다. 터미널을 통한 수동 접근에는 여전히 해당 보관함의 ID 카드가 필요합니다. 변경 시에도 해당 ID 카드가 필요합니다.</xe.bus.allowlocked.tip>
+  <xe.bus.allowlocked.denied>변경하려면 이 보관함의 ID 카드가 필요합니다</xe.bus.allowlocked.denied>
+  <xe.tag.poison>독약</xe.tag.poison>
+  <xe.tag.toxin>독소 [Mod]</xe.tag.toxin>
+  <xe.tag.chem>화학 물질</xe.tag.chem>
+  <xe.tag.ore>광석</xe.tag.ore>
+  <xe.tag.plantitem>식물</xe.tag.plantitem>
+  <xe.tag.seed>씨앗</xe.tag.seed>
+  <xe.tag.extinguisher>소화기</xe.tag.extinguisher>
+  <xe.tag.railgunammo>레일건 탄약</xe.tag.railgunammo>
+  <xe.tag.coilgunammo>코일건 탄약</xe.tag.coilgunammo>
+  <xe.tag.depthchargeammo>폭뢰</xe.tag.depthchargeammo>
+  <xe.tag.food>음식</xe.tag.food>
+  <xe.tag.geneticdevice>유전자 장비</xe.tag.geneticdevice>
+  <xe.tag.prosthetic>의지</xe.tag.prosthetic>
+  <xe.tag.armor>방어구</xe.tag.armor>
+  <xe.tag.helmet>헬멧</xe.tag.helmet>
+  <xe.tag.defensiveitem>방패</xe.tag.defensiveitem>
+  <xe.tag.handlocker>수갑</xe.tag.handlocker>
+  <xe.tag.defensebotammo>방어 로봇 탄약</xe.tag.defensebotammo>
+  <xe.bus.filter.vanillahint>기본 규칙 따르는 중 (카테고리 클릭 또는 아이템 드롭으로 사용자 지정)</xe.bus.filter.vanillahint>
+  <xe.bus.filter.vanillaany>일반 공용 보관함 (카테고리 클릭 또는 아이템 드롭으로 사용자 지정)</xe.bus.filter.vanillaany>
 </infotexts>

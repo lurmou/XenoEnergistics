@@ -13,6 +13,7 @@ namespace XenoEnergistics.Storage
     public sealed partial class XeStorageService
     {
         public bool LastPullFailedDueToTargetSpace { get; private set; }
+        public bool LastPullFailedDueToLockedContainer { get; private set; }
 
         public bool TryPullItemsForMachine(
             ushort gridId,
@@ -28,6 +29,7 @@ namespace XenoEnergistics.Storage
             pendingVirtualSpawns = 0;
             LastPullFailureReason = null;
             LastPullFailedDueToTargetSpace = false;
+            LastPullFailedDueToLockedContainer = false;
 
             if (gridId == 0 || requests == null || requests.Count == 0 || targetInventory == null)
             {
@@ -84,6 +86,7 @@ namespace XenoEnergistics.Storage
                     int diagMatchedId = 0;
                     int diagRejectedUnsafe = 0;
                     int diagRejectedCond = 0;
+                    int diagLockedMatch = 0;
                     float diagSampleRejectedCond = -1f;
 
                     if (linkedCabinets != null)
@@ -98,9 +101,22 @@ namespace XenoEnergistics.Storage
                                 continue;
                             }
                             if (_pendingUnmountContainerIds.Contains(containerId) || !_mountedContainers.TryGetValue(containerId, out var mc) || mc.Item.Removed) { continue; }
-                            if (!XeDebugMode.Enabled && !mc.Container.HasRequiredItems(actor, addMessage: false)) { continue; }
                             var inv = mc.Container.Inventory;
                             if (inv == null) { continue; }
+                            if (!XePermissionGuard.CanAccessContainer(mc.Container, actor, cfg.AllowLockedAutomation))
+                            {
+                                using var lockedSnap = XeInventorySnapshot.SnapshotAll(inv);
+                                for (int li = 0; li < lockedSnap.Count; li++)
+                                {
+                                    var lit = lockedSnap[li];
+                                    if (lit?.Prefab == null || lit.Removed) { continue; }
+                                    for (int ai = 0; ai < req.AcceptedIdentifiers.Count; ai++)
+                                    {
+                                        if (lit.Prefab.Identifier == req.AcceptedIdentifiers[ai]) { diagLockedMatch++; break; }
+                                    }
+                                }
+                                continue;
+                            }
                             scannedBusConts++;
 
                             CollectPhysicalMachinePullCandidates(
@@ -372,6 +388,7 @@ namespace XenoEnergistics.Storage
                     {
                         int spaceRejected = diagRejectedCanBePut + diagRejectedHowMany + diagRejectedReserve;
                         LastPullFailedDueToTargetSpace = spaceRejected > 0 && (pulledForReq + spaceRejected) >= req.Amount;
+                        LastPullFailedDueToLockedContainer = diagLockedMatch > 0 && (pulledForReq + diagLockedMatch) >= req.Amount;
                         string reqId = req.AcceptedIdentifiers[0].Value;
                         int trueFree = CountEmptySlots(targetInventory);
                         string invInfo = targetInventory is ItemInventory ii && ii.Container != null
@@ -381,7 +398,7 @@ namespace XenoEnergistics.Storage
                         LastPullFailureReason =
                             $"req[{r}]={reqId} need={req.Amount} got={pulledForReq} cond=[{minPct:0.#}%..{maxPct:0.#}%] | " +
                             $"scan(busC={scannedBusConts},virtC={scannedVirtConts},cells={scannedCells}) | " +
-                            $"matched={diagMatchedId},unsafe={diagRejectedUnsafe},condFail={diagRejectedCond}{sampleStr},cands={ordered.Count} | " +
+                            $"matched={diagMatchedId},locked={diagLockedMatch},unsafe={diagRejectedUnsafe},condFail={diagRejectedCond}{sampleStr},cands={ordered.Count} | " +
                             $"canBePutFail={diagRejectedCanBePut},howManyFail={diagRejectedHowMany},reserveFail={diagRejectedReserve} | target({invInfo})";
                         return false;
                     }

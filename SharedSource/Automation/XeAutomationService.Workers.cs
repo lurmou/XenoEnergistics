@@ -1182,7 +1182,7 @@ namespace XenoEnergistics.Automation
                             }
                             else
                             {
-                                job.StatusKey = "xe.job.waitingmaterials";
+                                job.StatusKey = storage.LastPullFailedDueToLockedContainer ? "xe.job.waitinglocked" : "xe.job.waitingmaterials";
                                 RecordJobDiagnostic(job, $"Machine #{cand.MachineId} ({cand.Kind}) pull failed: {storage.LastPullFailureReason ?? "unknown"}");
                                 _retryCooldowns[job.JobId] = 0.75f;
                             }
@@ -1337,7 +1337,7 @@ namespace XenoEnergistics.Automation
                     {
                         if (job.Workers.Count == 0)
                         {
-                            job.StatusKey = "xe.job.waitingmaterials";
+                            job.StatusKey = storage.LastPullFailedDueToLockedContainer ? "xe.job.waitinglocked" : "xe.job.waitingmaterials";
                             RecordJobDiagnostic(job, $"Deconstructor #{cand.MachineId} pull failed: {storage.LastPullFailureReason ?? "unknown"}");
                             _retryCooldowns[job.JobId] = 0.75f;
                         }

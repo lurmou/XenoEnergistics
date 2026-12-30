@@ -54,7 +54,7 @@ namespace XenoEnergistics.Storage
                     if (IsAnyRefillStation(mc.Item) || mc.Item.HasTag(DontTakeTag)) { continue; }
                     if (excludeExternalStorage && XeExternalStorageRegistry.IsExternalStorageItem(mc.Item)) { continue; }
                     if (skipSuitLockers && IsDivingSuitLocker(mc.Item)) { continue; }
-                    if (!XeDebugMode.Enabled && actor != null && !mc.Container.HasRequiredItems(actor, addMessage: false)) { continue; }
+                    if (!XePermissionGuard.CanAccessContainer(mc.Container, actor)) { continue; }
                     if (IsContainerSelectedByAnyCharacter(mc.Item)) { continue; }
 
                     if (!byContainerId.TryGetValue(containerId, out var existing) || cfg.Priority > existing.Priority)
@@ -75,7 +75,7 @@ namespace XenoEnergistics.Storage
                     if (IsAnyRefillStation(mc.Item) || mc.Item.HasTag(DontTakeTag)) { continue; }
                     if (excludeExternalStorage && XeExternalStorageRegistry.IsExternalStorageItem(mc.Item)) { continue; }
                     if (skipSuitLockers && IsDivingSuitLocker(mc.Item)) { continue; }
-                    if (!XeDebugMode.Enabled && actor != null && !mc.Container.HasRequiredItems(actor, addMessage: false)) { continue; }
+                    if (!XePermissionGuard.CanAccessContainer(mc.Container, actor)) { continue; }
                     if (IsContainerSelectedByAnyCharacter(mc.Item)) { continue; }
 
                     byContainerId[containerId] = new SortableContainerEntry(mc, config: null, busId: 0, priority: 0);

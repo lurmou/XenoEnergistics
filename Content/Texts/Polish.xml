@@ -44,8 +44,8 @@
   <xe.bus.tagsrc.vanilla>Jak oryginał</xe.bus.tagsrc.vanilla>
   <xe.bus.tagsrc.custom>Własne</xe.bus.tagsrc.custom>
   <xe.bus.tagsrc.any>Wszystko</xe.bus.tagsrc.any>
-  <xe.bus.tagsrc.tip>Tagi bazowe: %1 (kliknij Auto-Strefa, aby zsynchronizować)</xe.bus.tagsrc.tip>
-  <xe.bus.autozone>Auto-strefa</xe.bus.autozone>
+  <xe.bus.tagsrc.tip>Domyślne reguły: %1 (kliknij Domyślne, aby zresetować)</xe.bus.tagsrc.tip>
+  <xe.bus.autozone>Domyślne</xe.bus.autozone>
   <xe.bus.allowtags>Dozwolone tagi</xe.bus.allowtags>
   <xe.bus.denytags>Wykluczone tagi</xe.bus.denytags>
   <xe.bus.apply>Zastosuj</xe.bus.apply>
@@ -57,7 +57,7 @@
   <xe.msg.extractedbackpack>Wyjęto %1 przedmiot(ów) (nadmiar trafił do plecaka)</xe.msg.extractedbackpack>
   <xe.msg.deposited>Zdeponowano %1 przedmiot(ów)</xe.msg.deposited>
   <xe.msg.busupdated>Zaktualizowano regułę szafki</xe.msg.busupdated>
-  <xe.msg.autozoned>Automatycznie wygenerowano tagi filtra</xe.msg.autozoned>
+  <xe.msg.autozoned>Przywrócono domyślne reguły szafki</xe.msg.autozoned>
   <xe.msg.linked>Połączono szafkę z Terminalem głównym</xe.msg.linked>
   <xe.msg.unlinked>Odłączono szafkę od Terminala głównego</xe.msg.unlinked>
 
@@ -204,6 +204,7 @@
   <xe.ui.controller.nowireless>Brak kart bezprzewodowych w hoście</xe.ui.controller.nowireless>
 
   <xe.job.waitingmaterials>Oczekiwanie na surowce</xe.job.waitingmaterials>
+  <xe.job.waitinglocked>Szafka zablokowana</xe.job.waitinglocked>
   <xe.result.itemnotempty>Przedmiot ma zawartość i nie może zostać zużyty ani rozebrany</xe.result.itemnotempty>
   <xe.craft.badge.nomachine>Brak maszyny</xe.craft.badge.nomachine>
   <xe.msg.bridgeupdated>Zaktualizowano kanał mostu bezprzewodowego</xe.msg.bridgeupdated>
@@ -556,7 +557,7 @@
   <xe.tip.removeall>Usuń wszystkie urządzenia z zarządzania zasilaniem bezprzewodowym</xe.tip.removeall>
   <xe.tip.busrole>Rola szafki: Magazyn / Bufor Auto-sort / Wyjście uzupełniania</xe.tip.busrole>
   <xe.tip.busaccess>Tryb dostępu: RW / RO / WO</xe.tip.busaccess>
-  <xe.tip.busautozone>Skanuje przedmioty w tej szafce i automatycznie tworzy tagi dozwolone</xe.tip.busautozone>
+  <xe.tip.busautozone>Wyczyść własne filtry i użyj domyślnych reguł gry</xe.tip.busautozone>
 
   <xe.display.world.title>MONITOR XE</xe.display.world.title>
   <xe.display.energy.label>Matryca</xe.display.energy.label>
@@ -574,9 +575,9 @@
   <xe.power.legend.gen>Razem</xe.power.legend.gen>
   <xe.power.legend.load>Bezprzew.</xe.power.legend.load>
   <xe.power.breakdown.tip>‖color:#f2c44d‖Podział mocy okrętu (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖Bezprzew. okrętu: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖System XE: %3 kW‖color:end‖ (Host/Napędy/Maszyny/Panele)\n  ‖color:#4ce69e‖Ładowanie matrycy: %4 kW‖color:end‖\n  ‖color:#8da2ad‖Inne przewodowe: %5 kW‖color:end‖ (światła/drzwi/przekaźniki)</xe.power.breakdown.tip>
-  <xe.net.autozoneall>Auto-strefa pustych</xe.net.autozoneall>
-  <xe.net.autozoneall.tip>Auto-strefa tylko dla szafek bez filtra (nie nadpisuje własnych reguł)</xe.net.autozoneall.tip>
-  <xe.msg.bulkautozoned>Automatycznie przypisano %1 pustych szafek</xe.msg.bulkautozoned>
+  <xe.net.autozoneall>Przywróć domyślne</xe.net.autozoneall>
+  <xe.net.autozoneall.tip>Przywróć szafki ze starymi auto-tagami do domyślnych reguł gry (bez nadpisywania własnych)</xe.net.autozoneall.tip>
+  <xe.msg.bulkautozoned>Przywrócono domyślne reguły dla %1 szafek</xe.msg.bulkautozoned>
   <xe.power.nodes.header>Wbudowane węzły XE (Auto-zasilanie)</xe.power.nodes.header>
   <xe.power.breakdown.discharge>Rozładowanie matrycy: %1 kW</xe.power.breakdown.discharge>
   <xe.power.breakdown.deficit>Deficyt: %1 kW</xe.power.breakdown.deficit>
@@ -729,6 +730,8 @@
   <xe.msg.subcabslinked>Połączono %1 pojemników okrętu (w tym skrzynki IO)</xe.msg.subcabslinked>
   <xe.msg.subcabsunlinked>Odłączono %1 pojemników</xe.msg.subcabsunlinked>
   <xe.msg.nosubcabsfound>Nie znaleziono nowych odpowiednich pojemników</xe.msg.nosubcabsfound>
+  <xe.msg.subcabslinked.skiplocked>Połączono %1 pojemników (pominięto z blokadą ID)</xe.msg.subcabslinked.skiplocked>
+  <xe.msg.nosubcabsfound.locked>Nie połączono pojemników: pozostałe mają blokadę ID</xe.msg.nosubcabsfound.locked>
   <xe.msg.nosubcabsunlinked>Brak połączonych pojemników do odłączenia</xe.msg.nosubcabsunlinked>
   <xe.net.sec.drives>Napędy ME</xe.net.sec.drives>
   <xe.net.sec.cabinets>Połączone pojemniki</xe.net.sec.cabinets>
@@ -739,7 +742,7 @@
   <xe.net.tags.clear>Wyczyść</xe.net.tags.clear>
   <xe.net.tags.clear.tip>Wyczyść oba filtry tagów (dozwolone i wykluczone)</xe.net.tags.clear.tip>
   <xe.net.applyshort>OK</xe.net.applyshort>
-  <xe.net.autozone.short>Auto-strefa</xe.net.autozone.short>
+  <xe.net.autozone.short>Domyślne</xe.net.autozone.short>
   <xe.net.pickuphint>Wskazówka: zmień rolę na Uzupełnianie, aby ustawić limity zapasu i autocrafting</xe.net.pickuphint>
   <xe.net.drivecells.header>Wykorzystanie ogniw (%1 / %2 slotów)</xe.net.drivecells.header>
   <xe.net.drivecells.empty>Brak ogniw pamięci ME w tym napędzie</xe.net.drivecells.empty>
@@ -1081,4 +1084,28 @@ Kliknij, aby skonfigurować Tylko zachowaj / Limit zapasu</xe.ui.cabxe.tip>
   <xe.power.grid.metrics.battery.idle>Charge %1%  Idle  Battery Bus</xe.power.grid.metrics.battery.idle>
   <xe.power.grid.tip.relay>Relay branch capped at %1 kW; higher loads draw from XE Energy Matrix or brown out.</xe.power.grid.tip.relay>
   <xe.power.grid.warn.battery>Battery discharge bus: does not charge directly from reactor</xe.power.grid.warn.battery>
+  <xe.bus.allowlocked.on>Automatyzacja zablokowanej szafki: Dozwolona</xe.bus.allowlocked.on>
+  <xe.bus.allowlocked.off>Automatyzacja zablokowanej szafki: Zablokowana</xe.bus.allowlocked.off>
+  <xe.bus.allowlocked.tip>Tylko tryb wieloosobowy: pozwala automatycznemu wytwarzaniu, uzupełnianiu i sortowaniu korzystać z tej szafki zablokowanej dla profesji. Ręczny dostęp z terminala nadal wymaga karty ID szafki. Zmiana tego ustawienia również wymaga karty ID szafki.</xe.bus.allowlocked.tip>
+  <xe.bus.allowlocked.denied>Wymaga karty ID tej szafki do zmiany</xe.bus.allowlocked.denied>
+  <xe.tag.poison>Trucizna</xe.tag.poison>
+  <xe.tag.toxin>Toksyna [Mod]</xe.tag.toxin>
+  <xe.tag.chem>Chemikalia</xe.tag.chem>
+  <xe.tag.ore>Ruda</xe.tag.ore>
+  <xe.tag.plantitem>Roślina</xe.tag.plantitem>
+  <xe.tag.seed>Nasiono</xe.tag.seed>
+  <xe.tag.extinguisher>Gaśnica</xe.tag.extinguisher>
+  <xe.tag.railgunammo>Amunicja Railgun</xe.tag.railgunammo>
+  <xe.tag.coilgunammo>Amunicja Coilgun</xe.tag.coilgunammo>
+  <xe.tag.depthchargeammo>Bomba Głębinowa</xe.tag.depthchargeammo>
+  <xe.tag.food>Jedzenie</xe.tag.food>
+  <xe.tag.geneticdevice>Genetyka</xe.tag.geneticdevice>
+  <xe.tag.prosthetic>Proteza</xe.tag.prosthetic>
+  <xe.tag.armor>Pancerz</xe.tag.armor>
+  <xe.tag.helmet>Hełm</xe.tag.helmet>
+  <xe.tag.defensiveitem>Tarcza</xe.tag.defensiveitem>
+  <xe.tag.handlocker>Kajdanki</xe.tag.handlocker>
+  <xe.tag.defensebotammo>Amunicja Bota</xe.tag.defensebotammo>
+  <xe.bus.filter.vanillahint>Zgodnie z regułami gry (kliknij kategorię lub upuść przedmiot)</xe.bus.filter.vanillahint>
+  <xe.bus.filter.vanillaany>Szafka ogólna (kliknij kategorię lub upuść przedmiot)</xe.bus.filter.vanillaany>
 </infotexts>

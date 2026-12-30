@@ -44,8 +44,8 @@
   <xe.bus.tagsrc.vanilla>バニラ追従</xe.bus.tagsrc.vanilla>
   <xe.bus.tagsrc.custom>カスタム</xe.bus.tagsrc.custom>
   <xe.bus.tagsrc.any>全許可</xe.bus.tagsrc.any>
-  <xe.bus.tagsrc.tip>バニラタグ: %1（右上の自動区分で再同期）</xe.bus.tagsrc.tip>
-  <xe.bus.autozone>自動分類</xe.bus.autozone>
+  <xe.bus.tagsrc.tip>バニラ分類: %1（バニラでリセット）</xe.bus.tagsrc.tip>
+  <xe.bus.autozone>バニラ準拠</xe.bus.autozone>
   <xe.bus.allowtags>許可タグ</xe.bus.allowtags>
   <xe.bus.denytags>除外タグ</xe.bus.denytags>
   <xe.bus.apply>適用</xe.bus.apply>
@@ -57,7 +57,7 @@
   <xe.msg.extractedbackpack>%1 個のアイテムを取り出しました（バックパックへ収納）</xe.msg.extractedbackpack>
   <xe.msg.deposited>%1 個のアイテムを収納しました</xe.msg.deposited>
   <xe.msg.busupdated>キャビネットルールを更新しました</xe.msg.busupdated>
-  <xe.msg.autozoned>キャビネットの分類タグを自動生成しました</xe.msg.autozoned>
+  <xe.msg.autozoned>バニラのコンテナ規則に戻しました</xe.msg.autozoned>
   <xe.msg.linked>キャビネットをホストにリンクしました</xe.msg.linked>
   <xe.msg.unlinked>キャビネットのリンクを解除しました</xe.msg.unlinked>
 
@@ -204,6 +204,7 @@
   <xe.ui.controller.nowireless>ホストに無線拡張カードが挿入されていません</xe.ui.controller.nowireless>
 
   <xe.job.waitingmaterials>適格素材待機中</xe.job.waitingmaterials>
+  <xe.job.waitinglocked>IDロック待機中</xe.job.waitinglocked>
   <xe.result.itemnotempty>中身が入ったアイテムは消費または分解できません</xe.result.itemnotempty>
   <xe.craft.badge.nomachine>機器なし</xe.craft.badge.nomachine>
   <xe.msg.bridgeupdated>無線ブリッジチャンネルを更新しました</xe.msg.bridgeupdated>
@@ -556,7 +557,7 @@
   <xe.tip.removeall>すべての機器を無線給電管理から解除します</xe.tip.removeall>
   <xe.tip.busrole>役割切替: 通常保管 / 自動回収バッファ / 補給出力</xe.tip.busrole>
   <xe.tip.busaccess>アクセス切替: 読込書込(RW) / 読込専用(RO) / 書込専用(WO)</xe.tip.busaccess>
-  <xe.tip.busautozone>このキャビネット内のアイテムをスキャンし、許可タグを自動生成します</xe.tip.busautozone>
+  <xe.tip.busautozone>カスタムタグを消去し、バニラのコンテナ規則に従います</xe.tip.busautozone>
 
   <xe.display.world.title>XE モニター</xe.display.world.title>
   <xe.display.energy.label>マトリクス</xe.display.energy.label>
@@ -574,9 +575,9 @@
   <xe.power.legend.gen>総発電</xe.power.legend.gen>
   <xe.power.legend.load>無線</xe.power.legend.load>
   <xe.power.breakdown.tip>‖color:#f2c44d‖艦内電力内訳 (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖艦内無線給電: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖XE システム消費: %3 kW‖color:end‖（ホスト/ドライブ/機器/パネル）\n  ‖color:#4ce69e‖マトリクス充電: %4 kW‖color:end‖\n  ‖color:#8da2ad‖その他有線負荷: %5 kW‖color:end‖（未登録の照明/ドア/リレー等）</xe.power.breakdown.tip>
-  <xe.net.autozoneall>一括自動区分</xe.net.autozoneall>
-  <xe.net.autozoneall.tip>未設定の収納のみ自動区分します（カスタム規則は上書きしません）</xe.net.autozoneall.tip>
-  <xe.msg.bulkautozoned>%1 個の未設定収納を自動区分しました</xe.msg.bulkautozoned>
+  <xe.net.autozoneall>バニラ規則に戻す</xe.net.autozoneall>
+  <xe.net.autozoneall.tip>旧自動生成タグを持つ棚のみバニラ規則に戻します（カスタム規則は保持）</xe.net.autozoneall.tip>
+  <xe.msg.bulkautozoned>%1 個の棚をバニラ規則に戻しました</xe.msg.bulkautozoned>
   <xe.power.nodes.header>XE 内蔵ノード電力（自動給電）</xe.power.nodes.header>
   <xe.power.breakdown.discharge>マトリクス放電: %1 kW</xe.power.breakdown.discharge>
   <xe.power.breakdown.deficit>電力不足：%1 kW</xe.power.breakdown.deficit>
@@ -729,6 +730,8 @@
   <xe.msg.subcabslinked>%1 個の艦内コンテナ（IO ボックス含む）をリンクしました</xe.msg.subcabslinked>
   <xe.msg.subcabsunlinked>%1 個のコンテナリンクを解除しました</xe.msg.subcabsunlinked>
   <xe.msg.nosubcabsfound>新規にリンク可能な艦内コンテナが見つかりません</xe.msg.nosubcabsfound>
+  <xe.msg.subcabslinked.skiplocked>%1 個のコンテナをリンクしました（IDロック除外）</xe.msg.subcabslinked.skiplocked>
+  <xe.msg.nosubcabsfound.locked>新規リンクなし：対象コンテナはIDロックされています</xe.msg.nosubcabsfound.locked>
   <xe.msg.nosubcabsunlinked>解除対象のリンク済コンテナがありません</xe.msg.nosubcabsunlinked>
   <xe.net.sec.drives>ME ドライブ</xe.net.sec.drives>
   <xe.net.sec.cabinets>リンク済コンテナ</xe.net.sec.cabinets>
@@ -739,7 +742,7 @@
   <xe.net.tags.clear>クリア</xe.net.tags.clear>
   <xe.net.tags.clear.tip>許可タグと除外タグをすべて消去します</xe.net.tags.clear.tip>
   <xe.net.applyshort>決定</xe.net.applyshort>
-  <xe.net.autozone.short>自動分類</xe.net.autozone.short>
+  <xe.net.autozone.short>バニラ</xe.net.autozone.short>
   <xe.net.pickuphint>ヒント：役割を「補給出力」にすると補給枠と不足分自動製造を設定できます</xe.net.pickuphint>
   <xe.net.drivecells.header>挿入セル使用状況 (%1 / %2 スロット)</xe.net.drivecells.header>
   <xe.net.drivecells.empty>このドライブに ME ストレージセルが挿入されていません</xe.net.drivecells.empty>
@@ -1081,4 +1084,28 @@
   <xe.power.grid.metrics.battery.idle>Charge %1%  Idle  Battery Bus</xe.power.grid.metrics.battery.idle>
   <xe.power.grid.tip.relay>Relay branch capped at %1 kW; higher loads draw from XE Energy Matrix or brown out.</xe.power.grid.tip.relay>
   <xe.power.grid.warn.battery>Battery discharge bus: does not charge directly from reactor</xe.power.grid.warn.battery>
+  <xe.bus.allowlocked.on>ロック棚の自動化：許可</xe.bus.allowlocked.on>
+  <xe.bus.allowlocked.off>ロック棚の自動化：禁止</xe.bus.allowlocked.off>
+  <xe.bus.allowlocked.tip>マルチプレイ専用：自動製作・補充・仕分けでこの職種ロック棚を使用できるようにします。ターミナルからの手動操作には引き続き対応するIDカードが必要です。この設定の変更にも対応するIDカードが必要です。</xe.bus.allowlocked.tip>
+  <xe.bus.allowlocked.denied>変更するにはこの棚のIDカードが必要です</xe.bus.allowlocked.denied>
+  <xe.tag.poison>毒薬</xe.tag.poison>
+  <xe.tag.toxin>毒素 [Mod]</xe.tag.toxin>
+  <xe.tag.chem>化学物質</xe.tag.chem>
+  <xe.tag.ore>鉱石</xe.tag.ore>
+  <xe.tag.plantitem>植物</xe.tag.plantitem>
+  <xe.tag.seed>種</xe.tag.seed>
+  <xe.tag.extinguisher>消火器</xe.tag.extinguisher>
+  <xe.tag.railgunammo>レールガン弾薬</xe.tag.railgunammo>
+  <xe.tag.coilgunammo>コイルガン弾薬</xe.tag.coilgunammo>
+  <xe.tag.depthchargeammo>爆雷</xe.tag.depthchargeammo>
+  <xe.tag.food>食料</xe.tag.food>
+  <xe.tag.geneticdevice>遺伝子機器</xe.tag.geneticdevice>
+  <xe.tag.prosthetic>義肢</xe.tag.prosthetic>
+  <xe.tag.armor>防具</xe.tag.armor>
+  <xe.tag.helmet>ヘルメット</xe.tag.helmet>
+  <xe.tag.defensiveitem>盾</xe.tag.defensiveitem>
+  <xe.tag.handlocker>手錠</xe.tag.handlocker>
+  <xe.tag.defensebotammo>防衛ボット弾薬</xe.tag.defensebotammo>
+  <xe.bus.filter.vanillahint>バニラ規則を適用中（カテゴリ選択またはドロップでカスタム）</xe.bus.filter.vanillahint>
+  <xe.bus.filter.vanillaany>汎用保管棚（カテゴリ選択またはドロップでカスタム）</xe.bus.filter.vanillaany>
 </infotexts>

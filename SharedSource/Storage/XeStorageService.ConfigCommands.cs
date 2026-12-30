@@ -74,7 +74,17 @@ namespace XenoEnergistics.Storage
                 return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
             }
 
-            hostCtrl!.SetCabinetConfig(busId, config);
+            var prevCfg = hostCtrl!.GetCabinetConfig(busId);
+            if (actor != null && config.AllowLockedAutomation != prevCfg.AllowLockedAutomation)
+            {
+                var cabIc = (Entity.FindEntityByID(busId) as Item)?.GetComponent<ItemContainer>();
+                if (cabIc != null && !XePermissionGuard.CanAccessContainer(cabIc, actor))
+                {
+                    return XeCommandResult.Fail(XeResultCode.PermissionDenied, "xe.result.permissiondenied");
+                }
+            }
+
+            hostCtrl.SetCabinetConfig(busId, config);
             _pickupOutBackoff.Remove(busId);
 
             // AccessMode / Role changes can affect which containers are visible in terminal accounting.
@@ -115,12 +125,15 @@ namespace XenoEnergistics.Storage
                 return XeCommandResult.Fail(XeResultCode.InvalidTarget, "xe.result.invalidtarget");
             }
 
-            string computed = AutoZoningService.ComputeAllowTags(new[] { container });
             var updatedCfg = hostCtrl!.GetCabinetConfig(busId);
-            if (!string.IsNullOrEmpty(computed))
+            if (!string.IsNullOrWhiteSpace(updatedCfg.AllowTags) || !string.IsNullOrWhiteSpace(updatedCfg.DenyTags))
             {
-                updatedCfg.AllowTags = computed;
+                updatedCfg.AllowTags = string.Empty;
+                updatedCfg.DenyTags = string.Empty;
                 hostCtrl.SetCabinetConfig(busId, updatedCfg);
+                ReconcileMountsSafe();
+                FlushDirtyContainers();
+                _interestTracker.MarkAllViewersNeedSnapshot();
             }
 
             OnBusConfigSynced?.Invoke(busId, hostCtrl.GetCabinetConfig(busId), new[] { busId });
@@ -151,14 +164,14 @@ namespace XenoEnergistics.Storage
                 {
                     ushort cabId = linkedIds[i];
                     if (!ResolveCabinetHostAndConfig(cabId, out var hostCtrl, out var cfg) || hostCtrl == null) { continue; }
-                    // Only fill unconfigured cabinets — never overwrite custom AllowTags/DenyTags.
-                    if (!string.IsNullOrWhiteSpace(cfg.AllowTags) || !string.IsNullOrWhiteSpace(cfg.DenyTags)) { continue; }
+                    if (!string.IsNullOrWhiteSpace(cfg.DenyTags) || string.IsNullOrWhiteSpace(cfg.AllowTags)) { continue; }
                     if (Entity.FindEntityByID(cabId) is not Item cabItem || cabItem.Removed) { continue; }
                     if (cabItem.GetComponent<ItemContainer>() is not { } cont) { continue; }
 
-                    string computed = AutoZoningService.ComputeAllowTags(new[] { cont });
-                    if (string.IsNullOrWhiteSpace(computed)) { continue; }
-                    cfg.AllowTags = computed;
+                    // Only migrate auto-generated vanilla tag snapshots back to native vanilla mode; never overwrite custom rules.
+                    string derived = AutoZoningService.ComputeTagsFromVanillaContainerTags(cont);
+                    if (!string.Equals(cfg.AllowTags.Trim(), derived.Trim(), StringComparison.OrdinalIgnoreCase)) { continue; }
+                    cfg.AllowTags = string.Empty;
                     hostCtrl.SetCabinetConfig(cabId, cfg);
                     OnBusConfigSynced?.Invoke(cabId, hostCtrl.GetCabinetConfig(cabId), new[] { cabId });
                     updated++;

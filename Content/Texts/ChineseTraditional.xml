@@ -44,8 +44,8 @@
   <xe.bus.tagsrc.vanilla>跟隨原版</xe.bus.tagsrc.vanilla>
   <xe.bus.tagsrc.custom>自訂</xe.bus.tagsrc.custom>
   <xe.bus.tagsrc.any>全收</xe.bus.tagsrc.any>
-  <xe.bus.tagsrc.tip>原版標籤: %1（點擊右上角自動分區可重新同步）</xe.bus.tagsrc.tip>
-  <xe.bus.autozone>自動分區</xe.bus.autozone>
+  <xe.bus.tagsrc.tip>原版歸類：%1（點擊恢復原版可重新跟隨）</xe.bus.tagsrc.tip>
+  <xe.bus.autozone>跟隨原版</xe.bus.autozone>
   <xe.bus.allowtags>允許標籤</xe.bus.allowtags>
   <xe.bus.denytags>排除標籤</xe.bus.denytags>
   <xe.bus.apply>套用</xe.bus.apply>
@@ -57,7 +57,7 @@
   <xe.msg.extractedbackpack>已取出 %1 件物品（已自動放入背包）</xe.msg.extractedbackpack>
   <xe.msg.deposited>已存入 %1 件物品</xe.msg.deposited>
   <xe.msg.busupdated>儲物櫃規則已更新</xe.msg.busupdated>
-  <xe.msg.autozoned>已自動產生儲物櫃分區標籤</xe.msg.autozoned>
+  <xe.msg.autozoned>已恢復跟隨原版儲物櫃規則</xe.msg.autozoned>
   <xe.msg.linked>已將儲物櫃綁定到主機</xe.msg.linked>
   <xe.msg.unlinked>已解除儲物櫃綁定</xe.msg.unlinked>
 
@@ -204,6 +204,7 @@
   <xe.ui.controller.nowireless>主機尚未插入無線模組卡</xe.ui.controller.nowireless>
 
   <xe.job.waitingmaterials>等待合格材料</xe.job.waitingmaterials>
+  <xe.job.waitinglocked>等待授權櫃材料</xe.job.waitinglocked>
   <xe.result.itemnotempty>物品內部含有儲存內容，無法拆解或作為原料消耗</xe.result.itemnotempty>
   <xe.craft.badge.nomachine>無設備</xe.craft.badge.nomachine>
   <xe.msg.bridgeupdated>無線橋接頻道已更新</xe.msg.bridgeupdated>
@@ -556,7 +557,7 @@
   <xe.tip.removeall>將目前潛艇全部設備移出無線配電列表</xe.tip.removeall>
   <xe.tip.busrole>切換櫃體角色：常規儲存 / 自動歸類緩衝 / 補給輸出</xe.tip.busrole>
   <xe.tip.busaccess>切換存取權限：讀寫(RW) / 唯讀(RO) / 唯寫(WO)</xe.tip.busaccess>
-  <xe.tip.busautozone>掃描已綁定儲物櫃中的現有物品，自動提煉產生過濾標籤</xe.tip.busautozone>
+  <xe.tip.busautozone>清空自訂篩選標籤，恢復跟隨原版儲物櫃歸類規則</xe.tip.busautozone>
 
   <xe.display.world.title>XE 監控矩陣</xe.display.world.title>
   <xe.display.energy.label>矩陣電量</xe.display.energy.label>
@@ -574,9 +575,9 @@
   <xe.power.legend.gen>總發電</xe.power.legend.gen>
   <xe.power.legend.load>無線</xe.power.legend.load>
   <xe.power.breakdown.tip>‖color:#f2c44d‖全船總發電拆解 (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖船載無線託管: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖XE 系統自耗: %3 kW‖color:end‖（主機/驅動器/自動機器/監控屏）\n  ‖color:#4ce69e‖能源矩陣充電: %4 kW‖color:end‖\n  ‖color:#8da2ad‖其他實體接線: %5 kW‖color:end‖（未納入無線的燈具/門控/中繼器等）</xe.power.breakdown.tip>
-  <xe.net.autozoneall>全船自動分區</xe.net.autozoneall>
-  <xe.net.autozoneall.tip>僅為未配置篩選規則的儲物櫃自動分區（不覆蓋自訂規則）</xe.net.autozoneall.tip>
-  <xe.msg.bulkautozoned>已自動分區 %1 個空白儲物櫃</xe.msg.bulkautozoned>
+  <xe.net.autozoneall>全船恢復原版</xe.net.autozoneall>
+  <xe.net.autozoneall.tip>僅將使用舊版自動產生標籤的儲物櫃恢復為跟隨原版規則（不覆蓋自訂規則）</xe.net.autozoneall.tip>
+  <xe.msg.bulkautozoned>已將 %1 個儲物櫃恢復為跟隨原版規則</xe.msg.bulkautozoned>
   <xe.power.nodes.header>XE 內建節點供電（免登記）</xe.power.nodes.header>
   <xe.power.breakdown.discharge>矩陣放電補足: %1 kW</xe.power.breakdown.discharge>
   <xe.power.breakdown.deficit>供電缺口：%1 kW</xe.power.breakdown.deficit>
@@ -729,6 +730,8 @@
   <xe.msg.subcabslinked>已自動接入 %1 個潛艇容器（含 IO 箱）</xe.msg.subcabslinked>
   <xe.msg.subcabsunlinked>已斷開 %1 個已綁定儲物櫃</xe.msg.subcabsunlinked>
   <xe.msg.nosubcabsfound>未找到可新接入的潛艇容器</xe.msg.nosubcabsfound>
+  <xe.msg.subcabslinked.skiplocked>已自動接入 %1 個潛艇容器（已跳過 ID 鎖櫃）</xe.msg.subcabslinked.skiplocked>
+  <xe.msg.nosubcabsfound.locked>未接入新容器：目標櫃體受 ID 鎖保護</xe.msg.nosubcabsfound.locked>
   <xe.msg.nosubcabsunlinked>目前沒有可斷開的已綁定容器</xe.msg.nosubcabsunlinked>
   <xe.net.sec.drives>ME 磁碟驅動器</xe.net.sec.drives>
   <xe.net.sec.cabinets>已綁定儲物櫃</xe.net.sec.cabinets>
@@ -739,7 +742,7 @@
   <xe.net.tags.clear>清空</xe.net.tags.clear>
   <xe.net.tags.clear.tip>清空目前允許與排除標籤</xe.net.tags.clear.tip>
   <xe.net.applyshort>確定</xe.net.applyshort>
-  <xe.net.autozone.short>自動分區</xe.net.autozone.short>
+  <xe.net.autozone.short>原版</xe.net.autozone.short>
   <xe.net.pickuphint>提示：將角色切為「補給輸出」可設定自動補貨配額與缺料製造</xe.net.pickuphint>
   <xe.net.drivecells.header>驅動器元件槽位即時佔用 (%1 / %2 槽)</xe.net.drivecells.header>
   <xe.net.drivecells.empty>目前驅動器暫未插入任何 ME 儲存元件</xe.net.drivecells.empty>
@@ -1081,4 +1084,28 @@
   <xe.power.grid.metrics.battery.idle>電量 %1%  空載待機  電池放電支路</xe.power.grid.metrics.battery.idle>
   <xe.power.grid.tip.relay>繼電器支路最高通過 %1 kW；超出部分需由 XE 能量矩陣補電，否則將欠壓。</xe.power.grid.tip.relay>
   <xe.power.grid.warn.battery>電池放電支路：不直接由反應爐充電</xe.power.grid.warn.battery>
+  <xe.bus.allowlocked.on>授權櫃自動化：已允許</xe.bus.allowlocked.on>
+  <xe.bus.allowlocked.off>授權櫃自動化：已禁止</xe.bus.allowlocked.off>
+  <xe.bus.allowlocked.tip>僅多人模式生效：允許後台自動製造、補給與整理使用此職業鎖櫃。手動透過終端存取仍需該櫃對應的 ID 卡。修改此開關同樣需要該櫃的 ID 卡。</xe.bus.allowlocked.tip>
+  <xe.bus.allowlocked.denied>需要持有此櫃對應的 ID 卡才能修改</xe.bus.allowlocked.denied>
+  <xe.tag.poison>毒劑</xe.tag.poison>
+  <xe.tag.toxin>毒素 [Mod]</xe.tag.toxin>
+  <xe.tag.chem>化學品</xe.tag.chem>
+  <xe.tag.ore>礦石</xe.tag.ore>
+  <xe.tag.plantitem>植物</xe.tag.plantitem>
+  <xe.tag.seed>種子</xe.tag.seed>
+  <xe.tag.extinguisher>滅火器</xe.tag.extinguisher>
+  <xe.tag.railgunammo>軌道砲彈藥</xe.tag.railgunammo>
+  <xe.tag.coilgunammo>電磁砲彈藥</xe.tag.coilgunammo>
+  <xe.tag.depthchargeammo>深水炸彈</xe.tag.depthchargeammo>
+  <xe.tag.food>食物</xe.tag.food>
+  <xe.tag.geneticdevice>基因設備</xe.tag.geneticdevice>
+  <xe.tag.prosthetic>義肢</xe.tag.prosthetic>
+  <xe.tag.armor>護甲</xe.tag.armor>
+  <xe.tag.helmet>頭盔</xe.tag.helmet>
+  <xe.tag.defensiveitem>防暴盾</xe.tag.defensiveitem>
+  <xe.tag.handlocker>手銬</xe.tag.handlocker>
+  <xe.tag.defensebotammo>防禦機彈藥</xe.tag.defensebotammo>
+  <xe.bus.filter.vanillahint>跟隨原版歸類（點上方分類或拖入物品自訂）</xe.bus.filter.vanillahint>
+  <xe.bus.filter.vanillaany>通用兜底儲存（點上方分類或拖入物品自訂）</xe.bus.filter.vanillaany>
 </infotexts>

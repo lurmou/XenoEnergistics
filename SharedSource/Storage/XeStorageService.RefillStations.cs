@@ -153,13 +153,13 @@ namespace XenoEnergistics.Storage
                 _ => false
             };
 
-            void CollectFromContainer(ushort contId)
+            void CollectFromContainer(ushort contId, bool allowLocked = false)
             {
                 if (!_mountedContainers.TryGetValue(contId, out var mc) || mc.Item.Removed) { return; }
                 bool samePoweredStation = MatchesSameStationKind(mc.Item) && IsStationPowered(mc.Item);
                 if (samePoweredStation) { return; }
                 if (IsContainerSelectedByAnyCharacter(mc.Item)) { return; }
-                if (!XeDebugMode.Enabled && !mc.Container.HasRequiredItems(null, addMessage: false)) { return; }
+                if (!XePermissionGuard.CanAccessContainer(mc.Container, null, allowLocked)) { return; }
 
                 var inv = mc.Container.Inventory;
                 if (inv == null || inv.IsEmpty()) { return; }
@@ -197,7 +197,7 @@ namespace XenoEnergistics.Storage
                     {
                         continue;
                     }
-                    CollectFromContainer(cabinetId);
+                    CollectFromContainer(cabinetId, cfg.AllowLockedAutomation);
                 }
             }
 

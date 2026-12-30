@@ -44,8 +44,8 @@
   <xe.bus.tagsrc.vanilla>Как в игре</xe.bus.tagsrc.vanilla>
   <xe.bus.tagsrc.custom>Своё</xe.bus.tagsrc.custom>
   <xe.bus.tagsrc.any>Всё</xe.bus.tagsrc.any>
-  <xe.bus.tagsrc.tip>Базовые теги: %1 (нажмите Автозона для синхронизации)</xe.bus.tagsrc.tip>
-  <xe.bus.autozone>Автозона</xe.bus.autozone>
+  <xe.bus.tagsrc.tip>Правила игры: %1 (нажмите для сброса)</xe.bus.tagsrc.tip>
+  <xe.bus.autozone>По игре</xe.bus.autozone>
   <xe.bus.allowtags>Разреш. теги</xe.bus.allowtags>
   <xe.bus.denytags>Исключ. теги</xe.bus.denytags>
   <xe.bus.apply>Применить</xe.bus.apply>
@@ -57,7 +57,7 @@
   <xe.msg.extractedbackpack>Извлечено предметов: %1 (излишек в рюкзак)</xe.msg.extractedbackpack>
   <xe.msg.deposited>Сдано предметов: %1</xe.msg.deposited>
   <xe.msg.busupdated>Правило шкафа обновлено</xe.msg.busupdated>
-  <xe.msg.autozoned>Теги фильтрации шкафа созданы автоматически</xe.msg.autozoned>
+  <xe.msg.autozoned>Сброшено к стандартным правилам контейнера</xe.msg.autozoned>
   <xe.msg.linked>Шкаф привязан к Хост-терминалу</xe.msg.linked>
   <xe.msg.unlinked>Шкаф отвязан от Хост-терминала</xe.msg.unlinked>
 
@@ -204,6 +204,7 @@
   <xe.ui.controller.nowireless>В хост не вставлены беспроводные карты</xe.ui.controller.nowireless>
 
   <xe.job.waitingmaterials>Ожидание материалов</xe.job.waitingmaterials>
+  <xe.job.waitinglocked>Шкаф под ID-замком</xe.job.waitinglocked>
   <xe.result.itemnotempty>Предмет содержит вещи внутри и не может быть потрачен или разобран</xe.result.itemnotempty>
   <xe.craft.badge.nomachine>Нет машины</xe.craft.badge.nomachine>
   <xe.msg.bridgeupdated>Канал беспроводного моста обновлён</xe.msg.bridgeupdated>
@@ -556,7 +557,7 @@
   <xe.tip.removeall>Удалить все устройства из беспроводного питания</xe.tip.removeall>
   <xe.tip.busrole>Смена роли шкафа: Хранение / Буфер автосбора / Выдача пополнения</xe.tip.busrole>
   <xe.tip.busaccess>Смена режима доступа: RW / RO / WO</xe.tip.busaccess>
-  <xe.tip.busautozone>Сканирует текущие предметы в шкафу и автоматически создаёт разрешённые теги</xe.tip.busautozone>
+  <xe.tip.busautozone>Очистить свои фильтры и использовать стандартные правила контейнеров</xe.tip.busautozone>
 
   <xe.display.world.title>МОНИТОР XE</xe.display.world.title>
   <xe.display.energy.label>Матрица</xe.display.energy.label>
@@ -574,9 +575,9 @@
   <xe.power.legend.gen>Всего</xe.power.legend.gen>
   <xe.power.legend.load>Беспр.</xe.power.legend.load>
   <xe.power.breakdown.tip>‖color:#f2c44d‖Разбивка мощности подлодки (%1 кВт)‖color:end‖\n  ‖color:#4cd4f0‖Беспроводная сеть: %2 кВт‖color:end‖\n  ‖color:#c8d6dc‖Система XE: %3 кВт‖color:end‖ (Хост/Приводы/Машины/Панели)\n  ‖color:#4ce69e‖Заряд матрицы: %4 кВт‖color:end‖\n  ‖color:#8da2ad‖Прочая проводка: %5 кВт‖color:end‖ (свет/двери/реле)</xe.power.breakdown.tip>
-  <xe.net.autozoneall>Автозона пустых</xe.net.autozoneall>
-  <xe.net.autozoneall.tip>Автозона только для шкафов без фильтра (не перезаписывает свои правила)</xe.net.autozoneall.tip>
-  <xe.msg.bulkautozoned>Автозона применена к %1 пустым шкафам</xe.msg.bulkautozoned>
+  <xe.net.autozoneall>Сбросить к игре</xe.net.autozoneall>
+  <xe.net.autozoneall.tip>Вернуть шкафы со старыми автотегами к стандартным правилам игры (свои правила не трогаются)</xe.net.autozoneall.tip>
+  <xe.msg.bulkautozoned>Сброшено %1 шкафов к правилам игры</xe.msg.bulkautozoned>
   <xe.power.nodes.header>Встроенные узлы XE (Автопитание)</xe.power.nodes.header>
   <xe.power.breakdown.discharge>Разряд матрицы: %1 кВт</xe.power.breakdown.discharge>
   <xe.power.breakdown.deficit>Дефицит: %1 kW</xe.power.breakdown.deficit>
@@ -729,6 +730,8 @@
   <xe.msg.subcabslinked>Привязано контейнеров подлодки (вкл. IO-боксы): %1</xe.msg.subcabslinked>
   <xe.msg.subcabsunlinked>Отвязано контейнеров: %1</xe.msg.subcabsunlinked>
   <xe.msg.nosubcabsfound>Новых подходящих контейнеров на подлодке не найдено</xe.msg.nosubcabsfound>
+  <xe.msg.subcabslinked.skiplocked>Привязано контейнеров: %1 (с ID-замком пропущены)</xe.msg.subcabslinked.skiplocked>
+  <xe.msg.nosubcabsfound.locked>Новые контейнеры не привязаны: оставшиеся под ID-замком</xe.msg.nosubcabsfound.locked>
   <xe.msg.nosubcabsunlinked>Нет привязанных контейнеров для отвязки</xe.msg.nosubcabsunlinked>
   <xe.net.sec.drives>ME-приводы</xe.net.sec.drives>
   <xe.net.sec.cabinets>Привязанные контейнеры</xe.net.sec.cabinets>
@@ -739,7 +742,7 @@
   <xe.net.tags.clear>Очистить</xe.net.tags.clear>
   <xe.net.tags.clear.tip>Очистить оба фильтра тегов (разрешённые и исключённые)</xe.net.tags.clear.tip>
   <xe.net.applyshort>ОК</xe.net.applyshort>
-  <xe.net.autozone.short>Автозона</xe.net.autozone.short>
+  <xe.net.autozone.short>Игра</xe.net.autozone.short>
   <xe.net.pickuphint>Совет: выберите роль «Пополнение», чтобы настроить квоты запаса и автокрафт</xe.net.pickuphint>
   <xe.net.drivecells.header>Заполнение ячеек (%1 / %2 слотов)</xe.net.drivecells.header>
   <xe.net.drivecells.empty>В этот привод не вставлены ME-ячейки хранения</xe.net.drivecells.empty>
@@ -1081,4 +1084,28 @@
   <xe.power.grid.metrics.battery.idle>Charge %1%  Idle  Battery Bus</xe.power.grid.metrics.battery.idle>
   <xe.power.grid.tip.relay>Relay branch capped at %1 kW; higher loads draw from XE Energy Matrix or brown out.</xe.power.grid.tip.relay>
   <xe.power.grid.warn.battery>Battery discharge bus: does not charge directly from reactor</xe.power.grid.warn.battery>
+  <xe.bus.allowlocked.on>Автоматизация закрытого шкафа: Разрешена</xe.bus.allowlocked.on>
+  <xe.bus.allowlocked.off>Автоматизация закрытого шкафа: Запрещена</xe.bus.allowlocked.off>
+  <xe.bus.allowlocked.tip>Только мультиплеер: разрешает фоновому автокрафту, пополнению и сортировке использовать этот шкаф с замком по профессии. Ручной доступ через терминал по-прежнему требует ID-карту шкафа. Изменение переключателя также требует ID-карту шкафа.</xe.bus.allowlocked.tip>
+  <xe.bus.allowlocked.denied>Для изменения требуется ID-карта этого шкафа</xe.bus.allowlocked.denied>
+  <xe.tag.poison>Яд</xe.tag.poison>
+  <xe.tag.toxin>Токсин [Mod]</xe.tag.toxin>
+  <xe.tag.chem>Химикат</xe.tag.chem>
+  <xe.tag.ore>Руда</xe.tag.ore>
+  <xe.tag.plantitem>Растение</xe.tag.plantitem>
+  <xe.tag.seed>Семена</xe.tag.seed>
+  <xe.tag.extinguisher>Огнетушитель</xe.tag.extinguisher>
+  <xe.tag.railgunammo>Боеприпасы рейлгана</xe.tag.railgunammo>
+  <xe.tag.coilgunammo>Боеприпасы койлгана</xe.tag.coilgunammo>
+  <xe.tag.depthchargeammo>Глубинная бомба</xe.tag.depthchargeammo>
+  <xe.tag.food>Еда</xe.tag.food>
+  <xe.tag.geneticdevice>Генетика</xe.tag.geneticdevice>
+  <xe.tag.prosthetic>Протез</xe.tag.prosthetic>
+  <xe.tag.armor>Броня</xe.tag.armor>
+  <xe.tag.helmet>Шлем</xe.tag.helmet>
+  <xe.tag.defensiveitem>Щит</xe.tag.defensiveitem>
+  <xe.tag.handlocker>Наручники</xe.tag.handlocker>
+  <xe.tag.defensebotammo>Боеприпасы бота</xe.tag.defensebotammo>
+  <xe.bus.filter.vanillahint>По правилам игры (выберите категорию или перетащите предмет)</xe.bus.filter.vanillahint>
+  <xe.bus.filter.vanillaany>Общий шкаф (выберите категорию или перетащите предмет)</xe.bus.filter.vanillaany>
 </infotexts>

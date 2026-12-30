@@ -229,7 +229,7 @@ namespace XenoEnergistics.Tests.Storage
                     Array.Empty<string>(),
                     Array.Empty<AutoZoneItemSample>())
             };
-            Assert.Equal("Medical", AutoZoningService.ComputeTags(medInput));
+            Assert.Equal("geneticdevice,healthscanner,Medical,prosthetic", AutoZoningService.ComputeTags(medInput));
 
             // Tier 2: PreferredContainers when Tier 1 has no domain-specific tag
             var genericEngCab = new[]
@@ -273,8 +273,16 @@ namespace XenoEnergistics.Tests.Storage
                 new(id, "Misc", tags, Array.Empty<string>(), Array.Empty<AutoZoneItemSample>());
 
             // Real Content/ContainerTags.xml tags map to expected domain filters (sorted & deduplicated case-insensitively)
-            Assert.Equal("Medical", AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "medcab") }));
-            Assert.Equal("ammobox,Weapon", AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "armcab") }));
+            Assert.Equal("geneticdevice,healthscanner,Medical,prosthetic", AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "medcab") }));
+            Assert.Equal("ammobox,armor,defensebotammo,defensiveitem,handlocker,helmet,Weapon", AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "armcab") }));
+            string toxTags = AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "toxcabinet") });
+            Assert.Contains("poison", toxTags);
+            Assert.Contains("huskeggs", toxTags);
+            Assert.DoesNotContain("toxin", toxTags);
+            Assert.Equal("oxygensource,weldingfuel", AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "oxygentankshelf") }));
+            Assert.Equal("railgunammo", AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "railgunshellrack") }));
+            Assert.Equal("Electrical,tool,weldingfuel", AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "engcab") }));
+            Assert.Equal("fertilizer,plantitem,seed", AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "plantcontainer") }));
             Assert.Equal("Diving", AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "divingcab") }));
             Assert.Equal("Fuel,fuelrod", AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "reactorcab") }));
             Assert.Equal("Material,ore", AutoZoningService.ComputeTags(new[] { MakeCab("custom_cab", "container", "mineralcab") }));

@@ -1317,6 +1317,29 @@ def audit_no_scattered_interact_distance() -> list[str]:
     return ["NO_SCATTERED_INTERACT_DISTANCE OK"]
 
 
+def audit_no_raw_container_has_required() -> list[str]:
+    pat = re.compile(r"\.HasRequiredItems\s*\(")
+    violations: list[str] = []
+    for root_name in ("SharedSource", "ClientSource", "ServerSource"):
+        root = MOD_DIR / root_name
+        if not root.exists():
+            continue
+        for cs_path in sorted(root.rglob("*.cs")):
+            rel = cs_path.relative_to(MOD_DIR).as_posix()
+            if rel == "SharedSource/Core/XePermissionGuard.cs":
+                continue
+            for idx, line in enumerate(cs_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                code = line.split("//", 1)[0]
+                if not pat.search(code):
+                    continue
+                if "_hookedHoldable.HasRequiredItems(" in code:
+                    continue
+                violations.append(f"{rel}:{idx} -> {code.strip()}")
+    if violations:
+        fail("NO_RAW_CONTAINER_HAS_REQUIRED violated (use XePermissionGuard.CanAccessContainer):\n  " + "\n  ".join(violations))
+    return ["NO_RAW_CONTAINER_HAS_REQUIRED OK"]
+
+
 def main() -> None:
     lines: list[str] = []
     lines.extend(audit_items_xml())
@@ -1367,6 +1390,7 @@ def main() -> None:
     lines.extend(audit_no_duplicate_machine_bridge_resolver())
     lines.extend(audit_feature_matrix_anchors())
     lines.extend(audit_no_scattered_interact_distance())
+    lines.extend(audit_no_raw_container_has_required())
     for l in lines:
         print(f"[PASS] {l}")
 

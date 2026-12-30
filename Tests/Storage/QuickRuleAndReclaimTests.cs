@@ -111,11 +111,17 @@ namespace XenoEnergistics.Tests.Storage
 
             string roundTripJson = XeCabinetRuleCodec.Serialize(new Dictionary<ushort, XeBusConfig>
             {
-                [12] = new XeBusConfig { Role = XeBusRole.PickupOut, RestockFromCellsOnly = true }
+                [12] = new XeBusConfig { Role = XeBusRole.PickupOut, RestockFromCellsOnly = true },
+                [13] = new XeBusConfig { AllowLockedAutomation = true }
             });
             var rtMap = XeCabinetRuleCodec.Deserialize(roundTripJson);
             Assert.True(rtMap.TryGetValue(12, out var rtCfg));
             Assert.True(rtCfg.RestockFromCellsOnly);
+            Assert.False(legacyCfg.AllowLockedAutomation);
+            Assert.False(XeCabinetRuleCodec.IsDefaultConfig(new XeBusConfig { AllowLockedAutomation = true }));
+            Assert.True(new XeBusConfig { AllowLockedAutomation = true }.Clone().AllowLockedAutomation);
+            Assert.True(rtMap.TryGetValue(13, out var rtLockCfg));
+            Assert.True(rtLockCfg.AllowLockedAutomation);
         }
 
         [Fact]

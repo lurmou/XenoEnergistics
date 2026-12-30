@@ -381,6 +381,18 @@ namespace XenoEnergistics.Net
                 }
             }
 
+            if (!XeDebugMode.Enabled &&
+                Entity.FindEntityByID(data.ContainerItemId) is Item authCont &&
+                !authCont.Removed &&
+                !XeLinkerComponent.IsPowerContainer(authCont) &&
+                authCont.GetComponent<ItemContainer>() is { } authIc &&
+                !XePermissionGuard.CanAccessContainer(authIc, actor))
+            {
+                SendFeedback(client, data.BusId, data.SourceTerminalId, XeCommandResult.Fail(XeResultCode.AccessDenied, "xe.result.accessdenied"));
+                SendAuthoritativeDirectoryResync(client, data.SourceTerminalId, data.BusId);
+                return;
+            }
+
             if (data.IsLink)
             {
                 bool ok = XeServices.Network.TryLinkBusToContainer(data.BusId, data.ContainerItemId, out var reason);

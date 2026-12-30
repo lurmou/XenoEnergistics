@@ -99,7 +99,7 @@ namespace XenoEnergistics.Storage
                     if (excludeAllowCleanupCrates && mc.Item.HasTag(Tags.AllowCleanup)) { continue; }
                     if (mc.Container.Inventory == null) { continue; }
 
-                    if (!XeDebugMode.Enabled && !mc.Container.HasRequiredItems(actor, addMessage: false))
+                    if (!XePermissionGuard.CanAccessContainer(mc.Container, actor))
                     {
                         sawAccessDenied = true;
                         continue;

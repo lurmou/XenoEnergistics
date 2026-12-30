@@ -538,9 +538,9 @@ namespace XenoEnergistics.UI
                 ? 0.072f
                 : selectedKind switch
                 {
-                    SourceKind.Drive => showRaw ? 0.37f : 0.30f,
+                    SourceKind.Drive => showRaw ? 0.39f : 0.32f,
                     SourceKind.WirelessBridge => 0.20f,
-                    _ => isPickupExpanded ? (showRaw ? 0.54f : 0.47f) : (showRaw ? 0.45f : 0.38f)
+                    _ => isPickupExpanded ? (showRaw ? 0.57f : 0.50f) : (showRaw ? 0.48f : 0.41f)
                 };
             float detailH = expanded ? Math.Max(0.24f, 0.904f - drawerH) : 0.832f;
 

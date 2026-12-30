@@ -79,24 +79,34 @@ namespace XenoEnergistics.UI
 
         private const double ConsumerCacheIntervalSeconds = 0.25;
         private readonly List<(ushort EntityId, float Watts)> directWiredScratch = new();
+        private readonly List<XeBreakdownConsumerEntry> breakdownEntriesScratch = new(48);
         private readonly List<RawConsumerInput> rawConsumersScratch = new(48);
         private readonly List<ConsumerRow> consumerRowsScratch = new(32);
         private double nextConsumerRefreshTime;
         private int cachedConsumerSubId;
+        private int cachedConsumerSnapshotId = -1;
         private float cachedConsumerOtherWiredKw = -1f;
         private float cachedConsumerChargeKw = -1f;
         private bool cachedConsumerShowCharge;
         private LanguageIdentifier cachedConsumerLang;
         private int cachedTotalDeviceCount;
+        private bool hasHoveredTrendSample;
+        private int hoveredTrendSecAgo;
+        private int hoveredTrendSnapshotId;
 
         private void InvalidateBreakdownCardCache()
         {
             nextConsumerRefreshTime = 0;
             cachedConsumerSubId = 0;
+            cachedConsumerSnapshotId = -1;
             cachedConsumerOtherWiredKw = -1f;
             cachedConsumerChargeKw = -1f;
             cachedConsumerShowCharge = false;
             cachedTotalDeviceCount = 0;
+            hasHoveredTrendSample = false;
+            hoveredTrendSecAgo = 0;
+            hoveredTrendSnapshotId = 0;
+            breakdownEntriesScratch.Clear();
             rawConsumersScratch.Clear();
             consumerRowsScratch.Clear();
         }
@@ -144,6 +154,8 @@ namespace XenoEnergistics.UI
 
         private void CollectAllActiveConsumers(
             int subId,
+            XeBreakdownConsumerEntry[]? historicalEntries,
+            int snapshotId,
             float otherWiredKw,
             bool showCharge,
             float chargeKw,
@@ -157,14 +169,15 @@ namespace XenoEnergistics.UI
         {
             double now = Timing.TotalTime;
             var curLang = GameSettings.CurrentConfig.Language;
+            bool isHistorical = historicalEntries != null;
             if (!DebugForceShowBreakdownCard &&
-                nextConsumerRefreshTime > 0 &&
-                now < nextConsumerRefreshTime &&
                 cachedConsumerSubId == subId &&
+                cachedConsumerSnapshotId == snapshotId &&
                 cachedConsumerLang == curLang &&
                 cachedConsumerShowCharge == showCharge &&
                 MathF.Abs(cachedConsumerOtherWiredKw - otherWiredKw) <= 1f &&
-                MathF.Abs(cachedConsumerChargeKw - chargeKw) <= 1f)
+                MathF.Abs(cachedConsumerChargeKw - chargeKw) <= 1f &&
+                (isHistorical || (nextConsumerRefreshTime > 0 && now < nextConsumerRefreshTime)))
             {
                 return;
             }
@@ -176,50 +189,50 @@ namespace XenoEnergistics.UI
 
             if (subId != 0)
             {
-                var enrolled = XeWirelessPowerGridService.GetEnrolledForSubmarine(subId);
-                for (int i = 0; i < enrolled.Count; i++)
+                IReadOnlyList<XeBreakdownConsumerEntry> source;
+                if (historicalEntries != null)
                 {
-                    var e = enrolled[i];
-                    var dev = Entity.FindEntityByID(e.EntityId) as Item;
-                    if (dev == null || dev.Removed) { continue; }
-                    float kw = XeWirelessPowerGridService.GetItemInstantWatts(dev);
-                    if (kw <= 0.5f) { continue; }
-                    Color sw = e.Tier switch
-                    {
-                        XePowerPriorityTier.Critical => cCrit,
-                        XePowerPriorityTier.Low => cLow,
-                        _ => cStd
-                    };
-                    rawConsumersScratch.Add(new RawConsumerInput(dev.Name, GetRoomName(e.EntityId), kw, sw, tagWireless));
-                }
-
-                float listedDirectKw = 0f;
-                if (Authority.IsClientOnly && XePowerTelemetrySync.TryGetSyncedSnapshot(subId, out var auth))
-                {
-                    var entries = auth.DirectWiredEntries;
-                    if (entries != null)
-                    {
-                        for (int i = 0; i < entries.Length; i++)
-                        {
-                            var entry = entries[i];
-                            if (entry.Watts <= 0.5f) { continue; }
-                            listedDirectKw += entry.Watts;
-                            ExtractNameAndRoom(entry.EntityId, out string baseName, out string room);
-                            rawConsumersScratch.Add(new RawConsumerInput(baseName, room, entry.Watts, cOtherWired, tagDirect));
-                        }
-                    }
+                    source = historicalEntries;
                 }
                 else
                 {
-                    XePowerTelemetry.CollectDirectWiredLoads(subId, directWiredScratch, XePowerTelemetry.MaxDirectWiredEntries);
-                    for (int i = 0; i < directWiredScratch.Count; i++)
+                    XePowerBreakdownCollector.Collect(subId, breakdownEntriesScratch, directWiredScratch);
+                    source = breakdownEntriesScratch;
+                }
+
+                float listedDirectKw = 0f;
+                for (int i = 0; i < source.Count; i++)
+                {
+                    var entry = source[i];
+                    if (entry.Watts <= 0.5f) { continue; }
+                    ExtractNameAndRoom(entry.EntityId, out string baseName, out string room);
+                    Color sw;
+                    string tag;
+                    switch (entry.Kind)
                     {
-                        var entry = directWiredScratch[i];
-                        if (entry.Watts <= 0.5f) { continue; }
-                        listedDirectKw += entry.Watts;
-                        ExtractNameAndRoom(entry.EntityId, out string baseName, out string room);
-                        rawConsumersScratch.Add(new RawConsumerInput(baseName, room, entry.Watts, cOtherWired, tagDirect));
+                        case XeBreakdownConsumerKind.WirelessCritical:
+                            sw = cCrit;
+                            tag = tagWireless;
+                            break;
+                        case XeBreakdownConsumerKind.WirelessLow:
+                            sw = cLow;
+                            tag = tagWireless;
+                            break;
+                        case XeBreakdownConsumerKind.WirelessStandard:
+                            sw = cStd;
+                            tag = tagWireless;
+                            break;
+                        case XeBreakdownConsumerKind.DirectWired:
+                            sw = cOtherWired;
+                            tag = tagDirect;
+                            listedDirectKw += entry.Watts;
+                            break;
+                        default:
+                            sw = cXe;
+                            tag = tagXe;
+                            break;
                     }
+                    rawConsumersScratch.Add(new RawConsumerInput(baseName, room, entry.Watts, sw, tag));
                 }
 
                 float residualDirectKw = otherWiredKw - listedDirectKw;
@@ -227,17 +240,6 @@ namespace XenoEnergistics.UI
                 {
                     string otherLbl = TextManager.Get("xe.power.card.otherdirect").Fallback("Other Direct Load").Value;
                     rawConsumersScratch.Add(new RawConsumerInput(otherLbl, string.Empty, residualDirectKw, cOtherWired, tagDirect));
-                }
-
-                var allNodes = XenoEnergistics.Network.XeNodeRegistry.GetNodes();
-                for (int i = 0; i < allNodes.Count; i++)
-                {
-                    var node = allNodes[i];
-                    if (node == null || node.Removed || node.ParentInventory != null || node.Submarine?.ID != subId) { continue; }
-                    if (!XePowerTelemetry.IsFixedPoweredXeNode(node)) { continue; }
-                    float kw = XePowerTelemetry.GetActiveXeNodeWatts(node, out _, out _);
-                    if (kw <= 0.5f) { continue; }
-                    rawConsumersScratch.Add(new RawConsumerInput(node.Name, GetRoomName(node.ID), kw, cXe, tagXe));
                 }
             }
 
@@ -248,11 +250,12 @@ namespace XenoEnergistics.UI
 
             cachedTotalDeviceCount = AggregateConsumerGroups(rawConsumersScratch, consumerRowsScratch);
             cachedConsumerSubId = subId;
+            cachedConsumerSnapshotId = snapshotId;
             cachedConsumerOtherWiredKw = otherWiredKw;
             cachedConsumerChargeKw = chargeKw;
             cachedConsumerShowCharge = showCharge;
             cachedConsumerLang = curLang;
-            nextConsumerRefreshTime = now + ConsumerCacheIntervalSeconds;
+            nextConsumerRefreshTime = isHistorical ? 0 : now + ConsumerCacheIntervalSeconds;
         }
 
         private static void ExtractNameAndRoom(ushort entityId, out string baseName, out string room)
@@ -315,6 +318,10 @@ namespace XenoEnergistics.UI
 
         private void DrawTrendGraph(SpriteBatch sb, GUICustomComponent component)
         {
+            hasHoveredTrendSample = false;
+            hoveredTrendSecAgo = 0;
+            hoveredTrendSnapshotId = 0;
+
             var outer = component.Rect;
             if (outer.Width <= 20 || outer.Height <= 20) { return; }
 
@@ -442,6 +449,9 @@ namespace XenoEnergistics.UI
                 GUI.DrawLine(sb, new Vector2(hx, plotPos.Y), new Vector2(hx, plotPos.Y + plotSize.Y), Color.White * 0.65f, width: 1f);
 
                 int secAgo = count - 1 - idx;
+                hasHoveredTrendSample = true;
+                hoveredTrendSecAgo = secAgo;
+                hoveredTrendSnapshotId = hs.BreakdownSnapshotId;
                 float hsLoadW = hs.TotalLoadWatts > 0f ? hs.TotalLoadWatts : hs.WirelessLoadWatts;
                 string batSeg = hs.VanillaBatteryWatts > 10f ? $"  B:{hs.VanillaBatteryWatts:0}kW" : string.Empty;
                 string readout = $"[-{secAgo}s] E:{hs.EnergyRatio * 100f:0}%  G:{hs.ReactorOutputWatts:0}kW{batSeg}  L:{hsLoadW:0}kW  {hs.NetFlowWatts:+0;-0;0}kW";

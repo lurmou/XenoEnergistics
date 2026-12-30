@@ -241,6 +241,7 @@ namespace XenoEnergistics.Core
         public bool AutoReclaimExcess { get; set; }
         public bool ReclaimUnlisted { get; set; }
         public bool RestockFromCellsOnly { get; set; }
+        public bool AllowLockedAutomation { get; set; }
 
         public XeBusConfig Clone()
         {
@@ -258,13 +259,14 @@ namespace XenoEnergistics.Core
                 InvertKeepList = InvertKeepList,
                 AutoReclaimExcess = AutoReclaimExcess,
                 ReclaimUnlisted = ReclaimUnlisted,
-                RestockFromCellsOnly = RestockFromCellsOnly
+                RestockFromCellsOnly = RestockFromCellsOnly,
+                AllowLockedAutomation = AllowLockedAutomation
             };
         }
 
         public string ToSignature()
         {
-            return $"{Priority}:{(int)Role}:{(int)AccessMode}:{EvictEmptyItems}:{AutoCraftMissing}:{InvertKeepList}:{AutoReclaimExcess}:{ReclaimUnlisted}:{RestockFromCellsOnly}:{AllowTags ?? ""}|{DenyTags ?? ""}|{StockQuota ?? ""}|{KeepList ?? ""}";
+            return $"{Priority}:{(int)Role}:{(int)AccessMode}:{EvictEmptyItems}:{AutoCraftMissing}:{InvertKeepList}:{AutoReclaimExcess}:{ReclaimUnlisted}:{RestockFromCellsOnly}:{AllowLockedAutomation}:{AllowTags ?? ""}|{DenyTags ?? ""}|{StockQuota ?? ""}|{KeepList ?? ""}";
         }
     }
 
@@ -526,6 +528,7 @@ namespace XenoEnergistics.Core
             bool excludeAiLocked = false);
         int GetSafeDeconstructableCount(ushort gridId, XeItemKey key);
         string? LastPullFailureReason { get; }
+        bool LastPullFailedDueToLockedContainer { get; }
         bool TryPullItemsForMachine(
             ushort gridId,
             IReadOnlyList<XeMachinePullRequest> requests,

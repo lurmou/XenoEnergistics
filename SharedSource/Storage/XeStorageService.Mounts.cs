@@ -601,27 +601,8 @@ namespace XenoEnergistics.Storage
                 int ver = mc.Item.TagsVersion;
                 if (ver == mc.LastTagsVersion) { continue; }
                 mc.LastTagsVersion = ver;
-
-                if (!ResolveCabinetHostAndConfig(mc.ContainerId, out var hostCtrl, out var cfg) || hostCtrl == null) { continue; }
-                string syncedTags = AutoZoningService.ComputeTagsFromVanillaContainerTags(mc.Container);
-                if (string.Equals(syncedTags, mc.LastVanillaDerivedTags, StringComparison.Ordinal)) { continue; }
-                string prevDerived = mc.LastVanillaDerivedTags;
-                mc.LastVanillaDerivedTags = syncedTags;
-                // Only auto-follow vanilla container tag edits when the cabinet's AllowTags has NOT been
-                // customized in XE (matches the previously derived vanilla tags, or both empty).
-                // Use the Auto-Zone button to explicitly re-sync and resume following vanilla tags.
-                bool isFollowingVanilla = string.IsNullOrWhiteSpace(prevDerived)
-                    ? string.IsNullOrWhiteSpace(cfg.AllowTags)
-                    : string.Equals(cfg.AllowTags.Trim(), prevDerived.Trim(), StringComparison.Ordinal);
-                if (!isFollowingVanilla) { continue; }
-                if (!string.Equals(cfg.AllowTags, syncedTags, StringComparison.Ordinal))
-                {
-                    cfg.AllowTags = syncedTags;
-                    hostCtrl.SetCabinetConfig(mc.ContainerId, cfg);
-                    _pickupOutBackoff.Remove(mc.ContainerId);
-                    ReconcileMountsSafe();
-                    OnBusConfigSynced?.Invoke(mc.ContainerId, hostCtrl.GetCabinetConfig(mc.ContainerId), new[] { mc.ContainerId });
-                }
+                // Native empty AllowTags/DenyTags dynamically follows vanilla PreferredContainer and ContainableRestrictions.
+                mc.LastVanillaDerivedTags = AutoZoningService.ComputeTagsFromVanillaContainerTags(mc.Container);
             }
         }
 

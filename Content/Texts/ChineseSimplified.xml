@@ -44,8 +44,8 @@
   <xe.bus.tagsrc.vanilla>跟随原版</xe.bus.tagsrc.vanilla>
   <xe.bus.tagsrc.custom>自定义</xe.bus.tagsrc.custom>
   <xe.bus.tagsrc.any>全收</xe.bus.tagsrc.any>
-  <xe.bus.tagsrc.tip>原版标签: %1（点击右上角自动分区可重新同步）</xe.bus.tagsrc.tip>
-  <xe.bus.autozone>自动分区</xe.bus.autozone>
+  <xe.bus.tagsrc.tip>原版归类：%1（点击恢复原版可重新跟随）</xe.bus.tagsrc.tip>
+  <xe.bus.autozone>跟随原版</xe.bus.autozone>
   <xe.bus.allowtags>允许标签</xe.bus.allowtags>
   <xe.bus.denytags>排除标签</xe.bus.denytags>
   <xe.bus.apply>应用</xe.bus.apply>
@@ -57,7 +57,7 @@
   <xe.msg.extractedbackpack>已取出 %1 件物品（已自动放入背包）</xe.msg.extractedbackpack>
   <xe.msg.deposited>已存入 %1 件物品</xe.msg.deposited>
   <xe.msg.busupdated>储物柜规则已更新</xe.msg.busupdated>
-  <xe.msg.autozoned>已自动生成储物柜分区标签</xe.msg.autozoned>
+  <xe.msg.autozoned>已恢复跟随原版储物柜规则</xe.msg.autozoned>
   <xe.msg.linked>已将储物柜绑定到主机</xe.msg.linked>
   <xe.msg.unlinked>已解除储物柜绑定</xe.msg.unlinked>
 
@@ -204,6 +204,7 @@
   <xe.ui.controller.nowireless>主机尚未插入无线模块卡</xe.ui.controller.nowireless>
 
   <xe.job.waitingmaterials>等待合格材料</xe.job.waitingmaterials>
+  <xe.job.waitinglocked>等待授权柜材料</xe.job.waitinglocked>
   <xe.result.itemnotempty>物品内部含有存储内容，无法拆解或作为原料消耗</xe.result.itemnotempty>
   <xe.craft.badge.nomachine>无设备</xe.craft.badge.nomachine>
   <xe.msg.bridgeupdated>无线桥接频道已更新</xe.msg.bridgeupdated>
@@ -556,7 +557,7 @@
   <xe.tip.removeall>将当前潜艇全部设备移出无线配电列表</xe.tip.removeall>
   <xe.tip.busrole>切换柜体角色：常规存储 / 自动归类缓冲 / 补给输出</xe.tip.busrole>
   <xe.tip.busaccess>切换访问权限：读写(RW) / 只读(RO) / 只写(WO)</xe.tip.busaccess>
-  <xe.tip.busautozone>扫描已绑定储物柜中的现有物品，自动提炼生成过滤标签</xe.tip.busautozone>
+  <xe.tip.busautozone>清空自定义筛选标签，恢复跟随原版储物柜归类规则</xe.tip.busautozone>
 
   <xe.display.world.title>XE 监控矩阵</xe.display.world.title>
   <xe.display.energy.label>矩阵电量</xe.display.energy.label>
@@ -574,9 +575,9 @@
   <xe.power.legend.gen>总发电</xe.power.legend.gen>
   <xe.power.legend.load>无线</xe.power.legend.load>
   <xe.power.breakdown.tip>‖color:#f2c44d‖全船总发电拆解 (%1 kW)‖color:end‖\n  ‖color:#4cd4f0‖船载无线托管: %2 kW‖color:end‖\n  ‖color:#c8d6dc‖XE 系统自耗: %3 kW‖color:end‖（主机/驱动器/自动机器/监控屏）\n  ‖color:#4ce69e‖能源矩阵充电: %4 kW‖color:end‖\n  ‖color:#8da2ad‖其他物理接线: %5 kW‖color:end‖（未纳入无线的灯具/门控/中继器等）</xe.power.breakdown.tip>
-  <xe.net.autozoneall>全船自动分区</xe.net.autozoneall>
-  <xe.net.autozoneall.tip>仅为未配置筛选规则的储物柜自动分区（不覆盖自定义规则）</xe.net.autozoneall.tip>
-  <xe.msg.bulkautozoned>已自动分区 %1 个空白储物柜</xe.msg.bulkautozoned>
+  <xe.net.autozoneall>全船恢复原版</xe.net.autozoneall>
+  <xe.net.autozoneall.tip>仅将使用旧版自动生成标签的储物柜恢复为跟随原版规则（不覆盖自定义规则）</xe.net.autozoneall.tip>
+  <xe.msg.bulkautozoned>已将 %1 个储物柜恢复为跟随原版规则</xe.msg.bulkautozoned>
   <xe.power.nodes.header>XE 内置节点供电（免登记）</xe.power.nodes.header>
   <xe.power.breakdown.discharge>矩阵放电补足: %1 kW</xe.power.breakdown.discharge>
   <xe.power.breakdown.deficit>供电缺口：%1 kW</xe.power.breakdown.deficit>
@@ -729,6 +730,8 @@
   <xe.msg.subcabslinked>已自动接入 %1 个潜艇容器（含 IO 箱）</xe.msg.subcabslinked>
   <xe.msg.subcabsunlinked>已断开 %1 个已绑定储物柜</xe.msg.subcabsunlinked>
   <xe.msg.nosubcabsfound>未找到可新接入的潜艇容器</xe.msg.nosubcabsfound>
+  <xe.msg.subcabslinked.skiplocked>已自动接入 %1 个潜艇容器（已跳过 ID 锁柜）</xe.msg.subcabslinked.skiplocked>
+  <xe.msg.nosubcabsfound.locked>未接入新容器：目标柜体受 ID 锁保护</xe.msg.nosubcabsfound.locked>
   <xe.msg.nosubcabsunlinked>当前没有可断开的已绑定容器</xe.msg.nosubcabsunlinked>
   <xe.net.sec.drives>ME 磁盘驱动器</xe.net.sec.drives>
   <xe.net.sec.cabinets>已绑定储物柜</xe.net.sec.cabinets>
@@ -739,7 +742,7 @@
   <xe.net.tags.clear>清空</xe.net.tags.clear>
   <xe.net.tags.clear.tip>清空当前允许与排除标签</xe.net.tags.clear.tip>
   <xe.net.applyshort>确定</xe.net.applyshort>
-  <xe.net.autozone.short>自动分区</xe.net.autozone.short>
+  <xe.net.autozone.short>原版</xe.net.autozone.short>
   <xe.net.pickuphint>提示：将角色切为「补给输出」可设置自动补货配额与缺料制造</xe.net.pickuphint>
   <xe.net.drivecells.header>驱动器元件槽位实时占用 (%1 / %2 槽)</xe.net.drivecells.header>
   <xe.net.drivecells.empty>当前驱动器暂未插入任何 ME 存储元件</xe.net.drivecells.empty>
@@ -1081,4 +1084,28 @@
   <xe.power.grid.metrics.battery.idle>电量 %1%  空载待机  电池放电支路</xe.power.grid.metrics.battery.idle>
   <xe.power.grid.tip.relay>继电器支路最高通过 %1 kW；超出部分需由 XE 能量矩阵补电，否则将欠压。</xe.power.grid.tip.relay>
   <xe.power.grid.warn.battery>电池放电支路：不直接由反应堆充电</xe.power.grid.warn.battery>
+  <xe.bus.allowlocked.on>授权柜自动化：已允许</xe.bus.allowlocked.on>
+  <xe.bus.allowlocked.off>授权柜自动化：已禁止</xe.bus.allowlocked.off>
+  <xe.bus.allowlocked.tip>仅多人模式生效：允许后台自动制造、补给和整理使用此职业锁柜。手动通过终端存取仍需该柜对应的 ID 卡。修改此开关同样需要该柜的 ID 卡。</xe.bus.allowlocked.tip>
+  <xe.bus.allowlocked.denied>需要持有此柜对应的 ID 卡才能修改</xe.bus.allowlocked.denied>
+  <xe.tag.poison>毒剂</xe.tag.poison>
+  <xe.tag.toxin>毒素 [Mod]</xe.tag.toxin>
+  <xe.tag.chem>化学品</xe.tag.chem>
+  <xe.tag.ore>矿石</xe.tag.ore>
+  <xe.tag.plantitem>植物</xe.tag.plantitem>
+  <xe.tag.seed>种子</xe.tag.seed>
+  <xe.tag.extinguisher>灭火器</xe.tag.extinguisher>
+  <xe.tag.railgunammo>轨道炮弹药</xe.tag.railgunammo>
+  <xe.tag.coilgunammo>电磁炮弹药</xe.tag.coilgunammo>
+  <xe.tag.depthchargeammo>深水炸弹</xe.tag.depthchargeammo>
+  <xe.tag.food>食物</xe.tag.food>
+  <xe.tag.geneticdevice>基因设备</xe.tag.geneticdevice>
+  <xe.tag.prosthetic>义肢</xe.tag.prosthetic>
+  <xe.tag.armor>护甲</xe.tag.armor>
+  <xe.tag.helmet>头盔</xe.tag.helmet>
+  <xe.tag.defensiveitem>防暴盾</xe.tag.defensiveitem>
+  <xe.tag.handlocker>手铐</xe.tag.handlocker>
+  <xe.tag.defensebotammo>防御机弹药</xe.tag.defensebotammo>
+  <xe.bus.filter.vanillahint>跟随原版归类（点上方分类或拖入物品自定义）</xe.bus.filter.vanillahint>
+  <xe.bus.filter.vanillaany>通用兜底存储（点上方分类或拖入物品自定义）</xe.bus.filter.vanillaany>
 </infotexts>

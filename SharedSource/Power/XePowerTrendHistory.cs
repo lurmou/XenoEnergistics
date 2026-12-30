@@ -21,6 +21,7 @@ namespace XenoEnergistics.Power
         public float GridVoltage { get; init; }
         public float ReserveRatio { get; init; }
         public bool IsShedding { get; init; }
+        public int BreakdownSnapshotId { get; init; }
     }
 
     /// <summary>
@@ -68,6 +69,7 @@ namespace XenoEnergistics.Power
         private sealed class SubTrendBuffer
         {
             public readonly XePowerTrendSample[] Samples = new XePowerTrendSample[MaxSamples];
+            public readonly XePowerBreakdownPool Breakdowns = new();
             public int Head;
             public int Count;
             public float LastStoredWMin;
@@ -76,6 +78,8 @@ namespace XenoEnergistics.Power
 
         private static readonly Dictionary<int, SubTrendBuffer> BuffersBySub = new();
         private static readonly List<Submarine> LoadedSubScratch = new();
+        private static readonly List<XeBreakdownConsumerEntry> BreakdownEntryScratch = new(48);
+        private static readonly List<(ushort EntityId, float Watts)> DirectWiredScratch = new(XePowerTelemetry.MaxDirectWiredEntries);
         private static float _sampleAccum;
 
         private static List<(Item Item, Reactor Reactor)> GetSubReactors(Submarine sub)
@@ -161,6 +165,7 @@ namespace XenoEnergistics.Power
                 BuffersBySub[submarineId] = buf;
             }
 
+            int evictedSnapshotId = buf.Count >= MaxSamples ? buf.Samples[buf.Head].BreakdownSnapshotId : 0;
             buf.Samples[buf.Head] = sample;
             buf.Head = (buf.Head + 1) % MaxSamples;
             if (buf.Count < MaxSamples)
@@ -169,6 +174,20 @@ namespace XenoEnergistics.Power
             }
             buf.LastStoredWMin = sample.StoredWMin;
             buf.HasLastStored = true;
+            if (evictedSnapshotId != 0 && evictedSnapshotId != sample.BreakdownSnapshotId)
+            {
+                buf.Breakdowns.Prune(buf.Samples, buf.Count);
+            }
+        }
+
+        public static bool TryGetBreakdownSnapshot(int submarineId, int snapshotId, out XePowerBreakdownSnapshot snapshot)
+        {
+            if (submarineId != 0 && snapshotId != 0 && BuffersBySub.TryGetValue(submarineId, out var buf))
+            {
+                return buf.Breakdowns.TryGet(snapshotId, out snapshot);
+            }
+            snapshot = default;
+            return false;
         }
 
         public static int CopySamples(int submarineId, List<XePowerTrendSample> destination)
@@ -240,6 +259,21 @@ namespace XenoEnergistics.Power
 
                 ComputeGridSupply(sub, out float reactorW, out float vanillaBatW, out float gridV, out float otherWiredW);
                 var balance = XePowerTelemetry.ComputeSubPowerBalance(subId, in pool, in wp, reactorW, vanillaBatW, otherWiredW);
+                int snapshotId = 0;
+#if CLIENT
+                if (!BuffersBySub.TryGetValue(subId, out var existingBuf))
+                {
+                    existingBuf = new SubTrendBuffer();
+                    BuffersBySub[subId] = existingBuf;
+                }
+                float t0W = wp.Tier0DemandWatts, t1W = wp.Tier1DemandWatts, t2W = wp.Tier2DemandWatts;
+                if (Authority.IsClientOnly && XePowerTelemetrySync.TryGetSyncedSnapshot(subId, out var authSnap))
+                {
+                    t0W = authSnap.Tier0DemandWatts; t1W = authSnap.Tier1DemandWatts; t2W = authSnap.Tier2DemandWatts;
+                }
+                XePowerBreakdownCollector.Collect(subId, BreakdownEntryScratch, DirectWiredScratch);
+                snapshotId = existingBuf.Breakdowns.Record(in balance, t0W, t1W, t2W, BreakdownEntryScratch);
+#endif
                 var sample = new XePowerTrendSample
                 {
                     EnergyRatio = pool.ChargeRatio,
@@ -253,7 +287,8 @@ namespace XenoEnergistics.Power
                     VanillaBatteryWatts = balance.VanillaBatteryW,
                     GridVoltage = gridV,
                     ReserveRatio = pool.ReserveRatio,
-                    IsShedding = wp.IsShedding
+                    IsShedding = wp.IsShedding,
+                    BreakdownSnapshotId = snapshotId
                 };
 
                 RecordSample(subId, in sample);
@@ -278,6 +313,8 @@ namespace XenoEnergistics.Power
         {
             BuffersBySub.Clear();
             LoadedSubScratch.Clear();
+            BreakdownEntryScratch.Clear();
+            DirectWiredScratch.Clear();
             _sampleAccum = 0f;
         }
     }

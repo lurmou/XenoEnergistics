@@ -26,10 +26,18 @@ namespace XenoEnergistics.UI
             bool hoverEma = wirelessEmaLabel != null && wirelessEmaLabel.Rect.Contains(mouse);
             if (!DebugForceShowBreakdownCard && !hoverTrend && !hoverEma) { return; }
 
-            var b = lastPowerBalance;
-            float t0Kw = Math.Max(0f, lastTier0W);
-            float t1Kw = Math.Max(0f, lastTier1W);
-            float t2Kw = Math.Max(0f, lastTier2W);
+            int subId = GetTerminalSubmarineId();
+            bool hoverPlot = trendGraphComp != null && trendGraphComp.Rect.Contains(mouse) && hasHoveredTrendSample;
+            XePowerBreakdownSnapshot histSnap = default;
+            bool useHistorical = !DebugForceShowBreakdownCard &&
+                                 hoverPlot &&
+                                 hoveredTrendSecAgo > 0 &&
+                                 XePowerTrendHistory.TryGetBreakdownSnapshot(subId, hoveredTrendSnapshotId, out histSnap);
+
+            var b = useHistorical ? histSnap.Balance : lastPowerBalance;
+            float t0Kw = Math.Max(0f, useHistorical ? histSnap.Tier0W : lastTier0W);
+            float t1Kw = Math.Max(0f, useHistorical ? histSnap.Tier1W : lastTier1W);
+            float t2Kw = Math.Max(0f, useHistorical ? histSnap.Tier2W : lastTier2W);
             float wirelessKw = Math.Max(0f, b.WirelessW);
             float otherWiredKw = Math.Max(0f, b.OtherWiredLoadW);
             float ctrlKw = Math.Max(0f, b.CtrlW);
@@ -108,7 +116,20 @@ namespace XenoEnergistics.UI
             bool showCharge = b.ChargeW >= XePowerTelemetry.FlowIdleDeadbandWatts;
             bool showLegend = DebugForceShowBreakdownCard || hoverTrend;
 
-            CollectAllActiveConsumers(GetTerminalSubmarineId(), otherWiredKw, showCharge, chargeKw, chargeLbl, cCrit, cStd, cLow, cOtherWired, cXe, cCharge);
+            CollectAllActiveConsumers(
+                subId,
+                useHistorical ? histSnap.Consumers : null,
+                useHistorical ? hoveredTrendSnapshotId : 0,
+                otherWiredKw,
+                showCharge,
+                chargeKw,
+                chargeLbl,
+                cCrit,
+                cStd,
+                cLow,
+                cOtherWired,
+                cXe,
+                cCharge);
 
             bool shiftExpanded = (DebugForceShiftExpandBreakdown || PlayerInput.IsShiftDown()) && consumerRowsScratch.Count > 0;
             const int maxCompactTop = 5;
@@ -270,6 +291,11 @@ namespace XenoEnergistics.UI
 
             // 1) Header
             titleFont.DrawString(sb, hdrTitle, new Vector2(MathF.Round(x), MathF.Round(y)), Color.WhiteSmoke);
+            if (useHistorical)
+            {
+                float titleW = titleFont.MeasureString(hdrTitle).X;
+                font.DrawString(sb, $"[-{hoveredTrendSecAgo}s]", new Vector2(MathF.Round(x + titleW + 8f * scale), MathF.Round(y + (titleH - font.LineHeight) * 0.5f)), cMuted);
+            }
             float bw = font.MeasureString(balanceVal).X;
             font.DrawString(sb, balanceVal, new Vector2(MathF.Round(x + innerSummaryW - bw), MathF.Round(y + (titleH - font.LineHeight) * 0.5f)), balanceClr);
             y += titleH + gapSm;

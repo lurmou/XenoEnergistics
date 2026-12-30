@@ -272,7 +272,7 @@ namespace XenoEnergistics.Storage
                 var inv = mcCont?.Inventory;
                 if (mcCont == null || inv == null) { continue; }
 
-                if (!XeDebugMode.Enabled && !mcCont.HasRequiredItems(actor, addMessage: false))
+                if (!XePermissionGuard.CanAccessContainer(mcCont, actor))
                 {
                     if (ContainerContainsKey(inv, key)) { sawLockedMatch = true; }
                     continue;

@@ -735,14 +735,33 @@ namespace XenoEnergistics.Core
                     }
                 }
 
+                // Real-engine placed toxcabinet (id_captain,id_medic) ID-lock + AllowLockedAutomation opt-in check
+                if (ItemPrefab.Prefabs.TryGet("huskeggs".ToIdentifier(), out var eggPf) && ItemPrefab.Prefabs.TryGet("mediumsteelcabinet".ToIdentifier(), out var dstPf)) {
+                    bool prevDbg = XeDebugMode.Enabled; XeDebugMode.SetEnabled(false);
+                    var subT = stTermItem?.Submarine ?? Submarine.MainSub; Vector2 posT = stTermItem?.Position ?? Vector2.Zero;
+                    var tox = Item.ItemList?.FirstOrDefault(it => !it.Removed && it.Submarine == subT && it.Prefab?.Identifier == "toxcabinet" && XePermissionGuard.HasJobOrNonPlainIdCardLock(it.GetComponent<ItemContainer>()));
+                    bool spawnedTox = tox == null && ItemPrefab.Prefabs.TryGet("toxcabinet".ToIdentifier(), out _);
+                    if (spawnedTox && ItemPrefab.Prefabs.TryGet("toxcabinet".ToIdentifier(), out var toxPf2)) { tox = new Item(toxPf2, posT, subT); tox.GetComponent<ItemContainer>()!.RequiredItems[RelatedItem.RelationType.Picked] = new List<RelatedItem> { new RelatedItem(new[] { "id_captain".ToIdentifier(), "id_medic".ToIdentifier() }, Array.Empty<Identifier>()) }; }
+                    var dst = new Item(dstPf, posT, subT); var egg = new Item(eggPf, posT, subT);
+                    var origBuses = tox != null ? net.GetBusesForContainer(tox.ID) : Array.Empty<ushort>(); bool wasLinked = origBuses.Count > 0;
+                    var origCfg = tox != null && wasLinked ? (Entity.FindEntityByID(origBuses[0]) as Item)?.GetComponent<XeControllerComponent>()?.GetCabinetConfig(tox.ID)?.Clone() : null;
+                    try {
+                        var toxIc = tox?.GetComponent<ItemContainer>(); var dstInv = dst.GetComponent<ItemContainer>()?.Inventory;
+                        bool hasLock = toxIc != null && XePermissionGuard.HasJobOrNonPlainIdCardLock(toxIc), putOk = toxIc?.Inventory?.TryPutItem(egg, null, null, false) == true, linkedTox = tox != null && (wasLinked || net.TryLinkBusToContainer(grid.ControllerId, tox.ID, out _)); net.FlushTopologyIfDirty();
+                        var eggReq = new[] { new XeMachinePullRequest { AcceptedIdentifiers = new[] { "huskeggs".ToIdentifier() }, Amount = 1, MinCondition = 0f, MaxCondition = 1f } };
+                        if (tox != null && linkedTox) { storage.ExecuteUpdateBusConfig(null, tox.ID, new XeBusConfig { Role = XeBusRole.Storage, AccessMode = XeAccessMode.ReadWrite, AllowLockedAutomation = false }); }
+                        bool pulled0 = linkedTox && dstInv != null && storage.TryPullItemsForMachine(grid.GridId, eggReq, dstInv, out int mv0, out _) && mv0 == 1, defaultOk = Authority.IsSingleplayer ? pulled0 : (!pulled0 && storage.LastPullFailedDueToLockedContainer), optInOk = true;
+                        if (!Authority.IsSingleplayer && tox != null && toxIc != null && dstInv != null && linkedTox) { storage.ExecuteUpdateBusConfig(null, tox.ID, new XeBusConfig { Role = XeBusRole.Storage, AccessMode = XeAccessMode.ReadWrite, AllowLockedAutomation = true }); optInOk = XePermissionGuard.CanAccessContainer(toxIc, null, true) && storage.TryPullItemsForMachine(grid.GridId, eggReq, dstInv, out int mv1, out _) && mv1 == 1; }
+                        if (!hasLock || !putOk || !defaultOk || !optInOk) { reply($"[XE_SELFTEST] FAIL toxcabinet check (spawned={spawnedTox}, hasLock={hasLock}, put={putOk}, defaultOk={defaultOk}, optInOk={optInOk}, reason={storage.LastPullFailureReason})", Color.OrangeRed); return; }
+                    } finally { if (tox != null && wasLinked && origCfg != null) { storage.ExecuteUpdateBusConfig(null, tox.ID, origCfg); } else if (tox != null && !wasLinked) { net.TryUnlinkBusFromContainer(grid.ControllerId, tox.ID); } egg.Remove(); dst.Remove(); if (spawnedTox) { tox?.Remove(); } XeDebugMode.SetEnabled(prevDbg); net.FlushTopologyIfDirty(); }
+                }
+
                 // 2x1 Display Cluster Merge + RemoteSwitch + Signal Outputs + HUD Telemetry Snapshot
                 XeDisplayClusterManager.MarkDirty();
                 var dispCluster = XeDisplayClusterManager.GetClusterForPanel(_stDispId);
                 if (dispCluster == null || dispCluster.TilesWide != 2 || dispCluster.TilesHigh != 1 || dispCluster.LogicalCols != 2)
                 {
-                    reply($"[XE_SELFTEST] FAIL 2x1 DisplayCluster did not merge (wide={dispCluster?.TilesWide}, high={dispCluster?.TilesHigh}, cols={dispCluster?.LogicalCols})", Color.OrangeRed);
-                    return;
-                }
+                    reply($"[XE_SELFTEST] FAIL 2x1 DisplayCluster did not merge (wide={dispCluster?.TilesWide}, high={dispCluster?.TilesHigh}, cols={dispCluster?.LogicalCols})", Color.OrangeRed); return; }
                 ushort interactPanelId = _stDisp2Id != 0 ? _stDisp2Id : _stDispId;
                 var dispCfg = new XeDisplayConfig
                 {

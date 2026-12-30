@@ -566,7 +566,8 @@ namespace XenoEnergistics.Tests.Network
                 InvertKeepList = true,
                 AutoReclaimExcess = true,
                 ReclaimUnlisted = true,
-                RestockFromCellsOnly = true
+                RestockFromCellsOnly = true,
+                AllowLockedAutomation = true
             };
 
             var payload = XenoEnergistics.Protocol.XeNetBusRulePayload.FromConfig(cfg);
@@ -616,6 +617,7 @@ namespace XenoEnergistics.Tests.Network
             Assert.Equal(44, dirOut.BusId);
             Assert.Equal(cfg.ToSignature(), dirOut.Rule.ToSignature());
             Assert.True(dirOut.Rule.ToConfig().RestockFromCellsOnly);
+            Assert.True(dirOut.Rule.ToConfig().AllowLockedAutomation);
         }
     }
 }

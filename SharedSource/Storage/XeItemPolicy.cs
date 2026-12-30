@@ -263,7 +263,7 @@ namespace XenoEnergistics.Storage
         {
             if (cont == null || cont.Inventory == null) { return false; }
             if (cont.Inventory.Locked) { return false; }
-            if (!XeDebugMode.Enabled && actor != null && !cont.HasRequiredItems(actor, addMessage: false)) { return false; }
+            if (!XePermissionGuard.CanAccessContainer(cont, actor)) { return false; }
             return true;
         }
 

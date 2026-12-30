@@ -48,6 +48,8 @@ namespace XenoEnergistics.UI
         private static GUITickBox? reclaimUnlistedTick;
         private static GUITickBox? restockFromCellsOnlyTick;
         private static GUITickBox? invertKeepTick;
+        private static GUIButton? allowLockedBtn;
+        private static GUIImage? allowLockedIcon;
         private static GUITextBlock? feedbackLabel;
         private static double feedbackUntil;
         private static XeBusConfig workingConfig = new();
@@ -90,6 +92,8 @@ namespace XenoEnergistics.UI
             reclaimUnlistedTick = null;
             restockFromCellsOnlyTick = null;
             invertKeepTick = null;
+            allowLockedBtn = null;
+            allowLockedIcon = null;
             feedbackLabel = null;
             lastRuleSig = string.Empty;
             hoveredRuleToken = string.Empty;
@@ -495,6 +499,16 @@ namespace XenoEnergistics.UI
             });
             restockFromCellsOnlyTick.TextBlock.AutoScaleHorizontal = true;
 
+            allowLockedBtn = XeUiKit.SquareIconButton(footerRow.RectTransform, XeUiKit.BtnSm,
+                XeRuleIconHelper.GetLockIconSprite(locked: true),
+                TextManager.Get("xe.bus.allowlocked.tip").Fallback("Multiplayer only: allow automation on this job-locked cabinet"),
+                () => { workingConfig.AllowLockedAutomation = !workingConfig.AllowLockedAutomation; CommitConfig(); },
+                out allowLockedIcon,
+                XeUiPalette.StatusOrange,
+                iconScale: 0.72f);
+            allowLockedBtn.Visible = false;
+            allowLockedBtn.IgnoreLayoutGroups = true;
+
             feedbackLabel = new GUITextBlock(new RectTransform(new Vector2(0.36f, 1f), footerRow.RectTransform),
                 string.Empty, GUIStyle.Green, GUIStyle.SmallFont, Alignment.CenterRight)
             {
@@ -570,22 +584,22 @@ namespace XenoEnergistics.UI
 
             if (modeKeepBtn != null) { modeKeepBtn.Selected = !isPickup; }
             if (modeQuotaBtn != null) { modeQuotaBtn.Selected = isPickup; }
-            if (quotaTicksRow != null)
+            if (quotaTicksRow != null) { quotaTicksRow.Visible = isPickup; }
+            if (reclaimUnlistedTick != null) { reclaimUnlistedTick.Selected = workingConfig.ReclaimUnlisted; }
+            if (restockFromCellsOnlyTick != null) { restockFromCellsOnlyTick.Selected = workingConfig.RestockFromCellsOnly; }
+            if (invertKeepTick != null) { invertKeepTick.Visible = !isPickup; invertKeepTick.Selected = workingConfig.InvertKeepList; }
+            if (allowLockedBtn != null)
             {
-                quotaTicksRow.Visible = isPickup;
-            }
-            if (reclaimUnlistedTick != null)
-            {
-                reclaimUnlistedTick.Selected = workingConfig.ReclaimUnlisted;
-            }
-            if (restockFromCellsOnlyTick != null)
-            {
-                restockFromCellsOnlyTick.Selected = workingConfig.RestockFromCellsOnly;
-            }
-            if (invertKeepTick != null)
-            {
-                invertKeepTick.Visible = !isPickup;
-                invertKeepTick.Selected = workingConfig.InvertKeepList;
+                bool showLock = !Authority.IsSingleplayer && activeContainer != null && XePermissionGuard.HasJobOrNonPlainIdCardLock(activeContainer);
+                allowLockedBtn.Visible = showLock; allowLockedBtn.IgnoreLayoutGroups = !showLock;
+                if (showLock)
+                {
+                    bool allowed = workingConfig.AllowLockedAutomation, canToggle = XePermissionGuard.CanAccessContainer(activeContainer, Character.Controlled);
+                    allowLockedBtn.Enabled = canToggle;
+                    if (allowLockedIcon != null) { allowLockedIcon.Sprite = XeRuleIconHelper.GetLockIconSprite(!allowed); }
+                    XeUiKit.SetIconButtonState(allowLockedBtn, allowLockedIcon, allowed, XeRuleIconHelper.AllowColor, XeUiPalette.StatusOrange);
+                    allowLockedBtn.ToolTip = TextManager.Get(allowed ? "xe.bus.allowlocked.on" : "xe.bus.allowlocked.off").Fallback(allowed ? "Locked Auto: ON" : "Locked Auto: OFF").Value + "\n" + TextManager.Get(canToggle ? "xe.bus.allowlocked.tip" : "xe.bus.allowlocked.denied").Fallback("Requires this cabinet's ID card to change").Value;
+                }
             }
 
             string ruleSig = $"{isPickup}|{workingConfig.StockQuota}|{workingConfig.KeepList}";

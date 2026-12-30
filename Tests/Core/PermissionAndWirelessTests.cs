@@ -182,5 +182,91 @@ namespace XenoEnergistics.Tests.Core
             Barotrauma.Items.Components.XeLinkerComponent.CollectPrefabAndVariantIds(null, ids);
             Assert.Empty(ids);
         }
+
+        [Fact]
+        public void EvaluateUnattendedContainerAccess_AllowsUnlockedAndPlainIdCard_BlocksJobEquippedAndInaccessible()
+        {
+            Assert.True(XePermissionGuard.EvaluateUnattendedContainerAccess(
+                isAccessible: true,
+                hasEquippedOrOtherRequirement: false,
+                pickedRequirements: null));
+
+            Assert.True(XePermissionGuard.EvaluateUnattendedContainerAccess(
+                isAccessible: true,
+                hasEquippedOrOtherRequirement: false,
+                pickedRequirements: new (bool, IEnumerable<Identifier>?)[]
+                {
+                    (false, new[] { "idcard".ToIdentifier() })
+                }));
+
+            Assert.True(XePermissionGuard.EvaluateUnattendedContainerAccess(
+                isAccessible: true,
+                hasEquippedOrOtherRequirement: false,
+                pickedRequirements: new (bool, IEnumerable<Identifier>?)[]
+                {
+                    (false, new[] { Tags.IdCardTag })
+                }));
+
+            // Job-specific tags must stay blocked for unattended automation.
+            Assert.False(XePermissionGuard.EvaluateUnattendedContainerAccess(
+                isAccessible: true,
+                hasEquippedOrOtherRequirement: false,
+                pickedRequirements: new (bool, IEnumerable<Identifier>?)[]
+                {
+                    (false, new[] { "id_medic".ToIdentifier() })
+                }));
+            Assert.False(XePermissionGuard.EvaluateUnattendedContainerAccess(
+                isAccessible: true,
+                hasEquippedOrOtherRequirement: false,
+                pickedRequirements: new (bool, IEnumerable<Identifier>?)[]
+                {
+                    (false, new[] { "idcard".ToIdentifier(), "id_security".ToIdentifier() })
+                }));
+            Assert.False(XePermissionGuard.EvaluateUnattendedContainerAccess(
+                isAccessible: true,
+                hasEquippedOrOtherRequirement: false,
+                pickedRequirements: new (bool, IEnumerable<Identifier>?)[]
+                {
+                    (false, new[] { "idcard".ToIdentifier() }),
+                    (false, new[] { "id_captain".ToIdentifier() })
+                }));
+
+            // Equipped / inaccessible / requireEmpty / empty identifiers must stay blocked.
+            Assert.False(XePermissionGuard.EvaluateUnattendedContainerAccess(
+                isAccessible: true,
+                hasEquippedOrOtherRequirement: true,
+                pickedRequirements: null));
+            Assert.False(XePermissionGuard.EvaluateUnattendedContainerAccess(
+                isAccessible: false,
+                hasEquippedOrOtherRequirement: false,
+                pickedRequirements: new (bool, IEnumerable<Identifier>?)[]
+                {
+                    (false, new[] { "idcard".ToIdentifier() })
+                }));
+            Assert.False(XePermissionGuard.EvaluateUnattendedContainerAccess(
+                isAccessible: true,
+                hasEquippedOrOtherRequirement: false,
+                pickedRequirements: new (bool, IEnumerable<Identifier>?)[]
+                {
+                    (true, new[] { "idcard".ToIdentifier() })
+                }));
+            Assert.False(XePermissionGuard.EvaluateUnattendedContainerAccess(
+                isAccessible: true,
+                hasEquippedOrOtherRequirement: false,
+                pickedRequirements: new (bool, IEnumerable<Identifier>?)[]
+                {
+                    (false, Array.Empty<Identifier>())
+                }));
+            Assert.False(XePermissionGuard.CanAccessContainer(null, null));
+
+            // Matrix for SP vs MP, manual actor vs unattended, and AllowLockedAutomation opt-in.
+            Assert.False(XePermissionGuard.EvaluateCanAccessContainer(true, false, false, true, true, true));
+            Assert.False(XePermissionGuard.EvaluateCanAccessContainer(true, true, true, false, true, true));
+            Assert.True(XePermissionGuard.EvaluateCanAccessContainer(false, true, true, true, false, false));
+            Assert.True(XePermissionGuard.EvaluateCanAccessContainer(true, true, false, false, false, false));
+            Assert.False(XePermissionGuard.EvaluateCanAccessContainer(false, true, false, false, false, false));
+            Assert.True(XePermissionGuard.EvaluateCanAccessContainer(false, true, false, false, false, true));
+            Assert.True(XePermissionGuard.EvaluateCanAccessContainer(false, true, false, false, true, false));
+        }
     }
 }
