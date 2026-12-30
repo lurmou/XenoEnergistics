@@ -97,7 +97,7 @@ namespace XenoEnergistics.UI
 
             if (XeRecipeCatalog.TryGetSpec(recipe.RecipeHash, out var spec))
             {
-                directCycles = XeCraftingPlanner.ComputeDirectCraftableCycles(spec, state.TotalStock, state.UsableStock);
+                directCycles = XeCraftingPlanner.ComputeDirectCraftableCycles(spec, state.TotalStock, state.UsableStock, maxCycles: Math.Max(1, requestedCycles));
                 if (directCycles <= 0)
                 {
                     var byTarget = XeRecipeCatalog.GetSpecsByTarget();

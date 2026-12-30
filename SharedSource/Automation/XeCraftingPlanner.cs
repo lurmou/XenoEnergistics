@@ -163,68 +163,72 @@ namespace XenoEnergistics.Automation
             XeRecipeSpec recipe,
             IReadOnlyDictionary<Identifier, int> availableStock,
             IReadOnlyDictionary<Identifier, int>? usableOnlyStock = null,
-            IReadOnlyDictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int>? conditionStock = null)
+            IReadOnlyDictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int>? conditionStock = null,
+            int maxCycles = 1000)
         {
-            if (recipe == null || availableStock == null || recipe.Ingredients.Count == 0)
+            if (recipe == null || availableStock == null || recipe.Ingredients.Count == 0 || maxCycles <= 0)
             {
                 return 0;
             }
 
-            var tempStock = new Dictionary<Identifier, int>(availableStock.Count);
-            foreach (var kvp in availableStock)
+            int ingCount = recipe.Ingredients.Count;
+            bool anyCond = false;
+            for (int i = 0; i < ingCount; i++)
             {
-                if (kvp.Value > 0)
+                var ing = recipe.Ingredients[i];
+                if (SumAvailableForIngredient(ing, availableStock, usableOnlyStock, conditionStock) < ing.Amount) { return 0; }
+                if (ing.HasConditionConstraint) { anyCond = true; }
+            }
+            if (ingCount == 1 && maxCycles == 1) { return 1; }
+
+            var touchedIds = new HashSet<Identifier>(ingCount * 2);
+            bool hasSharedId = false;
+            for (int i = 0; i < ingCount; i++)
+            {
+                var ing = recipe.Ingredients[i];
+                if (!ing.DefaultItem.IsEmpty && !touchedIds.Add(ing.DefaultItem)) { hasSharedId = true; }
+                for (int a = 0; a < ing.AcceptedIdentifiers.Count; a++)
                 {
-                    tempStock[kvp.Key] = kvp.Value;
+                    var alt = ing.AcceptedIdentifiers[a];
+                    if (!alt.IsEmpty && alt != ing.DefaultItem && !touchedIds.Add(alt)) { hasSharedId = true; }
+                }
+            }
+            if (maxCycles == 1 && !hasSharedId) { return 1; }
+
+            var tempStock = new Dictionary<Identifier, int>(touchedIds.Count);
+            Dictionary<Identifier, int>? tempUsable = usableOnlyStock != null ? new Dictionary<Identifier, int>(touchedIds.Count) : null;
+            foreach (var id in touchedIds)
+            {
+                if (availableStock.TryGetValue(id, out int av) && av > 0) { tempStock[id] = av; }
+                if (tempUsable != null && usableOnlyStock!.TryGetValue(id, out int uv) && uv > 0) { tempUsable[id] = uv; }
+            }
+            Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int>? tempCond = null;
+            if (anyCond && conditionStock != null && conditionStock.Count > 0)
+            {
+                tempCond = new Dictionary<(Identifier, int, int), int>();
+                foreach (var kvp in conditionStock)
+                {
+                    if (kvp.Value > 0 && touchedIds.Contains(kvp.Key.Id)) { tempCond[kvp.Key] = kvp.Value; }
                 }
             }
 
-            Dictionary<Identifier, int>? tempUsable = null;
-            if (usableOnlyStock != null)
-            {
-                tempUsable = new Dictionary<Identifier, int>(usableOnlyStock.Count);
-                foreach (var kvp in usableOnlyStock)
-                {
-                    if (kvp.Value > 0)
-                    {
-                        tempUsable[kvp.Key] = kvp.Value;
-                    }
-                }
-            }
-
-            Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int>? tempCond = CopyConditionStock(conditionStock);
-
+            int limit = Math.Min(maxCycles, 1000);
             int cycles = 0;
-            while (cycles < 1000)
+            while (cycles < limit)
             {
                 bool possible = true;
-                for (int i = 0; i < recipe.Ingredients.Count; i++)
+                for (int i = 0; i < ingCount; i++)
                 {
                     var ing = recipe.Ingredients[i];
-                    int remaining = ing.Amount;
-                    remaining = ConsumeIngredientFromStock(
-                        ing,
-                        remaining,
-                        tempStock,
-                        consumedStock: null,
-                        usableLimit: tempUsable,
-                        conditionStock: tempCond);
-
-                    if (remaining > 0)
+                    if (ConsumeIngredientFromStock(ing, ing.Amount, tempStock, consumedStock: null, usableLimit: tempUsable, conditionStock: tempCond) > 0)
                     {
                         possible = false;
                         break;
                     }
                 }
-
-                if (!possible)
-                {
-                    break;
-                }
-
+                if (!possible) { break; }
                 cycles++;
             }
-
             return cycles;
         }
 

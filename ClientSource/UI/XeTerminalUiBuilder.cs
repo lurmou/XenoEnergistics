@@ -234,6 +234,10 @@ namespace XenoEnergistics.UI
                 {
                     powerCoreTab.DrawHoveredTooltip(spriteBatch);
                 }
+                else if (viewModel.ActiveTab == TerminalTab.Crafting)
+                {
+                    craftingTab.DrawHoveredTooltip(spriteBatch);
+                }
             })
             {
                 CanBeFocused = false

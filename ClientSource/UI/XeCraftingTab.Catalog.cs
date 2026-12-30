@@ -7,7 +7,6 @@ using XenoEnergistics.Automation;
 using XenoEnergistics.Core;
 using XenoEnergistics.Protocol;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Input;
 
 namespace XenoEnergistics.UI
 {
@@ -113,58 +112,118 @@ namespace XenoEnergistics.UI
             return false;
         }
 
-        private static LocalizedString BuildCatalogRowTooltip(ItemPrefab? prefab, XeRecipeSpec? spec, bool isUnlocked, int stockCount)
+        private static LocalizedString BuildCatalogRowTooltip(ItemPrefab? prefab, XeRecipeSpec? spec, bool isUnlocked)
         {
-            // Lightweight tooltip avoids running RichString.Rich() on hundreds of catalog rows every rebuild
-            var sb = new StringBuilder(96);
-            if (spec != null)
+            // Evaluated lazily on hover only; omit stock because the row already displays it on the right.
+            if (spec == null) { return LocalizedString.EmptyString; }
+            var sb = new StringBuilder(64);
+            string fabTag = GetRecipeMachineTag(spec);
+            string timePart = TextManager.GetWithVariable("xe.craft.meta.cycletime", "%1", $"{spec.RequiredTime:0.#}")
+                .Fallback($"{spec.RequiredTime:0.#}s").Value;
+            sb.Append(fabTag).Append("  ").Append(timePart);
+            if (spec.RequiresRecipe)
             {
-                string fabTag = GetRecipeMachineTag(spec);
-                string stockPart = TextManager.GetWithVariable("xe.craft.meta.stock", "%1", stockCount.ToString())
-                    .Fallback($"Stock: {stockCount}").Value;
-                string timePart = TextManager.GetWithVariable("xe.craft.meta.cycletime", "%1", $"{spec.RequiredTime:0.#}")
-                    .Fallback($"{spec.RequiredTime:0.#}s").Value;
-                sb.Append(fabTag).Append("  ").Append(timePart).Append("  ").Append(stockPart);
-                if (spec.RequiresRecipe)
-                {
-                    string stateText = isUnlocked
-                        ? TextManager.Get("unlockedrecipe.true").Fallback("Recipe unlocked.").Value
-                        : TextManager.Get("unlockedrecipe.false").Fallback("Recipe not unlocked.").Value;
-                    sb.Append('\n').Append(stateText);
-                }
-            }
-            else if (stockCount > 0)
-            {
-                sb.Append(TextManager.GetWithVariable("xe.craft.meta.stock", "%1", stockCount.ToString())
-                    .Fallback($"Stock: {stockCount}").Value);
+                string stateText = isUnlocked
+                    ? TextManager.Get("unlockedrecipe.true").Fallback("Recipe unlocked.").Value
+                    : TextManager.Get("unlockedrecipe.false").Fallback("Recipe not unlocked.").Value;
+                sb.Append('\n').Append(stateText);
             }
             return sb.ToString();
         }
 
-        private void AddCatalogCategoryHeader(string key, int rowW, int headerH, LocalizedString text, int count, Color color, bool isCollapsed, bool forceExpanded)
+        private void EnsureCraftSpecCache(IReadOnlyList<XeRecipeSpec> specs)
         {
-            XeCollapsibleSection.AddHeader(
-                catalogListBox!,
-                key,
-                text,
-                count,
-                color,
-                rowW,
-                headerH,
-                isCollapsed,
-                forceExpanded
-                    ? null
-                    : (Action)(() =>
+            var sb = new StringBuilder(64);
+            sb.Append(lastCatalogViewVersion).Append('|')
+              .Append(conditionStockVersion).Append('|')
+              .Append(specs.Count).Append('|')
+              .Append(GameSettings.CurrentConfig.Language.Value).Append('|');
+            foreach (var id in supportedMachineIds)
+            {
+                sb.Append(id.Value).Append(',');
+            }
+            string cacheKey = sb.ToString();
+            if (string.Equals(cacheKey, lastCraftTierCacheKey, StringComparison.Ordinal) && cachedCraftSpecs.Count > 0)
+            {
+                return;
+            }
+            lastCraftTierCacheKey = cacheKey;
+            cachedCraftSpecs.Clear();
+            if (cachedCraftSpecs.Capacity < specs.Count)
+            {
+                cachedCraftSpecs.Capacity = specs.Count;
+            }
+
+            var byTarget = XeRecipeCatalog.GetSpecsByTarget();
+            // Resolve the 5 tier badges once per cache refresh rather than once per recipe or frame.
+            var badgeTextByTier = new string[5];
+            var badgeColorByTier = new Color[5];
+            for (int t = -2; t <= 2; t++)
+            {
+                ResolveCraftTierBadge(t, out badgeTextByTier[t + 2], out badgeColorByTier[t + 2]);
+            }
+
+            for (int i = 0; i < specs.Count; i++)
+            {
+                var spec = specs[i];
+                if (!ItemPrefab.Prefabs.TryGet(spec.TargetIdentifier, out var prefab) || prefab == null) { continue; }
+                XeRecipeCatalog.TryGetVanillaRecipe(spec.RecipeHash, out var vanillaRecipe);
+                bool unlocked = IsSpecUnlocked(spec);
+                if (spec.RequiresRecipe && !unlocked && vanillaRecipe?.HideIfNoRecipe == true)
+                {
+                    continue;
+                }
+
+                string name = GetRecipeDisplayName(spec, prefab);
+                int stockCount = totalStockByIdentifier.TryGetValue(spec.TargetIdentifier, out int s) ? s : 0;
+                int tier;
+                if (spec.RequiresRecipe && !unlocked)
+                {
+                    tier = -2;
+                }
+                else
+                {
+                    bool supported = XeCraftingPlanner.IsRecipeSupported(spec, supportedMachineIds);
+                    if (!supported)
                     {
-                        catalogCollapsed.Toggle(key);
-                        RefreshCatalog(force: true);
-                    }),
-                XeUiPalette.WithAlpha(XeUiPalette.PanelCard, 155));
+                        tier = -1;
+                    }
+                    else if (XeCraftingPlanner.ComputeDirectCraftableCycles(spec, totalStockByIdentifier, stockByIdentifier, conditionStock, maxCycles: 1) > 0)
+                    {
+                        tier = 2;
+                    }
+                    else if (!XeCraftingPlanner.CanAnyMissingIngredientBeSubCrafted(spec, byTarget, totalStockByIdentifier, supportedMachineIds, stockByIdentifier, conditionStock))
+                    {
+                        tier = 0;
+                    }
+                    else
+                    {
+                        var checkPlan = XeCraftingPlanner.PlanCraft(spec, 1, byTarget, totalStockByIdentifier, supportedMachineIds, isRecipeUnlocked: IsSpecUnlocked, usableOnlyStock: stockByIdentifier, conditionStock: conditionStock);
+                        tier = checkPlan.CanCraft ? 1 : 0;
+                    }
+                }
+
+                int catOrder = ResolvePrimaryCategoryOrder(prefab, out var primaryCat);
+                float skillSum = 0f;
+                if (vanillaRecipe != null)
+                {
+                    for (int sk = 0; sk < vanillaRecipe.RequiredSkills.Length; sk++)
+                    {
+                        skillSum += vanillaRecipe.RequiredSkills[sk].Level;
+                    }
+                }
+                int price = prefab.DefaultPrice?.Price ?? 0;
+                string label = spec.OutputAmount > 1 ? $"{name} \u00d7{spec.OutputAmount}" : name;
+                int bIdx = Math.Clamp(tier + 2, 0, 4);
+                cachedCraftSpecs.Add(new CachedCraftSpec(
+                    spec, prefab, name, label, tier, stockCount, unlocked,
+                    catOrder, primaryCat, skillSum, price, badgeTextByTier[bIdx], badgeColorByTier[bIdx]));
+            }
         }
 
         private void RefreshCatalog(bool force)
         {
-            if (catalogListBox == null) { return; }
+            if (catalogCanvas == null) { return; }
 
             string sig = ComputeCatalogSignature();
             if (!force && string.Equals(sig, lastCatalogSig, StringComparison.Ordinal))
@@ -172,101 +231,53 @@ namespace XenoEnergistics.UI
                 return;
             }
             lastCatalogSig = sig;
+            cachedEmptyNoItemsText = TextManager.Get("noitemsheader").Fallback("No items").Value;
+            cachedEmptyRulesText = TextManager.Get("xe.craft.autorule.emptyshort").Fallback("No custom rules").Value;
+
+            if (pendingCatalogResetScroll)
+            {
+                pendingCatalogResetScroll = false;
+                catalogScrollRow = 0;
+            }
 
             string query = searchQuery.Trim();
             bool hasQuery = query.Length > 0;
-            int rowW = Math.Max(140, catalogListBox.Content.Rect.Width);
-            int rowH = Math.Max(30, GUI.IntScale(33f));
-            int catHdrH = Math.Max(20, GUI.IntScale(22f));
+            catalogRows.Clear();
 
             if (mode == CraftingMode.Craft)
             {
                 RefreshAvailableMachineFilters();
                 var specs = XeRecipeCatalog.GetAllSpecs();
-                var byTarget = XeRecipeCatalog.GetSpecsByTarget();
-                var rows = new List<(XeRecipeSpec Spec, ItemPrefab Prefab, string Name, int Tier, int StockCount, bool IsFav, bool IsUnlocked, int CatOrder, MapEntityCategory Cat, float SkillSum, int Price)>();
+                EnsureCraftSpecCache(specs);
 
-                for (int i = 0; i < specs.Count; i++)
+                filteredCraftIndices.Clear();
+                for (int i = 0; i < cachedCraftSpecs.Count; i++)
                 {
-                    var spec = specs[i];
-                    if (!ItemPrefab.Prefabs.TryGet(spec.TargetIdentifier, out var prefab) || prefab == null) { continue; }
-                    if (!MatchesMachineFilter(spec)) { continue; }
-                    if (!MatchesCategoryFilter(prefab, categoryFilter)) { continue; }
-                    bool isFav = viewModel.IsItemFavorited(spec.TargetIdentifier);
+                    var c = cachedCraftSpecs[i];
+                    if (!MatchesMachineFilter(c.Spec)) { continue; }
+                    if (!MatchesCategoryFilter(c.Prefab, categoryFilter)) { continue; }
+                    bool isFav = viewModel.IsItemFavorited(c.Spec.TargetIdentifier);
                     if (favoritesOnlyFilter && !isFav) { continue; }
-
-                    XeRecipeCatalog.TryGetVanillaRecipe(spec.RecipeHash, out var vanillaRecipe);
-                    bool unlocked = IsSpecUnlocked(spec);
-                    if (spec.RequiresRecipe && !unlocked)
-                    {
-                        if (vanillaRecipe?.HideIfNoRecipe == true || craftableOnly)
-                        {
-                            continue;
-                        }
-                    }
-
-                    string name = GetRecipeDisplayName(spec, prefab);
-                    if (hasQuery && !XeSearchMatcher.Matches(query, name, spec.TargetIdentifier.Value, prefab.Description?.Value, prefab.Tags))
+                    if (craftableOnly && c.Tier <= 0) { continue; }
+                    if (hasQuery && !XeSearchMatcher.Matches(query, c.Name, c.Spec.TargetIdentifier.Value, c.Prefab.Description?.Value, c.Prefab.Tags))
                     {
                         continue;
                     }
-
-                    int stockCount = totalStockByIdentifier.TryGetValue(spec.TargetIdentifier, out int s) ? s : 0;
-                    int tier;
-                    if (spec.RequiresRecipe && !unlocked)
-                    {
-                        tier = -2; // Locked recipe (shown at bottom under red header, matching vanilla Fabricator)
-                    }
-                    else
-                    {
-                        int directCycles = XeCraftingPlanner.ComputeDirectCraftableCycles(spec, totalStockByIdentifier, stockByIdentifier, conditionStock);
-                        bool supported = XeCraftingPlanner.IsRecipeSupported(spec, supportedMachineIds);
-                        if (!supported)
-                        {
-                            tier = -1; // No compatible machine online
-                        }
-                        else if (directCycles > 0)
-                        {
-                            tier = 2; // Directly craftable with existing stock
-                        }
-                        else if (!XeCraftingPlanner.CanAnyMissingIngredientBeSubCrafted(spec, byTarget, totalStockByIdentifier, supportedMachineIds, stockByIdentifier, conditionStock))
-                        {
-                            tier = 0;
-                        }
-                        else
-                        {
-                            var checkPlan = XeCraftingPlanner.PlanCraft(spec, 1, byTarget, totalStockByIdentifier, supportedMachineIds, isRecipeUnlocked: IsSpecUnlocked, usableOnlyStock: stockByIdentifier, conditionStock: conditionStock);
-                            tier = checkPlan.CanCraft ? 1 : 0; // 1 = recursive sub-craftable, 0 = missing mats
-                        }
-                    }
-
-                    if (craftableOnly && tier <= 0)
-                    {
-                        continue;
-                    }
-
-                    int catOrder = ResolvePrimaryCategoryOrder(prefab, out var primaryCat);
-                    float skillSum = 0f;
-                    if (vanillaRecipe != null)
-                    {
-                        for (int sk = 0; sk < vanillaRecipe.RequiredSkills.Length; sk++)
-                        {
-                            skillSum += vanillaRecipe.RequiredSkills[sk].Level;
-                        }
-                    }
-                    int price = prefab.DefaultPrice?.Price ?? 0;
-                    rows.Add((spec, prefab, name, tier, stockCount, isFav, unlocked, catOrder, primaryCat, skillSum, price));
+                    filteredCraftIndices.Add(i);
                 }
 
                 CraftSortMode activeSort = craftSortMode;
-                rows.Sort((a, b) =>
+                filteredCraftIndices.Sort((ia, ib) =>
                 {
-                    // Locked recipes always sink to the bottom, matching vanilla Fabricator
+                    var a = cachedCraftSpecs[ia];
+                    var b = cachedCraftSpecs[ib];
                     bool aLocked = a.Tier == -2;
                     bool bLocked = b.Tier == -2;
                     if (aLocked != bLocked) { return aLocked.CompareTo(bLocked); }
 
-                    if (a.IsFav != b.IsFav) { return b.IsFav.CompareTo(a.IsFav); }
+                    bool aFav = viewModel.IsItemFavorited(a.Spec.TargetIdentifier);
+                    bool bFav = viewModel.IsItemFavorited(b.Spec.TargetIdentifier);
+                    if (aFav != bFav) { return bFav.CompareTo(aFav); }
 
                     if (activeSort == CraftSortMode.Category)
                     {
@@ -306,231 +317,57 @@ namespace XenoEnergistics.UI
                 });
 
                 bool showCatHeaders = activeSort == CraftSortMode.Category && !categoryFilter.HasValue && !favoritesOnlyFilter;
-
-                var structSb = new StringBuilder(rows.Count * 12 + 48);
-                structSb.Append("CRAFT|").Append(rowW).Append('|').Append((int)activeSort).Append('|').Append(showCatHeaders ? 'H' : 'N').Append('|').Append(hasQuery ? 'Q' : 'n').Append('|');
-                catalogCollapsed.AppendSignature(structSb);
-                for (int i = 0; i < rows.Count; i++)
-                {
-                    structSb.Append(rows[i].Spec.RecipeHash).Append(':').Append(rows[i].IsFav ? '1' : '0').Append(rows[i].Tier == -2 ? 'L' : 'U').Append(';');
-                }
-                string structSig = structSb.ToString();
-
-                var renderedCraftRows = new List<int>(rows.Count);
-                if (showCatHeaders || rows.Exists(x => x.Tier == -2))
-                {
-                    MapEntityCategory? scanCat = null;
-                    bool scanLocked = false;
-                    bool scanPrevFav = false;
-                    bool scanGroupCollapsed = false;
-                    for (int i = 0; i < rows.Count; i++)
-                    {
-                        var r = rows[i];
-                        if (r.Tier == -2)
-                        {
-                            if (!scanLocked)
-                            {
-                                scanLocked = true;
-                                scanGroupCollapsed = catalogCollapsed.IsCollapsed("craft:locked", forceExpanded: hasQuery);
-                            }
-                        }
-                        else if (showCatHeaders && !r.IsFav)
-                        {
-                            if (scanPrevFav || scanCat != r.Cat)
-                            {
-                                scanCat = r.Cat;
-                                scanGroupCollapsed = catalogCollapsed.IsCollapsed($"craft:cat:{r.Cat}", forceExpanded: hasQuery);
-                            }
-                        }
-                        else
-                        {
-                            scanGroupCollapsed = false;
-                        }
-                        scanPrevFav = r.IsFav && r.Tier != -2;
-                        if (!scanGroupCollapsed) { renderedCraftRows.Add(i); }
-                    }
-                }
-                else
-                {
-                    for (int i = 0; i < rows.Count; i++) { renderedCraftRows.Add(i); }
-                }
-
-                if (rows.Count > 0 &&
-                    string.Equals(structSig, lastCatalogStructureSig, StringComparison.Ordinal) &&
-                    catalogRowCache.Count == renderedCraftRows.Count)
-                {
-                    for (int ci = 0; ci < renderedCraftRows.Count; ci++)
-                    {
-                        var r = rows[renderedCraftRows[ci]];
-                        var cached = catalogRowCache[ci];
-                        cached.Frame.UserData = r.Spec;
-                        cached.Frame.Selected = selectedRecipeHash == r.Spec.RecipeHash;
-                        XeUiKit.SetClippedRowToolTip(cached.Frame, catalogListBox, BuildCatalogRowTooltip(r.Prefab, r.Spec, r.IsUnlocked, r.StockCount));
-                        cached.StarIcon.Visible = r.IsFav;
-                        cached.StarIcon.IgnoreLayoutGroups = !r.IsFav;
-                        string label = r.Spec.OutputAmount > 1 ? $"{r.Name} \u00d7{r.Spec.OutputAmount}" : r.Name;
-                        cached.LeftLabel.Text = label;
-                        cached.LeftLabel.TextColor = r.Tier == -2 ? GUIStyle.TextColorDim : GUIStyle.TextColorNormal;
-                        bool hasStock = r.StockCount > 0;
-                        if (cached.StockIcon != null)
-                        {
-                            cached.StockIcon.Visible = hasStock;
-                            cached.StockIcon.IgnoreLayoutGroups = !hasStock;
-                        }
-                        cached.StockLabel.Text = hasStock ? r.StockCount.ToString() : string.Empty;
-                        cached.StockLabel.IgnoreLayoutGroups = !hasStock;
-                        ResolveCraftTierBadge(r.Tier, out string badgeText, out Color badgeColor);
-                        cached.StatusDot.Color = badgeColor;
-                        // Keep Ready rows noise-free (dot + stock only); show short text only when attention is needed
-                        bool showBadgeText = r.Tier != 2;
-                        cached.RightLabel.Text = showBadgeText ? badgeText : string.Empty;
-                        cached.RightLabel.TextColor = badgeColor;
-                    }
-                    return;
-                }
-
-                float prevScroll = catalogListBox.BarScroll;
-                lastCatalogStructureSig = structSig;
-                catalogListBox.ClearChildren();
-                catalogRowCache.Clear();
-
+                string lockedTitle = TextManager.Get("fabricatorrequiresrecipe").Fallback("Requires recipe").Value;
                 MapEntityCategory? prevCatHeader = null;
                 bool insertedLockedHeader = false;
                 bool prevFavGroup = false;
                 bool activeGroupCollapsed = false;
 
-                for (int i = 0; i < rows.Count; i++)
+                for (int i = 0; i < filteredCraftIndices.Count; i++)
                 {
-                    var r = rows[i];
-                    if (r.Tier == -2)
+                    int idx = filteredCraftIndices[i];
+                    var c = cachedCraftSpecs[idx];
+                    bool isFav = viewModel.IsItemFavorited(c.Spec.TargetIdentifier);
+
+                    if (c.Tier == -2)
                     {
                         if (!insertedLockedHeader)
                         {
                             insertedLockedHeader = true;
                             int grpCount = 0;
-                            for (int g = i; g < rows.Count && rows[g].Tier == -2; g++) { grpCount++; }
+                            for (int g = i; g < filteredCraftIndices.Count && cachedCraftSpecs[filteredCraftIndices[g]].Tier == -2; g++) { grpCount++; }
                             activeGroupCollapsed = catalogCollapsed.IsCollapsed("craft:locked", forceExpanded: hasQuery);
-                            AddCatalogCategoryHeader(
-                                "craft:locked",
-                                rowW,
-                                catHdrH,
-                                TextManager.Get("fabricatorrequiresrecipe").Fallback("Requires recipe"),
-                                grpCount,
-                                GUIStyle.Red,
-                                activeGroupCollapsed,
-                                hasQuery);
+                            catalogRows.Add(CatalogRow.Header("craft:locked", lockedTitle, grpCount, GUIStyle.Red, activeGroupCollapsed, hasQuery));
                         }
                     }
-                    else if (showCatHeaders && !r.IsFav)
+                    else if (showCatHeaders && !isFav)
                     {
-                        if (prevFavGroup || prevCatHeader != r.Cat)
+                        if (prevFavGroup || prevCatHeader != c.Cat)
                         {
-                            prevCatHeader = r.Cat;
+                            prevCatHeader = c.Cat;
                             int grpCount = 0;
-                            for (int g = i; g < rows.Count && rows[g].Tier != -2 && !rows[g].IsFav && rows[g].Cat == r.Cat; g++) { grpCount++; }
-                            string gKey = $"craft:cat:{r.Cat}";
+                            for (int g = i; g < filteredCraftIndices.Count; g++)
+                            {
+                                var gc = cachedCraftSpecs[filteredCraftIndices[g]];
+                                if (gc.Tier == -2 || viewModel.IsItemFavorited(gc.Spec.TargetIdentifier) || gc.Cat != c.Cat) { break; }
+                                grpCount++;
+                            }
+                            string gKey = $"craft:cat:{c.Cat}";
                             activeGroupCollapsed = catalogCollapsed.IsCollapsed(gKey, forceExpanded: hasQuery);
-                            AddCatalogCategoryHeader(
-                                gKey,
-                                rowW,
-                                catHdrH,
-                                TextManager.Get("MapEntityCategory." + r.Cat).Fallback(r.Cat.ToString()),
-                                grpCount,
-                                XeUiPalette.TextCyan,
-                                activeGroupCollapsed,
-                                hasQuery);
+                            string catTitle = TextManager.Get("MapEntityCategory." + c.Cat).Fallback(c.Cat.ToString()).Value;
+                            catalogRows.Add(CatalogRow.Header(gKey, catTitle, grpCount, XeUiPalette.TextCyan, activeGroupCollapsed, hasQuery));
                         }
                     }
                     else
                     {
                         activeGroupCollapsed = false;
                     }
-                    prevFavGroup = r.IsFav && r.Tier != -2;
-                    if (activeGroupCollapsed) { continue; }
-
-                    var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), catalogListBox.Content.RectTransform, isFixedSize: true), "ListBoxElement")
+                    prevFavGroup = isFav && c.Tier != -2;
+                    if (!activeGroupCollapsed)
                     {
-                        UserData = r.Spec,
-                        Selected = selectedRecipeHash == r.Spec.RecipeHash
-                    };
-                    XeUiKit.SetClippedRowToolTip(rowFrame, catalogListBox, BuildCatalogRowTooltip(r.Prefab, r.Spec, r.IsUnlocked, r.StockCount));
-
-                    var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.965f, 0.86f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
-                    {
-                        Stretch = true,
-                        RelativeSpacing = 0.015f,
-                        CanBeFocused = false
-                    };
-
-                    var sprite = r.Prefab.InventoryIcon ?? r.Prefab.Sprite;
-                    new GUIImage(new RectTransform(new Vector2(0.90f, 0.90f), rowLayout.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), sprite, scaleToFit: true)
-                    {
-                        CanBeFocused = false,
-                        Color = r.Prefab.InventoryIcon != null ? r.Prefab.InventoryIconColor : r.Prefab.SpriteColor
-                    };
-
-                    var starImg = new GUIImage(new RectTransform(new Vector2(0.56f, 0.56f), rowLayout.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), XeRuleIconHelper.GetStarIconSprite(), scaleToFit: true)
-                    {
-                        CanBeFocused = false,
-                        Color = XeRuleIconHelper.GoldActive,
-                        Visible = r.IsFav,
-                        IgnoreLayoutGroups = !r.IsFav
-                    };
-
-                    string label = r.Spec.OutputAmount > 1 ? $"{r.Name} \u00d7{r.Spec.OutputAmount}" : r.Name;
-                    var leftLbl = new GUITextBlock(new RectTransform(new Vector2(0.60f, 1f), rowLayout.RectTransform), label, r.Tier == -2 ? GUIStyle.TextColorDim : GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
-                    {
-                        Padding = Vector4.Zero,
-                        AutoScaleHorizontal = true,
-                        CanBeFocused = false
-                    };
-
-                    bool hasStock = r.StockCount > 0;
-                    var stockIcon = new GUIImage(
-                        new RectTransform(new Vector2(0.46f, 0.46f), rowLayout.RectTransform, Anchor.CenterRight, scaleBasis: ScaleBasis.BothHeight),
-                        XeRuleIconHelper.GetUiIconSprite(XeUiIcon.RoleStorage),
-                        scaleToFit: true)
-                    {
-                        CanBeFocused = false,
-                        Color = XeUiPalette.WithAlpha(XeUiPalette.TextSubtle, 255),
-                        Visible = hasStock,
-                        IgnoreLayoutGroups = !hasStock
-                    };
-                    var stockLbl = new GUITextBlock(new RectTransform(new Vector2(0.08f, 1f), rowLayout.RectTransform), hasStock ? r.StockCount.ToString() : string.Empty, XeUiPalette.TextMutedGray, GUIStyle.SmallFont, Alignment.CenterRight)
-                    {
-                        Padding = Vector4.Zero,
-                        AutoScaleHorizontal = true,
-                        CanBeFocused = false,
-                        IgnoreLayoutGroups = !hasStock
-                    };
-
-                    ResolveCraftTierBadge(r.Tier, out string badgeText, out Color badgeColor);
-                    bool showBadgeText = r.Tier != 2;
-                    var rightLbl = new GUITextBlock(new RectTransform(new Vector2(0.14f, 1f), rowLayout.RectTransform), showBadgeText ? badgeText : string.Empty, badgeColor, GUIStyle.SmallFont, Alignment.CenterRight)
-                    {
-                        Padding = Vector4.Zero,
-                        AutoScaleHorizontal = true,
-                        CanBeFocused = false
-                    };
-                    int dotSize = Math.Max(7, GUI.IntScale(8f));
-                    var statusDot = new GUIFrame(new RectTransform(new Point(dotSize, dotSize), rowLayout.RectTransform, Anchor.CenterRight, isFixedSize: true), style: null)
-                    {
-                        Color = badgeColor,
-                        CanBeFocused = false
-                    };
-                    catalogRowCache.Add((rowFrame, starImg, leftLbl, stockIcon, stockLbl, statusDot, rightLbl));
+                        catalogRows.Add(CatalogRow.Craft(idx, isFav));
+                    }
                 }
-
-                if (rows.Count == 0)
-                {
-                    new GUITextBlock(new RectTransform(new Point(rowW, rowH * 2), catalogListBox.Content.RectTransform, isFixedSize: true), TextManager.Get("noitemsheader").Fallback("No items"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center)
-                    {
-                        CanBeFocused = false
-                    };
-                }
-
-                XeUiKit.FlushListBox(catalogListBox, prevScroll);
-                return;
             }
             else if (mode == CraftingMode.Deconstruct)
             {
@@ -582,73 +419,9 @@ namespace XenoEnergistics.UI
                 });
 
                 bool showCatHeaders = dSort == DeconSortMode.Category && !categoryFilter.HasValue && !favoritesOnlyFilter;
-
-                var structSb = new StringBuilder(rows.Count * 16 + 48);
-                structSb.Append("DECON|").Append(rowW).Append('|').Append((int)dSort).Append('|').Append(showCatHeaders ? 'H' : 'N').Append('|').Append(hasQuery ? 'Q' : 'n').Append('|');
-                catalogCollapsed.AppendSignature(structSb);
-                for (int i = 0; i < rows.Count; i++)
-                {
-                    structSb.Append(rows[i].Entry.Key.Identifier.Value).Append(':').Append(rows[i].Entry.Key.Quality).Append(':').Append(rows[i].Entry.Key.NormalizedVariantKey).Append(':').Append(rows[i].IsFav ? '1' : '0').Append(';');
-                }
-                string structSig = structSb.ToString();
-
-                var renderedDeconRows = new List<int>(rows.Count);
-                if (showCatHeaders)
-                {
-                    MapEntityCategory? scanCat = null;
-                    bool scanPrevFav = false;
-                    bool scanCollapsed = false;
-                    for (int i = 0; i < rows.Count; i++)
-                    {
-                        var r = rows[i];
-                        if (!r.IsFav)
-                        {
-                            if (scanPrevFav || scanCat != r.Cat)
-                            {
-                                scanCat = r.Cat;
-                                scanCollapsed = catalogCollapsed.IsCollapsed($"decon:cat:{r.Cat}", forceExpanded: hasQuery);
-                            }
-                        }
-                        else
-                        {
-                            scanCollapsed = false;
-                        }
-                        scanPrevFav = r.IsFav;
-                        if (!scanCollapsed) { renderedDeconRows.Add(i); }
-                    }
-                }
-                else
-                {
-                    for (int i = 0; i < rows.Count; i++) { renderedDeconRows.Add(i); }
-                }
-
-                if (rows.Count > 0 &&
-                    string.Equals(structSig, lastCatalogStructureSig, StringComparison.Ordinal) &&
-                    catalogRowCache.Count == renderedDeconRows.Count)
-                {
-                    for (int ci = 0; ci < renderedDeconRows.Count; ci++)
-                    {
-                        var r = rows[renderedDeconRows[ci]];
-                        var cached = catalogRowCache[ci];
-                        cached.Frame.UserData = r.Entry.Key;
-                        cached.Frame.Selected = selectedDeconstructKey == r.Entry.Key;
-                        XeUiKit.SetClippedRowToolTip(cached.Frame, catalogListBox, BuildCatalogRowTooltip(r.Prefab, null, true, r.Entry.TotalCount));
-                        cached.StarIcon.Visible = r.IsFav;
-                        cached.StarIcon.IgnoreLayoutGroups = !r.IsFav;
-                        cached.RightLabel.Text = $"\u00d7{r.Entry.TotalCount}";
-                    }
-                    return;
-                }
-
-                float prevScroll = catalogListBox.BarScroll;
-                lastCatalogStructureSig = structSig;
-                catalogListBox.ClearChildren();
-                catalogRowCache.Clear();
-
                 MapEntityCategory? prevCatHeader = null;
                 bool prevFavGroup = false;
                 bool activeDeconCollapsed = false;
-
                 for (int i = 0; i < rows.Count; i++)
                 {
                     var r = rows[i];
@@ -661,15 +434,8 @@ namespace XenoEnergistics.UI
                             for (int g = i; g < rows.Count && !rows[g].IsFav && rows[g].Cat == r.Cat; g++) { grpCount++; }
                             string dKey = $"decon:cat:{r.Cat}";
                             activeDeconCollapsed = catalogCollapsed.IsCollapsed(dKey, forceExpanded: hasQuery);
-                            AddCatalogCategoryHeader(
-                                dKey,
-                                rowW,
-                                catHdrH,
-                                TextManager.Get("MapEntityCategory." + r.Cat).Fallback(r.Cat.ToString()),
-                                grpCount,
-                                XeUiPalette.TextCyan,
-                                activeDeconCollapsed,
-                                hasQuery);
+                            string catTitle = TextManager.Get("MapEntityCategory." + r.Cat).Fallback(r.Cat.ToString()).Value;
+                            catalogRows.Add(CatalogRow.Header(dKey, catTitle, grpCount, XeUiPalette.TextCyan, activeDeconCollapsed, hasQuery));
                         }
                     }
                     else
@@ -677,77 +443,13 @@ namespace XenoEnergistics.UI
                         activeDeconCollapsed = false;
                     }
                     prevFavGroup = r.IsFav;
-                    if (activeDeconCollapsed) { continue; }
-
-                    var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), catalogListBox.Content.RectTransform, isFixedSize: true), "ListBoxElement")
+                    if (!activeDeconCollapsed)
                     {
-                        UserData = r.Entry.Key,
-                        Selected = selectedDeconstructKey == r.Entry.Key
-                    };
-                    XeUiKit.SetClippedRowToolTip(rowFrame, catalogListBox, BuildCatalogRowTooltip(r.Prefab, null, true, r.Entry.TotalCount));
-
-                    var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.965f, 0.86f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
-                    {
-                        Stretch = true,
-                        RelativeSpacing = 0.015f,
-                        CanBeFocused = false
-                    };
-
-                    var sprite = r.Prefab.InventoryIcon ?? r.Prefab.Sprite;
-                    new GUIImage(new RectTransform(new Vector2(0.90f, 0.90f), rowLayout.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), sprite, scaleToFit: true)
-                    {
-                        CanBeFocused = false,
-                        Color = r.Prefab.InventoryIcon != null ? r.Prefab.InventoryIconColor : r.Prefab.SpriteColor
-                    };
-
-                    var starImg = new GUIImage(new RectTransform(new Vector2(0.56f, 0.56f), rowLayout.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), XeRuleIconHelper.GetStarIconSprite(), scaleToFit: true)
-                    {
-                        CanBeFocused = false,
-                        Color = XeRuleIconHelper.GoldActive,
-                        Visible = r.IsFav,
-                        IgnoreLayoutGroups = !r.IsFav
-                    };
-
-                    string qSuffix = r.Entry.Key.Quality > 0 ? $" Q{r.Entry.Key.Quality}" : string.Empty;
-                    string vSuffix = r.Entry.Key.HasVariant ? " *" : string.Empty;
-                    var leftLbl = new GUITextBlock(new RectTransform(new Vector2(0.66f, 1f), rowLayout.RectTransform), $"{r.Name}{qSuffix}{vSuffix}", GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
-                    {
-                        Padding = Vector4.Zero,
-                        AutoScaleHorizontal = true,
-                        CanBeFocused = false
-                    };
-
-                    var stockLbl = new GUITextBlock(new RectTransform(new Vector2(0.02f, 1f), rowLayout.RectTransform), string.Empty, GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.CenterRight)
-                    {
-                        Padding = Vector4.Zero,
-                        CanBeFocused = false
-                    };
-
-                    var rightLbl = new GUITextBlock(new RectTransform(new Vector2(0.22f, 1f), rowLayout.RectTransform), $"\u00d7{r.Entry.TotalCount}", Color.LightCyan, GUIStyle.SmallFont, Alignment.CenterRight)
-                    {
-                        Padding = Vector4.Zero,
-                        AutoScaleHorizontal = true,
-                        CanBeFocused = false
-                    };
-                    var dummyDot = new GUIFrame(new RectTransform(Point.Zero, rowLayout.RectTransform, isFixedSize: true), style: null)
-                    {
-                        Visible = false,
-                        IgnoreLayoutGroups = true,
-                        CanBeFocused = false
-                    };
-                    catalogRowCache.Add((rowFrame, starImg, leftLbl, null, stockLbl, dummyDot, rightLbl));
+                        string qSuffix = r.Entry.Key.Quality > 0 ? $" Q{r.Entry.Key.Quality}" : string.Empty;
+                        string vSuffix = r.Entry.Key.HasVariant ? " *" : string.Empty;
+                        catalogRows.Add(CatalogRow.Decon(r.Entry, r.Prefab, $"{r.Name}{qSuffix}{vSuffix}", r.IsFav));
+                    }
                 }
-
-                if (rows.Count == 0)
-                {
-                    new GUITextBlock(new RectTransform(new Point(rowW, rowH * 2), catalogListBox.Content.RectTransform, isFixedSize: true), TextManager.Get("noitemsheader").Fallback("No items"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center)
-                    {
-                        CanBeFocused = false
-                    };
-                }
-
-                XeUiKit.FlushListBox(catalogListBox, prevScroll);
-                return;
             }
             else
             {
@@ -762,7 +464,6 @@ namespace XenoEnergistics.UI
                     if (favoritesOnlyFilter && !isFav) { continue; }
                     string itemName = viewModel.GetLocalizedName(rule.TargetIdentifier, prefab);
                     string kindTag = FormatAutoRuleKindTag(rule.Kind);
-
                     if (hasQuery && !XeSearchMatcher.Matches(query, itemName, rule.TargetIdentifier.Value, prefab?.Description?.Value, prefab?.Tags))
                     {
                         continue;
@@ -776,123 +477,30 @@ namespace XenoEnergistics.UI
                     return string.Compare(a.ItemName, b.ItemName, StringComparison.OrdinalIgnoreCase);
                 });
 
-                var structSb = new StringBuilder(matchedRules.Count * 16 + 24);
-                structSb.Append("RULES|").Append(rowW).Append('|');
-                for (int i = 0; i < matchedRules.Count; i++)
-                {
-                    structSb.Append(matchedRules[i].Rule.RuleId).Append(':').Append(matchedRules[i].Rule.TargetIdentifier.Value).Append(':').Append(matchedRules[i].IsFav ? '1' : '0').Append(';');
-                }
-                string structSig = structSb.ToString();
-
-                if (matchedRules.Count > 0 &&
-                    string.Equals(structSig, lastCatalogStructureSig, StringComparison.Ordinal) &&
-                    catalogRowCache.Count == matchedRules.Count)
-                {
-                    for (int i = 0; i < matchedRules.Count; i++)
-                    {
-                        var (rule, _, itemName, kindTag, isFav) = matchedRules[i];
-                        var cached = catalogRowCache[i];
-                        cached.Frame.UserData = rule;
-                        cached.Frame.Selected = selectedRuleId == rule.RuleId;
-                        cached.StarIcon.Visible = isFav;
-                        cached.StarIcon.IgnoreLayoutGroups = !isFav;
-                        string countStr = rule.Kind switch
-                        {
-                            XeAutoRuleKind.MaintainStock => $"{rule.CurrentCount}/{rule.TargetCount}",
-                            XeAutoRuleKind.AutoRefill => $"≤{currentState?.AutoRefillThresholdPct ?? 99}%:{rule.CurrentCount}",
-                            _ => $"{rule.CurrentCount}/{rule.TargetCount}"
-                        };
-                        cached.LeftLabel.Text = $"{kindTag}  {itemName} ({countStr})";
-                        var (statusText, statusColor) = FormatAutoRuleStatus(rule.Status, rule.Kind);
-                        cached.RightLabel.Text = statusText;
-                        cached.RightLabel.TextColor = statusColor;
-                    }
-                    return;
-                }
-
-                float prevScroll = catalogListBox.BarScroll;
-                lastCatalogStructureSig = structSig;
-                catalogListBox.ClearChildren();
-                catalogRowCache.Clear();
-
                 for (int i = 0; i < matchedRules.Count; i++)
                 {
                     var (rule, prefab, itemName, kindTag, isFav) = matchedRules[i];
-                    var rowFrame = new GUIFrame(new RectTransform(new Point(rowW, rowH), catalogListBox.Content.RectTransform, isFixedSize: true), "ListBoxElement")
-                    {
-                        UserData = rule,
-                        Selected = selectedRuleId == rule.RuleId
-                    };
-
-                    var rowLayout = new GUILayoutGroup(new RectTransform(new Vector2(0.965f, 0.86f), rowFrame.RectTransform, Anchor.Center), isHorizontal: true, Anchor.CenterLeft)
-                    {
-                        Stretch = true,
-                        RelativeSpacing = 0.015f,
-                        CanBeFocused = false
-                    };
-
-                    var sprite = prefab?.InventoryIcon ?? prefab?.Sprite;
-                    if (sprite != null && prefab != null)
-                    {
-                        new GUIImage(new RectTransform(new Vector2(0.90f, 0.90f), rowLayout.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), sprite, scaleToFit: true)
-                        {
-                            CanBeFocused = false,
-                            Color = prefab.InventoryIcon != null ? prefab.InventoryIconColor : prefab.SpriteColor
-                        };
-                    }
-
-                    var starImg = new GUIImage(new RectTransform(new Vector2(0.56f, 0.56f), rowLayout.RectTransform, Anchor.CenterLeft, scaleBasis: ScaleBasis.BothHeight), XeRuleIconHelper.GetStarIconSprite(), scaleToFit: true)
-                    {
-                        CanBeFocused = false,
-                        Color = XeRuleIconHelper.GoldActive,
-                        Visible = isFav,
-                        IgnoreLayoutGroups = !isFav
-                    };
-
                     string countStr = rule.Kind switch
                     {
                         XeAutoRuleKind.MaintainStock => $"{rule.CurrentCount}/{rule.TargetCount}",
-                        XeAutoRuleKind.AutoRefill => $"≤{currentState?.AutoRefillThresholdPct ?? 99}%:{rule.CurrentCount}",
+                        XeAutoRuleKind.AutoRefill => $"\u2264{currentState?.AutoRefillThresholdPct ?? 99}%:{rule.CurrentCount}",
                         _ => $"{rule.CurrentCount}/{rule.TargetCount}"
                     };
-                    var leftLbl = new GUITextBlock(new RectTransform(new Vector2(0.64f, 1f), rowLayout.RectTransform), $"{kindTag}  {itemName} ({countStr})", GUIStyle.TextColorNormal, GUIStyle.SmallFont, Alignment.CenterLeft)
-                    {
-                        Padding = Vector4.Zero,
-                        AutoScaleHorizontal = true,
-                        CanBeFocused = false
-                    };
-
-                    var stockLbl = new GUITextBlock(new RectTransform(new Vector2(0.02f, 1f), rowLayout.RectTransform), string.Empty, GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.CenterRight)
-                    {
-                        Padding = Vector4.Zero,
-                        CanBeFocused = false
-                    };
-
                     var (statusText, statusColor) = FormatAutoRuleStatus(rule.Status, rule.Kind);
-                    var rightLbl = new GUITextBlock(new RectTransform(new Vector2(0.20f, 1f), rowLayout.RectTransform), statusText, statusColor, GUIStyle.SmallFont, Alignment.CenterRight)
-                    {
-                        Padding = Vector4.Zero,
-                        AutoScaleHorizontal = true,
-                        CanBeFocused = false
-                    };
-                    int rDotSize = Math.Max(7, GUI.IntScale(8f));
-                    var statusDot = new GUIFrame(new RectTransform(new Point(rDotSize, rDotSize), rowLayout.RectTransform, Anchor.CenterRight, isFixedSize: true), style: null)
-                    {
-                        Color = statusColor,
-                        CanBeFocused = false
-                    };
-                    catalogRowCache.Add((rowFrame, starImg, leftLbl, null, stockLbl, statusDot, rightLbl));
+                    catalogRows.Add(CatalogRow.Rule(rule, prefab, $"{kindTag}  {itemName} ({countStr})", isFav, statusText, statusColor));
                 }
+            }
 
-                if (matchedRules.Count == 0)
+            catalogRevision++;
+            lastTooltipCatalogIndex = -1;
+            if (catalogCanvas != null)
+            {
+                var rect = catalogCanvas.Rect;
+                if (rect.Width > 10 && rect.Height > 10)
                 {
-                    new GUITextBlock(new RectTransform(new Point(rowW, rowH * 2), catalogListBox.Content.RectTransform, isFixedSize: true), TextManager.Get("xe.craft.autorule.emptyshort").Fallback("No custom rules"), GUIStyle.TextColorDim, GUIStyle.SmallFont, Alignment.Center)
-                    {
-                        CanBeFocused = false
-                    };
+                    GetCatalogMetrics(rect, out _, out _, out _, out int visibleRows);
+                    SyncCatalogScrollBar(visibleRows);
                 }
-
-                XeUiKit.FlushListBox(catalogListBox, prevScroll);
             }
         }
 

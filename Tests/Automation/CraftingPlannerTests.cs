@@ -497,6 +497,56 @@ namespace XenoEnergistics.Tests.Automation
         }
 
         [Fact]
+        public void ComputeDirectCraftableCycles_RespectsMaxCyclesAndSharedIngredients()
+        {
+            var single = Recipe(201, "steel", 1, "fabricator", ("iron", 2));
+            var disjoint = Recipe(202, "wrench", 1, "fabricator", ("iron", 2), ("plastic", 1));
+            var overlapping = Recipe(203, "alloy", 1, "fabricator", ("iron", 2), ("iron", 1));
+            var mixedCond = new XeRecipeSpec(
+                204,
+                new Identifier("oxygentank"),
+                1,
+                5f,
+                null,
+                new[] { Fab },
+                new[]
+                {
+                    new XeRecipeIngredient(new Identifier("oxygentank"), new[] { new Identifier("oxygentank") }, 1, minCondition: 0f, maxCondition: 1f, useCondition: false),
+                    new XeRecipeIngredient(new Identifier("oxygentank"), new[] { new Identifier("oxygentank") }, 1, minCondition: 0f, maxCondition: 0.1f, useCondition: false)
+                });
+
+            var stock = new Dictionary<Identifier, int>
+            {
+                [new Identifier("iron")] = 6,
+                [new Identifier("plastic")] = 10,
+                [new Identifier("oxygentank")] = 1
+            };
+            var cond = new Dictionary<(Identifier Id, int MinCondPermille, int MaxCondPermille), int>
+            {
+                [(new Identifier("oxygentank"), 0, 100)] = 1
+            };
+
+            Assert.Equal(1, XeCraftingPlanner.ComputeDirectCraftableCycles(single, stock, maxCycles: 1));
+            Assert.Equal(3, XeCraftingPlanner.ComputeDirectCraftableCycles(single, stock));
+            Assert.Equal(2, XeCraftingPlanner.ComputeDirectCraftableCycles(single, stock, maxCycles: 2));
+            Assert.Equal(1, XeCraftingPlanner.ComputeDirectCraftableCycles(disjoint, stock, maxCycles: 1));
+            Assert.Equal(3, XeCraftingPlanner.ComputeDirectCraftableCycles(disjoint, stock));
+            Assert.Equal(2, XeCraftingPlanner.ComputeDirectCraftableCycles(overlapping, stock));
+            Assert.Equal(1, XeCraftingPlanner.ComputeDirectCraftableCycles(overlapping, stock, maxCycles: 1));
+
+            stock[new Identifier("iron")] = 2;
+            Assert.Equal(0, XeCraftingPlanner.ComputeDirectCraftableCycles(overlapping, stock, maxCycles: 1));
+            Assert.Equal(0, XeCraftingPlanner.ComputeDirectCraftableCycles(overlapping, stock));
+
+            Assert.Equal(0, XeCraftingPlanner.ComputeDirectCraftableCycles(mixedCond, stock, stock, cond, maxCycles: 1));
+            Assert.Equal(0, XeCraftingPlanner.ComputeDirectCraftableCycles(mixedCond, stock, stock, cond));
+
+            stock[new Identifier("oxygentank")] = 2;
+            Assert.Equal(1, XeCraftingPlanner.ComputeDirectCraftableCycles(mixedCond, stock, stock, cond, maxCycles: 1));
+            Assert.Equal(1, XeCraftingPlanner.ComputeDirectCraftableCycles(mixedCond, stock, stock, cond));
+        }
+
+        [Fact]
         public void SubCrafting_PrefersNormalRecipeOverRecycleVariant()
         {
             var rRecycle = new XeRecipeSpec(

@@ -47,6 +47,7 @@ namespace XenoEnergistics.UI
             {
                 if (syncingSortDropDown || obj is not CraftSortMode next || next == craftSortMode) { return true; }
                 craftSortMode = next;
+                catalogScrollRow = 0;
                 UpdateFilterAndSortButtons();
                 RefreshCatalog(force: true);
                 return true;
@@ -71,6 +72,7 @@ namespace XenoEnergistics.UI
             {
                 if (syncingSortDropDown || obj is not DeconSortMode next || next == deconSortMode) { return true; }
                 deconSortMode = next;
+                catalogScrollRow = 0;
                 UpdateFilterAndSortButtons();
                 RefreshCatalog(force: true);
                 return true;

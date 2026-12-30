@@ -89,7 +89,9 @@ namespace XenoEnergistics.UI
         private readonly List<GUIButton> categoryButtons = new();
         private GUIButton? favFilterBtn;
         private GUIImage? favFilterIcon;
-        private GUIListBox? catalogListBox;
+        private GUIFrame? catalogHost;
+        private GUICustomComponent? catalogCanvas;
+        private GUIScrollBar? catalogScrollBar;
 
         private GUILayoutGroup? topLayout;
         private GUIFrame? selectedIconFrame;
@@ -145,6 +147,8 @@ namespace XenoEnergistics.UI
         private bool craftableOnly = false;
         private MapEntityCategory? categoryFilter;
         private bool favoritesOnlyFilter;
+        private static string? rememberedMachineFilterId;
+        private bool machineFilterInitialized;
         private string machineFilterId = string.Empty;
         private readonly List<string> availableMachineFilters = new();
         private readonly XeCollapsibleState catalogCollapsed = new();
@@ -167,7 +171,6 @@ namespace XenoEnergistics.UI
         private int lastCatalogViewVersion = -1;
         private int conditionStockVersion = 0;
         private string lastCatalogSig = string.Empty;
-        private string lastCatalogStructureSig = string.Empty;
         private string lastDetailSig = string.Empty;
         private string lastDetailStructureSig = string.Empty;
         private string lastMachinesSig = string.Empty;
@@ -216,7 +219,6 @@ namespace XenoEnergistics.UI
             }
         }
 
-        private readonly List<(GUIFrame Frame, GUIImage StarIcon, GUITextBlock LeftLabel, GUIImage? StockIcon, GUITextBlock StockLabel, GUIFrame StatusDot, GUITextBlock RightLabel)> catalogRowCache = new();
         private readonly List<(DetailRowKind Kind, GUITextBlock? LeftLabel, GUITextBlock? RightLabel, GUIComponent? Tile)> detailSlotCache = new();
         private readonly List<(ushort EntityId, GUIFrame Frame, GUITickBox? Lamp, GUITextBlock? TitleLabel, GUITextBlock? StatusLabel)> machineRowCache = new();
         private readonly List<(GUITextBlock TitleLabel, GUITextBlock StatusLabel, GUIProgressBar Bar, GUITextBlock PctLabel)> jobRowCache = new();
@@ -235,7 +237,6 @@ namespace XenoEnergistics.UI
             conditionStockVersion = 0;
             conditionStock.Clear();
             lastCatalogSig = string.Empty;
-            lastCatalogStructureSig = string.Empty;
             lastDetailSig = string.Empty;
             lastDetailStructureSig = string.Empty;
             lastMachinesSig = string.Empty;
@@ -245,7 +246,8 @@ namespace XenoEnergistics.UI
             lastMonitorStripSig = string.Empty;
             lastMachinesRowWidth = 0;
             lastJobsRowWidth = 0;
-            catalogRowCache.Clear();
+            ResetCatalogViewState();
+            machineFilterInitialized = false;
             categoryButtons.Clear();
             recipeNavHistory.Clear();
             detailSlotCache.Clear();
@@ -311,6 +313,8 @@ namespace XenoEnergistics.UI
         {
             bool firstOpen = !stateRequested || string.IsNullOrEmpty(lastCatalogSig);
             bool versionChanged = lastCatalogViewVersion != viewModel.Version;
+            // Re-evaluate recipe unlock/tier cache on tab open without forcing rebuilds during search/filter/scroll.
+            lastCraftTierCacheKey = string.Empty;
             stateRequested = true;
             nextRefreshTime = Timing.TotalTime + 0.35;
             XeCommandBus.RequestAutomationState(terminalId, forceFull: firstOpen);
@@ -365,6 +369,7 @@ namespace XenoEnergistics.UI
             if (mode == nextMode) { return; }
             mode = nextMode;
             orderQuantity = 1;
+            catalogScrollRow = 0;
             searchQuery = string.Empty;
             SyncSearchBoxTexts(string.Empty);
             UpdateModeButtons();
@@ -391,30 +396,19 @@ namespace XenoEnergistics.UI
             if (!monitorViewOpen &&
                 GUI.KeyboardDispatcher.Subscriber == null &&
                 PlayerInput.KeyHit(Keys.P) &&
-                catalogListBox != null &&
-                GUI.IsMouseOn(catalogListBox))
+                catalogCanvas != null &&
+                GUI.IsMouseOn(catalogCanvas))
             {
-                foreach (var child in catalogListBox.Content.Children)
+                Identifier favId = GetHoveredFavoriteIdentifier();
+                if (!favId.IsEmpty)
                 {
-                    if (child.UserData == null || !GUI.IsMouseOn(child)) { continue; }
-                    Identifier favId = child.UserData switch
+                    bool nowFav = viewModel.ToggleItemFavorite(terminalId, favId);
+                    UpdateFilterAndSortButtons();
+                    if (favId == GetSelectedFavoriteIdentifier())
                     {
-                        XeRecipeSpec sp => sp.TargetIdentifier,
-                        XeItemKey k => k.Identifier,
-                        XeNetAutoRuleEntry r => r.TargetIdentifier,
-                        _ => Identifier.Empty
-                    };
-                    if (!favId.IsEmpty)
-                    {
-                        bool nowFav = viewModel.ToggleItemFavorite(terminalId, favId);
-                        UpdateFilterAndSortButtons();
-                        if (favId == GetSelectedFavoriteIdentifier())
-                        {
-                            UpdateSelectedHeaderControls(favId, nowFav);
-                        }
-                        RefreshCatalog(force: true);
+                        UpdateSelectedHeaderControls(favId, nowFav);
                     }
-                    break;
+                    RefreshCatalog(force: true);
                 }
             }
 
@@ -469,6 +463,7 @@ namespace XenoEnergistics.UI
             categoryFilter = null;
             favoritesOnlyFilter = false;
             machineFilterId = string.Empty;
+            catalogScrollRow = 0;
             recipeNavHistory.Clear();
             viewModel.GetUsableCountsByIdentifier(stockByIdentifier, excludeAiLocked: true);
             viewModel.GetTotalCountsByIdentifier(totalStockByIdentifier, excludeAiLocked: true);
@@ -593,6 +588,8 @@ namespace XenoEnergistics.UI
                 if (!string.Equals(machineFilterId, nextId, StringComparison.OrdinalIgnoreCase))
                 {
                     machineFilterId = nextId;
+                    rememberedMachineFilterId = nextId;
+                    catalogScrollRow = 0;
                     UpdateFilterAndSortButtons();
                     RefreshCatalog(force: true);
                 }
@@ -616,6 +613,7 @@ namespace XenoEnergistics.UI
                 _w.OnClicked = (_, _) =>
                 {
                     craftableOnly = !craftableOnly;
+                    catalogScrollRow = 0;
                     UpdateCraftableOnlyButtonVisual();
                     RefreshCatalog(force: true);
                     return true;
@@ -748,6 +746,7 @@ namespace XenoEnergistics.UI
                 {
                     GetActiveSearchBox()?.Deselect();
                     favoritesOnlyFilter = !favoritesOnlyFilter;
+                    catalogScrollRow = 0;
                     if (favoritesOnlyFilter)
                     {
                         categoryFilter = null;
@@ -760,13 +759,9 @@ namespace XenoEnergistics.UI
                 iconScale: 0.72f,
                 framed: false);
 
-            // Row 4 (0.762f): Catalog List
-            catalogListBox = XeUiKit.Init(XeUiKit.CreateListBox(new RectTransform(new Vector2(1f, 0.762f), layout.RectTransform), isHorizontal: false), _w =>
-            {
-                _w.Spacing = 2;
-                _w.PlaySoundOnSelect = true;
-                _w.OnSelected = OnCatalogRowSelected;
-            });
+            // Row 4 (0.762f): Virtualized Catalog View
+            catalogHost = new GUIFrame(new RectTransform(new Vector2(1f, 0.762f), layout.RectTransform), style: null);
+            BuildCatalogCanvas(catalogHost);
 
             UpdateFilterAndSortButtons();
         }
@@ -781,6 +776,7 @@ namespace XenoEnergistics.UI
             {
                 if (updatingSearchBoxes) { return true; }
                 searchQuery = text ?? string.Empty;
+                pendingCatalogResetScroll = true;
                 catalogPendingRebuild = true;
                 nextCatalogRebuildTime = Timing.TotalTime + 0.12;
                 return true;
@@ -803,6 +799,7 @@ namespace XenoEnergistics.UI
             }
             favoritesOnlyFilter = false;
             categoryFilter = chosen;
+            catalogScrollRow = 0;
             UpdateFilterAndSortButtons();
             RefreshCatalog(force: true);
             return true;
@@ -814,6 +811,24 @@ namespace XenoEnergistics.UI
         public static void ResetStaticCache()
         {
             MachineTagDisplayNameCache.Clear();
+            rememberedMachineFilterId = null;
+        }
+
+        private static string PickDefaultMachineFilter(List<string> filters)
+        {
+            for (int i = 0; i < filters.Count; i++)
+            {
+                if (filters[i].Equals("fabricator", StringComparison.OrdinalIgnoreCase)) { return filters[i]; }
+            }
+            for (int i = 0; i < filters.Count; i++)
+            {
+                if (filters[i].Equals("medicalfabricator", StringComparison.OrdinalIgnoreCase)) { return filters[i]; }
+            }
+            for (int i = 0; i < filters.Count; i++)
+            {
+                if (!string.IsNullOrEmpty(filters[i])) { return filters[i]; }
+            }
+            return string.Empty;
         }
 
         private void RefreshAvailableMachineFilters()
@@ -851,10 +866,23 @@ namespace XenoEnergistics.UI
             extras.Sort(StringComparer.OrdinalIgnoreCase);
             availableMachineFilters.AddRange(extras);
 
-            if (!string.IsNullOrEmpty(machineFilterId) &&
+            if (specs.Count > 0 && !machineFilterInitialized)
+            {
+                machineFilterInitialized = true;
+                if (rememberedMachineFilterId != null &&
+                    availableMachineFilters.Exists(id => string.Equals(id, rememberedMachineFilterId, StringComparison.OrdinalIgnoreCase)))
+                {
+                    machineFilterId = rememberedMachineFilterId;
+                }
+                else
+                {
+                    machineFilterId = PickDefaultMachineFilter(availableMachineFilters);
+                }
+            }
+            else if (!string.IsNullOrEmpty(machineFilterId) &&
                 !availableMachineFilters.Exists(id => string.Equals(id, machineFilterId, StringComparison.OrdinalIgnoreCase)))
             {
-                machineFilterId = string.Empty;
+                machineFilterId = PickDefaultMachineFilter(availableMachineFilters);
             }
 
             if (machineFilterDropDown == null) { return; }
