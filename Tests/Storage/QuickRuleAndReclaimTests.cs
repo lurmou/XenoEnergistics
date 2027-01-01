@@ -138,6 +138,27 @@ namespace XenoEnergistics.Tests.Storage
             var visibleContainer = XElement.Parse(
                 "<Item identifier=\"crate\"><ItemContainer drawinventory=\"true\" SpawnWithId=\"oxygentank\" /></Item>");
             Assert.False(XeItemVariantHelper.IsHiddenSyntheticContainerXml(visibleContainer));
+
+            Assert.True(XeStorageService.CanOwnInventoryUseStandardVirtualCell(isOwnInventoryEmpty: true, isHiddenSyntheticContainer: false));
+            Assert.True(XeStorageService.CanOwnInventoryUseStandardVirtualCell(isOwnInventoryEmpty: false, isHiddenSyntheticContainer: true));
+            Assert.False(XeStorageService.CanOwnInventoryUseStandardVirtualCell(isOwnInventoryEmpty: false, isHiddenSyntheticContainer: false));
+        }
+
+        [Fact]
+        public void IsIllegitimateForPlayerDepositFlags_AllowsLegalNoResellSalvageAndBlocksStolen()
+        {
+            Assert.False(XeVaultSerializer.IsIllegitimateForPlayerDepositFlags(
+                allowStealing: true,
+                spawnedInNonPlayerOutpostOrSubmarine: true,
+                isLoadedTeam1Outpost: false));
+            Assert.False(XeVaultSerializer.IsIllegitimateForPlayerDepositFlags(
+                allowStealing: false,
+                spawnedInNonPlayerOutpostOrSubmarine: true,
+                isLoadedTeam1Outpost: true));
+            Assert.True(XeVaultSerializer.IsIllegitimateForPlayerDepositFlags(
+                allowStealing: false,
+                spawnedInNonPlayerOutpostOrSubmarine: true,
+                isLoadedTeam1Outpost: false));
         }
 
         [Fact]

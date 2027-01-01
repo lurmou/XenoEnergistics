@@ -69,6 +69,24 @@ namespace XenoEnergistics.Storage
         }
 
         /// <summary>
+        /// Player manual-deposit theft gate matching vanilla Item.Illegitimate
+        /// (!AllowStealing &amp;&amp; SpawnedInNonPlayerOutpostOrSubmarine &amp;&amp; !Level.IsLoadedTeam1Outpost).
+        /// Does not block legally salvaged/looted [NoResell] items (AllowStealing == true), whose
+        /// anti-resell flags remain preserved by physical cabinets and L2 Vault storage.
+        /// </summary>
+        public static bool IsIllegitimateForPlayerDeposit(Item? item)
+        {
+            if (item == null || item.Removed) { return false; }
+            return item.Illegitimate;
+        }
+
+        public static bool IsIllegitimateForPlayerDepositFlags(
+            bool allowStealing,
+            bool spawnedInNonPlayerOutpostOrSubmarine,
+            bool isLoadedTeam1Outpost)
+            => !allowStealing && spawnedInNonPlayerOutpostOrSubmarine && !isLoadedTeam1Outpost;
+
+        /// <summary>
         /// UI display predicate matching vanilla Inventory.DrawSlot (Item.Illegitimate).
         /// Never treats standalone StolenDuringRound as stolen because vanilla HumanAIController.ItemTaken
         /// sets StolenDuringRound=true on every player-picked item regardless of legitimacy.

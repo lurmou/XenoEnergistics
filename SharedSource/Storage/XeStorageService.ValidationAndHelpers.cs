@@ -660,7 +660,7 @@ namespace XenoEnergistics.Storage
             {
                 return false;
             }
-            if (XeVaultSerializer.HasRestrictedOriginOrStealingFlags(item))
+            if (XeVaultSerializer.IsIllegitimateForPlayerDeposit(item))
             {
                 return false;
             }
@@ -702,7 +702,7 @@ namespace XenoEnergistics.Storage
                             return false;
                         }
                     }
-                    if (XeVaultSerializer.HasRestrictedOriginOrStealingFlags(ownerItem))
+                    if (XeVaultSerializer.IsIllegitimateForPlayerDeposit(ownerItem))
                     {
                         return false;
                     }

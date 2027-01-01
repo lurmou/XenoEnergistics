@@ -509,6 +509,9 @@ namespace XenoEnergistics.Storage
             return allowed;
         }
 
+        public static bool CanOwnInventoryUseStandardVirtualCell(bool isOwnInventoryEmpty, bool isHiddenSyntheticContainer)
+            => isOwnInventoryEmpty || isHiddenSyntheticContainer;
+
         public static bool CanStoreInVirtualCell(Item? item)
         {
             if (item == null || item.Removed) { return false; }
@@ -518,7 +521,11 @@ namespace XenoEnergistics.Storage
                 item.GetComponent<XeEnergyCellComponent>() != null ||
                 item.HasTag(CellTag)) { return false; }
             if (item.HasTag(ArtifactTag) || item.HasTag(GeneticTag) || item.HasTag(DontTakeTag)) { return false; }
-            if (item.OwnInventory is { } own && !own.IsEmpty()) { return false; }
+            if (item.OwnInventory is { } own &&
+                !CanOwnInventoryUseStandardVirtualCell(own.IsEmpty(), XeItemVariantHelper.IsHiddenSyntheticContainer(item)))
+            {
+                return false;
+            }
             if (item.GetComponent<IdCard>() != null || item.HasTag(IdCardTag)) { return false; }
             if (item.GetComponent<PowerContainer>() != null) { return false; }
             if (item.GetComponent<XeDriveComponent>() != null ||
